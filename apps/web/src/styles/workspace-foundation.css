@@ -124,17 +124,17 @@ body:has(.resora-workspace) {
 @media (max-width: 1023px), (pointer: coarse) {
 	:root:has(.resora-workspace)
 		:is(
-			button,
+			button:not([data-resora-icon-action]),
 			input:not([type="checkbox"]):not([type="radio"]),
 			select,
-			[data-slot="button"]
+			[data-slot="button"]:not([data-resora-icon-action])
 		) {
 		min-height: 2.75rem;
 	}
 	:root:has(.resora-workspace)
 		:is(button, [data-slot="button"]).bg-primary:not([role="tab"]):not(
 			[aria-pressed]
-		) {
+		):not([data-resora-icon-action]) {
 		min-height: 3rem;
 	}
 }
@@ -161,7 +161,8 @@ body:has(.resora-workspace) {
 	color: var(--primary-foreground);
 	stroke: currentColor;
 }
-:root:has(.resora-workspace) :is(button, [data-slot="button"]):disabled {
+:root:has(.resora-workspace)
+	:is(button, [data-slot="button"]):disabled:not(.bg-transparent) {
 	background: var(--surface-subtle);
 	color: var(--text-secondary);
 	opacity: 1;

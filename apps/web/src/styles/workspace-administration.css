@@ -100,8 +100,7 @@
 	}
 }
 .resora-administration-dialog {
-	width: calc(100% - 32px);
-	padding: min(1.5rem, 24px);
+	min-width: 0;
 }
 .resora-administration-dialog :is(fieldset, form, input, select, textarea, ul) {
 	min-width: 0;

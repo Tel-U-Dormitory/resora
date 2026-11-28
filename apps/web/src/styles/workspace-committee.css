@@ -30,8 +30,7 @@
 	grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
 }
 .resora-committee-dialog {
-	width: calc(100% - 32px);
-	padding: min(1.5rem, 24px);
+	min-width: 0;
 }
 .resora-committee-dialog :is(form, fieldset, ul, li, input, select, textarea) {
 	min-width: 0;

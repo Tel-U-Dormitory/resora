@@ -8,6 +8,7 @@ import {
 	Bell,
 	ChevronLeft,
 	ChevronRight,
+	ChevronsDownUp,
 	ExternalLink,
 	Eye,
 	History,
@@ -117,10 +118,10 @@ export default function BroadcastFeed({
 			}
 			aria-label={heading}
 		>
-			<div className="flex flex-wrap items-center justify-between gap-2">
-				<div className="min-w-0">
+			<div className="flex items-center justify-between gap-2">
+				<div className="min-w-0 flex-1">
 					{view === "LATEST" ? (
-						<h2 className="font-bold text-base">{heading}</h2>
+						<h2 className="truncate font-bold text-base">{heading}</h2>
 					) : (
 						<div className="space-y-0.5">
 							<h1 className="font-bold text-xl tracking-tight sm:text-2xl">
@@ -134,32 +135,45 @@ export default function BroadcastFeed({
 						</div>
 					)}
 				</div>
-				<div className="flex shrink-0 flex-wrap items-center gap-1.5">
+				<div className="flex shrink-0 items-center gap-1.5">
 					{view === "LATEST" && deckExpanded && Boolean(displayed?.length) && (
-						<button
-							type="button"
+						<IconAction
+							size="sm"
+							label="Tampilkan ringkas"
+							tooltip="Tampilkan ringkas"
+							icon={<ChevronsDownUp size={15} aria-hidden="true" />}
 							onClick={() => setDeckExpanded(false)}
-							className="focus-ring inline-flex h-8 items-center rounded-lg border border-border bg-surface-subtle px-2.5 font-medium text-muted-foreground text-xs hover:text-foreground"
-						>
-							Tampilkan ringkas
-						</button>
+						/>
 					)}
 					{!synthetic &&
 						canManage &&
 						view !== "HISTORY" &&
-						Boolean(displayed?.length) && (
+						Boolean(displayed?.length) &&
+						(view === "LATEST" ? (
+							<IconAction
+								size="sm"
+								label="Buat Pengumuman"
+								tooltip="Buat Pengumuman"
+								className="bg-primary text-primary-foreground hover:bg-primary-hover hover:text-white"
+								icon={<Plus size={15} aria-hidden="true" />}
+								onClick={() => setAction({ kind: "create" })}
+							/>
+						) : (
 							<Button
 								size="sm"
-								className="h-8 rounded-lg px-2.5 text-xs"
-								leftIcon={<Plus size={14} aria-hidden="true" />}
+								leftIcon={<Plus size={15} aria-hidden="true" />}
 								onClick={() => setAction({ kind: "create" })}
 							>
 								Buat Pengumuman
 							</Button>
-						)}
+						))}
 					{!synthetic && (
 						<Link
-							className="focus-ring inline-flex h-8 items-center gap-1.5 rounded-lg border border-border bg-surface px-2.5 font-semibold text-foreground text-xs hover:border-border-control hover:bg-surface-subtle"
+							className={
+								view === "LATEST"
+									? "focus-ring inline-flex h-8 items-center gap-1 whitespace-nowrap rounded-lg px-2 font-semibold text-link text-xs hover:bg-surface-subtle hover:underline"
+									: "focus-ring inline-flex h-8 items-center gap-1.5 whitespace-nowrap rounded-lg border border-border bg-surface px-2.5 font-semibold text-foreground text-xs hover:border-border-control hover:bg-surface-subtle"
+							}
 							href={
 								view === "LATEST" || view === "HISTORY"
 									? "/broadcasts"
@@ -328,12 +342,11 @@ export default function BroadcastFeed({
 															<p className="line-clamp-3 whitespace-pre-wrap break-words text-muted-foreground text-xs leading-relaxed">
 																{item.content}
 															</p>
-															<div className="flex flex-wrap items-center justify-between gap-2 border-border/60 border-t pt-2">
-																<span className="text-[11px] text-muted-foreground">
-																	Berlaku hingga{" "}
-																	{formatEventTime(item.expiresAt)}
+															<div className="flex items-center justify-between gap-2 border-border/60 border-t pt-2">
+																<span className="min-w-0 truncate text-[11px] text-muted-foreground">
+																	Berlaku s/d {formatEventTime(item.expiresAt)}
 																</span>
-																<div className="flex flex-wrap items-center gap-1">
+																<div className="flex shrink-0 items-center gap-0.5">
 																	{synthetic ? (
 																		<details className="w-full">
 																			<summary className="focus-ring min-h-9 cursor-pointer rounded-lg border border-border px-3 py-1.5 text-xs">
@@ -344,12 +357,13 @@ export default function BroadcastFeed({
 																			</p>
 																		</details>
 																	) : (
-																		<Button
+																		<IconAction
 																			size="sm"
-																			variant="ghost"
-																			className="h-7 px-2 font-semibold text-link text-xs"
-																			leftIcon={
-																				<Eye size={13} aria-hidden="true" />
+																			tone="primary"
+																			label={`Baca selengkapnya ${item.title}`}
+																			tooltip="Baca selengkapnya"
+																			icon={
+																				<Eye size={14} aria-hidden="true" />
 																			}
 																			onClick={() =>
 																				setAction({
@@ -357,67 +371,60 @@ export default function BroadcastFeed({
 																					id: item.id,
 																				})
 																			}
-																		>
-																			Baca Selengkapnya
-																		</Button>
+																		/>
 																	)}
 																	{link && (
 																		<a
 																			href={link}
 																			target="_blank"
 																			rel="noopener noreferrer"
-																			className="focus-ring inline-flex h-7 items-center gap-1 rounded-lg px-2 font-semibold text-link text-xs hover:bg-surface-subtle"
+																			aria-label={`Informasi tambahan ${item.title}`}
+																			title="Buka tautan tambahan"
+																			data-resora-icon-action=""
+																			className="focus-ring inline-flex size-8 items-center justify-center rounded-lg text-link hover:bg-surface-subtle"
 																		>
 																			<ExternalLink
-																				size={13}
+																				size={14}
 																				aria-hidden="true"
 																			/>
-																			Tautan
 																		</a>
 																	)}
+																	{item.status === "ACTIVE" && item.canEdit && (
+																		<IconAction
+																			size="sm"
+																			label={`Edit ${item.title}`}
+																			tooltip="Edit pengumuman"
+																			icon={
+																				<Pencil size={14} aria-hidden="true" />
+																			}
+																			onClick={() =>
+																				setAction({
+																					kind: "edit",
+																					id: item.id,
+																				})
+																			}
+																		/>
+																	)}
 																	{item.status === "ACTIVE" &&
-																		(item.canEdit || item.canArchive) && (
-																			<div className="flex items-center gap-0.5">
-																				{item.canEdit && (
-																					<IconAction
-																						size="sm"
-																						label={`Edit ${item.title}`}
-																						tooltip="Edit pengumuman"
-																						icon={
-																							<Pencil
-																								size={14}
-																								aria-hidden="true"
-																							/>
-																						}
-																						onClick={() =>
-																							setAction({
-																								kind: "edit",
-																								id: item.id,
-																							})
-																						}
+																		item.canArchive && (
+																			<IconAction
+																				size="sm"
+																				tone="danger"
+																				label={`Arsipkan ${item.title}`}
+																				tooltip="Arsipkan pengumuman"
+																				icon={
+																					<Archive
+																						size={14}
+																						aria-hidden="true"
 																					/>
-																				)}
-																				{item.canArchive && (
-																					<IconAction
-																						size="sm"
-																						tone="danger"
-																						label={`Arsipkan ${item.title}`}
-																						tooltip="Arsipkan pengumuman"
-																						icon={
-																							<Archive
-																								size={14}
-																								aria-hidden="true"
-																							/>
-																						}
-																						onClick={() =>
-																							setAction({
-																								kind: "archive",
-																								id: item.id,
-																							})
-																						}
-																					/>
-																				)}
-																			</div>
+																				}
+																				onClick={() =>
+																					setAction({
+																						kind: "archive",
+																						id: item.id,
+																					})
+																				}
+																			/>
 																		)}
 																</div>
 															</div>
