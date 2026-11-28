@@ -680,7 +680,7 @@ function DashboardMetricDetailView({
 							<button
 								type="button"
 								onClick={() => setExportOpen(true)}
-								className="focus-ring inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl border border-border-control bg-surface px-3.5 font-semibold text-foreground text-xs hover:bg-surface-subtle"
+								className="focus-ring inline-flex h-9 items-center justify-center gap-1.5 rounded-lg border border-border bg-surface px-3 font-medium text-foreground text-xs hover:border-border-control hover:bg-surface-subtle"
 							>
 								<Download size={14} aria-hidden="true" />
 								<span>Ekspor contoh</span>
@@ -691,7 +691,7 @@ function DashboardMetricDetailView({
 								type="button"
 								disabled={personalCsvDownloading}
 								onClick={() => void onDownloadPersonalAssessmentCsv?.()}
-								className="focus-ring inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl border border-border-control bg-surface px-3.5 font-semibold text-foreground text-xs hover:bg-surface-subtle disabled:opacity-60"
+								className="focus-ring inline-flex h-9 items-center justify-center gap-1.5 rounded-lg border border-border bg-surface px-3 font-medium text-foreground text-xs hover:border-border-control hover:bg-surface-subtle disabled:opacity-60"
 							>
 								<Download size={14} aria-hidden="true" />
 								<span>
@@ -704,7 +704,7 @@ function DashboardMetricDetailView({
 						{moduleHref && (
 							<Link
 								href={moduleHref}
-								className="focus-ring inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl border border-border bg-surface px-3.5 font-semibold text-foreground text-xs hover:bg-surface-subtle"
+								className="focus-ring inline-flex h-9 items-center justify-center gap-1.5 rounded-lg px-2.5 font-semibold text-link text-xs hover:bg-surface-subtle"
 							>
 								<span>Buka halaman modul</span>
 								<ArrowRight size={14} aria-hidden="true" />

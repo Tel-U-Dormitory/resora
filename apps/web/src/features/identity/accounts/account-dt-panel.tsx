@@ -14,9 +14,14 @@ import { useQuery } from "@tanstack/react-query";
 import type { inferRouterOutputs } from "@trpc/server";
 import {
 	Check,
+	ChevronLeft,
+	ChevronRight,
 	Copy,
 	KeyRound,
 	Pencil,
+	RefreshCw,
+	RotateCcw,
+	Search,
 	Trash2,
 	UserCog,
 } from "lucide-react";
@@ -25,6 +30,7 @@ import { useRef, useState } from "react";
 import { EmptyState } from "@/components/empty-state";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import { IconAction } from "@/components/ui/icon-action";
 import { queryErrorMessage } from "@/utils/request-error";
 import { queryClient, trpc, trpcClient } from "@/utils/trpc";
 import { AccountModal } from "./account-modal";
@@ -60,57 +66,72 @@ export default function AccountDtPanel() {
 	});
 
 	const buildings = query.data?.buildings ?? [];
-	const filtered = (
-		query.error ? [] : (query.data?.accounts ?? [])
-	).filter((item) => {
-		const term = search.trim().toLowerCase();
-		if (
-			term &&
-			!`${item.name} ${item.nim ?? ""} ${item.email}`
-				.toLowerCase()
-				.includes(term)
-		) {
-			return false;
-		}
-		if (buildingId && item.buildingId !== buildingId) {
-			return false;
-		}
-		if (status === "active" && !item.isActive) return false;
-		if (status === "inactive" && item.isActive) return false;
-		return true;
-	});
+	const filtered = (query.error ? [] : (query.data?.accounts ?? [])).filter(
+		(item) => {
+			const term = search.trim().toLowerCase();
+			if (
+				term &&
+				!`${item.name} ${item.nim ?? ""} ${item.email}`
+					.toLowerCase()
+					.includes(term)
+			) {
+				return false;
+			}
+			if (buildingId && item.buildingId !== buildingId) {
+				return false;
+			}
+			if (status === "active" && !item.isActive) return false;
+			if (status === "inactive" && item.isActive) return false;
+			return true;
+		},
+	);
 
 	const total = filtered.length;
-	const currentPage = Math.min(page, Math.max(1, Math.ceil(total / 20)));
+	const totalPages = Math.max(1, Math.ceil(total / 20));
+	const currentPage = Math.min(page, totalPages);
 	const visible = filtered.slice((currentPage - 1) * 20, currentPage * 20);
+	const hasFilters = Boolean(search || buildingId || status);
 
 	return (
-		<div className="space-y-6">
+		<div className="space-y-5">
 			<Card>
-				<CardContent>
+				<CardContent className="p-3.5 sm:p-4">
 					<form
 						method="get"
-						className="grid items-end gap-4 sm:grid-cols-2 lg:grid-cols-4"
+						className="flex flex-wrap items-end gap-3"
 						onSubmit={(event) => {
 							event.preventDefault();
 							setPage(1);
 						}}
 					>
-						<div className="space-y-2">
-							<Label htmlFor="dt-account-search">Nama atau NIM</Label>
-							<Input
-								id="dt-account-search"
-								value={search}
-								maxLength={100}
-								onChange={(event) => {
-									setSearch(event.target.value);
-									setPage(1);
-								}}
-								placeholder="Cari akun DT"
-							/>
+						<div className="min-w-52 flex-1 space-y-1.5">
+							<Label htmlFor="dt-account-search" className="text-xs">
+								Nama atau NIM
+							</Label>
+							<div className="relative">
+								<Search
+									size={15}
+									aria-hidden="true"
+									className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-muted-foreground"
+								/>
+								<Input
+									id="dt-account-search"
+									type="search"
+									value={search}
+									maxLength={100}
+									className="pl-9"
+									onChange={(event) => {
+										setSearch(event.target.value);
+										setPage(1);
+									}}
+									placeholder="Cari akun DT…"
+								/>
+							</div>
 						</div>
-						<div className="space-y-2">
-							<Label htmlFor="dt-account-building">Gedung</Label>
+						<div className="w-full space-y-1.5 sm:w-44">
+							<Label htmlFor="dt-account-building" className="text-xs">
+								Gedung
+							</Label>
 							<Select
 								id="dt-account-building"
 								value={buildingId}
@@ -128,8 +149,10 @@ export default function AccountDtPanel() {
 								))}
 							</Select>
 						</div>
-						<div className="space-y-2">
-							<Label htmlFor="dt-account-status">Status akun</Label>
+						<div className="w-full space-y-1.5 sm:w-44">
+							<Label htmlFor="dt-account-status" className="text-xs">
+								Status akun
+							</Label>
 							<Select
 								id="dt-account-status"
 								value={status}
@@ -143,15 +166,28 @@ export default function AccountDtPanel() {
 								<option value="inactive">Nonaktif / Diarsipkan</option>
 							</Select>
 						</div>
-						<Button
-							type="button"
-							variant="outline"
-							onClick={() => void query.refetch()}
-							disabled={query.isFetching}
-							loading={query.isFetching}
-						>
-							Perbarui data
-						</Button>
+						<div className="flex items-center gap-1">
+							{hasFilters && (
+								<IconAction
+									label="Hapus filter akun DT"
+									tooltip="Reset filter"
+									icon={<RotateCcw size={15} aria-hidden="true" />}
+									onClick={() => {
+										setSearch("");
+										setBuildingId("");
+										setStatus("");
+										setPage(1);
+									}}
+								/>
+							)}
+							<IconAction
+								label="Perbarui data akun DT"
+								tooltip="Perbarui data"
+								loading={query.isFetching}
+								icon={<RefreshCw size={15} aria-hidden="true" />}
+								onClick={() => void query.refetch()}
+							/>
+						</div>
 					</form>
 				</CardContent>
 			</Card>
@@ -349,24 +385,26 @@ export default function AccountDtPanel() {
 					</Card>
 
 					<div className="flex flex-wrap items-center justify-between gap-3">
-						<p className="text-muted-foreground text-sm">
-							{total} akun DT · Halaman {currentPage}
+						<p className="text-muted-foreground text-xs tabular-nums">
+							{total} akun DT · Halaman {currentPage} dari {totalPages}
 						</p>
-						<div className="flex gap-2">
-							<Button
-								variant="outline"
+						<div className="flex items-center gap-1">
+							<IconAction
+								size="sm"
+								label="Halaman sebelumnya"
+								tooltip="Sebelumnya"
 								disabled={currentPage === 1}
+								icon={<ChevronLeft size={16} aria-hidden="true" />}
 								onClick={() => setPage(currentPage - 1)}
-							>
-								Sebelumnya
-							</Button>
-							<Button
-								variant="outline"
+							/>
+							<IconAction
+								size="sm"
+								label="Halaman berikutnya"
+								tooltip="Berikutnya"
 								disabled={currentPage * 20 >= total}
+								icon={<ChevronRight size={16} aria-hidden="true" />}
 								onClick={() => setPage(currentPage + 1)}
-							>
-								Berikutnya
-							</Button>
+							/>
 						</div>
 					</div>
 				</>
@@ -390,14 +428,15 @@ function AccountDtActions({
 
 	return (
 		<>
-			<div className="flex items-center gap-1">
+			<div className="flex items-center gap-0.5">
 				<Tooltip>
 					<TooltipTrigger
 						render={
 							<Button
 								variant="ghost"
-								size="icon"
-								className="resora-account-action size-11"
+								size="icon-sm"
+								data-resora-icon-action=""
+								className="resora-account-action text-muted-foreground hover:bg-surface-subtle hover:text-foreground"
 								aria-label={`Edit akun DT ${account.name}`}
 								onClick={() => {
 									setNotice("");
@@ -406,19 +445,18 @@ function AccountDtActions({
 							/>
 						}
 					>
-						<Pencil size={18} aria-hidden="true" />
+						<Pencil size={16} aria-hidden="true" />
 					</TooltipTrigger>
-					<TooltipContent className="rounded-lg">
-						Edit data akun DT
-					</TooltipContent>
+					<TooltipContent>Edit data akun DT</TooltipContent>
 				</Tooltip>
 				<Tooltip>
 					<TooltipTrigger
 						render={
 							<Button
 								variant="ghost"
-								size="icon"
-								className="resora-account-action size-11 text-destructive hover:bg-destructive/10 aria-disabled:opacity-50"
+								size="icon-sm"
+								data-resora-icon-action=""
+								className="resora-account-action text-muted-foreground hover:bg-[var(--danger-tint)] hover:text-danger aria-disabled:opacity-50"
 								aria-label={`Arsipkan akun DT ${account.name}`}
 								aria-disabled={!account.isActive}
 								onClick={() => {
@@ -428,9 +466,9 @@ function AccountDtActions({
 							/>
 						}
 					>
-						<Trash2 size={18} aria-hidden="true" />
+						<Trash2 size={16} aria-hidden="true" />
 					</TooltipTrigger>
-					<TooltipContent className="rounded-lg">
+					<TooltipContent>
 						{account.isActive
 							? "Nonaktifkan dan arsipkan akun DT"
 							: "Akun DT sudah diarsipkan"}
@@ -441,8 +479,9 @@ function AccountDtActions({
 						render={
 							<Button
 								variant="ghost"
-								size="icon"
-								className="resora-account-action size-11"
+								size="icon-sm"
+								data-resora-icon-action=""
+								className="resora-account-action text-muted-foreground hover:bg-surface-subtle hover:text-foreground"
 								aria-label={`Reset password akun DT ${account.name}`}
 								onClick={() => {
 									setNotice("");
@@ -451,11 +490,9 @@ function AccountDtActions({
 							/>
 						}
 					>
-						<KeyRound size={18} aria-hidden="true" />
+						<KeyRound size={16} aria-hidden="true" />
 					</TooltipTrigger>
-					<TooltipContent className="rounded-lg">
-						Reset password sementara
-					</TooltipContent>
+					<TooltipContent>Reset password sementara</TooltipContent>
 				</Tooltip>
 			</div>
 			{notice && (

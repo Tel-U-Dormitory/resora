@@ -74,16 +74,16 @@ export function DtPortalWorkspace() {
 						mengundang kamu.
 					</p>
 				</div>
-				<div className="flex flex-wrap gap-2">
+				<div className="flex flex-wrap items-center gap-2">
 					<Link
 						href="/scan"
-						className="focus-ring inline-flex min-h-11 items-center gap-2 rounded-xl bg-primary px-4 py-2 font-semibold text-primary-foreground text-sm hover:bg-primary-hover"
+						className="focus-ring inline-flex h-10 items-center gap-2 rounded-xl bg-primary px-4 font-semibold text-primary-foreground text-sm hover:bg-primary-hover sm:h-9 sm:rounded-lg"
 					>
 						<QrCode size={16} aria-hidden="true" /> Scan QR
 					</Link>
 					<Link
 						href="/attendance/history"
-						className="focus-ring inline-flex min-h-11 items-center gap-2 rounded-xl border border-border-control bg-surface px-4 py-2 font-semibold text-foreground text-sm hover:bg-muted"
+						className="focus-ring inline-flex h-10 items-center gap-2 rounded-xl border border-border bg-surface px-3.5 font-semibold text-foreground text-sm hover:border-border-control hover:bg-surface-subtle sm:h-9 sm:rounded-lg"
 					>
 						<History size={16} aria-hidden="true" /> Riwayat kehadiran
 					</Link>

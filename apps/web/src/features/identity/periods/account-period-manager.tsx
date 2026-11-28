@@ -4,9 +4,11 @@ import { Input } from "@resora/ui/components/input";
 import { Label } from "@resora/ui/components/label";
 import { Select } from "@resora/ui/components/select";
 import { useQuery } from "@tanstack/react-query";
+import { CalendarPlus, Plus } from "lucide-react";
 import { type ReactNode, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import { IconAction } from "@/components/ui/icon-action";
 import { queryErrorMessage } from "@/utils/request-error";
 import { queryClient, trpc, trpcClient } from "@/utils/trpc";
 import { AccountModal } from "../accounts/account-modal";
@@ -103,15 +105,19 @@ export default function AccountPeriodManager({
 						<h2 className="font-semibold">1. Tentukan periode tujuan</h2>
 						<Button
 							variant="outline"
+							size="sm"
+							leftIcon={<Plus size={15} aria-hidden="true" />}
 							disabled={pending}
 							onClick={() => open("create")}
 						>
 							Tambah periode
 						</Button>
 					</div>
-					<div className="flex flex-wrap items-end gap-3">
-						<div className="min-w-0 flex-1 space-y-2">
-							<Label htmlFor="assign-period">Periode menjabat</Label>
+					<div className="flex flex-wrap items-end gap-2">
+						<div className="min-w-0 flex-1 space-y-1.5">
+							<Label htmlFor="assign-period" className="text-xs">
+								Periode menjabat
+							</Label>
 							<Select
 								id="assign-period"
 								value={periodId}
@@ -128,16 +134,16 @@ export default function AccountPeriodManager({
 							</Select>
 						</div>
 						{period && (
-							<Button
-								variant="outline"
+							<IconAction
+								label={`Perpanjang tanggal akhir ${period.name}`}
+								tooltip="Perpanjang tanggal akhir"
 								disabled={pending}
+								icon={<CalendarPlus size={17} aria-hidden="true" />}
 								onClick={() => {
 									setExtension("");
 									open("extend");
 								}}
-							>
-								Perpanjang tanggal akhir
-							</Button>
+							/>
 						)}
 					</div>
 					<p className="text-muted-foreground text-sm">
@@ -168,7 +174,7 @@ export default function AccountPeriodManager({
 				</CardContent>
 			</Card>
 			{children}
-			<div className="resora-admin-period-actions z-10 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-surface p-4 shadow-lg">
+			<div className="resora-admin-period-actions z-10 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-surface/95 p-3.5 shadow-md backdrop-blur-sm">
 				<p className="text-sm">
 					<span className="font-semibold">
 						{selected.length} anggota dipilih

@@ -6,6 +6,7 @@ import {
 	DialogDescription,
 	DialogTitle,
 } from "@resora/ui/components/dialog";
+import { X } from "lucide-react";
 import { type ReactNode, useRef } from "react";
 import { Button } from "@/components/ui/button";
 
@@ -34,8 +35,8 @@ export function AccountModal({
 				className="resora-admin-dialog resora-administration-dialog"
 				initialFocus={titleRef}
 			>
-				<div className="mb-6 flex items-start justify-between gap-3">
-					<div className="space-y-2">
+				<div className="mb-5 flex items-start justify-between gap-3">
+					<div className="space-y-1.5">
 						<DialogTitle
 							ref={titleRef}
 							tabIndex={-1}
@@ -49,31 +50,19 @@ export function AccountModal({
 					</div>
 					<Button
 						type="button"
-						variant="outline"
+						variant="ghost"
 						size="icon"
+						data-resora-icon-action=""
 						aria-label="Tutup dialog"
+						title="Tutup"
 						disabled={busy}
 						onClick={onClose}
-						className="size-10 shrink-0 rounded-full"
+						className="shrink-0 rounded-full text-muted-foreground hover:bg-surface-subtle hover:text-foreground"
 					>
-						<svg
-							aria-hidden="true"
-							viewBox="0 0 16 16"
-							fill="none"
-							stroke="currentColor"
-							strokeWidth="1.75"
-							className="size-4"
-						>
-							<path d="m4 4 8 8M12 4l-8 8" />
-						</svg>
+						<X size={18} aria-hidden="true" />
 					</Button>
 				</div>
 				{children}
-				<div className="mt-4 flex justify-end">
-					<Button variant="outline" disabled={busy} onClick={onClose}>
-						Tutup
-					</Button>
-				</div>
 			</DialogContent>
 		</Dialog>
 	);

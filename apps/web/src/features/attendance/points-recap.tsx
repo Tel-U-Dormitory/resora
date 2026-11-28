@@ -10,11 +10,19 @@ import { Checkbox } from "@resora/ui/components/checkbox";
 import { Input } from "@resora/ui/components/input";
 import { Select } from "@resora/ui/components/select";
 import { useQuery } from "@tanstack/react-query";
+import {
+	ArrowLeft,
+	ChevronLeft,
+	ChevronRight,
+	Download,
+	RefreshCw,
+} from "lucide-react";
 import Link from "next/link";
 import { useRef, useState } from "react";
 import { eventErrorMessage } from "@/components/event-feedback";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import { IconAction } from "@/components/ui/icon-action";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { participantPage } from "@/utils/participant-page";
 import { trpc, trpcClient } from "@/utils/trpc";
@@ -92,8 +100,9 @@ export default function PointsRecap() {
 			<div className="space-y-2">
 				<Link
 					href="/events?view=manage"
-					className="focus-ring rounded-md text-primary text-sm underline"
+					className="focus-ring inline-flex items-center gap-1.5 rounded-md font-medium text-link text-xs hover:underline"
 				>
+					<ArrowLeft size={14} aria-hidden="true" />
 					Kembali ke kelola event
 				</Link>
 				<h1 className="font-bold text-2xl tracking-tight">
@@ -153,14 +162,17 @@ export default function PointsRecap() {
 									))}
 								</Select>
 							</label>
+							<IconAction
+								label="Perbarui rekap poin"
+								tooltip="Perbarui rekap"
+								loading={recap.isFetching}
+								disabled={!periodId || recap.isFetching || exporting}
+								icon={<RefreshCw size={15} aria-hidden="true" />}
+								onClick={() => recap.refetch()}
+							/>
 							<Button
 								variant="outline"
-								disabled={!periodId || recap.isFetching || exporting}
-								onClick={() => recap.refetch()}
-							>
-								Perbarui rekap
-							</Button>
-							<Button
+								leftIcon={<Download size={15} aria-hidden="true" />}
 								disabled={!report || recap.isFetching || exporting}
 								loading={exporting}
 								onClick={async () => {
@@ -567,24 +579,26 @@ export default function PointsRecap() {
 										</table>
 									</section>
 									<div className="flex flex-wrap items-center justify-between gap-3">
-										<p className="text-sm">
+										<p className="text-muted-foreground text-xs tabular-nums">
 											Halaman {visible.page} dari {visible.pages}
 										</p>
-										<div className="flex gap-2">
-											<Button
-												variant="outline"
+										<div className="flex items-center gap-1">
+											<IconAction
+												size="sm"
+												label="Halaman sebelumnya"
+												tooltip="Sebelumnya"
 												disabled={visible.page <= 1}
+												icon={<ChevronLeft size={16} aria-hidden="true" />}
 												onClick={() => setPage(visible.page - 1)}
-											>
-												Sebelumnya
-											</Button>
-											<Button
-												variant="outline"
+											/>
+											<IconAction
+												size="sm"
+												label="Halaman berikutnya"
+												tooltip="Berikutnya"
 												disabled={visible.page >= visible.pages}
+												icon={<ChevronRight size={16} aria-hidden="true" />}
 												onClick={() => setPage(visible.page + 1)}
-											>
-												Berikutnya
-											</Button>
+											/>
 										</div>
 									</div>
 								</>

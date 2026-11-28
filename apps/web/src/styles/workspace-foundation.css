@@ -118,29 +118,43 @@ body:has(.resora-workspace) {
 	border-color: var(--border-control);
 	font-size: var(--type-body);
 }
-:root:has(.resora-workspace)
-	:is(
-		button,
-		input:not([type="checkbox"]):not([type="radio"]),
-		select,
-		[data-slot="button"]
-	) {
-	min-height: 2.75rem;
-}
 :root:has(.resora-workspace) :is(button, [data-slot="button"]) {
 	font-size: var(--type-small);
+}
+@media (max-width: 1023px), (pointer: coarse) {
+	:root:has(.resora-workspace)
+		:is(
+			button,
+			input:not([type="checkbox"]):not([type="radio"]),
+			select,
+			[data-slot="button"]
+		) {
+		min-height: 2.75rem;
+	}
+	:root:has(.resora-workspace)
+		:is(button, [data-slot="button"]).bg-primary:not([role="tab"]):not(
+			[aria-pressed]
+		) {
+		min-height: 3rem;
+	}
+}
+@media (min-width: 1024px) and (pointer: fine) {
+	:root:has(.resora-workspace)
+		:is(input:not([type="checkbox"]):not([type="radio"]), select) {
+		min-height: 2.25rem;
+		font-size: var(--type-small);
+	}
 }
 :root:has(.resora-workspace)
 	:is(button, [data-slot="button"]).bg-primary:not([role="tab"]):not(
 		[aria-pressed]
 	) {
-	min-height: 3rem;
 	background: var(--primary);
 	color: var(--primary-foreground);
 }
 :root:has(.resora-workspace)
 	:is(button[role="tab"], fieldset button[aria-pressed]) {
-	min-height: 2.25rem;
+	min-height: 2.125rem;
 	border-radius: var(--workspace-radius-sm);
 }
 :root:has(.resora-workspace) :is(button, [data-slot="button"]).bg-primary svg {
@@ -188,7 +202,8 @@ body:has(.resora-workspace) {
 }
 .resora-workspace .resora-page {
 	width: 100%;
-	max-width: none;
+	max-width: var(--page-max-width);
+	margin-inline: auto;
 }
 .resora-workspace main#workspace-content h1:not(.text-xs) {
 	font-size: var(--type-page);
@@ -219,7 +234,7 @@ body:has(.resora-workspace) {
 	stroke: currentColor;
 }
 
-/* WCAG 2.2 AA contrast rule: #333333 on pastel brand (#FF6F6F / #A58BFF), #FFFFFF on destructive (#B91C1C). */
+/* WCAG 2.2 AA contrast rule: #FFFFFF on #FF6F6F / #A58BFF / #B91C1C, #333333 on #FFF46E. */
 :root:has(.resora-workspace)
 :is(button, [data-slot="button"], a, [data-resora-button]):is(
 	.bg-primary,

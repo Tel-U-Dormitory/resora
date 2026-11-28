@@ -10,13 +10,11 @@
 }
 :is(.resora-inbox, .resora-broadcast-dialog)
 	:is(p, h1, h2, h3, label, summary, a) {
-	overflow-wrap: anywhere;
+	overflow-wrap: break-word;
 	min-width: 0;
 }
 :is(.resora-inbox, .resora-broadcast-dialog) :is(button, a) {
 	max-width: 100%;
-	min-height: 2.375rem;
-	height: auto;
 }
 .resora-inbox > div,
 .resora-inbox > div > div {

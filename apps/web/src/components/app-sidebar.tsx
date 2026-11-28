@@ -69,19 +69,19 @@ export function AppSidebar({
 	}, [isMobile, setOpenMobile]);
 	return (
 		<Sidebar id="resora-sidebar" collapsible="icon" className="border-border">
-			<SidebarHeader className="h-16 justify-center border-border border-b px-3">
+			<SidebarHeader className="h-14 justify-center border-border border-b px-3">
 				<Link
 					href="/dashboard"
 					onClick={() => setOpenMobile(false)}
 					aria-label="RESORA · Beranda"
-					className="focus-ring flex h-12 items-center gap-2.5 overflow-hidden rounded-xl px-1 font-extrabold text-lg tracking-tight group-data-[collapsible=icon]:justify-center"
+					className="focus-ring flex h-10 items-center gap-2.5 overflow-hidden rounded-xl px-1 font-extrabold text-base tracking-tight group-data-[collapsible=icon]:justify-center"
 				>
 					<Image
 						src="/Logo-Teldorm.png"
 						alt=""
 						width={937}
 						height={1024}
-						className="h-9 w-9 shrink-0 object-contain"
+						className="h-8 w-8 shrink-0 object-contain"
 					/>
 					<span className={compact ? "sr-only" : "truncate"}>
 						RESORA<span className="text-primary">.</span>
@@ -96,11 +96,11 @@ export function AppSidebar({
 						aria-label={title}
 						role="navigation"
 					>
-						<SidebarGroupLabel className="font-semibold text-[11px] tracking-wide">
+						<SidebarGroupLabel className="font-semibold text-[11px] text-muted-foreground/80 uppercase tracking-wider">
 							{title}
 						</SidebarGroupLabel>
 						<SidebarGroupContent>
-							<SidebarMenu className="gap-1 group-data-[collapsible=icon]:items-center">
+							<SidebarMenu className="gap-0.5 group-data-[collapsible=icon]:items-center">
 								{items.map((item) => {
 									const Icon = icons[item.icon] ?? icons.dashboard;
 									if (item.disabled) {
@@ -115,7 +115,7 @@ export function AppSidebar({
 														children: badge ? `${label} · ${badge}` : label,
 														className: "rounded-lg",
 													}}
-													className="resora-sidebar-link h-11 cursor-not-allowed rounded-xl px-3 text-muted-foreground text-sm opacity-75 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0"
+													className="resora-sidebar-link h-9 cursor-not-allowed rounded-lg px-2.5 text-[13.5px] text-muted-foreground/80 opacity-60 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0"
 												>
 													<Icon aria-hidden="true" />
 													<span
@@ -127,8 +127,8 @@ export function AppSidebar({
 													>
 														<span className="truncate">{label}</span>
 														{badge && (
-															<span className="shrink-0 rounded-md border border-border bg-surface-subtle px-1.5 py-0.5 font-medium text-[10px] text-muted-foreground">
-																{badge}
+															<span className="shrink-0 rounded-full bg-surface-subtle px-1.5 py-0.5 font-medium text-[10px] text-muted-foreground">
+																Segera
 															</span>
 														)}
 													</span>
@@ -154,7 +154,7 @@ export function AppSidebar({
 												aria-label={label}
 												tooltip={{ children: label, className: "rounded-lg" }}
 												onClick={() => setOpenMobile(false)}
-												className="resora-sidebar-link h-11 rounded-xl px-3 text-sm group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0"
+												className="resora-sidebar-link h-9 rounded-lg px-2.5 text-[13.5px] group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0"
 											>
 												<Icon aria-hidden="true" />
 												<span className={compact ? "sr-only" : ""}>

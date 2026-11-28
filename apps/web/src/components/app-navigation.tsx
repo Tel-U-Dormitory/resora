@@ -1,6 +1,6 @@
 "use client";
 
-import { Grip, House, Inbox, QrCode, UserRound } from "lucide-react";
+import { Grip, House, Inbox, QrCode, UserRound, X } from "lucide-react";
 import type { Route } from "next";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
@@ -133,22 +133,24 @@ export function AppNavigation({
 							aria-labelledby="resora-apps-title"
 							className="resora-apps-panel fade-in-0 slide-in-from-bottom-4 animate-in duration-200"
 						>
-							<h2
-								id="resora-apps-title"
-								ref={title}
-								tabIndex={-1}
-								className="sr-only"
-							>
-								Apps
-							</h2>
-							<button
-								type="button"
-								onClick={close}
-								aria-label="Tutup Apps"
-								className="focus-ring sr-only rounded-lg border border-border bg-surface px-2.5 py-1 font-semibold text-foreground text-xs focus:not-sr-only focus:mb-2 focus:self-end"
-							>
-								Tutup
-							</button>
+							<div className="mb-3 flex items-center justify-between gap-2 px-1">
+								<h2
+									id="resora-apps-title"
+									ref={title}
+									tabIndex={-1}
+									className="font-bold text-foreground text-sm tracking-tight outline-none"
+								>
+									Apps
+								</h2>
+								<button
+									type="button"
+									onClick={close}
+									aria-label="Tutup Apps"
+									className="focus-ring inline-flex size-9 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-surface-subtle hover:text-foreground"
+								>
+									<X size={18} aria-hidden="true" />
+								</button>
+							</div>
 							<div className="resora-apps-grid">
 								{items.map(({ title: label, href, icon }) => {
 									const Icon = navigationIcons[icon];

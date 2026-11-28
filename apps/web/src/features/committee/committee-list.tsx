@@ -3,10 +3,19 @@
 import { Input } from "@resora/ui/components/input";
 import { Label } from "@resora/ui/components/label";
 import { useQuery } from "@tanstack/react-query";
+import {
+	ArrowUpRight,
+	ChevronLeft,
+	ChevronRight,
+	Plus,
+	Search,
+} from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { EmptyState } from "@/components/empty-state";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import { IconAction } from "@/components/ui/icon-action";
 import { trpc, trpcClient } from "@/utils/trpc";
 import { CommitteeDialog, CommitteeFields } from "./committee-dialog";
 import { committeeError } from "./committee-ui";
@@ -30,9 +39,9 @@ export default function CommitteeList() {
 		}
 	}, [data, page]);
 	return (
-		<section className="resora-page resora-committee resora-committee-list space-y-6">
+		<section className="resora-page resora-committee resora-committee-list space-y-5">
 			<div className="flex flex-wrap items-start justify-between gap-4">
-				<div className="space-y-1.5">
+				<div className="space-y-1">
 					<h1 className="font-bold text-2xl tracking-tight">
 						Kelola kepanitiaan
 					</h1>
@@ -40,22 +49,38 @@ export default function CommitteeList() {
 						Kelola divisi dinamis dan penugasan anggota Senior Resident.
 					</p>
 				</div>
-				<Button onClick={() => setCreating(true)}>Tambah kepanitiaan</Button>
+				<Button
+					leftIcon={<Plus size={16} aria-hidden="true" />}
+					onClick={() => setCreating(true)}
+				>
+					Tambah kepanitiaan
+				</Button>
 			</div>
 			<Card>
 				<CardContent className="space-y-4">
-					<div className="max-w-lg space-y-2">
-						<Label htmlFor="committee-search">Cari nama kepanitiaan</Label>
-						<Input
-							id="committee-search"
-							type="search"
-							maxLength={150}
-							value={search}
-							onChange={(event) => {
-								setSearch(event.target.value);
-								setPage(0);
-							}}
-						/>
+					<div className="max-w-lg space-y-1.5">
+						<Label htmlFor="committee-search" className="text-xs">
+							Cari nama kepanitiaan
+						</Label>
+						<div className="relative">
+							<Search
+								size={15}
+								aria-hidden="true"
+								className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-muted-foreground"
+							/>
+							<Input
+								id="committee-search"
+								type="search"
+								maxLength={150}
+								placeholder="Cari kepanitiaan…"
+								className="pl-9"
+								value={search}
+								onChange={(event) => {
+									setSearch(event.target.value);
+									setPage(0);
+								}}
+							/>
+						</div>
 					</div>
 					{query.fetchStatus === "paused" && (
 						<p role="status">
@@ -75,95 +100,102 @@ export default function CommitteeList() {
 					) : (
 						data && (
 							<>
-								<p className="text-muted-foreground text-sm">
+								<p className="text-muted-foreground text-xs tabular-nums">
 									{data.total} kepanitiaan ditemukan.
 								</p>
 								{!data.committees.length ? (
-									<div className="flex flex-col items-center justify-center px-4 py-8 text-center">
-										<svg
-											aria-hidden="true"
-											viewBox="0 0 96 80"
-											fill="none"
-											className="mx-auto mb-3 h-16 w-20 shrink-0"
-										>
-											<circle cx="38" cy="32" r="11" fill="#A58BFF" />
-											<path
-												d="M20 62c0-9.9 8.1-18 18-18s18 8.1 18 18H20Z"
-												fill="#EBE9FE"
-											/>
-											<circle cx="62" cy="36" r="9" fill="#FFF46E" />
-											<path
-												d="M48 62c0-7.7 6.3-14 14-14s14 6.3 14 14H48Z"
-												fill="#FF6F6F"
-											/>
-										</svg>
-										<h2 className="font-bold text-foreground text-sm sm:text-base">
-											Belum ada kepanitiaan yang sesuai.
-										</h2>
-										<p className="mt-1 max-w-xs text-muted-foreground text-xs sm:text-sm">
-											{search
+									<EmptyState
+										variant="folder"
+										title="Belum ada kepanitiaan yang sesuai."
+										description={
+											search
 												? "Ubah kata pencarian atau hapus pencarian untuk melihat semua kepanitiaan."
-												: "Mulai buat kepanitiaan untuk mengatur divisi dan anggota Senior Resident."}
-										</p>
-										<div className="mt-4">
-											{search ? (
+												: "Mulai buat kepanitiaan untuk mengatur divisi dan anggota Senior Resident."
+										}
+										action={
+											search ? (
 												<Button variant="outline" onClick={() => setSearch("")}>
 													Hapus pencarian
 												</Button>
 											) : (
-												<Button onClick={() => setCreating(true)}>
-													+ Tambah kepanitiaan
+												<Button
+													leftIcon={<Plus size={16} aria-hidden="true" />}
+													onClick={() => setCreating(true)}
+												>
+													Tambah kepanitiaan
 												</Button>
-											)}
-										</div>
-									</div>
+											)
+										}
+									/>
 								) : (
-									<ul className="grid gap-4 md:grid-cols-2">
+									<ul className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
 										{data.committees.map((row) => (
 											<li
 												key={row.id}
-												className="min-w-0 space-y-3 rounded-xl border border-border p-4"
+												className="flex min-w-0 flex-col justify-between gap-3 rounded-xl border border-border bg-surface p-4 transition-colors hover:border-border-control"
 											>
-												<h2 className="truncate font-semibold">{row.name}</h2>
-												<p className="line-clamp-2 whitespace-pre-wrap break-words text-muted-foreground text-sm">
-													{row.description || "Belum ada deskripsi."}
-												</p>
-												<p className="text-sm">
+												<div className="space-y-1.5">
+													<div className="flex items-start justify-between gap-2">
+														<h2 className="min-w-0 truncate font-semibold text-base">
+															<Link
+																href={`/committees/${row.id}`}
+																className="focus-ring rounded-md hover:text-primary"
+															>
+																{row.name}
+															</Link>
+														</h2>
+														<IconAction
+															size="sm"
+															href={`/committees/${row.id}`}
+															label={`Lihat dan kelola ${row.name}`}
+															tooltip="Kelola kepanitiaan"
+															icon={
+																<ArrowUpRight size={16} aria-hidden="true" />
+															}
+														/>
+													</div>
+													<p className="line-clamp-2 whitespace-pre-wrap break-words text-muted-foreground text-xs leading-relaxed">
+														{row.description || "Belum ada deskripsi."}
+													</p>
+												</div>
+												<p className="border-border border-t pt-2.5 text-muted-foreground text-xs tabular-nums">
 													{row.divisionCount} divisi · {row.memberCount} anggota
 												</p>
-												<Link
-													className="focus-ring inline-flex min-h-11 items-center rounded-lg px-2 font-semibold text-primary text-sm hover:underline"
-													href={`/committees/${row.id}`}
-												>
-													Lihat dan kelola
-												</Link>
 											</li>
 										))}
 									</ul>
 								)}
-								<nav
-									aria-label="Halaman kepanitiaan"
-									className="flex flex-wrap items-center justify-between gap-3"
-								>
-									<Button
-										variant="outline"
-										disabled={page === 0 || query.isFetching}
-										onClick={() => setPage(page - 1)}
+								{data.total > 20 && (
+									<nav
+										aria-label="Halaman kepanitiaan"
+										className="flex flex-wrap items-center justify-between gap-3 border-border border-t pt-3"
 									>
-										Sebelumnya
-									</Button>
-									<span className="text-sm">
-										Halaman {page + 1} dari{" "}
-										{Math.max(1, Math.ceil(data.total / 20))}
-									</span>
-									<Button
-										variant="outline"
-										disabled={(page + 1) * 20 >= data.total || query.isFetching}
-										onClick={() => setPage(page + 1)}
-									>
-										Berikutnya
-									</Button>
-								</nav>
+										<span className="text-muted-foreground text-xs tabular-nums">
+											Halaman {page + 1} dari{" "}
+											{Math.max(1, Math.ceil(data.total / 20))}
+										</span>
+										<div className="flex items-center gap-1">
+											<IconAction
+												size="sm"
+												label="Halaman sebelumnya"
+												tooltip="Sebelumnya"
+												disabled={page === 0 || query.isFetching}
+												icon={<ChevronLeft size={16} aria-hidden="true" />}
+												onClick={() => setPage(page - 1)}
+											/>
+											<IconAction
+												size="sm"
+												label="Halaman berikutnya"
+												tooltip="Berikutnya"
+												disabled={
+													(page + 1) * 20 >= data.total || query.isFetching
+												}
+												icon={<ChevronRight size={16} aria-hidden="true" />}
+												onClick={() => setPage(page + 1)}
+											/>
+										</div>
+									</nav>
+								)}
 							</>
 						)
 					)}

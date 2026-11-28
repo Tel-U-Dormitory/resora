@@ -125,12 +125,12 @@ export default function OwnHistory({ userId }: { userId: string }) {
 										<div className="flex min-w-0 items-center gap-2">
 											{item.attendanceAt ? (
 												<CheckCheck
-													className="size-3.5 shrink-0 text-emerald-600 dark:text-emerald-400"
+													className="size-3.5 shrink-0 text-success"
 													aria-hidden="true"
 												/>
 											) : (
 												<Clock3
-													className="size-3.5 shrink-0 text-amber-500 dark:text-amber-400"
+													className="size-3.5 shrink-0 text-warning"
 													aria-hidden="true"
 												/>
 											)}
@@ -157,7 +157,7 @@ export default function OwnHistory({ userId }: { userId: string }) {
 														</span>
 													</>
 												) : (
-													<span className="font-medium text-amber-600 dark:text-amber-400">
+													<span className="font-medium text-warning">
 														Check-in Belum tercatat
 													</span>
 												)}
@@ -179,7 +179,7 @@ export default function OwnHistory({ userId }: { userId: string }) {
 									</div>
 
 									<details className="group border-border border-t pt-2 text-xs">
-										<summary className="focus-ring flex w-full cursor-pointer list-none items-center justify-between rounded-md py-1 font-semibold text-blue-600 hover:text-blue-700 dark:text-blue-400 dark:hover:text-blue-300">
+										<summary className="focus-ring flex w-full cursor-pointer list-none items-center justify-between rounded-md py-1 font-semibold text-link hover:underline">
 											<span>Detail kehadiran</span>
 											<ChevronLeft
 												size={16}
@@ -227,9 +227,10 @@ export default function OwnHistory({ userId }: { userId: string }) {
 						<p className="text-muted-foreground text-sm">
 							Halaman {Math.floor(offset / 25) + 1}
 						</p>
-						<div className="flex gap-2">
+						<div className="flex gap-1.5">
 							<Button
 								variant="outline"
+								size="sm"
 								disabled={offset === 0 || history.isFetching}
 								onClick={() => setOffset(Math.max(0, offset - 25))}
 							>
@@ -237,6 +238,7 @@ export default function OwnHistory({ userId }: { userId: string }) {
 							</Button>
 							<Button
 								variant="outline"
+								size="sm"
 								disabled={
 									history.data?.nextOffset == null || history.isFetching
 								}

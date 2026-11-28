@@ -3,14 +3,14 @@
 	width: 100%;
 }
 .resora-profile :is(h1, h2, h3, p, dd, dt, a, summary, button) {
-	overflow-wrap: anywhere;
+	overflow-wrap: break-word;
 	min-width: 0;
 }
-.resora-profile :is(button, a) {
-	max-width: 100%;
-	white-space: normal;
-	height: auto;
-	min-height: 44px;
+@media (max-width: 1023px), (pointer: coarse) {
+	.resora-profile :is(button:not([data-resora-icon-action]), a) {
+		max-width: 100%;
+		min-height: 44px;
+	}
 }
 .resora-profile [data-slot="card"] {
 	padding-block: 0;
@@ -38,13 +38,13 @@
 }
 .resora-history :is(h1, h2, h3, p, dd, dt, a, summary, button, span, time) {
 	min-width: 0;
-	overflow-wrap: anywhere;
+	overflow-wrap: break-word;
 }
-.resora-history :is(a, button) {
-	max-width: 100%;
-	min-height: 2.5rem;
-	height: auto;
-	white-space: normal;
+@media (max-width: 1023px), (pointer: coarse) {
+	.resora-history :is(a, button:not([data-resora-icon-action])) {
+		max-width: 100%;
+		min-height: 2.5rem;
+	}
 }
 .resora-history nav > div {
 	flex-wrap: wrap;

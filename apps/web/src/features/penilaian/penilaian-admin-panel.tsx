@@ -643,7 +643,7 @@ export function PenilaianAdminPanel({
 															<Input
 																aria-label={`Mulai ${label}`}
 																type="date"
-																className="min-h-10 text-xs"
+																className="text-xs"
 																value={win.startsOn ?? ""}
 																onChange={(event) =>
 																	setCfgSchedules((prev) => ({
@@ -658,7 +658,7 @@ export function PenilaianAdminPanel({
 															<Input
 																aria-label={`Selesai ${label}`}
 																type="date"
-																className="min-h-10 text-xs"
+																className="text-xs"
 																value={win.endsOn ?? ""}
 																onChange={(event) =>
 																	setCfgSchedules((prev) => ({
@@ -674,7 +674,7 @@ export function PenilaianAdminPanel({
 														<Input
 															aria-label={`Catatan jadwal ${label}`}
 															placeholder="Catatan frekuensi / jadwal"
-															className="min-h-10 text-xs"
+															className="text-xs"
 															value={win.cadenceNote ?? ""}
 															onChange={(event) =>
 																setCfgSchedules((prev) => ({
@@ -695,7 +695,6 @@ export function PenilaianAdminPanel({
 									<Button
 										type="button"
 										variant="outline"
-										className="min-h-11"
 										disabled={
 											!cfgReason.trim() || updateConfigMutation.isPending
 										}
@@ -1006,7 +1005,7 @@ export function PenilaianAdminPanel({
 																	<option value="WEEKLY">Mingguan (10%)</option>
 																</Select>
 															</div>
-															<div className="inline-flex min-h-11 items-center gap-1.5 text-xs">
+															<div className="inline-flex h-9 items-center gap-1.5 text-xs">
 																<Checkbox
 																	id={`evt-mandatory-${evt.eventId}`}
 																	checked={draft.isMandatory}
@@ -1031,7 +1030,6 @@ export function PenilaianAdminPanel({
 															<Button
 																type="button"
 																size="sm"
-																className="min-h-11"
 																disabled={
 																	selectedPeriod.status === "FINAL" ||
 																	configureEventMutation.isPending
@@ -1072,7 +1070,6 @@ export function PenilaianAdminPanel({
 											type="button"
 											variant="outline"
 											size="sm"
-											className="min-h-11"
 											onClick={() =>
 												triggerCsvDownload(
 													`template-${sourceType.toLowerCase()}.csv`,

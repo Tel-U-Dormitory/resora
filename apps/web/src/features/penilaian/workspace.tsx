@@ -91,8 +91,8 @@ export function PenilaianWorkspace() {
 
 	if (capsQuery.isLoading || periodsQuery.isLoading) {
 		return (
-			<section className="space-y-4">
-				<h1 className="font-extrabold text-foreground text-xl sm:text-2xl">
+			<section className="resora-page space-y-4">
+				<h1 className="font-bold text-foreground text-xl tracking-tight sm:text-2xl">
 					Penilaian Kinerja SR
 				</h1>
 				<Card>
@@ -108,8 +108,8 @@ export function PenilaianWorkspace() {
 
 	if (capsQuery.error || periodsQuery.error) {
 		return (
-			<section className="space-y-4">
-				<h1 className="font-extrabold text-foreground text-xl sm:text-2xl">
+			<section className="resora-page space-y-4">
+				<h1 className="font-bold text-foreground text-xl tracking-tight sm:text-2xl">
 					Penilaian Kinerja SR
 				</h1>
 				<Card>
@@ -124,7 +124,7 @@ export function PenilaianWorkspace() {
 	}
 
 	return (
-		<section className="space-y-4 sm:space-y-5">
+		<section className="resora-page space-y-4 sm:space-y-5">
 			<header className="flex flex-wrap items-center justify-between gap-3">
 				<div className="space-y-1">
 					<h1 className="font-extrabold text-foreground text-xl sm:text-2xl">

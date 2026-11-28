@@ -1,24 +1,23 @@
 .resora-administration {
 	width: 100%;
 	min-width: 0;
-	max-width: none;
 }
 :is(.resora-administration, .resora-administration-dialog)
 	:is(h1, h2, h3, p, span, dt, dd, label, legend, summary, a, button) {
 	min-width: 0;
-	overflow-wrap: anywhere;
+	overflow-wrap: break-word;
 }
 :is(.resora-administration, .resora-administration-dialog)
 	:is(button, a, summary) {
 	max-width: 100%;
-	min-height: 44px;
-	height: auto;
-	white-space: normal;
 	transition-property: background-color, border-color, color, box-shadow;
 }
-:is(.resora-administration, .resora-administration-dialog)
-	.flex:not(.flex-col) {
-	flex-wrap: wrap;
+@media (max-width: 1023px), (pointer: coarse) {
+	:is(.resora-administration, .resora-administration-dialog)
+		:is(button:not([data-resora-icon-action]), summary) {
+		min-height: 44px;
+		height: auto;
+	}
 }
 .resora-administration
 	:is([data-resora-card-content], [data-resora-card-header]) {
@@ -99,9 +98,6 @@
 		font-weight: 600;
 		margin-bottom: 0.125rem;
 	}
-}
-.resora-administration .text-xs {
-	font-size: var(--type-small);
 }
 .resora-administration-dialog {
 	width: calc(100% - 32px);

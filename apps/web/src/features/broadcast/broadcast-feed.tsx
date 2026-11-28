@@ -3,10 +3,26 @@
 import { Input } from "@resora/ui/components/input";
 import { Label } from "@resora/ui/components/label";
 import { useQuery } from "@tanstack/react-query";
+import {
+	Archive,
+	Bell,
+	ChevronLeft,
+	ChevronRight,
+	ExternalLink,
+	Eye,
+	History,
+	Megaphone,
+	MessageSquare,
+	Pencil,
+	Plus,
+	Search,
+} from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { EmptyState } from "@/components/empty-state";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import { IconAction } from "@/components/ui/icon-action";
 import { trpc } from "@/utils/trpc";
 import { formatEventTime } from "../../components/event-feedback";
 import { BroadcastDialog } from "./broadcast-dialog";
@@ -132,19 +148,24 @@ export default function BroadcastFeed({
 						canManage &&
 						view !== "HISTORY" &&
 						Boolean(displayed?.length) && (
-							<Button onClick={() => setAction({ kind: "create" })}>
+							<Button
+								size="sm"
+								leftIcon={<Plus size={15} aria-hidden="true" />}
+								onClick={() => setAction({ kind: "create" })}
+							>
 								Buat Pengumuman
 							</Button>
 						)}
 					{!synthetic && (
 						<Link
-							className="focus-ring inline-flex min-h-9 items-center rounded-xl border border-border bg-surface px-3 font-semibold text-foreground text-xs hover:bg-surface-subtle"
+							className="focus-ring inline-flex h-8 items-center gap-1.5 rounded-lg border border-border bg-surface px-3 font-semibold text-foreground text-xs hover:border-border-control hover:bg-surface-subtle"
 							href={
 								view === "LATEST" || view === "HISTORY"
 									? "/broadcasts"
 									: "/broadcasts/history"
 							}
 						>
+							{view === "ACTIVE" && <History size={14} aria-hidden="true" />}
 							{view === "LATEST"
 								? "Lihat Semua"
 								: view === "HISTORY"
@@ -160,17 +181,11 @@ export default function BroadcastFeed({
 						Cari di halaman ini
 					</Label>
 					<div className="relative">
-						<svg
+						<Search
+							size={15}
 							aria-hidden="true"
-							viewBox="0 0 20 20"
-							fill="none"
-							stroke="currentColor"
-							strokeWidth="1.75"
-							className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted-foreground"
-						>
-							<circle cx="9" cy="9" r="6" />
-							<path d="m14 14 3.5 3.5" />
-						</svg>
+							className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-muted-foreground"
+						/>
 						<Input
 							id="inbox-search"
 							type="search"
@@ -178,7 +193,7 @@ export default function BroadcastFeed({
 							onChange={(event) => setSearch(event.target.value)}
 							placeholder="Cari pengumuman…"
 							aria-describedby="inbox-search-hint"
-							className="rounded-xl pl-10"
+							className="rounded-xl pl-9"
 						/>
 					</div>
 					<p id="inbox-search-hint" className="sr-only">
@@ -216,71 +231,44 @@ export default function BroadcastFeed({
 					)}
 					{!displayed?.length ? (
 						<Card>
-							<CardContent className="flex flex-col items-center justify-center px-4 py-6 text-center">
-								<svg
-									aria-hidden="true"
-									viewBox="0 0 96 80"
-									fill="none"
-									className="mx-auto mb-3 h-16 w-20 shrink-0"
-								>
-									<rect
-										x="16"
-										y="20"
-										width="64"
-										height="44"
-										rx="12"
-										fill="#EBE9FE"
-										stroke="#A58BFF"
-										strokeWidth="2"
-									/>
-									<path
-										d="M18 26l30 20 30-20"
-										stroke="#5B4FE9"
-										strokeWidth="2.5"
-										strokeLinecap="round"
-										strokeLinejoin="round"
-									/>
-									<circle cx="72" cy="22" r="9" fill="#FF6F6F" />
-									<path
-										d="M72 18v5m0 3h.01"
-										stroke="#FFFFFF"
-										strokeWidth="2.2"
-										strokeLinecap="round"
-									/>
-								</svg>
-								<p className="font-bold text-foreground text-sm">
-									{items?.length && keyword
-										? "Tidak ada pengumuman yang cocok di halaman ini."
-										: view === "HISTORY"
-											? "Belum ada riwayat pengumuman."
-											: "Belum ada pengumuman aktif."}
-								</p>
-								<p className="mt-1 max-w-xs text-muted-foreground text-xs">
-									{items?.length && keyword
-										? "Ubah kata kunci atau hapus pencarian untuk melihat semua pengumuman."
-										: view === "HISTORY"
-											? "Pengumuman yang kedaluwarsa atau diarsipkan akan tampil di sini."
-											: !synthetic && canManage
-												? "Mulai terbitkan pengumuman baru untuk seluruh Senior Resident."
-												: "Informasi terbaru dari pengurus akan muncul di sini."}
-								</p>
-								{keyword ? (
-									<div className="mt-4">
-										<Button variant="outline" onClick={() => setSearch("")}>
-											Hapus pencarian
-										</Button>
-									</div>
-								) : (
-									!synthetic &&
-									canManage &&
-									view !== "HISTORY" && (
-										<div className="mt-4">
-											<Button onClick={() => setAction({ kind: "create" })}>
-												Buat Pengumuman
+							<CardContent className="p-3">
+								<EmptyState
+									variant="inbox"
+									title={
+										items?.length && keyword
+											? "Tidak ada pengumuman yang cocok di halaman ini."
+											: view === "HISTORY"
+												? "Belum ada riwayat pengumuman."
+												: "Belum ada pengumuman aktif."
+									}
+									description={
+										items?.length && keyword
+											? "Ubah kata kunci atau hapus pencarian untuk melihat semua pengumuman."
+											: view === "HISTORY"
+												? "Pengumuman yang kedaluwarsa atau diarsipkan akan tampil di sini."
+												: !synthetic && canManage
+													? "Mulai terbitkan pengumuman baru untuk seluruh Senior Resident."
+													: "Informasi terbaru dari pengurus akan muncul di sini."
+									}
+									action={
+										keyword ? (
+											<Button variant="outline" onClick={() => setSearch("")}>
+												Hapus pencarian
 											</Button>
-										</div>
-									)
-								)}
+										) : (
+											!synthetic &&
+											canManage &&
+											view !== "HISTORY" && (
+												<Button
+													leftIcon={<Plus size={15} aria-hidden="true" />}
+													onClick={() => setAction({ kind: "create" })}
+												>
+													Buat Pengumuman
+												</Button>
+											)
+										)
+									}
+								/>
 							</CardContent>
 						</Card>
 					) : (
@@ -297,6 +285,12 @@ export default function BroadcastFeed({
 							>
 								{displayed?.map((item, index) => {
 									const link = safeBroadcastLink(item.linkUrl);
+									const ToneIcon =
+										index % 3 === 1
+											? Bell
+											: index % 3 === 2
+												? MessageSquare
+												: Megaphone;
 									if (view === "LATEST") {
 										return (
 											<Card
@@ -324,30 +318,7 @@ export default function BroadcastFeed({
 															data-tone={index % 3}
 															aria-hidden="true"
 														>
-															<svg
-																aria-hidden="true"
-																viewBox="0 0 24 24"
-																fill="none"
-																stroke="currentColor"
-																strokeWidth="2"
-																strokeLinecap="round"
-																strokeLinejoin="round"
-																className="size-5"
-															>
-																{index % 3 === 1 ? (
-																	<>
-																		<path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9" />
-																		<path d="M13.73 21a2 2 0 0 1-3.46 0" />
-																	</>
-																) : index % 3 === 2 ? (
-																	<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
-																) : (
-																	<>
-																		<path d="m3 11 18-5v12L3 14v-3z" />
-																		<path d="M11.6 16.8a3 3 0 1 1-5.8-1.6" />
-																	</>
-																)}
-															</svg>
+															<ToneIcon size={18} aria-hidden="true" />
 														</span>
 													</div>
 													{deckExpanded && (
@@ -363,68 +334,94 @@ export default function BroadcastFeed({
 																	{formatEventTime(item.expiresAt)}
 																</span>
 															</div>
-															<div className="flex flex-wrap items-center gap-2">
-																{synthetic ? (
-																	<details className="w-full">
-																		<summary className="focus-ring min-h-10 cursor-pointer rounded-xl border border-border px-3 py-2 text-xs">
-																			Baca selengkapnya
-																		</summary>
-																		<p className="mt-2 whitespace-pre-wrap text-xs">
-																			{item.content}
-																		</p>
-																	</details>
-																) : (
-																	<Button
-																		variant="outline"
-																		onClick={() =>
-																			setAction({ kind: "detail", id: item.id })
-																		}
-																	>
-																		Baca Selengkapnya
-																	</Button>
-																)}
-																{link && (
-																	<a
-																		href={link}
-																		target="_blank"
-																		rel="noopener noreferrer"
-																		className="focus-ring inline-flex min-h-10 items-center rounded-lg px-2 font-semibold text-primary text-xs"
-																	>
-																		Informasi tambahan
-																	</a>
-																)}
+															<div className="flex flex-wrap items-center justify-between gap-2">
+																<div className="flex flex-wrap items-center gap-1.5">
+																	{synthetic ? (
+																		<details className="w-full">
+																			<summary className="focus-ring min-h-9 cursor-pointer rounded-lg border border-border px-3 py-1.5 text-xs">
+																				Baca selengkapnya
+																			</summary>
+																			<p className="mt-2 whitespace-pre-wrap text-xs">
+																				{item.content}
+																			</p>
+																		</details>
+																	) : (
+																		<Button
+																			size="sm"
+																			variant="ghost"
+																			leftIcon={
+																				<Eye size={14} aria-hidden="true" />
+																			}
+																			onClick={() =>
+																				setAction({
+																					kind: "detail",
+																					id: item.id,
+																				})
+																			}
+																		>
+																			Baca Selengkapnya
+																		</Button>
+																	)}
+																	{link && (
+																		<a
+																			href={link}
+																			target="_blank"
+																			rel="noopener noreferrer"
+																			className="focus-ring inline-flex h-8 items-center gap-1 rounded-lg px-2 font-semibold text-link text-xs hover:bg-surface-subtle"
+																		>
+																			<ExternalLink
+																				size={13}
+																				aria-hidden="true"
+																			/>
+																			Informasi tambahan
+																		</a>
+																	)}
+																</div>
+																{item.status === "ACTIVE" &&
+																	(item.canEdit || item.canArchive) && (
+																		<div className="flex items-center gap-0.5">
+																			{item.canEdit && (
+																				<IconAction
+																					size="sm"
+																					label={`Edit ${item.title}`}
+																					tooltip="Edit pengumuman"
+																					icon={
+																						<Pencil
+																							size={15}
+																							aria-hidden="true"
+																						/>
+																					}
+																					onClick={() =>
+																						setAction({
+																							kind: "edit",
+																							id: item.id,
+																						})
+																					}
+																				/>
+																			)}
+																			{item.canArchive && (
+																				<IconAction
+																					size="sm"
+																					tone="danger"
+																					label={`Arsipkan ${item.title}`}
+																					tooltip="Arsipkan pengumuman"
+																					icon={
+																						<Archive
+																							size={15}
+																							aria-hidden="true"
+																						/>
+																					}
+																					onClick={() =>
+																						setAction({
+																							kind: "archive",
+																							id: item.id,
+																						})
+																					}
+																				/>
+																			)}
+																		</div>
+																	)}
 															</div>
-															{item.status === "ACTIVE" &&
-																(item.canEdit || item.canArchive) && (
-																	<div className="flex flex-wrap gap-2 pt-1">
-																		{item.canEdit && (
-																			<Button
-																				variant="outline"
-																				onClick={() =>
-																					setAction({
-																						kind: "edit",
-																						id: item.id,
-																					})
-																				}
-																			>
-																				Edit
-																			</Button>
-																		)}
-																		{item.canArchive && (
-																			<Button
-																				variant="outline"
-																				onClick={() =>
-																					setAction({
-																						kind: "archive",
-																						id: item.id,
-																					})
-																				}
-																			>
-																				Arsipkan
-																			</Button>
-																		)}
-																	</div>
-																)}
 														</div>
 													)}
 												</CardContent>
@@ -440,30 +437,7 @@ export default function BroadcastFeed({
 														data-tone={index % 3}
 														aria-hidden="true"
 													>
-														<svg
-															aria-hidden="true"
-															viewBox="0 0 24 24"
-															fill="none"
-															stroke="currentColor"
-															strokeWidth="2"
-															strokeLinecap="round"
-															strokeLinejoin="round"
-															className="size-5"
-														>
-															{index % 3 === 1 ? (
-																<>
-																	<path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9" />
-																	<path d="M13.73 21a2 2 0 0 1-3.46 0" />
-																</>
-															) : index % 3 === 2 ? (
-																<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
-															) : (
-																<>
-																	<path d="m3 11 18-5v12L3 14v-3z" />
-																	<path d="M11.6 16.8a3 3 0 1 1-5.8-1.6" />
-																</>
-															)}
-														</svg>
+														<ToneIcon size={18} aria-hidden="true" />
 													</span>
 													<div className="min-w-0 flex-1 space-y-0.5">
 														<div className="flex items-center justify-between gap-2">
@@ -498,10 +472,10 @@ export default function BroadcastFeed({
 													)}
 												</div>
 												<div className="flex flex-wrap items-center justify-between gap-2 border-border border-t pt-2">
-													<div className="flex flex-wrap items-center gap-2">
+													<div className="flex flex-wrap items-center gap-1.5">
 														{synthetic ? (
 															<details className="w-full">
-																<summary className="focus-ring min-h-9 cursor-pointer rounded-xl border border-border px-3 py-2 text-xs">
+																<summary className="focus-ring min-h-9 cursor-pointer rounded-lg border border-border px-3 py-1.5 text-xs">
 																	Baca selengkapnya
 																</summary>
 																<p className="mt-2 whitespace-pre-wrap text-xs">
@@ -510,7 +484,9 @@ export default function BroadcastFeed({
 															</details>
 														) : (
 															<Button
-																variant="outline"
+																size="sm"
+																variant="ghost"
+																leftIcon={<Eye size={14} aria-hidden="true" />}
 																onClick={() =>
 																	setAction({ kind: "detail", id: item.id })
 																}
@@ -523,8 +499,9 @@ export default function BroadcastFeed({
 																href={link}
 																target="_blank"
 																rel="noopener noreferrer"
-																className="focus-ring inline-flex min-h-9 items-center rounded-lg px-2 font-semibold text-primary text-xs"
+																className="focus-ring inline-flex h-8 items-center gap-1 rounded-lg px-2 font-semibold text-link text-xs hover:bg-surface-subtle"
 															>
+																<ExternalLink size={13} aria-hidden="true" />
 																Tautan
 															</a>
 														)}
@@ -532,36 +509,38 @@ export default function BroadcastFeed({
 													{view !== "HISTORY" &&
 														item.status === "ACTIVE" &&
 														(item.canEdit || item.canArchive) && (
-															<details>
-																<summary className="focus-ring inline-flex min-h-9 cursor-pointer list-none items-center rounded-lg border border-border px-2.5 py-1.5 font-semibold text-muted-foreground text-xs hover:bg-surface-subtle hover:text-foreground">
-																	Kelola
-																</summary>
-																<div className="mt-2 flex flex-wrap gap-2">
-																	{item.canEdit && (
-																		<Button
-																			variant="outline"
-																			onClick={() =>
-																				setAction({ kind: "edit", id: item.id })
-																			}
-																		>
-																			Edit
-																		</Button>
-																	)}
-																	{item.canArchive && (
-																		<Button
-																			variant="outline"
-																			onClick={() =>
-																				setAction({
-																					kind: "archive",
-																					id: item.id,
-																				})
-																			}
-																		>
-																			Arsipkan
-																		</Button>
-																	)}
-																</div>
-															</details>
+															<div className="flex items-center gap-0.5">
+																{item.canEdit && (
+																	<IconAction
+																		size="sm"
+																		label={`Edit ${item.title}`}
+																		tooltip="Edit"
+																		icon={
+																			<Pencil size={15} aria-hidden="true" />
+																		}
+																		onClick={() =>
+																			setAction({ kind: "edit", id: item.id })
+																		}
+																	/>
+																)}
+																{item.canArchive && (
+																	<IconAction
+																		size="sm"
+																		tone="danger"
+																		label={`Arsipkan ${item.title}`}
+																		tooltip="Arsipkan"
+																		icon={
+																			<Archive size={15} aria-hidden="true" />
+																		}
+																		onClick={() =>
+																			setAction({
+																				kind: "archive",
+																				id: item.id,
+																			})
+																		}
+																	/>
+																)}
+															</div>
 														)}
 												</div>
 											</CardContent>
@@ -587,29 +566,33 @@ export default function BroadcastFeed({
 							aria-label="Halaman pengumuman"
 							className="flex items-center justify-between gap-2"
 						>
-							<Button
-								variant="outline"
-								disabled={page === 0 || query.isFetching}
-								onClick={() => {
-									setPage(page - 1);
-									setSearch("");
-								}}
-							>
-								Sebelumnya
-							</Button>
-							<span className="whitespace-nowrap text-muted-foreground text-xs">
+							<span className="whitespace-nowrap text-muted-foreground text-xs tabular-nums">
 								Halaman {Math.min(page, lastPage) + 1} dari {lastPage + 1}
 							</span>
-							<Button
-								variant="outline"
-								disabled={page >= lastPage || query.isFetching}
-								onClick={() => {
-									setPage(page + 1);
-									setSearch("");
-								}}
-							>
-								Berikutnya
-							</Button>
+							<div className="flex items-center gap-1">
+								<IconAction
+									size="sm"
+									label="Halaman sebelumnya"
+									tooltip="Sebelumnya"
+									disabled={page === 0 || query.isFetching}
+									icon={<ChevronLeft size={16} aria-hidden="true" />}
+									onClick={() => {
+										setPage(page - 1);
+										setSearch("");
+									}}
+								/>
+								<IconAction
+									size="sm"
+									label="Halaman berikutnya"
+									tooltip="Berikutnya"
+									disabled={page >= lastPage || query.isFetching}
+									icon={<ChevronRight size={16} aria-hidden="true" />}
+									onClick={() => {
+										setPage(page + 1);
+										setSearch("");
+									}}
+								/>
+							</div>
 						</nav>
 					)}
 				</>

@@ -7,11 +7,26 @@ import {
 	DialogDescription,
 	DialogTitle,
 } from "@resora/ui/components/dialog";
+import {
+	DropdownMenu,
+	DropdownMenuContent,
+	DropdownMenuItem,
+	DropdownMenuTrigger,
+} from "@resora/ui/components/dropdown-menu";
 import { Input } from "@resora/ui/components/input";
 import { useQuery } from "@tanstack/react-query";
+import {
+	ChevronDown,
+	ChevronLeft,
+	ChevronRight,
+	Download,
+	Eye,
+	Printer,
+} from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import { IconAction } from "@/components/ui/icon-action";
 import { trpc, trpcClient } from "@/utils/trpc";
 import {
 	formatPenilaianScore,
@@ -137,34 +152,37 @@ export function PenilaianAnalyticsPanel({
 								Versi {analytics.period.version}
 							</p>
 						</div>
-						<div className="flex flex-wrap gap-2 print:hidden">
-							<Button
-								type="button"
-								variant="outline"
-								size="sm"
-								className="min-h-11"
+						<div className="flex flex-wrap items-center gap-2 print:hidden">
+							<IconAction
+								icon={Printer}
+								label="Cetak / Simpan PDF"
+								tooltip="Cetak atau simpan PDF"
 								onClick={() => window.print()}
-							>
-								Cetak / Simpan PDF
-							</Button>
-							<Button
-								type="button"
-								variant="outline"
-								size="sm"
-								className="min-h-11"
-								onClick={() => void handleExport(false)}
-							>
-								Ekspor Rekap CSV
-							</Button>
-							<Button
-								type="button"
-								variant="outline"
-								size="sm"
-								className="min-h-11"
-								onClick={() => void handleExport(true)}
-							>
-								Ekspor Agregat Departemen
-							</Button>
+							/>
+							<DropdownMenu>
+								<DropdownMenuTrigger
+									render={
+										<Button
+											type="button"
+											variant="outline"
+											size="sm"
+											className="gap-1.5"
+										/>
+									}
+								>
+									<Download size={14} aria-hidden="true" />
+									<span>Ekspor CSV</span>
+									<ChevronDown size={14} aria-hidden="true" />
+								</DropdownMenuTrigger>
+								<DropdownMenuContent align="end">
+									<DropdownMenuItem onClick={() => void handleExport(false)}>
+										Ekspor Rekap CSV
+									</DropdownMenuItem>
+									<DropdownMenuItem onClick={() => void handleExport(true)}>
+										Ekspor Agregat Departemen
+									</DropdownMenuItem>
+								</DropdownMenuContent>
+							</DropdownMenu>
 						</div>
 					</div>
 
@@ -366,15 +384,13 @@ export function PenilaianAnalyticsPanel({
 													{formatPenilaianScore(row.externalScoreAverage)}
 												</td>
 												<td className="px-3 py-2.5 text-right">
-													<Button
-														type="button"
-														variant="outline"
+													<IconAction
+														icon={Eye}
+														label={`Lihat detail ${row.name ?? "SR"}`}
+														tooltip="Lihat detail"
 														size="sm"
-														className="min-h-11"
 														onClick={() => setSelectedTargetUserId(row.userId)}
-													>
-														Detail
-													</Button>
+													/>
 												</td>
 											</tr>
 										));
@@ -388,31 +404,27 @@ export function PenilaianAnalyticsPanel({
 								Halaman {Math.min(page, Math.ceil(recap.rows.length / 15))} dari{" "}
 								{Math.ceil(recap.rows.length / 15)} · {recap.rows.length} SR
 							</p>
-							<div className="flex items-center gap-2">
-								<Button
-									type="button"
-									variant="outline"
+							<div className="flex items-center gap-1">
+								<IconAction
+									icon={ChevronLeft}
+									label="Halaman sebelumnya"
+									tooltip="Sebelumnya"
 									size="sm"
-									className="min-h-10"
 									disabled={page <= 1}
 									onClick={() => setPage((p) => Math.max(1, p - 1))}
-								>
-									Sebelumnya
-								</Button>
-								<Button
-									type="button"
-									variant="outline"
+								/>
+								<IconAction
+									icon={ChevronRight}
+									label="Halaman berikutnya"
+									tooltip="Berikutnya"
 									size="sm"
-									className="min-h-10"
 									disabled={page >= Math.ceil(recap.rows.length / 15)}
 									onClick={() =>
 										setPage((p) =>
 											Math.min(Math.ceil(recap.rows.length / 15), p + 1),
 										)
 									}
-								>
-									Berikutnya
-								</Button>
+								/>
 							</div>
 						</div>
 					)}

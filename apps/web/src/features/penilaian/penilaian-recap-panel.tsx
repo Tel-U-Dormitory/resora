@@ -3,6 +3,7 @@
 import { Printer } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import { IconAction } from "@/components/ui/icon-action";
 import {
 	formatPenilaianScore,
 	penilaianErrorMessage,
@@ -141,13 +142,9 @@ export function PenilaianRecapPanel({
 					<p role="alert" className="font-medium text-danger text-sm">
 						{penilaianErrorMessage(error)}
 					</p>
-					<button
-						type="button"
-						onClick={onRetry}
-						className="focus-ring min-h-11 rounded-xl border border-border bg-surface px-4 font-semibold text-sm hover:bg-surface-subtle"
-					>
+					<Button type="button" variant="outline" onClick={onRetry}>
 						Muat ulang
-					</button>
+					</Button>
 				</CardContent>
 			</Card>
 		);
@@ -242,16 +239,13 @@ export function PenilaianRecapPanel({
 							</p>
 						</div>
 						<div className="flex flex-wrap items-center gap-2">
-							<Button
-								type="button"
-								variant="outline"
-								size="sm"
-								className="min-h-10 gap-1.5 print:hidden"
+							<IconAction
+								icon={Printer}
+								label="Cetak / Simpan PDF"
+								tooltip="Cetak atau simpan PDF"
+								className="print:hidden"
 								onClick={() => window.print()}
-							>
-								<Printer size={14} aria-hidden="true" />
-								<span>Cetak / Simpan PDF</span>
-							</Button>
+							/>
 							<span
 								className={`rounded-full border px-3 py-1 font-bold text-xs ${penilaianStatusBadgeClass("FINAL")}`}
 							>

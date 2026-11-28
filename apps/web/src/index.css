@@ -148,7 +148,6 @@
 
 /* Dialog portals sit outside the workspace; keep shared action sizing consistent. */
 .resora-admin-dialog [data-slot="button"] {
-	min-height: 2.75rem;
 	border-radius: 0.75rem;
 	transition-property: background-color, border-color, box-shadow, color;
 }
@@ -174,7 +173,7 @@
 .resora-workspace main h1:not(.text-xs),
 .resora-workspace main h2,
 .resora-workspace main h3 {
-	overflow-wrap: anywhere;
+	overflow-wrap: break-word;
 }
 .resora-workspace [data-slot="button"] {
 	cursor: pointer;
@@ -182,7 +181,6 @@
 .resora-workspace main [data-slot="button"] {
 	cursor: pointer;
 	border-radius: var(--workspace-radius-control, 0.75rem);
-	min-height: 2.75rem;
 	transition-property: background-color, border-color, box-shadow, color;
 }
 .resora-workspace button:disabled {
@@ -192,7 +190,6 @@
 	main
 	:is(input:not([type="checkbox"]):not([type="radio"]), select, textarea) {
 	border-radius: var(--workspace-radius-control, 0.75rem);
-	min-height: 2.75rem;
 }
 .resora-workspace main :is(input[type="checkbox"], input[type="radio"]) {
 	accent-color: var(--primary);
@@ -210,17 +207,17 @@
 .resora-workspace main th {
 	white-space: nowrap;
 	font-size: 0.75rem;
+	letter-spacing: 0.01em;
 }
 .resora-workspace main tbody tr {
-	transition: background-color 0.15s;
+	transition: background-color 140ms ease;
 }
 .resora-workspace main tbody tr:hover {
-	background: var(--surface-subtle, var(--muted));
-}
-@media (min-width: 640px) {
-	.resora-workspace main [data-slot="button"].h-8 {
-		min-height: 2.25rem;
-	}
+	background: color-mix(
+		in srgb,
+		var(--surface-subtle, var(--muted)) 65%,
+		transparent
+	);
 }
 @media (max-width: 639px) {
 	.resora-workspace
@@ -241,11 +238,11 @@
 	main
 	label
 	> :is(input:not([type="checkbox"]):not([type="radio"]), select, textarea) {
-	margin-top: 0.5rem;
+	margin-top: 0.375rem;
 }
 .resora-workspace header [data-slot="button"] {
-	min-width: 2.75rem;
-	min-height: 2.75rem;
+	min-width: 2.25rem;
+	min-height: 2.25rem;
 }
 [data-mobile="true"][data-sidebar="sidebar"] {
 	--sidebar: var(--surface);

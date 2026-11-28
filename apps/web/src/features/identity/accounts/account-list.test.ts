@@ -67,8 +67,17 @@ function fixture(file: string) {
 			default: "AccountDtPanel",
 		},
 		"next/link": { __esModule: true, default: "Link" },
-		"lucide-react": { ChevronLeft: "ChevronLeft", Plus: "Plus", UserCog: "UserCog" },
+		"lucide-react": {
+			ChevronLeft: "ChevronLeft",
+			ChevronRight: "ChevronRight",
+			Plus: "Plus",
+			RefreshCw: "RefreshCw",
+			RotateCcw: "RotateCcw",
+			Search: "Search",
+			UserCog: "UserCog",
+		},
 		"@/components/ui/button": { Button: "Button" },
+		"@/components/ui/icon-action": { IconAction: "IconAction" },
 		"@/components/ui/card": { Card: "Card", CardContent: "CardContent" },
 		"@/components/ui/tabs": {
 			Tabs: "Tabs",
@@ -151,7 +160,9 @@ test("./account-list.tsx exposes separate Akun SR and Akun DT tabs and AccountDt
 			useQuery: () => ({
 				data: {
 					accounts: [dtAccount],
-					buildings: [{ id: dtAccount.buildingId, code: "A", name: "Gedung A" }],
+					buildings: [
+						{ id: dtAccount.buildingId, code: "A", name: "Gedung A" },
+					],
 				},
 				error: null,
 				isPending: false,
@@ -179,10 +190,14 @@ test("./account-list.tsx exposes separate Akun SR and Akun DT tabs and AccountDt
 			Copy: "Copy",
 			KeyRound: "KeyRound",
 			Pencil: "Pencil",
+			RefreshCw: "RefreshCw",
+			RotateCcw: "RotateCcw",
+			Search: "Search",
 			Trash2: "Trash2",
 			UserCog: "UserCog",
 		},
 		"@/components/ui/button": { Button: "Button" },
+		"@/components/ui/icon-action": { IconAction: "IconAction" },
 		"@/components/ui/card": { Card: "Card", CardContent: "CardContent" },
 		"@/components/empty-state": { EmptyState: "EmptyState" },
 		"@resora/ui/components/tooltip": {

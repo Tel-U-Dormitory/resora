@@ -21,6 +21,7 @@ import { type FormEvent, type ReactNode, useEffect, useState } from "react";
 import { EmptyState } from "@/components/empty-state";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import { IconAction } from "@/components/ui/icon-action";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
 	buildings,
@@ -248,8 +249,7 @@ export function ViolationsWorkspace({ fixedAdmin }: { fixedAdmin?: boolean }) {
 					</p>
 				</div>
 				<Button
-					size="lg"
-					className="min-h-11 w-full rounded-xl sm:w-auto"
+					className="w-full sm:w-auto"
 					leftIcon={<Plus size={18} aria-hidden="true" />}
 					onClick={() => {
 						setNotice("");
@@ -263,7 +263,7 @@ export function ViolationsWorkspace({ fixedAdmin }: { fixedAdmin?: boolean }) {
 			<Card className="rounded-2xl border-border bg-surface shadow-none">
 				<CardContent className="flex flex-col gap-3 p-3.5 sm:flex-row sm:items-center sm:justify-between sm:p-4">
 					<div className="flex flex-wrap items-center gap-2.5">
-						<span className="inline-flex items-center rounded-full border border-amber-500/35 bg-amber-500/10 px-2.5 py-0.5 font-semibold text-amber-800 text-xs dark:text-amber-300">
+						<span className="inline-flex items-center rounded-full border border-border bg-[var(--warning-tint)] px-2.5 py-0.5 font-semibold text-warning text-xs">
 							Preview sintetis
 						</span>
 						<p className="text-muted-foreground text-sm">
@@ -296,7 +296,7 @@ export function ViolationsWorkspace({ fixedAdmin }: { fixedAdmin?: boolean }) {
 			{notice && (
 				<p
 					role="status"
-					className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3.5 py-2.5 font-medium text-emerald-800 text-sm dark:text-emerald-300"
+					className="rounded-xl border border-border bg-[var(--success-tint)] px-3.5 py-2.5 font-medium text-sm text-success"
 				>
 					{notice}
 				</p>
@@ -336,7 +336,7 @@ export function ViolationsWorkspace({ fixedAdmin }: { fixedAdmin?: boolean }) {
 					<div className="flex flex-wrap items-center gap-2 sm:col-start-2 sm:justify-end">
 						<Button
 							variant="outline"
-							className="min-h-11 flex-1 rounded-xl sm:flex-initial"
+							className="flex-1 sm:flex-initial"
 							leftIcon={<SlidersHorizontal size={16} aria-hidden="true" />}
 							aria-expanded={filtersOpen}
 							aria-controls="violations-filters"
@@ -346,14 +346,12 @@ export function ViolationsWorkspace({ fixedAdmin }: { fixedAdmin?: boolean }) {
 							{activeFilterCount ? ` (${activeFilterCount})` : ""}
 						</Button>
 						{hasAnyFilter && (
-							<Button
-								variant="ghost"
-								className="min-h-11 rounded-xl"
-								leftIcon={<RotateCcw size={15} aria-hidden="true" />}
+							<IconAction
+								icon={RotateCcw}
+								label="Reset filter pelanggaran"
+								tooltip="Reset filter"
 								onClick={resetFilters}
-							>
-								Reset
-							</Button>
+							/>
 						)}
 					</div>
 					<div
@@ -487,19 +485,16 @@ export function ViolationsWorkspace({ fixedAdmin }: { fixedAdmin?: boolean }) {
 											)}
 										</div>
 										{(!report.deleted || admin) && (
-											<Button
-												variant="outline"
-												className="min-h-11 w-full shrink-0 rounded-xl sm:w-auto"
-												rightIcon={
-													<ChevronRight size={16} aria-hidden="true" />
-												}
-												aria-label={`Lihat detail ${report.code}`}
+											<IconAction
+												icon={ChevronRight}
+												label={`Lihat detail ${report.code}`}
+												tooltip="Lihat detail"
+												size="sm"
+												className="shrink-0"
 												onClick={() =>
 													setPanel({ kind: "detail", code: report.code })
 												}
-											>
-												Lihat detail
-											</Button>
+											/>
 										)}
 									</CardContent>
 								</Card>
@@ -519,7 +514,6 @@ export function ViolationsWorkspace({ fixedAdmin }: { fixedAdmin?: boolean }) {
 							hasAnyFilter ? (
 								<Button
 									variant="outline"
-									className="min-h-11 rounded-xl"
 									leftIcon={<RotateCcw size={16} aria-hidden="true" />}
 									onClick={resetFilters}
 								>
@@ -527,7 +521,6 @@ export function ViolationsWorkspace({ fixedAdmin }: { fixedAdmin?: boolean }) {
 								</Button>
 							) : view === views[0] ? (
 								<Button
-									className="min-h-11 rounded-xl"
 									leftIcon={<Plus size={16} aria-hidden="true" />}
 									onClick={() => {
 										setNotice("");
@@ -562,16 +555,10 @@ export function ViolationsWorkspace({ fixedAdmin }: { fixedAdmin?: boolean }) {
 								<strong className="font-bold">{draft.building}</strong>?
 							</p>
 							<div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-								<Button
-									className="min-h-11 rounded-xl"
-									variant="outline"
-									onClick={() => setDraft(undefined)}
-								>
+								<Button variant="outline" onClick={() => setDraft(undefined)}>
 									Tidak, kembali ke form
 								</Button>
-								<Button className="min-h-11 rounded-xl" onClick={create}>
-									Ya, simpan laporan
-								</Button>
+								<Button onClick={create}>Ya, simpan laporan</Button>
 							</div>
 						</div>
 					)}
@@ -729,14 +716,12 @@ export function ViolationsWorkspace({ fixedAdmin }: { fixedAdmin?: boolean }) {
 					{canChange && (
 						<div className="mt-5 grid grid-cols-2 gap-2.5">
 							<Button
-								className="min-h-11 rounded-xl"
 								variant="outline"
 								onClick={() => setPanel({ kind: "edit", code: selected.code })}
 							>
 								Edit laporan
 							</Button>
 							<Button
-								className="min-h-11 rounded-xl"
 								variant="danger"
 								onClick={() =>
 									setPanel({ kind: "delete", code: selected.code })

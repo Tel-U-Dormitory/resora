@@ -124,10 +124,13 @@ function fixture(file: string) {
 		},
 		"./broadcast-dialog": { BroadcastDialog: "BroadcastDialog" },
 		"next/link": { __esModule: true, default: "Link" },
+		"lucide-react": new Proxy({}, { get: (_, prop) => String(prop) }),
+		"@/components/empty-state": { EmptyState: "EmptyState" },
 		sonner: {
 			toast: { success: (message: string) => successes.push(message) },
 		},
 		"@/components/ui/button": { Button: "Button" },
+		"@/components/ui/icon-action": { IconAction: "IconAction" },
 		"@/components/ui/card": { Card: "Card", CardContent: "CardContent" },
 	};
 	for (const name of ["Input", "Textarea", "Label", "DateTimePicker"]) {
@@ -193,19 +196,40 @@ function nodes(value: unknown): Element[] {
 	if (Array.isArray(value)) return value.flatMap(nodes);
 	if (!value || typeof value !== "object" || !("props" in value)) return [];
 	const element = value as Element;
-	return [element, ...nodes(element.props.children)];
+	return [
+		element,
+		...nodes(element.props.action),
+		...nodes(element.props.children),
+	];
 }
 function text(value: unknown): string {
 	if (Array.isArray(value)) return value.map(text).join(" ");
-	if (value && typeof value === "object" && "props" in value)
-		return text((value as Element).props.children);
+	if (value && typeof value === "object" && "props" in value) {
+		const element = value as Element;
+		if (element.type === "EmptyState") {
+			return [
+				element.props.title,
+				element.props.description,
+				element.props.action,
+				element.props.children,
+			]
+				.map(text)
+				.join(" ");
+		}
+		return text(element.props.children);
+	}
 	return typeof value === "string" || typeof value === "number"
 		? String(value)
 		: "";
 }
 function button(tree: Element, label: string) {
 	const node = nodes(tree).find(
-		(node) => node.type === "Button" && text(node) === label,
+		(node) =>
+			(node.type === "Button" && text(node).trim() === label) ||
+			(node.type === "IconAction" &&
+				(node.props.tooltip === label ||
+					node.props.label === label ||
+					String(node.props.label ?? "").startsWith(`${label} `))),
 	);
 	if (!node) throw Error(`Missing button ${label}`);
 	return node;
@@ -339,11 +363,29 @@ test("ACTIVE/HISTORY use separate server pagination, clamp after archive/expiry 
 		});
 		if (view === "HISTORY") {
 			expect(text(tree)).not.toContain("Buat Pengumuman");
-			expect(text(tree)).not.toContain("Edit");
-			expect(text(tree)).not.toContain("Arsipkan");
+			expect(
+				nodes(tree).some(
+					(node) => node.type === "IconAction" && node.props.tooltip === "Edit",
+				),
+			).toBe(false);
+			expect(
+				nodes(tree).some(
+					(node) =>
+						node.type === "IconAction" && node.props.tooltip === "Arsipkan",
+				),
+			).toBe(false);
 		} else {
-			expect(text(tree)).toContain("Edit");
-			expect(text(tree)).toContain("Arsipkan");
+			expect(
+				nodes(tree).some(
+					(node) => node.type === "IconAction" && node.props.tooltip === "Edit",
+				),
+			).toBe(true);
+			expect(
+				nodes(tree).some(
+					(node) =>
+						node.type === "IconAction" && node.props.tooltip === "Arsipkan",
+				),
+			).toBe(true);
 		}
 		click(button(tree, "Berikutnya"));
 		tree = f.render({ view, canManage: true });
@@ -697,7 +739,11 @@ test("inbox search filters only loaded title/content/sender and preserves server
 	click(button(tree, "Hapus pencarian"));
 	tree = f.render({ view: "ACTIVE", canManage: true });
 	expect(text(tree)).toContain("Different");
-	expect(nodes(tree).filter((node) => node.type === "details")).toHaveLength(2);
+	expect(
+		nodes(tree).filter(
+			(node) => node.type === "IconAction" && node.props.tooltip === "Edit",
+		),
+	).toHaveLength(2);
 	click(button(tree, "Berikutnya"));
 	tree = f.render({ view: "ACTIVE", canManage: true });
 	expect(f.queries.at(-1)?.input).toEqual({

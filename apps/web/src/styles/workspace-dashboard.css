@@ -93,10 +93,8 @@
 }
 @media (hover: hover) {
 	.resora-metric-card[role="button"]:hover {
-		filter: brightness(0.97);
-	}
-	:root.dark .resora-metric-card[role="button"]:hover {
-		filter: brightness(1.08);
+		border-color: var(--border-control);
+		background: var(--surface-raised);
 	}
 }
 .resora-metric-icon {
@@ -138,10 +136,7 @@
 	color: var(--text-secondary);
 }
 .resora-metric-card[data-metric="assessment"] .resora-metric-title {
-	color: #3730a3;
-}
-:root.dark .resora-metric-card[data-metric="assessment"] .resora-metric-title {
-	color: #c7d2fe;
+	color: var(--text-secondary);
 }
 .resora-metric-value {
 	font-size: 1.625rem;
@@ -152,16 +147,10 @@
 	color: var(--foreground);
 }
 .resora-metric-card[data-metric="assessment"] .resora-metric-value {
-	color: #312e81;
+	color: var(--foreground);
 }
 .resora-metric-card[data-alert="true"] .resora-metric-value {
-	color: #dc3545;
-}
-:root.dark .resora-metric-card[data-metric="assessment"] .resora-metric-value {
-	color: #e0e7ff;
-}
-:root.dark .resora-metric-card[data-alert="true"] .resora-metric-value {
-	color: #fca5a5;
+	color: var(--danger);
 }
 .resora-tabs-scroll {
 	scrollbar-width: none;
@@ -179,18 +168,10 @@
 	color: var(--text-secondary);
 }
 .resora-metric-card[data-metric="assessment"] .resora-metric-substat {
-	color: #4338ca;
-}
-:root.dark
-	.resora-metric-card[data-metric="assessment"]
-	.resora-metric-substat {
-	color: #a5b4fc;
+	color: var(--text-secondary);
 }
 .resora-metric-alert-text {
-	color: #dc3545;
-}
-:root.dark .resora-metric-alert-text {
-	color: #fca5a5;
+	color: var(--danger);
 }
 .resora-dashboard-section {
 	border-top: 1px solid var(--border);
@@ -310,7 +291,7 @@
 	:root:has(.resora-workspace)
 		.resora-metric-card[data-metric="assessment"][data-slot="card"],
 	.resora-metric-card[data-metric="assessment"] {
-		border-color: rgb(99 102 241 / 0.28);
+		border-color: color-mix(in srgb, var(--accent) 32%, var(--border));
 	}
 	.resora-metric-value {
 		font-size: 1.875rem;
@@ -469,32 +450,20 @@
 	display: inline-flex;
 	align-items: center;
 	justify-content: center;
-	width: 2.75rem;
-	height: 2.75rem;
+	width: 2.5rem;
+	height: 2.5rem;
 	flex-shrink: 0;
 	border-radius: 0.75rem;
-	background: #ebe9fe;
-	color: #5b4fe9;
+	background: var(--info-tint);
+	color: var(--info);
 }
 .resora-broadcast-badge[data-tone="1"] {
-	background: #fce7f3;
-	color: #e11d48;
+	background: var(--danger-tint);
+	color: var(--danger);
 }
 .resora-broadcast-badge[data-tone="2"] {
-	background: #d1fae5;
-	color: #059669;
-}
-:root.dark .resora-broadcast-badge {
-	background: #2b2847;
-	color: #a5b4fc;
-}
-:root.dark .resora-broadcast-badge[data-tone="1"] {
-	background: #3f1d2b;
-	color: #fda4af;
-}
-:root.dark .resora-broadcast-badge[data-tone="2"] {
-	background: #143328;
-	color: #6ee7b7;
+	background: var(--success-tint);
+	color: var(--success);
 }
 .resora-dashboard-broadcasts .resora-broadcast-more-btn {
 	display: flex;

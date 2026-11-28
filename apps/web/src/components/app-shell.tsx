@@ -1,7 +1,12 @@
 "use client";
 
 import { SidebarProvider, SidebarTrigger } from "@resora/ui/components/sidebar";
-import { TooltipProvider } from "@resora/ui/components/tooltip";
+import {
+	Tooltip,
+	TooltipContent,
+	TooltipProvider,
+	TooltipTrigger,
+} from "@resora/ui/components/tooltip";
 import { ChevronRight } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -162,7 +167,16 @@ export function AppShell({
 				<AppSidebar name={name} {...capabilities} />
 				<div className="min-w-0 flex-1">
 					<header className="resora-utility-bar">
-						<SidebarTrigger className="resora-sidebar-trigger hidden size-10 cursor-pointer rounded-[10px] border border-border bg-surface-subtle min-[1200px]:inline-flex" />
+						<Tooltip>
+							<TooltipTrigger
+								render={
+									<SidebarTrigger className="resora-sidebar-trigger hidden size-9 cursor-pointer rounded-lg border border-transparent text-muted-foreground hover:border-border hover:bg-surface-subtle hover:text-foreground min-[1200px]:inline-flex" />
+								}
+							/>
+							<TooltipContent>
+								{sidebarOpen ? "Ciutkan sidebar" : "Perluas sidebar"}
+							</TooltipContent>
+						</Tooltip>
 						<Link
 							href="/profile"
 							aria-label={`Profil ${name}`}
@@ -188,23 +202,23 @@ export function AppShell({
 							aria-label="Breadcrumb"
 							className="hidden min-w-0 flex-1 text-sm min-[1200px]:block"
 						>
-							<ol className="flex min-w-0 items-center gap-2">
-								<li className="flex items-center gap-2">
+							<ol className="flex min-w-0 items-center gap-1.5">
+								<li className="flex items-center gap-1.5">
 									<Link
 										href="/dashboard"
-										className="focus-ring rounded-lg py-2 font-semibold text-muted-foreground hover:text-foreground"
+										className="focus-ring rounded-md px-1.5 py-1 font-medium text-muted-foreground transition-colors hover:text-foreground"
 									>
 										RESORA
 									</Link>
 									<ChevronRight
-										size={16}
+										size={14}
 										aria-hidden="true"
-										className="text-muted-foreground"
+										className="text-muted-foreground/70"
 									/>
 								</li>
 								{detailMetricTitle ? (
 									<>
-										<li className="flex items-center gap-2">
+										<li className="flex items-center gap-1.5">
 											<button
 												type="button"
 												onClick={() =>
@@ -212,19 +226,19 @@ export function AppShell({
 														new CustomEvent("resora:metric-detail-close"),
 													)
 												}
-												className="focus-ring cursor-pointer rounded-lg py-2 font-semibold text-muted-foreground hover:text-foreground"
+												className="focus-ring cursor-pointer rounded-md px-1.5 py-1 font-medium text-muted-foreground transition-colors hover:text-foreground"
 											>
 												{sectionTitle}
 											</button>
 											<ChevronRight
-												size={16}
+												size={14}
 												aria-hidden="true"
-												className="text-muted-foreground"
+												className="text-muted-foreground/70"
 											/>
 										</li>
 										<li
 											aria-current="page"
-											className="truncate font-semibold text-foreground"
+											className="truncate px-1 font-semibold text-foreground"
 										>
 											{detailMetricTitle}
 										</li>
@@ -232,23 +246,26 @@ export function AppShell({
 								) : (
 									<li
 										aria-current="page"
-										className="truncate font-semibold text-foreground"
+										className="truncate px-1 font-semibold text-foreground"
 									>
 										{sectionTitle}
 									</li>
 								)}
 							</ol>
 						</nav>
-						<ModeToggle allowSystem={false} />
+						<ModeToggle
+							allowSystem={false}
+							className="size-9 rounded-lg border-transparent bg-transparent text-muted-foreground hover:bg-surface-subtle hover:text-foreground min-[1200px]:border-border/60"
+						/>
 						<Link
 							href="/profile"
-							className="resora-utility-profile focus-ring"
+							className="resora-utility-profile focus-ring hover:border-border-control"
 							aria-label={`Profil ${name}`}
 						>
-							<span className="relative flex size-8 shrink-0 items-center justify-center rounded-full bg-accent font-extrabold text-accent-foreground text-xs">
+							<span className="relative flex size-7 shrink-0 items-center justify-center rounded-full bg-accent font-extrabold text-[11px] text-accent-foreground">
 								{nameInitials(name)}
 							</span>
-							<span className="hidden max-w-40 truncate font-semibold text-sm min-[1200px]:block">
+							<span className="hidden max-w-40 truncate font-semibold text-[13px] min-[1200px]:block">
 								{name}
 							</span>
 						</Link>

@@ -15,7 +15,8 @@ export function DashboardHeader({
 						: "Ringkasan kinerja, jadwal kegiatan, kepanitiaan, dan pengumuman terkini."}
 				</p>
 			</div>
-			<span className="inline-flex shrink-0 items-center rounded-full border border-border bg-surface px-3 py-1 font-semibold text-muted-foreground text-xs">
+			<span className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-border bg-surface-subtle px-3 py-1 font-medium text-muted-foreground text-xs">
+				<span aria-hidden="true" className="size-1.5 rounded-full bg-primary" />
 				{isSystem ? "Administrator Sistem" : "Portal Operasional RESORA"}
 			</span>
 		</header>

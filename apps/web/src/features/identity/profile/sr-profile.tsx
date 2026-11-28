@@ -139,123 +139,132 @@ export default function SrProfile({ userId }: { userId: string }) {
 					Informasi akun, keamanan, dan tampilan RESORA kamu.
 				</p>
 			</div>
-			<Card>
-				<CardContent className="flex items-center gap-4">
-					<Avatar className="size-14">
-						<AvatarFallback
-							className="bg-accent font-extrabold text-accent-foreground text-lg"
-							aria-label={info.name}
-						>
-							{info.name
-								.split(/\s+/)
-								.filter(Boolean)
-								.slice(0, 2)
-								.map((part) => part[0]?.toUpperCase())
-								.join("")}
-						</AvatarFallback>
-					</Avatar>
-					<div className="min-w-0">
-						<h2 className="truncate font-bold text-xl">{info.name}</h2>
-						<p className="mt-0.5 truncate text-muted-foreground text-sm">
-							{info.actor === "SR"
-								? "Akun Senior Resident"
-								: info.actor === "DT"
-									? "Akun Dorm Team (Pembantu SR)"
-									: "Akun Sistem / SUPERADMIN"}
-						</p>
-					</div>
-				</CardContent>
-			</Card>
-			<Card>
-				<CardHeader>
-					<h2 className="font-bold text-lg">Informasi pribadi</h2>
-				</CardHeader>
-				<CardContent>
-					<dl className="grid gap-5 sm:grid-cols-2">
-						{fields.map(([label, value]) => (
-							<div key={label}>
-								<dt className="text-muted-foreground text-sm">{label}</dt>
-								<dd className="mt-1 break-words font-medium">
-									{value || "Belum tersedia"}
-								</dd>
-							</div>
-						))}
-						<div>
-							<dt className="text-muted-foreground text-sm">Status akun</dt>
-							<dd
-								className={`mt-1 inline-flex rounded-full border border-border px-3 py-1 font-bold text-sm ${
-									info.isActive
-										? "bg-[var(--success-tint)] text-success"
-										: "bg-[var(--danger-tint)] text-danger"
-								}`}
-							>
-								{info.isActive ? "Aktif" : "Nonaktif"}
-							</dd>
-						</div>
-					</dl>
-				</CardContent>
-			</Card>
-			{(info.actor === "SR" || info.actor === "DT") && (
-				<section aria-label="Kehadiran pribadi" className="space-y-3">
-					<h2 className="font-bold text-lg">Kehadiran pribadi</h2>
-					<Card className="resora-profile-attendance">
-						<CardContent className="space-y-3">
-							<div className="space-y-1">
-								<h3 className="font-semibold text-base">Ringkasan kehadiran</h3>
-								<p className="text-muted-foreground text-sm">
-									Cakupan: pribadi · Periode belum tersedia
+			<div className="grid gap-5 lg:grid-cols-12 lg:items-start">
+				<div className="space-y-5 lg:col-span-7">
+					<Card>
+						<CardContent className="flex items-center gap-4">
+							<Avatar className="size-14">
+								<AvatarFallback
+									className="bg-accent font-extrabold text-accent-foreground text-lg"
+									aria-label={info.name}
+								>
+									{info.name
+										.split(/\s+/)
+										.filter(Boolean)
+										.slice(0, 2)
+										.map((part) => part[0]?.toUpperCase())
+										.join("")}
+								</AvatarFallback>
+							</Avatar>
+							<div className="min-w-0">
+								<h2 className="truncate font-bold text-xl">{info.name}</h2>
+								<p className="mt-0.5 truncate text-muted-foreground text-sm">
+									{info.actor === "SR"
+										? "Akun Senior Resident"
+										: info.actor === "DT"
+											? "Akun Dorm Team (Pembantu SR)"
+											: "Akun Sistem / SUPERADMIN"}
 								</p>
 							</div>
-							<p>Ringkasan kehadiran belum tersedia.</p>
-							<p className="text-muted-foreground text-sm">
-								Kamu tetap bisa melihat status dan waktu kehadiran pada setiap
-								kegiatan.
-							</p>
-							<Link
-								href="/attendance/history"
-								className="focus-ring inline-flex min-h-11 items-center gap-2 rounded-lg py-2 font-semibold text-primary text-sm"
-							>
-								Lihat riwayat kehadiran{" "}
-								<ArrowRight size={18} aria-hidden="true" />
-							</Link>
 						</CardContent>
 					</Card>
-				</section>
-			)}
-			<Card>
-				<CardHeader>
-					<h2 className="font-bold text-lg">Pengaturan tampilan</h2>
-					<p className="mt-1 hidden text-muted-foreground text-sm sm:block">
-						Pilih tampilan yang nyaman. Preferensi disimpan di perangkat ini.
-					</p>
-				</CardHeader>
-				<CardContent>
-					<fieldset className="grid gap-3 sm:grid-cols-2">
-						<legend className="sr-only">Tema tampilan</legend>
-						{themes.map(({ value, label, icon: Icon }) => (
-							<button
-								type="button"
-								key={value}
-								disabled={!mounted}
-								aria-pressed={mounted && theme === value}
-								onClick={() => setTheme(value)}
-								className={`focus-ring flex items-center gap-3 rounded-xl border p-4 text-left font-semibold text-sm transition-colors disabled:opacity-50 ${mounted && theme === value ? "border-border-control bg-primary font-bold text-primary-foreground" : "border-border bg-surface hover:bg-muted"}`}
-							>
-								<Icon size={20} aria-hidden="true" />
-								{label}
-							</button>
-						))}
-					</fieldset>
-				</CardContent>
-			</Card>
-			<details className="resora-profile-security rounded-2xl border border-border bg-surface p-4">
-				<summary className="focus-ring cursor-pointer rounded-lg py-2 font-semibold">
-					Ganti password
-				</summary>
-				<div className="mt-3">
-					<PasswordChangeForm mandatory={false} />
+					<Card>
+						<CardHeader>
+							<h2 className="font-bold text-lg">Informasi pribadi</h2>
+						</CardHeader>
+						<CardContent>
+							<dl className="grid gap-5 sm:grid-cols-2">
+								{fields.map(([label, value]) => (
+									<div key={label}>
+										<dt className="text-muted-foreground text-sm">{label}</dt>
+										<dd className="mt-1 break-words font-medium">
+											{value || "Belum tersedia"}
+										</dd>
+									</div>
+								))}
+								<div>
+									<dt className="text-muted-foreground text-sm">Status akun</dt>
+									<dd
+										className={`mt-1 inline-flex rounded-full border border-border px-3 py-1 font-bold text-sm ${
+											info.isActive
+												? "bg-[var(--success-tint)] text-success"
+												: "bg-[var(--danger-tint)] text-danger"
+										}`}
+									>
+										{info.isActive ? "Aktif" : "Nonaktif"}
+									</dd>
+								</div>
+							</dl>
+						</CardContent>
+					</Card>
 				</div>
-			</details>
+				<div className="space-y-5 lg:col-span-5">
+					{(info.actor === "SR" || info.actor === "DT") && (
+						<section aria-label="Kehadiran pribadi" className="space-y-3">
+							<h2 className="font-bold text-lg">Kehadiran pribadi</h2>
+							<Card className="resora-profile-attendance">
+								<CardContent className="space-y-3">
+									<div className="space-y-1">
+										<h3 className="font-semibold text-base">
+											Ringkasan kehadiran
+										</h3>
+										<p className="text-muted-foreground text-sm">
+											Cakupan: pribadi · Periode belum tersedia
+										</p>
+									</div>
+									<p>Ringkasan kehadiran belum tersedia.</p>
+									<p className="text-muted-foreground text-sm">
+										Kamu tetap bisa melihat status dan waktu kehadiran pada
+										setiap kegiatan.
+									</p>
+									<Link
+										href="/attendance/history"
+										className="focus-ring inline-flex min-h-11 items-center gap-2 rounded-lg py-2 font-semibold text-primary text-sm lg:min-h-9"
+									>
+										Lihat riwayat kehadiran{" "}
+										<ArrowRight size={18} aria-hidden="true" />
+									</Link>
+								</CardContent>
+							</Card>
+						</section>
+					)}
+					<Card>
+						<CardHeader>
+							<h2 className="font-bold text-lg">Pengaturan tampilan</h2>
+							<p className="mt-1 hidden text-muted-foreground text-sm sm:block">
+								Pilih tampilan yang nyaman. Preferensi disimpan di perangkat
+								ini.
+							</p>
+						</CardHeader>
+						<CardContent>
+							<fieldset className="grid gap-3 sm:grid-cols-2">
+								<legend className="sr-only">Tema tampilan</legend>
+								{themes.map(({ value, label, icon: Icon }) => (
+									<button
+										type="button"
+										key={value}
+										disabled={!mounted}
+										aria-pressed={mounted && theme === value}
+										onClick={() => setTheme(value)}
+										className={`focus-ring flex items-center gap-3 rounded-xl border p-4 text-left font-semibold text-sm transition-colors disabled:opacity-50 ${mounted && theme === value ? "border-border-control bg-primary font-bold text-primary-foreground" : "border-border bg-surface hover:bg-muted"}`}
+									>
+										<Icon size={20} aria-hidden="true" />
+										{label}
+									</button>
+								))}
+							</fieldset>
+						</CardContent>
+					</Card>
+					<details className="resora-profile-security rounded-2xl border border-border bg-surface p-4">
+						<summary className="focus-ring cursor-pointer rounded-lg py-2 font-semibold">
+							Ganti password
+						</summary>
+						<div className="mt-3">
+							<PasswordChangeForm mandatory={false} />
+						</div>
+					</details>
+				</div>
+			</div>
 			<div className="min-[1200px]:hidden">
 				<Button
 					variant="danger"
