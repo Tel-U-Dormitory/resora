@@ -388,14 +388,11 @@
 }
 .resora-dashboard :is(.resora-panel, .resora-dashboard-broadcasts) :is(p, h3) {
 	min-width: 0;
-	overflow-wrap: anywhere;
+	overflow-wrap: break-word;
 }
 .resora-dashboard-broadcasts button {
 	max-width: 100%;
-	height: auto;
-	min-height: 44px;
-	white-space: normal;
-	overflow-wrap: anywhere;
+	overflow-wrap: break-word;
 }
 .resora-broadcast-deck {
 	position: relative;
@@ -450,10 +447,10 @@
 	display: inline-flex;
 	align-items: center;
 	justify-content: center;
-	width: 2.5rem;
-	height: 2.5rem;
+	width: 2.25rem;
+	height: 2.25rem;
 	flex-shrink: 0;
-	border-radius: 0.75rem;
+	border-radius: 0.625rem;
 	background: var(--info-tint);
 	color: var(--info);
 }

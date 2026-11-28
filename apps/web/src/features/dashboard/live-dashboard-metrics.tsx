@@ -5,7 +5,7 @@ import { useQuery } from "@tanstack/react-query";
 import { TRPCClientError } from "@trpc/client";
 import { Download, Users } from "lucide-react";
 import { useState } from "react";
-import { Button } from "@/components/ui/button";
+import { IconAction } from "@/components/ui/icon-action";
 import { triggerCsvDownload } from "@/features/penilaian/public";
 import { trpc, trpcClient } from "@/utils/trpc";
 import type { DashboardMetric } from "./dashboard.contracts";
@@ -452,11 +452,6 @@ export function LiveDashboardMetrics({
 			)
 		: [];
 
-	const maxBarValue = Math.max(
-		100,
-		...componentBars.map((item) => Math.abs(item.value)),
-	);
-
 	return (
 		<div className="resora-dashboard-kpis-group space-y-5">
 			<DashboardMetrics
@@ -475,7 +470,7 @@ export function LiveDashboardMetrics({
 						<CardContent className="flex flex-1 flex-col justify-between gap-4 p-4 sm:p-5">
 							<div className="flex items-start justify-between gap-3">
 								<div className="min-w-0 space-y-0.5">
-									<h3 className="font-bold text-base text-foreground">
+									<h3 className="font-bold text-base text-foreground leading-snug">
 										Statistik Penilaian Pribadi
 									</h3>
 									<p className="truncate text-muted-foreground text-xs">
@@ -484,21 +479,19 @@ export function LiveDashboardMetrics({
 									</p>
 								</div>
 								{handleDownloadPersonalAssessmentCsv && (
-									<Button
-										type="button"
-										variant="outline"
+									<IconAction
+										icon={Download}
 										size="sm"
-										className="min-h-9 shrink-0 gap-1.5"
+										label="Unduh Rekap Penilaian Pribadi (CSV)"
+										tooltip={
+											personalCsvDownloading
+												? "Mengunduh…"
+												: "Unduh Rekap (CSV)"
+										}
+										loading={personalCsvDownloading}
 										disabled={personalCsvDownloading}
 										onClick={() => void handleDownloadPersonalAssessmentCsv()}
-									>
-										<Download size={14} aria-hidden="true" />
-										<span>
-											{personalCsvDownloading
-												? "Mengunduh…"
-												: "Unduh Rekap (CSV)"}
-										</span>
-									</Button>
+									/>
 								)}
 							</div>
 
@@ -543,39 +536,25 @@ export function LiveDashboardMetrics({
 										</span>
 									</div>
 
-									<div className="grid grid-cols-1 gap-x-6 gap-y-3 sm:grid-cols-2">
-										{componentBars.map((item) => {
-											const pct = Math.min(
-												100,
-												Math.max(
-													4,
-													Math.round(
-														(Math.max(0, item.value) / maxBarValue) * 100,
-													),
-												),
-											);
-											return (
-												<div key={item.label} className="space-y-1.5">
-													<div className="flex items-baseline justify-between gap-2 text-xs">
-														<span className="truncate font-medium text-foreground">
-															{item.label}
-														</span>
-														<span className="shrink-0 font-semibold text-foreground tabular-nums">
-															{scoreNumberFormat.format(item.value)}
+									<div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+										{componentBars.map((item) => (
+											<div
+												key={item.label}
+												className="space-y-0.5 rounded-xl border border-border/80 bg-surface-subtle/40 px-3 py-2.5"
+											>
+												<p className="line-clamp-1 font-medium text-[11px] text-muted-foreground leading-tight">
+													{item.label}
+												</p>
+												<p className="font-bold text-foreground text-sm tabular-nums">
+													{scoreNumberFormat.format(item.value)}
+													{item.unit && (
+														<span className="font-medium text-muted-foreground text-xs">
 															{item.unit}
 														</span>
-													</div>
-													<div className="h-2 overflow-hidden rounded-full border border-border-control/40 bg-surface-subtle">
-														<div
-															className="h-full rounded-full bg-primary transition-[width] duration-300"
-															style={{
-																width: `${item.value <= 0 ? 0 : pct}%`,
-															}}
-														/>
-													</div>
-												</div>
-											);
-										})}
+													)}
+												</p>
+											</div>
+										))}
 									</div>
 								</div>
 							) : (

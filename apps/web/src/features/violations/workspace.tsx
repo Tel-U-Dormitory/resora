@@ -16,6 +16,7 @@ import {
 	Plus,
 	RotateCcw,
 	SlidersHorizontal,
+	X,
 } from "lucide-react";
 import { type FormEvent, type ReactNode, useEffect, useState } from "react";
 import { EmptyState } from "@/components/empty-state";
@@ -42,11 +43,13 @@ function Modal({
 	title,
 	description,
 	close,
+	footer,
 	children,
 }: {
 	title: string;
 	description: string;
 	close: () => void;
+	footer?: ReactNode;
 	children: ReactNode;
 }) {
 	return (
@@ -56,25 +59,32 @@ function Modal({
 				if (!open) close();
 			}}
 		>
-			<DialogContent className="max-h-[85dvh] overflow-y-auto rounded-2xl p-5 sm:max-w-lg sm:p-6">
-				<div className="space-y-1">
-					<DialogTitle className="font-bold text-xl tracking-tight">
-						{title}
-					</DialogTitle>
-					<DialogDescription className="text-muted-foreground text-sm">
-						{description}
-					</DialogDescription>
-				</div>
-				<div className="mt-4">{children}</div>
-				<div className="mt-5 flex justify-end border-border border-t pt-4">
+			<DialogContent className="flex max-h-[85dvh] flex-col overflow-hidden rounded-2xl p-0 sm:max-w-lg">
+				<div className="flex items-start justify-between gap-3 border-border border-b px-5 py-4">
+					<div className="min-w-0 space-y-0.5">
+						<DialogTitle className="font-bold text-lg tracking-tight sm:text-xl">
+							{title}
+						</DialogTitle>
+						<DialogDescription className="text-muted-foreground text-xs sm:text-sm">
+							{description}
+						</DialogDescription>
+					</div>
 					<Button
-						variant="outline"
-						className="min-h-11 w-full rounded-xl sm:w-auto"
+						type="button"
+						variant="ghost"
+						size="icon-sm"
+						aria-label="Tutup dialog"
 						onClick={close}
 					>
-						Tutup
+						<X size={16} aria-hidden="true" />
 					</Button>
 				</div>
+				<div className="flex-1 overflow-y-auto px-5 py-4">{children}</div>
+				{footer && (
+					<div className="border-border border-t bg-surface px-5 py-3.5">
+						{footer}
+					</div>
+				)}
 			</DialogContent>
 		</Dialog>
 	);
@@ -439,8 +449,8 @@ export function ViolationsWorkspace({ fixedAdmin }: { fixedAdmin?: boolean }) {
 						{visible.map((report) => (
 							<li key={report.code}>
 								<Card className="rounded-2xl border-border bg-surface shadow-none transition-colors hover:border-border-control">
-									<CardContent className="flex flex-col gap-3.5 p-3.5 sm:flex-row sm:items-center sm:justify-between sm:p-4">
-										<div className="min-w-0 space-y-1.5">
+									<CardContent className="flex items-center justify-between gap-3 p-3.5 sm:p-4">
+										<div className="min-w-0 flex-1 space-y-1.5">
 											<div className="flex flex-wrap items-center gap-2">
 												<span className="inline-flex items-center rounded-md bg-muted px-2 py-0.5 font-mono font-semibold text-muted-foreground text-xs">
 													{report.code}
@@ -604,7 +614,7 @@ export function ViolationsWorkspace({ fixedAdmin }: { fixedAdmin?: boolean }) {
 						<Button
 							type="submit"
 							variant="danger"
-							className="min-h-11 w-full rounded-xl sm:w-auto sm:justify-self-start"
+							className="w-full sm:w-auto sm:justify-self-start"
 						>
 							Hapus laporan simulasi
 						</Button>
@@ -613,8 +623,34 @@ export function ViolationsWorkspace({ fixedAdmin }: { fixedAdmin?: boolean }) {
 			)}
 
 			{panel?.kind === "detail" && selected && (!selected.deleted || admin) && (
-				<Modal title="Detail laporan" description={selected.code} close={close}>
-					<dl className="grid gap-3 rounded-xl border border-border bg-surface-subtle/60 p-3.5 text-sm sm:grid-cols-2">
+				<Modal
+					title="Detail laporan"
+					description={selected.code}
+					close={close}
+					footer={
+						canChange ? (
+							<div className="grid grid-cols-2 gap-2.5">
+								<Button
+									variant="outline"
+									onClick={() =>
+										setPanel({ kind: "edit", code: selected.code })
+									}
+								>
+									Edit laporan
+								</Button>
+								<Button
+									variant="danger"
+									onClick={() =>
+										setPanel({ kind: "delete", code: selected.code })
+									}
+								>
+									Hapus laporan
+								</Button>
+							</div>
+						) : undefined
+					}
+				>
+					<dl className="grid grid-cols-2 gap-x-4 gap-y-3 rounded-xl border border-border bg-surface-subtle/50 p-3.5 text-sm">
 						{Object.entries({
 							Mahasiswa: selected.name,
 							NIM: selected.nim,
@@ -627,7 +663,11 @@ export function ViolationsWorkspace({ fixedAdmin }: { fixedAdmin?: boolean }) {
 						}).map(([label, value]) => (
 							<div
 								key={label}
-								className={label === "Keterangan" ? "sm:col-span-2" : undefined}
+								className={
+									label === "Mahasiswa" || label === "Keterangan"
+										? "col-span-2"
+										: undefined
+								}
 							>
 								<dt className="text-muted-foreground text-xs">{label}</dt>
 								<dd className="mt-0.5 whitespace-pre-wrap font-medium text-foreground">
@@ -711,25 +751,6 @@ export function ViolationsWorkspace({ fixedAdmin }: { fixedAdmin?: boolean }) {
 								</div>
 							)}
 						</section>
-					)}
-
-					{canChange && (
-						<div className="mt-5 grid grid-cols-2 gap-2.5">
-							<Button
-								variant="outline"
-								onClick={() => setPanel({ kind: "edit", code: selected.code })}
-							>
-								Edit laporan
-							</Button>
-							<Button
-								variant="danger"
-								onClick={() =>
-									setPanel({ kind: "delete", code: selected.code })
-								}
-							>
-								Hapus laporan
-							</Button>
-						</div>
 					)}
 				</Modal>
 			)}

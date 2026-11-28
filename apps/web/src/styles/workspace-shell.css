@@ -2,7 +2,7 @@
 :root:has(.resora-workspace),
 body:has(.resora-workspace),
 .resora-workspace {
-	--dock-clearance: calc(8.5rem + env(safe-area-inset-bottom, 0px));
+	--dock-clearance: calc(9.5rem + env(safe-area-inset-bottom, 0px));
 	overflow-x: clip;
 }
 .resora-workspace .resora-utility-bar {
@@ -135,7 +135,8 @@ body:has(.resora-workspace),
 	min-width: 0;
 	border: 1px solid var(--border);
 	border-radius: 1.25rem;
-	background: var(--surface-raised);
+	background: color-mix(in srgb, var(--surface-raised) 94%, transparent);
+	backdrop-filter: blur(12px);
 	box-shadow: var(--nav-shadow);
 	overflow: hidden;
 	transition: border-radius 180ms cubic-bezier(0.2, 0, 0, 1);

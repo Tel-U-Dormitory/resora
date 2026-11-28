@@ -920,26 +920,18 @@ export default function CheckInScanner() {
 						)}
 					</div>
 				)}
-				<div className="relative flex flex-col items-center gap-3 px-5 pt-4 pb-7">
+				<div className="relative flex flex-col items-center gap-2.5 px-5 pt-4 pb-7">
 					{phase === "camera" && gpsStatus.startsWith("GPS_") && (
-						<>
-							<p
-								role="status"
-								className={
-									gpsStatus === "GPS_DENIED" ? "sr-only" : "text-center text-sm"
-								}
-							>
-								{scannerErrorMessage(gpsStatus)}
-							</p>
-							<Button
-								onClick={() => {
-									if (!gps.current?.pending && !busy.current)
-										prepareLocation(generation.current);
-								}}
-							>
-								Perbarui Lokasi
-							</Button>
-						</>
+						<p
+							role="status"
+							className={
+								gpsStatus === "GPS_DENIED"
+									? "sr-only"
+									: "rounded-full border border-white/15 bg-black/55 px-3.5 py-1 text-center text-white/95 text-xs backdrop-blur-md"
+							}
+						>
+							{scannerErrorMessage(gpsStatus)}
+						</p>
 					)}
 					{phase === "camera" && cameraIssue && (
 						<p
@@ -947,17 +939,40 @@ export default function CheckInScanner() {
 							className={
 								cameraIssue === "VIDEO_NOT_READY"
 									? "sr-only"
-									: "text-center text-sm"
+									: "rounded-full border border-white/15 bg-black/55 px-3.5 py-1 text-center text-white/95 text-xs backdrop-blur-md"
 							}
 						>
 							{scannerErrorMessage(cameraIssue)}
 						</p>
 					)}
-					{(restartCamera || slowScan) && phase === "camera" && (
-						<Button onClick={() => startCamera(true)}>
-							Mulai ulang pemindaian
-						</Button>
-					)}
+					{phase === "camera" &&
+						(gpsStatus.startsWith("GPS_") || restartCamera || slowScan) && (
+							<div className="flex flex-wrap items-center justify-center gap-2">
+								{gpsStatus.startsWith("GPS_") && (
+									<Button
+										variant="ghost"
+										size="sm"
+										className="h-10 rounded-full border border-white/20 bg-black/55 px-4 font-semibold text-white text-xs backdrop-blur-md hover:bg-white/20 hover:text-white"
+										onClick={() => {
+											if (!gps.current?.pending && !busy.current)
+												prepareLocation(generation.current);
+										}}
+									>
+										Perbarui Lokasi
+									</Button>
+								)}
+								{(restartCamera || slowScan) && (
+									<Button
+										variant="ghost"
+										size="sm"
+										className="h-10 rounded-full border border-white/20 bg-black/55 px-4 font-semibold text-white text-xs backdrop-blur-md hover:bg-white/20 hover:text-white"
+										onClick={() => startCamera(true)}
+									>
+										Mulai ulang pemindaian
+									</Button>
+								)}
+							</div>
+						)}
 
 					<input
 						ref={imageInput}

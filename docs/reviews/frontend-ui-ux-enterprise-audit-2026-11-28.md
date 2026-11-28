@@ -62,3 +62,31 @@ TBD/blocker dan dampaknya:
   - Inspeksi visual browser pada route pasca-login terblokir tidak adanya sesi/kredensial uji lokal; perlu dilakukan saat UAT lokal dengan akun uji yang disiapkan PM.
 UAT PM: pending, 2026-11-28 (branch fix/uidesign)
 ```
+
+## Putaran 2 — Perbaikan Mobile & Visual Enterprise dari Screenshot UAT (28 November 2026)
+
+Perubahan lanjutan berdasarkan audit 10 tangkapan layar mobile/UAT:
+
+1. **Dashboard `Pengumuman SR` ([`broadcast-feed.tsx`](../../apps/web/src/features/broadcast/broadcast-feed.tsx), [`workspace-dashboard.css`](../../apps/web/src/styles/workspace-dashboard.css)):**
+   - Menghapus `min-height: 44px; overflow-wrap: anywhere` paksa dari `.resora-dashboard-broadcasts button` yang membuat tombol `"Baca Selengkapnya"` melar tidak rapi.
+   - Menyelaraskan header `Pengumuman SR` dengan tombol aksi kompak tinggi seragam (`h-8`), menaruh ikon kategori di kiri-atas sejajar judul & metadata pengirim/waktu terbit, serta merapikan footer kartu dengan info berlaku hingga di kiri dan `"Baca Selengkapnya"` + aksi ikon di kanan.
+2. **Dashboard `Statistik Penilaian Pribadi`, KPI & Detail View ([`live-dashboard-metrics.tsx`](../../apps/web/src/features/dashboard/live-dashboard-metrics.tsx), [`dashboard-metric-card.tsx`](../../apps/web/src/features/dashboard/dashboard-metric-card.tsx), [`dashboard-metrics.tsx`](../../apps/web/src/features/dashboard/dashboard-metrics.tsx)):**
+   - Mengganti tombol lebar `"Unduh Rekap (CSV)"` dengan `<IconAction icon={Download} />` agar judul `"Statistik Penilaian Pribadi"` tetap ringkas satu baris di mobile 390px.
+   - Mengganti 8 progress bar merah homogen yang skalanya tidak sebanding menjadi grid metrik kompak 2×4 (desktop 4 kolom) bernilai tabular.
+   - Memadatkan kartu status `"Segera hadir"` (`Pelanggaran` & `Kebersihan Kamar`) dengan pill di baris atas.
+   - Menghapus sisa hex warna pada grafik/legenda detail metrik, menjaga `whitespace-nowrap` label persentase, dan mengubah kartu legenda menjadi pill 1 baris di mobile (`grid-cols-1 sm:grid-cols-2`).
+3. **Profil `/profile` & Clearance Dock Mobile ([`sr-profile.tsx`](../../apps/web/src/features/identity/profile/sr-profile.tsx), [`workspace-shell.css`](../../apps/web/src/styles/workspace-shell.css)):**
+   - Memperluas `--dock-clearance` ke `calc(9.5rem + env(safe-area-inset-bottom, 0px))` agar elemen paling bawah (status `Aktif`, tombol `Keluar dari akun`) tidak tertutup pill navigasi bawah di mobile.
+   - Memperbaiki grid `<dl>` informasi pribadi 2 kolom kompak (`Nama lengkap` dan `Email` full-width di mobile), menyatukan card `Kehadiran pribadi`, mengubah `Pengaturan tampilan` (`Terang`/`Gelap`) menjadi segmented control 2 kolom netral, merapikan disclosure `Ganti password` dengan ikon `KeyRound` + chevron berputar, serta melembutkan tombol `Keluar dari akun` menjadi outline danger.
+4. **Pelanggaran `/pelanggaran` ([`violations/workspace.tsx`](../../apps/web/src/features/violations/workspace.tsx)):**
+   - Mengubah `CardContent` kartu laporan menjadi baris flex `items-center justify-between` agar `IconAction` chevron (`>`) menempel rapi di sisi kanan kartu pada mobile maupun desktop (bukan di baris baru kiri bawah).
+   - Memperbaiki `Modal` agar memiliki header sticky + tombol tutup `X` di kanan-atas, area isi scrollable `flex-1 overflow-y-auto`, `<dl>` detail 2 kolom yang tidak terpotong, serta footer sticky khusus aksi `Edit laporan` / `Hapus laporan`.
+5. **QR Scanner `/scan` ([`check-in-scanner.tsx`](../../apps/web/src/features/attendance/check-in-scanner.tsx)):**
+   - Mengganti dua tombol coral besar bertumpuk (`Perbarui Lokasi` & `Mulai ulang pemindaian`) menjadi pill glassmorphic translucent bersebelahan di bagian bawah viewfinder kamera sambil menjaga kontrak test `check-in-ui.test.ts`.
+
+### Verifikasi Putaran 2
+- `bun run check:architecture` -> PASS (0 exceptions)
+- `(cd apps/web && bun run check-types)` -> PASS (0 errors)
+- `bunx biome check <9 touched files>` -> PASS (0 errors)
+- `bun --no-env-file test <26 web/ui test files excl. dashboard-preview-*>` -> PASS (214 pass, 0 fail, 3427 expect() calls)
+- `(cd apps/web && bun run build)` -> PASS (Next.js 16.4.6 Turbopack, 24/24 pages)

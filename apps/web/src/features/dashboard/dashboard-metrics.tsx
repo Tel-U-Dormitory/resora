@@ -669,13 +669,7 @@ function DashboardMetricDetailView({
 			{/* Secondary Action Row (Export simulation / Personal CSV / Module link when genuine route exists) */}
 			{(canExport || canDownloadPersonalCsv || moduleHref) && (
 				<div className="space-y-2">
-					<div
-						className={
-							(canExport || canDownloadPersonalCsv) && moduleHref
-								? "grid grid-cols-2 gap-2.5 sm:flex sm:flex-wrap sm:items-center"
-								: "flex flex-wrap items-center gap-2.5"
-						}
-					>
+					<div className="flex flex-wrap items-center justify-between gap-2">
 						{canExport && (
 							<button
 								type="button"
@@ -704,7 +698,7 @@ function DashboardMetricDetailView({
 						{moduleHref && (
 							<Link
 								href={moduleHref}
-								className="focus-ring inline-flex h-9 items-center justify-center gap-1.5 rounded-lg px-2.5 font-semibold text-link text-xs hover:bg-surface-subtle"
+								className="focus-ring ml-auto inline-flex h-8 items-center justify-center gap-1.5 rounded-lg px-2.5 font-semibold text-link text-xs hover:bg-surface-subtle"
 							>
 								<span>Buka halaman modul</span>
 								<ArrowRight size={14} aria-hidden="true" />
@@ -818,7 +812,7 @@ function DashboardMetricDetailView({
 																className="h-full rounded-full bg-primary transition-[width] duration-300"
 																style={{
 																	width: `${Math.min(100, Math.max(0, assessmentAverage.value))}%`,
-																	borderRight: "2px solid #333333",
+																	borderRight: "2px solid var(--foreground)",
 																}}
 															/>
 														</div>
@@ -835,19 +829,19 @@ function DashboardMetricDetailView({
 										{totalAssessedPool > 0 && (
 											<div className="space-y-3 rounded-xl border border-border bg-surface-subtle/60 p-3.5">
 												<div className="flex items-baseline justify-between gap-2">
-													<span className="font-semibold text-foreground text-xs sm:text-sm">
+													<span className="min-w-0 font-semibold text-foreground text-xs sm:text-sm">
 														Komposisi Kelengkapan ({totalAssessedPool} SR)
 													</span>
-													<span className="font-bold text-foreground text-xs tabular-nums">
+													<span className="shrink-0 whitespace-nowrap font-bold text-foreground text-xs tabular-nums">
 														{numberFormat.format(assessedPct)}% selesai
 													</span>
 												</div>
-												<div className="flex h-4 overflow-hidden rounded-full border border-border-control/40 bg-surface">
+												<div className="flex h-3.5 overflow-hidden rounded-full border border-border-control/40 bg-surface">
 													<div
 														className="h-full transition-[width] duration-300"
 														style={{
 															width: `${assessedPct}%`,
-															background: "#5b4fe9",
+															background: "var(--accent)",
 														}}
 														title={`Sudah dinilai: ${assessedCount} SR (${numberFormat.format(assessedPct)}%)`}
 													/>
@@ -855,43 +849,39 @@ function DashboardMetricDetailView({
 														className="h-full transition-[width] duration-300"
 														style={{
 															width: `${unassessedPct}%`,
-															background: "#d97706",
+															background: "var(--warning)",
 														}}
 														title={`Belum dinilai: ${unassessedCount} SR (${numberFormat.format(unassessedPct)}%)`}
 													/>
 												</div>
-												<div className="grid grid-cols-2 gap-2.5 text-xs">
-													<div className="flex items-center gap-2 rounded-lg border border-border bg-surface p-2.5">
-														<span
-															className="size-3 shrink-0 rounded-sm"
-															style={{ background: "#5b4fe9" }}
-															aria-hidden="true"
-														/>
-														<div className="min-w-0">
-															<p className="font-medium text-muted-foreground">
-																Sudah dinilai
-															</p>
-															<p className="font-bold text-foreground tabular-nums">
-																{numberFormat.format(assessedCount)} SR ·{" "}
-																{numberFormat.format(assessedPct)}%
-															</p>
-														</div>
+												<div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+													<div className="flex items-center justify-between gap-2 rounded-lg border border-border bg-surface px-3 py-2 text-xs">
+														<span className="flex min-w-0 items-center gap-2 font-medium text-muted-foreground">
+															<span
+																className="size-2.5 shrink-0 rounded-full"
+																style={{ background: "var(--accent)" }}
+																aria-hidden="true"
+															/>
+															<span className="truncate">Sudah dinilai</span>
+														</span>
+														<span className="shrink-0 whitespace-nowrap font-bold text-foreground tabular-nums">
+															{numberFormat.format(assessedCount)} SR ·{" "}
+															{numberFormat.format(assessedPct)}%
+														</span>
 													</div>
-													<div className="flex items-center gap-2 rounded-lg border border-border bg-surface p-2.5">
-														<span
-															className="size-3 shrink-0 rounded-sm"
-															style={{ background: "#d97706" }}
-															aria-hidden="true"
-														/>
-														<div className="min-w-0">
-															<p className="font-medium text-muted-foreground">
-																Belum dinilai
-															</p>
-															<p className="font-bold text-foreground tabular-nums">
-																{numberFormat.format(unassessedCount)} SR ·{" "}
-																{numberFormat.format(unassessedPct)}%
-															</p>
-														</div>
+													<div className="flex items-center justify-between gap-2 rounded-lg border border-border bg-surface px-3 py-2 text-xs">
+														<span className="flex min-w-0 items-center gap-2 font-medium text-muted-foreground">
+															<span
+																className="size-2.5 shrink-0 rounded-full"
+																style={{ background: "var(--warning)" }}
+																aria-hidden="true"
+															/>
+															<span className="truncate">Belum dinilai</span>
+														</span>
+														<span className="shrink-0 whitespace-nowrap font-bold text-foreground tabular-nums">
+															{numberFormat.format(unassessedCount)} SR ·{" "}
+															{numberFormat.format(unassessedPct)}%
+														</span>
 													</div>
 												</div>
 											</div>
@@ -966,20 +956,20 @@ function DashboardMetricDetailView({
 									totalAttendancePool > 0 && (
 										<div className="space-y-3 rounded-xl border border-border bg-surface-subtle/60 p-3.5">
 											<div className="flex items-baseline justify-between gap-2">
-												<span className="font-semibold text-foreground text-xs sm:text-sm">
+												<span className="min-w-0 font-semibold text-foreground text-xs sm:text-sm">
 													Komposisi Kehadiran (
 													{numberFormat.format(totalAttendancePool)} kegiatan)
 												</span>
-												<span className="font-bold text-foreground text-xs tabular-nums">
+												<span className="shrink-0 whitespace-nowrap font-bold text-foreground text-xs tabular-nums">
 													{numberFormat.format(presentPct)}% hadir
 												</span>
 											</div>
-											<div className="flex h-4 overflow-hidden rounded-full border border-border-control/40 bg-surface">
+											<div className="flex h-3.5 overflow-hidden rounded-full border border-border-control/40 bg-surface">
 												<div
 													className="h-full transition-[width] duration-300"
 													style={{
 														width: `${presentPct}%`,
-														background: "#059669",
+														background: "var(--success)",
 													}}
 													title={`Hadir: ${presentCount} kegiatan (${numberFormat.format(presentPct)}%)`}
 												/>
@@ -987,43 +977,39 @@ function DashboardMetricDetailView({
 													className="h-full transition-[width] duration-300"
 													style={{
 														width: `${absentPct}%`,
-														background: "#dc3545",
+														background: "var(--danger)",
 													}}
 													title={`Tidak hadir: ${absentCount} kegiatan (${numberFormat.format(absentPct)}%)`}
 												/>
 											</div>
-											<div className="grid grid-cols-2 gap-2.5 text-xs">
-												<div className="flex items-center gap-2 rounded-lg border border-border bg-surface p-2.5">
-													<span
-														className="size-3 shrink-0 rounded-sm"
-														style={{ background: "#059669" }}
-														aria-hidden="true"
-													/>
-													<div className="min-w-0">
-														<p className="font-medium text-muted-foreground">
-															Hadir
-														</p>
-														<p className="font-bold text-foreground tabular-nums">
-															{numberFormat.format(presentCount)} ·{" "}
-															{numberFormat.format(presentPct)}%
-														</p>
-													</div>
+											<div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+												<div className="flex items-center justify-between gap-2 rounded-lg border border-border bg-surface px-3 py-2 text-xs">
+													<span className="flex min-w-0 items-center gap-2 font-medium text-muted-foreground">
+														<span
+															className="size-2.5 shrink-0 rounded-full"
+															style={{ background: "var(--success)" }}
+															aria-hidden="true"
+														/>
+														<span className="truncate">Hadir</span>
+													</span>
+													<span className="shrink-0 whitespace-nowrap font-bold text-foreground tabular-nums">
+														{numberFormat.format(presentCount)} ·{" "}
+														{numberFormat.format(presentPct)}%
+													</span>
 												</div>
-												<div className="flex items-center gap-2 rounded-lg border border-border bg-surface p-2.5">
-													<span
-														className="size-3 shrink-0 rounded-sm"
-														style={{ background: "#dc3545" }}
-														aria-hidden="true"
-													/>
-													<div className="min-w-0">
-														<p className="font-medium text-muted-foreground">
-															Tidak hadir
-														</p>
-														<p className="font-bold text-foreground tabular-nums">
-															{numberFormat.format(absentCount)} ·{" "}
-															{numberFormat.format(absentPct)}%
-														</p>
-													</div>
+												<div className="flex items-center justify-between gap-2 rounded-lg border border-border bg-surface px-3 py-2 text-xs">
+													<span className="flex min-w-0 items-center gap-2 font-medium text-muted-foreground">
+														<span
+															className="size-2.5 shrink-0 rounded-full"
+															style={{ background: "var(--danger)" }}
+															aria-hidden="true"
+														/>
+														<span className="truncate">Tidak hadir</span>
+													</span>
+													<span className="shrink-0 whitespace-nowrap font-bold text-foreground tabular-nums">
+														{numberFormat.format(absentCount)} ·{" "}
+														{numberFormat.format(absentPct)}%
+													</span>
 												</div>
 											</div>
 										</div>

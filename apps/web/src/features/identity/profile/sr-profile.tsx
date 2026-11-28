@@ -2,7 +2,14 @@
 
 import { Avatar, AvatarFallback } from "@resora/ui/components/avatar";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowRight, LogOut, Moon, Sun } from "lucide-react";
+import {
+	ArrowRight,
+	ChevronDown,
+	KeyRound,
+	LogOut,
+	Moon,
+	Sun,
+} from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTheme } from "next-themes";
@@ -170,25 +177,34 @@ export default function SrProfile({ userId }: { userId: string }) {
 					</Card>
 					<Card>
 						<CardHeader>
-							<h2 className="font-bold text-lg">Informasi pribadi</h2>
+							<h2 className="font-bold text-base sm:text-lg">
+								Informasi pribadi
+							</h2>
 						</CardHeader>
 						<CardContent>
-							<dl className="grid gap-5 sm:grid-cols-2">
+							<dl className="grid grid-cols-2 gap-x-4 gap-y-3.5">
 								{fields.map(([label, value]) => (
-									<div key={label}>
-										<dt className="text-muted-foreground text-sm">{label}</dt>
-										<dd className="mt-1 break-words font-medium">
+									<div
+										key={label}
+										className={
+											label === "Nama lengkap" || label === "Email"
+												? "col-span-2 sm:col-span-1"
+												: undefined
+										}
+									>
+										<dt className="text-muted-foreground text-xs">{label}</dt>
+										<dd className="mt-0.5 break-words font-medium text-foreground text-sm">
 											{value || "Belum tersedia"}
 										</dd>
 									</div>
 								))}
 								<div>
-									<dt className="text-muted-foreground text-sm">Status akun</dt>
+									<dt className="text-muted-foreground text-xs">Status akun</dt>
 									<dd
-										className={`mt-1 inline-flex rounded-full border border-border px-3 py-1 font-bold text-sm ${
+										className={`mt-1 inline-flex rounded-full border px-2.5 py-0.5 font-semibold text-xs ${
 											info.isActive
-												? "bg-[var(--success-tint)] text-success"
-												: "bg-[var(--danger-tint)] text-danger"
+												? "border-success/25 bg-[var(--success-tint)] text-success"
+												: "border-danger/25 bg-[var(--danger-tint)] text-danger"
 										}`}
 									>
 										{info.isActive ? "Aktif" : "Nonaktif"}
@@ -198,77 +214,96 @@ export default function SrProfile({ userId }: { userId: string }) {
 						</CardContent>
 					</Card>
 				</div>
-				<div className="space-y-5 lg:col-span-5">
+				<div className="space-y-4 lg:col-span-5">
 					{(info.actor === "SR" || info.actor === "DT") && (
-						<section aria-label="Kehadiran pribadi" className="space-y-3">
-							<h2 className="font-bold text-lg">Kehadiran pribadi</h2>
+						<section aria-label="Kehadiran pribadi">
 							<Card className="resora-profile-attendance">
-								<CardContent className="space-y-3">
-									<div className="space-y-1">
-										<h3 className="font-semibold text-base">
-											Ringkasan kehadiran
-										</h3>
-										<p className="text-muted-foreground text-sm">
-											Cakupan: pribadi · Periode belum tersedia
-										</p>
-									</div>
-									<p>Ringkasan kehadiran belum tersedia.</p>
-									<p className="text-muted-foreground text-sm">
-										Kamu tetap bisa melihat status dan waktu kehadiran pada
-										setiap kegiatan.
+								<CardHeader className="pb-2">
+									<h2 className="font-bold text-base sm:text-lg">
+										Kehadiran pribadi
+									</h2>
+									<p className="text-muted-foreground text-xs">
+										Cakupan: pribadi · Periode belum tersedia
+									</p>
+								</CardHeader>
+								<CardContent className="space-y-2.5 text-sm">
+									<p className="text-muted-foreground text-xs leading-relaxed">
+										Ringkasan kehadiran belum tersedia. Kamu tetap bisa melihat
+										status dan waktu kehadiran pada setiap kegiatan.
 									</p>
 									<Link
 										href="/attendance/history"
-										className="focus-ring inline-flex min-h-11 items-center gap-2 rounded-lg py-2 font-semibold text-primary text-sm lg:min-h-9"
+										className="focus-ring inline-flex h-9 items-center gap-1.5 rounded-lg font-semibold text-link text-xs hover:underline"
 									>
-										Lihat riwayat kehadiran{" "}
-										<ArrowRight size={18} aria-hidden="true" />
+										<span>Lihat riwayat kehadiran</span>
+										<ArrowRight size={15} aria-hidden="true" />
 									</Link>
 								</CardContent>
 							</Card>
 						</section>
 					)}
 					<Card>
-						<CardHeader>
-							<h2 className="font-bold text-lg">Pengaturan tampilan</h2>
-							<p className="mt-1 hidden text-muted-foreground text-sm sm:block">
-								Pilih tampilan yang nyaman. Preferensi disimpan di perangkat
-								ini.
+						<CardHeader className="pb-2">
+							<h2 className="font-bold text-base sm:text-lg">
+								Pengaturan tampilan
+							</h2>
+							<p className="text-muted-foreground text-xs">
+								Preferensi tema disimpan di perangkat ini.
 							</p>
 						</CardHeader>
 						<CardContent>
-							<fieldset className="grid gap-3 sm:grid-cols-2">
+							<fieldset className="grid grid-cols-2 gap-1.5 rounded-xl border border-border bg-surface-subtle p-1">
 								<legend className="sr-only">Tema tampilan</legend>
-								{themes.map(({ value, label, icon: Icon }) => (
-									<button
-										type="button"
-										key={value}
-										disabled={!mounted}
-										aria-pressed={mounted && theme === value}
-										onClick={() => setTheme(value)}
-										className={`focus-ring flex items-center gap-3 rounded-xl border p-4 text-left font-semibold text-sm transition-colors disabled:opacity-50 ${mounted && theme === value ? "border-border-control bg-primary font-bold text-primary-foreground" : "border-border bg-surface hover:bg-muted"}`}
-									>
-										<Icon size={20} aria-hidden="true" />
-										{label}
-									</button>
-								))}
+								{themes.map(({ value, label, icon: Icon }) => {
+									const active = mounted && theme === value;
+									return (
+										<button
+											type="button"
+											key={value}
+											disabled={!mounted}
+											aria-pressed={active}
+											onClick={() => setTheme(value)}
+											className={`focus-ring flex h-10 items-center justify-center gap-2 rounded-lg px-3 text-sm transition-all disabled:opacity-50 ${
+												active
+													? "bg-surface font-semibold text-foreground shadow-xs ring-1 ring-border dark:bg-surface-raised"
+													: "font-medium text-muted-foreground hover:text-foreground"
+											}`}
+										>
+											<Icon size={16} aria-hidden="true" />
+											<span>{label}</span>
+										</button>
+									);
+								})}
 							</fieldset>
 						</CardContent>
 					</Card>
-					<details className="resora-profile-security rounded-2xl border border-border bg-surface p-4">
-						<summary className="focus-ring cursor-pointer rounded-lg py-2 font-semibold">
-							Ganti password
+					<details className="group resora-profile-security rounded-2xl border border-border bg-surface">
+						<summary className="focus-ring flex cursor-pointer list-none items-center justify-between gap-3 rounded-2xl px-4 py-3.5 font-semibold text-foreground text-sm [&::-webkit-details-marker]:hidden">
+							<span className="flex items-center gap-2">
+								<KeyRound
+									size={16}
+									aria-hidden="true"
+									className="text-muted-foreground"
+								/>
+								<span>Ganti password</span>
+							</span>
+							<ChevronDown
+								size={16}
+								aria-hidden="true"
+								className="text-muted-foreground transition-transform duration-150 group-open:rotate-180"
+							/>
 						</summary>
-						<div className="mt-3">
+						<div className="border-border border-t px-4 pt-3 pb-4">
 							<PasswordChangeForm mandatory={false} />
 						</div>
 					</details>
 				</div>
 			</div>
-			<div className="min-[1200px]:hidden">
+			<div className="pb-2 min-[1200px]:hidden">
 				<Button
-					variant="danger"
+					variant="outline"
 					fullWidth
+					className="border-danger/30 text-danger hover:border-danger/50 hover:bg-[var(--danger-tint)] hover:text-danger"
 					loading={signingOut}
 					leftIcon={<LogOut size={16} aria-hidden="true" />}
 					onClick={() => void handleSignOut()}
