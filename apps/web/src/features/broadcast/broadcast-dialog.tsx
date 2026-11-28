@@ -11,7 +11,15 @@ import { Input } from "@resora/ui/components/input";
 import { Label } from "@resora/ui/components/label";
 import { Textarea } from "@resora/ui/components/textarea";
 import { useQuery } from "@tanstack/react-query";
-import { X } from "lucide-react";
+import {
+	Archive,
+	Calendar,
+	Clock,
+	ExternalLink,
+	Pencil,
+	User,
+	X,
+} from "lucide-react";
 import { type RefObject, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -34,25 +42,60 @@ export function BroadcastBody({ item }: { item: Broadcast }) {
 	const link = safeBroadcastLink(item.linkUrl);
 	return (
 		<div className="min-w-0 space-y-4">
-			<p className="whitespace-pre-wrap break-words text-sm [overflow-wrap:anywhere]">
-				{item.content}
-			</p>
-			<div className="space-y-1 text-muted-foreground text-sm">
-				<p className="break-words">Oleh {item.creatorName}</p>
-				<p>Diterbitkan: {formatEventTime(item.publishedAt)}</p>
-				<p>Berlaku hingga: {formatEventTime(item.expiresAt)}</p>
-				{item.archivedAt && (
-					<p>Diarsipkan: {formatEventTime(item.archivedAt)}</p>
-				)}
+			<div className="rounded-xl border border-border bg-surface p-3.5 sm:p-4">
+				<p className="whitespace-pre-wrap break-words text-foreground text-sm leading-relaxed [overflow-wrap:anywhere] sm:text-[15px]">
+					{item.content}
+				</p>
 			</div>
+			<dl className="grid grid-cols-1 gap-3 rounded-xl border border-border bg-surface-subtle/50 p-3.5 text-xs sm:grid-cols-2">
+				<div className="space-y-0.5 sm:col-span-2">
+					<dt className="flex items-center gap-1.5 font-medium text-muted-foreground">
+						<User size={12} aria-hidden="true" />
+						<span>Pengirim</span>
+					</dt>
+					<dd className="break-words font-semibold text-foreground text-sm">
+						Oleh {item.creatorName}
+					</dd>
+				</div>
+				<div className="space-y-0.5">
+					<dt className="flex items-center gap-1.5 font-medium text-muted-foreground">
+						<Calendar size={12} aria-hidden="true" />
+						<span>Diterbitkan</span>
+					</dt>
+					<dd className="font-medium text-foreground tabular-nums">
+						{formatEventTime(item.publishedAt)}
+					</dd>
+				</div>
+				<div className="space-y-0.5">
+					<dt className="flex items-center gap-1.5 font-medium text-muted-foreground">
+						<Clock size={12} aria-hidden="true" />
+						<span>Berlaku hingga</span>
+					</dt>
+					<dd className="font-medium text-foreground tabular-nums">
+						{formatEventTime(item.expiresAt)}
+					</dd>
+				</div>
+				{item.archivedAt && (
+					<div className="space-y-0.5 sm:col-span-2">
+						<dt className="flex items-center gap-1.5 font-medium text-muted-foreground">
+							<Archive size={12} aria-hidden="true" />
+							<span>Diarsipkan</span>
+						</dt>
+						<dd className="font-medium text-foreground tabular-nums">
+							{formatEventTime(item.archivedAt)}
+						</dd>
+					</div>
+				)}
+			</dl>
 			{link && (
 				<a
 					href={link}
 					target="_blank"
 					rel="noopener noreferrer"
-					className="focus-ring inline-flex min-h-11 items-center rounded-lg font-semibold text-primary text-sm"
+					className="focus-ring flex items-center justify-between gap-2 rounded-xl border border-border bg-surface px-3.5 py-2.5 font-semibold text-primary text-sm transition-colors hover:border-border-control hover:bg-surface-subtle"
 				>
-					Buka informasi tambahan
+					<span>Buka informasi tambahan</span>
+					<ExternalLink size={15} aria-hidden="true" />
 				</a>
 			)}
 		</div>
@@ -289,21 +332,51 @@ export function BroadcastDialog({
 				initialFocus={titleRef}
 			>
 				<div className="flex shrink-0 items-start justify-between gap-3 border-border border-b px-5 py-4">
-					<div className="min-w-0 space-y-1">
+					<div className="min-w-0 space-y-1.5">
+						{action.kind === "detail" &&
+							current &&
+							query.isFetchedAfterMount && (
+								<div className="flex flex-wrap items-center gap-2">
+									<span
+										className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 font-semibold text-[11px] ${
+											current.status === "ACTIVE"
+												? "border-success/25 bg-[var(--success-tint)] text-success"
+												: "border-border bg-surface-subtle text-muted-foreground"
+										}`}
+									>
+										<span
+											className={`size-1.5 rounded-full ${
+												current.status === "ACTIVE"
+													? "bg-success"
+													: "bg-muted-foreground"
+											}`}
+											aria-hidden="true"
+										/>
+										{current.status === "ACTIVE"
+											? "Aktif"
+											: current.archivedAt
+												? "Diarsipkan"
+												: "Kedaluwarsa"}
+									</span>
+									<span className="truncate font-medium text-muted-foreground text-xs">
+										Zona waktu WIB
+									</span>
+								</div>
+							)}
 						<DialogTitle
 							ref={titleRef}
 							tabIndex={-1}
-							className="break-words font-bold text-lg outline-none [overflow-wrap:break-word] sm:text-xl"
+							className="break-words font-bold text-lg leading-snug outline-none [overflow-wrap:break-word] sm:text-xl"
 						>
 							{title}
 						</DialogTitle>
-						<DialogDescription className="break-words text-muted-foreground text-xs sm:text-sm">
-							{action.kind === "archive"
-								? `Arsipkan pengumuman “${initial?.title ?? "…"}”? Pengumuman akan hilang dari daftar aktif dan tetap tersedia dalam riwayat. Tindakan ini tidak dapat dibatalkan.`
-								: action.kind === "detail"
-									? "Informasi pengumuman dan masa berlaku dalam WIB."
+						{action.kind !== "detail" && (
+							<DialogDescription className="break-words text-muted-foreground text-xs sm:text-sm">
+								{action.kind === "archive"
+									? `Arsipkan pengumuman “${initial?.title ?? "…"}”? Pengumuman akan hilang dari daftar aktif dan tetap tersedia dalam riwayat. Tindakan ini tidak dapat dibatalkan.`
 									: "Tulis pengumuman teks biasa untuk seluruh Senior Resident."}
-						</DialogDescription>
+							</DialogDescription>
+						)}
 					</div>
 					<Button
 						type="button"
@@ -348,43 +421,37 @@ export function BroadcastDialog({
 							) : null}
 							{action.kind === "detail" &&
 								current &&
-								query.isFetchedAfterMount && (
-									<div className="space-y-4">
-										<p className="text-muted-foreground text-sm">
-											{current.status === "ACTIVE"
-												? "Aktif"
-												: current.archivedAt
-													? "Diarsipkan"
-													: "Kedaluwarsa"}
-										</p>
-										<BroadcastBody item={current} />
-									</div>
-								)}
+								query.isFetchedAfterMount && <BroadcastBody item={current} />}
 						</div>
 					)}
-				{action.kind === "detail" && current && query.isFetchedAfterMount && (
-					<div className="flex shrink-0 flex-wrap justify-end gap-2 border-border border-t bg-popover px-5 pt-3 pb-[max(0.875rem,env(safe-area-inset-bottom,0px))]">
-						{!readOnly && current.status === "ACTIVE" && current.canEdit && (
-							<Button
-								variant="outline"
-								onClick={() => onAction({ kind: "edit", id: current.id })}
-							>
-								Edit
-							</Button>
-						)}
-						{!readOnly && current.status === "ACTIVE" && current.canArchive && (
-							<Button
-								variant="outline"
-								onClick={() => onAction({ kind: "archive", id: current.id })}
-							>
-								Arsipkan
-							</Button>
-						)}
-						<Button variant="outline" onClick={onClose}>
-							Tutup
-						</Button>
-					</div>
-				)}
+				{action.kind === "detail" &&
+					current &&
+					query.isFetchedAfterMount &&
+					!readOnly &&
+					current.status === "ACTIVE" &&
+					(current.canEdit || current.canArchive) && (
+						<div className="grid shrink-0 grid-cols-2 gap-2.5 border-border border-t bg-popover px-5 pt-3 pb-[max(0.875rem,env(safe-area-inset-bottom,0px))] sm:flex sm:justify-end">
+							{current.canEdit && (
+								<Button
+									variant="outline"
+									leftIcon={<Pencil size={14} aria-hidden="true" />}
+									onClick={() => onAction({ kind: "edit", id: current.id })}
+								>
+									Edit
+								</Button>
+							)}
+							{current.canArchive && (
+								<Button
+									variant="outline"
+									className="border-danger/30 text-danger hover:border-danger/50 hover:bg-[var(--danger-tint)] hover:text-danger"
+									leftIcon={<Archive size={14} aria-hidden="true" />}
+									onClick={() => onAction({ kind: "archive", id: current.id })}
+								>
+									Arsipkan
+								</Button>
+							)}
+						</div>
+					)}
 				{action.kind !== "create" &&
 					(action.kind === "detail"
 						? !current || !query.isFetchedAfterMount

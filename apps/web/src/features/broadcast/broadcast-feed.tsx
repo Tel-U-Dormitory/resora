@@ -6,6 +6,7 @@ import { useQuery } from "@tanstack/react-query";
 import {
 	Archive,
 	Bell,
+	ChevronDown,
 	ChevronLeft,
 	ChevronRight,
 	ChevronsDownUp,
@@ -19,7 +20,7 @@ import {
 	Search,
 } from "lucide-react";
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { type CSSProperties, useEffect, useRef, useState } from "react";
 import { EmptyState } from "@/components/empty-state";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -55,6 +56,11 @@ export default function BroadcastFeed({
 	const [search, setSearch] = useState("");
 	const [action, setAction] = useState<BroadcastAction | null>(null);
 	const [deckExpanded, setDeckExpanded] = useState(false);
+	const [visibleCount, setVisibleCount] = useState(3);
+	const [pullY, setPullY] = useState(0);
+	const [pulling, setPulling] = useState(false);
+	const dragOrigin = useRef<{ x: number; y: number } | null>(null);
+	const draggedMoved = useRef(false);
 	const latest = useQuery({
 		...trpc.broadcast.latest.queryOptions(),
 		enabled: !synthetic && view === "LATEST",
@@ -66,10 +72,10 @@ export default function BroadcastFeed({
 	const list = useQuery({
 		...trpc.broadcast.list.queryOptions({
 			view: view === "HISTORY" ? "HISTORY" : "ACTIVE",
-			limit: 10,
-			offset: page * 10,
+			limit: view === "LATEST" ? Math.min(50, visibleCount) : 10,
+			offset: view === "LATEST" ? 0 : page * 10,
 		}),
-		enabled: !synthetic && view !== "LATEST",
+		enabled: !synthetic && (view !== "LATEST" || deckExpanded),
 		staleTime: 0,
 		refetchOnMount: "always",
 		placeholderData: undefined,
@@ -86,7 +92,9 @@ export default function BroadcastFeed({
 				canArchive: false,
 			}))
 		: view === "LATEST"
-			? latest.data?.slice(0, 3)
+			? deckExpanded
+				? (list.data?.items?.slice(0, visibleCount) ?? latest.data?.slice(0, 3))
+				: latest.data?.slice(0, 3)
 			: list.data?.items;
 	const keyword = search.trim().toLocaleLowerCase("id-ID");
 	const displayed =
@@ -140,25 +148,19 @@ export default function BroadcastFeed({
 						<IconAction
 							size="sm"
 							label="Tampilkan ringkas"
-							tooltip="Tampilkan ringkas"
+							tooltip="Ciutkan"
 							icon={<ChevronsDownUp size={15} aria-hidden="true" />}
-							onClick={() => setDeckExpanded(false)}
+							onClick={() => {
+								setDeckExpanded(false);
+								setVisibleCount(3);
+								setPullY(0);
+							}}
 						/>
 					)}
 					{!synthetic &&
 						canManage &&
-						view !== "HISTORY" &&
-						Boolean(displayed?.length) &&
-						(view === "LATEST" ? (
-							<IconAction
-								size="sm"
-								label="Buat Pengumuman"
-								tooltip="Buat Pengumuman"
-								className="bg-primary text-primary-foreground hover:bg-primary-hover hover:text-white"
-								icon={<Plus size={15} aria-hidden="true" />}
-								onClick={() => setAction({ kind: "create" })}
-							/>
-						) : (
+						view === "ACTIVE" &&
+						Boolean(displayed?.length) && (
 							<Button
 								size="sm"
 								leftIcon={<Plus size={15} aria-hidden="true" />}
@@ -166,7 +168,7 @@ export default function BroadcastFeed({
 							>
 								Buat Pengumuman
 							</Button>
-						))}
+						)}
 					{!synthetic && (
 						<Link
 							className={
@@ -297,6 +299,126 @@ export default function BroadcastFeed({
 								data-collapsed={
 									view === "LATEST" && !deckExpanded ? "true" : undefined
 								}
+								data-pulling={pulling ? "true" : undefined}
+								style={
+									view === "LATEST" && !deckExpanded
+										? ({ "--deck-pull": `${pullY}px` } as CSSProperties)
+										: undefined
+								}
+								onPointerDown={
+									view === "LATEST" && !deckExpanded
+										? (event) => {
+												if (event.pointerType === "touch" || event.button !== 0)
+													return;
+												dragOrigin.current = {
+													x: event.clientX,
+													y: event.clientY,
+												};
+												draggedMoved.current = false;
+											}
+										: undefined
+								}
+								onPointerMove={
+									view === "LATEST" && !deckExpanded
+										? (event) => {
+												if (
+													event.pointerType === "touch" ||
+													!dragOrigin.current
+												)
+													return;
+												const dy = event.clientY - dragOrigin.current.y;
+												const dx = Math.abs(
+													event.clientX - dragOrigin.current.x,
+												);
+												if (dy > 8 && dy > dx) {
+													draggedMoved.current = true;
+													setPulling(true);
+													setPullY(Math.min(88, Math.round(dy * 0.65)));
+												} else if (dy <= 0 && pulling) {
+													setPullY(0);
+												}
+											}
+										: undefined
+								}
+								onPointerUp={
+									view === "LATEST" && !deckExpanded
+										? (event) => {
+												if (
+													event.pointerType === "touch" ||
+													!dragOrigin.current
+												)
+													return;
+												dragOrigin.current = null;
+												setPulling(false);
+												if (pullY >= 28) setDeckExpanded(true);
+												setPullY(0);
+											}
+										: undefined
+								}
+								onPointerCancel={
+									view === "LATEST" && !deckExpanded
+										? (event) => {
+												if (event.pointerType === "touch") return;
+												dragOrigin.current = null;
+												draggedMoved.current = false;
+												setPulling(false);
+												setPullY(0);
+											}
+										: undefined
+								}
+								onTouchStart={
+									view === "LATEST" && !deckExpanded
+										? (event) => {
+												const touch = event.touches[0];
+												if (!touch) return;
+												dragOrigin.current = {
+													x: touch.clientX,
+													y: touch.clientY,
+												};
+												draggedMoved.current = false;
+											}
+										: undefined
+								}
+								onTouchMove={
+									view === "LATEST" && !deckExpanded
+										? (event) => {
+												const touch = event.touches[0];
+												if (!touch || !dragOrigin.current) return;
+												const dy = touch.clientY - dragOrigin.current.y;
+												const dx = Math.abs(
+													touch.clientX - dragOrigin.current.x,
+												);
+												if (dy > 8 && dy > dx) {
+													draggedMoved.current = true;
+													setPulling(true);
+													setPullY(Math.min(88, Math.round(dy * 0.65)));
+												} else if (dy <= 0 && pulling) {
+													setPullY(0);
+												}
+											}
+										: undefined
+								}
+								onTouchEnd={
+									view === "LATEST" && !deckExpanded
+										? () => {
+												if (!dragOrigin.current) return;
+												dragOrigin.current = null;
+												setPulling(false);
+												if (pullY >= 28) setDeckExpanded(true);
+												setPullY(0);
+											}
+										: undefined
+								}
+								onTouchCancel={
+									view === "LATEST" && !deckExpanded
+										? () => {
+												dragOrigin.current = null;
+												draggedMoved.current = false;
+												setPulling(false);
+												setPullY(0);
+											}
+										: undefined
+								}
 							>
 								{displayed?.map((item, index) => {
 									const link = safeBroadcastLink(item.linkUrl);
@@ -310,7 +432,39 @@ export default function BroadcastFeed({
 										return (
 											<Card
 												key={item.id}
-												className="resora-broadcast-card min-w-0"
+												role={!deckExpanded ? "button" : undefined}
+												tabIndex={!deckExpanded ? 0 : undefined}
+												aria-expanded={!deckExpanded ? false : undefined}
+												aria-label={
+													!deckExpanded
+														? "Buka 3 pengumuman teratas"
+														: undefined
+												}
+												onClick={
+													!deckExpanded
+														? () => {
+																if (draggedMoved.current) {
+																	draggedMoved.current = false;
+																	return;
+																}
+																setDeckExpanded(true);
+															}
+														: undefined
+												}
+												onKeyDown={
+													!deckExpanded
+														? (event) => {
+																if (
+																	event.key === "Enter" ||
+																	event.key === " "
+																) {
+																	event.preventDefault();
+																	setDeckExpanded(true);
+																}
+															}
+														: undefined
+												}
+												className={`resora-broadcast-card min-w-0 ${!deckExpanded ? "cursor-pointer" : ""}`}
 											>
 												<CardContent className="flex flex-col gap-2.5 p-3.5 sm:p-4">
 													<div className="flex items-start gap-3">
@@ -554,16 +708,42 @@ export default function BroadcastFeed({
 									);
 								})}
 							</div>
-							{view === "LATEST" && !deckExpanded && (
-								<button
-									type="button"
-									onClick={() => setDeckExpanded(true)}
-									className="resora-broadcast-more-btn focus-ring"
-								>
-									{displayed.length > 1
-										? `Tampilkan ${displayed.length - 1} lainnya`
-										: "Tampilkan detail"}
-								</button>
+							{view === "LATEST" &&
+								deckExpanded &&
+								!synthetic &&
+								(list.data?.total ?? 0) > displayed.length &&
+								displayed.length < 50 && (
+									<div className="flex justify-center pt-1">
+										<button
+											type="button"
+											disabled={list.isFetching}
+											onClick={() =>
+												setVisibleCount((count) => Math.min(50, count + 3))
+											}
+											className="focus-ring inline-flex h-8 items-center gap-1.5 rounded-full border border-border bg-surface-subtle px-3.5 font-semibold text-muted-foreground text-xs transition-colors hover:border-border-control hover:bg-surface hover:text-foreground disabled:opacity-50"
+										>
+											<ChevronDown size={14} aria-hidden="true" />
+											<span>
+												{list.isFetching
+													? "Memuat pengumuman…"
+													: (list.data?.total ?? 0) - displayed.length >= 3
+														? "Tampilkan 3 lainnya"
+														: `Tampilkan ${(list.data?.total ?? 0) - displayed.length} lainnya`}
+											</span>
+										</button>
+									</div>
+								)}
+							{view === "LATEST" && !synthetic && canManage && (
+								<div className="flex justify-center pt-1">
+									<IconAction
+										size="md"
+										label="Buat Pengumuman"
+										tooltip="Buat Pengumuman"
+										className="rounded-full bg-primary text-primary-foreground shadow-sm hover:bg-primary-hover hover:text-white"
+										icon={<Plus size={18} aria-hidden="true" />}
+										onClick={() => setAction({ kind: "create" })}
+									/>
+								</div>
 							)}
 						</>
 					)}
