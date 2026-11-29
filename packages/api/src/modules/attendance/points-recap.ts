@@ -1,5 +1,5 @@
 import type { ActiveIdentity } from "@resora/auth/sr-access";
-import type { Database } from "@resora/db";
+import type { Database, DatabaseTransaction } from "@resora/db";
 import {
 	attendanceRecords,
 	attendanceSessions,
@@ -13,6 +13,7 @@ import {
 	scoringInvitationSnapshots,
 } from "../events/events.public";
 import {
+	canAccessPersonalSr,
 	canReadAttendancePoints,
 	readOperationalIdentity,
 	readScoringPeriods,
@@ -153,6 +154,76 @@ export function aggregateAttendancePoints(
 	};
 }
 
+export async function readPeriodAttendancePoints(
+	tx: Database | DatabaseTransaction,
+	periodId: string,
+	selectedEventIds?: string[],
+) {
+	const period = await readSrPeriod(tx, periodId);
+	if (!period)
+		throw new TRPCError({ code: "NOT_FOUND", message: "PERIOD_NOT_FOUND" });
+	const roster = await readSrPeriodRoster(tx, periodId);
+	const eligibleEvents = await closedEventsForScoring(
+		tx,
+		period.startsOn,
+		period.endsOn,
+	);
+	const eligibleIds = new Set(eligibleEvents.map((event) => event.eventId));
+	if (selectedEventIds?.some((id) => !eligibleIds.has(id)))
+		throw new TRPCError({
+			code: "BAD_REQUEST",
+			message: "POINTS_EVENT_SELECTION_INVALID",
+		});
+	const selectedIds =
+		selectedEventIds === undefined ? null : new Set(selectedEventIds);
+	const events = eligibleEvents.filter((event) =>
+		selectedIds === null
+			? event.visibility !== "ARCHIVED"
+			: selectedIds.has(event.eventId),
+	);
+	const eventIds = events.map((row) => row.eventId);
+	const userIds = roster.map((row) => row.userId);
+	const invitations = await scoringInvitationSnapshots(tx, eventIds, userIds);
+	const attendance =
+		eventIds.length && userIds.length
+			? await tx
+					.select({
+						eventId: attendanceSessions.internalEventId,
+						session: {
+							status: attendanceSessions.status,
+							lateGraceMinutes: attendanceSessions.lateGraceMinutes,
+						},
+						record: {
+							userId: attendanceRecords.userId,
+							attendanceAt: attendanceRecords.attendanceAt,
+							timingClass: attendanceRecords.timingClass,
+						},
+					})
+					.from(attendanceSessions)
+					.leftJoin(
+						attendanceRecords,
+						and(
+							eq(attendanceRecords.sessionId, attendanceSessions.id),
+							inArray(attendanceRecords.userId, userIds),
+						),
+					)
+					.where(inArray(attendanceSessions.internalEventId, eventIds))
+			: [];
+	return {
+		period: { ...period, timeZone: "Asia/Jakarta" as const },
+		availableEvents: eligibleEvents.map(
+			({ eventId, title, startsAt, scoringMode, visibility }) => ({
+				eventId,
+				title,
+				startsAt,
+				scoringMode,
+				visibility,
+			}),
+		),
+		...aggregateAttendancePoints(events, roster, invitations, attendance),
+	};
+}
+
 export async function pointsRecap(
 	db: Database,
 	identity: ActiveIdentity,
@@ -169,73 +240,7 @@ export async function pointsRecap(
 				)
 			)
 				throw new TRPCError({ code: "FORBIDDEN" });
-			const period = await readSrPeriod(tx, periodId);
-			if (!period)
-				throw new TRPCError({ code: "NOT_FOUND", message: "PERIOD_NOT_FOUND" });
-			const roster = await readSrPeriodRoster(tx, periodId);
-			const eligibleEvents = await closedEventsForScoring(
-				tx,
-				period.startsOn,
-				period.endsOn,
-			);
-			const eligibleIds = new Set(eligibleEvents.map((event) => event.eventId));
-			if (selectedEventIds?.some((id) => !eligibleIds.has(id)))
-				throw new TRPCError({
-					code: "BAD_REQUEST",
-					message: "POINTS_EVENT_SELECTION_INVALID",
-				});
-			const selectedIds =
-				selectedEventIds === undefined ? null : new Set(selectedEventIds);
-			const events = eligibleEvents.filter((event) =>
-				selectedIds === null
-					? event.visibility !== "ARCHIVED"
-					: selectedIds.has(event.eventId),
-			);
-			const eventIds = events.map((row) => row.eventId);
-			const userIds = roster.map((row) => row.userId);
-			const invitations = await scoringInvitationSnapshots(
-				tx,
-				eventIds,
-				userIds,
-			);
-			const attendance =
-				eventIds.length && userIds.length
-					? await tx
-							.select({
-								eventId: attendanceSessions.internalEventId,
-								session: {
-									status: attendanceSessions.status,
-									lateGraceMinutes: attendanceSessions.lateGraceMinutes,
-								},
-								record: {
-									userId: attendanceRecords.userId,
-									attendanceAt: attendanceRecords.attendanceAt,
-									timingClass: attendanceRecords.timingClass,
-								},
-							})
-							.from(attendanceSessions)
-							.leftJoin(
-								attendanceRecords,
-								and(
-									eq(attendanceRecords.sessionId, attendanceSessions.id),
-									inArray(attendanceRecords.userId, userIds),
-								),
-							)
-							.where(inArray(attendanceSessions.internalEventId, eventIds))
-					: [];
-			return {
-				period: { ...period, timeZone: "Asia/Jakarta" as const },
-				availableEvents: eligibleEvents.map(
-					({ eventId, title, startsAt, scoringMode, visibility }) => ({
-						eventId,
-						title,
-						startsAt,
-						scoringMode,
-						visibility,
-					}),
-				),
-				...aggregateAttendancePoints(events, roster, invitations, attendance),
-			};
+			return readPeriodAttendancePoints(tx, periodId, selectedEventIds);
 		},
 		{ isolationLevel: "repeatable read", accessMode: "read only" },
 	);
@@ -268,4 +273,76 @@ export async function exportPointsCsv(
 		filename: `attendance-points-${report.period.id}-${report.period.startsOn}-${report.period.endsOn}.csv`,
 		content: pointsCsv(report),
 	};
+}
+
+export async function ownAttendanceDashboardSummary(
+	db: Database,
+	identity: ActiveIdentity,
+) {
+	if (!canAccessPersonalSr(identity)) {
+		return {
+			state: "unavailable" as const,
+			periodName: null,
+			message: "Akun sistem tidak memiliki rekap kehadiran SR.",
+		};
+	}
+
+	return db.transaction(
+		async (tx) => {
+			const live = await readOperationalIdentity(tx, identity.userId);
+			if (!canAccessPersonalSr(live)) {
+				return {
+					state: "unavailable" as const,
+					periodName: null,
+					message: "Rekap kehadiran pribadi hanya tersedia untuk SR aktif.",
+				};
+			}
+
+			const periods = await readScoringPeriods(tx);
+			if (!periods.length) {
+				return {
+					state: "missing_period" as const,
+					periodName: null,
+					message: "Periode menjabat aktif belum tersedia.",
+				};
+			}
+
+			const todayJakarta = new Intl.DateTimeFormat("en-CA", {
+				timeZone: "Asia/Jakarta",
+			}).format(new Date());
+			const current =
+				periods.find(
+					(p) => p.startsOn <= todayJakarta && todayJakarta <= p.endsOn,
+				) ?? periods[periods.length - 1];
+			if (!current) {
+				return {
+					state: "missing_period" as const,
+					periodName: null,
+					message: "Periode menjabat aktif belum tersedia.",
+				};
+			}
+
+			const recap = await readPeriodAttendancePoints(tx, current.periodId);
+			const own = recap.participants.find((p) => p.userId === live.userId);
+			if (!own) {
+				return {
+					state: "not_assessed" as const,
+					periodName: current.name,
+					message: "Kamu belum terdaftar sebagai peserta pada periode ini.",
+				};
+			}
+
+			return {
+				state: "ready" as const,
+				periodName: current.name,
+				startsOn: current.startsOn,
+				endsOn: current.endsOn,
+				attendedCount: own.attendedCount,
+				absentCount: own.absentCount,
+				eventCount: own.eventCount,
+				totalPoints: own.totalPoints,
+			};
+		},
+		{ isolationLevel: "repeatable read", accessMode: "read only" },
+	);
 }

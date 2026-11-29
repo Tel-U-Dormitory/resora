@@ -24,17 +24,21 @@ function nameInitials(name: string) {
 
 export function AppShell({
 	name,
+	departmentCode,
 	canManageEvents,
 	canManageCommittee,
 	canReadAttendancePoints,
+	canAccessPenilaianWorkspace,
 	isSuperadmin,
 	isSr,
 	children,
 }: {
 	name: string;
+	departmentCode?: string | null;
 	canManageEvents: boolean;
 	canManageCommittee?: boolean;
 	canReadAttendancePoints?: boolean;
+	canAccessPenilaianWorkspace?: boolean;
 	isSuperadmin: boolean;
 	isSr: boolean;
 	children: ReactNode;
@@ -102,14 +106,18 @@ export function AppShell({
 								? "Scan QR"
 								: pathname.startsWith("/broadcasts")
 									? "Inbox"
-									: pathname === "/profile"
-										? "Profil"
-										: "Beranda";
+									: pathname.startsWith("/penilaian")
+										? "Penilaian SR"
+										: pathname === "/profile"
+											? "Profil"
+											: "Beranda";
 	const capabilities = {
 		isSr,
+		departmentCode,
 		canManageEvents,
 		canManageCommittee,
 		canReadAttendancePoints,
+		canAccessPenilaianWorkspace,
 		isSuperadmin,
 	};
 	if (pathname === "/scan") {

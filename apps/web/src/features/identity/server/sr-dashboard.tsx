@@ -16,7 +16,7 @@ import { DashboardHeader } from "@/components/dashboard-header";
 import { BroadcastFeed } from "@/features/broadcast/public";
 import {
 	DashboardActivities,
-	DashboardMetrics,
+	LiveDashboardMetrics as DashboardMetrics,
 	DashboardPreviewProvider,
 } from "@/features/dashboard/public";
 import { getSrSession } from "./server-session";
@@ -51,6 +51,17 @@ export default async function SrDashboard() {
 						title: "Riwayat kehadiran",
 						shortTitle: "Riwayat",
 						icon: History,
+						highlight: false,
+					},
+				]
+			: []),
+		...(session.canAccessPenilaianWorkspace
+			? [
+					{
+						href: "/penilaian" as const,
+						title: "Penilaian SR",
+						shortTitle: "Penilaian SR",
+						icon: ChartNoAxesCombined,
 						highlight: false,
 					},
 				]
@@ -103,7 +114,10 @@ export default async function SrDashboard() {
 				canManage={canManageDashboard}
 				initialMode={canManageDashboard ? "management" : "personal"}
 			>
-				<DashboardMetrics showCleanliness={isSr} />
+				<DashboardMetrics
+					showCleanliness={isSr}
+					canAccessPenilaian={session.canAccessPenilaianWorkspace}
+				/>
 				<section
 					aria-label="Akses cepat"
 					className="resora-dashboard-quick resora-dashboard-section space-y-3"

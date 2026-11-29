@@ -13,6 +13,8 @@ import type {
 } from "./dashboard.contracts";
 
 export type DashboardDetailHref =
+	| "/penilaian"
+	| "/penilaian?tab=points"
 	| "/events/points"
 	| "/attendance/history"
 	| "/events"

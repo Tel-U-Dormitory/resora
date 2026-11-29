@@ -14,6 +14,7 @@ import {
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { ModeToggle } from "@/components/mode-toggle";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import type { DashboardMetric, DashboardMode } from "./dashboard.contracts";
 import { DashboardExportDialog } from "./dashboard-export-dialog";
 import {
@@ -98,10 +99,14 @@ function metricDetailHref(
 	metricId: DashboardMetric["id"],
 	previewMode: DashboardMode,
 	canManage: boolean,
+	canAccessPenilaian = false,
 ): DashboardDetailHref | undefined {
+	if (metricId === "assessment") {
+		return canManage || canAccessPenilaian ? "/penilaian" : undefined;
+	}
 	if (metricId === "attendance") {
 		return previewMode === "management" && canManage
-			? "/events/points"
+			? "/penilaian?tab=points"
 			: "/attendance/history";
 	}
 	return undefined;
@@ -154,8 +159,20 @@ function addAttendancePercentage(metric: DashboardMetric): DashboardMetric {
 
 export function DashboardMetrics({
 	showCleanliness = true,
+	liveAssessmentMetric,
+	liveAttendanceMetric,
+	canAccessPenilaian = false,
+	onDownloadPersonalAssessmentCsv,
+	personalCsvDownloading = false,
+	personalCsvError = null,
 }: {
 	showCleanliness?: boolean;
+	liveAssessmentMetric?: DashboardMetric;
+	liveAttendanceMetric?: DashboardMetric;
+	canAccessPenilaian?: boolean;
+	onDownloadPersonalAssessmentCsv?: (() => Promise<void> | void) | null;
+	personalCsvDownloading?: boolean;
+	personalCsvError?: string | null;
 }) {
 	const { fixture, previewMode, setPreviewMode, canManage, simulateRequests } =
 		useDashboardPreview();
@@ -257,19 +274,31 @@ export function DashboardMetrics({
 	const metrics =
 		fixture?.metrics ??
 		(previewMode === "management"
-			? unavailableMetrics.map((metric) => ({
-					...metric,
-					scope: "organization" as const,
-					state:
-						metric.id === "cleanliness"
-							? metric.state
-							: {
-									kind: "unavailable" as const,
-									message: "Data belum tersedia.",
-								},
-					export: null,
-				}))
-			: unavailableMetrics);
+			? unavailableMetrics.map((metric) =>
+					metric.id === "assessment" && liveAssessmentMetric
+						? liveAssessmentMetric
+						: {
+								...metric,
+								scope: "organization" as const,
+								state:
+									metric.id === "cleanliness"
+										? metric.state
+										: {
+												kind: "unavailable" as const,
+												message: "Data belum tersedia.",
+											},
+								export: null,
+							},
+				)
+			: unavailableMetrics.map((metric) => {
+					if (metric.id === "assessment" && liveAssessmentMetric) {
+						return liveAssessmentMetric;
+					}
+					if (metric.id === "attendance" && liveAttendanceMetric) {
+						return liveAttendanceMetric;
+					}
+					return metric;
+				}));
 	const displayMetrics = metrics
 		.filter((metric) => showCleanliness || metric.id !== "cleanliness")
 		.map(addAttendancePercentage);
@@ -290,6 +319,10 @@ export function DashboardMetrics({
 				<DashboardMetricDetailView
 					metric={activeMetric}
 					allMetrics={displayMetrics}
+					canAccessPenilaian={canAccessPenilaian}
+					onDownloadPersonalAssessmentCsv={onDownloadPersonalAssessmentCsv}
+					personalCsvDownloading={personalCsvDownloading}
+					personalCsvError={personalCsvError}
 					onSelectMetric={openMetricDetail}
 					onBack={closeMetricDetail}
 				/>
@@ -305,39 +338,32 @@ export function DashboardMetrics({
 								: "Ringkasan"}
 						</h2>
 						{canManage && (
-							<div
-								role="tablist"
-								aria-label="Cakupan ringkasan"
-								className="grid w-full grid-cols-2 items-center rounded-xl border border-border bg-surface-subtle p-1 min-[1200px]:inline-flex min-[1200px]:w-auto"
+							<Tabs
+								value={previewMode}
+								onValueChange={(value) =>
+									setPreviewMode(value as DashboardMode)
+								}
+								className="w-full min-[1200px]:w-auto"
 							>
 								<span className="sr-only">Cakupan ringkasan</span>
-								<button
-									type="button"
-									role="tab"
-									aria-selected={previewMode === "personal"}
-									onClick={() => setPreviewMode("personal")}
-									className={`focus-ring min-h-9 w-full rounded-sm px-3 font-semibold text-xs transition-colors min-[1200px]:w-auto ${
-										previewMode === "personal"
-											? "bg-primary text-primary-foreground shadow-2xs"
-											: "text-text-secondary hover:text-foreground"
-									}`}
+								<TabsList
+									aria-label="Cakupan ringkasan"
+									className="grid w-full grid-cols-2 min-[1200px]:inline-flex min-[1200px]:w-auto"
 								>
-									Personal
-								</button>
-								<button
-									type="button"
-									role="tab"
-									aria-selected={previewMode === "management"}
-									onClick={() => setPreviewMode("management")}
-									className={`focus-ring min-h-9 w-full rounded-sm px-3 font-semibold text-xs transition-colors min-[1200px]:w-auto ${
-										previewMode === "management"
-											? "bg-primary text-primary-foreground shadow-2xs"
-											: "text-text-secondary hover:text-foreground"
-									}`}
-								>
-									Manajemen
-								</button>
-							</div>
+									<TabsTrigger
+										value="personal"
+										className="w-full min-[1200px]:w-auto"
+									>
+										Personal
+									</TabsTrigger>
+									<TabsTrigger
+										value="management"
+										className="w-full min-[1200px]:w-auto"
+									>
+										Manajemen
+									</TabsTrigger>
+								</TabsList>
+							</Tabs>
 						)}
 					</div>
 					{previewMode === "management" && (
@@ -385,11 +411,19 @@ export function DashboardMetrics({
 function DashboardMetricDetailView({
 	metric,
 	allMetrics,
+	canAccessPenilaian = false,
+	onDownloadPersonalAssessmentCsv,
+	personalCsvDownloading = false,
+	personalCsvError = null,
 	onSelectMetric,
 	onBack,
 }: {
 	metric: DashboardMetric;
 	allMetrics: DashboardMetric[];
+	canAccessPenilaian?: boolean;
+	onDownloadPersonalAssessmentCsv?: (() => Promise<void> | void) | null;
+	personalCsvDownloading?: boolean;
+	personalCsvError?: string | null;
 	onSelectMetric: (metricId: DashboardMetric["id"]) => void;
 	onBack: () => void;
 }) {
@@ -449,12 +483,20 @@ function DashboardMetricDetailView({
 		displayedMetric.id,
 		previewMode,
 		canManage,
+		canAccessPenilaian,
 	);
 	const canExport = Boolean(
 		canManage &&
 			previewMode === "management" &&
 			fixture &&
 			displayedMetric.export &&
+			(state.kind === "ready" || state.kind === "ready_summary"),
+	);
+	const canDownloadPersonalCsv = Boolean(
+		displayedMetric.id === "assessment" &&
+			previewMode === "personal" &&
+			!fixture &&
+			onDownloadPersonalAssessmentCsv &&
 			(state.kind === "ready" || state.kind === "ready_summary"),
 	);
 
@@ -517,7 +559,9 @@ function DashboardMetricDetailView({
 	const tableRows = breakdownItems.map((item) => {
 		const display = `${numberFormat.format(item.value)}${item.unit ? ` ${item.unit.trim()}` : ""}`;
 		let context = scopes[displayedMetric.scope];
-		if (item.unit === "/100") {
+		if (item.unit === "/50") {
+			context = `Skor ${numberFormat.format(item.value)} dari 50 (10 soal skala 1–5)`;
+		} else if (item.unit === "/100") {
 			context = `${numberFormat.format(item.value)}% dari skala 100`;
 		} else if (item.unit === "%") {
 			context = "Proporsi capaian periode";
@@ -586,31 +630,28 @@ function DashboardMetricDetailView({
 					</div>
 				</div>
 
-				<div className="relative min-w-0">
-					<div
-						role="tablist"
-						aria-label="Pilih modul detail dashboard"
-						className="resora-tabs-scroll flex items-center gap-1.5 overflow-x-auto py-0.5 pr-6 min-[1200px]:pr-0"
-					>
+				<Tabs
+					value={metric.id}
+					onValueChange={(value) => {
+						const target = allMetrics.find((item) => item.id === value);
+						const isComingSoon =
+							!target ||
+							target.id === "cleanliness" ||
+							target.state.kind === "coming_soon";
+						if (!isComingSoon) onSelectMetric(target.id);
+					}}
+					className="relative min-w-0"
+				>
+					<TabsList aria-label="Pilih modul detail dashboard" className="pr-2">
 						{allMetrics.map((item) => {
 							const isComingSoon =
 								item.id === "cleanliness" || item.state.kind === "coming_soon";
-							const isSelected = item.id === metric.id;
 							return (
-								<button
+								<TabsTrigger
 									key={item.id}
-									type="button"
-									role="tab"
-									aria-selected={isSelected}
+									value={item.id}
 									disabled={isComingSoon}
-									onClick={() => !isComingSoon && onSelectMetric(item.id)}
-									className={`focus-ring inline-flex min-h-9 shrink-0 snap-start items-center gap-1.5 whitespace-nowrap rounded-lg px-3 font-semibold text-xs transition-colors ${
-										isSelected
-											? "bg-primary text-primary-foreground"
-											: isComingSoon
-												? "cursor-not-allowed border border-border border-dashed bg-surface-subtle text-muted-foreground"
-												: "border border-border bg-surface text-text-secondary hover:text-foreground"
-									}`}
+									className="snap-start text-xs"
 								>
 									<span>{item.title}</span>
 									{isComingSoon && (
@@ -618,40 +659,62 @@ function DashboardMetricDetailView({
 											Segera hadir
 										</span>
 									)}
-								</button>
+								</TabsTrigger>
 							);
 						})}
-					</div>
-				</div>
+					</TabsList>
+				</Tabs>
 			</div>
 
-			{/* Secondary Action Row (Export simulation / Module link when genuine route exists) */}
-			{(canExport || moduleHref) && (
-				<div
-					className={
-						canExport && moduleHref
-							? "grid grid-cols-2 gap-2.5 sm:flex sm:flex-wrap sm:items-center"
-							: "flex flex-wrap items-center gap-2.5"
-					}
-				>
-					{canExport && (
-						<button
-							type="button"
-							onClick={() => setExportOpen(true)}
-							className="focus-ring inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl border border-border-control bg-surface px-3.5 font-semibold text-foreground text-xs hover:bg-surface-subtle"
-						>
-							<Download size={14} aria-hidden="true" />
-							<span>Ekspor contoh</span>
-						</button>
-					)}
-					{moduleHref && (
-						<Link
-							href={moduleHref}
-							className="focus-ring inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl border border-border bg-surface px-3.5 font-semibold text-foreground text-xs hover:bg-surface-subtle"
-						>
-							<span>Buka halaman modul</span>
-							<ArrowRight size={14} aria-hidden="true" />
-						</Link>
+			{/* Secondary Action Row (Export simulation / Personal CSV / Module link when genuine route exists) */}
+			{(canExport || canDownloadPersonalCsv || moduleHref) && (
+				<div className="space-y-2">
+					<div
+						className={
+							(canExport || canDownloadPersonalCsv) && moduleHref
+								? "grid grid-cols-2 gap-2.5 sm:flex sm:flex-wrap sm:items-center"
+								: "flex flex-wrap items-center gap-2.5"
+						}
+					>
+						{canExport && (
+							<button
+								type="button"
+								onClick={() => setExportOpen(true)}
+								className="focus-ring inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl border border-border-control bg-surface px-3.5 font-semibold text-foreground text-xs hover:bg-surface-subtle"
+							>
+								<Download size={14} aria-hidden="true" />
+								<span>Ekspor contoh</span>
+							</button>
+						)}
+						{canDownloadPersonalCsv && (
+							<button
+								type="button"
+								disabled={personalCsvDownloading}
+								onClick={() => void onDownloadPersonalAssessmentCsv?.()}
+								className="focus-ring inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl border border-border-control bg-surface px-3.5 font-semibold text-foreground text-xs hover:bg-surface-subtle disabled:opacity-60"
+							>
+								<Download size={14} aria-hidden="true" />
+								<span>
+									{personalCsvDownloading
+										? "Mengunduh CSV…"
+										: "Unduh Rekap Pribadi (CSV)"}
+								</span>
+							</button>
+						)}
+						{moduleHref && (
+							<Link
+								href={moduleHref}
+								className="focus-ring inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl border border-border bg-surface px-3.5 font-semibold text-foreground text-xs hover:bg-surface-subtle"
+							>
+								<span>Buka halaman modul</span>
+								<ArrowRight size={14} aria-hidden="true" />
+							</Link>
+						)}
+					</div>
+					{personalCsvError && (
+						<p role="alert" className="text-danger text-xs">
+							{personalCsvError}
+						</p>
 					)}
 				</div>
 			)}
@@ -702,41 +765,31 @@ function DashboardMetricDetailView({
 								</h2>
 								<p className="text-muted-foreground text-xs">
 									{displayedMetric.id === "assessment"
-										? "Skor rata-rata (skala 0–100) dan komposisi kelengkapan SR"
+										? assessmentAverage?.unit === "/100"
+											? "Skor rata-rata (skala 0–100) dan komposisi kelengkapan SR"
+											: "Skor rata-rata nilai berbobot dan komposisi kelengkapan SR"
 										: displayedMetric.id === "attendance"
 											? "Proporsi kehadiran terhadap total kegiatan relevan"
 											: `Ringkasan tercatat (${scopes[displayedMetric.scope].toLowerCase()})`}
 								</p>
 							</div>
-							<fieldset className="inline-flex rounded-xl border border-border bg-surface-subtle p-1">
-								<legend className="sr-only">
-									Mode tampilan detail {displayedMetric.title}
-								</legend>
-								<button
-									type="button"
-									onClick={() => setChartView("chart")}
-									aria-pressed={chartView === "chart"}
-									className={`min-h-9 rounded-sm px-3 font-semibold text-xs ${
-										chartView === "chart"
-											? "bg-primary text-primary-foreground"
-											: "text-text-secondary"
-									}`}
+							<Tabs
+								value={chartView}
+								onValueChange={(value) =>
+									setChartView(value as "chart" | "table")
+								}
+							>
+								<TabsList
+									aria-label={`Mode tampilan detail ${displayedMetric.title}`}
 								>
-									Grafik
-								</button>
-								<button
-									type="button"
-									onClick={() => setChartView("table")}
-									aria-pressed={chartView === "table"}
-									className={`min-h-9 rounded-sm px-3 font-semibold text-xs ${
-										chartView === "table"
-											? "bg-primary text-primary-foreground"
-											: "text-text-secondary"
-									}`}
-								>
-									Tabel
-								</button>
-							</fieldset>
+									<TabsTrigger value="chart" className="text-xs">
+										Grafik
+									</TabsTrigger>
+									<TabsTrigger value="table" className="text-xs">
+										Tabel
+									</TabsTrigger>
+								</TabsList>
+							</Tabs>
 						</div>
 
 						{chartView === "chart" ? (
@@ -751,25 +804,31 @@ function DashboardMetricDetailView({
 													</span>
 													<span className="font-bold text-base text-foreground tabular-nums">
 														{numberFormat.format(assessmentAverage.value)}
-														<span className="ml-0.5 font-medium text-muted-foreground text-xs">
-															/100
-														</span>
+														{assessmentAverage.unit === "/100" && (
+															<span className="ml-0.5 font-medium text-muted-foreground text-xs">
+																/100
+															</span>
+														)}
 													</span>
 												</div>
-												<div className="h-3.5 overflow-hidden rounded-full border border-border-control/40 bg-surface">
-													<div
-														className="h-full rounded-full bg-primary transition-[width] duration-300"
-														style={{
-															width: `${Math.min(100, Math.max(0, assessmentAverage.value))}%`,
-															borderRight: "2px solid #333333",
-														}}
-													/>
-												</div>
-												<div className="flex justify-between font-medium text-[11px] text-muted-foreground tabular-nums">
-													<span>0</span>
-													<span>50</span>
-													<span>100</span>
-												</div>
+												{assessmentAverage.unit === "/100" && (
+													<>
+														<div className="h-3.5 overflow-hidden rounded-full border border-border-control/40 bg-surface">
+															<div
+																className="h-full rounded-full bg-primary transition-[width] duration-300"
+																style={{
+																	width: `${Math.min(100, Math.max(0, assessmentAverage.value))}%`,
+																	borderRight: "2px solid #333333",
+																}}
+															/>
+														</div>
+														<div className="flex justify-between font-medium text-[11px] text-muted-foreground tabular-nums">
+															<span>0</span>
+															<span>50</span>
+															<span>100</span>
+														</div>
+													</>
+												)}
 											</div>
 										)}
 
@@ -837,6 +896,69 @@ function DashboardMetricDetailView({
 												</div>
 											</div>
 										)}
+										{!assessmentAverage &&
+											totalAssessedPool === 0 &&
+											breakdownItems.length > 0 && (
+												<div className="space-y-3 rounded-xl border border-border bg-surface-subtle/60 p-3.5">
+													<div className="flex items-baseline justify-between gap-2">
+														<span className="font-semibold text-foreground text-xs sm:text-sm">
+															Distribusi Komponen Nilai Pribadi
+														</span>
+														<span className="text-muted-foreground text-xs">
+															Periode berjalan / final
+														</span>
+													</div>
+													<div className="space-y-2.5">
+														{breakdownItems
+															.filter(
+																(item) => item.label !== "Kelengkapan evaluasi",
+															)
+															.map((item) => {
+																const maxRef = Math.max(
+																	100,
+																	...breakdownItems
+																		.filter(
+																			(entry) =>
+																				entry.label !== "Kelengkapan evaluasi",
+																		)
+																		.map((entry) => Math.abs(entry.value)),
+																);
+																const pct = Math.min(
+																	100,
+																	Math.max(
+																		4,
+																		Math.round(
+																			(Math.max(0, item.value) / maxRef) * 100,
+																		),
+																	),
+																);
+																return (
+																	<div key={item.label} className="space-y-1">
+																		<div className="flex items-baseline justify-between gap-2 text-xs">
+																			<span className="font-medium text-foreground">
+																				{item.label}
+																			</span>
+																			<span className="font-bold text-foreground tabular-nums">
+																				{numberFormat.format(item.value)}
+																				{item.unit
+																					? ` ${item.unit.trim()}`
+																					: ""}
+																			</span>
+																		</div>
+																		<div className="h-2.5 overflow-hidden rounded-full border border-border-control/40 bg-surface">
+																			<div
+																				className="h-full rounded-full bg-primary transition-[width] duration-300"
+																				style={{
+																					width: `${item.value <= 0 ? 0 : pct}%`,
+																				}}
+																			/>
+																		</div>
+																	</div>
+																);
+															})}
+													</div>
+												</div>
+											)}
 									</>
 								)}
 
