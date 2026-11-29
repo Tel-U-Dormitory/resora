@@ -1118,20 +1118,75 @@ a.resora-mm-list-row:hover .resora-mm-list-title {
 .resora-mm-table td:last-child {
 	white-space: nowrap;
 }
+/* Mobile refactor (DS 2.0): the three KPI tiles sit side by side as compact
+   cards — same tint, icon disc and type, less vertical space. */
 @media (max-width: 639px) {
 	.resora-mm-tiles {
-		grid-template-columns: minmax(0, 1fr);
+		grid-template-columns: repeat(3, minmax(0, 1fr));
+		gap: 0.5rem;
 	}
 	.resora-mm-tile {
-		display: grid;
-		grid-template-columns: auto minmax(0, 1fr);
-		grid-template-rows: auto auto;
-		column-gap: 1rem;
-		align-items: center;
+		gap: 0.125rem;
+		padding: 0.75rem 0.625rem;
+	}
+	.resora-mm-tile::after {
+		top: -2rem;
+		right: -2rem;
+		width: 4.5rem;
+		height: 4.5rem;
 	}
 	.resora-mm-tile-icon {
-		grid-row: 1 / span 2;
-		margin-bottom: 0;
+		width: 2.25rem;
+		height: 2.25rem;
+		margin-bottom: 0.5rem;
+	}
+	.resora-mm-tile-icon svg {
+		width: 1.125rem;
+		height: 1.125rem;
+	}
+	.resora-mm-tile-value {
+		gap: 0.25rem;
+		font-size: 1rem;
+		line-height: 1.25rem;
+	}
+	.resora-mm-tile-chip {
+		border-radius: 0.375rem;
+		padding: 0.0625rem 0.375rem;
+		font-size: 0.625rem;
+		line-height: 0.875rem;
+	}
+	.resora-mm-tile-label {
+		font-size: 0.75rem;
+		line-height: 1rem;
+	}
+}
+
+/* Mobile refactor (DS 2.0): task priority — schedule, announcements and
+   committees come right after the summary; analysis charts follow. Desktop
+   keeps its grid. Sections are independent, so meaning does not depend on
+   the visual sequence. */
+@media (max-width: 1199px) {
+	.resora-dashboard-kpis-group {
+		display: contents;
+	}
+	.resora-mm-row-top,
+	.resora-dashboard-kpis > * {
+		order: 1;
+	}
+	.resora-mm-row-lists {
+		order: 2;
+	}
+	.resora-mm-row-charts {
+		order: 3;
+	}
+	.resora-mm-row-bottom {
+		order: 4;
+	}
+	.resora-mm-row-lists > section.resora-mm-section {
+		order: -2;
+	}
+	.resora-mm-row-lists > .resora-dashboard-broadcasts {
+		order: -1;
 	}
 }
 

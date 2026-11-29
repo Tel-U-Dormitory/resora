@@ -89,6 +89,7 @@ Desktop memakai komponen yang sama (`Page`, `ListGroup`, `StatusDot`, dst.) sehi
 | Profil | Kartu info, kartu kehadiran berisi tautan ke `/attendance/history`, tema & password di kartu terpisah | Header identitas ringkas + segmen **Kehadiran / Akun**. Kehadiran menampilkan riwayat langsung (daftar + Muat lagi). Akun berupa daftar pengaturan; ganti password di bottom sheet. | Melihat data diri, riwayat kehadiran pribadi, ubah tema/password, keluar |
 | Riwayat kehadiran | Kartu per kegiatan + `details` bersarang + paginasi Sebelumnya/Berikutnya | Baris daftar padat (judul, jadwal, status titik, jam check-in); ketuk baris → bottom sheet detail; Muat lagi | Melihat status dan waktu kehadiran per kegiatan |
 | Scan QR | Kontrol bertumpuk di tengah-bawah (pill status, slider zoom, tombol lebar) | Bar kontrol bawah ala kamera Android: galeri (kiri) · status (tengah) · zoom chip (atas bar); pesan status satu baris di atas bar | Check-in kehadiran via QR + GPS, konfirmasi server, diagnosis |
+| Beranda (refactor) | Di mobile: hero → 3 tile KPI ditumpuk penuh-lebar → dua grafik (~1.150px) → kepanitiaan → jadwal (~2.070px dari atas) → pengumuman → riwayat | Hanya < 1200px: tile KPI 3 kolom ringkas (gaya, warna, ikon sama); urutan Jadwal → Pengumuman → Kepanitiaan dinaikkan tepat setelah ringkasan (jadwal mulai ~520px), grafik dan riwayat menyusul. Desktop tidak berubah. | Ringkasan kinerja, jadwal terdekat, pengumuman, kepanitiaan |
 
 ## 9. Progres implementasi dan cara melanjutkan
 
@@ -98,7 +99,8 @@ Desktop memakai komponen yang sama (`Page`, `ListGroup`, `StatusDot`, dst.) sehi
 | Shell mobile: navbar pill + Scan QR + Apps sheet (`components/app-navigation.tsx`) | Diimplementasikan; Back menutup sheet terverifikasi |
 | Profil + Riwayat kehadiran (`identity/profile/sr-profile.tsx`, `attendance/own-history.tsx`) | Diimplementasikan; diverifikasi mobile + desktop |
 | Scan QR overlay (`attendance/check-in-scanner.tsx`, `styles/workspace-scanner.css`) | Diimplementasikan; kamera tidak bisa diuji di browser pane — **wajib uji perangkat nyata** |
-| Beranda, Inbox, Events, Pelanggaran/DT/Penilaian, Kepanitiaan/Admin | Belum — berikutnya Beranda |
+| Beranda — refactor CSS mobile (`styles/workspace-dashboard.css`) | Diimplementasikan; diverifikasi mobile 375px + desktop tidak berubah |
+| Inbox, Events, Pelanggaran/DT/Penilaian, Kepanitiaan/Admin | Belum — berikutnya Inbox (pendekatan refactor) |
 
 Aturan migrasi untuk modul berikutnya:
 
