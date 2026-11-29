@@ -11,6 +11,7 @@ Lampiran normatif [`design-system.md`](../design-system.md). Bila bertentangan d
 | Navigasi | Empat tujuan tetap **Beranda → Inbox → Profil → Apps** + tombol bulat **Scan QR**. Bentuk dan interaksinya ditulis ulang. |
 | Token | Token warna MaterialM v1.3 (coral `#FF6F6F` primer) tetap. Yang berubah: pola komponen, kepadatan, tipografi mobile dan layout. |
 | Flow | Agent boleh mengubah flow selama tujuan task tetap tercapai; perubahan dicatat di tabel §8 per modul. |
+| Gaya visual (koreksi PM, 29 Nov 2026) | **Pertahankan gaya visual yang sudah ada** — kartu, warna, bentuk, hero, grafik dan elemen visual lama tetap. Rewrite hanya menyentuh tata letak, kepadatan dan interaksi mobile. Rewrite Beranda pertama (`caab4df`) dibatalkan (`fa7ff65`) karena mengganti gaya visual secara menyeluruh. |
 | Urutan | Fondasi → Scan/Absensi + Profil → Beranda → Inbox → Events → Pelanggaran/DT/Penilaian → Kepanitiaan/Admin. Review PM per tahap. |
 
 ## 2. Prinsip layar kecil
