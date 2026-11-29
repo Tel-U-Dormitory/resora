@@ -1317,39 +1317,33 @@ test("map zoom controls invoke Leaflet zoom in and out and tolerate a loading ma
 	}
 });
 
-test("dashboard shortcuts follow verified SR, HCO, and SUPERADMIN capabilities", async () => {
+test("dashboard leaves module shortcuts to the capability-gated navigation", async () => {
 	for (const actor of ["SR", "SYSTEM_ADMIN"]) {
-		for (const canManageInternalEvents of [false, true]) {
-			for (const isSuperadmin of [false, true]) {
-				const component = serverComponent(
-					"../../features/identity/server/sr-dashboard.tsx",
-					{
-						...jsxScope,
-						getSrSession: async () => ({
-							actor,
-							name: "Synthetic Operator",
-							nim: "000123",
-							username: "synthetic.admin",
-							requiresPasswordChange: false,
-							canManageInternalEvents,
-							isSuperadmin,
-						}),
-						redirect: redirected,
-					},
-				);
-				const rendered = JSON.stringify(await component());
-				expect(rendered.includes('"href":"/events?view=manage"')).toBe(
-					canManageInternalEvents,
-				);
-				expect(rendered.includes('"href":"/admin/users"')).toBe(isSuperadmin);
-				expect(rendered.includes('"href":"/attendance/history"')).toBe(
-					actor === "SR",
-				);
-				expect(rendered.includes('"href":"/scan"')).toBe(actor === "SR");
-				expect(rendered.includes('"href":"/admin/users/new"')).toBe(
-					actor !== "SR" && isSuperadmin,
-				);
-			}
+		for (const isSuperadmin of [false, true]) {
+			const component = serverComponent(
+				"../../features/identity/server/sr-dashboard.tsx",
+				{
+					...jsxScope,
+					getSrSession: async () => ({
+						actor,
+						name: "Synthetic Operator",
+						nim: "000123",
+						username: "synthetic.admin",
+						requiresPasswordChange: false,
+						canManageInternalEvents: true,
+						isSuperadmin,
+					}),
+					redirect: redirected,
+				},
+			);
+			const rendered = JSON.stringify(await component());
+			for (const href of [
+				"/events?view=manage",
+				"/admin/users",
+				"/admin/users/new",
+				"/scan",
+			])
+				expect(rendered.includes(`"href":"${href}"`)).toBe(false);
 		}
 	}
 });

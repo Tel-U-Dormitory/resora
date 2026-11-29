@@ -1,6 +1,6 @@
 # RESORA — sumber kebenaran UI/UX dan frontend
 
-Versi **1.3** · 29 November 2026 · Pemilik keputusan dan sign-off: **PM**.
+Versi **1.3.1** · 29 November 2026 · Pemilik keputusan dan sign-off: **PM**.
 Status: **arah dan persyaratan PM disetujui; spesifikasi turunan terdokumentasi; refactor belum diimplementasikan atau diterima melalui UAT**.
 
 ## 1. Otoritas, cakupan, dan perubahan
@@ -73,7 +73,7 @@ Baseline semantic token berikut dipetakan ke token kode pada tahap implementasi;
 | canvas / surface / surface.subtle | `#F8FAFD` / `#FFFFFF` / `#F1F6FC` | `#111C2D` / `#1A2537` / `#2A3851` | Latar halaman, kartu, kontrol sekunder |
 | heading / text.secondary | `#111C2D` / `#5A6A85` | `#EAEFF4` / `#7C8FAC` | Judul, teks badan (5.48:1 / 4.68:1) |
 | border / border.control | `#E0E6EB` / `#7B8893` | `#333F55` / `#7C8FAC` | Divider, batas input (3.63:1) |
-| primary / on-primary / primary.text | `#FF6F6F` / `#111C2D` / `#C03838` | primary.text `#FF8A8A` | Aksi utama; teks di atas coral gelap (6.32:1) karena putih hanya 2.71:1 |
+| primary / on-primary / primary.text | `#FF6F6F` / `#FFFFFF` / `#C03838` | primary.text `#FF8A8A` | Aksi utama. **v1.3.1: teks/ikon di atas isian coral putih atas keputusan user/PM**, walau kontrasnya 2.71:1 (di bawah WCAG AA 4.5:1); tercatat sebagai pengecualian aksesibilitas yang perlu ditinjau ulang saat UAT |
 | accent (secondary MaterialM) | `#7C5CE0`, teks putih 4.7:1 | sama | Penekanan kedua, chart seri 2 |
 | success / warning / info / danger fill | `#00CEB6` / `#FFB900` / `#46CAEB` / `#D92D55` | sama | Isian ikon, chart |
 | success / warning / info / danger text | `#00796B` / `#8A5C00` / `#0B6F91` / `#C4213F` | `#33E0C8` / `#FFC94D` / `#6FD6F0` / `#FF7A95` | Teks status di atas tint (≥4.5:1) |
@@ -182,6 +182,8 @@ Referensi primer, diperiksa 26 November 2026:
 - [Plus Jakarta Sans](https://fonts.google.com/specimen/Plus+Jakarta+Sans) dan [Iconsax upstream](https://github.com/lusaxweb/iconsax) — sumber aset untuk verifikasi saat implementasi.
 
 Skill merupakan bantuan, bukan sumber aturan tertinggi. Hasil generator ui-ux-pro-max untuk query operasional menghasilkan pola landing yang tidak cocok; pencarian lanjutan dashboard tidak menemukan match produk. Pola tersebut tidak diadopsi. Dasar desain adalah brief PM, referensi primer dan prinsip umum skill. `uxui-principles` yang terpasang merupakan router; tidak diklaim telah menjalankan evaluator 168 prinsip. Checklist skill review yang masih menyebut WCAG 2.1 ditingkatkan ke persyaratan 2.2 di proyek ini.
+
+Changelog: **1.3.1 / 2026-11-29** — teks putih di atas coral (pengecualian kontras, keputusan user/PM); skala radius tunggal (field & tombol 10px, chip 6px, kartu 12px, dialog 16px, bottom sheet 20px atas); topbar sticky dengan latar solid saat scroll; lapisan interaksi (hover menyala halus, efek tekan, kartu daftar dapat diklik penuh, judul daftar terpotong elipsis); semua modal memakai satu tata letak (kartu di desktop, bottom sheet ber-handle di mobile, tombol footer penuh); tab modul Beranda, Penilaian SR, Kelola event, DT dan Pelanggaran menjadi sub-navigasi menu desktop (tab disinkronkan ke URL `?tab=`/`?mode=`); mobile: header identitas v3, tab mode Beranda di atas dengan indikator geser, Akses Cepat dihapus dari Beranda, judul halaman gaya app bar, profil berupa daftar ala pengaturan Android, baris kegiatan native, panel Apps tanpa scrollbar; kontrol kamera berupa tombol kaca 44px dengan tombol galeri berlabel. Kelola kepanitiaan belum punya sub-fitur untuk sub-navigasi.
 
 Changelog: **1.3 / 2026-11-29** — refactor menyeluruh ke MaterialM (keputusan user/PM): token netral/status MaterialM dengan primary coral, font Inter, rail ikon + menu + topbar menggantikan sidebar desktop, bottom navbar mobile/tablet dipertahankan (keputusan PM), kartu judul halaman, dashboard tata letak eCommerce MaterialM dengan ApexCharts. Dependency baru: `apexcharts@4.7.0` + `react-apexcharts@1.7.0` (MIT; versi lebih baru berlisensi dual dengan batas pendapatan US$2 juta sehingga tidak dipakai). UAT/sign-off PM belum.
 

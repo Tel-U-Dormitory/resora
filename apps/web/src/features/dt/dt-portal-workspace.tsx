@@ -5,6 +5,7 @@ import { CalendarDays, History, QrCode } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import { EmptyState } from "@/components/empty-state";
+import { usePageSubnav, useUrlTab } from "@/components/page-subnav";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -20,7 +21,18 @@ import {
 type PortalTab = "participation" | "history";
 
 export function DtPortalWorkspace() {
-	const [activeTab, setActiveTab] = useState<PortalTab>("participation");
+	const [activeTab, setActiveTab] = useUrlTab<PortalTab>(
+		["participation", "history"],
+		"participation",
+	);
+	usePageSubnav(
+		"dt-portal",
+		[
+			{ id: "participation", label: "Kegiatan & Kepanitiaan" },
+			{ id: "history", label: "Riwayat Periode & Penugasan" },
+		],
+		activeTab,
+	);
 	const portal = useQuery({
 		...trpc.dt.myPortal.queryOptions(),
 		meta: { errorHandledLocally: true },
@@ -170,6 +182,7 @@ export function DtPortalWorkspace() {
 			<Tabs
 				value={activeTab}
 				onValueChange={(next) => setActiveTab(next as PortalTab)}
+				className="resora-subnav-tabs"
 			>
 				<TabsList aria-label="Navigasi portal Dorm Team">
 					<TabsTrigger value="participation">

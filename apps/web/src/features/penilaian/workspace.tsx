@@ -2,8 +2,8 @@
 
 import { Select } from "@resora/ui/components/select";
 import { useQuery } from "@tanstack/react-query";
-import { useSearchParams } from "next/navigation";
 import { useMemo, useState } from "react";
+import { usePageSubnav, useUrlTab } from "@/components/page-subnav";
 import { Card, CardContent } from "@/components/ui/card";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { trpc } from "@/utils/trpc";
@@ -21,10 +21,7 @@ import {
 type TabId = "recap" | "input" | "points" | "analytics" | "manage";
 
 export function PenilaianWorkspace() {
-	const searchParams = useSearchParams();
-	const urlTab = searchParams.get("tab") as TabId | null;
 	const [selectedPeriodId, setSelectedPeriodId] = useState("");
-	const [requestedTab, setRequestedTab] = useState<TabId | null>(urlTab);
 
 	const capsQuery = useQuery({
 		...trpc.penilaian.myCapabilities.queryOptions(),
@@ -84,10 +81,11 @@ export function PenilaianWorkspace() {
 		return tabs;
 	}, [caps?.isSr, canSeeAnalytics, canManageTab]);
 
-	const activeTab: TabId =
-		requestedTab && availableTabs.some((t) => t.id === requestedTab)
-			? requestedTab
-			: (availableTabs[0]?.id ?? "points");
+	const [activeTab, setActiveTab] = useUrlTab<TabId>(
+		availableTabs.map((t) => t.id),
+		availableTabs[0]?.id ?? "points",
+	);
+	usePageSubnav("penilaian", availableTabs, activeTab);
 
 	if (capsQuery.isLoading || periodsQuery.isLoading) {
 		return (
@@ -170,8 +168,8 @@ export function PenilaianWorkspace() {
 
 			<Tabs
 				value={activeTab}
-				onValueChange={(next) => setRequestedTab(next as TabId)}
-				className="print:hidden"
+				onValueChange={(next) => setActiveTab(next as TabId)}
+				className="resora-subnav-tabs print:hidden"
 			>
 				<TabsList aria-label="Navigasi modul penilaian SR">
 					{availableTabs.map((tab) => (

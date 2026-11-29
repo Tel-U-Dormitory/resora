@@ -278,12 +278,12 @@ export default function EventList({
 						{events.map((event) => (
 							<article
 								key={event.id}
-								className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 py-4 min-[1200px]:grid-cols-[minmax(0,1fr)_180px_72px] min-[1200px]:gap-4"
+								className="resora-hit-card resora-hit-row grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 py-4 min-[1200px]:grid-cols-[minmax(0,1fr)_180px_72px] min-[1200px]:gap-4"
 							>
 								<div className="min-w-0 space-y-1.5">
 									<h2 className="truncate font-semibold text-base leading-snug">
 										<Link
-											className="focus-ring rounded-md transition-colors hover:text-primary"
+											className="resora-hit-target focus-ring rounded-md transition-colors"
 											href={`/events/${event.id}`}
 										>
 											{event.title}

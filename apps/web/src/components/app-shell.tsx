@@ -7,7 +7,6 @@ import {
 	TooltipTrigger,
 } from "@resora/ui/components/tooltip";
 import { Inbox, Menu } from "lucide-react";
-import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { type ReactNode, useEffect, useState } from "react";
@@ -17,6 +16,18 @@ import { ModeToggle } from "./mode-toggle";
 import { type WorkspaceCapabilities, WorkspaceNav } from "./workspace-nav";
 
 const MENU_STORAGE_KEY = "resora-sidebar-collapsed";
+
+function nameInitials(name: string) {
+	return (
+		name
+			.trim()
+			.split(/\s+/)
+			.filter(Boolean)
+			.slice(0, 2)
+			.map((part) => part[0]?.toUpperCase() ?? "")
+			.join("") || "SR"
+	);
+}
 
 export function AppShell({
 	name,
@@ -45,6 +56,13 @@ export function AppShell({
 }) {
 	const pathname = usePathname();
 	const [menuOpen, setMenuOpen] = useState(true);
+	const [scrolled, setScrolled] = useState(false);
+	useEffect(() => {
+		const onScroll = () => setScrolled(window.scrollY > 4);
+		onScroll();
+		window.addEventListener("scroll", onScroll, { passive: true });
+		return () => window.removeEventListener("scroll", onScroll);
+	}, []);
 	useEffect(() => {
 		try {
 			setMenuOpen(localStorage.getItem(MENU_STORAGE_KEY) !== "true");
@@ -107,7 +125,10 @@ export function AppShell({
 				</aside>
 
 				<div className="resora-shell-body">
-					<header className="resora-topbar">
+					<header
+						className="resora-topbar"
+						data-scrolled={scrolled || undefined}
+					>
 						<Tooltip>
 							<TooltipTrigger
 								render={
@@ -125,19 +146,16 @@ export function AppShell({
 							<TooltipContent>Menu</TooltipContent>
 						</Tooltip>
 						<Link
-							href="/dashboard"
-							aria-label="RESORA · Beranda"
-							className="resora-topbar-brand focus-ring"
+							href="/profile"
+							aria-label={`Profil ${name}`}
+							className="resora-topbar-identity focus-ring"
 						>
-							<Image
-								src="/Logo-Teldorm.png"
-								alt=""
-								width={937}
-								height={1024}
-								className="size-8 object-contain"
-							/>
-							<span>
-								RESORA<span className="text-primary">.</span>
+							<span className="resora-topbar-avatar" aria-hidden="true">
+								{nameInitials(name)}
+							</span>
+							<span className="min-w-0">
+								<span className="resora-topbar-name">{name}</span>
+								<span className="resora-topbar-role">{accountLabel}</span>
 							</span>
 						</Link>
 						<div className="resora-topbar-actions">

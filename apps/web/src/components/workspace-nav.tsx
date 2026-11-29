@@ -15,6 +15,7 @@ import {
 	UserCheck,
 	Users,
 } from "lucide-react";
+import type { Route } from "next";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
@@ -25,6 +26,7 @@ import {
 	type SidebarNavItem,
 } from "@/config/navigation";
 import { navigationIcons as icons } from "./navigation-icons";
+import { usePageSubnavState } from "./page-subnav";
 
 export type WorkspaceCapabilities = Parameters<typeof getSidebarGroups>[0];
 
@@ -65,6 +67,12 @@ export function WorkspaceNav({
 }) {
 	const groups = getSidebarGroups(capabilities);
 	const isActive = useActiveMatcher(capabilities.canManageEvents);
+	const pathname = usePathname();
+	const params = useSearchParams();
+	const subnav = usePageSubnavState();
+	const currentUrl = `${pathname}${params.toString() ? `?${params.toString()}` : ""}`;
+	const childActive = (href: string) =>
+		href.includes("?") ? currentUrl === href : pathname === href;
 	const routeGroup =
 		groups.find((group) => group.items.some(isActive))?.id ?? groups[0]?.id;
 	const [picked, setPicked] = useState<{ route: string; id: string } | null>(
@@ -143,7 +151,26 @@ export function WorkspaceNav({
 									</li>
 								);
 							}
-							const active = isActive(item);
+							const staticChildren = item.children ?? [];
+							const active =
+								isActive(item) ||
+								staticChildren.some((child) => childActive(child.href));
+							const subItems =
+								staticChildren.length > 0
+									? staticChildren.map((child) => ({
+											key: child.href,
+											label: child.title,
+											href: child.href,
+											current: childActive(child.href),
+										}))
+									: active && subnav && subnav.items.length > 0
+										? subnav.items.map((child) => ({
+												key: child.id,
+												label: child.label,
+												href: child.href,
+												current: subnav.active === child.id,
+											}))
+										: [];
 							return (
 								<li key={item.href}>
 									<Link
@@ -155,6 +182,22 @@ export function WorkspaceNav({
 										<Icon size={20} strokeWidth={1.75} aria-hidden="true" />
 										<span className="resora-menu-label">{item.title}</span>
 									</Link>
+									{active && subItems.length > 0 && (
+										<ul className="resora-menu-sub">
+											{subItems.map((child) => (
+												<li key={child.key}>
+													<Link
+														href={child.href as Route}
+														onClick={onNavigate}
+														aria-current={child.current ? "page" : undefined}
+														className="resora-menu-subitem focus-ring"
+													>
+														{child.label}
+													</Link>
+												</li>
+											))}
+										</ul>
+									)}
 								</li>
 							);
 						})}
