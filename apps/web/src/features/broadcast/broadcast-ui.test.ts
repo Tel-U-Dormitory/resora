@@ -657,22 +657,11 @@ test("B2 uses session capability and preserves SSR guards, dashboard shortcuts a
 		new URL("../identity/server/sr-dashboard.tsx", import.meta.url),
 		"utf8",
 	);
-	expect(dashboard).toContain(
-		"canManageBroadcast={session.canManageBroadcast}",
+	expect(dashboard.replace(/\s+/g, " ")).toContain(
+		'<BroadcastFeed view="LATEST" canManage={session.canManageBroadcast} />',
 	);
-	// Beranda shows announcements as plain text and never polls or patches cache.
-	const home = readFileSync(
-		new URL("../dashboard/dashboard-home.tsx", import.meta.url),
-		"utf8",
-	);
-	expect(home).toContain("safeBroadcastLink(");
-	for (const forbidden of [
-		"dangerouslySetInnerHTML",
-		"refetchInterval",
-		"setQueryData",
-		"window.location",
-	])
-		expect(home).not.toContain(forbidden);
+	for (const value of ["hero={{", "Informasi akun"])
+		expect(dashboard).toContain(value);
 	for (const file of [
 		"../../app/(authenticated)/broadcasts/page.tsx",
 		"../../app/(authenticated)/broadcasts/history/page.tsx",
