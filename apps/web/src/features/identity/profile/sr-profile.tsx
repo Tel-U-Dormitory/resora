@@ -148,7 +148,7 @@ export default function SrProfile({ userId }: { userId: string }) {
 			</div>
 			<div className="grid gap-5 lg:grid-cols-12 lg:items-start">
 				<div className="space-y-5 lg:col-span-7">
-					<Card>
+					<Card className="resora-profile-identity">
 						<CardContent className="flex items-center gap-4">
 							<Avatar className="size-14">
 								<AvatarFallback
@@ -175,14 +175,14 @@ export default function SrProfile({ userId }: { userId: string }) {
 							</div>
 						</CardContent>
 					</Card>
-					<Card>
+					<Card className="resora-profile-info">
 						<CardHeader>
 							<h2 className="font-bold text-base sm:text-lg">
 								Informasi pribadi
 							</h2>
 						</CardHeader>
 						<CardContent>
-							<dl className="grid grid-cols-2 gap-x-4 gap-y-3.5">
+							<dl className="resora-profile-fields grid grid-cols-2 gap-x-4 gap-y-3.5">
 								{fields.map(([label, value]) => (
 									<div
 										key={label}

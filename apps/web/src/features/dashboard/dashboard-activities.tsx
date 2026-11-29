@@ -31,7 +31,7 @@ function ActivityCard({
 	href?: `/events/${string}`;
 }) {
 	return (
-		<div className="resora-mm-list-row">
+		<div className="resora-mm-list-row resora-hit-card">
 			<span
 				className="resora-mm-list-icon"
 				data-tone="accent"
@@ -42,7 +42,10 @@ function ActivityCard({
 			<div className="min-w-0 flex-1">
 				<h3 className="resora-mm-list-title">
 					{href ? (
-						<Link className="focus-ring rounded-md hover:text-link" href={href}>
+						<Link
+							className="resora-hit-target focus-ring rounded-md"
+							href={href}
+						>
 							{activity.title}
 						</Link>
 					) : (

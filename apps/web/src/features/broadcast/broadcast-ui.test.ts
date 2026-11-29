@@ -660,13 +660,7 @@ test("B2 uses session capability and preserves SSR guards, dashboard shortcuts a
 	expect(dashboard.replace(/\s+/g, " ")).toContain(
 		'<BroadcastFeed view="LATEST" canManage={session.canManageBroadcast} />',
 	);
-	for (const value of [
-		"hero={{",
-		"/scan",
-		"/events?view=manage",
-		"/admin/users",
-		"Informasi akun",
-	])
+	for (const value of ["hero={{", "Informasi akun"])
 		expect(dashboard).toContain(value);
 	for (const file of [
 		"../../app/(authenticated)/broadcasts/page.tsx",

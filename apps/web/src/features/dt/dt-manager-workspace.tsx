@@ -41,6 +41,7 @@ import {
 	formatEventSchedule,
 	StatusBadge,
 } from "@/components/event-feedback";
+import { usePageSubnav, useUrlTab } from "@/components/page-subnav";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { IconAction } from "@/components/ui/icon-action";
@@ -80,12 +81,18 @@ type ActiveModal =
 
 export function DtManagerWorkspace() {
 	const queryClient = useQueryClient();
-	const params = useSearchParams();
-	const initialTabParam = params.get("tab");
-	const [activeTab, setActiveTab] = useState<TabId>(
-		initialTabParam === "events" || initialTabParam === "recap"
-			? initialTabParam
-			: "members",
+	const [activeTab, setActiveTab] = useUrlTab<TabId>(
+		["members", "events", "recap"],
+		"members",
+	);
+	usePageSubnav(
+		"dt-manager",
+		[
+			{ id: "members", label: "Daftar & Kelola DT" },
+			{ id: "events", label: "Absensi & Event DT" },
+			{ id: "recap", label: "Rekap Partisipasi" },
+		],
+		activeTab,
 	);
 	const [search, setSearch] = useState("");
 	const [periodName, setPeriodName] = useState("");
@@ -368,6 +375,7 @@ export function DtManagerWorkspace() {
 			<Tabs
 				value={activeTab}
 				onValueChange={(next) => setActiveTab(next as TabId)}
+				className="resora-subnav-tabs"
 			>
 				<TabsList aria-label="Navigasi manajemen Dorm Team">
 					<TabsTrigger value="members">Daftar & Kelola DT</TabsTrigger>

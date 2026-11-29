@@ -20,6 +20,7 @@ import {
 } from "lucide-react";
 import { type FormEvent, type ReactNode, useEffect, useState } from "react";
 import { EmptyState } from "@/components/empty-state";
+import { usePageSubnav, useUrlTab } from "@/components/page-subnav";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { IconAction } from "@/components/ui/icon-action";
@@ -113,7 +114,21 @@ export function ViolationsWorkspace({ fixedAdmin }: { fixedAdmin?: boolean }) {
 	const [demoAdmin, setAdmin] = useState(false);
 	const admin = fixedAdmin ?? demoAdmin;
 	const [filtersOpen, setFiltersOpen] = useState(false);
-	const [view, setView] = useState<View>(views[0]);
+	const [viewId, setViewId] = useUrlTab(
+		["active", "deleted"] as const,
+		"active",
+	);
+	const view: View = viewId === "deleted" ? views[1] : views[0];
+	const setView = (next: View) =>
+		setViewId(next === views[1] ? "deleted" : "active");
+	usePageSubnav(
+		"violations",
+		[
+			{ id: "active", label: views[0] },
+			{ id: "deleted", label: views[1] },
+		],
+		viewId,
+	);
 	const [panel, setPanel] = useState<Panel>();
 	const [draft, setDraft] = useState<Draft>();
 	const [notice, setNotice] = useState("");
@@ -315,7 +330,7 @@ export function ViolationsWorkspace({ fixedAdmin }: { fixedAdmin?: boolean }) {
 			<Tabs
 				value={view}
 				onValueChange={(next) => setView(next as View)}
-				className="w-full sm:w-auto"
+				className="resora-subnav-tabs w-full sm:w-auto"
 			>
 				<TabsList
 					aria-label="Tampilan pelanggaran"

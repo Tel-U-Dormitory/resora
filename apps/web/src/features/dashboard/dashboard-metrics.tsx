@@ -350,7 +350,7 @@ export function DashboardMetrics({
 								? "Ringkasan Manajemen"
 								: "Ringkasan"}
 						</h2>
-						{canManage && (
+						{canManage && !tilesHidden && (
 							<Tabs
 								value={previewMode}
 								onValueChange={(value) =>

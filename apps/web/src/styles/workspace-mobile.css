@@ -1,0 +1,209 @@
+/* ── v1.3.1 mobile/tablet (<1200px): native Android-style layer ──
+   Large app-bar titles, edge-to-edge list rows, full-card tap targets,
+   press feedback, bottom sheets and a gentle page-enter transition. */
+
+/* Gentle page enter (all sizes) */
+@keyframes resoraPageIn {
+	from {
+		opacity: 0;
+		transform: translateY(8px);
+	}
+	to {
+		opacity: 1;
+		transform: translateY(0);
+	}
+}
+.resora-workspace main#workspace-content > .resora-page {
+	animation: resoraPageIn 260ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+/* Apps panel: no visible scroll indicator */
+.resora-apps-grid {
+	scrollbar-width: none;
+}
+.resora-apps-grid::-webkit-scrollbar {
+	display: none;
+}
+
+@media (max-width: 1199px) {
+	/* Large title app bar instead of a title card */
+	.resora-workspace
+		main#workspace-content
+		.resora-page
+		> :first-child:is(:has(> h1), :has(> div > h1), :has(> div > div > h1)) {
+		margin-bottom: 1rem;
+		border-radius: 0;
+		background: transparent;
+		padding: 0.25rem 0.125rem 0;
+		box-shadow: none;
+	}
+	.resora-workspace
+		main#workspace-content
+		.resora-page
+		> :first-child:is(:has(> h1), :has(> div > h1), :has(> div > div > h1))
+		h1 {
+		font-size: 1.5rem;
+		font-weight: 700;
+		letter-spacing: -0.02em;
+	}
+	.resora-workspace
+		main#workspace-content
+		.resora-page
+		> :first-child:is(:has(> h1), :has(> div > h1), :has(> div > div > h1))
+		p {
+		display: block;
+		margin-top: 0.125rem;
+	}
+
+	/* Press feedback, like a material ripple settling */
+	.resora-hit-card:active,
+	.resora-mobile-dock .resora-nav-item:active {
+		background-color: color-mix(in srgb, var(--primary) 10%, var(--surface));
+	}
+
+	/* Dashboard welcome card: clear hierarchy */
+	.resora-dash-hero {
+		min-height: 0;
+		padding: 1.25rem;
+		border-radius: 1rem;
+		background:
+			radial-gradient(
+				130% 120% at 100% 0%,
+				rgb(255 255 255 / 0.22) 0%,
+				transparent 55%
+			),
+			var(--primary);
+	}
+	.resora-dash-hero-copy {
+		padding-inline-end: 0 !important;
+		gap: 0.375rem;
+	}
+	.resora-workspace main#workspace-content .resora-dash-hero-title {
+		font-size: 1.375rem;
+		font-weight: 700;
+		line-height: 1.25;
+	}
+	.resora-dash-hero-subtitle {
+		font-size: 0.8125rem;
+		opacity: 0.92;
+	}
+	.resora-dash-hero-stats {
+		display: grid;
+		width: 100%;
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		gap: 0.625rem;
+		margin-top: 0.875rem;
+		background: transparent;
+		padding: 0;
+	}
+	.resora-dash-hero-stat {
+		align-items: flex-start;
+		min-width: 0;
+		border-radius: 0.875rem;
+		background: rgb(255 255 255 / 0.2);
+		padding: 0.75rem 0.875rem;
+		text-align: left;
+	}
+	.resora-dash-hero-stat + .resora-dash-hero-stat {
+		border-inline-start: 0;
+	}
+	.resora-dash-hero-stat dd {
+		font-size: 1.375rem;
+		font-weight: 700;
+	}
+	.resora-dash-hero-stat dt {
+		font-size: 0.75rem;
+		opacity: 0.92;
+	}
+	.resora-dash-hero-art {
+		display: none !important;
+	}
+	.resora-mode-tabs {
+		position: sticky;
+		top: calc(var(--evaluator-offset, 0px) + 3.75rem + 0.5rem);
+		z-index: 15;
+	}
+
+	/* Inbox: compact cards, whole card tappable, subtle footer */
+	.resora-workspace main#workspace-content .resora-hit-card[data-slot="card"] {
+		border-radius: 1rem;
+	}
+	.resora-workspace main#workspace-content .resora-hit-card .border-t {
+		border-top-color: transparent;
+		padding-top: 0;
+	}
+	.resora-workspace main#workspace-content .resora-hit-card .resora-hit-target {
+		min-height: 2rem;
+		padding-inline: 0;
+		font-size: 0.8125rem;
+		font-weight: 600;
+		color: var(--primary-text);
+		background: transparent;
+	}
+
+	/* Kegiatan: native list rows — status under the date, chevron centred right */
+	.resora-hit-row {
+		grid-template-columns: minmax(0, 1fr) auto;
+		row-gap: 0.5rem;
+		margin-inline: -1rem;
+		padding: 0.875rem 1rem;
+		border-radius: 0;
+	}
+	.resora-hit-row > div:nth-child(2) {
+		display: contents;
+	}
+	.resora-hit-row > div:nth-child(2) > div:first-child {
+		grid-column: 1;
+		grid-row: 2;
+		flex-direction: row;
+		align-items: center;
+		justify-content: flex-start;
+		max-width: none;
+	}
+	.resora-hit-row > div:nth-child(2) > div:last-child {
+		grid-column: 2;
+		grid-row: 1 / span 2;
+		align-self: center;
+	}
+
+	/* Profil: centred identity card and settings-style info list */
+	.resora-profile-identity > div {
+		flex-direction: column;
+		padding-block: 1.75rem 1.5rem;
+		text-align: center;
+	}
+	.resora-profile-identity > div > :first-child {
+		width: 5rem;
+		height: 5rem;
+	}
+	.resora-profile-identity > div > :first-child * {
+		font-size: 1.5rem;
+	}
+	.resora-profile-fields {
+		grid-template-columns: minmax(0, 1fr) !important;
+		row-gap: 0 !important;
+	}
+	.resora-profile-fields > div {
+		display: flex;
+		grid-column: 1 / -1 !important;
+		align-items: center;
+		justify-content: space-between;
+		gap: 1rem;
+		border-bottom: 1px solid var(--border);
+		padding-block: 0.875rem;
+	}
+	.resora-profile-fields > div:last-child {
+		border-bottom: 0;
+	}
+	.resora-profile-fields dd {
+		margin-top: 0 !important;
+		min-width: 0;
+		text-align: right;
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.resora-workspace main#workspace-content > .resora-page {
+		animation: none;
+	}
+}

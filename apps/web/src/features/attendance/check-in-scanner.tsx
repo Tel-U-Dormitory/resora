@@ -4,7 +4,14 @@ import { ActionDialog } from "@resora/ui/components/action-dialog";
 import { Button, buttonVariants } from "@resora/ui/components/button";
 import { useMutation } from "@tanstack/react-query";
 import { TRPCClientError } from "@trpc/client";
-import { ArrowLeft, CheckCircle2, ImagePlus, Info } from "lucide-react";
+import {
+	ArrowLeft,
+	CheckCircle2,
+	ImagePlus,
+	Info,
+	MapPin,
+	RotateCcw,
+} from "lucide-react";
 import Link from "next/link";
 import type QrScanner from "qr-scanner";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -764,15 +771,7 @@ export default function CheckInScanner() {
 						/>
 						Scan QR
 					</h1>
-					<Button
-						size="icon"
-						onClick={openImagePicker}
-						disabled={processing || mutation.isPending}
-						aria-label="Pilih gambar QR"
-						className="size-11 rounded-full bg-black/40 text-white hover:bg-black/60"
-					>
-						<ImagePlus aria-hidden="true" />
-					</Button>
+					<span className="size-11" aria-hidden="true" />
 				</div>
 				<div className="relative flex flex-1 flex-col items-center justify-center gap-5 px-8 py-10">
 					<div
@@ -863,7 +862,8 @@ export default function CheckInScanner() {
 										}
 									}}
 								/>
-								<div className="flex items-center gap-1.5">
+								<fieldset className="resora-camera-segment">
+									<legend className="sr-only">Preset zoom</legend>
 									{[1, 1.5, 2]
 										.filter(
 											(preset) => preset >= zoom.min && preset <= zoom.max,
@@ -872,6 +872,7 @@ export default function CheckInScanner() {
 											<button
 												key={preset}
 												type="button"
+												aria-pressed={Math.abs(zoom.value - preset) < 0.05}
 												disabled={zoomPending}
 												onClick={async () => {
 													const stream = video.current?.srcObject;
@@ -900,12 +901,12 @@ export default function CheckInScanner() {
 														}
 													}
 												}}
-												className="min-h-8 flex-1 rounded-lg border border-white/20 bg-white/10 px-2 font-semibold text-white text-xs tabular-nums hover:bg-white/20 disabled:opacity-50"
+												className="resora-camera-segment-item"
 											>
 												{preset}×
 											</button>
 										))}
-								</div>
+								</fieldset>
 							</div>
 						) : (
 							<p className="sr-only">
@@ -951,29 +952,38 @@ export default function CheckInScanner() {
 								{gpsStatus.startsWith("GPS_") && (
 									<Button
 										variant="ghost"
-										size="sm"
-										className="h-10 rounded-full border border-white/20 bg-black/55 px-4 font-semibold text-white text-xs backdrop-blur-md hover:bg-white/20 hover:text-white"
+										className="resora-camera-btn"
 										onClick={() => {
 											if (!gps.current?.pending && !busy.current)
 												prepareLocation(generation.current);
 										}}
 									>
+										<MapPin size={16} aria-hidden="true" />
 										Perbarui Lokasi
 									</Button>
 								)}
 								{(restartCamera || slowScan) && (
 									<Button
 										variant="ghost"
-										size="sm"
-										className="h-10 rounded-full border border-white/20 bg-black/55 px-4 font-semibold text-white text-xs backdrop-blur-md hover:bg-white/20 hover:text-white"
+										className="resora-camera-btn"
 										onClick={() => startCamera(true)}
 									>
+										<RotateCcw size={16} aria-hidden="true" />
 										Mulai ulang pemindaian
 									</Button>
 								)}
 							</div>
 						)}
 
+					<Button
+						variant="ghost"
+						onClick={openImagePicker}
+						disabled={processing || mutation.isPending}
+						className="resora-camera-btn resora-camera-btn-lg"
+					>
+						<ImagePlus size={20} aria-hidden="true" />
+						Pilih gambar QR
+					</Button>
 					<input
 						ref={imageInput}
 						type="file"

@@ -64,6 +64,8 @@ export type SidebarNavItem =
 			icon: SidebarNavIcon;
 			disabled?: false;
 			badge?: undefined;
+			/** Desktop sub-navigation shown under the item while it is active. */
+			children?: Array<{ title: string; href: string }>;
 	  }
 	| {
 			title: string;
@@ -271,7 +273,23 @@ export function getSidebarGroups({
 									] as SidebarNavItem[])
 								: []),
 							...(canManageEvents
-								? ([...HCO_NAVIGATION] as SidebarNavItem[])
+								? ([
+										{
+											...HCO_NAVIGATION[0],
+											children: [
+												{ title: "Daftar event", href: "/events?view=manage" },
+												{ title: "Buat event", href: "/events/new" },
+												...(canReadAttendancePoints || isSuperadmin
+													? [
+															{
+																title: "Rekap poin kehadiran",
+																href: "/events/points",
+															},
+														]
+													: []),
+											],
+										},
+									] as SidebarNavItem[])
 								: []),
 							...(canManageCommittee
 								? ([

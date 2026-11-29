@@ -28,6 +28,7 @@ import {
 import type { DashboardMetric } from "./dashboard.contracts";
 import { DashboardHero, type DashboardHeroStat } from "./dashboard-hero";
 import { DashboardMetrics } from "./dashboard-metrics";
+import { DashboardModeTabs } from "./dashboard-mode-tabs";
 import { useDashboardPreview } from "./dashboard-preview-context";
 
 const scoreNumberFormat = new Intl.NumberFormat("id-ID", {
@@ -571,6 +572,7 @@ export function LiveDashboardMetrics({
 
 	return (
 		<div className="resora-dashboard-kpis-group">
+			<DashboardModeTabs />
 			<div className="resora-mm-row resora-mm-row-top">
 				<DashboardHero
 					name={hero.name}

@@ -658,7 +658,12 @@ test("camera lifecycle preserves GPS progress, keeps normal preview quiet and st
 		expect(
 			f
 				.render()
-				.filter((item) => item.type === "Button" && item.props.size === "icon"),
+				.filter(
+					(item) =>
+						item.type === "Button" &&
+						Array.isArray(item.props.children) &&
+						item.props.children.includes("Pilih gambar QR"),
+				),
 		).toHaveLength(1);
 		expect(
 			f
@@ -784,8 +789,12 @@ test("gallery cannot interrupt QR processing or submission; the success dialog s
 		expect(
 			f
 				.render()
-				.find((item) => item.type === "Button" && item.props.size === "icon")
-				?.props.disabled,
+				.find(
+					(item) =>
+						item.type === "Button" &&
+						Array.isArray(item.props.children) &&
+						item.props.children.includes("Pilih gambar QR"),
+				)?.props.disabled,
 		).toBe(true);
 		expect(
 			f.render().filter((item) => item.props.role === "status"),
@@ -799,8 +808,12 @@ test("gallery cannot interrupt QR processing or submission; the success dialog s
 		expect(
 			f
 				.render()
-				.find((item) => item.type === "Button" && item.props.size === "icon")
-				?.props.disabled,
+				.find(
+					(item) =>
+						item.type === "Button" &&
+						Array.isArray(item.props.children) &&
+						item.props.children.includes("Pilih gambar QR"),
+				)?.props.disabled,
 		).toBe(true);
 		release();
 		await flush();
@@ -1533,7 +1546,14 @@ test("backend QR expiry/revocation after GPS wait discards token and requires a 
 			const dialog = f.render().find((item) => item.type === "ActionDialog");
 			expect(dialog?.props.onRetry).toBeFunction();
 			expect(
-				f.render().some((item) => item.props.children === "Perbarui Lokasi"),
+				f
+					.render()
+					.some(
+						(item) =>
+							item.props.children === "Perbarui Lokasi" ||
+							(Array.isArray(item.props.children) &&
+								item.props.children.includes("Perbarui Lokasi")),
+					),
 			).toBe(false);
 			expect(
 				f

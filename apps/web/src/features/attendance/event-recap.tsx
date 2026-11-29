@@ -113,7 +113,7 @@ function RecapDialog({
 				event.preventDefault();
 				if (!busy) onClose();
 			}}
-			className="fixed inset-0 m-auto max-h-[90dvh] w-[calc(100%-2rem)] max-w-2xl overflow-y-auto rounded-xl border border-border bg-surface p-5 text-foreground shadow-xl backdrop:bg-ink/50 sm:p-6"
+			className="resora-native-dialog fixed inset-0 m-auto max-h-[90dvh] w-[calc(100%-2rem)] max-w-2xl overflow-y-auto rounded-2xl border border-border bg-surface p-5 text-foreground shadow-xl backdrop:bg-ink/50 sm:p-6"
 		>
 			<div className="mb-4 flex items-start justify-between gap-3">
 				<h2

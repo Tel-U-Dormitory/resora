@@ -8,6 +8,7 @@
 @import "./styles/workspace-events.css";
 @import "./styles/workspace-committee.css";
 @import "./styles/workspace-administration.css";
+@import "./styles/workspace-mobile.css";
 
 .resora-scan-line {
 	animation: resora-scan-line 2.4s ease-in-out infinite;
@@ -180,7 +181,6 @@
 }
 .resora-workspace main [data-slot="button"] {
 	cursor: pointer;
-	border-radius: var(--workspace-radius-button, 0.75rem);
 	transition-property: background-color, border-color, box-shadow, color;
 }
 .resora-workspace button:disabled {
@@ -189,7 +189,7 @@
 .resora-workspace
 	main
 	:is(input:not([type="checkbox"]):not([type="radio"]), select) {
-	border-radius: var(--workspace-radius-button, 0.75rem);
+	border-radius: var(--workspace-radius-field, 0.625rem);
 }
 .resora-workspace main :is(input[type="checkbox"], input[type="radio"]) {
 	accent-color: var(--primary);
@@ -479,7 +479,8 @@
 
 /* Dev-only evaluator role switcher (rendered only when evaluator mode is enabled). */
 .resora-evaluator-bar {
-	position: relative;
+	position: sticky;
+	top: 0;
 	z-index: 70;
 	display: flex;
 	align-items: center;

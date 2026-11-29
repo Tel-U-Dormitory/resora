@@ -18,7 +18,7 @@
 	--border-control: #7b8893;
 	/* Brand + MaterialM proportions */
 	--primary: #ff6f6f;
-	--primary-foreground: #111c2d;
+	--primary-foreground: #ffffff;
 	--primary-hover: #ff8585;
 	--primary-pressed: #f25f5f;
 	--primary-text: #c03838;
@@ -50,10 +50,12 @@
 	--workspace-radius-sm: 0.375rem;
 	--workspace-radius-md: 0.5rem;
 	--workspace-radius-control: 0.75rem;
-	--workspace-radius-button: 9999px;
-	--workspace-radius-field: 0.75rem;
+	--workspace-radius-button: 0.625rem;
+	--workspace-radius-field: 0.625rem;
+	--workspace-radius-chip: 0.375rem;
 	--workspace-radius-card: 0.75rem;
-	--workspace-radius-overlay: 0.75rem;
+	--workspace-radius-overlay: 1rem;
+	--workspace-radius-sheet: 1.25rem;
 	--radius: 0.75rem;
 	--page-gutter: 1rem;
 	--page-max-width: 90rem;
@@ -155,13 +157,28 @@ body:has(.resora-workspace) {
 	color: var(--text-secondary);
 	background: var(--canvas);
 }
-:root:has(.resora-workspace) textarea {
-	border-radius: var(--workspace-radius-field);
-}
 
 /* Shared control baseline, including controls rendered through body portals. */
+/* Radius scale (v1.3.1): fields + buttons 10px, chips 6px, cards 12px,
+   dialogs 16px, mobile sheets 20px top. Round controls opt out explicitly. */
 :root:has(.resora-workspace)
-:is(button, input, select, textarea, [data-slot="button"]) {
+:is(input:not([type="checkbox"]):not([type="radio"]), select, textarea) {
+	border-radius: var(--workspace-radius-field);
+}
+:root:has(.resora-workspace)
+	:is(button, [data-slot="button"]):not(
+		.rounded-full,
+		.resora-rail-button,
+		.resora-topbar-icon,
+		.resora-scan-action,
+		.resora-nav-item,
+		.resora-evaluator-role,
+		[data-resora-icon-action],
+		[role="tab"],
+		.resora-mode-tab,
+		.resora-camera-btn,
+		.resora-camera-segment-item
+	) {
 	border-radius: var(--workspace-radius-button);
 }
 :root:has(.resora-workspace)
@@ -249,6 +266,10 @@ body:has(.resora-workspace) {
 	) {
 	border-radius: var(--workspace-radius-overlay);
 	box-shadow: var(--elevation-overlay);
+}
+:root:has(.resora-workspace)
+	:is([data-slot="popover-content"], [data-slot="dropdown-menu-content"]) {
+	border-radius: var(--workspace-radius-card);
 }
 .resora-workspace main#workspace-content {
 	max-width: none;
@@ -385,7 +406,7 @@ body:has(.resora-workspace) {
 .resora-workspace
 	main#workspace-content
 	.resora-page
-	> :first-child:has(> h1, > div > h1, > div > div > h1) {
+	> :first-child:has(> div > h1, > div > div > h1) {
 	display: flex;
 	flex-wrap: wrap;
 	align-items: center;
@@ -420,6 +441,11 @@ body:has(.resora-workspace) {
 }
 .resora-workspace main#workspace-content .resora-page > :first-child:has(> h1) {
 	display: block;
+	margin-bottom: 1.5rem;
+	border-radius: var(--workspace-radius-card);
+	background: var(--surface);
+	padding: 1.25rem 1.5rem;
+	box-shadow: var(--elevation-card);
 }
 /* MaterialM tables: bold headings, roomy rows, hairline dividers. */
 .resora-workspace main#workspace-content table th {
@@ -435,4 +461,247 @@ body:has(.resora-workspace) {
 }
 .resora-workspace main#workspace-content table tr {
 	border-color: var(--border);
+}
+
+/* ── v1.3.1 interaction layer: smooth hover glow, press feedback, full-card hit areas ── */
+:root:has(.resora-workspace)
+:is(a, button, summary, [role="button"], [data-slot="button"]) {
+	transition-property:
+		background-color, border-color, color, box-shadow, transform, opacity;
+	transition-duration: 180ms;
+	transition-timing-function: cubic-bezier(0.2, 0, 0, 1);
+	-webkit-tap-highlight-color: transparent;
+}
+@media (hover: hover) {
+	:root:has(.resora-workspace)
+		:is(button, [data-slot="button"]):not(:disabled):not(.bg-primary):not(
+			.bg-accent
+		):not(.bg-destructive):not(.bg-danger):not(.resora-rail-button):not(
+			.resora-nav-item
+		):not(.resora-scan-action):not(.resora-mode-tab):not(
+			.resora-evaluator-role
+		):not(.resora-camera-btn):not(.resora-camera-segment-item):hover {
+		background-color: color-mix(in srgb, var(--primary) 8%, transparent);
+	}
+	:root:has(.resora-workspace)
+		:is(button, [data-slot="button"], a).bg-primary:not(:disabled):hover {
+		box-shadow: 0 8px 18px -8px
+			color-mix(in srgb, var(--primary) 70%, transparent);
+	}
+}
+:root:has(.resora-workspace)
+	:is(button, [data-slot="button"]):not(:disabled):active {
+	transform: scale(0.97);
+}
+
+/* Full-card hit area: the card's primary link/button covers the whole card;
+   nested controls stay independently clickable above it. */
+.resora-hit-card {
+	position: relative;
+	cursor: pointer;
+	transition:
+		background-color 200ms cubic-bezier(0.2, 0, 0, 1),
+		box-shadow 200ms cubic-bezier(0.2, 0, 0, 1),
+		transform 200ms cubic-bezier(0.2, 0, 0, 1);
+}
+.resora-hit-card .resora-hit-target {
+	position: static !important;
+}
+.resora-hit-card a.resora-hit-target {
+	color: inherit;
+	text-decoration: none;
+}
+.resora-hit-card .resora-hit-target::after {
+	content: "";
+	position: absolute;
+	inset: 0;
+	z-index: 1;
+	border-radius: inherit;
+}
+.resora-hit-card
+	:is(a, button, summary, [role="button"]):not(.resora-hit-target) {
+	position: relative;
+	z-index: 2;
+}
+.resora-hit-card .resora-hit-target:focus-visible {
+	outline: none;
+}
+.resora-hit-card:has(.resora-hit-target:focus-visible) {
+	outline: 2px solid var(--ring);
+	outline-offset: 2px;
+}
+@media (hover: hover) {
+	.resora-hit-card:hover {
+		background-color: color-mix(in srgb, var(--primary) 5%, var(--surface));
+		box-shadow: var(--elevation-card-hover);
+	}
+	.resora-hit-card:hover :is(h2, h3, .resora-mm-list-title) {
+		color: var(--primary-text);
+	}
+}
+.resora-hit-card:active {
+	transform: scale(0.99);
+}
+.resora-hit-row {
+	margin-inline: -0.75rem;
+	padding-inline: 0.75rem;
+	border-radius: var(--workspace-radius-card);
+}
+@media (hover: hover) {
+	.resora-hit-row:hover {
+		box-shadow: none;
+	}
+}
+
+/* Long titles in list cards truncate with an ellipsis instead of growing the card;
+   detail pages and dialogs keep full titles. */
+.resora-workspace
+	main#workspace-content
+	:is(.resora-hit-card :is(h2, h3, h4), .resora-mm-list-title) {
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	:root:has(.resora-workspace)
+		:is(a, button, summary, [role="button"], .resora-hit-card) {
+		transition: none;
+	}
+	:root:has(.resora-workspace) :is(button, [data-slot="button"]):active,
+	.resora-hit-card:active {
+		transform: none;
+	}
+}
+
+/* ── v1.3.1 modals: one layout for every dialog (desktop card, mobile bottom sheet) ── */
+:root:has(.resora-workspace) [data-slot="dialog-content"] {
+	border-color: var(--border);
+	border-radius: var(--workspace-radius-overlay);
+	background: var(--surface);
+	box-shadow: var(--elevation-overlay);
+	transition:
+		transform 280ms cubic-bezier(0.2, 0, 0, 1),
+		scale 220ms cubic-bezier(0.2, 0, 0, 1),
+		opacity 200ms ease;
+}
+@media (min-width: 1200px) {
+	:root:has(.resora-workspace)
+		[data-slot="dialog-content"]:is(
+			[data-starting-style],
+			[data-ending-style]
+		) {
+		opacity: 0;
+		scale: 0.97;
+	}
+}
+@media (max-width: 1199px) {
+	:root:has(.resora-workspace) [data-slot="dialog-content"] {
+		border-width: 1px 0 0;
+		border-radius: var(--workspace-radius-sheet) var(--workspace-radius-sheet) 0
+			0;
+		padding-top: 1.75rem;
+	}
+	:root:has(.resora-workspace) [data-slot="dialog-content"].p-0 {
+		padding-top: 0.875rem;
+	}
+	/* Grab handle, like a native Android bottom sheet. */
+	:root:has(.resora-workspace) [data-slot="dialog-content"]::before {
+		content: "";
+		position: absolute;
+		top: 0.5rem;
+		left: 50%;
+		width: 2.5rem;
+		height: 0.25rem;
+		transform: translateX(-50%);
+		border-radius: 9999px;
+		background: var(--border-control);
+		opacity: 0.45;
+	}
+	:root:has(.resora-workspace)
+		[data-slot="dialog-content"]:is(
+			[data-starting-style],
+			[data-ending-style]
+		) {
+		transform: translateY(100%);
+	}
+}
+/* Title and description */
+:root:has(.resora-workspace)
+	:is([data-slot="dialog-content"], .resora-native-dialog)
+	:is(h2, h3):first-of-type {
+	font-size: 1.125rem;
+	font-weight: 600;
+	line-height: 1.4;
+	letter-spacing: -0.01em;
+	color: var(--heading);
+}
+:root:has(.resora-workspace) [data-slot="dialog-content"] [id$="-description"],
+:root:has(.resora-workspace)
+	[data-slot="dialog-content"]
+	[data-base-ui-dialog-description] {
+	font-size: 0.875rem;
+	line-height: 1.5;
+	color: var(--text-secondary);
+}
+/* Labels and field rhythm inside dialogs */
+:root:has(.resora-workspace) [data-slot="dialog-content"] label {
+	font-size: 0.8125rem;
+	font-weight: 600;
+	color: var(--link-strong);
+}
+/* Footer actions: right-aligned on desktop; equal full-width buttons on mobile. */
+:root:has(.resora-workspace)
+	:is([data-slot="dialog-content"], .resora-native-dialog)
+	:is(.justify-end, .sm\:justify-end):has(
+		> :is(button, [data-slot="button"], a)
+	) {
+	align-items: center;
+	gap: 0.625rem;
+}
+:root:has(.resora-workspace)
+	:is([data-slot="dialog-content"], .resora-native-dialog)
+	:is(.justify-end, .sm\:justify-end)
+	> :is(button, [data-slot="button"], a) {
+	min-width: 6.5rem;
+	min-height: 2.5rem;
+	justify-content: center;
+}
+@media (max-width: 1199px) {
+	:root:has(.resora-workspace)
+		:is([data-slot="dialog-content"], .resora-native-dialog)
+		:is(.justify-end, .sm\:justify-end):has(
+			> :is(button, [data-slot="button"], a)
+		) {
+		display: grid;
+		grid-auto-columns: minmax(0, 1fr);
+		grid-auto-flow: column;
+	}
+	:root:has(.resora-workspace)
+		:is([data-slot="dialog-content"], .resora-native-dialog)
+		:is(.justify-end, .sm\:justify-end)
+		> :is(button, [data-slot="button"], a) {
+		width: 100%;
+		min-width: 0;
+		min-height: 2.875rem;
+	}
+}
+@media (max-width: 1199px) {
+	:root:has(.resora-workspace)
+		:is([data-slot="dialog-content"], .resora-native-dialog)
+		:is(.justify-end, .sm\:justify-end):has(> :nth-child(2):last-child):has(
+			> :is(button, [data-slot="button"], a)
+		) {
+		grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+		grid-auto-flow: row;
+	}
+	:root:has(.resora-workspace)
+		:is([data-slot="dialog-content"], .resora-native-dialog)
+		:is(.justify-end, .sm\:justify-end)
+		> :is(button, [data-slot="button"], a) {
+		white-space: normal;
+		line-height: 1.2;
+		text-align: center;
+	}
 }

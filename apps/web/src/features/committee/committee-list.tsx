@@ -132,14 +132,14 @@ export default function CommitteeList() {
 										{data.committees.map((row) => (
 											<li
 												key={row.id}
-												className="flex min-w-0 flex-col justify-between gap-3 rounded-xl border border-border bg-surface p-4 transition-colors hover:border-border-control"
+												className="resora-hit-card flex min-w-0 flex-col justify-between gap-3 rounded-xl border border-border bg-surface p-4"
 											>
 												<div className="space-y-1.5">
 													<div className="flex items-start justify-between gap-2">
 														<h2 className="min-w-0 truncate font-semibold text-base">
 															<Link
 																href={`/committees/${row.id}`}
-																className="focus-ring rounded-md hover:text-primary"
+																className="resora-hit-target focus-ring rounded-md"
 															>
 																{row.name}
 															</Link>

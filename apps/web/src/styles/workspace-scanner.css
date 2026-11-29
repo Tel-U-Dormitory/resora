@@ -86,3 +86,76 @@
 	word-break: normal;
 	overflow-wrap: normal;
 }
+
+/* v1.3.1 camera controls: glass pills with press feedback, labelled gallery action,
+   segmented zoom presets. Large targets for one-handed use. */
+.resora-scanner .resora-camera-btn {
+	display: inline-flex;
+	min-height: 2.75rem;
+	align-items: center;
+	justify-content: center;
+	gap: 0.5rem;
+	border: 1px solid rgb(255 255 255 / 0.22);
+	border-radius: 9999px;
+	background: rgb(17 28 45 / 0.55);
+	padding: 0.5rem 1.125rem;
+	font-size: 0.8125rem;
+	font-weight: 600;
+	color: #ffffff;
+	backdrop-filter: blur(14px);
+	cursor: pointer;
+	transition:
+		background-color 180ms ease,
+		transform 120ms ease,
+		border-color 180ms ease;
+}
+.resora-scanner .resora-camera-btn:hover:not(:disabled) {
+	border-color: rgb(255 255 255 / 0.4);
+	background: rgb(255 255 255 / 0.18);
+}
+.resora-scanner .resora-camera-btn:active:not(:disabled) {
+	transform: scale(0.96);
+}
+.resora-scanner .resora-camera-btn:disabled {
+	opacity: 0.5;
+	cursor: not-allowed;
+}
+.resora-scanner .resora-camera-btn-lg {
+	min-height: 3.25rem;
+	min-width: min(100%, 15rem);
+	font-size: 0.9375rem;
+}
+.resora-camera-segment {
+	display: grid;
+	grid-auto-columns: minmax(0, 1fr);
+	grid-auto-flow: column;
+	gap: 0.25rem;
+	border-radius: 9999px;
+	background: rgb(17 28 45 / 0.55);
+	padding: 0.25rem;
+	backdrop-filter: blur(14px);
+}
+.resora-scanner .resora-camera-segment-item {
+	min-height: 2.25rem;
+	border-radius: 9999px;
+	font-size: 0.8125rem;
+	font-weight: 700;
+	font-variant-numeric: tabular-nums;
+	color: #ffffff;
+	cursor: pointer;
+	transition:
+		background-color 180ms ease,
+		color 180ms ease;
+}
+.resora-scanner .resora-camera-segment-item[aria-pressed="true"] {
+	background: #fff46e;
+	color: #333333;
+}
+.resora-scanner .resora-camera-segment-item:disabled {
+	opacity: 0.5;
+}
+@media (prefers-reduced-motion: reduce) {
+	.resora-scanner .resora-camera-btn {
+		transition: none;
+	}
+}

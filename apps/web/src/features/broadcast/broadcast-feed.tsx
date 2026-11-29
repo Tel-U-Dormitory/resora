@@ -589,7 +589,7 @@ export default function BroadcastFeed({
 										);
 									}
 									return (
-										<Card key={item.id} className="min-w-0">
+										<Card key={item.id} className="resora-hit-card min-w-0">
 											<CardContent className="flex min-w-0 flex-col gap-2.5">
 												<div className="flex items-start gap-3">
 													<span
@@ -646,6 +646,7 @@ export default function BroadcastFeed({
 															<Button
 																size="sm"
 																variant="ghost"
+																className="resora-hit-target"
 																leftIcon={<Eye size={14} aria-hidden="true" />}
 																onClick={() =>
 																	setAction({ kind: "detail", id: item.id })
