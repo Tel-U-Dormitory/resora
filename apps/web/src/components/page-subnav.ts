@@ -1,7 +1,7 @@
 "use client";
 
 import { usePathname, useSearchParams } from "next/navigation";
-import { useCallback, useEffect, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 
 // Page-level sub-navigation registry. A module registers its tabs; the desktop
 // menu renders them as nested items under the active destination. The active
@@ -59,8 +59,10 @@ export function usePageSubnav(
 	);
 }
 
-/** Reads a tab id from the URL and writes changes back with history.replaceState,
- * which the Next.js App Router keeps in sync with useSearchParams. */
+/** Reads a tab id from the URL and writes changes back with history.replaceState.
+ * The App Router does not always re-render useSearchParams after replaceState,
+ * so the chosen tab is also held locally; a real navigation (e.g. a menu link)
+ * that changes the parameter takes precedence again. */
 export function useUrlTab<T extends string>(
 	allowed: readonly T[],
 	fallback: T,
@@ -68,10 +70,21 @@ export function useUrlTab<T extends string>(
 ): [T, (next: T) => void] {
 	const params = useSearchParams();
 	const raw = params?.get(param) ?? null;
-	const value =
+	const [local, setLocal] = useState<{ raw: string | null; value: T } | null>(
+		null,
+	);
+	const fromUrl =
 		raw && (allowed as readonly string[]).includes(raw) ? (raw as T) : fallback;
+	// Ignore the local choice once the URL parameter changed by navigation.
+	const value =
+		local &&
+		local.raw === raw &&
+		(allowed as readonly string[]).includes(local.value)
+			? local.value
+			: fromUrl;
 	const setValue = useCallback(
 		(next: T) => {
+			setLocal({ raw, value: next });
 			const url = new URL(window.location.href);
 			url.searchParams.set(param, next);
 			window.history.replaceState(
@@ -80,7 +93,7 @@ export function useUrlTab<T extends string>(
 				`${url.pathname}${url.search}${url.hash}`,
 			);
 		},
-		[param],
+		[param, raw],
 	);
 	return [value, setValue];
 }
