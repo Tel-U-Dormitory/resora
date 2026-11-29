@@ -7,6 +7,7 @@ import { type EventDraft, eventDraftSchema } from "../../contracts/attendance";
 import * as attendanceOperations from "../../modules/attendance/attendance.public";
 
 import { getCommitteeRoster } from "../../modules/committee/committee.public";
+import { getActiveDtDirectory } from "../../modules/dt/dt.public";
 
 import * as eventOperations from "../../modules/events/events.public";
 import {
@@ -18,6 +19,7 @@ import {
 	getLiveOperationalIdentity,
 } from "../../modules/identity/identity.public";
 import {
+	assertEventScopeOperator,
 	lockedEvent,
 	lockedRosterEvent,
 	operator,
@@ -34,7 +36,8 @@ export async function createEvent(
 	return db.transaction(async (tx) => {
 		if (draft.committeeId)
 			await getCommitteeRoster(tx, draft.committeeId, true);
-		operator(await getLiveOperationalIdentity(tx, identity.userId));
+		const live = await getLiveOperationalIdentity(tx, identity.userId);
+		await assertEventScopeOperator(tx, live, draft);
 		const [event] = await eventOperations.createInternalDraft(
 			tx,
 			draft,
@@ -65,6 +68,7 @@ export async function editDraft(
 			identity,
 			draft.committeeId,
 		);
+		await assertEventScopeOperator(tx, identity, draft);
 		requireState(event.status, "DRAFT");
 		requireState(session.status, "INACTIVE");
 		await eventOperations.replaceDraftDetails(tx, eventId, draft);
@@ -99,21 +103,28 @@ export async function previewRoster(
 	return db.transaction(async (tx) => {
 		const { event, committee } = await lockedRosterEvent(tx, eventId, identity);
 		requireState(event.status, "DRAFT");
-		const directory = await getActiveSrDirectory(tx);
+		const [directory, dtCandidates] = await Promise.all([
+			getActiveSrDirectory(tx),
+			getActiveDtDirectory(tx),
+		]);
 		return {
 			participants: committee
 				? resolveCommitteeRoster(
 						directory.candidates,
 						event.rosterCriteria,
 						committee.members,
+						undefined,
+						dtCandidates,
 					)
-				: resolveRoster(directory.candidates, event.rosterCriteria).map(
-						(sr) => ({
-							...sr,
-							committeeDivision: null,
-							committeePosition: null,
-						}),
-					),
+				: resolveRoster(
+						directory.candidates,
+						event.rosterCriteria,
+						dtCandidates,
+					).map((sr) => ({
+						...sr,
+						committeeDivision: null,
+						committeePosition: null,
+					})),
 			invalidAssignmentCount: directory.invalidAssignmentCount,
 		};
 	});
@@ -133,14 +144,19 @@ export async function publishEvent(
 		);
 		requireState(event.status, "DRAFT");
 		requireState(session.status, "INACTIVE");
-		const directory = await getActiveSrDirectory(tx, true);
+		const [directory, dtCandidates] = await Promise.all([
+			getActiveSrDirectory(tx, true),
+			getActiveDtDirectory(tx, true),
+		]);
 		const roster = committee
 			? resolveCommitteeRoster(
 					directory.candidates,
 					event.rosterCriteria,
 					committee.members,
+					undefined,
+					dtCandidates,
 				)
-			: resolveRoster(directory.candidates, event.rosterCriteria);
+			: resolveRoster(directory.candidates, event.rosterCriteria, dtCandidates);
 		if (roster.length)
 			await eventOperations.addInvitationSnapshots(tx, eventId, roster);
 		await eventOperations.publishInternalDraft(

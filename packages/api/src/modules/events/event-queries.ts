@@ -4,7 +4,19 @@ import {
 	eventParticipants,
 	events,
 } from "@resora/db/schema/attendance";
-import { and, asc, desc, eq, gte, isNull, lt, ne, or, sql } from "drizzle-orm";
+import {
+	and,
+	asc,
+	desc,
+	eq,
+	gte,
+	inArray,
+	isNull,
+	lt,
+	ne,
+	or,
+	sql,
+} from "drizzle-orm";
 import type { EventListInput } from "../../contracts/attendance";
 import type { EventFact } from "./event.types";
 
@@ -105,7 +117,11 @@ export async function eventHasDeletionReferences(db: Db, eventId: string) {
 
 export async function listManagedEvents(db: Db, filter: EventListInput) {
 	return await db
-		.select(eventListFields)
+		.select({
+			...eventListFields,
+			rosterCriteria: events.rosterCriteria,
+			organizationContext: events.organizationContext,
+		})
 		.from(events)
 		.where(
 			filter.visibility === "NON_ARCHIVED"
@@ -148,6 +164,28 @@ export async function lockEventForCheckIn(
 		.for("share");
 }
 
+export async function eventHasDtParticipants(db: Db, eventId: string) {
+	const [row] = await db
+		.select({ userId: eventParticipants.userId })
+		.from(eventParticipants)
+		.where(
+			and(
+				eq(eventParticipants.eventId, eventId),
+				eq(eventParticipants.positionCode, "DT"),
+			),
+		)
+		.limit(1);
+	return Boolean(row);
+}
+
+export async function listEventIdsWithDtParticipants(db: Db) {
+	const rows = await db
+		.select({ eventId: eventParticipants.eventId })
+		.from(eventParticipants)
+		.where(eq(eventParticipants.positionCode, "DT"));
+	return new Set(rows.map((r) => r.eventId));
+}
+
 export async function listEvaluatableEvents(
 	db: Db,
 	startsOn: string,
@@ -180,4 +218,34 @@ export async function listEvaluatableEvents(
 			),
 		)
 		.orderBy(asc(events.startsAt), asc(events.id));
+}
+
+export async function listInvitedEventsForUsers(
+	db: Db,
+	userIds: readonly string[],
+) {
+	if (!userIds.length) return [];
+	return db
+		.select({
+			userId: eventParticipants.userId,
+			eventId: events.id,
+			title: events.title,
+			status: events.status,
+			visibility: events.visibility,
+			startsAt: events.startsAt,
+			endsAt: events.endsAt,
+			closedAt: events.closedAt,
+			organizationContext: events.organizationContext,
+			committeeName: events.snapshotCommitteeName,
+		})
+		.from(eventParticipants)
+		.innerJoin(events, eq(events.id, eventParticipants.eventId))
+		.where(
+			and(
+				inArray(eventParticipants.userId, [...new Set(userIds)]),
+				or(eq(events.status, "PUBLISHED"), eq(events.status, "CLOSED")),
+				ne(events.visibility, "ARCHIVED"),
+			),
+		)
+		.orderBy(desc(events.startsAt), asc(events.id));
 }

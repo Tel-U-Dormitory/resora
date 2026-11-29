@@ -12,13 +12,17 @@ import {
 	auditHistorySchema,
 	ownHistorySchema,
 } from "../../contracts/attendance";
+import { getAllDtUserIds } from "../dt/dt.public";
 import {
+	isDtScopedCriteria,
 	ownInvitedEventHistory,
 	readEvent,
 	reportInvitationSnapshots,
 } from "../events/events.public";
 import {
+	canAccessPersonalDt,
 	canAccessPersonalSr,
+	canManageDt,
 	canManageInternalEvent,
 	canManageManualAttendance,
 	getUserDisplayNames,
@@ -42,12 +46,26 @@ export async function recap(
 	identity: ActiveIdentity,
 	eventId: string,
 ) {
-	if (!canManageInternalEvent(identity))
+	const fullEventManager = canManageInternalEvent(identity);
+	const dtEventManager = canManageDt(identity);
+	if (!fullEventManager && !dtEventManager)
 		throw new TRPCError({ code: "FORBIDDEN" });
 	// The context and participant report share one MVCC snapshot even if close/correct races a read.
 	return db.transaction(
 		async (tx) => {
 			const [event] = await readEvent(tx, eventId);
+			if (event && !fullEventManager) {
+				const dtIds = await getAllDtUserIds(tx);
+				if (
+					!isDtScopedCriteria(
+						event.rosterCriteria,
+						event.organizationContext,
+						dtIds,
+					)
+				) {
+					throw new TRPCError({ code: "FORBIDDEN" });
+				}
+			}
 			const [session] = await tx
 				.select({
 					id: attendanceSessions.id,
@@ -152,11 +170,11 @@ export async function ownHistory(
 	identity: ActiveIdentity,
 	input: z.input<typeof ownHistorySchema>,
 ) {
-	if (
-		!canAccessPersonalSr(identity) ||
-		!isValidSrAssignment(identity.departmentCode, identity.positionCode)
-	)
-		throw new TRPCError({ code: "FORBIDDEN" });
+	const isValidSr =
+		canAccessPersonalSr(identity) &&
+		isValidSrAssignment(identity.departmentCode, identity.positionCode);
+	const isValidDt = canAccessPersonalDt(identity);
+	if (!isValidSr && !isValidDt) throw new TRPCError({ code: "FORBIDDEN" });
 	const { limit, offset } = ownHistorySchema.parse(input);
 	return db.transaction(
 		async (tx) => {
@@ -280,4 +298,31 @@ export async function auditHistory(
 		isolationLevel: "repeatable read",
 		accessMode: "read only",
 	});
+}
+
+export async function readAttendanceRecordsForUsers(
+	db: Database | DatabaseTransaction,
+	userIds: readonly string[],
+	eventIds: readonly string[],
+) {
+	if (!userIds.length || !eventIds.length) return [];
+	return db
+		.select({
+			eventId: attendanceSessions.internalEventId,
+			userId: attendanceRecords.userId,
+			attendanceAt: attendanceRecords.attendanceAt,
+			timingClass: attendanceRecords.timingClass,
+			source: attendanceRecords.source,
+		})
+		.from(attendanceRecords)
+		.innerJoin(
+			attendanceSessions,
+			eq(attendanceSessions.id, attendanceRecords.sessionId),
+		)
+		.where(
+			and(
+				inArray(attendanceRecords.userId, [...new Set(userIds)]),
+				inArray(attendanceSessions.internalEventId, [...new Set(eventIds)]),
+			),
+		);
 }

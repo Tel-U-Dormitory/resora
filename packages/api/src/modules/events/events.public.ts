@@ -1,6 +1,10 @@
 // Server-only domain operations; writes share the caller transaction and resource authorization.
 
-export { sameRoster, visibilityActions } from "./event.policy";
+export {
+	isDtScopedCriteria,
+	sameRoster,
+	visibilityActions,
+} from "./event.policy";
 export type {
 	EventEditAuditState,
 	EventFact,
@@ -25,9 +29,12 @@ export {
 export {
 	closedEventsForScoring,
 	eventHasDeletionReferences,
+	eventHasDtParticipants,
 	eventOrganizationHint,
 	listEvaluatableEvents,
+	listEventIdsWithDtParticipants,
 	listInvitedEvents,
+	listInvitedEventsForUsers,
 	listManagedEvents,
 	lockEventForCheckIn,
 	lockEventForManagement,
@@ -43,4 +50,8 @@ export {
 	reportInvitationSnapshots,
 	scoringInvitationSnapshots,
 } from "./invitation-operations";
-export { resolveCommitteeRoster, resolveRoster } from "./roster";
+export {
+	dtCandidateToRosterCandidate,
+	resolveCommitteeRoster,
+	resolveRoster,
+} from "./roster";

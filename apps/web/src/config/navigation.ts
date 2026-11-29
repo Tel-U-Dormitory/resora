@@ -28,6 +28,7 @@ export type SidebarNavHref =
 	| "/committees"
 	| "/penilaian"
 	| "/pelanggaran"
+	| "/dt"
 	| "/admin/users"
 	| "/admin/periods";
 
@@ -35,6 +36,7 @@ export type SidebarNavIcon =
 	| "dashboard"
 	| "inbox"
 	| "profile"
+	| "dt"
 	| "events"
 	| "scan"
 	| "history"
@@ -45,7 +47,15 @@ export type SidebarNavIcon =
 	| "points"
 	| "violations"
 	| "cleanliness"
-	| "facilities";
+	| "facilities"
+	| "achievements"
+	| "registration"
+	| "peerReview"
+	| "dailyLog"
+	| "aspiration"
+	| "projects"
+	| "mabaSurvey"
+	| "cms";
 
 export type SidebarNavItem =
 	| {
@@ -65,27 +75,33 @@ export type SidebarNavItem =
 
 export function getSidebarGroups({
 	isSr,
+	isDt = false,
 	departmentCode = null,
 	canManageEvents,
 	canManageCommittee = false,
 	canReadAttendancePoints = false,
 	canAccessPenilaianWorkspace = false,
+	canManageDt = false,
 	isSuperadmin,
 }: {
 	isSr: boolean;
+	isDt?: boolean;
 	departmentCode?: string | null;
 	canManageEvents: boolean;
 	canManageCommittee?: boolean;
 	canReadAttendancePoints?: boolean;
 	canAccessPenilaianWorkspace?: boolean;
+	canManageDt?: boolean;
 	isSuperadmin: boolean;
 }) {
 	void canReadAttendancePoints;
+	const showAdaptifGroup = canManageDt || isSuperadmin;
 	const hasDepartmentAccess =
 		canManageEvents || canManageCommittee || canAccessPenilaianWorkspace;
-	const departmentTitle = departmentCode
-		? `Departemen · ${departmentCode}`
-		: "Departemen · HCO";
+	const departmentTitle =
+		departmentCode && departmentCode !== "ADAPTIF"
+			? `Departemen · ${departmentCode}`
+			: "Departemen · HCO";
 	const srItems: SidebarNavItem[] = [
 		...(isSr
 			? ([
@@ -109,7 +125,7 @@ export function getSidebarGroups({
 					},
 				] as SidebarNavItem[])
 			: []),
-		...(isSr
+		...(isSr || isSuperadmin
 			? ([
 					{
 						title: "Kebersihan Kamar",
@@ -125,9 +141,77 @@ export function getSidebarGroups({
 						disabled: true,
 						badge: "Segera hadir",
 					},
+					{
+						title: "Pendaftaran Event",
+						href: "#pendaftaran-event",
+						icon: "registration",
+						disabled: true,
+						badge: "Segera hadir",
+					},
+					{
+						title: "Manajemen Prestasi",
+						href: "#manajemen-prestasi",
+						icon: "achievements",
+						disabled: true,
+						badge: "Segera hadir",
+					},
+					{
+						title: "Penilaian Sesama SR",
+						href: "#penilaian-sesama-sr",
+						icon: "peerReview",
+						disabled: true,
+						badge: "Segera hadir",
+					},
+					{
+						title: "Berita Acara Harian",
+						href: "#berita-acara-harian",
+						icon: "dailyLog",
+						disabled: true,
+						badge: "Segera hadir",
+					},
+					{
+						title: "Aspirasi Anonim",
+						href: "#aspirasi-anonim",
+						icon: "aspiration",
+						disabled: true,
+						badge: "Segera hadir",
+					},
+					{
+						title: "Proyek Event",
+						href: "#proyek-event",
+						icon: "projects",
+						disabled: true,
+						badge: "Segera hadir",
+					},
 				] as SidebarNavItem[])
 			: []),
 	];
+	const dtPersonalItems: SidebarNavItem[] = isDt
+		? [
+				{ title: "Portal DT", href: "/dt", icon: "dt" },
+				{ title: "Kegiatan", href: "/events", icon: "events" },
+				{ title: "Scan QR", href: "/scan", icon: "scan" },
+				{
+					title: "Riwayat kehadiran",
+					href: "/attendance/history",
+					icon: "history",
+				},
+				{
+					title: "Berita Acara Harian",
+					href: "#berita-acara-harian",
+					icon: "dailyLog",
+					disabled: true,
+					badge: "Segera hadir",
+				},
+				{
+					title: "Aspirasi Anonim",
+					href: "#aspirasi-anonim",
+					icon: "aspiration",
+					disabled: true,
+					badge: "Segera hadir",
+				},
+			]
+		: [];
 
 	return [
 		{
@@ -135,15 +219,39 @@ export function getSidebarGroups({
 			title: "Umum",
 			items: [
 				{ title: "Beranda", href: "/dashboard", icon: "dashboard" },
-				{ title: "Inbox", href: "/broadcasts", icon: "inbox" },
+				...(isDt
+					? []
+					: ([
+							{ title: "Inbox", href: "/broadcasts", icon: "inbox" },
+						] as SidebarNavItem[])),
 			] satisfies SidebarNavItem[],
 		},
+		...(dtPersonalItems.length > 0
+			? [
+					{
+						id: "dt",
+						title: "Dorm Team",
+						items: dtPersonalItems,
+					},
+				]
+			: []),
 		...(srItems.length > 0
 			? [
 					{
 						id: "sr",
 						title: "Senior Resident",
 						items: srItems,
+					},
+				]
+			: []),
+		...(showAdaptifGroup
+			? [
+					{
+						id: "adaptif",
+						title: "Departemen · ADAPTIF",
+						items: [
+							{ title: "Kelola DT", href: "/dt", icon: "dt" },
+						] satisfies SidebarNavItem[],
 					},
 				]
 			: []),
@@ -174,7 +282,38 @@ export function getSidebarGroups({
 										},
 									] as SidebarNavItem[])
 								: []),
+							...(canAccessPenilaianWorkspace ||
+							canManageEvents ||
+							departmentCode === "HCO" ||
+							isSuperadmin
+								? ([
+										{
+											title: "Penilaian Maba ke SR",
+											href: "#penilaian-maba",
+											icon: "mabaSurvey",
+											disabled: true,
+											badge: "Segera hadir",
+										},
+									] as SidebarNavItem[])
+								: []),
 						],
+					},
+				]
+			: []),
+		...(departmentCode === "MEDIA"
+			? [
+					{
+						id: "media",
+						title: "Departemen · MEDIA",
+						items: [
+							{
+								title: "CMS Website",
+								href: "#cms-website",
+								icon: "cms",
+								disabled: true,
+								badge: "Segera hadir",
+							},
+						] satisfies SidebarNavItem[],
 					},
 				]
 			: []),
@@ -183,7 +322,16 @@ export function getSidebarGroups({
 					{
 						id: "administration",
 						title: "Administrasi",
-						items: [...ADMIN_NAVIGATION] as SidebarNavItem[],
+						items: [
+							...ADMIN_NAVIGATION,
+							{
+								title: "CMS Website",
+								href: "#cms-website",
+								icon: "cms",
+								disabled: true,
+								badge: "Segera hadir",
+							},
+						] as SidebarNavItem[],
 					},
 				]
 			: []),
@@ -204,6 +352,19 @@ export function getAppItems(
 		);
 }
 
+export function getUpcomingAppItems(
+	capabilities: Parameters<typeof getSidebarGroups>[0],
+) {
+	const seen = new Set<string>();
+	return getSidebarGroups(capabilities)
+		.flatMap<NavigationItem>((group) => group.items)
+		.filter((item): item is Extract<NavigationItem, { disabled: true }> => {
+			if (!item.disabled || seen.has(item.href)) return false;
+			seen.add(item.href);
+			return true;
+		});
+}
+
 export function getPrimaryDestination(pathname: string) {
 	if (pathname === "/dashboard") return "/dashboard";
 	if (pathname === "/broadcasts" || pathname.startsWith("/broadcasts/"))
@@ -221,6 +382,7 @@ export function isSidebarLinkActive(
 	href: string,
 	pathname: string,
 	managementView: boolean,
+	dtEventsView = false,
 ) {
 	const managingEvents =
 		pathname.startsWith("/events") &&
@@ -228,12 +390,16 @@ export function isSidebarLinkActive(
 		(managementView ||
 			pathname === "/events/new" ||
 			pathname.endsWith("/edit"));
-	if (href === "/events?view=manage") return managingEvents;
+	if (href === "/dt") {
+		return dtEventsView || pathname === "/dt" || pathname.startsWith("/dt/");
+	}
+	if (href === "/events?view=manage") return managingEvents && !dtEventsView;
 	if (href === "/events")
 		return (
 			pathname.startsWith("/events") &&
 			pathname !== "/events/points" &&
-			!managingEvents
+			!managingEvents &&
+			!dtEventsView
 		);
 	return pathname === href || pathname.startsWith(`${href}/`);
 }

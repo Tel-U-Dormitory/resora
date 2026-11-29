@@ -160,7 +160,7 @@ export function fixture() {
 					if (
 						table === "events" &&
 						selection?.visibility &&
-						!selection?.rosterCriteria
+						!whereSql.includes('"events"."id"')
 					) {
 						const visible = params.includes("PUBLISHED")
 							? state.event.status === "PUBLISHED" &&
@@ -203,9 +203,9 @@ export function fixture() {
 							...state.identity,
 							tenureStatus: state.tenureStatus,
 							nim:
-								state.identity.actor === "SR"
-									? state.identity.nim
-									: state.identity.username,
+								state.identity.actor === "SYSTEM_ADMIN"
+									? state.identity.username
+									: state.identity.nim,
 							srUserId:
 								state.identity.actor === "SR" ? state.identity.userId : null,
 						};
