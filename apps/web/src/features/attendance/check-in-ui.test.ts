@@ -265,6 +265,17 @@ function elements(node: unknown): Element[] {
 
 // Execute the actual scanner component with offline hooks, media and transport
 // doubles, following the existing Broadcast/Committee JSX harness convention.
+/** Visible text of a JSX subtree (native controls nest their labels). */
+function controlText(value: unknown): string {
+	if (Array.isArray(value)) return value.map(controlText).join(" ");
+	if (typeof value === "string" || typeof value === "number")
+		return String(value);
+	if (value && typeof value === "object" && "props" in value)
+		return controlText(
+			(value as { props: { children?: unknown } }).props.children,
+		);
+	return "";
+}
 function scannerFixture(realCameraLifecycle = false) {
 	let clock = Date.now();
 	class Clock extends Date {
@@ -568,11 +579,9 @@ function scannerFixture(realCameraLifecycle = false) {
 	const button = (label: string) => {
 		const found = render().find(
 			(item) =>
-				item.type === "Button" &&
+				(item.type === "Button" || item.type === "button") &&
 				(item.props["aria-label"] === label ||
-					item.props.children === label ||
-					(Array.isArray(item.props.children) &&
-						item.props.children.includes(label))),
+					controlText(item.props.children).includes(label)),
 		);
 		if (!found) throw new Error(`Button missing: ${label}`);
 		return found.props.onClick as () => Promise<void>;
@@ -660,9 +669,8 @@ test("camera lifecycle preserves GPS progress, keeps normal preview quiet and st
 				.render()
 				.filter(
 					(item) =>
-						item.type === "Button" &&
-						Array.isArray(item.props.children) &&
-						item.props.children.includes("Pilih gambar QR"),
+						item.type === "button" &&
+						controlText(item.props.children).includes("Galeri"),
 				),
 		).toHaveLength(1);
 		expect(
@@ -783,7 +791,7 @@ test("gallery cannot interrupt QR processing or submission; the success dialog s
 			}),
 		);
 		await f.start();
-		const stop = f.button("Pilih gambar QR");
+		const stop = f.button("Galeri");
 		f.decoders[0]({ data: token });
 		stop(); // A gallery handler captured before processing is also blocked by busy.
 		expect(
@@ -791,9 +799,8 @@ test("gallery cannot interrupt QR processing or submission; the success dialog s
 				.render()
 				.find(
 					(item) =>
-						item.type === "Button" &&
-						Array.isArray(item.props.children) &&
-						item.props.children.includes("Pilih gambar QR"),
+						item.type === "button" &&
+						controlText(item.props.children).includes("Galeri"),
 				)?.props.disabled,
 		).toBe(true);
 		expect(
@@ -810,9 +817,8 @@ test("gallery cannot interrupt QR processing or submission; the success dialog s
 				.render()
 				.find(
 					(item) =>
-						item.type === "Button" &&
-						Array.isArray(item.props.children) &&
-						item.props.children.includes("Pilih gambar QR"),
+						item.type === "button" &&
+						controlText(item.props.children).includes("Galeri"),
 				)?.props.disabled,
 		).toBe(true);
 		release();
@@ -916,7 +922,7 @@ test("normal empty frames stay quiet; manual restart replaces decoder, ignores s
 		expect(f.requests).toHaveLength(0);
 		const old = f.cameras[0];
 		f.decodeErrors[0](new Error("synthetic-decoder-failure"));
-		await f.button("Mulai ulang pemindaian")();
+		await f.button("Ulangi scan")();
 		expect(old.destroys).toBeGreaterThan(0);
 		expect(f.cameras).toHaveLength(2);
 		expect(f.cameras[1].$video).not.toBe(old.$video);
@@ -926,7 +932,7 @@ test("normal empty frames stay quiet; manual restart replaces decoder, ignores s
 		await flush();
 		expect(f.requests).toHaveLength(0);
 		f.decodeErrors[1](new Error("synthetic-decoder-failure"));
-		const restart = f.button("Mulai ulang pemindaian");
+		const restart = f.button("Ulangi scan");
 		f.decoders[1]({ data: token });
 		await flush();
 		expect(f.requests).toHaveLength(0);
@@ -988,7 +994,7 @@ test("restart pending state prevents repeated startup and reports sanitized rest
 				reject = fail;
 			}),
 		);
-		const restart = f.button("Mulai ulang pemindaian");
+		const restart = f.button("Ulangi scan");
 		const pending = restart();
 		await restart();
 		await flush();
@@ -1234,7 +1240,7 @@ test("technical decoder/video/track diagnostics are bounded and cleanup removes 
 					(item) => item.props.children === scannerErrorMessage("STREAM_ENDED"),
 				),
 		).toBe(true);
-		await f.button("Mulai ulang pemindaian")();
+		await f.button("Ulangi scan")();
 		expect(listeners.size).toBe(0);
 		expect(stops).toBeGreaterThan(0);
 		expect(camera.destroys).toBeGreaterThan(0);
@@ -1572,7 +1578,7 @@ test("gallery reads locally, waits for live GPS and submits the same check-in pa
 	const f = scannerFixture();
 	try {
 		const file = new File(["synthetic image"], "qr.png", { type: "image/png" });
-		await f.button("Pilih gambar QR")();
+		await f.button("Galeri")();
 		expect(f.pickerClicks()).toBe(1);
 		expect(f.cameras).toHaveLength(0);
 		expect(f.chooseImage(file).value).toBe("");
@@ -1648,7 +1654,7 @@ test("gallery replaces camera safely, ignores duplicate input and discards decod
 	const f = scannerFixture();
 	try {
 		await f.start();
-		await f.button("Pilih gambar QR")();
+		await f.button("Galeri")();
 		expect(f.cameras[0].destroys).toBeGreaterThan(0);
 		expect(f.cleared).toEqual([1]);
 		let resolveImage = (_value: { data: string }) => {};
@@ -1676,7 +1682,7 @@ test("gallery replaces camera safely, ignores duplicate input and discards decod
 test("cancelled gallery selection does not start decoding, GPS or camera", async () => {
 	const f = scannerFixture();
 	try {
-		await f.button("Pilih gambar QR")();
+		await f.button("Galeri")();
 		f.chooseImage();
 		await flush();
 		expect(f.images).toHaveLength(0);
@@ -1756,7 +1762,7 @@ test("frozen preview recovers once automatically, then offers manual recovery wi
 		f.advance(3000);
 		await flush();
 		expect(f.cameras).toHaveLength(2);
-		await f.button("Mulai ulang pemindaian")();
+		await f.button("Ulangi scan")();
 		expect(f.cameras).toHaveLength(3);
 		f.unmount();
 		expect(f.healthChecks.size).toBe(0);
@@ -1775,7 +1781,7 @@ test("healthy empty frames show a three-second hint without restarting the camer
 			f.advance(1000);
 		}
 		expect(f.cameras).toHaveLength(1);
-		expect(f.button("Mulai ulang pemindaian")).toBeFunction();
+		expect(f.button("Ulangi scan")).toBeFunction();
 		expect(
 			f.logs.filter((entry) => JSON.stringify(entry).includes("SLOW_SCAN")),
 		).toHaveLength(1);

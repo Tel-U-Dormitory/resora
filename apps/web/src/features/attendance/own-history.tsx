@@ -68,7 +68,12 @@ const presenceIcon = {
 export function AttendanceHistoryList({ userId }: { userId: string }) {
 	const [selected, setSelected] = useState<HistoryItem | null>(null);
 	const history = useInfiniteQuery({
-		queryKey: [`personal:${userId}:v1`, "attendance.ownHistory", "pages"],
+		// Same shape as tRPC personal keys so account isolation stays intact.
+		queryKey: [
+			[`personal:${userId}:v1`],
+			["attendance", "ownHistory"],
+			{ type: "infinite", limit: PAGE_SIZE },
+		],
 		queryFn: ({ pageParam }) =>
 			trpcClient.attendance.ownHistory.query({
 				offset: pageParam,
@@ -84,18 +89,23 @@ export function AttendanceHistoryList({ userId }: { userId: string }) {
 			personalResource: "attendance.ownHistory",
 		},
 	});
-	const items = history.data?.pages.flatMap((page) => page.items) ?? [];
+	// A failed refresh hides cached rows; a failed "Muat lagi" keeps them.
+	const refreshFailed = Boolean(history.error) && !history.isFetchNextPageError;
+	const items = refreshFailed
+		? []
+		: (history.data?.pages.flatMap((page) => page.items) ?? []);
 
 	return (
 		<>
 			{history.fetchStatus === "paused" && (
 				<PageBanner>
-					Kamu sedang offline. Riwayat yang tampil bisa belum terbaru.
+					Kamu sedang offline. Riwayat yang tampil bisa belum terbaru;
+					sambungkan internet untuk memperbarui.
 				</PageBanner>
 			)}
 			{history.isPending ? (
 				<ListSkeleton rows={5} label="Memuat riwayat…" />
-			) : history.error && items.length === 0 ? (
+			) : refreshFailed ? (
 				<ListMessage
 					alert
 					tone="danger"
