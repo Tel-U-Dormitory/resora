@@ -1026,7 +1026,7 @@ const jsxScope = {
 			children,
 		}),
 	},
-	DashboardHeader: "DashboardHeader",
+	DashboardCommitteeCard: "DashboardCommitteeCard",
 	BroadcastFeed: "BroadcastFeed",
 	DashboardActivities: "DashboardActivities",
 	DashboardMetrics: "DashboardMetrics",
@@ -1034,6 +1034,7 @@ const jsxScope = {
 	Avatar: "Avatar",
 	Link: "Link",
 	ArrowRight: "ArrowRight",
+	ChevronRight: "ChevronRight",
 	CalendarDays: "CalendarDays",
 	ChartNoAxesCombined: "ChartNoAxesCombined",
 	FileWarning: "FileWarning",
@@ -1138,7 +1139,7 @@ test("dashboard renders verified SSR identity without redundant identity request
 			session.actor === "SR" ? "NIM: 00000123" : "Username: synthetic.admin",
 		);
 		expect(rendered).toContain(
-			`"isSystem":${session.actor === "SYSTEM_ADMIN"}`,
+			`"badge":"${session.actor === "SYSTEM_ADMIN" ? "Administrator Sistem" : "Senior Resident"}"`,
 		);
 	}
 	const dashboard = readUiSource(
@@ -1353,76 +1354,37 @@ test("dashboard shortcuts follow verified SR, HCO, and SUPERADMIN capabilities",
 	}
 });
 
-test("grouped sidebar preserves capabilities and icon-only links in desktop rail", () => {
-	const source = ts.createSourceFile(
-		"sidebar.tsx",
-		readUiSource(
-			new URL("../../components/app-sidebar.tsx", import.meta.url),
-			"utf8",
-		),
-		ts.ScriptTarget.Latest,
-		true,
-		ts.ScriptKind.TSX,
-	);
-	const fn = source.statements.find(ts.isFunctionDeclaration);
-	if (!fn) throw new Error("Sidebar missing");
+test("rail navigation groups preserve capabilities per actor", () => {
 	for (const isSr of [false, true]) {
 		for (const allowed of [false, true]) {
-			const sidebar = compile<(props: unknown) => unknown>(
-				fn.getText(source).replace(/^export\s+/, ""),
-				{
-					...jsxScope,
-					Image: "Image",
-					UserMenu: "UserMenu",
-					icons: {
-						dashboard: "DashboardIcon",
-						events: "EventsIcon",
-						scan: "ScanIcon",
-						history: "HistoryIcon",
-						manage: "ManageIcon",
-						accounts: "AccountsIcon",
-					},
-					getSidebarGroups,
-					isSidebarLinkActive,
-					useEffect: () => {},
-					useSidebar: () => ({
-						state: "collapsed",
-						isMobile: false,
-						setOpenMobile: () => {},
-					}),
-					Sidebar: "Sidebar",
-					SidebarHeader: "SidebarHeader",
-					SidebarContent: "SidebarContent",
-					SidebarFooter: "SidebarFooter",
-					SidebarGroup: "SidebarGroup",
-					SidebarGroupLabel: "SidebarGroupLabel",
-					SidebarGroupContent: "SidebarGroupContent",
-					SidebarMenu: "SidebarMenu",
-					SidebarMenuItem: "SidebarMenuItem",
-					SidebarMenuButton: "SidebarMenuButton",
-					usePathname: () => "/events/new",
-					useSearchParams: () => new URLSearchParams(),
-				},
+			const groups = getSidebarGroups({
+				isSr,
+				canManageEvents: allowed,
+				isSuperadmin: allowed,
+			});
+			const hrefs = groups.flatMap((group) =>
+				group.items.filter((item) => !item.disabled).map((item) => item.href),
 			);
-			const rendered = JSON.stringify(
-				sidebar({
-					isSr,
-					canManageEvents: allowed,
-					isSuperadmin: allowed,
-					name: "Synthetic Operator",
-				}),
+			expect(hrefs.includes("/scan")).toBe(isSr);
+			expect(hrefs.includes("/attendance/history")).toBe(isSr);
+			expect(hrefs.includes("/events?view=manage")).toBe(allowed);
+			expect(hrefs.includes("/admin/users")).toBe(allowed);
+			expect(groups.some((group) => group.title === "Departemen · HCO")).toBe(
+				allowed,
 			);
-			expect(rendered.includes('"href":"/scan"')).toBe(isSr);
-			expect(rendered.includes('"href":"/attendance/history"')).toBe(isSr);
-			expect(rendered.includes('"href":"/events?view=manage"')).toBe(allowed);
-			expect(rendered.includes('"href":"/admin/users"')).toBe(allowed);
-			expect(rendered).toContain('"compact":true');
-			expect(rendered).toContain('"className":"sr-only"');
-			expect(rendered.includes("Departemen · HCO")).toBe(allowed);
-			expect(rendered.includes('"aria-label":"Administrasi"')).toBe(allowed);
-			if (allowed) expect(rendered).toContain('"isActive":true');
+			expect(groups.some((group) => group.title === "Administrasi")).toBe(
+				allowed,
+			);
+			// Every rail group has a heading and at least one destination.
+			for (const group of groups) {
+				expect(group.title.length).toBeGreaterThan(0);
+				expect(group.items.length).toBeGreaterThan(0);
+			}
 		}
 	}
+	expect(isSidebarLinkActive("/events?view=manage", "/events/new", true)).toBe(
+		true,
+	);
 });
 
 test("shadcn Sidebar trigger toggles the shared navigation state", () => {

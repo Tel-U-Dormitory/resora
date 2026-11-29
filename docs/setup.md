@@ -294,6 +294,14 @@ Varlock also regenerated the ignored `src/env.ts` files. No dependencies or secr
 
 Generated baseline: `packages/db/src/migrations/20261010093513_phase1_scaffold/{migration.sql,snapshot.json}`. SQL was reviewed against the four existing Better Auth tables and has not been applied. Docker image builds/container startup and browser dev smoke checks are left for manual verification; Phase 1 does not establish auth/pilot/production readiness.
 
+### Dev-only evaluator mode (role switcher)
+
+For local visual review across roles, `apps/web` can render a slim top bar that signs in as preconfigured **development** accounts. Each click signs out the current session and performs a normal `/api/auth/sign-in/username` request server-side (route `apps/web/src/app/api/evaluator/session/route.ts`), so the backend still enforces every permission.
+
+- Enable in `apps/web/.env` only: `RESORA_EVALUATOR_MODE=true` and `RESORA_EVALUATOR_ACCOUNTS='[{"id":"superadmin","label":"Superadmin","username":"<dev-username>","password":"<dev-password>"}]'` (see `.env.example`). Never commit real values; `.env*` is gitignored.
+- Hard-disabled when `NODE_ENV=production` (route returns 404, bar not rendered), and ignored unless the flag is exactly `true`. Passwords never reach the browser; only role ids and labels do.
+- Use only accounts that exist in the Development database. Each switch creates a real session row there.
+
 ## 7. SR authentication and provisioning
 
 - Phase 2A enables the server Username Plugin and defines compatible username/display_username plus identity tables; Phase 2A.5 validated the full chain locally; Phase 2A.6 applied and verified it on Supabase Development through the explicit Session Pooler workflow. Phase 2B implements NIM login/logout, live active-SR checks, disabled public signup and first-password-change enforcement/UI without another migration. Phase 2C adds local synthetic CSV provisioning; real import/distribution and recovery remain pending. Review the [current migration record](modules/need-001/resora-need-001-data-model.md#15-phase-2a6-supabase-development-migration) and [Phase 2B evidence](modules/need-001/resora-need-001-data-model.md#16-phase-2b-sr-authentication).
