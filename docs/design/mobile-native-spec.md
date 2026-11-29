@@ -7,7 +7,7 @@ Lampiran normatif [`design-system.md`](../design-system.md). Bila bertentangan d
 
 | Keputusan | Isi |
 | --- | --- |
-| Pendekatan | **Tulis ulang**, bukan refactor: komponen UI lama di lokasi fitur yang sama diganti total; route, tRPC API, permission dan logika bisnis dipakai ulang tanpa diubah. |
+| Pendekatan | **Refactor UI/UX** (keputusan PM terbaru, 29 Nov 2026, menggantikan pendekatan "tulis ulang"): komponen dan gaya visual yang ada dipertahankan dan diperbaiki bertahap untuk mobile — tata letak, kepadatan, hierarki informasi, target sentuh dan interaksi. Route, tRPC API, permission dan logika bisnis tidak diubah. Desktop tidak diubah kecuali ikut terbawa perbaikan yang sama. |
 | Navigasi | Empat tujuan tetap **Beranda → Inbox → Profil → Apps** + tombol bulat **Scan QR**. Bentuk dan interaksinya ditulis ulang. |
 | Token | Token warna MaterialM v1.3 (coral `#FF6F6F` primer) tetap. Yang berubah: pola komponen, kepadatan, tipografi mobile dan layout. |
 | Flow | Agent boleh mengubah flow selama tujuan task tetap tercapai; perubahan dicatat di tabel §8 per modul. |
