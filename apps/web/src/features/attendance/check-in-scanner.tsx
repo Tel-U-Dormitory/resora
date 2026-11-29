@@ -778,11 +778,14 @@ export default function CheckInScanner() {
 							cameraIssue &&
 							cameraIssue !== "VIDEO_NOT_READY"
 						? scannerErrorMessage(cameraIssue)
-						: phase === "camera"
-							? gpsStatus === "ready"
-								? "Arahkan kamera ke QR kehadiran"
-								: "Arahkan kamera ke QR · menyiapkan lokasi"
-							: "");
+						: "");
+	// Idle guidance is visible only; it must not be announced repeatedly.
+	const hint =
+		!statusLine && phase === "camera"
+			? gpsStatus === "ready"
+				? "Arahkan kamera ke QR kehadiran"
+				: "Arahkan kamera ke QR · menyiapkan lokasi"
+			: "";
 	return (
 		<section className="n-scanner" aria-label="Scan QR kehadiran">
 			<video
@@ -841,9 +844,20 @@ export default function CheckInScanner() {
 			</div>
 
 			<div className="n-scanner-bottom">
-				{statusLine && (
+				{statusLine ? (
 					<p role="status" className="n-scanner-status">
 						{statusLine}
+					</p>
+				) : (
+					hint && (
+						<p className="n-scanner-status" aria-hidden="true">
+							{hint}
+						</p>
+					)
+				)}
+				{phase === "camera" && cameraIssue === "VIDEO_NOT_READY" && (
+					<p role="status" className="sr-only">
+						{scannerErrorMessage(cameraIssue)}
 					</p>
 				)}
 				{phase === "camera" && gpsIssue && gpsStatus === "GPS_DENIED" && (
@@ -930,13 +944,7 @@ export default function CheckInScanner() {
 						<span className="n-scanner-round">
 							<MapPin aria-hidden="true" />
 						</span>
-						<span>
-							{gpsIssue
-								? "Perbarui lokasi"
-								: gpsStatus === "ready"
-									? "Lokasi siap"
-									: "Lokasi…"}
-						</span>
+						<span>{gpsIssue ? "Perbarui Lokasi" : "Lokasi"}</span>
 					</button>
 				</div>
 				<input
