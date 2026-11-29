@@ -88,7 +88,6 @@ Desktop memakai komponen yang sama (`Page`, `ListGroup`, `StatusDot`, dst.) sehi
 | Profil | Kartu info, kartu kehadiran berisi tautan ke `/attendance/history`, tema & password di kartu terpisah | Header identitas ringkas + segmen **Kehadiran / Akun**. Kehadiran menampilkan riwayat langsung (daftar + Muat lagi). Akun berupa daftar pengaturan; ganti password di bottom sheet. | Melihat data diri, riwayat kehadiran pribadi, ubah tema/password, keluar |
 | Riwayat kehadiran | Kartu per kegiatan + `details` bersarang + paginasi Sebelumnya/Berikutnya | Baris daftar padat (judul, jadwal, status titik, jam check-in); ketuk baris → bottom sheet detail; Muat lagi | Melihat status dan waktu kehadiran per kegiatan |
 | Scan QR | Kontrol bertumpuk di tengah-bawah (pill status, slider zoom, tombol lebar) | Bar kontrol bawah ala kamera Android: galeri (kiri) · status (tengah) · zoom chip (atas bar); pesan status satu baris di atas bar | Check-in kehadiran via QR + GPS, konfirmasi server, diagnosis |
-| Beranda | Kartu hero sapaan, tiga tile KPI + kartu metrik dengan dialog detail, grafik batang/donat (ApexCharts), daftar jadwal, feed pengumuman ber-deck, kartu kepanitiaan, dan riwayat 5 kegiatan | App bar "Halo, {nama}" + segmen **Pribadi/Organisasi** (bila berizin). Grid 2×2 tile ringkasan; ketuk tile → bottom sheet detail (komponen nilai, meter hadir/tidak hadir, Unduh CSV, Buka Penilaian, Lihat riwayat). Lalu daftar padat **Jadwal terdekat** (badge tanggal), **Pengumuman** (3 terbaru; ketuk → sheet isi + tautan), **Kepanitiaan** (hanya bila ada). Grafik dihapus; riwayat kegiatan pindah ke Profil. Desktop: tile 4 kolom, jadwal & pengumuman berdampingan | Ringkasan kinerja/kehadiran, jadwal terdekat, pengumuman terbaru, kepanitiaan |
 
 ## 9. Progres implementasi dan cara melanjutkan
 
@@ -98,15 +97,7 @@ Desktop memakai komponen yang sama (`Page`, `ListGroup`, `StatusDot`, dst.) sehi
 | Shell mobile: navbar pill + Scan QR + Apps sheet (`components/app-navigation.tsx`) | Diimplementasikan; Back menutup sheet terverifikasi |
 | Profil + Riwayat kehadiran (`identity/profile/sr-profile.tsx`, `attendance/own-history.tsx`) | Diimplementasikan; diverifikasi mobile + desktop |
 | Scan QR overlay (`attendance/check-in-scanner.tsx`, `styles/workspace-scanner.css`) | Diimplementasikan; kamera tidak bisa diuji di browser pane — **wajib uji perangkat nyata** |
-| Beranda (`dashboard/dashboard-home.tsx`, `identity/server/sr-dashboard.tsx`) | Diimplementasikan; diverifikasi mobile + desktop, peran Anggota SR dan Kadep |
-| Inbox, Events, Pelanggaran/DT/Penilaian, Kepanitiaan/Admin | Belum — berikutnya Inbox |
-
-Catatan terbuka:
-
-- Subsistem preview/fixture Beranda lama (`dashboard-metrics.tsx`, `dashboard-metric-card.tsx`, `dashboard-preview-*`, `dashboard-fixtures.ts`, `dashboard-export-dialog.tsx`) tidak lagi dirender tetapi masih diuji `dashboard-fixtures.test.ts`. Perlu keputusan PM: hapus atau pertahankan sebagai mode pratinjau KPI.
-- Dependensi `apexcharts`/`react-apexcharts` tidak lagi dipakai kode; belum dihapus dari `package.json`.
-- `styles/workspace-dashboard.css` masih memuat gaya kartu pengumuman yang dipakai Inbox; hapus saat Inbox ditulis ulang.
-- 3 tes `dashboard-preview-api.test.ts` gagal hanya bila path repo mengandung spasi (`Bun.build` membaca `%20`); lulus di path tanpa spasi.
+| Beranda, Inbox, Events, Pelanggaran/DT/Penilaian, Kepanitiaan/Admin | Belum — berikutnya Beranda |
 
 Aturan migrasi untuk modul berikutnya:
 
