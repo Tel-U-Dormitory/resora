@@ -1059,3 +1059,202 @@
 	height: 1.25rem;
 	background: var(--primary-foreground);
 }
+
+/* ── Date badge (leading) ── */
+.n-date {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	line-height: 1;
+}
+.n-date-day {
+	font-size: 1rem;
+	font-weight: 750;
+	font-variant-numeric: tabular-nums;
+}
+.n-date-month {
+	margin-top: 0.125rem;
+	font-size: 0.625rem;
+	font-weight: 700;
+	text-transform: uppercase;
+}
+
+/* ── Metric grid (summary tiles open detail sheets) ── */
+.n-metrics {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: 0.625rem;
+}
+.n-metric {
+	display: grid;
+	min-width: 0;
+	grid-template-columns: auto 1fr;
+	grid-template-areas:
+		"icon value"
+		"label label"
+		"caption caption";
+	align-items: center;
+	gap: 0.125rem 0.625rem;
+	border-radius: var(--n-radius-group);
+	background: var(--surface);
+	padding: 0.75rem 0.875rem;
+	text-align: left;
+	box-shadow: 0 0 0 1px color-mix(in srgb, var(--border) 70%, transparent);
+	-webkit-tap-highlight-color: transparent;
+	transition: background-color 120ms var(--n-ease);
+}
+.n-metric:hover {
+	background: color-mix(in srgb, var(--surface) 96%, var(--foreground));
+}
+.n-metric:active {
+	background: color-mix(in srgb, var(--surface) 92%, var(--foreground));
+}
+.n-metric:focus-visible {
+	outline: 2px solid var(--ring);
+	outline-offset: 2px;
+}
+.n-metric-icon {
+	display: inline-flex;
+	width: 2rem;
+	height: 2rem;
+	grid-area: icon;
+	align-items: center;
+	justify-content: center;
+	border-radius: 0.625rem;
+	background: var(--surface-subtle);
+	color: var(--text-secondary);
+}
+.n-metric-icon svg {
+	width: 1.125rem;
+	height: 1.125rem;
+	stroke-width: 2;
+}
+.n-metric-icon[data-tone="primary"] {
+	background: var(--primary-tint);
+	color: var(--primary-text);
+}
+.n-metric-icon[data-tone="accent"] {
+	background: var(--accent-tint);
+	color: var(--accent-text);
+}
+.n-metric-icon[data-tone="success"] {
+	background: var(--success-tint);
+	color: var(--success);
+}
+.n-metric-icon[data-tone="warning"] {
+	background: var(--warning-tint);
+	color: var(--warning);
+}
+.n-metric-icon[data-tone="info"] {
+	background: var(--info-tint);
+	color: var(--info);
+}
+.n-metric-value {
+	grid-area: value;
+	overflow: hidden;
+	color: var(--heading);
+	font-size: 1.25rem;
+	font-weight: 750;
+	font-variant-numeric: tabular-nums;
+	line-height: 1.5rem;
+	text-align: right;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+.n-metric-value .n-skel-line {
+	width: 3rem;
+	margin-left: auto;
+}
+.n-metric-label {
+	grid-area: label;
+	margin-top: 0.5rem;
+	overflow: hidden;
+	color: var(--heading);
+	font-size: 0.8125rem;
+	font-weight: 650;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+.n-metric-caption {
+	grid-area: caption;
+	overflow: hidden;
+	color: var(--text-secondary);
+	font-size: 0.6875rem;
+	font-weight: 500;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+@media (min-width: 1200px) {
+	.n-metrics {
+		grid-template-columns: repeat(4, minmax(0, 1fr));
+	}
+}
+
+/* ── Sheet helpers ── */
+.n-sheet-link {
+	display: inline-flex;
+	min-height: 2.75rem;
+	align-items: center;
+	justify-content: center;
+	gap: 0.25rem;
+	border-radius: 0.75rem;
+	background: var(--primary);
+	padding-inline: 1rem;
+	color: var(--primary-foreground);
+	font-size: 0.875rem;
+	font-weight: 650;
+}
+.n-sheet-link svg {
+	width: 1rem;
+	height: 1rem;
+}
+.n-sheet-link:focus-visible {
+	outline: 2px solid var(--ring);
+	outline-offset: 2px;
+}
+.n-inline-error {
+	margin-top: 0.75rem;
+	color: var(--danger);
+	font-size: 0.8125rem;
+}
+.n-prose {
+	color: var(--foreground);
+	font-size: 0.9375rem;
+	line-height: 1.5rem;
+	overflow-wrap: anywhere;
+	white-space: pre-line;
+}
+.n-meter {
+	display: flex;
+	height: 0.625rem;
+	overflow: hidden;
+	margin-bottom: 1rem;
+	border-radius: 999px;
+	background: var(--surface-subtle);
+	gap: 2px;
+}
+.n-meter > span {
+	flex-basis: 0;
+	background: var(--surface-subtle);
+}
+.n-meter > span[data-tone="success"] {
+	background: var(--success-fill);
+}
+.n-meter > span[data-tone="danger"] {
+	background: var(--danger-fill);
+}
+
+/* Beranda on desktop: summary full width, lists side by side. */
+@media (min-width: 1200px) {
+	.n-page.n-home {
+		max-width: 72rem;
+	}
+	.n-home .n-page-body {
+		display: grid;
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		align-items: start;
+	}
+	.n-home .n-page-body > :first-child {
+		grid-column: 1 / -1;
+	}
+}
