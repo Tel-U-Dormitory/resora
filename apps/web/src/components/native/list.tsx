@@ -285,3 +285,23 @@ export function DetailList({
 		</dl>
 	);
 }
+
+const badgeDay = new Intl.DateTimeFormat("id-ID", {
+	day: "numeric",
+	timeZone: "Asia/Jakarta",
+});
+const badgeMonth = new Intl.DateTimeFormat("id-ID", {
+	month: "short",
+	timeZone: "Asia/Jakarta",
+});
+
+/** Calendar-style leading badge (day over short month, WIB). */
+export function DateBadge({ value }: { value: string }) {
+	const date = new Date(value);
+	return (
+		<span className="n-date">
+			<span className="n-date-day">{badgeDay.format(date)}</span>
+			<span className="n-date-month">{badgeMonth.format(date)}</span>
+		</span>
+	);
+}

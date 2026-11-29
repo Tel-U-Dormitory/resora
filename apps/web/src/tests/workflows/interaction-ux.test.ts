@@ -1026,6 +1026,7 @@ const jsxScope = {
 			children,
 		}),
 	},
+	DashboardHome: "DashboardHome",
 	DashboardCommitteeCard: "DashboardCommitteeCard",
 	BroadcastFeed: "BroadcastFeed",
 	DashboardActivities: "DashboardActivities",
@@ -1131,15 +1132,22 @@ test("dashboard renders verified SSR identity without redundant identity request
 				redirect: redirected,
 			},
 		);
-		const rendered = JSON.stringify(await component());
-		expect(rendered).toContain('"tag":"BroadcastFeed"');
-		expect(rendered).toContain(`"canManage":${session.canManageBroadcast}`);
-		expect(rendered).toContain(session.name);
-		expect(rendered).toContain(
-			session.actor === "SR" ? "NIM: 00000123" : "Username: synthetic.admin",
+		const rendered = (await component()) as {
+			tag: unknown;
+			props: Record<string, unknown>;
+		};
+		expect(rendered.tag).toBe("DashboardHome");
+		expect(rendered.props.canManageBroadcast).toBe(session.canManageBroadcast);
+		expect(rendered.props.firstName).toBe(session.name.split(" ")[0]);
+		expect(rendered.props.roleLabel).toBe(
+			session.actor === "SYSTEM_ADMIN"
+				? "Administrator Sistem"
+				: "Senior Resident",
 		);
-		expect(rendered).toContain(
-			`"badge":"${session.actor === "SYSTEM_ADMIN" ? "Administrator Sistem" : "Senior Resident"}"`,
+		expect(rendered.props.isParticipant).toBe(session.actor === "SR");
+		// Account identifiers stay on Profil; Beranda does not echo them.
+		expect(JSON.stringify(rendered)).not.toContain(
+			session.actor === "SR" ? "00000123" : "synthetic.admin",
 		);
 	}
 	const dashboard = readUiSource(
