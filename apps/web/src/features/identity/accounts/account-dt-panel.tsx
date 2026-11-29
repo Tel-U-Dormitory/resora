@@ -12,14 +12,7 @@ import {
 } from "@resora/ui/components/tooltip";
 import { useQuery } from "@tanstack/react-query";
 import type { inferRouterOutputs } from "@trpc/server";
-import {
-	Check,
-	Copy,
-	KeyRound,
-	Pencil,
-	Trash2,
-	UserCog,
-} from "lucide-react";
+import { Check, Copy, KeyRound, Pencil, Trash2, UserCog } from "lucide-react";
 import Link from "next/link";
 import { useRef, useState } from "react";
 import { EmptyState } from "@/components/empty-state";
@@ -60,25 +53,25 @@ export default function AccountDtPanel() {
 	});
 
 	const buildings = query.data?.buildings ?? [];
-	const filtered = (
-		query.error ? [] : (query.data?.accounts ?? [])
-	).filter((item) => {
-		const term = search.trim().toLowerCase();
-		if (
-			term &&
-			!`${item.name} ${item.nim ?? ""} ${item.email}`
-				.toLowerCase()
-				.includes(term)
-		) {
-			return false;
-		}
-		if (buildingId && item.buildingId !== buildingId) {
-			return false;
-		}
-		if (status === "active" && !item.isActive) return false;
-		if (status === "inactive" && item.isActive) return false;
-		return true;
-	});
+	const filtered = (query.error ? [] : (query.data?.accounts ?? [])).filter(
+		(item) => {
+			const term = search.trim().toLowerCase();
+			if (
+				term &&
+				!`${item.name} ${item.nim ?? ""} ${item.email}`
+					.toLowerCase()
+					.includes(term)
+			) {
+				return false;
+			}
+			if (buildingId && item.buildingId !== buildingId) {
+				return false;
+			}
+			if (status === "active" && !item.isActive) return false;
+			if (status === "inactive" && item.isActive) return false;
+			return true;
+		},
+	);
 
 	const total = filtered.length;
 	const currentPage = Math.min(page, Math.max(1, Math.ceil(total / 20)));

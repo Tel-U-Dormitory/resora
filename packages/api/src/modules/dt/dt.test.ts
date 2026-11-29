@@ -6,6 +6,7 @@ import type {
 	ActiveSrIdentity,
 } from "@resora/auth/sr-access";
 import type { Database } from "@resora/db";
+import { isDtScopedCriteria } from "../events/events.public";
 import {
 	activateDtMembershipSchema,
 	computeEffectiveDtStatus,
@@ -17,7 +18,6 @@ import {
 } from "./dt.contracts";
 import { listDtMembers, registerDtCandidate } from "./dt.service";
 import { authorizeDtManager, authorizeDtPersonal } from "./dt-policy";
-import { isDtScopedCriteria } from "../events/events.public";
 
 function srIdentity(
 	departmentCode: string,

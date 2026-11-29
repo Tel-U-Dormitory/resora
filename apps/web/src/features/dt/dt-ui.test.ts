@@ -66,9 +66,11 @@ test("desktop sidebar and mobile Apps navbar include Kelola DT for ADAPTIF and S
 		),
 	).toBe(true);
 	expect(
-		getAppItems({ isSr: false, canManageEvents: false, isSuperadmin: true }).some(
-			(item) => item.href === "/dt" && item.title === "Kelola DT",
-		),
+		getAppItems({
+			isSr: false,
+			canManageEvents: false,
+			isSuperadmin: true,
+		}).some((item) => item.href === "/dt" && item.title === "Kelola DT"),
 	).toBe(true);
 
 	const nonAdaptifCaps = {
@@ -83,9 +85,9 @@ test("desktop sidebar and mobile Apps navbar include Kelola DT for ADAPTIF and S
 			g.items.some((item) => item.href === "/dt"),
 		),
 	).toBe(false);
-	expect(
-		getAppItems(nonAdaptifCaps).some((item) => item.href === "/dt"),
-	).toBe(false);
+	expect(getAppItems(nonAdaptifCaps).some((item) => item.href === "/dt")).toBe(
+		false,
+	);
 
 	const dtGroups = getSidebarGroups({
 		isSr: false,

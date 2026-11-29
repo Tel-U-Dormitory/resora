@@ -67,7 +67,11 @@ function fixture(file: string) {
 			default: "AccountDtPanel",
 		},
 		"next/link": { __esModule: true, default: "Link" },
-		"lucide-react": { ChevronLeft: "ChevronLeft", Plus: "Plus", UserCog: "UserCog" },
+		"lucide-react": {
+			ChevronLeft: "ChevronLeft",
+			Plus: "Plus",
+			UserCog: "UserCog",
+		},
 		"@/components/ui/button": { Button: "Button" },
 		"@/components/ui/card": { Card: "Card", CardContent: "CardContent" },
 		"@/components/ui/tabs": {
@@ -151,7 +155,9 @@ test("./account-list.tsx exposes separate Akun SR and Akun DT tabs and AccountDt
 			useQuery: () => ({
 				data: {
 					accounts: [dtAccount],
-					buildings: [{ id: dtAccount.buildingId, code: "A", name: "Gedung A" }],
+					buildings: [
+						{ id: dtAccount.buildingId, code: "A", name: "Gedung A" },
+					],
 				},
 				error: null,
 				isPending: false,

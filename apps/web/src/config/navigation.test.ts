@@ -87,7 +87,9 @@ test("global, senior-resident, department and administration groups follow backe
 							.find((group) => group.id === "administration")
 							?.items.map((item) => item.href) ?? [],
 					).toEqual(
-						isSuperadmin ? ["/admin/users", "/admin/periods", "#cms-website"] : [],
+						isSuperadmin
+							? ["/admin/users", "/admin/periods", "#cms-website"]
+							: [],
 					);
 					expect(groups.every((group) => group.items.length > 0)).toBe(true);
 				}

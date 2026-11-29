@@ -10,15 +10,15 @@ import { useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { toast } from "sonner";
 import { EmptyState } from "@/components/empty-state";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { trpc, trpcClient } from "@/utils/trpc";
 import {
 	eventErrorMessage,
 	formatEventSchedule,
 	StatusBadge,
 } from "@/components/event-feedback";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { trpc, trpcClient } from "@/utils/trpc";
 import {
 	ActivateMembershipDialog,
 	DtCredentialsDialog,
@@ -258,77 +258,77 @@ export function DtManagerWorkspace() {
 			{activeTab !== "events" && (
 				<Card>
 					<CardContent className="p-4">
-					<div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-						<div className="space-y-1.5">
-							<Label htmlFor="dt-search">Cari nama / NIM / proker</Label>
-							<Input
-								id="dt-search"
-								type="search"
-								maxLength={100}
-								placeholder="Cari anggota DT"
-								value={search}
-								onChange={(e) => {
-									setSearch(e.target.value);
-									setPage(0);
-								}}
-							/>
+						<div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+							<div className="space-y-1.5">
+								<Label htmlFor="dt-search">Cari nama / NIM / proker</Label>
+								<Input
+									id="dt-search"
+									type="search"
+									maxLength={100}
+									placeholder="Cari anggota DT"
+									value={search}
+									onChange={(e) => {
+										setSearch(e.target.value);
+										setPage(0);
+									}}
+								/>
+							</div>
+							<div className="space-y-1.5">
+								<Label htmlFor="dt-filter-period">Periode</Label>
+								<Select
+									id="dt-filter-period"
+									value={periodName}
+									onChange={(e) => {
+										setPeriodName(e.target.value);
+										setPage(0);
+									}}
+								>
+									<option value="">Semua periode</option>
+									{(listQuery.data?.periodOptions ?? []).map((p) => (
+										<option key={p} value={p}>
+											{p}
+										</option>
+									))}
+								</Select>
+							</div>
+							<div className="space-y-1.5">
+								<Label htmlFor="dt-filter-bldg">Gedung</Label>
+								<Select
+									id="dt-filter-bldg"
+									value={buildingId}
+									onChange={(e) => {
+										setBuildingId(e.target.value);
+										setPage(0);
+									}}
+								>
+									<option value="">Semua gedung</option>
+									{references.buildings.map((b) => (
+										<option key={b.id} value={b.id}>
+											{b.name}
+										</option>
+									))}
+								</Select>
+							</div>
+							<div className="space-y-1.5">
+								<Label htmlFor="dt-filter-status">Status</Label>
+								<Select
+									id="dt-filter-status"
+									value={status}
+									onChange={(e) => {
+										setStatus(e.target.value as DtEffectiveStatus | "");
+										setPage(0);
+									}}
+								>
+									<option value="">Semua status</option>
+									{Object.entries(DT_STATUS_LABELS).map(([code, label]) => (
+										<option key={code} value={code}>
+											{String(label)}
+										</option>
+									))}
+								</Select>
+							</div>
 						</div>
-						<div className="space-y-1.5">
-							<Label htmlFor="dt-filter-period">Periode</Label>
-							<Select
-								id="dt-filter-period"
-								value={periodName}
-								onChange={(e) => {
-									setPeriodName(e.target.value);
-									setPage(0);
-								}}
-							>
-								<option value="">Semua periode</option>
-								{(listQuery.data?.periodOptions ?? []).map((p) => (
-									<option key={p} value={p}>
-										{p}
-									</option>
-								))}
-							</Select>
-						</div>
-						<div className="space-y-1.5">
-							<Label htmlFor="dt-filter-bldg">Gedung</Label>
-							<Select
-								id="dt-filter-bldg"
-								value={buildingId}
-								onChange={(e) => {
-									setBuildingId(e.target.value);
-									setPage(0);
-								}}
-							>
-								<option value="">Semua gedung</option>
-								{references.buildings.map((b) => (
-									<option key={b.id} value={b.id}>
-										{b.name}
-									</option>
-								))}
-							</Select>
-						</div>
-						<div className="space-y-1.5">
-							<Label htmlFor="dt-filter-status">Status</Label>
-							<Select
-								id="dt-filter-status"
-								value={status}
-								onChange={(e) => {
-									setStatus(e.target.value as DtEffectiveStatus | "");
-									setPage(0);
-								}}
-							>
-								<option value="">Semua status</option>
-								{Object.entries(DT_STATUS_LABELS).map(([code, label]) => (
-									<option key={code} value={code}>
-										{String(label)}
-									</option>
-								))}
-							</Select>
-						</div>
-					</div>
-				</CardContent>
+					</CardContent>
 				</Card>
 			)}
 

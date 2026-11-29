@@ -82,9 +82,7 @@ export default function EventDetail({ eventId }: { eventId: string }) {
 					<li>
 						<Link
 							className="focus-ring rounded-md text-muted-foreground hover:text-primary"
-							href={
-								!canManage && canViewDtQr ? "/dt?tab=events" : "/events"
-							}
+							href={!canManage && canViewDtQr ? "/dt?tab=events" : "/events"}
 						>
 							{!canManage && canViewDtQr
 								? "Kelola DT · Absensi"

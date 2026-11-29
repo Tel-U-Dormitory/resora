@@ -209,7 +209,9 @@ export default function EventList({
 										</Button>
 									) : management && visibility === "NON_ARCHIVED" ? (
 										<Link
-											href={dtManageView ? "/events/new?scope=dt" : "/events/new"}
+											href={
+												dtManageView ? "/events/new?scope=dt" : "/events/new"
+											}
 											className="focus-ring inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-primary px-4 py-2 font-semibold text-primary-foreground text-xs hover:bg-primary-hover"
 										>
 											<Plus size={15} aria-hidden="true" />

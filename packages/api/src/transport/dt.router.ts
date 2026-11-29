@@ -114,11 +114,6 @@ export const dtRouter = router({
 	adminResetPassword: protectedProcedure
 		.input(adminResetDtAccountPasswordSchema)
 		.mutation(({ ctx, input }) =>
-			adminResetDtAccountPassword(
-				ctx.db,
-				ctx.identity,
-				ctx.authConfig,
-				input,
-			),
+			adminResetDtAccountPassword(ctx.db, ctx.identity, ctx.authConfig, input),
 		),
 });

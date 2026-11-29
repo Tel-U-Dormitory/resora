@@ -185,8 +185,7 @@ export const identityRouter = router({
 			mustChangePassword: identity.mustChangePassword,
 			requiresPasswordChange: requiresPasswordChange(identity),
 			name: ctx.session.user.name,
-			departmentCode:
-				identity.actor === "SR" ? identity.departmentCode : null,
+			departmentCode: identity.actor === "SR" ? identity.departmentCode : null,
 			positionCode: identity.actor === "SR" ? identity.positionCode : null,
 			dtMembership:
 				identity.actor === "DT"

@@ -160,7 +160,7 @@ export function fixture() {
 					if (
 						table === "events" &&
 						selection?.visibility &&
-						!selection?.rosterCriteria
+						!whereSql.includes('"events"."id"')
 					) {
 						const visible = params.includes("PUBLISHED")
 							? state.event.status === "PUBLISHED" &&

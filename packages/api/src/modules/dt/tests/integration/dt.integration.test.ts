@@ -2,10 +2,7 @@ import { afterAll, beforeAll, expect, test } from "bun:test";
 import { randomUUID } from "node:crypto";
 import { resolve } from "node:path";
 import { type AuthConfig, createAuth } from "@resora/auth";
-import {
-	getActiveIdentity,
-	getDtAccessStatus,
-} from "@resora/auth/sr-access";
+import { getActiveIdentity, getDtAccessStatus } from "@resora/auth/sr-access";
 import { createDb } from "@resora/db";
 import { seedOrganization } from "@resora/db/organization";
 import { session } from "@resora/db/schema/auth";
@@ -281,9 +278,7 @@ if (!TEST_DB_URL) {
 			candidateNim,
 		);
 		expect(
-			cands.some(
-				(c) => c.userId === registered.userId && c.actorType === "DT",
-			),
+			cands.some((c) => c.userId === registered.userId && c.actorType === "DT"),
 		).toBe(true);
 
 		await addMembers(db, hcoSr, {
@@ -364,7 +359,12 @@ if (!TEST_DB_URL) {
 		const adaptifMirrorDetail = await getEvent(db, adaptifSr, dtEvent.eventId);
 		expect(adaptifMirrorDetail.canManage).toBe(false);
 		expect(adaptifMirrorDetail.canViewDtQr).toBe(true);
-		const adaptifMirrorQrs = await getQr(db, adaptifSr, dtEvent.eventId, qrSecret);
+		const adaptifMirrorQrs = await getQr(
+			db,
+			adaptifSr,
+			dtEvent.eventId,
+			qrSecret,
+		);
 		expect(adaptifMirrorQrs.srImage).toBeNull();
 		expect(adaptifMirrorQrs.dtImage).toBe(hcoQrs.dtImage);
 		await expect(
@@ -513,7 +513,9 @@ if (!TEST_DB_URL) {
 				?.presence,
 		).toBe("PRESENT");
 		expect(
-			dtOwnHistory.items.some((item) => item.event.id === adaptifDtEvent.eventId),
+			dtOwnHistory.items.some(
+				(item) => item.event.id === adaptifDtEvent.eventId,
+			),
 		).toBe(true);
 
 		// Portal & Recap

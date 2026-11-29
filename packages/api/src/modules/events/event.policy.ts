@@ -35,7 +35,13 @@ export function visibilityActions(
 export function isDtScopedCriteria(
 	criteria: Pick<
 		RosterCriteria,
-		"allSr" | "inti" | "kadep" | "departments" | "allDt" | "individuals" | "include"
+		| "allSr"
+		| "inti"
+		| "kadep"
+		| "departments"
+		| "allDt"
+		| "individuals"
+		| "include"
 	>,
 	organizationContext: string | null | undefined,
 	dtUserIds: ReadonlySet<string>,

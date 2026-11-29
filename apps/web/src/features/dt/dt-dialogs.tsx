@@ -190,7 +190,9 @@ export function RegisterCandidateDialog({
 	const [nim, setNim] = useState("");
 	const [email, setEmail] = useState("");
 	const [periodName, setPeriodName] = useState("2026/2027");
-	const [buildingId, setBuildingId] = useState(references.buildings[0]?.id ?? "");
+	const [buildingId, setBuildingId] = useState(
+		references.buildings[0]?.id ?? "",
+	);
 	const [workProgram, setWorkProgram] = useState("");
 	const [notes, setNotes] = useState("");
 
