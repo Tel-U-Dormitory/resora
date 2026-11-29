@@ -1,53 +1,84 @@
-/* Design System 1.1. Root scope includes body portals, only while the workspace
-   is mounted; public routes keep the legacy tokens even after client navigation. */
+/* Design System 1.3 — MaterialM-derived tokens with RESORA coral as primary.
+   Root scope includes body portals, only while the workspace is mounted;
+   public routes keep the legacy tokens even after client navigation. */
 :root:has(.resora-workspace) {
-	--workspace-font: var(--font-plus-jakarta-sans);
-	--canvas: #f6f6f6;
+	--workspace-font: var(--font-inter);
+	/* MaterialM neutrals */
+	--canvas: #f8fafd;
 	--background: var(--canvas);
 	--surface: #ffffff;
 	--surface-raised: #ffffff;
-	--surface-subtle: #f6f6f6;
-	--foreground: #333333;
-	--text-secondary: #626262;
-	--border: #e2e2e2;
-	--border-control: #808080;
+	--surface-subtle: #f1f6fc;
+	--surface-hover: #f6f9fc;
+	--foreground: #111c2d;
+	--heading: #111c2d;
+	--link-strong: #2a3547;
+	--text-secondary: #5a6a85;
+	--border: #e0e6eb;
+	--border-control: #7b8893;
+	/* Brand + MaterialM proportions */
 	--primary: #ff6f6f;
-	--primary-foreground: #ffffff;
+	--primary-foreground: #111c2d;
 	--primary-hover: #ff8585;
-	--primary-pressed: #ff7474;
-	--secondary: #fff46e;
-	--secondary-foreground: #333333;
-	--accent: #a58bff;
+	--primary-pressed: #f25f5f;
+	--primary-text: #c03838;
+	--secondary: #ffb900;
+	--secondary-foreground: #111c2d;
+	--accent: #7c5ce0;
 	--accent-foreground: #ffffff;
-	--link: #8c3434;
-	--ring: var(--link);
-	--success: #166534;
-	--success-tint: #dcfce7;
-	--warning: #854d0e;
-	--warning-tint: #fef9c3;
-	--danger: #b91c1c;
-	--danger-tint: #fee2e2;
-	--info: #1e40af;
-	--info-tint: #dbeafe;
-	--destructive: #b91c1c;
+	--accent-text: #6a4bd1;
+	--link: var(--primary-text);
+	--ring: #c03838;
+	--success: #00796b;
+	--success-fill: #00ceb6;
+	--warning: #8a5c00;
+	--warning-fill: #ffb900;
+	--danger: #c4213f;
+	--danger-fill: #d92d55;
+	--info: #0b6f91;
+	--info-fill: #46caeb;
+	--destructive: #d92d55;
 	--destructive-foreground: #ffffff;
-	--workspace-radius-sm: 0.5rem;
+	--primary-tint: color-mix(in srgb, var(--primary) 12%, var(--surface));
+	--secondary-tint: color-mix(in srgb, var(--warning-fill) 12%, var(--surface));
+	--accent-tint: color-mix(in srgb, var(--accent) 12%, var(--surface));
+	--success-tint: color-mix(in srgb, var(--success-fill) 12%, var(--surface));
+	--warning-tint: var(--secondary-tint);
+	--danger-tint: color-mix(in srgb, var(--danger-fill) 12%, var(--surface));
+	--info-tint: color-mix(in srgb, var(--info-fill) 12%, var(--surface));
+	/* Geometry */
+	--workspace-radius-sm: 0.375rem;
 	--workspace-radius-md: 0.5rem;
 	--workspace-radius-control: 0.75rem;
-	--workspace-radius-card: 1rem;
-	--workspace-radius-overlay: 1.5rem;
-	--radius: var(--workspace-radius-control);
+	--workspace-radius-button: 9999px;
+	--workspace-radius-field: 0.75rem;
+	--workspace-radius-card: 0.75rem;
+	--workspace-radius-overlay: 0.75rem;
+	--radius: 0.75rem;
 	--page-gutter: 1rem;
 	--page-max-width: 90rem;
 	--form-max-width: 40rem;
-	--type-page: 1.5rem;
-	--type-section: 1.25rem;
-	--type-body: 1rem;
+	--type-page: 1.25rem;
+	--type-section: 1.125rem;
+	--type-body: 0.875rem;
 	--type-small: 0.875rem;
 	--type-caption: 0.75rem;
-	--type-metric: clamp(1.75rem, 3vw, 2.25rem);
-	--elevation-overlay: 0 0.5rem 1.5rem rgb(0 0 0 / 0.16);
-	--nav-shadow: 0 12px 32px rgb(0 0 0 / 0.12), 0 2px 8px rgb(0 0 0 / 0.06);
+	--type-metric: clamp(1.5rem, 2.4vw, 1.75rem);
+	/* Elevation (MaterialM) */
+	--elevation-card: 0px 1px 4px 0px #8592ad33;
+	--elevation-card-hover: 0px 12px 30px -2px #3a4b7424;
+	--elevation-overlay: 0 1rem 3rem #0000002d;
+	--nav-shadow: 7px 7px 10px rgb(0 0 0 / 0.03);
+	--dock-shadow:
+		0 12px 32px rgb(17 28 45 / 0.12), 0 2px 8px rgb(17 28 45 / 0.06);
+	/* Charts */
+	--chart-1: #ff6f6f;
+	--chart-2: #7c5ce0;
+	--chart-3: #00ceb6;
+	--chart-4: #ffb900;
+	--chart-5: #46caeb;
+	--chart-track: #eff4fa;
+	--chart-grid: #e0e6eb;
 	/* Compatibility aliases: reuse the existing shadcn and app primitives. */
 	--card: var(--surface);
 	--card-foreground: var(--foreground);
@@ -55,42 +86,53 @@
 	--popover-foreground: var(--foreground);
 	--muted: var(--surface-subtle);
 	--muted-foreground: var(--text-secondary);
-	--input: var(--border-control);
-	--primary-soft: var(--surface-subtle);
-	--primary-soft-foreground: var(--link);
+	--input: var(--border);
+	--primary-soft: var(--primary-tint);
+	--primary-soft-foreground: var(--primary-text);
 	--ink: var(--foreground);
 	--ink-foreground: var(--canvas);
 	--sidebar: var(--surface);
-	--sidebar-foreground: var(--foreground);
+	--sidebar-foreground: var(--text-secondary);
 	--sidebar-primary: var(--primary);
 	--sidebar-primary-foreground: var(--primary-foreground);
-	--sidebar-accent: var(--surface-subtle);
-	--sidebar-accent-foreground: var(--foreground);
+	--sidebar-accent: var(--primary-tint);
+	--sidebar-accent-foreground: var(--primary-text);
 	--sidebar-border: var(--border);
 	--sidebar-ring: var(--ring);
 }
 
 :root.dark:has(.resora-workspace) {
-	--canvas: #181818;
-	--surface: #222222;
-	--surface-raised: #2c2c2c;
-	--surface-subtle: #303030;
-	--foreground: #f6f6f6;
-	--text-secondary: #bdbdbd;
-	--border: #424242;
-	--border-control: #969696;
-	--primary-foreground: #ffffff;
-	--accent-foreground: #ffffff;
-	--link: #ff9a9a;
-	--success: #86efac;
-	--success-tint: #14291e;
-	--warning: #fde047;
-	--warning-tint: #2e2410;
-	--danger: #fca5a5;
-	--danger-tint: #331717;
-	--info: #93c5fd;
-	--info-tint: #15243d;
-	--nav-shadow: 0 14px 36px rgb(0 0 0 / 0.55), 0 2px 10px rgb(0 0 0 / 0.4);
+	--canvas: #111c2d;
+	--surface: #1a2537;
+	--surface-raised: #1a2537;
+	--surface-subtle: #2a3851;
+	--surface-hover: #22304a;
+	--foreground: #eaeff4;
+	--heading: #eaeff4;
+	--link-strong: #eaeff4;
+	--text-secondary: #7c8fac;
+	--border: #333f55;
+	--border-control: #7c8fac;
+	--primary-text: #ff8a8a;
+	--accent-text: #a48bf0;
+	--ring: #ff8a8a;
+	--success: #33e0c8;
+	--warning: #ffc94d;
+	--danger: #ff7a95;
+	--info: #6fd6f0;
+	--primary-tint: color-mix(in srgb, var(--primary) 16%, var(--surface));
+	--secondary-tint: color-mix(in srgb, var(--warning-fill) 16%, var(--surface));
+	--accent-tint: color-mix(in srgb, var(--accent) 20%, var(--surface));
+	--success-tint: color-mix(in srgb, var(--success-fill) 16%, var(--surface));
+	--danger-tint: color-mix(in srgb, var(--danger-fill) 16%, var(--surface));
+	--info-tint: color-mix(in srgb, var(--info-fill) 16%, var(--surface));
+	--elevation-card: #919eab4d 0px 0px 2px 0px, #919eab05 0px 12px 24px -4px;
+	--elevation-card-hover:
+		#919eab4d 0px 0px 2px 0px, #00000040 0px 12px 24px -4px;
+	--nav-shadow: none;
+	--dock-shadow: 0 14px 36px rgb(0 0 0 / 0.55), 0 2px 10px rgb(0 0 0 / 0.4);
+	--chart-track: #2a3851;
+	--chart-grid: #333f55;
 }
 
 @theme inline {
@@ -102,16 +144,25 @@
 	--color-info: var(--info);
 	--color-primary-pressed: var(--primary-pressed);
 	--color-destructive-foreground: var(--destructive-foreground);
+	--color-primary-tint: var(--primary-tint);
+	--color-secondary-tint: var(--secondary-tint);
+	--color-accent-tint: var(--accent-tint);
 }
 
 body:has(.resora-workspace) {
 	line-height: 1.5;
+	font-size: 0.875rem;
+	color: var(--text-secondary);
+	background: var(--canvas);
+}
+:root:has(.resora-workspace) textarea {
+	border-radius: var(--workspace-radius-field);
 }
 
 /* Shared control baseline, including controls rendered through body portals. */
 :root:has(.resora-workspace)
 :is(button, input, select, textarea, [data-slot="button"]) {
-	border-radius: var(--workspace-radius-control);
+	border-radius: var(--workspace-radius-button);
 }
 :root:has(.resora-workspace)
 	:is(input:not([type="checkbox"]):not([type="radio"]), select, textarea) {
@@ -186,7 +237,8 @@ body:has(.resora-workspace) {
 :root:has(.resora-workspace)
 	:is([data-slot="card"], .resora-panel, .resora-inbox-management) {
 	border-radius: var(--workspace-radius-card);
-	box-shadow: none;
+	border-color: transparent;
+	box-shadow: var(--elevation-card);
 }
 :root:has(.resora-workspace)
 	:is(
@@ -235,11 +287,10 @@ body:has(.resora-workspace) {
 	stroke: currentColor;
 }
 
-/* WCAG 2.2 AA contrast rule: #FFFFFF on #FF6F6F / #A58BFF / #B91C1C, #333333 on #FFF46E. */
+/* WCAG 2.2 AA: dark ink on coral (6.3:1), white on purple accent (4.7:1). */
 :root:has(.resora-workspace)
 :is(button, [data-slot="button"], a, [data-resora-button]):is(
 	.bg-primary,
-	.bg-accent,
 	[data-active="true"]
 ) {
 	color: var(--primary-foreground);
@@ -247,12 +298,18 @@ body:has(.resora-workspace) {
 :root:has(.resora-workspace)
 	:is(button, [data-slot="button"], a, [data-resora-button]):is(
 		.bg-primary,
-		.bg-accent,
 		[data-active="true"]
 	)
 	svg {
 	color: var(--primary-foreground);
 	stroke: currentColor;
+}
+:root:has(.resora-workspace)
+	:is(button, [data-slot="button"], a, [data-resora-button]).bg-accent,
+:root:has(.resora-workspace)
+	:is(button, [data-slot="button"], a, [data-resora-button]).bg-accent
+	svg {
+	color: var(--accent-foreground);
 }
 
 @media (hover: hover) {
@@ -270,25 +327,13 @@ body:has(.resora-workspace) {
 	:root:has(.resora-workspace)
 		:is(button, [data-slot="button"], a, [data-resora-button]):not(
 			:disabled
-		):hover:is(
-			.bg-primary,
-			.bg-accent,
-			.hover\:bg-primary,
-			.hover\:bg-primary-hover,
-			.hover\:bg-accent
-		) {
+		):hover:is(.bg-primary, .hover\:bg-primary, .hover\:bg-primary-hover) {
 		color: var(--primary-foreground);
 	}
 	:root:has(.resora-workspace)
 		:is(button, [data-slot="button"], a, [data-resora-button]):not(
 			:disabled
-		):hover:is(
-			.bg-primary,
-			.bg-accent,
-			.hover\:bg-primary,
-			.hover\:bg-primary-hover,
-			.hover\:bg-accent
-		)
+		):hover:is(.bg-primary, .hover\:bg-primary, .hover\:bg-primary-hover)
 		svg {
 		color: var(--primary-foreground);
 		stroke: currentColor;
@@ -334,4 +379,60 @@ body:has(.resora-workspace) {
 
 :root:has(.resora-workspace) .resora-clock-picker .tp-ui-modal {
 	--tp-primary-rgb: 255, 111, 111;
+}
+
+/* MaterialM page title card: every page opens with a header block holding its h1. */
+.resora-workspace
+	main#workspace-content
+	.resora-page
+	> :first-child:has(> h1, > div > h1, > div > div > h1) {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: 0.75rem 1rem;
+	margin-bottom: 1.5rem;
+	border-radius: var(--workspace-radius-card);
+	background: var(--surface);
+	padding: 1.25rem 1.5rem;
+	box-shadow: var(--elevation-card);
+}
+.resora-workspace
+	main#workspace-content
+	.resora-page
+	> :first-child:is(:has(> h1), :has(> div > h1), :has(> div > div > h1))
+	h1 {
+	font-size: 1.125rem;
+	font-weight: 600;
+	letter-spacing: 0;
+	color: var(--heading);
+}
+.resora-workspace
+	main#workspace-content
+	.resora-page
+	> :first-child:is(:has(> h1), :has(> div > h1), :has(> div > div > h1))
+	p {
+	font-size: 0.8125rem;
+	color: var(--text-secondary);
+}
+.resora-workspace main#workspace-content :is(h1, h2, h3, h4) {
+	color: var(--heading);
+}
+.resora-workspace main#workspace-content .resora-page > :first-child:has(> h1) {
+	display: block;
+}
+/* MaterialM tables: bold headings, roomy rows, hairline dividers. */
+.resora-workspace main#workspace-content table th {
+	padding: 0.75rem 1rem;
+	font-size: 0.875rem;
+	font-weight: 600;
+	color: var(--heading);
+	background: transparent;
+}
+.resora-workspace main#workspace-content table td {
+	padding: 1rem;
+	font-size: 0.875rem;
+}
+.resora-workspace main#workspace-content table tr {
+	border-color: var(--border);
 }

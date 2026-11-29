@@ -657,11 +657,11 @@ test("B2 uses session capability and preserves SSR guards, dashboard shortcuts a
 		new URL("../identity/server/sr-dashboard.tsx", import.meta.url),
 		"utf8",
 	);
-	expect(dashboard).toContain(
+	expect(dashboard.replace(/\s+/g, " ")).toContain(
 		'<BroadcastFeed view="LATEST" canManage={session.canManageBroadcast} />',
 	);
 	for (const value of [
-		"DashboardHeader",
+		"hero={{",
 		"/scan",
 		"/events?view=manage",
 		"/admin/users",

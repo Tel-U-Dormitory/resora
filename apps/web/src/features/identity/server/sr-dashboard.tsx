@@ -1,7 +1,7 @@
 import {
-	ArrowRight,
 	CalendarDays,
 	ChartNoAxesCombined,
+	ChevronRight,
 	ClipboardCheck,
 	FileWarning,
 	History,
@@ -12,10 +12,10 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { DashboardHeader } from "@/components/dashboard-header";
 import { BroadcastFeed } from "@/features/broadcast/public";
 import {
 	DashboardActivities,
+	DashboardCommitteeCard,
 	LiveDashboardMetrics as DashboardMetrics,
 	DashboardPreviewProvider,
 } from "@/features/dashboard/public";
@@ -124,17 +124,9 @@ export default async function SrDashboard() {
 				]
 			: []),
 	];
-	const broadcastSection = isDt ? null : (
-		<div className="resora-dashboard-broadcasts resora-dashboard-section">
-			<BroadcastFeed view="LATEST" canManage={session.canManageBroadcast} />
-		</div>
-	);
+	const isSystem = session.actor === "SYSTEM_ADMIN";
 	return (
-		<section className="resora-page resora-dashboard space-y-5">
-			<DashboardHeader
-				name={session.name}
-				isSystem={session.actor === "SYSTEM_ADMIN"}
-			/>
+		<section className="resora-page resora-dashboard resora-mm-dashboard">
 			<DashboardPreviewProvider
 				key={session.userId}
 				identityKey={session.userId}
@@ -144,54 +136,78 @@ export default async function SrDashboard() {
 				initialMode={canManageDashboard ? "management" : "personal"}
 			>
 				<DashboardMetrics
+					hero={{
+						name: session.name,
+						badge: isSystem
+							? "Administrator Sistem"
+							: isDt
+								? "Dorm Team"
+								: "Senior Resident",
+						subtitle: isSystem
+							? "Kelola kegiatan dan akun Senior Resident & Dorm Team."
+							: "Ringkasan kinerja, jadwal kegiatan, kepanitiaan, dan pengumuman terkini.",
+					}}
 					showCleanliness={isSr}
 					canAccessPenilaian={session.canAccessPenilaianWorkspace}
 				/>
-				<section
-					aria-label="Akses cepat"
-					className="resora-dashboard-quick resora-dashboard-section space-y-3"
-				>
-					<div className="flex items-center justify-between gap-2">
-						<h2 className="font-bold text-base">Akses cepat</h2>
+				<div className="resora-mm-row resora-mm-row-lists">
+					<DashboardCommitteeCard />
+					<DashboardActivities personalSr={isParticipant} part="upcoming" />
+					{isDt ? null : (
+						<div className="resora-dashboard-broadcasts resora-mm-section">
+							<BroadcastFeed
+								view="LATEST"
+								canManage={session.canManageBroadcast}
+							/>
+						</div>
+					)}
+				</div>
+				<div className="resora-mm-row resora-mm-row-bottom">
+					<DashboardActivities personalSr={isParticipant} part="history" />
+					<section
+						aria-labelledby="dashboard-quick-title"
+						className="resora-dashboard-quick resora-mm-section"
+					>
+						<div className="resora-mm-card-head">
+							<h2 id="dashboard-quick-title" className="resora-mm-card-title">
+								Akses Cepat
+							</h2>
+						</div>
+						<ul className="resora-mm-quick">
+							{actions.map(({ href, title, icon: Icon }, index) => (
+								<li key={href}>
+									<Link href={href} className="resora-mm-list-row focus-ring">
+										<span
+											className="resora-mm-list-icon"
+											data-tone={
+												["primary", "accent", "success", "warning", "info"][
+													index % 5
+												]
+											}
+											aria-hidden="true"
+										>
+											<Icon size={20} strokeWidth={1.75} />
+										</span>
+										<span className="resora-mm-list-title min-w-0 flex-1">
+											{title}
+										</span>
+										<ChevronRight
+											size={18}
+											aria-hidden="true"
+											className="text-muted-foreground"
+										/>
+									</Link>
+								</li>
+							))}
+						</ul>
 						<Link
 							href="/events"
-							className="focus-ring inline-flex items-center gap-1 rounded-lg px-2 py-1 font-semibold text-primary text-xs hover:underline"
+							className="resora-mm-button resora-mm-button-block"
 						>
-							Semua modul
-							<ArrowRight size={14} aria-hidden="true" />
+							Lihat semua kegiatan
 						</Link>
-					</div>
-					<div className="resora-quick-launchers">
-						{actions.map(({ href, title, shortTitle, icon: Icon }, index) => {
-							const tone =
-								href === "/scan" || href === "/events?view=manage"
-									? "coral"
-									: href === "/attendance/history"
-										? "purple"
-										: index === 1 || href === "/events"
-											? "yellow"
-											: "purple";
-							return (
-								<Link
-									key={href}
-									href={href}
-									aria-label={title}
-									data-tone={tone}
-									className={`resora-quick-launcher focus-ring ${href === "/scan" ? "hidden min-[1200px]:flex" : ""}`}
-								>
-									<span className="resora-quick-circle">
-										<Icon size={20} aria-hidden="true" />
-									</span>
-									<span className="resora-quick-label">{shortTitle}</span>
-								</Link>
-							);
-						})}
-					</div>
-				</section>
-				<div className="resora-dashboard-activities resora-dashboard-section">
-					<DashboardActivities personalSr={isParticipant} />
+					</section>
 				</div>
-				{broadcastSection}
 			</DashboardPreviewProvider>
 			<section aria-label="Modul mendatang" className="sr-only">
 				<h2>Modul mendatang</h2>

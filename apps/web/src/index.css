@@ -180,7 +180,7 @@
 }
 .resora-workspace main [data-slot="button"] {
 	cursor: pointer;
-	border-radius: var(--workspace-radius-control, 0.75rem);
+	border-radius: var(--workspace-radius-button, 0.75rem);
 	transition-property: background-color, border-color, box-shadow, color;
 }
 .resora-workspace button:disabled {
@@ -188,8 +188,8 @@
 }
 .resora-workspace
 	main
-	:is(input:not([type="checkbox"]):not([type="radio"]), select, textarea) {
-	border-radius: var(--workspace-radius-control, 0.75rem);
+	:is(input:not([type="checkbox"]):not([type="radio"]), select) {
+	border-radius: var(--workspace-radius-button, 0.75rem);
 }
 .resora-workspace main :is(input[type="checkbox"], input[type="radio"]) {
 	accent-color: var(--primary);
@@ -475,4 +475,65 @@
 		width: 100%;
 		max-width: none;
 	}
+}
+
+/* Dev-only evaluator role switcher (rendered only when evaluator mode is enabled). */
+.resora-evaluator-bar {
+	position: relative;
+	z-index: 70;
+	display: flex;
+	align-items: center;
+	gap: 0.5rem;
+	min-height: 2rem;
+	padding: 0.25rem 1rem;
+	overflow-x: auto;
+	background: #333333;
+	color: #f6f6f6;
+	font-size: 0.75rem;
+	font-family: var(--font-plus-jakarta-sans), system-ui, sans-serif;
+	scrollbar-width: none;
+}
+.resora-evaluator-tag {
+	flex-shrink: 0;
+	border-radius: 999px;
+	background: #fff46e;
+	color: #333333;
+	padding: 0.125rem 0.5rem;
+	font-weight: 700;
+}
+.resora-evaluator-roles {
+	display: flex;
+	gap: 0.25rem;
+}
+.resora-evaluator-bar .resora-evaluator-role {
+	flex-shrink: 0;
+	min-height: 1.5rem;
+	border-radius: 999px;
+	border: 1px solid #626262;
+	padding: 0.125rem 0.625rem;
+	font-size: 0.75rem;
+	font-weight: 600;
+	color: #f6f6f6;
+	cursor: pointer;
+}
+.resora-evaluator-bar .resora-evaluator-role[aria-pressed="true"] {
+	background: #ff6f6f;
+	border-color: #ff6f6f;
+	color: #ffffff;
+}
+.resora-evaluator-bar .resora-evaluator-role:disabled {
+	cursor: progress;
+	opacity: 0.7;
+}
+.resora-evaluator-error {
+	flex-shrink: 0;
+	color: #fca5a5;
+}
+.resora-evaluator-bar {
+	height: 2rem;
+}
+:root:has(.resora-workspace) .resora-evaluator-bar .resora-evaluator-role {
+	min-height: 1.5rem;
+	font-size: 0.75rem;
+	border-radius: 999px;
 }

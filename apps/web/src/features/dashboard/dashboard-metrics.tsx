@@ -158,6 +158,7 @@ function addAttendancePercentage(metric: DashboardMetric): DashboardMetric {
 }
 
 export function DashboardMetrics({
+	tilesHidden = false,
 	showCleanliness = true,
 	liveAssessmentMetric,
 	liveAttendanceMetric,
@@ -166,6 +167,7 @@ export function DashboardMetrics({
 	personalCsvDownloading = false,
 	personalCsvError = null,
 }: {
+	tilesHidden?: boolean;
 	showCleanliness?: boolean;
 	liveAssessmentMetric?: DashboardMetric;
 	liveAttendanceMetric?: DashboardMetric;
@@ -260,6 +262,12 @@ export function DashboardMetrics({
 		const onBreadcrumbClose = () => {
 			closeMetricDetail();
 		};
+		const onExternalOpen = (event: Event) => {
+			const id = (event as CustomEvent<string>).detail;
+			if (validIds.has(id as DashboardMetric["id"]))
+				openMetricDetail(id as DashboardMetric["id"]);
+		};
+		window.addEventListener("resora:metric-detail-open", onExternalOpen);
 		window.addEventListener("popstate", onPopState);
 		window.addEventListener("resora:metric-detail-close", onBreadcrumbClose);
 		return () => {
@@ -268,8 +276,9 @@ export function DashboardMetrics({
 				"resora:metric-detail-close",
 				onBreadcrumbClose,
 			);
+			window.removeEventListener("resora:metric-detail-open", onExternalOpen);
 		};
-	}, [closeMetricDetail]);
+	}, [closeMetricDetail, openMetricDetail]);
 
 	const metrics =
 		fixture?.metrics ??
@@ -331,7 +340,11 @@ export function DashboardMetrics({
 					<div className="flex flex-wrap items-center justify-between gap-2.5">
 						<h2
 							id="dashboard-kpi-title"
-							className="hidden font-bold text-base sm:text-lg min-[1200px]:block"
+							className={
+								tilesHidden
+									? "sr-only"
+									: "hidden font-bold text-base sm:text-lg min-[1200px]:block"
+							}
 						>
 							{previewMode === "management"
 								? "Ringkasan Manajemen"
@@ -378,7 +391,7 @@ export function DashboardMetrics({
 							Bukan data nyata
 						</p>
 					)}
-					<div className="resora-metrics-surface">
+					<div className="resora-metrics-surface" hidden={tilesHidden}>
 						<div className="resora-dashboard-metrics">
 							{displayMetrics.map((metric) =>
 								simulateRequests && fixture && metric.id !== "cleanliness" ? (
