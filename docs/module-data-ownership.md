@@ -14,6 +14,7 @@ public data API for domain consumers.
 | Committee | committees, committee_divisions, committee_members |
 | Broadcast | broadcasts |
 | Pelanggaran | violations_reports, violations_audits, violations_upload_intents |
+| CMS | cms_contents, cms_media, cms_upload_intents, cms_content_media, cms_public_renditions, cms_audits |
 | Penilaian (planned F1) | `evaluation_*` tables (evaluation periods, event/department assessments, GForm SR/Maba & external imports, fallback attendance entries, bonus/deduction point transactions, revision versions, and append-only evaluation audits) |
 | Manajemen DT (`dt`) | `dt_memberships`, `dt_assignment_histories`, `dt_audits` (periode, status keanggotaan, riwayat penugasan, dan audit append-only Dorm Team) |
 

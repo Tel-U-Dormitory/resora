@@ -240,8 +240,11 @@ PM-selected object-storage provider; technical realization is specified in
   duplicate handling; FR-EVAL-021 approves export. They do not require permanent
   retention of the original import/export files. File formats, limits and any
   retention of source files must be decided before the affected implementation.
+- **CMS implementation (2026-11-30):** the landing page is a separate service;
+  RESORA implements the CMS and backend only. Editor permission is decided as all
+  active MEDIA SR plus SUPERADMIN; see the [CMS module PRD](modules/cms/prd.md).
 - **Remaining decisions:** permitted file formats/size/count by purpose (KTM count
-  is already one), retention and purge authority, CMS editor permission mapping,
+  is already one), retention and purge authority,
   public-profile fields/source, publication cache withdrawal target and backup
   RPO/RTO remain TBD. Existing HCO threshold/access questions remain tracked by
   RSA-27/28; category remains Pending under RSA-31. Do not invent these policies.
