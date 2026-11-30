@@ -54,12 +54,14 @@ import {
 	isValidSrAssignment,
 } from "./identity.public";
 import {
+	canManageAspiration,
 	canManageBroadcast,
 	canManageCommittee,
 	canManageEventScoring,
 	canManageInternalEvent,
 	canOperateGeneralActivity,
 	canReadAttendancePoints,
+	canSubmitAspiration,
 	hasSuperadminPrivilege,
 } from "./identity-policy";
 
@@ -219,6 +221,8 @@ export const identityRouter = router({
 			canOperateGeneralActivity: canOperateGeneralActivity(identity),
 			canManageDt: canManageDt(identity),
 			canManageCms: canManageCms(identity),
+			canSubmitAspiration: canSubmitAspiration(identity),
+			canManageAspiration: canManageAspiration(identity),
 			isSuperadmin: hasSuperadminPrivilege(identity),
 		};
 	}),

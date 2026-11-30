@@ -52,6 +52,24 @@ export function canManageCms(identity: Identity) {
 	);
 }
 
+// Pengirim aspirasi anonim (PX-02 D1): SR aktif dan DT aktif. Maba/penghuni lain
+// menyusul setelah memiliki akun. SYSTEM_ADMIN tidak mengirim aspirasi.
+export function canSubmitAspiration(identity: Identity) {
+	return canAccessPersonalSr(identity) || canAccessPersonalDt(identity);
+}
+
+// Pengelola aspirasi (PX-02 D2): SR aktif Departemen HCO dan SUPERADMIN sah.
+// Publikasi memakai maker-checker di service (D3), bukan peran terpisah.
+export function canManageAspiration(identity: Identity) {
+	return (
+		hasSuperadminPrivilege(identity) ||
+		(canAccessPersonalSr(identity) &&
+			identity != null &&
+			isValidSrAssignment(identity.departmentCode, identity.positionCode) &&
+			identity.departmentCode === "HCO")
+	);
+}
+
 // Shared operational gate; SUPERADMIN overrides department/position, never eligibility.
 export function canManageInternalEvent(identity: Identity) {
 	return (

@@ -42,6 +42,7 @@ export async function createContext(
 		storage: services.storage,
 		session,
 		qrSigningSecret: auth.options.secret,
+		anonymousKeySecret: auth.options.secret,
 		authConfig: services.authConfig,
 	};
 }

@@ -15,6 +15,8 @@
 		"./modules/broadcast/broadcast.public": "./src/modules/broadcast/broadcast.public.ts",
 		"./modules/cms/cms.public": "./src/modules/cms/cms.public.ts",
 		"./modules/cms/cms.contracts": "./src/modules/cms/cms.contracts.ts",
+		"./modules/aspiration/aspiration.public": "./src/modules/aspiration/aspiration.public.ts",
+		"./modules/aspiration/aspiration.contracts": "./src/modules/aspiration/aspiration.contracts.ts",
 		"./modules/attendance/attendance.contracts": "./src/modules/attendance/attendance.contracts.ts",
 		"./modules/attendance/points.contracts": "./src/modules/attendance/points.contracts.ts",
 		"./modules/broadcast/broadcast.contracts": "./src/modules/broadcast/broadcast.contracts.ts",
