@@ -160,8 +160,8 @@ export function DailyLogFeed({
 				) : undefined
 			}
 		>
-			<div className="grid w-full max-w-[44rem] gap-4 min-[1200px]:max-w-none min-[1200px]:grid-cols-[minmax(0,40rem)_20rem] min-[1200px]:items-start min-[1200px]:gap-8">
-				<div className="flex min-w-0 flex-col gap-3">
+			<div className="grid w-full max-w-[44rem] gap-4 min-[1200px]:max-w-none min-[1200px]:grid-cols-[minmax(0,1fr)_20rem] min-[1200px]:items-start min-[1200px]:gap-8">
+				<div className="flex min-w-0 flex-col gap-3 min-[1200px]:mx-auto min-[1200px]:w-full min-[1200px]:max-w-[42rem]">
 					{searchOpen && (
 						<div className="relative min-[1200px]:hidden">
 							<Search

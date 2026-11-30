@@ -145,7 +145,7 @@ export function AspirationManageList() {
 				/>
 			}
 		>
-			<div className="grid w-full max-w-6xl gap-4 min-[1200px]:grid-cols-[minmax(0,1fr)_20rem] min-[1200px]:items-start min-[1200px]:gap-6">
+			<div className="grid w-full max-w-6xl gap-4 min-[1200px]:max-w-none min-[1200px]:grid-cols-[minmax(0,1fr)_20rem] min-[1200px]:items-start min-[1200px]:gap-6">
 				<aside className="grid gap-4 min-[1200px]:order-2">
 					<section aria-labelledby="aspiration-summary" className="space-y-2">
 						<SectionLabel id="aspiration-summary">

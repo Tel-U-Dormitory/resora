@@ -37,7 +37,7 @@ export function DailyLogBuilding({ buildingId }: { buildingId: string }) {
 					}
 				/>
 			) : (
-				<div className="grid w-full max-w-[44rem] gap-4 min-[1200px]:max-w-none min-[1200px]:grid-cols-[minmax(0,40rem)_20rem] min-[1200px]:items-start min-[1200px]:gap-8">
+				<div className="grid w-full max-w-[44rem] gap-4 min-[1200px]:max-w-none min-[1200px]:grid-cols-[minmax(0,1fr)_20rem] min-[1200px]:items-start min-[1200px]:gap-8">
 					<header
 						className="bal-profile rounded-2xl bg-surface p-4 shadow-[0_0_0_1px_var(--border)] min-[1200px]:sticky min-[1200px]:top-24 min-[1200px]:col-start-2 min-[1200px]:row-span-2 min-[1200px]:row-start-1"
 						data-aside=""
@@ -69,7 +69,7 @@ export function DailyLogBuilding({ buildingId }: { buildingId: string }) {
 							</p>
 						</div>
 					</header>
-					<div className="min-w-0 min-[1200px]:col-start-1 min-[1200px]:row-start-1">
+					<div className="min-w-0 min-[1200px]:col-start-1 min-[1200px]:row-start-1 min-[1200px]:mx-auto min-[1200px]:w-full min-[1200px]:max-w-[42rem]">
 						<Segmented
 							label="Saring riwayat gedung"
 							value={tab}
@@ -81,7 +81,7 @@ export function DailyLogBuilding({ buildingId }: { buildingId: string }) {
 							]}
 						/>
 					</div>
-					<div className="flex min-w-0 flex-col min-[1200px]:col-start-1 min-[1200px]:row-start-2">
+					<div className="flex min-w-0 flex-col min-[1200px]:col-start-1 min-[1200px]:row-start-2 min-[1200px]:mx-auto min-[1200px]:w-full min-[1200px]:max-w-[42rem]">
 						<DailyLogTimeline
 							label={`Berita acara ${name}`}
 							input={{

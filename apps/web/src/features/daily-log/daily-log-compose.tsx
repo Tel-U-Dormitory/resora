@@ -320,7 +320,7 @@ export function DailyLogCompose({
 		>
 			<form
 				id={formId}
-				className="grid w-full max-w-[40rem] gap-5"
+				className="grid w-full max-w-[40rem] gap-5 min-[1200px]:mx-auto"
 				noValidate
 				onSubmit={(event) => {
 					event.preventDefault();
