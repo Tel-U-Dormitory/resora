@@ -156,11 +156,7 @@ export async function publishEvent(
 					undefined,
 					dtCandidates,
 				)
-			: resolveRoster(
-					directory.candidates,
-					event.rosterCriteria,
-					dtCandidates,
-				);
+			: resolveRoster(directory.candidates, event.rosterCriteria, dtCandidates);
 		if (roster.length)
 			await eventOperations.addInvitationSnapshots(tx, eventId, roster);
 		await eventOperations.publishInternalDraft(

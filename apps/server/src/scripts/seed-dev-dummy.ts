@@ -1342,9 +1342,7 @@ async function main() {
 			pickUser("kadep.adaptif") ??
 			pickUser("sekdep.adaptif") ??
 			pickUser("anggota.adaptif") ??
-			rosterRows.find(
-				(r) => r.departmentCode === "ADAPTIF" && r.isActive,
-			) ??
+			rosterRows.find((r) => r.departmentCode === "ADAPTIF" && r.isActive) ??
 			devHco;
 
 		const bldA = allBuildings[0];
@@ -1402,20 +1400,18 @@ async function main() {
 		const existingDtUsersRes = await db.$client.query<{
 			id: string;
 			username: string;
-		}>(
-			`SELECT id, username FROM "user" WHERE username = ANY($1::text[])`,
-			[dtFixtures.map((f) => f.nim)],
-		);
+		}>(`SELECT id, username FROM "user" WHERE username = ANY($1::text[])`, [
+			dtFixtures.map((f) => f.nim),
+		]);
 		const userIdByNim = new Map<string, string>();
 		for (const row of existingDtUsersRes.rows) {
 			if (row.username) userIdByNim.set(row.username, row.id);
 		}
 		const existingDtMembershipRes = await db.$client.query<{
 			user_id: string;
-		}>(
-			"SELECT user_id FROM dt_memberships WHERE user_id = ANY($1::text[])",
-			[[...userIdByNim.values()]],
-		);
+		}>("SELECT user_id FROM dt_memberships WHERE user_id = ANY($1::text[])", [
+			[...userIdByNim.values()],
+		]);
 		const usersWithDtMembership = new Set(
 			existingDtMembershipRes.rows.map((r) => r.user_id),
 		);

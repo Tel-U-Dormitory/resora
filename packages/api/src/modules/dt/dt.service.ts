@@ -399,7 +399,10 @@ export async function registerDtCandidate(
 		await tx.execute(
 			sql`SELECT pg_advisory_xact_lock(hashtext('resora:dt-provisioning'))`,
 		);
-		const validBuildingId = await validateBuildingReference(tx, input.buildingId);
+		const validBuildingId = await validateBuildingReference(
+			tx,
+			input.buildingId,
+		);
 		const matches = await findExistingIdentityByNimOrEmail(
 			tx,
 			input.nim,

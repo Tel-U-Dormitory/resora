@@ -7,7 +7,10 @@ import * as attendanceOperations from "../../modules/attendance/attendance.publi
 
 import { getCommitteeRoster } from "../../modules/committee/committee.public";
 import { getAllDtUserIds } from "../../modules/dt/dt.public";
-import type { EventFact, RosterCriteria } from "../../modules/events/events.public";
+import type {
+	EventFact,
+	RosterCriteria,
+} from "../../modules/events/events.public";
 import * as eventOperations from "../../modules/events/events.public";
 
 import {
@@ -63,7 +66,13 @@ export async function assertEventScopeOperator(
 	scope?: {
 		rosterCriteria: Pick<
 			RosterCriteria,
-			"allSr" | "inti" | "kadep" | "departments" | "allDt" | "individuals" | "include"
+			| "allSr"
+			| "inti"
+			| "kadep"
+			| "departments"
+			| "allDt"
+			| "individuals"
+			| "include"
 		>;
 		organizationContext?: string | null;
 	},

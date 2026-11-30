@@ -83,7 +83,11 @@ export async function verifySessionChallenge(
 	input: { sessionId: string; token: string },
 	now = new Date(),
 ) {
-	const parsed = parseChallengeWithChannel(secret, input.token, input.sessionId);
+	const parsed = parseChallengeWithChannel(
+		secret,
+		input.token,
+		input.sessionId,
+	);
 	if (!parsed) return null;
 	const { challengeId: id, channel } = parsed;
 	const [row] = await db

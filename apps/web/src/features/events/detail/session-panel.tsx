@@ -122,7 +122,7 @@ export function SessionPanel({ view }: { view: EventDetailView }) {
 											className="h-auto w-full max-w-64"
 										/>
 									</div>
-									<p className="text-muted-foreground text-[11px]">
+									<p className="text-[11px] text-muted-foreground">
 										Hanya dapat dipindai oleh akun SR yang diundang.
 									</p>
 								</div>
@@ -140,7 +140,7 @@ export function SessionPanel({ view }: { view: EventDetailView }) {
 											className="h-auto w-full max-w-64"
 										/>
 									</div>
-									<p className="text-muted-foreground text-[11px]">
+									<p className="text-[11px] text-muted-foreground">
 										Khusus DT; tampil juga read-only di Departemen Adaptif.
 									</p>
 								</div>
@@ -168,7 +168,7 @@ export function SessionPanel({ view }: { view: EventDetailView }) {
 									/>
 								</div>
 								{dtImage && (
-									<p className="text-muted-foreground text-[11px]">
+									<p className="text-[11px] text-muted-foreground">
 										Hanya akun DT aktif yang diundang yang dapat check-in
 										melalui QR ini.
 									</p>

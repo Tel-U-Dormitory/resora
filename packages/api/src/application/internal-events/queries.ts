@@ -8,10 +8,16 @@ import {
 } from "../../contracts/attendance";
 
 import { getCommitteeRoster } from "../../modules/committee/committee.public";
-import { getActiveDtDirectory, getAllDtUserIds } from "../../modules/dt/dt.public";
+import {
+	getActiveDtDirectory,
+	getAllDtUserIds,
+} from "../../modules/dt/dt.public";
 
 import * as eventOperations from "../../modules/events/events.public";
-import { isDtScopedCriteria, visibilityActions } from "../../modules/events/events.public";
+import {
+	isDtScopedCriteria,
+	visibilityActions,
+} from "../../modules/events/events.public";
 import {
 	canAccessPersonalDt,
 	canAccessPersonalSr,
@@ -47,7 +53,10 @@ export async function listEvents(
 	if (!isSuperadmin && filter.visibility !== "NON_ARCHIVED")
 		throw new TRPCError({ code: "FORBIDDEN" });
 
-	const dtIds = canManage || canManageDtEvents ? await getAllDtUserIds(db) : new Set<string>();
+	const dtIds =
+		canManage || canManageDtEvents
+			? await getAllDtUserIds(db)
+			: new Set<string>();
 	if (canManage) {
 		const managed = await eventOperations.listManagedEvents(db, filter);
 		const events = managed.map((ev) => ({
@@ -156,7 +165,8 @@ export async function readEventDetail(
 		row.event.organizationContext,
 		dtIds,
 	);
-	const canManageDtScope = !canManageFull && canManageDt(identity) && isDtOnlyEvent;
+	const canManageDtScope =
+		!canManageFull && canManageDt(identity) && isDtOnlyEvent;
 	const canManage = canManageFull || canManageDtScope;
 	const participants = canManage
 		? await eventOperations.invitationSnapshots(db, eventId)
@@ -229,7 +239,9 @@ export async function getRosterDirectory(
 		return {
 			candidates: [],
 			invalidAssignmentCount: 0,
-			dtCandidates: dtCandidates.map(eventOperations.dtCandidateToRosterCandidate),
+			dtCandidates: dtCandidates.map(
+				eventOperations.dtCandidateToRosterCandidate,
+			),
 		};
 	}
 	const [srDirectory, dtCandidates] = await Promise.all([
@@ -238,7 +250,9 @@ export async function getRosterDirectory(
 	]);
 	return {
 		...srDirectory,
-		dtCandidates: dtCandidates.map(eventOperations.dtCandidateToRosterCandidate),
+		dtCandidates: dtCandidates.map(
+			eventOperations.dtCandidateToRosterCandidate,
+		),
 	};
 }
 
