@@ -2,7 +2,10 @@ import { protectedProcedure, publicProcedure, router } from "../index";
 import { broadcastRouter } from "../modules/broadcast/broadcast.public";
 import { committeeRouter } from "../modules/committee/committee.public";
 import { identityRouter } from "../modules/identity/identity-transport.public";
-import { penilaianRouter } from "../modules/penilaian/penilaian.public";
+import {
+	penilaianPublicFormRouter,
+	penilaianRouter,
+} from "../modules/penilaian/penilaian.public";
 import { violationsRouter } from "../modules/violations/violations.public";
 import { attendanceRouter } from "../transport/attendance.router";
 import { dtRouter } from "../transport/dt.router";
@@ -14,6 +17,7 @@ export const appRouter = router({
 	committee: committeeRouter,
 	dt: dtRouter,
 	penilaian: penilaianRouter,
+	penilaianPublicForm: penilaianPublicFormRouter,
 	violations: violationsRouter,
 	healthCheck: publicProcedure.query(() => {
 		return "OK";
