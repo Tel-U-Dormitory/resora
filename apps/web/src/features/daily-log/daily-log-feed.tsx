@@ -13,8 +13,9 @@ import {
 	SlidersHorizontal,
 	X,
 } from "lucide-react";
-import { useDeferredValue, useState } from "react";
-import { Segmented } from "@/components/native/list";
+import Link from "next/link";
+import { useDeferredValue, useEffect, useState } from "react";
+import { Segmented, StatusDot } from "@/components/native/list";
 import { AppBarAction, Fab, Page } from "@/components/native/page";
 import { Button } from "@/components/ui/button";
 import { trpc } from "@/utils/trpc";
@@ -31,6 +32,7 @@ import {
 	type DailyLogContextType,
 	type DailyLogFeedScope,
 	type DailyLogReviewStatus,
+	reviewTone,
 } from "./daily-log-ui";
 
 type Filters = {
@@ -72,6 +74,7 @@ export function DailyLogFeed({
 	const [sheetOpen, setSheetOpen] = useState(false);
 	const [author, setAuthor] = useState<DailyLogItem["author"] | null>(null);
 	const query = useDeferredValue(search.trim());
+	const wide = useMediaQuery("(min-width: 1200px)");
 
 	const options = useQuery({
 		...trpc.dailyLog.filterOptions.queryOptions(),
@@ -109,15 +112,17 @@ export function DailyLogFeed({
 			subtitle="Aktivitas harian Senior Resident"
 			actions={
 				<>
-					<AppBarAction
-						label={searchOpen ? "Tutup pencarian" : "Cari laporan"}
-						icon={<Search aria-hidden="true" />}
-						pressed={searchOpen}
-						onClick={() => {
-							if (searchOpen) setSearch("");
-							setSearchOpen(!searchOpen);
-						}}
-					/>
+					<span className="contents min-[1200px]:hidden">
+						<AppBarAction
+							label={searchOpen ? "Tutup pencarian" : "Cari laporan"}
+							icon={<Search aria-hidden="true" />}
+							pressed={searchOpen}
+							onClick={() => {
+								if (searchOpen) setSearch("");
+								setSearchOpen(!searchOpen);
+							}}
+						/>
+					</span>
 					{canOversee ? (
 						<AppBarAction
 							label="Ringkasan & ekspor"
@@ -155,8 +160,108 @@ export function DailyLogFeed({
 				) : undefined
 			}
 		>
-			<div className="grid gap-3">
-				{searchOpen && (
+			<div className="grid w-full max-w-[44rem] gap-4 min-[1200px]:max-w-none min-[1200px]:grid-cols-[minmax(0,40rem)_20rem] min-[1200px]:items-start min-[1200px]:gap-8">
+				<div className="flex min-w-0 flex-col gap-3">
+					{searchOpen && (
+						<div className="relative min-[1200px]:hidden">
+							<Search
+								size={16}
+								aria-hidden="true"
+								className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-muted-foreground"
+							/>
+							<Input
+								type="search"
+								autoFocus
+								aria-label="Cari ringkasan, uraian, lokasi, atau kegiatan"
+								placeholder="Cari ringkasan, lokasi, kegiatan…"
+								maxLength={120}
+								value={search}
+								onChange={(event) => setSearch(event.target.value)}
+								className="h-11 rounded-xl pl-9"
+							/>
+						</div>
+					)}
+
+					{(chips.length > 0 || !wide) && (
+						<div
+							className="n-chip-row"
+							role="toolbar"
+							aria-label="Filter aktif"
+						>
+							<span className="contents min-[1200px]:hidden">
+								<button
+									type="button"
+									className="n-chip"
+									aria-pressed={chips.length > 0}
+									aria-label={
+										chips.length
+											? `Filter, ${chips.length} aktif`
+											: "Buka filter"
+									}
+									onClick={() => {
+										setDraft(filters);
+										setSheetOpen(true);
+									}}
+								>
+									<SlidersHorizontal size={14} aria-hidden="true" />
+									Filter
+								</button>
+							</span>
+							{chips.map((chip) => (
+								<button
+									key={chip.key}
+									type="button"
+									className="n-chip"
+									aria-pressed="true"
+									aria-label={`Hapus filter ${chip.label}`}
+									onClick={() => {
+										if (chip.key === "author") setAuthor(null);
+										else setFilters({ ...filters, ...chip.clear });
+									}}
+								>
+									{chip.label}
+									<X size={14} aria-hidden="true" />
+								</button>
+							))}
+						</div>
+					)}
+
+					<DailyLogTimeline
+						label="Linimasa berita acara"
+						input={input}
+						onAuthor={(next) => setAuthor(next)}
+						empty={
+							chips.length || query
+								? {
+										title: "Tidak ada laporan yang cocok",
+										description: "Ubah kata kunci atau hapus filter.",
+									}
+								: scope === "MINE"
+									? {
+											title: "Kamu belum menulis berita acara",
+											description:
+												"Catat pendampingan, kegiatan gedung, atau kejadian penting hari ini.",
+										}
+									: scope === "REVIEW"
+										? {
+												title: "Tidak ada laporan yang menunggu",
+												description:
+													"Laporan baru dan yang perlu tindak lanjut muncul di sini.",
+											}
+										: {
+												title: "Belum ada berita acara",
+												description:
+													"Laporan dari gedung, departemen, dan kegiatanmu akan muncul di sini.",
+											}
+						}
+					/>
+				</div>
+
+				<aside
+					className="hidden gap-4 min-[1200px]:grid"
+					aria-label="Pencarian dan filter berita acara"
+				>
+					{canOversee && <OversightCard />}
 					<div className="relative">
 						<Search
 							size={16}
@@ -165,80 +270,46 @@ export function DailyLogFeed({
 						/>
 						<Input
 							type="search"
-							autoFocus
 							aria-label="Cari ringkasan, uraian, lokasi, atau kegiatan"
-							placeholder="Cari ringkasan, lokasi, kegiatan…"
+							placeholder="Cari laporan…"
 							maxLength={120}
 							value={search}
 							onChange={(event) => setSearch(event.target.value)}
-							className="h-11 rounded-xl pl-9"
+							className="h-11 rounded-full bg-surface pl-9"
 						/>
 					</div>
-				)}
-
-				<div className="n-chip-row" role="toolbar" aria-label="Filter aktif">
-					<button
-						type="button"
-						className="n-chip"
-						aria-pressed={chips.length > 0}
-						aria-label={
-							chips.length ? `Filter, ${chips.length} aktif` : "Buka filter"
-						}
-						onClick={() => {
-							setDraft(filters);
-							setSheetOpen(true);
-						}}
+					<section
+						aria-labelledby="daily-log-filter-panel"
+						className="grid gap-3 rounded-2xl bg-surface p-4 shadow-[0_0_0_1px_var(--border)]"
 					>
-						<SlidersHorizontal size={14} aria-hidden="true" />
-						Filter
-					</button>
-					{chips.map((chip) => (
-						<button
-							key={chip.key}
-							type="button"
-							className="n-chip"
-							aria-pressed="true"
-							aria-label={`Hapus filter ${chip.label}`}
-							onClick={() => {
-								if (chip.key === "author") setAuthor(null);
-								else setFilters({ ...filters, ...chip.clear });
-							}}
-						>
-							{chip.label}
-							<X size={14} aria-hidden="true" />
-						</button>
-					))}
-				</div>
-
-				<DailyLogTimeline
-					label="Linimasa berita acara"
-					input={input}
-					onAuthor={(next) => setAuthor(next)}
-					empty={
-						chips.length || query
-							? {
-									title: "Tidak ada laporan yang cocok",
-									description: "Ubah kata kunci atau hapus filter.",
-								}
-							: scope === "MINE"
-								? {
-										title: "Kamu belum menulis berita acara",
-										description:
-											"Catat pendampingan, kegiatan gedung, atau kejadian penting hari ini.",
-									}
-								: scope === "REVIEW"
-									? {
-											title: "Tidak ada laporan yang menunggu",
-											description:
-												"Laporan baru dan yang perlu tindak lanjut muncul di sini.",
-										}
-									: {
-											title: "Belum ada berita acara",
-											description:
-												"Laporan dari gedung, departemen, dan kegiatanmu akan muncul di sini.",
-										}
-					}
-				/>
+						<div className="flex items-center justify-between">
+							<h2
+								id="daily-log-filter-panel"
+								className="font-semibold text-foreground text-sm"
+							>
+								Filter
+							</h2>
+							{chips.length > 0 && (
+								<button
+									type="button"
+									className="n-text-action"
+									onClick={() => {
+										setFilters(emptyFilters);
+										setAuthor(null);
+									}}
+								>
+									Hapus semua
+								</button>
+							)}
+						</div>
+						<FilterFields
+							idPrefix="panel"
+							value={filters}
+							onChange={setFilters}
+							options={options.data}
+						/>
+					</section>
+				</aside>
 			</div>
 
 			<BottomSheet
@@ -266,166 +337,12 @@ export function DailyLogFeed({
 					</div>
 				}
 			>
-				<div className="grid gap-4">
-					<Field label="Periode kepengurusan" id="filter-period">
-						<Select
-							id="filter-period"
-							value={draft.periodId}
-							onChange={(event) =>
-								setDraft({ ...draft, periodId: event.target.value })
-							}
-						>
-							<option value="">Semua periode</option>
-							{options.data?.periods.map((period) => (
-								<option key={period.periodId} value={period.periodId}>
-									{period.name}
-								</option>
-							))}
-						</Select>
-					</Field>
-					<div className="grid grid-cols-2 gap-3">
-						<Field label="Dari tanggal" id="filter-from">
-							<Input
-								id="filter-from"
-								type="date"
-								value={draft.from}
-								max={draft.to || undefined}
-								onChange={(event) =>
-									setDraft({ ...draft, from: event.target.value })
-								}
-							/>
-						</Field>
-						<Field label="Sampai tanggal" id="filter-to">
-							<Input
-								id="filter-to"
-								type="date"
-								value={draft.to}
-								min={draft.from || undefined}
-								onChange={(event) =>
-									setDraft({ ...draft, to: event.target.value })
-								}
-							/>
-						</Field>
-					</div>
-					<Field label="Konteks" id="filter-context">
-						<Select
-							id="filter-context"
-							value={draft.contextType}
-							onChange={(event) =>
-								setDraft({
-									...draft,
-									contextType: event.target.value as Filters["contextType"],
-									buildingId: "",
-									departmentCode: "",
-									eventId: "",
-								})
-							}
-						>
-							<option value="">Semua konteks</option>
-							{DAILY_LOG_CONTEXT_TYPES.map((code) => (
-								<option key={code} value={code}>
-									{DAILY_LOG_CONTEXT_LABELS[code]}
-								</option>
-							))}
-						</Select>
-					</Field>
-					{draft.contextType === "GEDUNG" && (
-						<Field label="Gedung" id="filter-building">
-							<Select
-								id="filter-building"
-								value={draft.buildingId}
-								onChange={(event) =>
-									setDraft({ ...draft, buildingId: event.target.value })
-								}
-							>
-								<option value="">Semua gedung</option>
-								{options.data?.buildings.map((building) => (
-									<option key={building.id} value={building.id}>
-										{building.name}
-									</option>
-								))}
-							</Select>
-						</Field>
-					)}
-					{draft.contextType === "DEPARTEMEN" && (
-						<Field label="Departemen" id="filter-department">
-							<Select
-								id="filter-department"
-								value={draft.departmentCode}
-								onChange={(event) =>
-									setDraft({ ...draft, departmentCode: event.target.value })
-								}
-							>
-								<option value="">Semua departemen</option>
-								{options.data?.departments.map((department) => (
-									<option key={department.code} value={department.code}>
-										{department.name}
-									</option>
-								))}
-							</Select>
-						</Field>
-					)}
-					{draft.contextType === "KEGIATAN" && (
-						<Field label="Kegiatan" id="filter-event">
-							<Select
-								id="filter-event"
-								value={draft.eventId}
-								onChange={(event) =>
-									setDraft({ ...draft, eventId: event.target.value })
-								}
-							>
-								<option value="">Semua kegiatan</option>
-								{options.data?.events.map((event) => (
-									<option key={event.id} value={event.id}>
-										{event.title}
-									</option>
-								))}
-							</Select>
-						</Field>
-					)}
-					<Field label="Jenis aktivitas" id="filter-type">
-						<Select
-							id="filter-type"
-							value={draft.activityType}
-							onChange={(event) =>
-								setDraft({
-									...draft,
-									activityType: event.target.value as Filters["activityType"],
-								})
-							}
-						>
-							<option value="">Semua jenis</option>
-							{DAILY_LOG_ACTIVITY_TYPES.map((code) => (
-								<option key={code} value={code}>
-									{DAILY_LOG_ACTIVITY_LABELS[code]}
-								</option>
-							))}
-						</Select>
-					</Field>
-					<Field label="Status review" id="filter-review">
-						<Select
-							id="filter-review"
-							value={draft.reviewStatus}
-							onChange={(event) =>
-								setDraft({
-									...draft,
-									reviewStatus: event.target.value as Filters["reviewStatus"],
-								})
-							}
-						>
-							<option value="">Semua status</option>
-							{DAILY_LOG_REVIEW_STATUSES.map((code) => (
-								<option key={code} value={code}>
-									{DAILY_LOG_REVIEW_LABELS[code]}
-								</option>
-							))}
-						</Select>
-					</Field>
-					<p className="text-text-secondary text-xs leading-5">
-						Ketuk nama penulis pada laporan untuk melihat laporan dari orang
-						tersebut.
-					</p>
-				</div>
+				<FilterFields
+					idPrefix="filter"
+					value={draft}
+					onChange={setDraft}
+					options={options.data}
+				/>
 			</BottomSheet>
 		</Page>
 	);
@@ -526,4 +443,243 @@ function activeChips(
 			clear: { reviewStatus: "" },
 		});
 	return chips;
+}
+
+/** Filter fields: applied on "Terapkan" in the mobile sheet, live in the desktop panel. */
+function FilterFields({
+	idPrefix,
+	value,
+	onChange,
+	options,
+}: {
+	idPrefix: string;
+	value: Filters;
+	onChange: (next: Filters) => void;
+	options: Options | undefined;
+}) {
+	return (
+		<div className="grid gap-4">
+			<Field label="Periode kepengurusan" id={`${idPrefix}-period`}>
+				<Select
+					id={`${idPrefix}-period`}
+					value={value.periodId}
+					onChange={(event) =>
+						onChange({ ...value, periodId: event.target.value })
+					}
+				>
+					<option value="">Semua periode</option>
+					{options?.periods.map((period) => (
+						<option key={period.periodId} value={period.periodId}>
+							{period.name}
+						</option>
+					))}
+				</Select>
+			</Field>
+			<div className="grid grid-cols-2 gap-3">
+				<Field label="Dari tanggal" id={`${idPrefix}-from`}>
+					<Input
+						id={`${idPrefix}-from`}
+						type="date"
+						value={value.from}
+						max={value.to || undefined}
+						onChange={(event) =>
+							onChange({ ...value, from: event.target.value })
+						}
+					/>
+				</Field>
+				<Field label="Sampai tanggal" id={`${idPrefix}-to`}>
+					<Input
+						id={`${idPrefix}-to`}
+						type="date"
+						value={value.to}
+						min={value.from || undefined}
+						onChange={(event) => onChange({ ...value, to: event.target.value })}
+					/>
+				</Field>
+			</div>
+			<Field label="Konteks" id={`${idPrefix}-context`}>
+				<Select
+					id={`${idPrefix}-context`}
+					value={value.contextType}
+					onChange={(event) =>
+						onChange({
+							...value,
+							contextType: event.target.value as Filters["contextType"],
+							buildingId: "",
+							departmentCode: "",
+							eventId: "",
+						})
+					}
+				>
+					<option value="">Semua konteks</option>
+					{DAILY_LOG_CONTEXT_TYPES.map((code) => (
+						<option key={code} value={code}>
+							{DAILY_LOG_CONTEXT_LABELS[code]}
+						</option>
+					))}
+				</Select>
+			</Field>
+			{value.contextType === "GEDUNG" && (
+				<Field label="Gedung" id={`${idPrefix}-building`}>
+					<Select
+						id={`${idPrefix}-building`}
+						value={value.buildingId}
+						onChange={(event) =>
+							onChange({ ...value, buildingId: event.target.value })
+						}
+					>
+						<option value="">Semua gedung</option>
+						{options?.buildings.map((building) => (
+							<option key={building.id} value={building.id}>
+								{building.name}
+							</option>
+						))}
+					</Select>
+				</Field>
+			)}
+			{value.contextType === "DEPARTEMEN" && (
+				<Field label="Departemen" id={`${idPrefix}-department`}>
+					<Select
+						id={`${idPrefix}-department`}
+						value={value.departmentCode}
+						onChange={(event) =>
+							onChange({ ...value, departmentCode: event.target.value })
+						}
+					>
+						<option value="">Semua departemen</option>
+						{options?.departments.map((department) => (
+							<option key={department.code} value={department.code}>
+								{department.name}
+							</option>
+						))}
+					</Select>
+				</Field>
+			)}
+			{value.contextType === "KEGIATAN" && (
+				<Field label="Kegiatan" id={`${idPrefix}-event`}>
+					<Select
+						id={`${idPrefix}-event`}
+						value={value.eventId}
+						onChange={(event) =>
+							onChange({ ...value, eventId: event.target.value })
+						}
+					>
+						<option value="">Semua kegiatan</option>
+						{options?.events.map((event) => (
+							<option key={event.id} value={event.id}>
+								{event.title}
+							</option>
+						))}
+					</Select>
+				</Field>
+			)}
+			<Field label="Jenis aktivitas" id={`${idPrefix}-type`}>
+				<Select
+					id={`${idPrefix}-type`}
+					value={value.activityType}
+					onChange={(event) =>
+						onChange({
+							...value,
+							activityType: event.target.value as Filters["activityType"],
+						})
+					}
+				>
+					<option value="">Semua jenis</option>
+					{DAILY_LOG_ACTIVITY_TYPES.map((code) => (
+						<option key={code} value={code}>
+							{DAILY_LOG_ACTIVITY_LABELS[code]}
+						</option>
+					))}
+				</Select>
+			</Field>
+			<Field label="Status review" id={`${idPrefix}-review`}>
+				<Select
+					id={`${idPrefix}-review`}
+					value={value.reviewStatus}
+					onChange={(event) =>
+						onChange({
+							...value,
+							reviewStatus: event.target.value as Filters["reviewStatus"],
+						})
+					}
+				>
+					<option value="">Semua status</option>
+					{DAILY_LOG_REVIEW_STATUSES.map((code) => (
+						<option key={code} value={code}>
+							{DAILY_LOG_REVIEW_LABELS[code]}
+						</option>
+					))}
+				</Select>
+			</Field>
+			<p className="text-text-secondary text-xs leading-5">
+				Ketuk nama penulis pada laporan untuk melihat laporan dari orang
+				tersebut.
+			</p>
+		</div>
+	);
+}
+
+/** Matches a media query on the client; false during SSR and first paint. */
+function useMediaQuery(query: string) {
+	const [matches, setMatches] = useState(false);
+	useEffect(() => {
+		const media = window.matchMedia(query);
+		const update = () => setMatches(media.matches);
+		update();
+		media.addEventListener("change", update);
+		return () => media.removeEventListener("change", update);
+	}, [query]);
+	return matches;
+}
+
+/** Supervisor snapshot in the desktop sidebar; the full recap lives on /ringkasan. */
+function OversightCard() {
+	const summary = useQuery({
+		...trpc.dailyLog.summary.queryOptions({}),
+		staleTime: 60_000,
+		meta: { errorHandledLocally: true },
+	});
+	const count = (code: DailyLogReviewStatus) =>
+		summary.data?.byReviewStatus.find((row) => row.reviewStatus === code)
+			?.total ?? 0;
+	return (
+		<section
+			aria-labelledby="daily-log-oversight"
+			className="grid gap-3 rounded-2xl bg-surface p-4 shadow-[0_0_0_1px_var(--border)]"
+		>
+			<div className="flex items-baseline justify-between">
+				<h2
+					id="daily-log-oversight"
+					className="font-semibold text-foreground text-sm"
+				>
+					Pengawasan
+				</h2>
+				<span className="text-text-secondary text-xs tabular-nums">
+					{summary.data ? `${summary.data.total} laporan` : "Memuat…"}
+				</span>
+			</div>
+			<ul className="grid grid-cols-2 gap-2">
+				{DAILY_LOG_REVIEW_STATUSES.map((code) => (
+					<li
+						key={code}
+						className="grid gap-1 rounded-xl bg-surface-subtle px-3 py-2.5"
+					>
+						<span className="font-bold text-foreground text-lg tabular-nums leading-6">
+							{summary.isPending ? "–" : count(code)}
+						</span>
+						<StatusDot tone={reviewTone[code]}>
+							{DAILY_LOG_REVIEW_LABELS[code]}
+						</StatusDot>
+					</li>
+				))}
+			</ul>
+			<Link
+				href="/berita-acara/ringkasan"
+				className="n-text-action inline-flex items-center gap-1.5 justify-self-start"
+			>
+				<ChartColumnBig size={14} aria-hidden="true" />
+				Ringkasan per gedung & ekspor
+			</Link>
+		</section>
+	);
 }

@@ -158,7 +158,7 @@ export function DailyLogDetail({ logId }: { logId: string }) {
 				) : undefined
 			}
 		>
-			<div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_22rem] lg:items-start">
+			<div className="grid w-full max-w-[64rem] gap-5 lg:grid-cols-[minmax(0,1fr)_22rem] lg:items-start lg:gap-8">
 				<div className="grid gap-5">
 					<div className="bal-feed">
 						<DailyLogPost item={item} expanded footer={<span />} />
