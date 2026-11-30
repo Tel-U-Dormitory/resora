@@ -1,0 +1,135 @@
+import { expect, test } from "bun:test";
+import type { ActiveIdentity } from "@resora/auth/sr-access";
+import sharp from "sharp";
+import { canManageCms } from "../identity/identity.public";
+import {
+	cmsCreateContentSchema,
+	cmsPublicListSchema,
+	cmsPublicSlugSchema,
+} from "./cms.contracts";
+import { createCmsSlug } from "./cms.service";
+import { validateCmsImage } from "./cms-image";
+
+function sr(
+	departmentCode: string,
+	positionCode: string,
+	extra: Partial<ActiveIdentity> = {},
+): ActiveIdentity {
+	return {
+		userId: `synthetic-${departmentCode}-${positionCode}`,
+		actor: "SR",
+		nim: "0000000001",
+		isActive: true,
+		mustChangePassword: false,
+		isSuperadmin: false,
+		departmentCode,
+		positionCode,
+		buildingId: "synthetic-building",
+		...extra,
+	} as ActiveIdentity;
+}
+
+test("CMS editor policy: every MEDIA position and SUPERADMIN; others denied", () => {
+	for (const position of ["KADEP", "SEKDEP", "ANGGOTA"])
+		expect(canManageCms(sr("MEDIA", position))).toBe(true);
+	expect(canManageCms(sr("HCO", "KADEP"))).toBe(false);
+	expect(canManageCms(sr("INTI", "KETUM"))).toBe(false);
+	expect(canManageCms(sr("MEDIA", "ANGGOTA", { isActive: false }))).toBe(false);
+	expect(canManageCms(sr("INTI", "KETUM", { isSuperadmin: true }))).toBe(true);
+	expect(canManageCms(null)).toBe(false);
+	expect(
+		canManageCms({
+			userId: "synthetic-dt",
+			actor: "DT",
+			nim: "0000000009",
+			isActive: true,
+			mustChangePassword: false,
+			isSuperadmin: false,
+		} as ActiveIdentity),
+	).toBe(false);
+});
+
+test("slugs are URL-safe, ASCII and carry a random suffix", () => {
+	expect(createCmsSlug("Prestasi Mahasiswa: Juara 1 Lomba!", "abc234")).toBe(
+		"prestasi-mahasiswa-juara-1-lomba-abc234",
+	);
+	expect(createCmsSlug("Kegiatan Café Ñoño", "x")).toBe("kegiatan-cafe-nono-x");
+	expect(createCmsSlug("!!!", "x")).toBe("konten-x");
+	const slug = createCmsSlug("a".repeat(300));
+	expect(cmsPublicSlugSchema.safeParse(slug).success).toBe(true);
+	expect(slug.length).toBeLessThanOrEqual(87);
+});
+
+test("content contract enforces section/category pairing and unique media", () => {
+	const base = { title: "Judul", summary: null, body: "Isi" };
+	expect(
+		cmsCreateContentSchema.safeParse({
+			...base,
+			section: "ARTIKEL",
+			category: null,
+		}).success,
+	).toBe(false);
+	expect(
+		cmsCreateContentSchema.safeParse({
+			...base,
+			section: "PRESTASI",
+			category: "BERITA",
+		}).success,
+	).toBe(false);
+	expect(
+		cmsCreateContentSchema.safeParse({
+			...base,
+			section: "PRESTASI",
+			category: null,
+		}).success,
+	).toBe(true);
+	const id = "00000000-0000-4000-8000-000000000001";
+	expect(
+		cmsCreateContentSchema.safeParse({
+			...base,
+			section: "ARTIKEL",
+			category: "BERITA",
+			media: [{ mediaId: id }, { mediaId: id }],
+		}).success,
+	).toBe(false);
+	expect(
+		cmsCreateContentSchema.safeParse({
+			...base,
+			section: "ARTIKEL",
+			category: "TIDAK_ADA",
+		}).success,
+	).toBe(false);
+});
+
+test("public list query coerces strings and rejects unknown params", () => {
+	expect(cmsPublicListSchema.parse({ page: "2", pageSize: "5" })).toEqual({
+		page: 2,
+		pageSize: 5,
+	});
+	expect(cmsPublicListSchema.safeParse({ status: "DRAFT" }).success).toBe(
+		false,
+	);
+	expect(cmsPublicListSchema.safeParse({ pageSize: "500" }).success).toBe(
+		false,
+	);
+});
+
+test("image validation checks real bytes, not the declared type", async () => {
+	const png = new Uint8Array(
+		await sharp({
+			create: { width: 4, height: 3, channels: 3, background: "#ffffff" },
+		})
+			.png()
+			.toBuffer(),
+	);
+	expect(await validateCmsImage(png, "image/png")).toMatchObject({
+		width: 4,
+		height: 3,
+	});
+	await expect(validateCmsImage(png, "image/jpeg")).rejects.toThrow(
+		"CMS_IMAGE_INVALID",
+	);
+	await expect(
+		validateCmsImage(new TextEncoder().encode("<svg/>"), "image/png"),
+	).rejects.toThrow("CMS_IMAGE_INVALID");
+});

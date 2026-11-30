@@ -1,5 +1,6 @@
 import { protectedProcedure, publicProcedure, router } from "../index";
 import { broadcastRouter } from "../modules/broadcast/broadcast.public";
+import { cmsRouter } from "../modules/cms/cms.public";
 import { committeeRouter } from "../modules/committee/committee.public";
 import { identityRouter } from "../modules/identity/identity-transport.public";
 import { penilaianRouter } from "../modules/penilaian/penilaian.public";
@@ -11,6 +12,7 @@ export const appRouter = router({
 	identity: identityRouter,
 	attendance: attendanceRouter,
 	broadcast: broadcastRouter,
+	cms: cmsRouter,
 	committee: committeeRouter,
 	dt: dtRouter,
 	penilaian: penilaianRouter,

@@ -41,6 +41,17 @@ export function canManageDt(identity: Identity) {
 	);
 }
 
+// Editor CMS website (P1-02): seluruh SR aktif Departemen MEDIA dan SUPERADMIN sah.
+export function canManageCms(identity: Identity) {
+	return (
+		hasSuperadminPrivilege(identity) ||
+		(canAccessPersonalSr(identity) &&
+			identity != null &&
+			isValidSrAssignment(identity.departmentCode, identity.positionCode) &&
+			identity.departmentCode === "MEDIA")
+	);
+}
+
 // Shared operational gate; SUPERADMIN overrides department/position, never eligibility.
 export function canManageInternalEvent(identity: Identity) {
 	return (
