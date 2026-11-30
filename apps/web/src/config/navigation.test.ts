@@ -87,7 +87,7 @@ test("global, senior-resident, department and administration groups follow backe
 							.find((group) => group.id === "administration")
 							?.items.map((item) => item.href) ?? [],
 					).toEqual(
-						isSuperadmin ? ["/admin/users", "/admin/periods", "#cms-website"] : [],
+						isSuperadmin ? ["/admin/users", "/admin/periods", "/cms"] : [],
 					);
 					expect(groups.every((group) => group.items.length > 0)).toBe(true);
 				}
@@ -197,6 +197,7 @@ test("Apps reuses sidebar capabilities and excludes primary destinations, disabl
 		"/penilaian",
 		"/admin/users",
 		"/admin/periods",
+		"/cms",
 	]);
 	const empty = getAppItems({
 		isSr: false,
@@ -228,7 +229,34 @@ test("Apps reuses sidebar capabilities and excludes primary destinations, disabl
 			canManageEvents: false,
 			isSuperadmin: false,
 		}).map((item) => item.href),
-	).toEqual([...UPCOMING_SR_HREFS, "#cms-website"]);
+	).toEqual([...UPCOMING_SR_HREFS]);
+});
+
+test("CMS Website link mirrors backend canManageCms, shown once for MEDIA superadmin", () => {
+	const hrefs = (input: Parameters<typeof getSidebarGroups>[0]) =>
+		getSidebarGroups(input)
+			.flatMap<NavigationItem>((group) => group.items)
+			.map((item) => item.href)
+			.filter((href) => href.includes("cms"));
+	const base = { isSr: true, departmentCode: "MEDIA", canManageEvents: false };
+	expect(hrefs({ ...base, canManageCms: true, isSuperadmin: false })).toEqual([
+		"/cms",
+	]);
+	expect(hrefs({ ...base, canManageCms: false, isSuperadmin: false })).toEqual(
+		[],
+	);
+	expect(hrefs({ ...base, canManageCms: true, isSuperadmin: true })).toEqual([
+		"/cms",
+	]);
+	expect(
+		hrefs({
+			...base,
+			departmentCode: "HCO",
+			canManageCms: false,
+			isSuperadmin: false,
+		}),
+	).toEqual([]);
+	expect(isSidebarLinkActive("/cms", "/cms/new", false)).toBe(true);
 });
 
 test("primary destinations include Inbox history and personal attendance under Profil", () => {

@@ -29,6 +29,7 @@ export type SidebarNavHref =
 	| "/penilaian"
 	| "/pelanggaran"
 	| "/dt"
+	| "/cms"
 	| "/admin/users"
 	| "/admin/periods";
 
@@ -84,6 +85,7 @@ export function getSidebarGroups({
 	canReadAttendancePoints = false,
 	canAccessPenilaianWorkspace = false,
 	canManageDt = false,
+	canManageCms = false,
 	isSuperadmin,
 }: {
 	isSr: boolean;
@@ -94,10 +96,22 @@ export function getSidebarGroups({
 	canReadAttendancePoints?: boolean;
 	canAccessPenilaianWorkspace?: boolean;
 	canManageDt?: boolean;
+	canManageCms?: boolean;
 	isSuperadmin: boolean;
 }) {
 	void canReadAttendancePoints;
 	const showAdaptifGroup = canManageDt || isSuperadmin;
+	// Backend canManageCms is the authority; the link only mirrors it.
+	const cmsItem: SidebarNavItem = {
+		title: "CMS Website",
+		href: "/cms",
+		icon: "cms",
+		children: [
+			{ title: "Semua konten", href: "/cms" },
+			{ title: "Tulis konten", href: "/cms/new" },
+		],
+	};
+	const showCmsInMedia = departmentCode === "MEDIA" && canManageCms;
 	const hasDepartmentAccess =
 		canManageEvents || canManageCommittee || canAccessPenilaianWorkspace;
 	const departmentTitle =
@@ -318,20 +332,12 @@ export function getSidebarGroups({
 					},
 				]
 			: []),
-		...(departmentCode === "MEDIA"
+		...(showCmsInMedia
 			? [
 					{
 						id: "media",
 						title: "Departemen · MEDIA",
-						items: [
-							{
-								title: "CMS Website",
-								href: "#cms-website",
-								icon: "cms",
-								disabled: true,
-								badge: "Segera hadir",
-							},
-						] satisfies SidebarNavItem[],
+						items: [cmsItem],
 					},
 				]
 			: []),
@@ -342,13 +348,7 @@ export function getSidebarGroups({
 						title: "Administrasi",
 						items: [
 							...ADMIN_NAVIGATION,
-							{
-								title: "CMS Website",
-								href: "#cms-website",
-								icon: "cms",
-								disabled: true,
-								badge: "Segera hadir",
-							},
+							...(showCmsInMedia ? [] : [cmsItem]),
 						] as SidebarNavItem[],
 					},
 				]
