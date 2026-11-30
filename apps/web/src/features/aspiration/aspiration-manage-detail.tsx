@@ -212,7 +212,7 @@ export function AspirationManageDetail({
 			back="/aspirasi/kelola"
 		>
 			{/* Mobile order: isi → tindak lanjut → publikasi → catatan → riwayat. ≥1024px: aksi di kolom kanan. */}
-			<div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_22rem] lg:grid-rows-[auto_auto_1fr] lg:gap-6">
+			<div className="grid w-full max-w-6xl gap-5 lg:grid-cols-[minmax(0,1fr)_22rem] lg:grid-rows-[auto_auto_1fr] lg:gap-6 min-[1200px]:grid-cols-[minmax(0,1fr)_24rem]">
 				<div className="flex min-w-0 flex-col gap-4 lg:col-start-1">
 					<section className="space-y-3 rounded-2xl bg-surface p-4 shadow-[0_0_0_1px_var(--border)]">
 						<div className="flex flex-wrap items-center justify-between gap-2">
@@ -271,7 +271,7 @@ export function AspirationManageDetail({
 					)}
 				</div>
 
-				<div className="flex min-w-0 flex-col gap-5 lg:col-start-2 lg:row-span-3 lg:row-start-1 lg:self-start">
+				<div className="flex min-w-0 flex-col gap-5 lg:sticky lg:top-24 lg:col-start-2 lg:row-span-3 lg:row-start-1 lg:self-start">
 					<section aria-labelledby="asp-followup" className="space-y-2">
 						<SectionLabel id="asp-followup">Tindak lanjut</SectionLabel>
 						<div className="flex flex-wrap gap-2">

@@ -169,10 +169,10 @@ export function AspirationSubmit({ canManage }: { canManage: boolean }) {
 			actions={actions}
 		>
 			{/* Mobile: privacy summary above the form. ≥1024px: form left, summary as a sticky side panel. */}
-			<div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_18rem] lg:items-start lg:gap-6">
+			<div className="grid w-full max-w-5xl gap-5 lg:grid-cols-[minmax(0,1fr)_18rem] lg:items-start lg:gap-6 min-[1200px]:grid-cols-[minmax(0,1fr)_20rem]">
 				<section
 					aria-labelledby="aspiration-privacy"
-					className="rounded-2xl bg-[var(--success-tint)] p-4 lg:sticky lg:top-6 lg:order-2"
+					className="rounded-2xl bg-[var(--success-tint)] p-4 lg:sticky lg:top-24 lg:order-2"
 				>
 					<h2
 						id="aspiration-privacy"
