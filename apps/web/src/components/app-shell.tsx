@@ -40,6 +40,7 @@ export function AppShell({
 	canManageCms,
 	canSubmitAspiration,
 	canManageAspiration,
+	canAccessDailyLog,
 	isSuperadmin,
 	isSr,
 	isDt = false,
@@ -55,6 +56,7 @@ export function AppShell({
 	canManageCms?: boolean;
 	canSubmitAspiration?: boolean;
 	canManageAspiration?: boolean;
+	canAccessDailyLog?: boolean;
 	isSuperadmin: boolean;
 	isSr: boolean;
 	isDt?: boolean;
@@ -89,6 +91,7 @@ export function AppShell({
 		canManageCms,
 		canSubmitAspiration,
 		canManageAspiration,
+		canAccessDailyLog,
 		isSuperadmin,
 	};
 	const accountLabel = isSr

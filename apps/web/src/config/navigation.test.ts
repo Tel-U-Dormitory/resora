@@ -328,3 +328,29 @@ test("Aspirasi links mirror backend capabilities", () => {
 		isSidebarLinkActive("/aspirasi/kelola", "/aspirasi/kelola/x", false),
 	).toBe(true);
 });
+
+test("Berita Acara link mirrors canAccessDailyLog; DT keeps the placeholder", () => {
+	const hrefs = (input: Parameters<typeof getSidebarGroups>[0]) =>
+		getSidebarGroups(input)
+			.flatMap<NavigationItem>((group) => group.items)
+			.map((item) => item.href)
+			.filter((href) => href.includes("berita-acara"));
+	const base = { isSr: true, canManageEvents: false, isSuperadmin: false };
+	expect(hrefs({ ...base, canAccessDailyLog: true })).toEqual([
+		"/berita-acara",
+	]);
+	expect(hrefs({ ...base, canAccessDailyLog: false })).toEqual([
+		"#berita-acara-harian",
+	]);
+	expect(
+		hrefs({
+			isSr: false,
+			isDt: true,
+			canManageEvents: false,
+			isSuperadmin: false,
+		}),
+	).toEqual(["#berita-acara-harian"]);
+	expect(isSidebarLinkActive("/berita-acara", "/berita-acara/abc", false)).toBe(
+		true,
+	);
+});

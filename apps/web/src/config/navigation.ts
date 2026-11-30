@@ -33,6 +33,7 @@ export type SidebarNavHref =
 	| "/cms"
 	| "/aspirasi"
 	| "/aspirasi/kelola"
+	| "/berita-acara"
 	| "/admin/users"
 	| "/admin/periods";
 
@@ -91,6 +92,7 @@ export function getSidebarGroups({
 	canManageCms = false,
 	canSubmitAspiration = false,
 	canManageAspiration = false,
+	canAccessDailyLog = false,
 	isSuperadmin,
 }: {
 	isSr: boolean;
@@ -104,6 +106,7 @@ export function getSidebarGroups({
 	canManageCms?: boolean;
 	canSubmitAspiration?: boolean;
 	canManageAspiration?: boolean;
+	canAccessDailyLog?: boolean;
 	isSuperadmin: boolean;
 }) {
 	void canReadAttendancePoints;
@@ -138,6 +141,19 @@ export function getSidebarGroups({
 		icon: "aspiration",
 	};
 	const showAspirationInHco = departmentCode === "HCO" && canManageAspiration;
+	// Backend canAccessDailyLog is the authority (PX-03); DT stays "Segera hadir".
+	const dailyLogItem: SidebarNavItem = {
+		title: "Berita Acara Harian",
+		href: "/berita-acara",
+		icon: "dailyLog",
+	};
+	const dailyLogPlaceholder: SidebarNavItem = {
+		title: "Berita Acara Harian",
+		href: "#berita-acara-harian",
+		icon: "dailyLog",
+		disabled: true,
+		badge: "Segera hadir",
+	};
 	const hasDepartmentAccess =
 		canManageEvents ||
 		canManageCommittee ||
@@ -205,13 +221,7 @@ export function getSidebarGroups({
 						disabled: true,
 						badge: "Segera hadir",
 					},
-					{
-						title: "Berita Acara Harian",
-						href: "#berita-acara-harian",
-						icon: "dailyLog",
-						disabled: true,
-						badge: "Segera hadir",
-					},
+					canAccessDailyLog ? dailyLogItem : dailyLogPlaceholder,
 					canSubmitAspiration ? aspirationItem : aspirationPlaceholder,
 					{
 						title: "Proyek Event",

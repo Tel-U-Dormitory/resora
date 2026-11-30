@@ -28,6 +28,7 @@ export default async function AuthenticatedLayout({
 			canManageCms={session.canManageCms}
 			canSubmitAspiration={session.canSubmitAspiration}
 			canManageAspiration={session.canManageAspiration}
+			canAccessDailyLog={session.canAccessDailyLog}
 			isSuperadmin={session.isSuperadmin}
 			isSr={session.actor === "SR"}
 			isDt={session.actor === "DT"}
