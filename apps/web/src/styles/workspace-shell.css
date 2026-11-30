@@ -8,6 +8,7 @@ body:has(.resora-workspace),
 	--topbar-height: 4.5rem;
 	--dock-clearance: calc(6.5rem + env(safe-area-inset-bottom, 0px));
 	overflow-x: clip;
+	font-family: var(--workspace-font), system-ui, sans-serif;
 }
 :root:has(.resora-evaluator-bar) {
 	--evaluator-offset: 2rem;

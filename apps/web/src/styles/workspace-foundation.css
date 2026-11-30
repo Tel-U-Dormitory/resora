@@ -2,7 +2,7 @@
    Root scope includes body portals, only while the workspace is mounted;
    public routes keep the legacy tokens even after client navigation. */
 :root:has(.resora-workspace) {
-	--workspace-font: var(--font-inter);
+	--workspace-font: var(--font-plus-jakarta-sans);
 	/* MaterialM neutrals */
 	--canvas: #f8fafd;
 	--background: var(--canvas);

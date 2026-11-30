@@ -27,9 +27,9 @@ const inter = Inter({
 const jakartaSans = localFont({
 	src: "../styles/fonts/PlusJakartaSans.ttf",
 	variable: "--font-plus-jakarta-sans",
-	weight: "400 700",
+	weight: "200 800",
 	display: "swap",
-	preload: false,
+	preload: true,
 });
 
 export const metadata: Metadata = {
