@@ -12,6 +12,7 @@
 		"docs/decisions/0005-deployment-and-integrations.md",
 		"docs/decisions/README.md",
 		"docs/modules/aspirasi/prd.md",
+		"docs/modules/berita-acara/prd.md",
 		"docs/modules/cms/prd.md",
 		"docs/modules/pelanggaran/prd.md",
 		"docs/modules/pelanggaran/roadmap.md",
