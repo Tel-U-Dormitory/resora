@@ -37,12 +37,15 @@ export function DailyLogBuilding({ buildingId }: { buildingId: string }) {
 					}
 				/>
 			) : (
-				<div className="grid gap-4">
-					<header className="bal-profile rounded-2xl bg-surface p-4 shadow-[0_0_0_1px_var(--border)]">
+				<div className="grid w-full max-w-[44rem] gap-4 min-[1200px]:max-w-none min-[1200px]:grid-cols-[minmax(0,40rem)_20rem] min-[1200px]:items-start min-[1200px]:gap-8">
+					<header
+						className="bal-profile rounded-2xl bg-surface p-4 shadow-[0_0_0_1px_var(--border)] min-[1200px]:sticky min-[1200px]:top-24 min-[1200px]:col-start-2 min-[1200px]:row-span-2 min-[1200px]:row-start-1"
+						data-aside=""
+					>
 						<span className="bal-avatar" data-size="lg" aria-hidden="true">
 							<Building2 size={28} />
 						</span>
-						<div className="grid min-w-0 gap-2">
+						<div className="grid w-full min-w-0 gap-2">
 							<div className="bal-stats" aria-live="polite">
 								<div>
 									<strong>{profile.data?.total ?? "–"}</strong>
@@ -66,34 +69,38 @@ export function DailyLogBuilding({ buildingId }: { buildingId: string }) {
 							</p>
 						</div>
 					</header>
-					<Segmented
-						label="Saring riwayat gedung"
-						value={tab}
-						onChange={setTab}
-						options={[
-							{ value: "ALL", label: "Semua" },
-							{ value: "KEJADIAN", label: "Kejadian" },
-							{ value: "FOLLOW_UP", label: "Tindak lanjut" },
-						]}
-					/>
-					<DailyLogTimeline
-						label={`Berita acara ${name}`}
-						input={{
-							scope: "ALL",
-							buildingId,
-							activityType: tab === "KEJADIAN" ? "KEJADIAN" : undefined,
-							reviewStatus:
-								tab === "FOLLOW_UP" ? "PERLU_TINDAK_LANJUT" : undefined,
-						}}
-						empty={{
-							title:
-								tab === "ALL"
-									? "Belum ada berita acara untuk gedung ini"
-									: "Tidak ada laporan pada tab ini",
-							description:
-								"Hanya laporan yang dapat kamu lihat yang ditampilkan.",
-						}}
-					/>
+					<div className="min-w-0 min-[1200px]:col-start-1 min-[1200px]:row-start-1">
+						<Segmented
+							label="Saring riwayat gedung"
+							value={tab}
+							onChange={setTab}
+							options={[
+								{ value: "ALL", label: "Semua" },
+								{ value: "KEJADIAN", label: "Kejadian" },
+								{ value: "FOLLOW_UP", label: "Tindak lanjut" },
+							]}
+						/>
+					</div>
+					<div className="flex min-w-0 flex-col min-[1200px]:col-start-1 min-[1200px]:row-start-2">
+						<DailyLogTimeline
+							label={`Berita acara ${name}`}
+							input={{
+								scope: "ALL",
+								buildingId,
+								activityType: tab === "KEJADIAN" ? "KEJADIAN" : undefined,
+								reviewStatus:
+									tab === "FOLLOW_UP" ? "PERLU_TINDAK_LANJUT" : undefined,
+							}}
+							empty={{
+								title:
+									tab === "ALL"
+										? "Belum ada berita acara untuk gedung ini"
+										: "Tidak ada laporan pada tab ini",
+								description:
+									"Hanya laporan yang dapat kamu lihat yang ditampilkan.",
+							}}
+						/>
+					</div>
 				</div>
 			)}
 		</Page>

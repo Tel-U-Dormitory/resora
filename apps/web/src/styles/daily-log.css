@@ -264,6 +264,8 @@ a.bal-context {
 }
 .bal-media-stack img {
 	width: 100%;
+	max-height: 70vh;
+	object-fit: contain;
 	border-radius: 1rem;
 	background: var(--surface-subtle);
 	box-shadow: 0 0 0 1px var(--border);
@@ -413,6 +415,15 @@ a.bal-context {
 	grid-template-columns: auto minmax(0, 1fr);
 	align-items: center;
 	gap: 1rem;
+}
+@media (min-width: 1200px) {
+	/* Building profile becomes a centred sidebar card next to the feed. */
+	.bal-profile[data-aside] {
+		grid-template-columns: minmax(0, 1fr);
+		justify-items: center;
+		padding: 1.5rem;
+		text-align: center;
+	}
 }
 .bal-stats {
 	display: grid;
