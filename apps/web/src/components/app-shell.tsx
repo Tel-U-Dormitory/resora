@@ -38,6 +38,8 @@ export function AppShell({
 	canAccessPenilaianWorkspace,
 	canManageDt,
 	canManageCms,
+	canSubmitAspiration,
+	canManageAspiration,
 	isSuperadmin,
 	isSr,
 	isDt = false,
@@ -51,6 +53,8 @@ export function AppShell({
 	canAccessPenilaianWorkspace?: boolean;
 	canManageDt?: boolean;
 	canManageCms?: boolean;
+	canSubmitAspiration?: boolean;
+	canManageAspiration?: boolean;
 	isSuperadmin: boolean;
 	isSr: boolean;
 	isDt?: boolean;
@@ -83,6 +87,8 @@ export function AppShell({
 		canAccessPenilaianWorkspace,
 		canManageDt,
 		canManageCms,
+		canSubmitAspiration,
+		canManageAspiration,
 		isSuperadmin,
 	};
 	const accountLabel = isSr

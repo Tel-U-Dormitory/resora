@@ -281,3 +281,50 @@ test("primary destinations include Inbox history and personal attendance under P
 	])
 		expect(getPrimaryDestination(route)).toBeNull();
 });
+
+test("Aspirasi links mirror backend capabilities", () => {
+	const hrefs = (input: Parameters<typeof getSidebarGroups>[0]) =>
+		getSidebarGroups(input)
+			.flatMap<NavigationItem>((group) => group.items)
+			.map((item) => item.href)
+			.filter((href) => href.includes("aspirasi"));
+	const base = { isSr: true, canManageEvents: false, isSuperadmin: false };
+	expect(
+		hrefs({ ...base, departmentCode: "MEDIA", canSubmitAspiration: true }),
+	).toEqual(["/aspirasi"]);
+	expect(
+		hrefs({ ...base, departmentCode: "MEDIA", canSubmitAspiration: false }),
+	).toEqual(["#aspirasi-anonim"]);
+	expect(
+		hrefs({
+			...base,
+			departmentCode: "HCO",
+			canSubmitAspiration: true,
+			canManageAspiration: true,
+		}),
+	).toEqual(["/aspirasi", "/aspirasi/kelola"]);
+	expect(
+		hrefs({
+			...base,
+			departmentCode: "INTI",
+			isSuperadmin: true,
+			canSubmitAspiration: true,
+			canManageAspiration: true,
+		}),
+	).toEqual(["/aspirasi", "/aspirasi/kelola"]);
+	expect(
+		hrefs({
+			isSr: false,
+			isDt: true,
+			canManageEvents: false,
+			isSuperadmin: false,
+			canSubmitAspiration: true,
+		}),
+	).toEqual(["/aspirasi"]);
+	expect(isSidebarLinkActive("/aspirasi", "/aspirasi/kelola", false)).toBe(
+		false,
+	);
+	expect(
+		isSidebarLinkActive("/aspirasi/kelola", "/aspirasi/kelola/x", false),
+	).toBe(true);
+});
