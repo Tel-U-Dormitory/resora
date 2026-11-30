@@ -4,6 +4,7 @@ export * from "./auth";
 export * from "./broadcast";
 export * from "./cms";
 export * from "./committee";
+export * from "./daily-log";
 export * from "./dt";
 export * from "./identity";
 export * from "./password-reset";
