@@ -1,3 +1,4 @@
+export * from "./aspiration";
 export * from "./attendance";
 export * from "./auth";
 export * from "./broadcast";
