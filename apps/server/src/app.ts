@@ -14,6 +14,7 @@ import express from "express";
 
 import { createContext } from "./context";
 import { DatabaseBackupError, type DownloadBackup } from "./database-backup";
+import { createPublicAspirationRouter } from "./public-aspiration";
 import { createPublicCmsRouter } from "./public-cms";
 
 export function resolveClientIp(
@@ -188,6 +189,7 @@ export function createApp(
 	});
 	// Public landing-page delivery: mounted before the credentialed CORS policy.
 	app.use("/api/public/cms", createPublicCmsRouter(services));
+	app.use("/api/public/aspirasi", createPublicAspirationRouter(services));
 	app.use(["/api/auth", "/trpc", "/api/admin"], (_req, res, next) => {
 		res.set("Cache-Control", "no-store");
 		next();
