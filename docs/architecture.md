@@ -542,7 +542,7 @@ source discrepancies and unresolved permissions. P2/P3/PX inform reuse only.
 | P3-01 Penilaian Sesama SR | Structured responses/exports; no explicit attachment requirement | Pending; do not require R2 for questionnaire data |
 | P3-02 Penilaian Maba ke SR | Structured responses/exports; no explicit attachment requirement | Pending; no assumed file archive |
 | PX-01 Proyek Event | Tasks/progress; no explicit attachment requirement | Pending/optional; no speculative file feature |
-| PX-02 Aspirasi Anonim | No explicit attachment requirement; possible future approved public content | Pending; source anonymity/moderation needs separate decisions |
+| PX-02 Aspirasi Anonim | No attachments; moderated public text only via `/api/public/aspirasi` | Implemented without files; anonymity design in [module PRD](modules/aspirasi/prd.md) §4 |
 | PX-03 Berita Acara SR Harian | Potential private documentation (FR-LOG-006), explicit safe public version (019/020) | Pending; originals never automatically public |
 
 #### Package, ownership and dependency direction
