@@ -31,6 +31,7 @@ export {
 	canAccessPersonalDt,
 	canAccessPersonalSr,
 	canManageBroadcast,
+	canManageCms,
 	canManageCommittee,
 	canManageDt,
 	canManageEventScoring,

@@ -1,6 +1,7 @@
 export * from "./attendance";
 export * from "./auth";
 export * from "./broadcast";
+export * from "./cms";
 export * from "./committee";
 export * from "./dt";
 export * from "./identity";

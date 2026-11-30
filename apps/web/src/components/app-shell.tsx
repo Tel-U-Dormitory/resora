@@ -37,6 +37,7 @@ export function AppShell({
 	canReadAttendancePoints,
 	canAccessPenilaianWorkspace,
 	canManageDt,
+	canManageCms,
 	isSuperadmin,
 	isSr,
 	isDt = false,
@@ -49,6 +50,7 @@ export function AppShell({
 	canReadAttendancePoints?: boolean;
 	canAccessPenilaianWorkspace?: boolean;
 	canManageDt?: boolean;
+	canManageCms?: boolean;
 	isSuperadmin: boolean;
 	isSr: boolean;
 	isDt?: boolean;
@@ -80,6 +82,7 @@ export function AppShell({
 		canReadAttendancePoints,
 		canAccessPenilaianWorkspace,
 		canManageDt,
+		canManageCms,
 		isSuperadmin,
 	};
 	const accountLabel = isSr

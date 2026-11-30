@@ -14,6 +14,7 @@ import express from "express";
 
 import { createContext } from "./context";
 import { DatabaseBackupError, type DownloadBackup } from "./database-backup";
+import { createPublicCmsRouter } from "./public-cms";
 
 export function resolveClientIp(
 	remoteAddress: string | undefined,
@@ -185,6 +186,8 @@ export function createApp(
 		});
 		next();
 	});
+	// Public landing-page delivery: mounted before the credentialed CORS policy.
+	app.use("/api/public/cms", createPublicCmsRouter(services));
 	app.use(["/api/auth", "/trpc", "/api/admin"], (_req, res, next) => {
 		res.set("Cache-Control", "no-store");
 		next();

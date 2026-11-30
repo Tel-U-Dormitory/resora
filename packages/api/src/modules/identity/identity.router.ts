@@ -48,6 +48,7 @@ import {
 } from "./accounts/account-period.schema";
 import {
 	canAccessPersonalSr,
+	canManageCms,
 	canManageDt,
 	canManageManualAttendance,
 	isValidSrAssignment,
@@ -217,6 +218,7 @@ export const identityRouter = router({
 			),
 			canOperateGeneralActivity: canOperateGeneralActivity(identity),
 			canManageDt: canManageDt(identity),
+			canManageCms: canManageCms(identity),
 			isSuperadmin: hasSuperadminPrivilege(identity),
 		};
 	}),
