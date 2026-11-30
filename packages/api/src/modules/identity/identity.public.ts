@@ -28,6 +28,7 @@ import { eligibleForManualGrant } from "./permission-catalog";
 
 export { isValidSrAssignment } from "@resora/db/organization";
 export {
+	canAccessDailyLog,
 	canAccessPersonalDt,
 	canAccessPersonalSr,
 	canManageAspiration,
@@ -41,6 +42,9 @@ export {
 	canReadAttendancePoints,
 	canReadBroadcast,
 	canSubmitAspiration,
+	canWriteDailyLog,
+	type DailyLogOversight,
+	dailyLogOversight,
 	hasSuperadminPrivilege,
 } from "./identity-policy";
 

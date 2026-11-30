@@ -70,6 +70,37 @@ export function canManageAspiration(identity: Identity) {
 	);
 }
 
+// Berita Acara Harian (PX-03 D1): penulis laporan adalah SR aktif dengan penugasan
+// sah. DT menunggu ACC PM (FR-LOG-001/008) dan belum diberi akses.
+export function canWriteDailyLog(identity: Identity) {
+	return (
+		canAccessPersonalSr(identity) &&
+		identity != null &&
+		isValidSrAssignment(identity.departmentCode, identity.positionCode)
+	);
+}
+
+export type DailyLogOversight =
+	| { kind: "ALL" }
+	| { kind: "DEPARTMENT"; departmentCode: string }
+	| null;
+
+// Pengawas berita acara (PX-03 D3): Pimpinan SR (Departemen INTI) dan SUPERADMIN
+// sah mengawasi seluruh laporan; KADEP mengawasi laporan departemennya. Kepala
+// gedung belum ada di data organisasi (TBD).
+export function dailyLogOversight(identity: Identity): DailyLogOversight {
+	if (hasSuperadminPrivilege(identity)) return { kind: "ALL" };
+	if (!canWriteDailyLog(identity) || identity?.actor !== "SR") return null;
+	if (identity.departmentCode === "INTI") return { kind: "ALL" };
+	if (identity.positionCode === "KADEP")
+		return { kind: "DEPARTMENT", departmentCode: identity.departmentCode };
+	return null;
+}
+
+export function canAccessDailyLog(identity: Identity) {
+	return canWriteDailyLog(identity) || dailyLogOversight(identity) !== null;
+}
+
 // Shared operational gate; SUPERADMIN overrides department/position, never eligibility.
 export function canManageInternalEvent(identity: Identity) {
 	return (

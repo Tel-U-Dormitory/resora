@@ -54,6 +54,7 @@ import {
 	isValidSrAssignment,
 } from "./identity.public";
 import {
+	canAccessDailyLog,
 	canManageAspiration,
 	canManageBroadcast,
 	canManageCommittee,
@@ -62,6 +63,8 @@ import {
 	canOperateGeneralActivity,
 	canReadAttendancePoints,
 	canSubmitAspiration,
+	canWriteDailyLog,
+	dailyLogOversight,
 	hasSuperadminPrivilege,
 } from "./identity-policy";
 
@@ -223,6 +226,9 @@ export const identityRouter = router({
 			canManageCms: canManageCms(identity),
 			canSubmitAspiration: canSubmitAspiration(identity),
 			canManageAspiration: canManageAspiration(identity),
+			canAccessDailyLog: canAccessDailyLog(identity),
+			canWriteDailyLog: canWriteDailyLog(identity),
+			canOverseeDailyLog: dailyLogOversight(identity) !== null,
 			isSuperadmin: hasSuperadminPrivilege(identity),
 		};
 	}),
