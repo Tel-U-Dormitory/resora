@@ -169,6 +169,27 @@ a.resora-menu-item:hover {
 	}
 }
 
+/* Collapsed menu "peek": overlays the content, which keeps its position. */
+@media (min-width: 1200px) {
+	/* The topbar (and its menu toggle) stays above the overlay, so the panel
+	   reads as starting below it and the toggle remains clickable. */
+	.resora-shell[data-peek] .resora-menu-brand {
+		visibility: hidden;
+	}
+	.resora-shell[data-peek] .resora-menu {
+		box-shadow:
+			1px 0 0 var(--border),
+			12px 0 32px -16px rgb(17 28 45 / 0.35);
+		animation: resoraMenuPeek 180ms cubic-bezier(0.2, 0, 0, 1);
+	}
+}
+@keyframes resoraMenuPeek {
+	from {
+		opacity: 0;
+		transform: translateX(-0.75rem);
+	}
+}
+
 /* Body + topbar */
 .resora-shell-body {
 	display: flex;
@@ -306,8 +327,13 @@ a.resora-menu-item:hover {
 	padding: 0.5rem var(--page-gutter) var(--dock-clearance);
 }
 @media (min-width: 1200px) {
+	/* One gutter on both sides of the content, matching the topbar, whether
+	   the menu is open or collapsed. Pages fill the space in between. */
 	.resora-workspace .resora-shell-content {
 		padding: 0.5rem 1.875rem 2.5rem;
+	}
+	.resora-workspace .resora-page:not([class*="max-w-"]) {
+		max-width: none;
 	}
 }
 .resora-workspace
@@ -381,7 +407,8 @@ a.resora-menu-item:hover {
 	}
 }
 @media (prefers-reduced-motion: reduce) {
-	.resora-menu-sub {
+	.resora-menu-sub,
+	.resora-shell[data-peek] .resora-menu {
 		animation: none;
 	}
 }

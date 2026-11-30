@@ -957,9 +957,6 @@
 }
 
 @media (min-width: 1200px) {
-	.n-page {
-		max-width: 60rem;
-	}
 	.n-dock,
 	.n-fab-slot {
 		display: none;

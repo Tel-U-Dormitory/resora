@@ -9,7 +9,7 @@ import {
 import { Inbox, Menu } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { type ReactNode, useEffect, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import { UserMenu } from "@/features/identity/public";
 import { AppNavigation } from "./app-navigation";
 import { ModeToggle } from "./mode-toggle";
@@ -64,6 +64,23 @@ export function AppShell({
 }) {
 	const pathname = usePathname();
 	const [menuOpen, setMenuOpen] = useState(true);
+	// Desktop "peek": while the menu is collapsed, hovering or focusing the
+	// navigation shows the menu as an overlay without moving the content.
+	const [peek, setPeek] = useState(false);
+	const peekTimer = useRef<number | undefined>(undefined);
+	const openPeek = () => {
+		window.clearTimeout(peekTimer.current);
+		if (!menuOpen) setPeek(true);
+	};
+	const closePeek = (delay = 150) => {
+		window.clearTimeout(peekTimer.current);
+		peekTimer.current = window.setTimeout(() => setPeek(false), delay);
+	};
+	// biome-ignore lint/correctness/useExhaustiveDependencies: close the overlay after navigating
+	useEffect(() => {
+		setPeek(false);
+	}, [pathname]);
+	useEffect(() => () => window.clearTimeout(peekTimer.current), []);
 	const [scrolled, setScrolled] = useState(false);
 	useEffect(() => {
 		const onScroll = () => setScrolled(window.scrollY > 4);
@@ -112,6 +129,8 @@ export function AppShell({
 
 	const toggleMenu = () => {
 		const next = !menuOpen;
+		window.clearTimeout(peekTimer.current);
+		setPeek(false);
 		setMenuOpen(next);
 		try {
 			localStorage.setItem(MENU_STORAGE_KEY, String(!next));
@@ -125,6 +144,7 @@ export function AppShell({
 			<div
 				className="resora-workspace resora-shell min-h-dvh"
 				data-menu={menuOpen ? "open" : "closed"}
+				data-peek={peek && !menuOpen ? "" : undefined}
 			>
 				<a
 					href="#workspace-content"
@@ -132,8 +152,26 @@ export function AppShell({
 				>
 					Lewati navigasi
 				</a>
-				<aside className="resora-shell-aside" aria-label="Navigasi utama">
-					<WorkspaceNav capabilities={capabilities} showMenu={menuOpen} />
+				<aside
+					className="resora-shell-aside"
+					aria-label="Navigasi utama"
+					onMouseEnter={openPeek}
+					onMouseLeave={() => closePeek()}
+					onFocus={openPeek}
+					onBlur={(event) => {
+						if (
+							!event.currentTarget.contains(event.relatedTarget as Node | null)
+						)
+							closePeek(0);
+					}}
+					onKeyDown={(event) => {
+						if (event.key === "Escape" && peek) closePeek(0);
+					}}
+				>
+					<WorkspaceNav
+						capabilities={capabilities}
+						showMenu={menuOpen || peek}
+					/>
 				</aside>
 
 				<div className="resora-shell-body">
