@@ -87,4 +87,23 @@ describe("penilaian UI helpers", () => {
 			"belum dapat memproses permintaan",
 		);
 	});
+
+	test("penilaianErrorMessage shows only marked validation text, never raw input errors", () => {
+		const badRequest = (message: string) =>
+			new TRPCClientError(message, {
+				result: {
+					error: { message, code: -32600, data: { code: "BAD_REQUEST" } },
+				},
+			} as never);
+		expect(
+			penilaianErrorMessage(
+				badRequest("FORM_VALIDATION: Tambahkan minimal satu pertanyaan."),
+			),
+		).toBe("Tambahkan minimal satu pertanyaan.");
+		const zodJson =
+			'[{"code":"too_small","path":["title"],"message":"Too small"}]';
+		const shown = penilaianErrorMessage(badRequest(zodJson));
+		expect(shown).not.toContain("too_small");
+		expect(shown).toContain("Periksa kembali");
+	});
 });

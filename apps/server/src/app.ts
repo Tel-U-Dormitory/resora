@@ -323,7 +323,15 @@ export function createApp(
 		"/trpc",
 		createExpressMiddleware({
 			router: appRouter,
-			createContext: (opts) => createContext(services, opts),
+			createContext: async (opts) => ({
+				...(await createContext(services, opts)),
+				// Same selection as the auth limiter; used by public form rate limits.
+				clientIp: resolveClientIp(
+					opts.req.socket.remoteAddress,
+					opts.req.headers["x-vercel-forwarded-for"],
+					isVercel,
+				),
+			}),
 		}),
 	);
 	app.get("/", (_req, res) => res.status(200).send("OK"));

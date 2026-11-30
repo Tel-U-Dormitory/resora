@@ -27,6 +27,7 @@ export type SidebarNavHref =
 	| "/events?view=manage"
 	| "/committees"
 	| "/penilaian"
+	| "/penilaian/isi"
 	| "/pelanggaran"
 	| "/dt"
 	| "/admin/users"
@@ -114,6 +115,11 @@ export function getSidebarGroups({
 						href: "/attendance/history",
 						icon: "history",
 					},
+					{
+						title: "Isi Formulir Penilaian",
+						href: "/penilaian/isi",
+						icon: "peerReview",
+					},
 				] as SidebarNavItem[])
 			: []),
 		...((process.env.NODE_ENV === "development" ||
@@ -154,13 +160,6 @@ export function getSidebarGroups({
 						title: "Manajemen Prestasi",
 						href: "#manajemen-prestasi",
 						icon: "achievements",
-						disabled: true,
-						badge: "Segera hadir",
-					},
-					{
-						title: "Penilaian Sesama SR",
-						href: "#penilaian-sesama-sr",
-						icon: "peerReview",
 						disabled: true,
 						badge: "Segera hadir",
 					},
@@ -300,20 +299,6 @@ export function getSidebarGroups({
 										},
 									] as SidebarNavItem[])
 								: []),
-							...(canAccessPenilaianWorkspace ||
-							canManageEvents ||
-							departmentCode === "HCO" ||
-							isSuperadmin
-								? ([
-										{
-											title: "Penilaian Maba ke SR",
-											href: "#penilaian-maba",
-											icon: "mabaSurvey",
-											disabled: true,
-											badge: "Segera hadir",
-										},
-									] as SidebarNavItem[])
-								: []),
 						],
 					},
 				]
@@ -411,6 +396,7 @@ export function isSidebarLinkActive(
 	if (href === "/dt") {
 		return dtEventsView || pathname === "/dt" || pathname.startsWith("/dt/");
 	}
+	if (href === "/penilaian") return pathname === "/penilaian";
 	if (href === "/events?view=manage") return managingEvents && !dtEventsView;
 	if (href === "/events")
 		return (

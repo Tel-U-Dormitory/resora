@@ -951,6 +951,9 @@
 	.resora-shell:has([data-native-page]) .resora-shell-content {
 		padding-top: 0 !important;
 	}
+	.resora-shell [data-slot="form-submit-bar"] {
+		bottom: calc(var(--n-bottom-space) + 0.5rem);
+	}
 }
 
 @media (min-width: 1200px) {

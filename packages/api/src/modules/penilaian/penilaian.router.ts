@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { protectedProcedure, router } from "../../index";
+import { penilaianFormsRouter } from "./forms/forms.router";
 import {
 	configurePeriodEventSchema,
 	confirmGformImportSchema,
@@ -75,6 +76,7 @@ import {
 } from "./penilaian-scoring.service";
 
 export const penilaianRouter = router({
+	forms: penilaianFormsRouter,
 	myCapabilities: protectedProcedure
 		.input(z.void())
 		.query(({ ctx }) => getPenilaianCapabilities(ctx.db, ctx.identity)),

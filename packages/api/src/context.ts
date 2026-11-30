@@ -9,4 +9,6 @@ export type Context = {
 	qrSigningSecret?: string;
 	// Backend-only configuration for transaction-bound Better Auth internal creation.
 	authConfig?: AuthConfig;
+	// Resolved client IP for public endpoint rate limits; never an identity.
+	clientIp?: string;
 };

@@ -49,6 +49,21 @@ export type EvaluationAttendanceStatus =
 	| "IZIN_DI_LUAR_5K"
 	| "ALFA";
 export type EvaluationPointTransactionType = "ADDITION" | "DEDUCTION";
+export type EvaluationFormAudience = "SR" | "EXTERNAL";
+export type EvaluationFormRespondentRole = "SR" | "MABA" | "ASUS" | "DITMAWA";
+export type EvaluationFormTargetScope = "BUILDING" | "DEPARTMENT" | "ALL";
+export type EvaluationFormLinkedComponent =
+	| "NONE"
+	| "SR_MABA"
+	| "EXTERNAL_ASUS_DITMAWA";
+export type EvaluationFormStatus = "DRAFT" | "PUBLISHED" | "CLOSED";
+export type EvaluationFormQuestionKind =
+	| "SCALE_5"
+	| "CHOICE"
+	| "SHORT_TEXT"
+	| "PARAGRAPH";
+/** Answers keyed by question id: scale/choice index as number, text as string. */
+export type EvaluationFormAnswers = Record<string, number | string>;
 export type EvaluationPointTransactionStatus =
 	| "PENDING"
 	| "APPROVED"
@@ -524,7 +539,7 @@ export const evaluationAudits = pgTable(
 	(t) => [
 		check(
 			"evaluation_audits_entity_valid",
-			sql`${t.entityType} IN ('PERIOD', 'PERIOD_EVENT', 'EVENT_SCORE', 'DEPARTMENT_SCORE', 'GFORM_IMPORT', 'ATTENDANCE_FALLBACK', 'POINT_TRANSACTION', 'FINALIZATION')`,
+			sql`${t.entityType} IN ('PERIOD', 'PERIOD_EVENT', 'EVENT_SCORE', 'DEPARTMENT_SCORE', 'GFORM_IMPORT', 'ATTENDANCE_FALLBACK', 'POINT_TRANSACTION', 'FINALIZATION', 'FORM', 'FORM_RESPONSE')`,
 		),
 		check(
 			"evaluation_audits_nonblank",
@@ -539,6 +554,167 @@ export const evaluationAudits = pgTable(
 			t.createdAt,
 		),
 		index("evaluation_audits_actor_time_idx").on(t.actorUserId, t.createdAt),
+	],
+).enableRLS();
+
+// P3-01/P3-02 custom evaluation forms (docs/modules/penilaian/forms-prd.md).
+export const evaluationForms = pgTable(
+	"evaluation_forms",
+	{
+		id: uuid("id").defaultRandom().primaryKey(),
+		evaluationPeriodId: uuid("evaluation_period_id")
+			.notNull()
+			.references(() => evaluationPeriods.id),
+		title: text("title").notNull(),
+		description: text("description"),
+		audience: text("audience").$type<EvaluationFormAudience>().notNull(),
+		respondentRole: text("respondent_role")
+			.$type<EvaluationFormRespondentRole>()
+			.notNull(),
+		targetScope: text("target_scope")
+			.$type<EvaluationFormTargetScope>()
+			.notNull(),
+		linkedComponent: text("linked_component")
+			.$type<EvaluationFormLinkedComponent>()
+			.notNull()
+			.default("NONE"),
+		cycleNumber: integer("cycle_number").notNull().default(1),
+		status: text("status")
+			.$type<EvaluationFormStatus>()
+			.notNull()
+			.default("DRAFT"),
+		opensAt: timestamp("opens_at", { withTimezone: true }).notNull(),
+		closesAt: timestamp("closes_at", { withTimezone: true }).notNull(),
+		publicToken: text("public_token").notNull(),
+		createdByUserId: text("created_by_user_id")
+			.notNull()
+			.references(() => user.id),
+		publishedAt: timestamp("published_at", { withTimezone: true }),
+		closedAt: timestamp("closed_at", { withTimezone: true }),
+		createdAt: timestamp("created_at", { withTimezone: true })
+			.defaultNow()
+			.notNull(),
+		updatedAt: timestamp("updated_at", { withTimezone: true })
+			.defaultNow()
+			.$onUpdate(() => new Date())
+			.notNull(),
+	},
+	(t) => [
+		check(
+			"evaluation_forms_title_nonblank",
+			sql`length(btrim(${t.title})) > 0`,
+		),
+		check(
+			"evaluation_forms_audience_valid",
+			sql`${t.audience} IN ('SR', 'EXTERNAL')`,
+		),
+		check(
+			"evaluation_forms_role_valid",
+			sql`(${t.audience} = 'SR' AND ${t.respondentRole} = 'SR') OR (${t.audience} = 'EXTERNAL' AND ${t.respondentRole} IN ('MABA', 'ASUS', 'DITMAWA'))`,
+		),
+		check(
+			"evaluation_forms_scope_valid",
+			sql`${t.targetScope} IN ('BUILDING', 'DEPARTMENT', 'ALL') AND NOT (${t.audience} = 'EXTERNAL' AND ${t.targetScope} = 'DEPARTMENT')`,
+		),
+		check(
+			"evaluation_forms_component_valid",
+			sql`${t.linkedComponent} = 'NONE' OR (${t.linkedComponent} = 'SR_MABA' AND ${t.respondentRole} IN ('SR', 'MABA') AND ${t.targetScope} = 'BUILDING') OR (${t.linkedComponent} = 'EXTERNAL_ASUS_DITMAWA' AND ${t.respondentRole} IN ('ASUS', 'DITMAWA'))`,
+		),
+		check("evaluation_forms_cycle_valid", sql`${t.cycleNumber} >= 1`),
+		check(
+			"evaluation_forms_status_valid",
+			sql`${t.status} IN ('DRAFT', 'PUBLISHED', 'CLOSED')`,
+		),
+		check("evaluation_forms_window_valid", sql`${t.closesAt} > ${t.opensAt}`),
+		uniqueIndex("evaluation_forms_public_token_idx").on(t.publicToken),
+		index("evaluation_forms_period_idx").on(t.evaluationPeriodId),
+	],
+).enableRLS();
+
+export const evaluationFormQuestions = pgTable(
+	"evaluation_form_questions",
+	{
+		id: uuid("id").defaultRandom().primaryKey(),
+		formId: uuid("form_id")
+			.notNull()
+			.references(() => evaluationForms.id, { onDelete: "cascade" }),
+		position: integer("position").notNull(),
+		kind: text("kind").$type<EvaluationFormQuestionKind>().notNull(),
+		title: text("title").notNull(),
+		description: text("description"),
+		required: boolean("required").notNull().default(true),
+		options: jsonb("options").$type<string[]>(),
+	},
+	(t) => [
+		check(
+			"evaluation_form_questions_kind_valid",
+			sql`${t.kind} IN ('SCALE_5', 'CHOICE', 'SHORT_TEXT', 'PARAGRAPH')`,
+		),
+		check(
+			"evaluation_form_questions_title_nonblank",
+			sql`length(btrim(${t.title})) > 0`,
+		),
+		check(
+			"evaluation_form_questions_options_valid",
+			sql`(${t.kind} = 'CHOICE' AND jsonb_typeof(${t.options}) = 'array' AND jsonb_array_length(${t.options}) BETWEEN 2 AND 10) OR (${t.kind} <> 'CHOICE' AND ${t.options} IS NULL)`,
+		),
+		uniqueIndex("evaluation_form_questions_position_idx").on(
+			t.formId,
+			t.position,
+		),
+	],
+).enableRLS();
+
+export const evaluationFormResponses = pgTable(
+	"evaluation_form_responses",
+	{
+		id: uuid("id").defaultRandom().primaryKey(),
+		formId: uuid("form_id")
+			.notNull()
+			.references(() => evaluationForms.id),
+		// Normalized NIM (SR username or self-declared external NIM).
+		respondentKey: text("respondent_key").notNull(),
+		respondentUserId: text("respondent_user_id").references(() => user.id),
+		respondentName: text("respondent_name").notNull(),
+		targetUserId: text("target_user_id")
+			.notNull()
+			.references(() => user.id),
+		buildingCode: text("building_code"),
+		answers: jsonb("answers").$type<EvaluationFormAnswers>().notNull(),
+		scaleTotal: integer("scale_total"),
+		gformResponseId: uuid("gform_response_id").references(
+			() => evaluationGformResponses.id,
+			{ onDelete: "set null" },
+		),
+		excludedAt: timestamp("excluded_at", { withTimezone: true }),
+		excludedByUserId: text("excluded_by_user_id").references(() => user.id),
+		exclusionReason: text("exclusion_reason"),
+		submittedAt: timestamp("submitted_at", { withTimezone: true })
+			.defaultNow()
+			.notNull(),
+	},
+	(t) => [
+		check(
+			"evaluation_form_responses_text_nonblank",
+			sql`length(btrim(${t.respondentKey})) > 0 AND length(btrim(${t.respondentName})) > 0`,
+		),
+		check(
+			"evaluation_form_responses_answers_object",
+			sql`jsonb_typeof(${t.answers}) = 'object'`,
+		),
+		check(
+			"evaluation_form_responses_exclusion_consistent",
+			sql`(${t.excludedAt} IS NULL AND ${t.excludedByUserId} IS NULL AND ${t.exclusionReason} IS NULL) OR (${t.excludedAt} IS NOT NULL AND ${t.excludedByUserId} IS NOT NULL AND length(btrim(${t.exclusionReason})) > 0)`,
+		),
+		uniqueIndex("evaluation_form_responses_dedup_idx").on(
+			t.formId,
+			t.respondentKey,
+			t.targetUserId,
+		),
+		index("evaluation_form_responses_form_target_idx").on(
+			t.formId,
+			t.targetUserId,
+		),
 	],
 ).enableRLS();
 

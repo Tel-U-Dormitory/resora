@@ -7,6 +7,7 @@ import { usePageSubnav, useUrlTab } from "@/components/page-subnav";
 import { Card, CardContent } from "@/components/ui/card";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { trpc } from "@/utils/trpc";
+import { FormsManagerPanel } from "./forms/forms-manager-panel";
 import { PenilaianAdminPanel } from "./penilaian-admin-panel";
 import { PenilaianAnalyticsPanel } from "./penilaian-analytics-panel";
 import { PenilaianInputPanel } from "./penilaian-input-panel";
@@ -18,7 +19,7 @@ import {
 	penilaianStatusBadgeClass,
 } from "./penilaian-ui";
 
-type TabId = "recap" | "input" | "points" | "analytics" | "manage";
+type TabId = "recap" | "input" | "points" | "analytics" | "forms" | "manage";
 
 export function PenilaianWorkspace() {
 	const [selectedPeriodId, setSelectedPeriodId] = useState("");
@@ -64,6 +65,7 @@ export function PenilaianWorkspace() {
 	const canManageTab = Boolean(
 		caps && (caps.canManageGovernance || caps.canManageRoutine),
 	);
+	const canManageForms = Boolean(caps?.canManageRoutine);
 
 	const availableTabs = useMemo(() => {
 		const tabs: Array<{ id: TabId; label: string }> = [];
@@ -75,11 +77,14 @@ export function PenilaianWorkspace() {
 		if (canSeeAnalytics) {
 			tabs.push({ id: "analytics", label: "Analitik & Rekap SR" });
 		}
+		if (canManageForms) {
+			tabs.push({ id: "forms", label: "Formulir" });
+		}
 		if (canManageTab) {
 			tabs.push({ id: "manage", label: "Kelola & Impor" });
 		}
 		return tabs;
-	}, [caps?.isSr, canSeeAnalytics, canManageTab]);
+	}, [caps?.isSr, canSeeAnalytics, canManageForms, canManageTab]);
 
 	const [activeTab, setActiveTab] = useUrlTab<TabId>(
 		availableTabs.map((t) => t.id),
@@ -259,6 +264,15 @@ export function PenilaianWorkspace() {
 					evaluationPeriodId={activePeriod.id}
 					canViewPreFinal={caps.canViewPreFinal}
 					canViewAllFinal={caps.canViewAllFinal}
+				/>
+			)}
+
+			{activeTab === "forms" && activePeriod && caps && canManageForms && (
+				<FormsManagerPanel
+					key={activePeriod.id}
+					evaluationPeriodId={activePeriod.id}
+					periodStatus={activePeriod.status}
+					canViewComments={caps.canViewComments}
 				/>
 			)}
 
