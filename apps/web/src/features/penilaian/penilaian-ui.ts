@@ -159,23 +159,54 @@ const errorMessages: Record<string, string> = {
 	CORRECTION_REQUIRES_REVISION_OR_OPEN:
 		"Koreksi nilai hanya diizinkan saat periode berstatus OPEN atau REVISING.",
 	PASSWORD_CHANGE_REQUIRED: "Ganti password terlebih dahulu untuk melanjutkan.",
+	FORM_NOT_FOUND: "Formulir penilaian tidak ditemukan.",
+	FORM_LOCKED:
+		"Pertanyaan dan pengaturan utama formulir terkunci setelah dipublikasikan.",
+	FORM_CLOSED: "Formulir sudah ditutup dan tidak dapat diubah.",
+	FORM_NOT_OPEN: "Formulir belum dibuka atau sudah ditutup.",
+	FORM_NOT_DRAFT: "Aksi ini hanya berlaku saat formulir berstatus Draft.",
+	FORM_NOT_PUBLISHED: "Formulir belum dipublikasikan.",
+	FORM_SELF_EVALUATION: "Responden tidak dapat menilai diri sendiri.",
+	FORM_TARGET_NOT_ELIGIBLE:
+		"SR target tidak termasuk dalam cakupan formulir ini.",
+	FORM_ANSWER_INCOMPLETE: "Masih ada pertanyaan wajib yang belum dijawab.",
+	FORM_ANSWER_INVALID: "Ada jawaban yang tidak sesuai format atau rentang.",
+	FORM_ALREADY_SUBMITTED: "Kamu sudah pernah menilai SR ini.",
+	FORM_HAS_RESPONSES:
+		"Formulir yang sudah memiliki respons tidak dapat dihapus.",
+	FORM_RESPONSE_EXCLUDED: "Respons ini sudah dikecualikan.",
+	FORM_RESPONSE_ACTIVE: "Respons ini sudah aktif.",
+	FORM_RESPONSE_DUPLICATE_COMPONENT:
+		"Sudah ada respons lain dari responden dan target yang sama di komponen penilaian.",
+	FORM_RATE_LIMITED:
+		"Terlalu banyak permintaan dalam waktu singkat. Coba lagi sebentar.",
 };
 
 export function penilaianErrorMessage(error: unknown): string {
 	if (error instanceof TRPCClientError) {
 		const mapped = errorMessages[error.message];
 		if (mapped) return mapped;
+		// Surface server validation messages (e.g. publishErrors / formSettingsErrors).
+		if (
+			error.data?.code === "BAD_REQUEST" &&
+			error.message &&
+			!/^[A-Z0-9_]+$/.test(error.message)
+		) {
+			return error.message;
+		}
 		switch (error.data?.code) {
 			case "UNAUTHORIZED":
 				return "Sesi telah berakhir. Silakan masuk kembali.";
 			case "FORBIDDEN":
 				return "Kamu belum memiliki izin untuk tindakan penilaian ini.";
 			case "BAD_REQUEST":
-				return "Periksa kembali data penilaian atau format CSV yang diisi.";
+				return "Periksa kembali data penilaian atau format yang diisi.";
 			case "NOT_FOUND":
-				return "Data periode atau anggota tidak ditemukan.";
+				return "Data periode, formulir, atau anggota tidak ditemukan.";
 			case "CONFLICT":
 				return "Data telah berubah atau sudah pernah dikirim sebelumnya. Muat ulang halaman.";
+			case "TOO_MANY_REQUESTS":
+				return "Terlalu banyak permintaan dalam waktu singkat. Coba lagi sebentar.";
 			case "PRECONDITION_FAILED":
 				return "Syarat kelengkapan sebelum finalisasi belum terpenuhi.";
 		}

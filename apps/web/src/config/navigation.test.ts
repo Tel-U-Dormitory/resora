@@ -13,7 +13,6 @@ const UPCOMING_SR_HREFS = [
 	"#keluhan-fasilitas",
 	"#pendaftaran-event",
 	"#manajemen-prestasi",
-	"#penilaian-sesama-sr",
 	"#berita-acara-harian",
 	"#aspirasi-anonim",
 	"#proyek-event",
@@ -51,7 +50,12 @@ test("global, senior-resident, department and administration groups follow backe
 					);
 					expect(srGroup?.items.map((item) => item.href) ?? []).toEqual([
 						...(isSr
-							? (["/events", "/scan", "/attendance/history"] as const)
+							? ([
+									"/events",
+									"/scan",
+									"/attendance/history",
+									"/penilaian/isi",
+								] as const)
 							: []),
 						...(hasViolations(isSr, isSuperadmin)
 							? (["/pelanggaran"] as const)
@@ -69,7 +73,6 @@ test("global, senior-resident, department and administration groups follow backe
 						expect(deptGroup.items.map((item) => item.href)).toEqual([
 							...(canAccessPenilaianWorkspace ? (["/penilaian"] as const) : []),
 							...(canManageEvents ? (["/events?view=manage"] as const) : []),
-							"#penilaian-maba",
 						]);
 					}
 
@@ -87,7 +90,9 @@ test("global, senior-resident, department and administration groups follow backe
 							.find((group) => group.id === "administration")
 							?.items.map((item) => item.href) ?? [],
 					).toEqual(
-						isSuperadmin ? ["/admin/users", "/admin/periods", "#cms-website"] : [],
+						isSuperadmin
+							? ["/admin/users", "/admin/periods", "#cms-website"]
+							: [],
 					);
 					expect(groups.every((group) => group.items.length > 0)).toBe(true);
 				}
@@ -156,6 +161,12 @@ test("period settings and accounts highlight independently", () => {
 	expect(isSidebarLinkActive("/admin/periods", "/admin/users", false)).toBe(
 		false,
 	);
+	expect(isSidebarLinkActive("/penilaian", "/penilaian/isi", false)).toBe(
+		false,
+	);
+	expect(isSidebarLinkActive("/penilaian/isi", "/penilaian/isi", false)).toBe(
+		true,
+	);
 });
 
 test("Apps reuses sidebar capabilities and excludes primary destinations, disabled items, and QR", () => {
@@ -169,6 +180,7 @@ test("Apps reuses sidebar capabilities and excludes primary destinations, disabl
 	expect(participant.map((item) => item.href)).toEqual([
 		"/events",
 		"/attendance/history",
+		"/penilaian/isi",
 		...(process.env.NODE_ENV === "development" ||
 		process.env.NODE_ENV === "test"
 			? (["/pelanggaran"] as const)
@@ -220,7 +232,7 @@ test("Apps reuses sidebar capabilities and excludes primary destinations, disabl
 			canAccessPenilaianWorkspace: true,
 			isSuperadmin: false,
 		}).map((item) => item.href),
-	).toEqual([...UPCOMING_SR_HREFS, "#penilaian-maba"]);
+	).toEqual([...UPCOMING_SR_HREFS]);
 	expect(
 		getUpcomingAppItems({
 			isSr: true,

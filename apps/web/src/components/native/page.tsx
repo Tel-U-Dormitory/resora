@@ -16,6 +16,7 @@ export function Page({
 	title,
 	subtitle,
 	back,
+	onBack,
 	actions,
 	toolbar,
 	banner,
@@ -27,6 +28,8 @@ export function Page({
 	subtitle?: ReactNode;
 	/** Route to return to; `true` uses history back with a dashboard fallback. */
 	back?: Route | true;
+	/** Optional in-memory back handler (overrides router back when provided). */
+	onBack?: () => void;
 	/** At most two icon actions plus overflow; use `AppBarAction`. */
 	actions?: ReactNode;
 	/** Segmented control or chip row pinned under the app bar. */
@@ -50,16 +53,18 @@ export function Page({
 		return () => observer.disconnect();
 	}, []);
 
+	const hasBack = Boolean(back || onBack);
+
 	return (
 		<div
 			className={cn("n-page", className)}
 			data-native-page=""
-			data-child={back ? "" : undefined}
+			data-child={hasBack ? "" : undefined}
 		>
 			<span ref={sentinel} className="n-page-sentinel" aria-hidden="true" />
 			<header className="n-appbar" data-scrolled={scrolled || undefined}>
 				<div className="n-appbar-row">
-					{back && <BackButton to={back} />}
+					{hasBack && <BackButton to={back ?? true} onBack={onBack} />}
 					<div className="n-appbar-titles">
 						<h1 className="n-appbar-title">{title}</h1>
 						{subtitle && <p className="n-appbar-subtitle">{subtitle}</p>}
@@ -80,8 +85,19 @@ export function Page({
 	);
 }
 
-function BackButton({ to }: { to: Route | true }) {
+function BackButton({ to, onBack }: { to: Route | true; onBack?: () => void }) {
 	const router = useRouter();
+	if (onBack)
+		return (
+			<button
+				type="button"
+				className="n-icon-btn n-appbar-back"
+				aria-label="Kembali"
+				onClick={onBack}
+			>
+				<ArrowLeft aria-hidden="true" />
+			</button>
+		);
 	if (to === true)
 		return (
 			<button
