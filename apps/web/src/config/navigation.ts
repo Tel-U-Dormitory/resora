@@ -31,6 +31,9 @@ export type SidebarNavHref =
 	| "/pelanggaran"
 	| "/dt"
 	| "/cms"
+	| "/aspirasi"
+	| "/aspirasi/kelola"
+	| "/berita-acara"
 	| "/admin/users"
 	| "/admin/periods";
 
@@ -87,6 +90,9 @@ export function getSidebarGroups({
 	canAccessPenilaianWorkspace = false,
 	canManageDt = false,
 	canManageCms = false,
+	canSubmitAspiration = false,
+	canManageAspiration = false,
+	canAccessDailyLog = false,
 	isSuperadmin,
 }: {
 	isSr: boolean;
@@ -98,6 +104,9 @@ export function getSidebarGroups({
 	canAccessPenilaianWorkspace?: boolean;
 	canManageDt?: boolean;
 	canManageCms?: boolean;
+	canSubmitAspiration?: boolean;
+	canManageAspiration?: boolean;
+	canAccessDailyLog?: boolean;
 	isSuperadmin: boolean;
 }) {
 	void canReadAttendancePoints;
@@ -113,8 +122,43 @@ export function getSidebarGroups({
 		],
 	};
 	const showCmsInMedia = departmentCode === "MEDIA" && canManageCms;
+	// Backend canSubmitAspiration/canManageAspiration are the authority (PX-02).
+	const aspirationItem: SidebarNavItem = {
+		title: "Aspirasi Anonim",
+		href: "/aspirasi",
+		icon: "aspiration",
+	};
+	const aspirationPlaceholder: SidebarNavItem = {
+		title: "Aspirasi Anonim",
+		href: "#aspirasi-anonim",
+		icon: "aspiration",
+		disabled: true,
+		badge: "Segera hadir",
+	};
+	const aspirationManageItem: SidebarNavItem = {
+		title: "Kelola aspirasi",
+		href: "/aspirasi/kelola",
+		icon: "aspiration",
+	};
+	const showAspirationInHco = departmentCode === "HCO" && canManageAspiration;
+	// Backend canAccessDailyLog is the authority (PX-03); DT stays "Segera hadir".
+	const dailyLogItem: SidebarNavItem = {
+		title: "Berita Acara Harian",
+		href: "/berita-acara",
+		icon: "dailyLog",
+	};
+	const dailyLogPlaceholder: SidebarNavItem = {
+		title: "Berita Acara Harian",
+		href: "#berita-acara-harian",
+		icon: "dailyLog",
+		disabled: true,
+		badge: "Segera hadir",
+	};
 	const hasDepartmentAccess =
-		canManageEvents || canManageCommittee || canAccessPenilaianWorkspace;
+		canManageEvents ||
+		canManageCommittee ||
+		canAccessPenilaianWorkspace ||
+		showAspirationInHco;
 	const departmentTitle =
 		departmentCode && departmentCode !== "ADAPTIF"
 			? `Departemen · ${departmentCode}`
@@ -177,20 +221,8 @@ export function getSidebarGroups({
 						disabled: true,
 						badge: "Segera hadir",
 					},
-					{
-						title: "Berita Acara Harian",
-						href: "#berita-acara-harian",
-						icon: "dailyLog",
-						disabled: true,
-						badge: "Segera hadir",
-					},
-					{
-						title: "Aspirasi Anonim",
-						href: "#aspirasi-anonim",
-						icon: "aspiration",
-						disabled: true,
-						badge: "Segera hadir",
-					},
+					canAccessDailyLog ? dailyLogItem : dailyLogPlaceholder,
+					canSubmitAspiration ? aspirationItem : aspirationPlaceholder,
 					{
 						title: "Proyek Event",
 						href: "#proyek-event",
@@ -218,13 +250,7 @@ export function getSidebarGroups({
 					disabled: true,
 					badge: "Segera hadir",
 				},
-				{
-					title: "Aspirasi Anonim",
-					href: "#aspirasi-anonim",
-					icon: "aspiration",
-					disabled: true,
-					badge: "Segera hadir",
-				},
+				canSubmitAspiration ? aspirationItem : aspirationPlaceholder,
 			]
 		: [];
 
@@ -313,6 +339,7 @@ export function getSidebarGroups({
 										},
 									] as SidebarNavItem[])
 								: []),
+							...(showAspirationInHco ? [aspirationManageItem] : []),
 						],
 					},
 				]
@@ -334,6 +361,9 @@ export function getSidebarGroups({
 						items: [
 							...ADMIN_NAVIGATION,
 							...(showCmsInMedia ? [] : [cmsItem]),
+							...(canManageAspiration && !showAspirationInHco
+								? [aspirationManageItem]
+								: []),
 						] as SidebarNavItem[],
 					},
 				]
@@ -397,6 +427,7 @@ export function isSidebarLinkActive(
 		return dtEventsView || pathname === "/dt" || pathname.startsWith("/dt/");
 	}
 	if (href === "/penilaian") return pathname === "/penilaian";
+	if (href === "/aspirasi") return pathname === "/aspirasi";
 	if (href === "/events?view=manage") return managingEvents && !dtEventsView;
 	if (href === "/events")
 		return (

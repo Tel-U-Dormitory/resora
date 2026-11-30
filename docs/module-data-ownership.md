@@ -15,6 +15,8 @@ public data API for domain consumers.
 | Broadcast | broadcasts |
 | Pelanggaran | violations_reports, violations_audits, violations_upload_intents |
 | CMS | cms_contents, cms_media, cms_upload_intents, cms_content_media, cms_public_renditions, cms_audits |
+| Aspiration | aspirations, aspiration_notes, aspiration_audits, aspiration_submission_counters |
+| Daily log (`daily-log`) | daily_logs, daily_log_media, daily_log_upload_intents, daily_log_notes, daily_log_audits |
 | Penilaian (planned F1) | `evaluation_*` tables (evaluation periods, event/department assessments, GForm SR/Maba & external imports, fallback attendance entries, bonus/deduction point transactions, revision versions, and append-only evaluation audits) |
 | Manajemen DT (`dt`) | `dt_memberships`, `dt_assignment_histories`, `dt_audits` (periode, status keanggotaan, riwayat penugasan, dan audit append-only Dorm Team) |
 
