@@ -1,3 +1,4 @@
+import { FORM_VALIDATION_PREFIX } from "@resora/api/modules/penilaian/forms.contracts";
 import {
 	EVALUATION_STATUS_LABELS,
 	type EvaluationReadinessStatus,
@@ -186,13 +187,13 @@ export function penilaianErrorMessage(error: unknown): string {
 	if (error instanceof TRPCClientError) {
 		const mapped = errorMessages[error.message];
 		if (mapped) return mapped;
-		// Surface server validation messages (e.g. publishErrors / formSettingsErrors).
+		// Only explicitly marked form validation text is shown verbatim; raw tRPC/Zod
+		// input errors (JSON) fall through to the generic message below.
 		if (
 			error.data?.code === "BAD_REQUEST" &&
-			error.message &&
-			!/^[A-Z0-9_]+$/.test(error.message)
+			error.message.startsWith(FORM_VALIDATION_PREFIX)
 		) {
-			return error.message;
+			return error.message.slice(FORM_VALIDATION_PREFIX.length).trim();
 		}
 		switch (error.data?.code) {
 			case "UNAUTHORIZED":

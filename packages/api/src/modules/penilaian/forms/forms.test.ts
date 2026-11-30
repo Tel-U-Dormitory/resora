@@ -254,3 +254,12 @@ describe("status and rate limit", () => {
 		expect(consume("ip", 1001)).toBe(true);
 	});
 });
+
+describe("CSV output rounding", () => {
+	test("rounds only at output, hiding float noise", async () => {
+		const { csvNumber } = await import("../penilaian-analytics.service");
+		expect(csvNumber(7 * 0.6)).toBe("4.2");
+		expect(csvNumber(158.5)).toBe("158.5");
+		expect(csvNumber(1 / 3)).toBe("0.3333");
+	});
+});

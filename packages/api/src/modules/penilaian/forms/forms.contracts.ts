@@ -5,6 +5,8 @@ import { plainEvaluationText } from "../penilaian.contracts";
 // (docs/modules/penilaian/forms-prd.md). The server re-validates everything.
 
 export const FORM_MAX_QUESTIONS = 40;
+/** Marks server validation messages that are safe to show to users verbatim. */
+export const FORM_VALIDATION_PREFIX = "FORM_VALIDATION: ";
 export const SHORT_TEXT_MAX = 200;
 export const PARAGRAPH_MAX = 2000;
 

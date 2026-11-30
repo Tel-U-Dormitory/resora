@@ -383,5 +383,61 @@ const target = process.env.RESORA_PENILAIAN_TEST_DB_URL;
 			await expect(submit("1302000003")).rejects.toThrow("FORM_NOT_OPEN");
 		});
 
+		test("overlapping linked SR/Maba forms must share one GForm cycle (Pedoman §5.4)", async () => {
+			const hco = caller(ids.hco);
+			const base = {
+				evaluationPeriodId: periodId,
+				description: null,
+				targetScope: "BUILDING" as const,
+				linkedComponent: "SR_MABA" as const,
+				...window(),
+			};
+			const srForm = await hco.penilaian.forms.create({
+				...base,
+				title: `${prefix} Siklus SR`,
+				audience: "SR",
+				respondentRole: "SR",
+				cycleNumber: 3,
+			});
+			await hco.penilaian.forms.saveQuestions({
+				formId: srForm.formId,
+				questions: twentyScales,
+			});
+			await hco.penilaian.forms.publish({ formId: srForm.formId });
+
+			const mabaForm = await hco.penilaian.forms.create({
+				...base,
+				title: `${prefix} Siklus Maba`,
+				audience: "EXTERNAL",
+				respondentRole: "MABA",
+				cycleNumber: 4,
+			});
+			await hco.penilaian.forms.saveQuestions({
+				formId: mabaForm.formId,
+				questions: twentyScales,
+			});
+			const rejected = hco.penilaian.forms.publish({ formId: mabaForm.formId });
+			await expect(rejected).rejects.toThrow("FORM_VALIDATION:");
+			await expect(
+				hco.penilaian.forms.publish({ formId: mabaForm.formId }),
+			).rejects.toThrow("Gunakan siklus 3");
+
+			const draft = await hco.penilaian.forms.get({ formId: mabaForm.formId });
+			await hco.penilaian.forms.update({
+				formId: mabaForm.formId,
+				title: draft.title,
+				description: draft.description,
+				audience: "EXTERNAL",
+				respondentRole: "MABA",
+				targetScope: "BUILDING",
+				linkedComponent: "SR_MABA",
+				cycleNumber: 3,
+				opensAt: draft.opensAt,
+				closesAt: draft.closesAt,
+			});
+			await hco.penilaian.forms.publish({ formId: mabaForm.formId });
+			await hco.penilaian.forms.close({ formId: mabaForm.formId });
+			await hco.penilaian.forms.close({ formId: srForm.formId });
+		});
 	},
 );

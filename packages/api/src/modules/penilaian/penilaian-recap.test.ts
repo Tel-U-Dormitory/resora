@@ -472,3 +472,35 @@ test("listCorrectableScores returns labeled items for KADEP HCO and hides scores
 		namesSpy.mockRestore();
 	}
 });
+
+test("attendance and adjustment totals keep full precision (Pedoman §13.14)", () => {
+	const result = calculatePeriodEvaluations({
+		periodStatus: "OPEN",
+		performanceThreshold: null,
+		roster: [
+			{
+				userId: "sr-p",
+				nim: "1",
+				name: "Presisi",
+				departmentCode: "RND",
+				positionCode: "ANGGOTA",
+				buildingCode: "A",
+				buildingName: "A",
+			},
+		],
+		periodEvents: [],
+		eventScores: [],
+		departmentScores: [],
+		gformResponses: [],
+		// 7 × 0,6 and 1/3-style sums must not be cut to 2 decimals internally.
+		attendanceByUserId: new Map([
+			["sr-p", { resoraPoints: 7 * 0.6, fallbackPoints: 1 / 3 }],
+		]),
+		adjustmentsByUserId: new Map([
+			["sr-p", { additions: 1 / 3, deductions: 0 }],
+		]),
+	});
+	const member = result.members[0];
+	expect(member?.attendancePointsTotal).toBe(7 * 0.6 + 1 / 3);
+	expect(member?.netAdjustmentPoints).toBe(1 / 3);
+});

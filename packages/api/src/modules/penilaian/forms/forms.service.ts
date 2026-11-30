@@ -10,7 +10,18 @@ import {
 	evaluationPeriods,
 } from "@resora/db/schema/penilaian";
 import { TRPCError } from "@trpc/server";
-import { and, asc, count, desc, eq, inArray, isNull } from "drizzle-orm";
+import {
+	and,
+	asc,
+	count,
+	desc,
+	eq,
+	gt,
+	inArray,
+	isNull,
+	lt,
+	ne,
+} from "drizzle-orm";
 import type { z } from "zod";
 import {
 	getLiveOperationalIdentity,
@@ -25,6 +36,7 @@ import {
 	checkAnswers,
 	type createFormSchema,
 	type excludeFormResponseSchema,
+	FORM_VALIDATION_PREFIX,
 	type formIdSchema,
 	formSettingsErrors,
 	type formTargetResultSchema,
@@ -55,7 +67,11 @@ function fail(
 }
 
 function failValidation(errors: string[]): never {
-	throw new TRPCError({ code: "BAD_REQUEST", message: errors.join(" ") });
+	// Prefixed so the client shows only these human messages, never raw input errors.
+	throw new TRPCError({
+		code: "BAD_REQUEST",
+		message: `${FORM_VALIDATION_PREFIX}${errors.join(" ")}`,
+	});
 }
 
 function isUniqueViolation(error: unknown) {
@@ -85,7 +101,11 @@ async function requireManager(tx: Tx, identity: Identity) {
 	return live;
 }
 
-async function readPeriod(tx: Tx, periodId: string, lock = false) {
+async function readPeriod(
+	tx: Tx,
+	periodId: string,
+	lock: boolean | "update" = false,
+) {
 	const query = tx
 		.select({
 			id: evaluationPeriods.id,
@@ -95,7 +115,12 @@ async function readPeriod(tx: Tx, periodId: string, lock = false) {
 		})
 		.from(evaluationPeriods)
 		.where(eq(evaluationPeriods.id, periodId));
-	const [period] = lock ? await query.for("share") : await query;
+	const [period] =
+		lock === "update"
+			? await query.for("update")
+			: lock
+				? await query.for("share")
+				: await query;
 	if (!period) fail("NOT_FOUND", "EVALUATION_PERIOD_NOT_FOUND");
 	return period;
 }
@@ -514,11 +539,39 @@ export async function publishForm(
 		const form = await readForm(tx, { id: input.formId }, "update");
 		if (!form) fail("NOT_FOUND", "FORM_NOT_FOUND");
 		if (form.status !== "DRAFT") fail("CONFLICT", "FORM_NOT_DRAFT");
-		const period = await readPeriod(tx, form.evaluationPeriodId, true);
+		// UPDATE lock serializes publications in a period for the cycle check below.
+		const period = await readPeriod(tx, form.evaluationPeriodId, "update");
 		if (period.status === "FINAL")
 			fail("CONFLICT", "EVALUATION_PERIOD_FINALIZED");
 		const questions = await readQuestions(tx, form.id);
 		const errors = publishErrors(form, questions);
+		if (form.linkedComponent !== "NONE") {
+			// Pedoman §5.4: SR and Maba responses of one wave are averaged together.
+			// Overlapping published forms of the same component must share a cycle,
+			// otherwise the calculator would add the 50% weight once per cycle.
+			const clash = await tx
+				.select({
+					title: evaluationForms.title,
+					cycleNumber: evaluationForms.cycleNumber,
+				})
+				.from(evaluationForms)
+				.where(
+					and(
+						eq(evaluationForms.evaluationPeriodId, form.evaluationPeriodId),
+						eq(evaluationForms.linkedComponent, form.linkedComponent),
+						eq(evaluationForms.status, "PUBLISHED"),
+						ne(evaluationForms.id, form.id),
+						ne(evaluationForms.cycleNumber, form.cycleNumber),
+						lt(evaluationForms.opensAt, form.closesAt),
+						gt(evaluationForms.closesAt, form.opensAt),
+					),
+				)
+				.limit(1);
+			if (clash[0])
+				errors.push(
+					`Formulir "${clash[0].title}" untuk komponen yang sama berjalan di waktu yang sama dengan siklus ${clash[0].cycleNumber}. Gunakan siklus ${clash[0].cycleNumber} agar respons SR dan Maba dirata-rata bersama, bukan dihitung dua kali.`,
+				);
+		}
 		if (form.closesAt <= new Date())
 			errors.push("Waktu tutup sudah lewat. Ubah waktu tutup dulu.");
 		if (errors.length) failValidation(errors);
