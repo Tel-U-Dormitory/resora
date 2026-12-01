@@ -1,4 +1,4 @@
-import type { DatabaseTransaction } from "@resora/db";
+import type { Database, DatabaseTransaction } from "@resora/db";
 import { activityRegistrationConfigs } from "@resora/db/schema/activity";
 import { TRPCError } from "@trpc/server";
 import { asc, eq } from "drizzle-orm";
@@ -80,7 +80,7 @@ export async function createRegistrationConfig(
 }
 
 export async function readRegistrationConfig(
-	tx: DatabaseTransaction,
+	tx: Database | DatabaseTransaction,
 	eventId: string,
 ) {
 	const [config] = await tx

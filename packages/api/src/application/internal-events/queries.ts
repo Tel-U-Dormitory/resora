@@ -7,6 +7,10 @@ import {
 	eventListSchema,
 } from "../../contracts/attendance";
 
+import {
+	readOwnRegistration,
+	readRegistrationConfig,
+} from "../../modules/activity/activity.public";
 import { getCommitteeRoster } from "../../modules/committee/committee.public";
 import {
 	getActiveDtDirectory,
@@ -191,8 +195,22 @@ export async function readEventDetail(
 	if (!canManage && !canViewDtQr) {
 		if (row.event.visibility !== "VISIBLE")
 			throw new TRPCError({ code: "NOT_FOUND", message: "Event unavailable" });
-		if (row.event.status !== "PUBLISHED" || !invited)
+		if (row.event.status !== "PUBLISHED")
 			throw new TRPCError({ code: "NOT_FOUND", message: "Event unavailable" });
+		if (!invited) {
+			const regConfig = await readRegistrationConfig(db, eventId);
+			const hasRegistrationAccess =
+				Boolean(regConfig?.enabled) ||
+				Boolean(
+					regConfig &&
+						(await readOwnRegistration(db, eventId, identity.userId)),
+				);
+			if (!hasRegistrationAccess)
+				throw new TRPCError({
+					code: "NOT_FOUND",
+					message: "Event unavailable",
+				});
+		}
 	}
 	const deletionBlockedReason = hasSuperadminPrivilege(identity)
 		? await draftDeletionBlocker(db, row.event, row.session)

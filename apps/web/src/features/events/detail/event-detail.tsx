@@ -355,7 +355,7 @@ export default function EventDetail({
 			{!canManage && canViewDtQr && event.status === "PUBLISHED" && (
 				<SessionPanel view={view} />
 			)}
-			{!canManage && (!canViewDtQr || data.isInvited) && (
+			{!canManage && data.isInvited && (
 				<p className="rounded-xl border border-border bg-surface-subtle p-5 text-foreground text-sm">
 					Kamu diundang pada kegiatan ini. Gunakan Scan QR untuk check-in dan
 					riwayat kehadiran untuk melihat status pribadi.
