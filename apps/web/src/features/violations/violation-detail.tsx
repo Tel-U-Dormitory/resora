@@ -73,7 +73,7 @@ export function ViolationDetail({
 					Memuat detail laporan…
 				</p>
 			) : detail.isError ? (
-				<Card>
+				<Card className="resora-panel">
 					<CardContent className="space-y-3 p-6" role="alert">
 						<p>{violationError(detail.error)}</p>
 						<Button variant="outline" onClick={() => void detail.refetch()}>
@@ -98,7 +98,7 @@ export function ViolationDetail({
 								</p>
 							</div>
 							<span
-								className={`rounded-full px-3 py-1.5 font-semibold text-xs ${detail.data.deletedAt ? "bg-muted text-muted-foreground" : "bg-success/10 text-success"}`}
+								className={`rounded-md px-3 py-1 font-semibold text-xs ${detail.data.deletedAt ? "bg-surface-subtle text-muted-foreground" : "bg-success-tint text-success"}`}
 							>
 								{detail.data.deletedAt ? "Dihapus" : "Aktif"}
 							</span>
@@ -282,7 +282,7 @@ export function ViolationDetail({
 											{audit.data.map((entry) => (
 												<li
 													key={entry.id}
-													className="rounded-lg border border-border p-3"
+													className="rounded-xl bg-surface-subtle p-3.5"
 												>
 													<div className="flex flex-wrap justify-between gap-2">
 														<span className="font-semibold text-sm">

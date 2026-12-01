@@ -4,6 +4,7 @@ import { Input } from "@resora/ui/components/input";
 import { Label } from "@resora/ui/components/label";
 import { Select } from "@resora/ui/components/select";
 import { useQuery } from "@tanstack/react-query";
+import { ArrowRight, Plus } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -66,28 +67,32 @@ export function ViolationsList({
 				{view === "ACTIVE" && canCreate && (
 					<Link
 						href="/violations/new"
-						className="inline-flex min-h-11 items-center rounded-lg bg-primary px-4 font-semibold text-primary-foreground text-sm hover:bg-primary-hover"
+						className="focus-ring inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-primary px-4 font-semibold text-sm text-white hover:bg-primary-hover hover:text-white sm:min-h-9 sm:rounded-lg"
 					>
+						<Plus size={16} aria-hidden="true" />
 						Buat laporan
 					</Link>
 				)}
 			</header>
 
-			<nav aria-label="Bagian pelanggaran" className="flex flex-wrap gap-2">
+			<nav
+				aria-label="Bagian pelanggaran"
+				className="inline-flex flex-wrap gap-1 rounded-xl bg-surface-subtle p-1"
+			>
 				<Link
-					className={`inline-flex min-h-10 items-center rounded-lg border px-4 font-semibold text-sm ${view === "ACTIVE" ? "border-primary bg-primary-soft text-primary" : "border-border bg-surface text-muted-foreground hover:text-foreground"}`}
+					className={`focus-ring inline-flex min-h-10 items-center rounded-lg px-4 font-semibold text-xs transition-colors sm:min-h-9 sm:text-sm ${view === "ACTIVE" ? "bg-surface text-foreground shadow-xs" : "text-muted-foreground hover:text-foreground"}`}
 					href="/violations"
 				>
 					Laporan aktif
 				</Link>
 				<Link
-					className={`inline-flex min-h-10 items-center rounded-lg border px-4 font-semibold text-sm ${view === "DELETED" ? "border-primary bg-primary-soft text-primary" : "border-border bg-surface text-muted-foreground hover:text-foreground"}`}
+					className={`focus-ring inline-flex min-h-10 items-center rounded-lg px-4 font-semibold text-xs transition-colors sm:min-h-9 sm:text-sm ${view === "DELETED" ? "bg-surface text-foreground shadow-xs" : "text-muted-foreground hover:text-foreground"}`}
 					href="/violations/history"
 				>
 					Riwayat hapus
 				</Link>
 				<Link
-					className="inline-flex min-h-10 items-center rounded-lg border border-border bg-surface px-4 font-semibold text-muted-foreground text-sm hover:text-foreground"
+					className="focus-ring inline-flex min-h-10 items-center rounded-lg px-4 font-semibold text-muted-foreground text-xs transition-colors hover:text-foreground sm:min-h-9 sm:text-sm"
 					href="/violations/dashboard"
 				>
 					Dashboard rekap
@@ -209,24 +214,24 @@ export function ViolationsList({
 							</p>
 						</div>
 					) : (
-						<div className="grid gap-3">
+						<div className="divide-y divide-border">
 							{rows.map((row) => (
 								<article
 									key={row.id}
-									className="grid gap-3 rounded-xl border border-border bg-background p-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center"
+									className="grid gap-3 py-4 first:pt-0 last:pb-0 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center"
 								>
 									<div className="min-w-0 space-y-1.5">
 										<div className="flex flex-wrap items-center gap-2">
-											<span className="font-bold text-primary">
+											<span className="font-bold text-link">
 												{row.publicCode}
 											</span>
 											<span
-												className={`rounded-full px-2.5 py-1 font-semibold text-xs ${row.deletedAt ? "bg-muted text-muted-foreground" : "bg-success/10 text-success"}`}
+												className={`inline-flex items-center rounded-md px-2.5 py-0.5 font-semibold text-xs ${row.deletedAt ? "bg-surface-subtle text-muted-foreground" : "bg-success-tint text-success"}`}
 											>
 												{row.deletedAt ? "Dihapus" : "Aktif"}
 											</span>
 										</div>
-										<p className="break-words font-semibold">
+										<p className="break-words font-semibold text-foreground">
 											{row.studentName ?? "Data laporan disamarkan"}
 											{row.studentNim ? (
 												<span className="ml-2 font-normal text-muted-foreground">
@@ -248,9 +253,10 @@ export function ViolationsList({
 									</div>
 									<Link
 										href={`/violations/${row.id}`}
-										className="inline-flex min-h-10 items-center justify-center rounded-lg border border-border px-4 font-semibold text-sm hover:bg-muted"
+										className="focus-ring inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl border border-border bg-surface px-4 font-semibold text-foreground text-xs transition-colors hover:border-border-control hover:bg-surface-subtle sm:min-h-9 sm:rounded-lg"
 									>
 										Lihat detail
+										<ArrowRight size={14} aria-hidden="true" />
 									</Link>
 								</article>
 							))}

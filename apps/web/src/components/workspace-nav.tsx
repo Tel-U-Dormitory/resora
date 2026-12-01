@@ -43,14 +43,23 @@ const groupIcons: Record<string, LucideIcon> = {
 function useActiveMatcher(canManageEvents: boolean) {
 	const pathname = usePathname();
 	const params = useSearchParams();
+	const view = params.get("view");
+	const registrationView =
+		pathname.endsWith("/registration") ||
+		(pathname === "/events" && view === "registration")
+			? "manage"
+			: pathname === "/events" && view === "registration-history"
+				? "history"
+				: null;
 	return (item: SidebarNavItem) =>
 		!item.disabled &&
 		isSidebarLinkActive(
 			item.href,
 			pathname,
-			canManageEvents && params.get("view") === "manage",
+			canManageEvents && view === "manage",
 			pathname.startsWith("/events") &&
-				(params.get("view") === "dt" || params.get("scope") === "dt"),
+				(view === "dt" || params.get("scope") === "dt"),
+			registrationView,
 		);
 }
 

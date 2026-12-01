@@ -89,6 +89,7 @@ export function getSidebarGroups({
 	isDt = false,
 	departmentCode = null,
 	canManageEvents,
+	canManageRegistration = false,
 	canManageCommittee = false,
 	canReadAttendancePoints = false,
 	canAccessPenilaianWorkspace = false,
@@ -103,6 +104,7 @@ export function getSidebarGroups({
 	isDt?: boolean;
 	departmentCode?: string | null;
 	canManageEvents: boolean;
+	canManageRegistration?: boolean;
 	canManageCommittee?: boolean;
 	canReadAttendancePoints?: boolean;
 	canAccessPenilaianWorkspace?: boolean;
@@ -160,6 +162,7 @@ export function getSidebarGroups({
 	};
 	const hasDepartmentAccess =
 		canManageEvents ||
+		canManageRegistration ||
 		canManageCommittee ||
 		canAccessPenilaianWorkspace ||
 		showAspirationInHco;
@@ -205,7 +208,12 @@ export function getSidebarGroups({
 						href: "/kebersihan-kamar",
 						icon: "cleanliness",
 					},
-				] as const)
+					{
+						title: "Pendaftaran Event",
+						href: "/events?view=registration-history",
+						icon: "registration",
+					},
+				] as SidebarNavItem[])
 			: []),
 		...(isSr || isSuperadmin
 			? ([
@@ -213,13 +221,6 @@ export function getSidebarGroups({
 						title: "Keluhan Fasilitas",
 						href: "#keluhan-fasilitas",
 						icon: "facilities",
-						disabled: true,
-						badge: "Segera hadir",
-					},
-					{
-						title: "Pendaftaran Event",
-						href: "#pendaftaran-event",
-						icon: "registration",
 						disabled: true,
 						badge: "Segera hadir",
 					},
@@ -251,6 +252,11 @@ export function getSidebarGroups({
 					title: "Riwayat kehadiran",
 					href: "/attendance/history",
 					icon: "history",
+				},
+				{
+					title: "Pendaftaran Event",
+					href: "/events?view=registration-history",
+					icon: "registration",
 				},
 				{
 					title: "Berita Acara Harian",
@@ -336,6 +342,15 @@ export function getSidebarGroups({
 														]
 													: []),
 											],
+										},
+									] as SidebarNavItem[])
+								: []),
+							...(canManageRegistration
+								? ([
+										{
+											title: "Kelola pendaftaran",
+											href: "/events?view=registration",
+											icon: "registration",
 										},
 									] as SidebarNavItem[])
 								: []),
@@ -425,12 +440,22 @@ export function isSidebarLinkActive(
 	pathname: string,
 	managementView: boolean,
 	dtEventsView = false,
+	registrationView: "manage" | "history" | null = null,
 ) {
 	if (href === "/violations/dashboard")
-		return pathname === "/violations" || pathname.startsWith("/violations/");
+		return (
+			pathname === "/violations" ||
+			pathname.startsWith("/violations/") ||
+			pathname === "/pelanggaran"
+		);
+	if (href === "/events?view=registration")
+		return registrationView === "manage";
+	if (href === "/events?view=registration-history")
+		return registrationView === "history";
 	const managingEvents =
 		pathname.startsWith("/events") &&
 		pathname !== "/events/points" &&
+		registrationView === null &&
 		(managementView ||
 			pathname === "/events/new" ||
 			pathname.endsWith("/edit"));
@@ -439,13 +464,15 @@ export function isSidebarLinkActive(
 	}
 	if (href === "/penilaian") return pathname === "/penilaian";
 	if (href === "/aspirasi") return pathname === "/aspirasi";
-	if (href === "/events?view=manage") return managingEvents && !dtEventsView;
+	if (href === "/events?view=manage")
+		return managingEvents && !dtEventsView && registrationView === null;
 	if (href === "/events")
 		return (
 			pathname.startsWith("/events") &&
 			pathname !== "/events/points" &&
 			!managingEvents &&
-			!dtEventsView
+			!dtEventsView &&
+			registrationView === null
 		);
 	return pathname === href || pathname.startsWith(`${href}/`);
 }

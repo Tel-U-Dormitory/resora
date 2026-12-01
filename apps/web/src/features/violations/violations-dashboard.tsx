@@ -5,6 +5,7 @@ import { useQuery } from "@tanstack/react-query";
 import {
 	AlertTriangle,
 	Building2,
+	FileText,
 	Flame,
 	Percent,
 	UserRound,
@@ -157,27 +158,31 @@ export function ViolationsDashboard({
 				</div>
 				<Link
 					href="/violations"
-					className="inline-flex min-h-11 items-center rounded-lg bg-primary px-4 font-semibold text-primary-foreground text-sm hover:bg-primary-hover"
+					className="focus-ring inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-primary px-4 font-semibold text-sm text-white hover:bg-primary-hover hover:text-white sm:min-h-9 sm:rounded-lg"
 				>
+					<FileText size={15} aria-hidden="true" />
 					Data laporan
 				</Link>
 			</header>
 
-			<nav aria-label="Bagian pelanggaran" className="flex flex-wrap gap-2">
+			<nav
+				aria-label="Bagian pelanggaran"
+				className="inline-flex flex-wrap gap-1 rounded-xl bg-surface-subtle p-1"
+			>
 				<Link
-					className="inline-flex min-h-10 items-center rounded-lg border border-primary bg-primary-soft px-4 font-semibold text-primary text-sm"
+					className="focus-ring inline-flex min-h-10 items-center rounded-lg bg-surface px-4 font-semibold text-foreground text-xs shadow-xs sm:min-h-9 sm:text-sm"
 					href="/violations/dashboard"
 				>
 					Dashboard rekap
 				</Link>
 				<Link
-					className="inline-flex min-h-10 items-center rounded-lg border border-border bg-surface px-4 font-semibold text-muted-foreground text-sm hover:text-foreground"
+					className="focus-ring inline-flex min-h-10 items-center rounded-lg px-4 font-semibold text-muted-foreground text-xs transition-colors hover:text-foreground sm:min-h-9 sm:text-sm"
 					href="/violations"
 				>
 					Laporan aktif
 				</Link>
 				<Link
-					className="inline-flex min-h-10 items-center rounded-lg border border-border bg-surface px-4 font-semibold text-muted-foreground text-sm hover:text-foreground"
+					className="focus-ring inline-flex min-h-10 items-center rounded-lg px-4 font-semibold text-muted-foreground text-xs transition-colors hover:text-foreground sm:min-h-9 sm:text-sm"
 					href="/violations/history"
 				>
 					Riwayat hapus
@@ -217,10 +222,10 @@ export function ViolationsDashboard({
 							role="tab"
 							aria-selected={selectedBuildingKey === ""}
 							onClick={() => setSelectedBuildingKey("")}
-							className={`shrink-0 rounded-full border px-3.5 py-1.5 font-semibold text-xs transition ${
+							className={`shrink-0 rounded-full px-3.5 py-1.5 font-semibold text-xs transition ${
 								selectedBuildingKey === ""
-									? "border-primary bg-primary text-primary-foreground"
-									: "border-border bg-surface text-muted-foreground hover:text-foreground"
+									? "bg-primary text-white"
+									: "bg-surface-subtle text-muted-foreground hover:text-foreground"
 							}`}
 						>
 							Semua Gedung
@@ -232,10 +237,10 @@ export function ViolationsDashboard({
 								role="tab"
 								aria-selected={selectedBuildingKey === building.key}
 								onClick={() => setSelectedBuildingKey(building.key)}
-								className={`shrink-0 rounded-full border px-3.5 py-1.5 font-semibold text-xs transition ${
+								className={`shrink-0 rounded-full px-3.5 py-1.5 font-semibold text-xs transition ${
 									selectedBuildingKey === building.key
-										? "border-primary bg-primary text-primary-foreground"
-										: "border-border bg-surface text-muted-foreground hover:text-foreground"
+										? "bg-primary text-white"
+										: "bg-surface-subtle text-muted-foreground hover:text-foreground"
 								}`}
 							>
 								{building.name}
@@ -281,7 +286,7 @@ export function ViolationsDashboard({
 											className="size-7 shrink-0 text-danger"
 										/>
 									</div>
-									<span className="inline-flex w-fit rounded-full bg-success/10 px-2.5 py-0.5 font-semibold text-[11px] text-success">
+									<span className="inline-flex w-fit rounded-md bg-success-tint px-2.5 py-0.5 font-semibold text-[11px] text-success">
 										Rekap {periodLabel}
 									</span>
 								</CardContent>
@@ -322,7 +327,7 @@ export function ViolationsDashboard({
 												: "0 Kasus Aktif"}
 										</p>
 									</div>
-									<span className="inline-flex w-fit items-center gap-1 rounded-full bg-primary-soft px-2.5 py-0.5 font-semibold text-[11px] text-primary">
+									<span className="inline-flex w-fit items-center gap-1 rounded-md bg-primary-tint px-2.5 py-0.5 font-semibold text-[11px] text-link">
 										<Building2 aria-hidden="true" className="size-3" />
 										{buildingCount} Gedung Asrama
 									</span>
@@ -344,7 +349,7 @@ export function ViolationsDashboard({
 												: "0 Laporan"}
 										</p>
 									</div>
-									<span className="inline-flex w-fit items-center gap-1 rounded-full bg-warning/15 px-2.5 py-0.5 font-semibold text-[11px] text-warning">
+									<span className="inline-flex w-fit items-center gap-1 rounded-md bg-warning-tint px-2.5 py-0.5 font-semibold text-[11px] text-warning">
 										<Flame aria-hidden="true" className="size-3" />
 										Data Dummy
 									</span>

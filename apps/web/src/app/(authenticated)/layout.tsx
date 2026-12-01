@@ -2,6 +2,7 @@ import type { Viewport } from "next";
 import { redirect } from "next/navigation";
 import type { ReactNode } from "react";
 import { AppShell } from "@/components/app-shell";
+import { registrationOperator } from "@/features/event-registration/public";
 import { getSrSession } from "@/features/identity/server";
 export const viewport: Viewport = {
 	width: "device-width",
@@ -21,6 +22,7 @@ export default async function AuthenticatedLayout({
 			name={session.name}
 			departmentCode={session.departmentCode}
 			canManageEvents={session.canManageInternalEvents}
+			canManageRegistration={Boolean(registrationOperator(session))}
 			canManageCommittee={session.canManageCommittee}
 			canReadAttendancePoints={session.canReadAttendancePoints}
 			canAccessPenilaianWorkspace={session.canAccessPenilaianWorkspace}

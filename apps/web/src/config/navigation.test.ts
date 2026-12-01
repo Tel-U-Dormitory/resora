@@ -10,7 +10,6 @@ import {
 
 const UPCOMING_SR_HREFS = [
 	"#keluhan-fasilitas",
-	"#pendaftaran-event",
 	"#manajemen-prestasi",
 	"#berita-acara-harian",
 	"#aspirasi-anonim",
@@ -50,8 +49,15 @@ test("global, senior-resident, department and administration groups follow backe
 									"/penilaian/isi",
 								] as const)
 							: []),
-						...(isSr || isSuperadmin ? (["/violations/dashboard"] as const) : []),
-						...(isSr ? (["/kebersihan-kamar"] as const) : []),
+						...(isSr || isSuperadmin
+							? (["/violations/dashboard"] as const)
+							: []),
+						...(isSr
+							? ([
+									"/kebersihan-kamar",
+									"/events?view=registration-history",
+								] as const)
+							: []),
 						...(isSr || isSuperadmin ? UPCOMING_SR_HREFS : []),
 					]);
 
@@ -173,6 +179,7 @@ test("Apps reuses sidebar capabilities and excludes primary destinations, disabl
 		"/penilaian/isi",
 		"/violations/dashboard",
 		"/kebersihan-kamar",
+		"/events?view=registration-history",
 	]);
 	const hcoMember = getAppItems({
 		isSr: true,
@@ -340,4 +347,52 @@ test("Berita Acara link mirrors canAccessDailyLog; DT keeps the placeholder", ()
 	expect(isSidebarLinkActive("/berita-acara", "/berita-acara/abc", false)).toBe(
 		true,
 	);
+});
+
+test("Event registration and violations links highlight exclusively", () => {
+	const kadepItems = getSidebarGroups({
+		isSr: true,
+		departmentCode: "RND",
+		canManageEvents: false,
+		canManageRegistration: true,
+		isSuperadmin: false,
+	}).flatMap<NavigationItem>((group) => group.items);
+	expect(
+		kadepItems.some((item) => item.href === "/events?view=registration"),
+	).toBe(true);
+	expect(
+		kadepItems.some(
+			(item) => item.href === "/events?view=registration-history",
+		),
+	).toBe(true);
+	expect(
+		isSidebarLinkActive(
+			"/events?view=registration",
+			"/events",
+			false,
+			false,
+			"manage",
+		),
+	).toBe(true);
+	expect(
+		isSidebarLinkActive("/events", "/events", false, false, "manage"),
+	).toBe(false);
+	expect(
+		isSidebarLinkActive(
+			"/events?view=registration-history",
+			"/events",
+			false,
+			false,
+			"history",
+		),
+	).toBe(true);
+	expect(
+		isSidebarLinkActive("/events", "/events", false, false, "history"),
+	).toBe(false);
+	expect(
+		isSidebarLinkActive("/violations/dashboard", "/violations/new", false),
+	).toBe(true);
+	expect(
+		isSidebarLinkActive("/violations/dashboard", "/pelanggaran", false),
+	).toBe(true);
 });

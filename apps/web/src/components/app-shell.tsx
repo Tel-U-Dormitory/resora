@@ -33,6 +33,7 @@ export function AppShell({
 	name,
 	departmentCode,
 	canManageEvents,
+	canManageRegistration = false,
 	canManageCommittee,
 	canReadAttendancePoints,
 	canAccessPenilaianWorkspace,
@@ -49,6 +50,7 @@ export function AppShell({
 	name: string;
 	departmentCode?: string | null;
 	canManageEvents: boolean;
+	canManageRegistration?: boolean;
 	canManageCommittee?: boolean;
 	canReadAttendancePoints?: boolean;
 	canAccessPenilaianWorkspace?: boolean;
@@ -101,6 +103,7 @@ export function AppShell({
 		isDt,
 		departmentCode,
 		canManageEvents,
+		canManageRegistration,
 		canManageCommittee,
 		canReadAttendancePoints,
 		canAccessPenilaianWorkspace,
