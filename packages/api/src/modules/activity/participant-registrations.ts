@@ -1,7 +1,7 @@
 import type { DatabaseTransaction } from "@resora/db";
 import { activityRegistrations as registrations } from "@resora/db/schema/activity";
 import { TRPCError } from "@trpc/server";
-import { and, count, desc, eq, isNull } from "drizzle-orm";
+import { and, count, desc, eq, isNull, sql } from "drizzle-orm";
 import type {
 	ParticipantRegistration,
 	RegistrationCapacity,
@@ -90,6 +90,44 @@ export async function listOwnRegistrations(
 		.limit(limit + 1)
 		.offset(offset);
 	return rows.map(registrationResponse);
+}
+
+export async function registrationReportTotals(
+	tx: DatabaseTransaction,
+	eventId: string,
+) {
+	const [row] = await tx
+		.select({
+			active:
+				sql<number>`count(*) FILTER (WHERE ${registrations.cancelledAt} IS NULL)`.mapWith(
+					Number,
+				),
+			cancelled:
+				sql<number>`count(*) FILTER (WHERE ${registrations.cancelledAt} IS NOT NULL)`.mapWith(
+					Number,
+				),
+		})
+		.from(registrations)
+		.where(eq(registrations.eventId, eventId));
+	return row ?? { active: 0, cancelled: 0 };
+}
+
+export async function listEventRegistrations(
+	tx: DatabaseTransaction,
+	eventId: string,
+	{ offset, limit }: { offset: number; limit: number },
+) {
+	const rows = await tx
+		.select({ ...facts, userId: registrations.userId })
+		.from(registrations)
+		.where(eq(registrations.eventId, eventId))
+		.orderBy(desc(registrations.registeredAt), desc(registrations.id))
+		.offset(offset)
+		.limit(limit);
+	return rows.map((row) => ({
+		...registrationResponse(row),
+		userId: row.userId,
+	}));
 }
 
 // Registration, cancellation and configuration writers hold the same Events row lock.

@@ -10,9 +10,11 @@ import type {
 export {
 	cancelOwnParticipantRegistration,
 	insertParticipantRegistration,
+	listEventRegistrations,
 	listOwnRegistrations,
 	readOwnRegistration,
 	registrationCapacity,
+	registrationReportTotals,
 } from "./participant-registrations";
 export { evaluateRegistrationFacts } from "./registration-facts";
 export {

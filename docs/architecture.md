@@ -501,8 +501,22 @@ timing, and cancellation decisions.
 REG-05 displays the server's active count, configured limit, and remaining
 capacity in KADEP settings. Quota exhaustion is separate from configuration
 enabled state and participant-facing availability. The department listing
-still displays configured quotas only. Personal registration status awaits
-an authorized participant entry point.
+still displays configured quotas only.
+
+The authenticated Events area lists the caller's registration history. Titles
+are limited to visible published or closed events. A restricted event is
+represented only by the caller's own status and attempt timestamps.
+
+KADEP registration settings support class/session names and quotas, a saved
+waiting-list preference, and a confirmation requirement for limited-quota events.
+Class settings leave event-level uniqueness in place until session enrollment is
+approved. Waiting-list and confirmation settings do not run participant workflows.
+
+The per-event registration report and CSV use the live KADEP department check
+and a repeatable-read snapshot. The report includes active and cancelled
+attempts, names, and timestamps. It omits confirmation and attendance metrics
+until Activity has authoritative records for them. CSV exports over 10,000
+attempts return an error before reading participant rows.
 
 #### NEED-007 attendance design
 

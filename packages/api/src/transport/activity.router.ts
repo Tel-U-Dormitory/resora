@@ -11,6 +11,10 @@ import {
 	getManagedRegistrationSessions,
 	listManagedRegistrationEvents,
 } from "../application/activity-registration";
+import {
+	exportManagedRegistrationReport,
+	getManagedRegistrationReport,
+} from "../application/activity-registration-report";
 import { eventDraftSchema, eventIdSchema } from "../contracts/attendance";
 import { protectedProcedure, router } from "../index";
 import {
@@ -37,6 +41,16 @@ const registrationEventDraftSchema = z
 	.pipe(eventDraftSchema);
 
 export const activityRouter = router({
+	getRegistrationReport: protectedProcedure
+		.input(eventIdSchema.extend(managedRegistrationEventsSchema.shape))
+		.query(({ ctx, input }) =>
+			getManagedRegistrationReport(ctx.db, ctx.identity, input.eventId, input),
+		),
+	exportRegistrationReport: protectedProcedure
+		.input(eventIdSchema)
+		.query(({ ctx, input }) =>
+			exportManagedRegistrationReport(ctx.db, ctx.identity, input.eventId),
+		),
 	listRegistrationSessions: protectedProcedure
 		.input(eventIdSchema.extend(managedRegistrationEventsSchema.shape))
 		.query(({ ctx, input }) =>

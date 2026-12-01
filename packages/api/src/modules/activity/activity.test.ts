@@ -56,8 +56,10 @@ test("participant status is routed while policy-dependent catalog and writes rem
 	expect(Object.keys(activityRouter._def.procedures).sort()).toEqual([
 		"configure",
 		"create",
+		"exportRegistrationReport",
 		"getConfiguration",
 		"getMyRegistration",
+		"getRegistrationReport",
 		"listManagedEvents",
 		"listRegistrationSessions",
 		"myRegistrationHistory",

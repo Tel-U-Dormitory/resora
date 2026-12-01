@@ -532,6 +532,56 @@ test("the Activity integration target must be a dedicated, explicit loopback dat
 			).rejects.toMatchObject({ code: "23505" });
 		});
 
+		test("the department event report and complete CSV include active and cancelled records without identity identifiers", async () => {
+			const eventId = await publishedFixture(20);
+			const member = await participant("member");
+			const other = await participant("other");
+			const first = await registerParticipant(
+				db,
+				member,
+				eventId,
+				approvedFixture,
+			);
+			const second = await registerParticipant(
+				db,
+				other,
+				eventId,
+				approvedFixture,
+			);
+			await cancelParticipantRegistration(
+				db,
+				member,
+				eventId,
+				first.registrationId,
+				approvedFixture,
+			);
+			await expect(
+				caller("other").activity.getRegistrationReport({ eventId }),
+			).rejects.toMatchObject({ code: "FORBIDDEN" });
+			await expect(
+				caller("member").activity.exportRegistrationReport({ eventId }),
+			).rejects.toMatchObject({ code: "FORBIDDEN" });
+			await expect(
+				caller().activity.exportRegistrationReport({ eventId }),
+			).rejects.toMatchObject({ code: "UNAUTHORIZED" });
+			const owner = caller("owner").activity;
+			const report = await owner.getRegistrationReport({ eventId, limit: 1 });
+			expect(report).toMatchObject({
+				eventTitle: event.title,
+				totals: { active: 1, cancelled: 1 },
+				hasMore: true,
+			});
+			expect(report.participants).toHaveLength(1);
+			expect(report.participants[0]).not.toHaveProperty("userId");
+			const csv = (await owner.exportRegistrationReport({ eventId })).content;
+			expect(csv).toContain('"Pendaftar aktif","1"');
+			expect(csv).toContain('"Pendaftaran dibatalkan","1"');
+			expect(csv).toContain('"Synthetic SR","Dibatalkan"');
+			expect(csv).toContain('"Synthetic SR","Terdaftar"');
+			expect(csv).not.toContain(ids.member);
+			expect(csv).not.toContain(second.registrationId);
+		});
+
 		test("confirmation is an opt-in setting restricted to finite event quotas", async () => {
 			const eventId = await publishedFixture(20);
 			const owner = caller("owner").activity;

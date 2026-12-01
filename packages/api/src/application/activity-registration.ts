@@ -96,7 +96,7 @@ export async function createRegistrationEvent(
 	});
 }
 
-async function scopedConfig(
+export async function scopedConfig(
 	tx: DatabaseTransaction,
 	identity: ActiveIdentity,
 	eventId: string,

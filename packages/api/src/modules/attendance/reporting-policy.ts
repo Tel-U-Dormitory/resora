@@ -1,4 +1,5 @@
 import { TRPCError } from "@trpc/server";
+import { csvCell } from "../../utils/csv";
 import {
 	eventAssignment,
 	type OrganizationSnapshot,
@@ -96,21 +97,7 @@ export function reportAttendance(
 	};
 }
 
-// Excel-compatible text marker, never a spreadsheet formula. Preserve all original digits.
-export function csvCell(value: string | number | null, textIdentifier = false) {
-	if (value === null) return "";
-	const raw = String(value);
-	// Ignore leading whitespace/control bytes when detecting spreadsheet formula prefixes.
-	const formulaProbe = Array.from(raw)
-		.filter((char) => char.charCodeAt(0) > 31)
-		.join("")
-		.trimStart();
-	const safe =
-		textIdentifier || /^[=+\-@]/u.test(formulaProbe) || /^[\t\r\n]/u.test(raw)
-			? `'${raw}`
-			: raw;
-	return `"${safe.replaceAll('"', '""')}"`;
-}
+export { csvCell } from "../../utils/csv";
 
 export function attendanceCsv(
 	rows: (OrganizationSnapshot & {

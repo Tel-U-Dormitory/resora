@@ -126,6 +126,14 @@ export function RegistrationSettings({
 			<h1 className="font-bold text-2xl tracking-tight">
 				Kelola pendaftaran event
 			</h1>
+			{confirmed && !loading && !unavailable && !denied && (
+				<Link
+					href={`/events/${eventId}/registration?view=report`}
+					className="focus-ring inline-flex min-h-11 items-center rounded-xl border border-border px-4 font-semibold text-sm hover:bg-muted"
+				>
+					Rekap pendaftaran
+				</Link>
+			)}
 			{loading && (
 				<div role="status">
 					<span className="sr-only">Memuat konfigurasi…</span>

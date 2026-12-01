@@ -7,6 +7,7 @@ export {
 } from "./configuration-model";
 export { ManagedRegistrationEvents } from "./managed-registration-events";
 export { RegistrationHistory } from "./registration-history";
+export { RegistrationReport } from "./registration-report";
 export {
 	RegistrationSettings,
 	RegistrationSettingsLink,
