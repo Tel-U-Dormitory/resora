@@ -15,6 +15,10 @@ export {
 	registrationCapacity,
 } from "./participant-registrations";
 export { evaluateRegistrationFacts } from "./registration-facts";
+export {
+	listRegistrationSessions,
+	saveRegistrationSession,
+} from "./registration-sessions";
 
 // The application caller owns the transaction and verifies the operator's department.
 function configValues(config: RegistrationConfig) {

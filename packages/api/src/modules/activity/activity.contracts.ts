@@ -1,5 +1,12 @@
 import { z } from "zod";
 
+const capacitySchema = z
+	.number()
+	.int()
+	.positive()
+	.max(2_147_483_647)
+	.nullable();
+
 export const registrationConfigSchema = z.strictObject({
 	enabled: z.boolean(),
 	window: z
@@ -11,7 +18,13 @@ export const registrationConfigSchema = z.strictObject({
 			message: "Registration closing time must follow opening time",
 		})
 		.nullable(),
-	capacity: z.number().int().positive().max(2_147_483_647).nullable(),
+	capacity: capacitySchema,
+});
+
+export const registrationSessionSchema = z.strictObject({
+	sessionId: z.uuid().optional(),
+	name: z.string().trim().min(1).max(150),
+	capacity: capacitySchema,
 });
 
 export type RegistrationConfig = z.infer<typeof registrationConfigSchema>;

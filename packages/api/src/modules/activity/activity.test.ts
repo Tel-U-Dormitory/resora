@@ -59,7 +59,9 @@ test("participant status is routed while policy-dependent catalog and writes rem
 		"getConfiguration",
 		"getMyRegistration",
 		"listManagedEvents",
+		"listRegistrationSessions",
 		"myRegistrationHistory",
+		"saveRegistrationSession",
 	]);
 });
 

@@ -18,6 +18,7 @@ import {
 	registrationDraft,
 } from "./configuration-model";
 import { RegistrationCapacitySummary } from "./registration-capacity-summary";
+import { RegistrationSessions } from "./registration-sessions";
 
 const scopeChangedMessage = "REGISTRATION_SCOPE_CHANGED";
 
@@ -272,6 +273,13 @@ export function RegistrationSettings({
 						Simpan konfigurasi
 					</Button>
 				</form>
+			)}
+			{!loading && !unavailable && !denied && canShowDraft && (
+				<RegistrationSessions
+					accountId={accountId}
+					departmentCode={departmentCode}
+					eventId={eventId}
+				/>
 			)}
 		</section>
 	);

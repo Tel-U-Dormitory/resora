@@ -13,8 +13,10 @@ import {
 	createRegistrationConfig,
 	evaluateRegistrationFacts,
 	listDepartmentRegistrationConfigs,
+	listRegistrationSessions,
 	readRegistrationConfig,
 	registrationCapacity,
+	saveRegistrationSession,
 	updateRegistrationConfig,
 } from "../modules/activity/activity.public";
 import {
@@ -165,5 +167,43 @@ export function configureEventRegistration(
 			});
 		const updated = await updateRegistrationConfig(tx, eventId, config);
 		return configurationResponse(updated, event, capacity);
+	});
+}
+
+export function getManagedRegistrationSessions(
+	db: Database,
+	identity: ActiveIdentity,
+	eventId: string,
+	input: ManagedRegistrationEventsInput,
+) {
+	registrationDepartment(identity);
+	return db.transaction(
+		async (tx) => {
+			const config = await scopedConfig(tx, identity, eventId);
+			return {
+				scope: {
+					accountId: identity.userId,
+					departmentCode: config.departmentCode,
+					eventId: config.eventId,
+				},
+				...(await listRegistrationSessions(tx, eventId, input)),
+			};
+		},
+		{ isolationLevel: "repeatable read" },
+	);
+}
+
+export function configureRegistrationSession(
+	db: Database,
+	identity: ActiveIdentity,
+	eventId: string,
+	input: Parameters<typeof saveRegistrationSession>[2],
+) {
+	registrationDepartment(identity);
+	return db.transaction(async (tx) => {
+		const [event] = await lockEventForManagement(tx, eventId);
+		if (!event) throw new TRPCError({ code: "NOT_FOUND" });
+		await scopedConfig(tx, identity, eventId);
+		await saveRegistrationSession(tx, eventId, input);
 	});
 }

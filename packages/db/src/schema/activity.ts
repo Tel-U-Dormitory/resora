@@ -67,3 +67,25 @@ export const activityRegistrations = pgTable(
 		),
 	],
 ).enableRLS();
+
+export const activityRegistrationSessions = pgTable(
+	"activity_registration_sessions",
+	{
+		id: uuid("id").defaultRandom().primaryKey(),
+		eventId: uuid("event_id")
+			.notNull()
+			.references(() => activityRegistrationConfigs.eventId, {
+				onDelete: "cascade",
+			}),
+		name: text("name").notNull(),
+		capacity: integer("capacity"),
+	},
+	(t) => [
+		index("activity_registration_sessions_event_idx").on(t.eventId, t.id),
+		check(
+			"activity_registration_sessions_name",
+			sql`char_length(trim(${t.name})) BETWEEN 1 AND 150`,
+		),
+		check("activity_registration_sessions_capacity", sql`${t.capacity} > 0`),
+	],
+).enableRLS();

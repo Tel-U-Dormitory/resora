@@ -5,8 +5,10 @@ import {
 } from "../application/activity-participants";
 import {
 	configureEventRegistration,
+	configureRegistrationSession,
 	createRegistrationEvent,
 	getEventRegistration,
+	getManagedRegistrationSessions,
 	listManagedRegistrationEvents,
 } from "../application/activity-registration";
 import { eventDraftSchema, eventIdSchema } from "../contracts/attendance";
@@ -14,6 +16,7 @@ import { protectedProcedure, router } from "../index";
 import {
 	managedRegistrationEventsSchema,
 	registrationConfigSchema,
+	registrationSessionSchema,
 } from "../modules/activity/activity.contracts";
 
 const eventFields = eventDraftSchema.shape;
@@ -34,6 +37,26 @@ const registrationEventDraftSchema = z
 	.pipe(eventDraftSchema);
 
 export const activityRouter = router({
+	listRegistrationSessions: protectedProcedure
+		.input(eventIdSchema.extend(managedRegistrationEventsSchema.shape))
+		.query(({ ctx, input }) =>
+			getManagedRegistrationSessions(
+				ctx.db,
+				ctx.identity,
+				input.eventId,
+				input,
+			),
+		),
+	saveRegistrationSession: protectedProcedure
+		.input(eventIdSchema.extend({ session: registrationSessionSchema }))
+		.mutation(({ ctx, input }) =>
+			configureRegistrationSession(
+				ctx.db,
+				ctx.identity,
+				input.eventId,
+				input.session,
+			),
+		),
 	myRegistrationHistory: protectedProcedure
 		.input(managedRegistrationEventsSchema)
 		.query(({ ctx, input }) =>

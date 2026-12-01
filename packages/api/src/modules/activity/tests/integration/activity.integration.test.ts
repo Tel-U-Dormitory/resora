@@ -532,6 +532,59 @@ test("the Activity integration target must be a dedicated, explicit loopback dat
 			).rejects.toMatchObject({ code: "23505" });
 		});
 
+		test("KADEP manages configuration-only classes within the authorized event", async () => {
+			const first = await publishedFixture(null);
+			const second = await publishedFixture(null);
+			const owner = caller("owner").activity;
+			await owner.saveRegistrationSession({
+				eventId: first,
+				session: { name: "Responsi A", capacity: 12 },
+			});
+			await owner.saveRegistrationSession({
+				eventId: first,
+				session: { name: "Responsi B", capacity: null },
+			});
+			const page = await owner.listRegistrationSessions({
+				eventId: first,
+				limit: 1,
+			});
+			expect(page.hasMore).toBe(true);
+			const sessionId = page.sessions[0]?.id;
+			if (!sessionId) throw new Error("Expected a configured session");
+			await expect(
+				owner.saveRegistrationSession({
+					eventId: second,
+					session: { sessionId, name: "Moved", capacity: 10 },
+				}),
+			).rejects.toMatchObject({ code: "NOT_FOUND" });
+			await expect(
+				caller("other").activity.listRegistrationSessions({ eventId: first }),
+			).rejects.toMatchObject({ code: "FORBIDDEN" });
+			await expect(
+				caller("member").activity.saveRegistrationSession({
+					eventId: first,
+					session: { name: "Denied", capacity: null },
+				}),
+			).rejects.toMatchObject({ code: "FORBIDDEN" });
+			await expect(
+				owner.saveRegistrationSession({
+					eventId: first,
+					session: { name: "Invalid", capacity: 0 },
+				}),
+			).rejects.toMatchObject({ code: "BAD_REQUEST" });
+			await owner.saveRegistrationSession({
+				eventId: first,
+				session: { sessionId, name: "Updated session", capacity: 32 },
+			});
+			expect(
+				(await owner.listRegistrationSessions({ eventId: first, limit: 1 }))
+					.sessions,
+			).toEqual([{ id: sessionId, name: "Updated session", capacity: 32 }]);
+			expect(
+				(await owner.getConfiguration({ eventId: first })).registrationCount,
+			).toBe(0);
+		});
+
 		test("personal registration history pages only caller records and hides restricted event metadata", async () => {
 			const member = await participant("member");
 			const hidden = await publishedFixture(null);
