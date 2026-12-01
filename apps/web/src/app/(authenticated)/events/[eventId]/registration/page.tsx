@@ -12,13 +12,15 @@ export default async function EventRegistrationPage({
 }) {
 	const [{ eventId }, session] = await Promise.all([params, getSrSession()]);
 	const accountId = registrationOperator(session);
-	if (!accountId) redirect("/events");
+	const departmentCode = session?.departmentCode;
+	if (!accountId || !departmentCode) redirect("/events");
 	if (!/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(eventId))
 		notFound();
 	return (
 		<RegistrationSettings
-			key={`${accountId}:${eventId}`}
+			key={`${accountId}:${departmentCode}:${eventId}`}
 			accountId={accountId}
+			departmentCode={departmentCode}
 			eventId={eventId}
 		/>
 	);

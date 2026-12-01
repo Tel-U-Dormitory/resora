@@ -498,6 +498,12 @@ own registration. Participant catalog, detail, registration, and cancellation
 routes remain unavailable pending the applicable eligibility, visibility,
 timing, and cancellation decisions.
 
+REG-05 displays the server's active count, configured limit, and remaining
+capacity in KADEP settings. Quota exhaustion is separate from configuration
+enabled state and participant-facing availability. The department listing
+still displays configured quotas only. Personal registration status awaits
+an authorized participant entry point.
+
 #### NEED-007 attendance design
 
 1. Adaptif configures a registration window and **limited positive integer capacity** or **unlimited** capacity. Successful registration immediately makes the participant eligible for attendance, until cancelled.

@@ -7,14 +7,19 @@ import { useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
-import { getPersonalTrpc, queryClient } from "@/utils/trpc";
+import { getPersonalTrpc, queryClient, trpcClient } from "@/utils/trpc";
 import { RegistrationFields } from "./configuration-fields";
 import {
+	capacityBelowRegistrations,
+	configurationMatchesScope,
 	parseRegistrationDraft,
 	type RegistrationDraft,
 	type RegistrationErrors,
 	registrationDraft,
 } from "./configuration-model";
+import { RegistrationCapacitySummary } from "./registration-capacity-summary";
+
+const scopeChangedMessage = "REGISTRATION_SCOPE_CHANGED";
 
 function errorCode(error: unknown) {
 	return error instanceof TRPCClientError ? error.data?.code : undefined;
@@ -58,14 +63,32 @@ export function RegistrationSettingsLink({
 export function RegistrationSettings({
 	eventId,
 	accountId,
+	departmentCode,
 }: {
 	eventId: string;
 	accountId: string;
+	departmentCode: string;
 }) {
 	const api = getPersonalTrpc(accountId);
 	const input = { eventId };
-	const key = api.activity.getConfiguration.queryKey(input);
-	const configuration = useRegistrationConfiguration(eventId, accountId);
+	const key = [
+		...api.activity.getConfiguration.queryKey(input),
+		departmentCode,
+	];
+	const configuration = useQuery({
+		queryKey: key,
+		queryFn: async ({ signal }) => {
+			const result = await trpcClient.activity.getConfiguration.query(input, {
+				signal,
+			});
+			if (!configurationMatchesScope(result, eventId, departmentCode))
+				throw new Error(scopeChangedMessage);
+			return result;
+		},
+		refetchOnMount: "always",
+		retry: false,
+		meta: { errorHandledLocally: true },
+	});
 	const save = useMutation(api.activity.configure.mutationOptions());
 	const confirmed = configuration.data;
 	const [edit, setEdit] = useState<{
@@ -81,7 +104,11 @@ export function RegistrationSettings({
 	const saveCode = errorCode(save.error);
 	const readCode = errorCode(configuration.error);
 	const unavailable = saveCode === "NOT_FOUND" || readCode === "NOT_FOUND";
-	const denied = isDenied(saveCode) || isDenied(readCode);
+	const scopeChanged = configuration.error?.message === scopeChangedMessage;
+	const denied = isDenied(saveCode) || isDenied(readCode) || scopeChanged;
+	const capacityConflict =
+		saveCode === "CONFLICT" &&
+		save.error?.message === "CAPACITY_BELOW_REGISTRATIONS";
 	const loading =
 		!configuration.isFetchedAfterMount &&
 		!configuration.isPaused &&
@@ -140,6 +167,7 @@ export function RegistrationSettings({
 						const result = parseRegistrationDraft(
 							canShowDraft,
 							edit ? edit.base : confirmed,
+							confirmed?.registrationCount,
 						);
 						setErrors(result.errors);
 						if (!result.config) {
@@ -156,6 +184,12 @@ export function RegistrationSettings({
 								eventId,
 								registration: result.config,
 							});
+							if (
+								!configurationMatchesScope(updated, eventId, departmentCode)
+							) {
+								await configuration.refetch();
+								return;
+							}
 							await queryClient.cancelQueries({ queryKey: key, exact: true });
 							queryClient.setQueryData(key, updated);
 							setEdit(null);
@@ -167,13 +201,41 @@ export function RegistrationSettings({
 							void queryClient.invalidateQueries({
 								queryKey: api.activity.listManagedEvents.pathKey(),
 							});
-						} catch {
-							// Keep the unsaved edits available for retry.
+						} catch (error) {
+							if (
+								errorCode(error) === "CONFLICT" &&
+								error instanceof Error &&
+								error.message === "CAPACITY_BELOW_REGISTRATIONS"
+							) {
+								setErrors({ capacity: capacityBelowRegistrations });
+								void configuration.refetch();
+								requestAnimationFrame(() =>
+									form.current
+										?.querySelector<HTMLElement>('[aria-invalid="true"]')
+										?.focus(),
+								);
+							}
 						} finally {
 							lock.current = false;
 						}
 					}}
 				>
+					{configuration.isFetching && (
+						<div role="status">
+							<span className="sr-only">Memperbarui data kapasitas…</span>
+							<Skeleton className="h-36 w-full" />
+						</div>
+					)}
+					{confirmed &&
+						!configuration.isFetching &&
+						!configuration.isError &&
+						!configuration.isPaused && (
+							<RegistrationCapacitySummary
+								capacity={confirmed.capacity}
+								registrationCount={confirmed.registrationCount}
+								remainingCapacity={confirmed.remainingCapacity}
+							/>
+						)}
 					{configuration.isError && (
 						<p role="alert" className="text-muted-foreground text-sm">
 							Data terbaru belum dapat dimuat. Isianmu dipertahankan.
@@ -191,7 +253,7 @@ export function RegistrationSettings({
 							if (save.isError) save.reset();
 						}}
 					/>
-					{save.isError && (
+					{save.isError && !capacityConflict && (
 						<p role="alert" className="text-destructive text-sm">
 							Konfigurasi belum tersimpan. Coba kembali.
 						</p>

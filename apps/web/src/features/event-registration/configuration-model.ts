@@ -45,6 +45,7 @@ function serializeTime(value: string, saved: string | null | undefined) {
 export function parseRegistrationDraft(
 	draft: RegistrationDraft,
 	saved?: Pick<RegistrationConfiguration, "opensAt" | "closesAt">,
+	registrationCount?: number,
 ) {
 	const errors: RegistrationErrors = {};
 	const opensAt = draft.hasWindow
@@ -65,6 +66,12 @@ export function parseRegistrationDraft(
 		(!/^\d+$/.test(draft.capacity) || capacity < 1 || capacity > 2_147_483_647)
 	)
 		errors.capacity = "Masukkan bilangan bulat antara 1 dan 2.147.483.647.";
+	else if (
+		capacity !== null &&
+		registrationCount !== undefined &&
+		capacity < registrationCount
+	)
+		errors.capacity = capacityBelowRegistrations;
 	if (Object.keys(errors).length) return { errors };
 	return {
 		config: registrationConfigSchema.parse({
@@ -74,6 +81,20 @@ export function parseRegistrationDraft(
 		}),
 		errors,
 	};
+}
+
+export const capacityBelowRegistrations =
+	"Kuota tidak boleh lebih kecil dari jumlah pendaftar aktif.";
+
+export function configurationMatchesScope(
+	config: Pick<RegistrationConfiguration, "eventId" | "departmentCode">,
+	eventId: string,
+	departmentCode: string,
+) {
+	return (
+		config.eventId.toLowerCase() === eventId.toLowerCase() &&
+		config.departmentCode === departmentCode
+	);
 }
 
 export function registrationOperator(
