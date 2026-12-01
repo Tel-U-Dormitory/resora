@@ -12,6 +12,7 @@ import {
 	type ActiveIdentity,
 	getActiveBuilding,
 	getActiveBuildings,
+	getDormitoryClassification,
 	getLiveOperationalIdentity,
 	hasCleanDormPeriodGrant,
 	readOperationalIdentity,
@@ -21,8 +22,9 @@ import type {
 	updatePeriodInput,
 } from "./clean-dorm.contracts";
 import { isKadepAdaptif, requireInspector } from "./clean-dorm.policy";
+import { compareRoomPlacement } from "./room-order";
 
-const periodFields = {
+export const periodFields = {
 	id: cleanDormPeriods.id,
 	name: cleanDormPeriods.name,
 	startsAt: cleanDormPeriods.startsAt,
@@ -75,8 +77,7 @@ export function workspace(db: Database, userId: string) {
 					cleanDormRooms,
 					eq(cleanDormRooms.floorId, cleanDormFloors.id),
 				)
-				.where(eq(cleanDormFloors.buildingId, buildingId))
-				.orderBy(asc(cleanDormFloors.label), asc(cleanDormRooms.label));
+				.where(eq(cleanDormFloors.buildingId, buildingId));
 			const periods = await tx
 				.select(periodFields)
 				.from(cleanDormPeriods)
@@ -95,7 +96,12 @@ export function workspace(db: Database, userId: string) {
 				)
 				.orderBy(desc(cleanDormPeriods.startsAt), asc(cleanDormPeriods.id));
 			const canManage = await canManagePeriods(tx, identity);
-			return { building, inventory, periods, canManage };
+			return {
+				building,
+				inventory: inventory.sort(compareRoomPlacement),
+				periods,
+				canManage,
+			};
 		},
 		{ isolationLevel: "repeatable read", accessMode: "read only" },
 	);
@@ -124,10 +130,6 @@ export function periodTargets(
 						eq(cleanDormRoomTargets.periodId, periodId),
 						eq(cleanDormRoomTargets.buildingId, buildingId),
 					),
-				)
-				.orderBy(
-					asc(cleanDormRoomTargets.floorLabel),
-					asc(cleanDormRoomTargets.roomLabel),
 				);
 			if (targets.length === 0) {
 				throw new TRPCError({
@@ -135,7 +137,10 @@ export function periodTargets(
 					message: "Periode tidak tersedia untuk gedung ini.",
 				});
 			}
-			return { targetCount: targets.length, targets };
+			return {
+				targetCount: targets.length,
+				targets: targets.sort(compareRoomPlacement),
+			};
 		},
 		{ isolationLevel: "repeatable read", accessMode: "read only" },
 	);
@@ -146,7 +151,10 @@ export function management(db: Database, userId: string) {
 		async (tx) => {
 			const identity = await readOperationalIdentity(tx, userId);
 			if (!identity || !(await canManagePeriods(tx, identity))) return null;
-			const buildings = await getActiveBuildings(tx);
+			const buildings = (await getActiveBuildings(tx)).map((building) => ({
+				...building,
+				classification: getDormitoryClassification(building.code),
+			}));
 			const periods = await tx
 				.select(periodFields)
 				.from(cleanDormPeriods)

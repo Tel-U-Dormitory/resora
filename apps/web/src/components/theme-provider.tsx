@@ -1,31 +1,30 @@
 "use client";
 
-import { ThemeProvider as NextThemesProvider, useTheme } from "next-themes";
-import type * as React from "react";
-import { useLayoutEffect } from "react";
+import { ThemeProvider as NextThemesProvider } from "next-themes";
+import type { ReactNode } from "react";
 
-function RestoreThemeBeforePaint() {
-	const { resolvedTheme } = useTheme();
-	useLayoutEffect(() => {
-		if (resolvedTheme !== "light" && resolvedTheme !== "dark") return;
-		// next-themes bootstraps SSR; a newly mounted route scope also needs
-		// its saved preference before the first client-navigation paint.
-		const root = document.documentElement;
-		root.classList.remove("light", "dark");
-		root.classList.add(resolvedTheme);
-		root.style.colorScheme = resolvedTheme;
-	}, [resolvedTheme]);
-	return null;
-}
+const storageKey = "theme";
+const migrateLegacyTheme = `try {
+	const legacyTheme = localStorage.getItem("resora-workspace-theme");
+	if (!localStorage.getItem("${storageKey}") && (legacyTheme === "light" || legacyTheme === "dark")) {
+		localStorage.setItem("${storageKey}", legacyTheme);
+	}
+	localStorage.removeItem("resora-workspace-theme");
+} catch {}`;
 
-export function ThemeProvider({
-	children,
-	...props
-}: React.ComponentProps<typeof NextThemesProvider>) {
+export function ThemeProvider({ children }: { children: ReactNode }) {
 	return (
-		<NextThemesProvider {...props}>
-			<RestoreThemeBeforePaint />
-			{children}
-		</NextThemesProvider>
+		<>
+			{/* Migrate before the adjacent next-themes initialization script reads storage. */}
+			<script>{migrateLegacyTheme}</script>
+			<NextThemesProvider
+				attribute="class"
+				storageKey={storageKey}
+				defaultTheme="light"
+				disableTransitionOnChange
+			>
+				{children}
+			</NextThemesProvider>
+		</>
 	);
 }

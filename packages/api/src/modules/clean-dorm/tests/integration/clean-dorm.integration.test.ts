@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { randomUUID } from "node:crypto";
 import { resolve } from "node:path";
 import { createDb, type Database } from "@resora/db";
 import { seedOrganization } from "@resora/db/organization";
@@ -122,7 +123,7 @@ const databaseName = "resora_test_clean_dorm";
 			from pg_tables
 			where schemaname = 'public' and tablename like 'clean_dorm_%'
 		`);
-			expect(rows).toHaveLength(4);
+			expect(rows).toHaveLength(5);
 			expect(rows.every((row) => row.rowsecurity && row.api_denied)).toBe(true);
 		});
 
@@ -195,6 +196,139 @@ const databaseName = "resora_test_clean_dorm";
 			await expect(
 				caller("granted").updatePeriod({ ...change, version: 2 }),
 			).rejects.toMatchObject({ code: "FORBIDDEN" });
+		});
+
+		test("drafts are private, versioned, independent per inspector, and writable only in the open window", async () => {
+			const {
+				rows: [times],
+			} = await db.$client.query<{ starts: Date; ends: Date }>(
+				"select now() - interval '1 hour' as starts, now() + interval '1 hour' as ends",
+			);
+			if (!times) throw new Error("Missing inspection period fixture times");
+			const period = {
+				name: "Draf sintetis",
+				startsAt: times.starts.toISOString(),
+				endsAt: times.ends.toISOString(),
+			};
+			const { id: periodId } = await caller("kadep").createPeriod({
+				...period,
+				buildingIds: [buildings.A, buildings.B],
+			});
+			const coverage = await caller("a").periodTargets({
+				periodId,
+				buildingId: buildings.A,
+			});
+			const [targetRoom] = coverage.targets;
+			if (!targetRoom) throw new Error("Missing inspection room fixture");
+			const input = { periodId, roomId: targetRoom.roomId };
+			const ratings = { bathroom: 5, room: null, mattress: null, odor: 2 };
+			const initial = {
+				...input,
+				version: null,
+				ratings,
+				description: " Catatan A ",
+			};
+			expect(await caller("a").inspectionDraft(input)).toMatchObject({
+				draft: null,
+				period: { status: "OPEN" },
+			});
+			await expect(
+				caller("a").saveInspectionDraft({ ...initial, roomId: randomUUID() }),
+			).rejects.toMatchObject({ code: "NOT_FOUND" });
+			await expect(
+				caller("a").saveInspectionDraft({
+					...initial,
+					ratings: { ...ratings, odor: 6 },
+				}),
+			).rejects.toMatchObject({ code: "BAD_REQUEST" });
+			for (const inspector of [null, "inactive", "expired", "b"]) {
+				const code = inspector === "b" ? "FORBIDDEN" : "UNAUTHORIZED";
+				await expect(
+					caller(inspector).inspectionDraft(input),
+				).rejects.toMatchObject({ code });
+				await expect(
+					caller(inspector).saveInspectionDraft(initial),
+				).rejects.toMatchObject({ code });
+			}
+			const competing = await Promise.allSettled([
+				caller("a").saveInspectionDraft(initial),
+				caller("a").saveInspectionDraft(initial),
+			]);
+			expect(
+				competing.filter((result) => result.status === "fulfilled"),
+			).toHaveLength(1);
+			expect(
+				competing.find((result) => result.status === "rejected"),
+			).toMatchObject({ reason: { code: "CONFLICT" } });
+			const restored = (await caller("a").inspectionDraft(input)).draft;
+			expect(restored).toMatchObject({
+				version: 1,
+				ratings,
+				description: "Catatan A",
+				score: null,
+				finalizedAt: null,
+			});
+			expect((await caller("kadep").inspectionDraft(input)).draft).toBeNull();
+			await expect(
+				caller("kadep").saveInspectionDraft({ ...initial, version: 1 }),
+			).rejects.toMatchObject({ code: "CONFLICT" });
+			const ownDraft = await caller("kadep").saveInspectionDraft({
+				...initial,
+				description: null,
+			});
+			expect(ownDraft.id).not.toBe(restored?.id);
+			const updated = {
+				...initial,
+				version: 1,
+				ratings: { ...ratings, room: 3, mattress: 3 },
+				description: null,
+			};
+			expect(await caller("a").saveInspectionDraft(updated)).toMatchObject({
+				id: restored?.id,
+				version: 2,
+				score: 3.25,
+				description: null,
+			});
+			await expect(
+				caller("a").saveInspectionDraft(updated),
+			).rejects.toMatchObject({ code: "CONFLICT" });
+			expect(
+				await caller("a").periodTargets({ periodId, buildingId: buildings.A }),
+			).toEqual(coverage);
+			const { rows } = await db.$client.query(
+				"select count(*)::int as drafts, count(finalized_at)::int as completed from clean_dorm_inspections where period_id = $1 and room_id = $2",
+				[periodId, input.roomId],
+			);
+			expect(rows).toEqual([{ drafts: 2, completed: 0 }]);
+			await expect(
+				db.$client.query(
+					"update clean_dorm_inspections set bathroom = 0 where id = $1",
+					[restored?.id],
+				),
+			).rejects.toMatchObject({ code: "23514" });
+
+			const upcoming = await caller("kadep").createPeriod({
+				...period,
+				startsAt: times.ends.toISOString(),
+				endsAt: new Date(times.ends.getTime() + 3600_000).toISOString(),
+				buildingIds: [buildings.A],
+			});
+			await expect(
+				caller("a").saveInspectionDraft({ ...initial, periodId: upcoming.id }),
+			).rejects.toMatchObject({ code: "PRECONDITION_FAILED" });
+			await caller("kadep").updatePeriod({
+				...period,
+				endsAt: new Date(times.starts.getTime() + 60_000).toISOString(),
+				periodId,
+				version: 1,
+			});
+			await expect(
+				caller("a").saveInspectionDraft({ ...updated, version: 2 }),
+			).rejects.toMatchObject({ code: "PRECONDITION_FAILED" });
+			expect(await caller("a").inspectionDraft(input)).toMatchObject({
+				draft: { id: restored?.id, version: 2 },
+				period: { status: "ENDED" },
+			});
 		});
 	},
 );

@@ -38,3 +38,39 @@ export const updatePeriodInput = windowFields
 export const periodTargetsInput = z
 	.object({ periodId: id, buildingId: id })
 	.strict();
+
+export const inspectionCriteria = {
+	bathroom: "Kebersihan kamar mandi",
+	room: "Kebersihan ruangan",
+	mattress: "Kebersihan kasur",
+	odor: "Aroma ruangan",
+} as const;
+
+export const inspectionDescriptionLimit = 2000;
+const rating = z.number().int().min(1).max(5).nullable();
+const inspectionRatings = z
+	.object({
+		bathroom: rating,
+		room: rating,
+		mattress: rating,
+		odor: rating,
+	})
+	.strict();
+
+export type InspectionRatings = z.infer<typeof inspectionRatings>;
+
+export const inspectionTargetInput = z
+	.object({ periodId: id, roomId: id })
+	.strict();
+export const saveInspectionDraftInput = inspectionTargetInput
+	.extend({
+		version: z.number().int().positive().nullable(),
+		ratings: inspectionRatings,
+		description: z
+			.string()
+			.trim()
+			.max(inspectionDescriptionLimit)
+			.nullable()
+			.optional(),
+	})
+	.strict();

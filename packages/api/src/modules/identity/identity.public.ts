@@ -6,7 +6,10 @@ import {
 	requiresPasswordChange,
 } from "@resora/auth/sr-access";
 import type { Database, DatabaseTransaction } from "@resora/db";
-import { isValidSrAssignment } from "@resora/db/organization";
+import {
+	compareBuildingCodes,
+	isValidSrAssignment,
+} from "@resora/db/organization";
 import { account, session, user } from "@resora/db/schema/auth";
 import {
 	accountAuditLogs,
@@ -26,7 +29,10 @@ import { and, asc, eq, inArray, isNull, or, sql } from "drizzle-orm";
 import { canManageInternalAttendanceManually } from "./identity-policy";
 import { eligibleForManualGrant } from "./permission-catalog";
 
-export { isValidSrAssignment } from "@resora/db/organization";
+export {
+	getDormitoryClassification,
+	isValidSrAssignment,
+} from "@resora/db/organization";
 export {
 	canAccessPersonalDt,
 	canAccessPersonalSr,
@@ -123,11 +129,11 @@ export async function getActiveSrDirectory(
 
 // Narrow reference-data contract for modules that need selectable active buildings.
 export async function getActiveBuildings(db: Database | DatabaseTransaction) {
-	return db
+	const active = await db
 		.select({ id: buildings.id, code: buildings.code, name: buildings.name })
 		.from(buildings)
-		.where(eq(buildings.isActive, true))
-		.orderBy(asc(buildings.code));
+		.where(eq(buildings.isActive, true));
+	return active.sort((a, b) => compareBuildingCodes(a.code, b.code));
 }
 
 export async function getActiveBuilding(

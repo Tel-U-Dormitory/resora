@@ -26,7 +26,13 @@ type RoomRow = {
 	roomLabel: string | null;
 };
 
-function RoomFloors({ rows }: { rows: RoomRow[] }) {
+function RoomFloors({
+	rows,
+	periodId,
+}: {
+	rows: RoomRow[];
+	periodId?: string;
+}) {
 	const floors = new Map<string, RoomRow[]>();
 	for (const row of rows) {
 		const floor = floors.get(row.floorId);
@@ -48,7 +54,17 @@ function RoomFloors({ rows }: { rows: RoomRow[] }) {
 									key={room.roomId}
 									className="wrap-break-word min-w-0 max-w-full rounded-lg border border-border bg-surface-subtle px-2.5 py-1 text-sm"
 								>
-									{room.roomLabel}
+									{periodId && room.roomId ? (
+										<Link
+											href={`/kebersihan-kamar/inspeksi/${periodId}/${room.roomId}`}
+											className="focus-ring inline-flex min-h-11 max-w-full items-center rounded-md px-2 font-semibold text-link underline-offset-4 hover:underline"
+											aria-label={`Buka inspeksi ${room.roomLabel}`}
+										>
+											{room.roomLabel}
+										</Link>
+									) : (
+										room.roomLabel
+									)}
 								</li>
 							))}
 						</ul>
@@ -63,11 +79,17 @@ function RoomFloors({ rows }: { rows: RoomRow[] }) {
 	);
 }
 
-export function CleanDormWorkspace({ userId }: { userId: string }) {
+export function CleanDormWorkspace({
+	userId,
+	initialPeriodId = "",
+}: {
+	userId: string;
+	initialPeriodId?: string;
+}) {
 	const api = getPersonalTrpc(userId).cleanDorm;
 	const options = { meta: { errorHandledLocally: true } };
 	const workspace = useQuery({ ...api.workspace.queryOptions(), ...options });
-	const [periodId, setPeriodId] = useState("");
+	const [periodId, setPeriodId] = useState(initialPeriodId);
 	const buildingId = workspace.data?.building?.id ?? "";
 	const selectedPeriod = workspace.data?.periods.find(
 		(period) => period.id === periodId,
@@ -190,7 +212,10 @@ export function CleanDormWorkspace({ userId }: { userId: string }) {
 											<p role="status" className="font-semibold text-sm">
 												{targets.data.targetCount} kamar dalam cakupan
 											</p>
-											<RoomFloors rows={targets.data.targets} />
+											<RoomFloors
+												rows={targets.data.targets}
+												periodId={selectedPeriod.id}
+											/>
 										</div>
 									)}
 								</>

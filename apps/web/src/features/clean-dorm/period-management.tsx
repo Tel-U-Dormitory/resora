@@ -250,6 +250,13 @@ export function CleanDormManagement({
 													/>
 													<span className="wrap-break-word min-w-0">
 														{building.name}
+														{building.classification && (
+															<span className="block text-muted-foreground text-xs">
+																{building.classification === "male"
+																	? "Putra"
+																	: "Putri"}
+															</span>
+														)}
 													</span>
 												</label>
 											))}

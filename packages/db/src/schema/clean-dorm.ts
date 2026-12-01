@@ -1,6 +1,7 @@
 import { sql } from "drizzle-orm";
 import {
 	check,
+	foreignKey,
 	index,
 	integer,
 	pgTable,
@@ -10,7 +11,7 @@ import {
 	unique,
 	uuid,
 } from "drizzle-orm/pg-core";
-import { buildings } from "./identity";
+import { buildings, srProfiles } from "./identity";
 
 export const cleanDormFloors = pgTable(
 	"clean_dorm_floors",
@@ -90,5 +91,52 @@ export const cleanDormRoomTargets = pgTable(
 			t.periodId,
 		),
 		index("clean_dorm_targets_room_idx").on(t.roomId),
+	],
+).enableRLS();
+
+export const cleanDormInspections = pgTable(
+	"clean_dorm_inspections",
+	{
+		id: uuid("id").defaultRandom().primaryKey(),
+		periodId: uuid("period_id").notNull(),
+		roomId: uuid("room_id").notNull(),
+		inspectorUserId: text("inspector_user_id")
+			.notNull()
+			.references(() => srProfiles.userId),
+		bathroom: integer("bathroom"),
+		room: integer("room"),
+		mattress: integer("mattress"),
+		odor: integer("odor"),
+		description: text("description"),
+		version: integer("version").default(1).notNull(),
+		createdAt: timestamp("created_at", { withTimezone: true })
+			.defaultNow()
+			.notNull(),
+		updatedAt: timestamp("updated_at", { withTimezone: true })
+			.defaultNow()
+			.notNull(),
+		finalizedAt: timestamp("finalized_at", { withTimezone: true }),
+	},
+	(t) => [
+		foreignKey({
+			name: "clean_dorm_inspections_target_fkey",
+			columns: [t.periodId, t.roomId],
+			foreignColumns: [
+				cleanDormRoomTargets.periodId,
+				cleanDormRoomTargets.roomId,
+			],
+		}),
+		unique("clean_dorm_inspections_owner_target_key").on(
+			t.periodId,
+			t.roomId,
+			t.inspectorUserId,
+		),
+		check(
+			"clean_dorm_inspections_ratings_range",
+			sql`
+			${t.bathroom} BETWEEN 1 AND 5 AND ${t.room} BETWEEN 1 AND 5
+			AND ${t.mattress} BETWEEN 1 AND 5 AND ${t.odor} BETWEEN 1 AND 5
+		`,
+		),
 	],
 ).enableRLS();

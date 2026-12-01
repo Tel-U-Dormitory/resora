@@ -18,7 +18,8 @@
 		"./modules/broadcast/broadcast.contracts": "./src/modules/broadcast/broadcast.contracts.ts",
 		"./modules/violations/violations.contracts": "./src/modules/violations/violations.contracts.ts",
 		"./modules/penilaian/penilaian.contracts": "./src/modules/penilaian/penilaian.contracts.ts",
-		"./modules/committee/committee.contracts": "./src/modules/committee/committee.contracts.ts"
+		"./modules/committee/committee.contracts": "./src/modules/committee/committee.contracts.ts",
+		"./modules/clean-dorm/clean-dorm.contracts": "./src/modules/clean-dorm/clean-dorm.contracts.ts"
 	},
 	"scripts": {
 		"check-types": "tsc --noEmit"

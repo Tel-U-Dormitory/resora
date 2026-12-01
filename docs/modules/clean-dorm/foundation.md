@@ -23,7 +23,7 @@ Clean-Dorm implements the Phase 0 and Phase 1 scope of the PM-approved v1.0 base
 
 ## Subsequent implementation
 
-Implement reports against the unique period/room target. Keep draft ownership and finalization authorization in the backend. In the finalization transaction, lock and recheck Identity first, then lock the period and report. Check building placement and evaluate database time after lock waits. Enforce one finalized report per target with a partial unique index. Preserve the expiry rule when handling later period window changes. Keep assessment fields immutable after finalization and store follow-up changes independently. Use the four approved ratings and their arithmetic mean.
+See [Phase 2 inspection drafts](inspection-drafts.md) for draft ownership, fixed ratings, and local verification. In the future finalization transaction, lock and recheck Identity first, then lock the period and report. Check building placement and evaluate database time after lock waits. Enforce one finalized report per target with a partial unique index. Preserve the expiry rule when handling later period window changes. Keep assessment fields immutable after finalization and store follow-up changes independently.
 
 Use a Clean-Dorm-owned association for private attachment object keys. Issue short-lived access after validating the report owner or authorized Kadep Adaptif. Retention remains TBD. Derive later aggregate statistics and export from finalized reports joined to target coverage. Uninspected rooms contribute to coverage only.
 
@@ -33,7 +33,8 @@ Use a Clean-Dorm-owned association for private attachment object keys. Issue sho
 | --- | --- |
 | Foundation implementation | FR-CLEAN-001, FR-CLEAN-003, FR-CLEAN-004 |
 | Coverage foundation only | FR-CLEAN-017 |
-| Active in v1.0 and scheduled for later implementation | FR-CLEAN-005, FR-CLEAN-006, FR-CLEAN-007, FR-CLEAN-008, FR-CLEAN-009, FR-CLEAN-010, FR-CLEAN-011, FR-CLEAN-012, FR-CLEAN-013, FR-CLEAN-014, FR-CLEAN-015, FR-CLEAN-016, FR-CLEAN-019 |
+| Phase 2 inspection drafts | FR-CLEAN-005, FR-CLEAN-006, FR-CLEAN-007, FR-CLEAN-010 |
+| Active in v1.0 and scheduled for later implementation | FR-CLEAN-008, FR-CLEAN-009, FR-CLEAN-011, FR-CLEAN-012, FR-CLEAN-013, FR-CLEAN-014, FR-CLEAN-015, FR-CLEAN-016, FR-CLEAN-019 |
 | Removed | FR-CLEAN-002 |
 | Deferred | FR-CLEAN-018 |
 

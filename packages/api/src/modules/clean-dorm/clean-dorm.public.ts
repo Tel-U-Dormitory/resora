@@ -1,7 +1,9 @@
 import { protectedProcedure, router } from "../../index";
 import {
 	createPeriodInput,
+	inspectionTargetInput,
 	periodTargetsInput,
+	saveInspectionDraftInput,
 	updatePeriodInput,
 } from "./clean-dorm.contracts";
 import {
@@ -11,8 +13,19 @@ import {
 	updatePeriod,
 	workspace,
 } from "./clean-dorm.service";
+import { readInspectionDraft, saveInspectionDraft } from "./inspection-draft";
 
 export const cleanDormRouter = router({
+	inspectionDraft: protectedProcedure
+		.input(inspectionTargetInput)
+		.query(({ ctx, input }) =>
+			readInspectionDraft(ctx.db, ctx.identity.userId, input),
+		),
+	saveInspectionDraft: protectedProcedure
+		.input(saveInspectionDraftInput)
+		.mutation(({ ctx, input }) =>
+			saveInspectionDraft(ctx.db, ctx.identity.userId, input),
+		),
 	workspace: protectedProcedure.query(({ ctx }) =>
 		workspace(ctx.db, ctx.identity.userId),
 	),
