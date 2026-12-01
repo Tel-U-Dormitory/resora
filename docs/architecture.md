@@ -442,6 +442,88 @@ Do **not** retain old `UNIQUE(event_id,user_id)` as the universal shared-engine 
 
 ### 7.3 NEED-007 registration and Adaptif attendance flow
 
+#### P2-01 registration configuration
+
+P2-01 registration configuration follows the approved FR-REG requirements. It
+extends existing Events records through Activity-owned configuration keyed by
+event ID. An active KADEP creates the configuration for their current department
+alongside an Events draft and its required inactive Attendance session in one
+transaction. Subsequent configuration reads and writes require a live KADEP
+assignment in that department. Existing event management permissions still
+apply to the Events and Attendance workflows. The registration switch and
+window are stored configuration. Participant acceptance and its relationship
+to publication and attendance remain separate from this path.
+
+Existing events without an Activity configuration have no recorded registration
+department. The configuration procedures return `NOT_FOUND` for those events.
+Initial configuration requires an approved ownership and adoption rule.
+
+Authorized management responses include the event lifecycle and visibility, UTC
+window timestamps, and server-evaluated facts for whether each timestamp has been
+reached. A missing window produces unknown boundary facts. Reaching a timestamp
+includes equality. Participant-facing publication and timing rules remain open,
+including availability at either boundary or when no window exists.
+
+REG-03 reuses the Events creation form for registration drafts. The frontend
+defaults to registration enabled, no window, and unlimited capacity. These are
+form defaults. Availability for participants remains undetermined. After
+creation, the form opens `/events/[eventId]/registration`. The existing Events
+list is scoped to internal event management, DT, or invitations. KADEP users
+rediscover registration drafts through `/events?view=registration`.
+`activity.listManagedEvents` checks live Identity and reads one page of the
+department's Activity configurations, then batches the Events summaries for
+those IDs in the same snapshot. The browser scopes the listing cache by account,
+department, and page. It checks the server-confirmed account and department
+before caching each response. The listing also includes disabled configurations.
+Pages use offset pagination ordered by event ID. Page boundaries are stable
+while the dataset stays unchanged. Inserts or deletes before an offset can cause
+a repeated or skipped row between requests because each page has its own snapshot.
+
+REG-04 stores Activity participant attempts against the event configuration and
+Better Auth user. Uncancelled rows consume one slot. Cancelled rows retain their
+timestamps and release one slot. The partial unique index permits one active
+event-level registration per user in this phase. Class or session enrollment
+requires a separately reviewed scope and corresponding uniqueness migration.
+Foreign keys prevent deleting a referenced configuration or user and prevent
+the Events cascade from deleting registration history. Slot consumption for
+verification and waiting-list states remains undecided.
+Registration, cancellation, and capacity updates acquire the Events row lock
+before live Identity reads and Activity writes. Counts for writes are read
+after locking under PostgreSQL read committed. A finite capacity cannot be
+reduced below the active count. A future trusted policy callback must not open
+a separate transaction that waits on the locked row. Transaction failures roll
+back the write. No automatic retries are configured.
+The manager configuration response includes that count and remaining capacity
+(`null` means unlimited). The personal status query returns only the caller's
+own registration. Participant catalog, detail, registration, and cancellation
+routes remain unavailable pending the applicable eligibility, visibility,
+timing, and cancellation decisions.
+
+REG-05 displays the server's active count, configured limit, and remaining
+capacity in KADEP settings. Quota exhaustion is separate from configuration
+enabled state and participant-facing availability. The department listing
+still displays configured quotas only.
+
+The authenticated Events area lists the caller's registration history and
+allows opening an owned attempt by registration ID. Event titles, schedules,
+and descriptions are limited to visible published or closed events. A
+restricted event is represented only by the caller's own status and attempt
+timestamps.
+
+KADEP registration settings support class/session names and quotas, a saved
+waiting-list preference, and a confirmation requirement for limited-quota events.
+Class settings leave event-level uniqueness in place until session enrollment is
+approved. Waiting-list and confirmation settings do not run participant workflows.
+
+The per-event registration report and CSV use the live KADEP department check
+and a repeatable-read snapshot. The report includes active and cancelled
+attempts, names, and timestamps. The list and CSV share a registration-status
+filter and show event-wide totals. Confirmation and attendance metrics require
+authoritative records. CSV exports over 10,000 matching attempts return an
+error before reading participant rows.
+
+#### NEED-007 attendance design
+
 1. Adaptif configures a registration window and **limited positive integer capacity** or **unlimited** capacity. Successful registration immediately makes the participant eligible for attendance, until cancelled.
 2. On a limited-capacity event, count/reserve seats **atomically** under concurrent requests. Full capacity → new request **rejected**, not queued or silently accepted. An eligible cancellation releases capacity; fresh applicants may register again **only while the registration form is open**.
 3. Activity domain exposes a typed, backend-only **eligibility check for a given event and logged-in user**. A cancelled or nonexistent registration must fail. The student/maba login and account-provisioning mechanism is a separate dependency, not delivered by NEED-001.

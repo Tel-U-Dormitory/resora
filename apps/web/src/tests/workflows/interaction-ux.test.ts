@@ -228,6 +228,7 @@ test("event editor submits only permitted advanced fields, requires a reason and
 			const scope = {
 				advancedMode,
 				committeeMode: false,
+				registrationMode: false,
 				initial,
 				eventId: "synthetic-event",
 				submitLock: { current: false },
@@ -1467,6 +1468,7 @@ test("event form native validation reveals collapsed settings and identifies the
 				"onInvalidCapture",
 			),
 			{
+				registrationMode: false,
 				formRef: {
 					current: { querySelector: () => (hasField ? field : null) },
 				},

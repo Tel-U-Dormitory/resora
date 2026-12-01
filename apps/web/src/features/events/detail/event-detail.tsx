@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { EventRecap } from "@/features/attendance/public";
+import { RegistrationSettingsLink } from "@/features/event-registration/public";
 import { EventEvaluationCard } from "@/features/penilaian/public";
 import {
 	eventErrorMessage,
@@ -20,7 +21,13 @@ import { InvitationsPanel } from "./invitations-panel";
 import { MetadataPanel } from "./metadata-panel";
 import { ScoringPanel } from "./scoring-panel";
 import { SessionPanel } from "./session-panel";
-export default function EventDetail({ eventId }: { eventId: string }) {
+export default function EventDetail({
+	eventId,
+	registrationAccount,
+}: {
+	eventId: string;
+	registrationAccount?: string;
+}) {
 	const { confirm, confirmation } = useEventConfirmation();
 	const state = useEventDetail(eventId);
 	const { detail } = state;
@@ -122,6 +129,13 @@ export default function EventDetail({ eventId }: { eventId: string }) {
 						? `Kepanitiaan Kegiatan · ${data.committeeName ?? "Kepanitiaan"}`
 						: "Struktural SR"}
 				</p>
+				{registrationAccount && (
+					<RegistrationSettingsLink
+						key={`${registrationAccount}:${eventId}`}
+						eventId={eventId}
+						accountId={registrationAccount}
+					/>
+				)}
 			</div>
 			{error && (
 				<p

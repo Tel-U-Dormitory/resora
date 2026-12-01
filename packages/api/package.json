@@ -9,6 +9,7 @@
 		"./modules/identity/identity-provisioning.public": "./src/modules/identity/identity-provisioning.public.ts",
 		"./modules/attendance/attendance.public": "./src/modules/attendance/attendance.public.ts",
 		"./modules/events/events.public": "./src/modules/events/events.public.ts",
+		"./modules/activity/activity.contracts": "./src/modules/activity/activity.contracts.ts",
 		"./modules/committee/committee.public": "./src/modules/committee/committee.public.ts",
 		"./modules/dt/dt.public": "./src/modules/dt/dt.public.ts",
 		"./modules/dt/dt.contracts": "./src/modules/dt/dt.contracts.ts",

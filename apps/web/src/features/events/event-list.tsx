@@ -9,6 +9,8 @@ import {
 	CalendarDays,
 	ChevronLeft,
 	ChevronRight,
+	ClipboardList,
+	History,
 	Plus,
 	RotateCcw,
 	Search,
@@ -37,8 +39,12 @@ const visibilityFilters = [
 
 export default function EventList({
 	canReadPoints = false,
+	canCreateRegistration = false,
+	canViewRegistrationHistory = false,
 }: {
 	canReadPoints?: boolean;
+	canCreateRegistration?: boolean;
+	canViewRegistrationHistory?: boolean;
 } = {}) {
 	const params = useSearchParams();
 	const [search, setSearch] = useState("");
@@ -98,24 +104,46 @@ export default function EventList({
 								: "Kegiatan yang mengundang kamu."}
 					</p>
 				</div>
-				{management && (
+				{(canViewRegistrationHistory ||
+					(canCreateRegistration && !dtManageView) ||
+					management) && (
 					<div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
-						{canReadPoints && (
+						{canViewRegistrationHistory && (
+							<Link
+								href="/events?view=registration-history"
+								className="focus-ring inline-flex min-h-11 items-center justify-center gap-1.5 rounded-full border border-border bg-surface px-4 font-semibold text-foreground text-xs hover:border-border-control hover:bg-surface-subtle sm:min-h-9"
+							>
+								<History size={15} aria-hidden="true" />
+								Riwayat pendaftaran saya
+							</Link>
+						)}
+						{canCreateRegistration && !dtManageView && (
+							<Link
+								href="/events?view=registration"
+								className="focus-ring inline-flex min-h-11 items-center justify-center gap-1.5 rounded-full border border-border bg-surface px-4 font-semibold text-foreground text-xs hover:border-border-control hover:bg-surface-subtle sm:min-h-9"
+							>
+								<ClipboardList size={15} aria-hidden="true" />
+								Kelola pendaftaran
+							</Link>
+						)}
+						{management && canReadPoints && (
 							<Link
 								href="/penilaian?tab=points"
-								className="focus-ring inline-flex h-10 items-center justify-center gap-1.5 rounded-xl border border-border bg-surface px-3.5 font-semibold text-foreground text-xs hover:border-border-control hover:bg-surface-subtle sm:h-9 sm:rounded-lg"
+								className="focus-ring inline-flex min-h-11 items-center justify-center gap-1.5 rounded-full border border-border bg-surface px-4 font-semibold text-foreground text-xs hover:border-border-control hover:bg-surface-subtle sm:min-h-9"
 							>
 								<BarChart3 size={15} aria-hidden="true" />
 								Rekap Poin Kehadiran
 							</Link>
 						)}
-						<Link
-							href={dtManageView ? "/events/new?scope=dt" : "/events/new"}
-							className="focus-ring inline-flex h-10 flex-1 items-center justify-center gap-2 rounded-xl bg-primary px-4 font-semibold text-sm text-white hover:bg-primary-hover hover:text-white sm:h-9 sm:flex-initial sm:rounded-lg"
-						>
-							<Plus size={16} aria-hidden="true" />
-							{dtManageView ? "Buat absensi DT" : "Buat event"}
-						</Link>
+						{management && (
+							<Link
+								href={dtManageView ? "/events/new?scope=dt" : "/events/new"}
+								className="focus-ring inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-full bg-primary px-4 font-semibold text-sm text-white hover:bg-primary-hover hover:text-white sm:min-h-9 sm:flex-initial"
+							>
+								<Plus size={16} aria-hidden="true" />
+								{dtManageView ? "Buat absensi DT" : "Buat event"}
+							</Link>
+						)}
 					</div>
 				)}
 			</div>

@@ -6,7 +6,7 @@ import type { inferRouterInputs } from "@trpc/server";
 
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
-
+import { emptyRegistration } from "@/features/event-registration/public";
 import { trpc } from "@/utils/trpc";
 import { toWibDateTimeInput } from "../../../components/event-feedback";
 
@@ -55,6 +55,7 @@ export type DraftEditorProps = {
 	advancedMode?: "FULL" | "LIMITED" | "METADATA";
 	eventId?: string;
 	dtOnly?: boolean;
+	registrationAccount?: string;
 	candidates: RosterCandidate[];
 	invalidCount: number;
 	initialCommitteeName: string;
@@ -66,12 +67,14 @@ export function useDraftEditor(props: DraftEditorProps) {
 		advancedMode,
 		eventId,
 		dtOnly = false,
+		registrationAccount,
 		candidates,
 		invalidCount,
 		initialCommitteeName,
 		frozenParticipants,
 	} = props;
 	const [draft, setDraft] = useState(initial);
+	const [registration, setRegistration] = useState(emptyRegistration);
 	const [committeeSearch, setCommitteeSearch] = useState("");
 	const [committeePage, setCommitteePage] = useState(0);
 	const committeeMode = draft.organizationContext === "COMMITTEE";
@@ -113,16 +116,20 @@ export function useDraftEditor(props: DraftEditorProps) {
 		? "Edit event"
 		: eventId
 			? "Edit draft"
-			: dtOnly
-				? "Buat absensi DT"
-				: "Buat event";
+			: registrationAccount
+				? "Buat event dengan pendaftaran"
+				: dtOnly
+					? "Buat absensi DT"
+					: "Buat event";
 	const [endError, setEndError] = useState("");
 	const [search, setSearch] = useState("");
 	const [page, setPage] = useState(1);
 	const [saving, setSaving] = useState(false);
 	const [restoredAt, setRestoredAt] = useState<string | null>(null);
 	const [confirmDiscard, setConfirmDiscard] = useState(false);
-	const storageKey = `resora_event_draft_v1_${eventId ?? (dtOnly ? "new_dt" : "new")}`;
+	const storageKey = registrationAccount
+		? `resora_registration_draft_v1_${registrationAccount}`
+		: `resora_event_draft_v1_${eventId ?? (dtOnly ? "new_dt" : "new")}`;
 	const hydratedDraft = useRef(false);
 	const clearStoredDraft = useCallback(() => {
 		setRestoredAt(null);
@@ -136,6 +143,7 @@ export function useDraftEditor(props: DraftEditorProps) {
 	const discardLocalDraft = useCallback(() => {
 		clearStoredDraft();
 		setDraft(initial);
+		setRegistration(emptyRegistration);
 		setStart(initial.startsAt ? toWibDateTimeInput(initial.startsAt) : "");
 		setEnd(initial.endsAt ? toWibDateTimeInput(initial.endsAt) : "");
 	}, [clearStoredDraft, initial]);
@@ -149,12 +157,24 @@ export function useDraftEditor(props: DraftEditorProps) {
 			if (raw) {
 				const parsed = JSON.parse(raw) as {
 					draft?: Draft;
+					registration?: typeof emptyRegistration;
 					start?: string;
 					end?: string;
 					savedAt?: string;
 				};
 				if (parsed.draft && parsed.savedAt) {
-					setDraft(parsed.draft);
+					const stored = parsed.draft;
+					setDraft((current) =>
+						registrationAccount
+							? {
+									...current,
+									title: stored.title,
+									description: stored.description,
+								}
+							: stored,
+					);
+					if (registrationAccount && parsed.registration)
+						setRegistration(parsed.registration);
 					if (typeof parsed.start === "string") setStart(parsed.start);
 					if (typeof parsed.end === "string") setEnd(parsed.end);
 					setRestoredAt(parsed.savedAt);
@@ -165,15 +185,19 @@ export function useDraftEditor(props: DraftEditorProps) {
 		} finally {
 			hydratedDraft.current = true;
 		}
-	}, [advancedMode, storageKey]);
+	}, [advancedMode, registrationAccount, storageKey]);
 	useEffect(() => {
 		if (!hydratedDraft.current || advancedMode) return;
 		const timer = setTimeout(() => {
 			try {
+				if (submitLock.current) return;
 				window.localStorage.setItem(
 					storageKey,
 					JSON.stringify({
-						draft,
+						draft: registrationAccount
+							? { title: draft.title, description: draft.description }
+							: draft,
+						...(registrationAccount ? { registration } : {}),
 						start,
 						end,
 						savedAt: new Date().toISOString(),
@@ -184,7 +208,15 @@ export function useDraftEditor(props: DraftEditorProps) {
 			}
 		}, 300);
 		return () => clearTimeout(timer);
-	}, [advancedMode, draft, end, start, storageKey]);
+	}, [
+		advancedMode,
+		draft,
+		end,
+		registration,
+		registrationAccount,
+		start,
+		storageKey,
+	]);
 	const formRef = useRef<HTMLFormElement>(null);
 	const errorRef = useRef<HTMLDivElement>(null);
 	const [invalidFieldId, setInvalidFieldId] = useState("");
@@ -194,6 +226,10 @@ export function useDraftEditor(props: DraftEditorProps) {
 	const router = useRouter();
 	const create = useMutation({
 		...trpc.attendance.create.mutationOptions(),
+		onSuccess: clearStoredDraft,
+	});
+	const createRegistration = useMutation({
+		...trpc.activity.create.mutationOptions(),
 		onSuccess: clearStoredDraft,
 	});
 	const edit = useMutation({
@@ -289,6 +325,9 @@ export function useDraftEditor(props: DraftEditorProps) {
 		setInvalidFieldId,
 		router,
 		create,
+		createRegistration,
+		registration,
+		setRegistration,
 		edit,
 		advanced,
 		criteria,
