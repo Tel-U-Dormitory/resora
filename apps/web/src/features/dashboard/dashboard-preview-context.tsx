@@ -4,9 +4,9 @@ import {
 	createContext,
 	type ReactNode,
 	useContext,
-	useState,
 	useSyncExternalStore,
 } from "react";
+import { usePageSubnav, useUrlTab } from "@/components/page-subnav";
 import type {
 	DashboardFixture,
 	DashboardMode,
@@ -66,13 +66,26 @@ export function DashboardPreviewProvider({
 		connectionSnapshot,
 		serverConnectionSnapshot,
 	);
-	const [selectedMode, setPreviewMode] = useState<DashboardMode>(
+	const [selectedMode, setPreviewMode] = useUrlTab<DashboardMode>(
+		canManage ? ["personal", "management"] : ["personal"],
 		initialMode === "management" && !canManage ? "personal" : initialMode,
+		"mode",
 	);
 	const previewMode = canManage ? selectedMode : "personal";
 	const selectMode = (mode: DashboardMode) => {
 		if (mode === "personal" || canManage) setPreviewMode(mode);
 	};
+	usePageSubnav(
+		"dashboard",
+		canManage
+			? [
+					{ id: "personal", label: "Ringkasan personal" },
+					{ id: "management", label: "Ringkasan manajemen" },
+				]
+			: [],
+		previewMode,
+		"mode",
+	);
 	const fixture = fixtures?.[previewMode] ?? null;
 
 	return (

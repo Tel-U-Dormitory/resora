@@ -1,16 +1,23 @@
 "use client";
 
 import { ActionDialog } from "@resora/ui/components/action-dialog";
-import { Button, buttonVariants } from "@resora/ui/components/button";
+import { Button } from "@resora/ui/components/button";
 import { useMutation } from "@tanstack/react-query";
 import { TRPCClientError } from "@trpc/client";
-import { ArrowLeft, CheckCircle2, ImagePlus, Info } from "lucide-react";
+import {
+	ArrowLeft,
+	CheckCircle2,
+	ImagePlus,
+	Info,
+	MapPin,
+	RotateCcw,
+	ScanLine,
+} from "lucide-react";
 import Link from "next/link";
 import type QrScanner from "qr-scanner";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { toast } from "sonner";
-import { cn } from "@/lib/utils";
 import { attendanceQueryKeys, queryClient, trpc } from "@/utils/trpc";
 import { formatEventTime } from "../../components/event-feedback";
 import { refreshAttendanceQueries } from "../../utils/internal-event-queries";
@@ -713,265 +720,245 @@ export default function CheckInScanner() {
 			)}
 		</details>
 	) : null;
+	const applyZoom = async (value: number) => {
+		if (!zoom) return;
+		const stream = video.current?.srcObject;
+		const track =
+			stream && "getVideoTracks" in stream
+				? stream.getVideoTracks()[0]
+				: undefined;
+		if (!track || zoomBusy.current) return;
+		const attempt = generation.current;
+		zoomBusy.current = true;
+		setZoomPending(true);
+		setZoomIssue("");
+		try {
+			await setCameraZoom(track, value, zoom);
+			if (attempt === generation.current) setZoom(cameraZoom(track));
+		} catch {
+			if (attempt === generation.current)
+				setZoomIssue(
+					"Zoom belum bisa diubah. Coba lagi atau dekatkan kamera ke QR.",
+				);
+		} finally {
+			if (attempt === generation.current) {
+				zoomBusy.current = false;
+				setZoomPending(false);
+			}
+		}
+	};
+	const zoomPresets = zoom
+		? Array.from(
+				new Set(
+					[1, 2, 3, zoom.max]
+						.filter((preset) => preset >= zoom.min && preset <= zoom.max)
+						.map((preset) => Math.round(preset * 10) / 10),
+				),
+			).slice(0, 4)
+		: [];
+	const gpsIssue = phase === "camera" && gpsStatus.startsWith("GPS_");
+	const needsRestart = phase === "camera" && (restartCamera || slowScan);
+	// One status line at a time, most actionable first (Design System 2.0 §8).
+	const statusLine = processing
+		? phase === "reading-image"
+			? "Membaca QR…"
+			: phase === "locating"
+				? "QR terbaca, menunggu lokasi…"
+				: phase === "submitting"
+					? "Menunggu konfirmasi server…"
+					: phase === "restarting"
+						? "Memulai ulang pemindaian…"
+						: "Menyiapkan kamera…"
+		: zoomPending
+			? "Menyesuaikan zoom…"
+			: zoomIssue ||
+				(gpsIssue && gpsStatus !== "GPS_DENIED"
+					? scannerErrorMessage(gpsStatus)
+					: phase === "camera" &&
+							cameraIssue &&
+							cameraIssue !== "VIDEO_NOT_READY"
+						? scannerErrorMessage(cameraIssue)
+						: "");
+	// Idle guidance is visible only; it must not be announced repeatedly.
+	const hint =
+		!statusLine && phase === "camera"
+			? gpsStatus === "ready"
+				? "Arahkan kamera ke QR kehadiran"
+				: "Arahkan kamera ke QR · menyiapkan lokasi"
+			: "";
 	return (
-		<section className="resora-scanner space-y-4">
-			<div className="resora-camera-surface relative isolate flex min-h-dvh flex-col overflow-hidden">
-				<video
-					key={cameraAttempt}
-					ref={video}
-					muted
-					playsInline
-					aria-label="Pratinjau kamera untuk scan QR"
-					className="absolute inset-0 size-full object-cover"
-					onPlaying={(event) =>
-						inspectVideo(event.currentTarget, cameraAttempt)
-					}
-					onLoadedData={(event) =>
-						inspectVideo(event.currentTarget, cameraAttempt)
-					}
-					onWaiting={(event) =>
-						inspectVideo(event.currentTarget, cameraAttempt)
-					}
-					onPause={(event) => inspectVideo(event.currentTarget, cameraAttempt)}
-					onStalled={(event) =>
-						inspectVideo(event.currentTarget, cameraAttempt, true)
-					}
-					onEmptied={(event) =>
-						inspectVideo(event.currentTarget, cameraAttempt)
-					}
-					onError={() => {
-						if (cameraAttempt !== generation.current || busy.current) return;
-						report("STREAM_ENDED", cameraAttempt);
-						setCameraIssue("STREAM_ENDED");
-					}}
-				/>
-				<div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-black/40 via-transparent to-black/90" />
-				<div className="resora-scanner-header relative p-4">
-					<Link
-						href="/dashboard"
-						onClick={stop}
-						className={cn(
-							buttonVariants({ variant: "ghost", size: "icon" }),
-							"size-11 rounded-full bg-black/40 text-white hover:bg-black/60",
-						)}
-						aria-label="Kembali ke Beranda"
-					>
-						<ArrowLeft />
-					</Link>
-					<h1 className="flex items-center gap-2 rounded-full bg-black/40 px-4 py-2 font-semibold text-sm">
-						<span
-							className={`size-2 rounded-full ${phase === "camera" ? "bg-emerald-400" : "bg-white/50"}`}
-						/>
-						Scan QR
-					</h1>
-					<Button
-						size="icon"
+		<section className="n-scanner" aria-label="Scan QR kehadiran">
+			<video
+				key={cameraAttempt}
+				ref={video}
+				muted
+				playsInline
+				aria-label="Pratinjau kamera untuk scan QR"
+				className="n-scanner-video"
+				onPlaying={(event) => inspectVideo(event.currentTarget, cameraAttempt)}
+				onLoadedData={(event) =>
+					inspectVideo(event.currentTarget, cameraAttempt)
+				}
+				onWaiting={(event) => inspectVideo(event.currentTarget, cameraAttempt)}
+				onPause={(event) => inspectVideo(event.currentTarget, cameraAttempt)}
+				onStalled={(event) =>
+					inspectVideo(event.currentTarget, cameraAttempt, true)
+				}
+				onEmptied={(event) => inspectVideo(event.currentTarget, cameraAttempt)}
+				onError={() => {
+					if (cameraAttempt !== generation.current || busy.current) return;
+					report("STREAM_ENDED", cameraAttempt);
+					setCameraIssue("STREAM_ENDED");
+				}}
+			/>
+			<div className="n-scanner-scrim" aria-hidden="true" />
+
+			<header className="n-scanner-top">
+				<Link
+					href="/dashboard"
+					onClick={stop}
+					className="n-scanner-round"
+					aria-label="Kembali ke Beranda"
+				>
+					<ArrowLeft aria-hidden="true" />
+				</Link>
+				<h1 className="n-scanner-title">
+					<span
+						className="n-scanner-live"
+						data-on={phase === "camera" || undefined}
+						aria-hidden="true"
+					/>
+					Scan QR
+				</h1>
+				<span className="n-scanner-round-spacer" aria-hidden="true" />
+			</header>
+
+			<div className="n-scanner-stage" aria-hidden="true">
+				<div className="n-scanner-frame">
+					<span data-corner="tl" />
+					<span data-corner="tr" />
+					<span data-corner="bl" />
+					<span data-corner="br" />
+					{phase === "camera" && <span className="n-scanner-line" />}
+				</div>
+			</div>
+
+			<div className="n-scanner-bottom">
+				{statusLine ? (
+					<p role="status" className="n-scanner-status">
+						{statusLine}
+					</p>
+				) : (
+					hint && (
+						<p className="n-scanner-status" aria-hidden="true">
+							{hint}
+						</p>
+					)
+				)}
+				{phase === "camera" && cameraIssue === "VIDEO_NOT_READY" && (
+					<p role="status" className="sr-only">
+						{scannerErrorMessage(cameraIssue)}
+					</p>
+				)}
+				{phase === "camera" && gpsIssue && gpsStatus === "GPS_DENIED" && (
+					<p role="status" className="sr-only">
+						{scannerErrorMessage(gpsStatus)}
+					</p>
+				)}
+				{phase === "camera" && zoomPresets.length > 1 && (
+					<fieldset className="n-scanner-zoom">
+						<legend className="sr-only">Zoom kamera</legend>
+						{zoomPresets.map((preset) => {
+							const active = zoom
+								? Math.abs(zoom.value - preset) < 0.05
+								: false;
+							return (
+								<button
+									key={preset}
+									type="button"
+									aria-pressed={active}
+									aria-label={`Zoom ${preset}×`}
+									disabled={zoomPending}
+									onClick={() => void applyZoom(preset)}
+								>
+									{active
+										? `${zoom?.value.toLocaleString("id-ID", { maximumFractionDigits: 1 })}×`
+										: preset.toLocaleString("id-ID")}
+								</button>
+							);
+						})}
+					</fieldset>
+				)}
+				{phase === "camera" && !zoom && (
+					<p className="sr-only">
+						Kamera ini belum menyediakan kontrol zoom. Dekatkan kamera ke QR.
+					</p>
+				)}
+
+				<div className="n-scanner-controls">
+					<button
+						type="button"
+						className="n-scanner-control"
 						onClick={openImagePicker}
 						disabled={processing || mutation.isPending}
-						aria-label="Pilih gambar QR"
-						className="size-11 rounded-full bg-black/40 text-white hover:bg-black/60"
 					>
-						<ImagePlus aria-hidden="true" />
-					</Button>
-				</div>
-				<div className="relative flex flex-1 flex-col items-center justify-center gap-5 px-8 py-10">
-					<div
-						aria-hidden="true"
-						className="relative aspect-square w-full max-w-72 rounded-3xl border border-white/15 bg-white/5"
-					>
-						<span className="absolute top-0 left-0 size-8 rounded-tl-3xl border-[#FFF46E] border-t-[3px] border-l-[3px]" />
-						<span className="absolute top-0 right-0 size-8 rounded-tr-3xl border-[#FFF46E] border-t-[3px] border-r-[3px]" />
-						<span className="absolute bottom-0 left-0 size-8 rounded-bl-3xl border-[#FFF46E] border-b-[3px] border-l-[3px]" />
-						<span className="absolute right-0 bottom-0 size-8 rounded-br-3xl border-[#FFF46E] border-r-[3px] border-b-[3px]" />
-						{phase === "camera" ? (
-							<span className="resora-scan-line absolute right-2 left-2 h-0.5 bg-[#FF6F6F] shadow-[0_0_12px_#FF6F6F]" />
-						) : null}
-					</div>
-					{processing && (
-						<p
-							role="status"
-							className="rounded-full bg-black/50 px-4 py-2 text-center text-sm"
+						<span className="n-scanner-round">
+							<ImagePlus aria-hidden="true" />
+						</span>
+						<span>Galeri</span>
+					</button>
+
+					{needsRestart ? (
+						<button
+							type="button"
+							className="n-scanner-control"
+							onClick={() => startCamera(true)}
 						>
-							{phase === "reading-image"
-								? "Membaca QR…"
-								: phase === "locating"
-									? "QR terbaca, menunggu lokasi…"
-									: phase === "submitting"
-										? "Menunggu konfirmasi server…"
-										: phase === "restarting"
-											? "Memulai ulang pemindaian…"
-											: "Menyiapkan kamera…"}
-						</p>
-					)}
-				</div>
-				{phase === "camera" && (
-					<div
-						className={
-							zoom
-								? "resora-camera-zoom relative mx-auto w-full max-w-xs px-4"
-								: "sr-only"
-						}
-					>
-						{zoom ? (
-							<div className="space-y-2.5 text-sm">
-								<div className="flex items-center justify-between gap-2">
-									<span className="font-semibold text-white">Zoom kamera</span>
-									<span className="rounded-full bg-[#FFF46E] px-2.5 py-0.5 font-bold text-[#333333] text-xs tabular-nums">
-										{zoom.value.toLocaleString("id-ID", {
-											maximumFractionDigits: 2,
-										})}
-										×
-									</span>
-								</div>
-								<input
-									type="range"
-									aria-label="Zoom kamera"
-									min={zoom.min}
-									max={zoom.max}
-									step={zoom.step}
-									value={zoom.value}
-									disabled={zoomPending}
-									onChange={async (event) => {
-										const stream = video.current?.srcObject;
-										const track =
-											stream && "getVideoTracks" in stream
-												? stream.getVideoTracks()[0]
-												: undefined;
-										if (!track || zoomBusy.current) return;
-										const attempt = generation.current;
-										zoomBusy.current = true;
-										setZoomPending(true);
-										setZoomIssue("");
-										try {
-											await setCameraZoom(
-												track,
-												Number(event.currentTarget.value),
-												zoom,
-											);
-											if (attempt === generation.current)
-												setZoom(cameraZoom(track));
-										} catch {
-											if (attempt === generation.current)
-												setZoomIssue(
-													"Zoom belum bisa diubah. Coba lagi atau dekatkan kamera ke QR.",
-												);
-										} finally {
-											if (attempt === generation.current) {
-												zoomBusy.current = false;
-												setZoomPending(false);
-											}
-										}
-									}}
-								/>
-								<div className="flex items-center gap-1.5">
-									{[1, 1.5, 2]
-										.filter(
-											(preset) => preset >= zoom.min && preset <= zoom.max,
-										)
-										.map((preset) => (
-											<button
-												key={preset}
-												type="button"
-												disabled={zoomPending}
-												onClick={async () => {
-													const stream = video.current?.srcObject;
-													const track =
-														stream && "getVideoTracks" in stream
-															? stream.getVideoTracks()[0]
-															: undefined;
-													if (!track || zoomBusy.current) return;
-													const attempt = generation.current;
-													zoomBusy.current = true;
-													setZoomPending(true);
-													setZoomIssue("");
-													try {
-														await setCameraZoom(track, preset, zoom);
-														if (attempt === generation.current)
-															setZoom(cameraZoom(track));
-													} catch {
-														if (attempt === generation.current)
-															setZoomIssue(
-																"Zoom belum bisa diubah. Coba lagi atau dekatkan kamera ke QR.",
-															);
-													} finally {
-														if (attempt === generation.current) {
-															zoomBusy.current = false;
-															setZoomPending(false);
-														}
-													}
-												}}
-												className="min-h-8 flex-1 rounded-lg border border-white/20 bg-white/10 px-2 font-semibold text-white text-xs tabular-nums hover:bg-white/20 disabled:opacity-50"
-											>
-												{preset}×
-											</button>
-										))}
-								</div>
-							</div>
-						) : (
-							<p className="sr-only">
-								Kamera ini belum menyediakan kontrol zoom. Dekatkan kamera ke
-								QR.
-							</p>
-						)}
-						{(zoomPending || zoomIssue) && (
-							<p role="status" className="mt-2 text-sm">
-								{zoomPending ? "Menyesuaikan zoom…" : zoomIssue}
-							</p>
-						)}
-					</div>
-				)}
-				<div className="relative flex flex-col items-center gap-3 px-5 pt-4 pb-7">
-					{phase === "camera" && gpsStatus.startsWith("GPS_") && (
-						<>
-							<p
-								role="status"
-								className={
-									gpsStatus === "GPS_DENIED" ? "sr-only" : "text-center text-sm"
-								}
+							<span className="n-scanner-shutter" data-action="">
+								<RotateCcw aria-hidden="true" />
+							</span>
+							<span>Ulangi scan</span>
+						</button>
+					) : (
+						<div className="n-scanner-control" aria-hidden="true">
+							<span
+								className="n-scanner-shutter"
+								data-busy={processing || undefined}
 							>
-								{scannerErrorMessage(gpsStatus)}
-							</p>
-							<Button
-								onClick={() => {
-									if (!gps.current?.pending && !busy.current)
-										prepareLocation(generation.current);
-								}}
-							>
-								Perbarui Lokasi
-							</Button>
-						</>
-					)}
-					{phase === "camera" && cameraIssue && (
-						<p
-							role="status"
-							className={
-								cameraIssue === "VIDEO_NOT_READY"
-									? "sr-only"
-									: "text-center text-sm"
-							}
-						>
-							{scannerErrorMessage(cameraIssue)}
-						</p>
-					)}
-					{(restartCamera || slowScan) && phase === "camera" && (
-						<Button onClick={() => startCamera(true)}>
-							Mulai ulang pemindaian
-						</Button>
+								<ScanLine />
+							</span>
+							<span>{processing ? "Memproses" : "Memindai"}</span>
+						</div>
 					)}
 
-					<input
-						ref={imageInput}
-						type="file"
-						accept="image/*"
-						aria-label="Pilih gambar QR dari galeri atau Files"
-						className="hidden"
-						onChange={(event) => {
-							const file = event.currentTarget.files?.[0];
-							event.currentTarget.value = "";
-							void scanImage(file);
+					<button
+						type="button"
+						className="n-scanner-control"
+						data-warn={gpsIssue || undefined}
+						disabled={!gpsIssue}
+						onClick={() => {
+							if (!gps.current?.pending && !busy.current)
+								prepareLocation(generation.current);
 						}}
-					/>
+					>
+						<span className="n-scanner-round">
+							<MapPin aria-hidden="true" />
+						</span>
+						<span>{gpsIssue ? "Perbarui Lokasi" : "Lokasi"}</span>
+					</button>
 				</div>
+				<input
+					ref={imageInput}
+					type="file"
+					accept="image/*"
+					aria-label="Pilih gambar QR dari galeri atau Files"
+					className="hidden"
+					onChange={(event) => {
+						const file = event.currentTarget.files?.[0];
+						event.currentTarget.value = "";
+						void scanImage(file);
+					}}
+				/>
 			</div>
 			<ActionDialog
 				open={

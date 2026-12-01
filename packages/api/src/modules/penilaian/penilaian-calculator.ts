@@ -322,14 +322,12 @@ export function calculatePeriodEvaluations(params: {
 			knownWeightedPartial,
 			resoraAttendancePoints: attendance.resoraPoints,
 			fallbackAttendancePoints: attendance.fallbackPoints,
+			// Pedoman §13.14: full precision here; rounding happens only in display.
 			attendancePointsTotal:
-				Math.round(
-					(attendance.resoraPoints + attendance.fallbackPoints) * 100,
-				) / 100,
+				attendance.resoraPoints + attendance.fallbackPoints,
 			approvedAdditionPoints: adjustment.additions,
 			approvedDeductionPoints: adjustment.deductions,
-			netAdjustmentPoints:
-				Math.round((adjustment.additions - adjustment.deductions) * 100) / 100,
+			netAdjustmentPoints: adjustment.additions - adjustment.deductions,
 			externalScoreAverage,
 			externalResponseCount: externalRows.length,
 			missingComponents,

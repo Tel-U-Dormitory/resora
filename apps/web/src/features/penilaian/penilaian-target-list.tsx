@@ -2,8 +2,10 @@
 
 import { Input } from "@resora/ui/components/input";
 import { Textarea } from "@resora/ui/components/textarea";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
+import { IconAction } from "@/components/ui/icon-action";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { penilaianStatusBadgeClass } from "./penilaian-ui";
 
@@ -252,27 +254,23 @@ export function TargetEvaluationList({
 					<p className="text-muted-foreground tabular-nums">
 						Halaman {safePage} dari {totalPages} · {filtered.length} rekan SR
 					</p>
-					<div className="flex items-center gap-2">
-						<Button
-							type="button"
-							variant="outline"
+					<div className="flex items-center gap-1">
+						<IconAction
+							icon={ChevronLeft}
+							label="Halaman sebelumnya"
+							tooltip="Sebelumnya"
 							size="sm"
-							className="min-h-10"
 							disabled={safePage <= 1}
 							onClick={() => setPage((p) => Math.max(1, p - 1))}
-						>
-							Sebelumnya
-						</Button>
-						<Button
-							type="button"
-							variant="outline"
+						/>
+						<IconAction
+							icon={ChevronRight}
+							label="Halaman berikutnya"
+							tooltip="Berikutnya"
 							size="sm"
-							className="min-h-10"
 							disabled={safePage >= totalPages}
 							onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-						>
-							Berikutnya
-						</Button>
+						/>
 					</div>
 				</div>
 			)}

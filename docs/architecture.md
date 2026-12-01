@@ -55,6 +55,7 @@ packages/api/src/
     committee/                reusable committees, divisions and member assignments
     broadcast/                announcement lifecycle
     violations/               violation reports, private KTM lifecycle, audits and source analytics API
+    cms/                      website CMS content, CMS media publication and public read API
     <owner>/tests/integration/ owner-local guarded PostgreSQL suites
 packages/db/src/               central Drizzle schema, FKs and immutable migration history
 packages/config/src/architecture.ts  executable boundary policy
@@ -541,8 +542,8 @@ source discrepancies and unresolved permissions. P2/P3/PX inform reuse only.
 | P3-01 Penilaian Sesama SR | Structured responses/exports; no explicit attachment requirement | Pending; do not require R2 for questionnaire data |
 | P3-02 Penilaian Maba ke SR | Structured responses/exports; no explicit attachment requirement | Pending; no assumed file archive |
 | PX-01 Proyek Event | Tasks/progress; no explicit attachment requirement | Pending/optional; no speculative file feature |
-| PX-02 Aspirasi Anonim | No explicit attachment requirement; possible future approved public content | Pending; source anonymity/moderation needs separate decisions |
-| PX-03 Berita Acara SR Harian | Potential private documentation (FR-LOG-006), explicit safe public version (019/020) | Pending; originals never automatically public |
+| PX-02 Aspirasi Anonim | No attachments; moderated public text only via `/api/public/aspirasi` | Implemented without files; anonymity design in [module PRD](modules/aspirasi/prd.md) §4 |
+| PX-03 Berita Acara SR Harian | Private photos (max 4, R2 private bucket, signed URLs after visibility check) | Implemented for internal reports; public version (FR-LOG-019..022) still pending, see [module PRD](modules/berita-acara/prd.md) |
 
 #### Package, ownership and dependency direction
 
@@ -752,6 +753,37 @@ Implement the shared storage foundation together with the first approved consume
 Review the schema and unresolved policy for that slice before implementation.
 Keep rollout/verification status in Jira; do not mark these tasks complete from
 this architecture amendment.
+
+### 10.4 CMS Website (P1-02) — implemented 2026-11-30
+
+The public landing page is a separate service and stack; RESORA provides only the
+CMS editor UI and backend ([module PRD](modules/cms/prd.md)).
+
+- **Module:** `packages/api/src/modules/cms` owns the `cms_*` tables (migration
+  `20261130021720_cms_foundation`, not applied to any remote database). Editor
+  procedures live under the protected tRPC `cms.*` router and recheck
+  `canManageCms` (Identity policy: active MEDIA SR or SUPERADMIN) inside every
+  transaction.
+- **Media:** upload intent → signed private PUT to `cms/tmp/*` → server reads the
+  object, verifies signature, format and full decode with `sharp` → copies to a
+  canonical private `cms/media/*` key. Publication copies each image referenced by
+  PUBLISHED content to a fresh public key `cms/<uuid>` (`cms_public_renditions`).
+  `syncPublicMedia` reconciles renditions after every state change under a
+  transaction-scoped advisory lock: missing renditions are created, unreferenced
+  ones are retired immediately (never served) and deleted from the public bucket;
+  failed deletes remain retryable rows. R2 calls run inside that low-volume
+  reconcile transaction; a rollback deletes copies it created. No periodic job
+  and no edge-cache purge yet (TBD).
+- **Public delivery:** `apps/server/src/public-cms.ts` mounts a cookie-less,
+  read-only REST API at `/api/public/cms` before the credentialed CORS policy:
+  `GET /taxonomy`, `GET /contents?section=&category=&page=&pageSize=` and
+  `GET /contents/:slug`. CORS `*` without credentials, `Cache-Control:
+  public, max-age=60, stale-while-revalidate=60`; unpublished/draft slugs are
+  indistinguishable 404s; DB failures are sanitized uncached 503s. Responses
+  carry only slug, section/category, title, summary, body (plain text),
+  public image URL/alt/size and timestamps. Rate limiting belongs at ingress.
+- **Web:** `apps/web/src/features/cms` (`/cms`, `/cms/new`, `/cms/[contentId]`),
+  navigation mirrors the `canManageCms` session capability.
 
 ## 11. Testing strategy and release gates
 

@@ -1,5 +1,6 @@
 "use client";
 
+import { BottomSheet } from "@resora/ui/components/bottom-sheet";
 import { Grip, House, Inbox, QrCode, UserRound } from "lucide-react";
 import type { Route } from "next";
 import Link from "next/link";
@@ -9,39 +10,39 @@ import {
 	getAppItems,
 	getPrimaryDestination,
 	getUpcomingAppItems,
+	type SidebarNavIcon,
 } from "@/config/navigation";
 import { navigationIcons } from "./navigation-icons";
 
-export function AppNavigation({
-	isSr,
-	isDt = false,
-	departmentCode,
-	canManageEvents,
-	canManageCommittee,
-	canReadAttendancePoints,
-	canAccessPenilaianWorkspace,
-	canManageDt,
-	isSuperadmin,
-}: Parameters<typeof getAppItems>[0]) {
+type Capabilities = Parameters<typeof getAppItems>[0];
+
+const appTone: Partial<Record<SidebarNavIcon, string>> = {
+	events: "primary",
+	manage: "primary",
+	history: "info",
+	points: "accent",
+	committees: "success",
+	accounts: "info",
+	periods: "warning",
+	violations: "danger",
+	dt: "accent",
+};
+
+/**
+ * Mobile bottom navigation (Design System 2.0 §3): a floating pill with the
+ * four PM-approved destinations and a separate round Scan QR action. Apps
+ * opens a bottom sheet launcher; system Back closes the sheet first.
+ */
+export function AppNavigation(capabilities: Capabilities) {
+	const { isSr, isDt = false } = capabilities;
 	const pathname = usePathname();
 	const router = useRouter();
 	const [open, setOpen] = useState(false);
 	const trigger = useRef<HTMLButtonElement>(null);
-	const title = useRef<HTMLHeadingElement>(null);
-	const historyEntry = useRef(false);
-	const navCapabilities = {
-		isSr,
-		isDt,
-		departmentCode,
-		canManageEvents,
-		canManageCommittee,
-		canReadAttendancePoints,
-		canAccessPenilaianWorkspace,
-		canManageDt,
-		isSuperadmin,
-	};
-	const items = getAppItems(navCapabilities);
-	const upcomingItems = getUpcomingAppItems(navCapabilities);
+	const pushed = useRef(false);
+
+	const items = getAppItems(capabilities);
+	const upcoming = getUpcomingAppItems(capabilities);
 	const destinations = [
 		{ label: "Beranda", href: "/dashboard" as Route, icon: House },
 		isDt
@@ -49,238 +50,149 @@ export function AppNavigation({
 			: { label: "Inbox", href: "/broadcasts" as Route, icon: Inbox },
 		{ label: "Profil", href: "/profile" as Route, icon: UserRound },
 	];
-	const baseDestination = getPrimaryDestination(pathname);
-	const destination =
+	const primary =
 		isDt && (pathname === "/dt" || pathname.startsWith("/dt/"))
 			? ("/dt" as Route)
-			: baseDestination;
-	const appsCurrent = !destination && pathname !== "/scan";
-	const activeNavIndex =
-		open || appsCurrent
-			? 3
-			: destination
-				? destinations.findIndex((item) => item.href === destination)
-				: -1;
+			: getPrimaryDestination(pathname);
+	const appsCurrent = !primary && pathname !== "/scan";
 
-	const close = useCallback(() => {
+	// Back closes the launcher before leaving the screen.
+	useEffect(() => {
+		const onPop = () => {
+			if (pushed.current) {
+				pushed.current = false;
+				setOpen(false);
+			}
+		};
+		window.addEventListener("popstate", onPop);
+		return () => window.removeEventListener("popstate", onPop);
+	}, []);
+
+	const show = () => {
+		window.history.pushState({ ...window.history.state, resoraApps: true }, "");
+		pushed.current = true;
+		setOpen(true);
+	};
+	const hide = useCallback(() => {
 		setOpen(false);
-		if (historyEntry.current && window.history.state?.resoraApps) {
-			historyEntry.current = false;
+		if (pushed.current) {
+			pushed.current = false;
 			window.history.back();
 		}
-		requestAnimationFrame(() => {
-			trigger.current?.focus();
-		});
 	}, []);
-
-	useEffect(() => {
-		const onPopState = () => {
-			const nextOpen = Boolean(window.history.state?.resoraApps);
-			historyEntry.current = nextOpen;
-			setOpen(nextOpen);
-		};
-		const wide = window.matchMedia("(min-width: 1200px)");
-		const onResize = () => {
-			if (wide.matches) {
-				setOpen(false);
-				if (historyEntry.current && window.history.state?.resoraApps) {
-					historyEntry.current = false;
-					window.history.back();
-				}
-			}
-		};
-		window.addEventListener("popstate", onPopState);
-		wide.addEventListener("change", onResize);
-		onPopState();
-		onResize();
-		return () => {
-			window.removeEventListener("popstate", onPopState);
-			wide.removeEventListener("change", onResize);
-		};
-	}, []);
-
-	useEffect(() => {
-		if (!open) return;
-		requestAnimationFrame(() => {
-			title.current?.focus();
-		});
-		const onKeyDown = (event: KeyboardEvent) => {
-			if (event.key === "Escape") {
-				event.preventDefault();
-				close();
-			}
-		};
-		window.addEventListener("keydown", onKeyDown);
-		return () => window.removeEventListener("keydown", onKeyDown);
-	}, [open, close]);
+	const go = (href: Route) => {
+		setOpen(false);
+		if (pushed.current) {
+			pushed.current = false;
+			// Replace the launcher entry so Back returns to the previous screen.
+			router.replace(href);
+		} else router.push(href);
+	};
 
 	return (
 		<>
-			{open && (
-				<div
-					aria-hidden="true"
-					className="resora-apps-backdrop fade-in-0 animate-in duration-150"
-					onClick={close}
-				/>
-			)}
-			<div className="resora-mobile-dock" data-mobile-navigation="">
-				<div className="resora-nav-shell" data-open={open || undefined}>
-					{open && (
-						<div
-							id="resora-apps"
-							role="dialog"
-							aria-modal="true"
-							aria-labelledby="resora-apps-title"
-							className="resora-apps-panel fade-in-0 slide-in-from-bottom-4 animate-in duration-200"
-						>
-							<h2
-								id="resora-apps-title"
-								ref={title}
-								tabIndex={-1}
-								className="sr-only"
+			<div className="n-dock">
+				<nav className="n-nav" aria-label="Navigasi utama">
+					{destinations.map(({ label, href, icon: Icon }) => {
+						const current = !open && primary === href;
+						return (
+							<Link
+								key={href}
+								href={href}
+								className="n-nav-item"
+								aria-current={current ? "page" : undefined}
 							>
-								Apps
-							</h2>
-							<button
-								type="button"
-								onClick={close}
-								aria-label="Tutup Apps"
-								className="focus-ring sr-only rounded-lg border border-border bg-surface px-2.5 py-1 font-semibold text-foreground text-xs focus:not-sr-only focus:mb-2 focus:self-end"
-							>
-								Tutup
-							</button>
-							<div className="resora-apps-grid">
-								{items.map(({ title: label, href, icon }) => {
-									const Icon = navigationIcons[icon];
-									return (
-										<Link
-											key={href}
-											href={href as Route}
-											className="resora-app-item focus-ring"
-											onClick={(event) => {
-												if (
-													event.metaKey ||
-													event.ctrlKey ||
-													event.shiftKey ||
-													event.altKey
-												)
-													return;
-												event.preventDefault();
-												setOpen(false);
-												historyEntry.current = false;
-												if (window.history.state?.resoraApps) {
-													const state = { ...window.history.state };
-													delete state.resoraApps;
-													window.history.replaceState(state, "");
-													router.replace(href as Route);
-												} else {
-													router.push(href as Route);
-												}
-											}}
-										>
-											<span className="resora-app-tile">
-												<span className="resora-app-icon" data-icon={icon}>
-													<Icon aria-hidden="true" />
-												</span>
-											</span>
-											<span className="resora-app-label">{label}</span>
-										</Link>
-									);
-								})}
-								{upcomingItems.map(({ title: upcomingTitle, href, icon }) => {
-									const UpcomingIcon = navigationIcons[icon];
-									return (
-										<div
-											key={href}
-											aria-disabled="true"
-											className="resora-app-item resora-app-upcoming"
-										>
-											<span className="resora-app-tile">
-												<span className="resora-app-icon" data-icon={icon}>
-													<UpcomingIcon aria-hidden="true" />
-												</span>
-											</span>
-											<span className="resora-app-label">{upcomingTitle}</span>
-											<span className="resora-app-soon">Segera</span>
-										</div>
-									);
-								})}
-							</div>
-						</div>
-					)}
-					<nav className="resora-bottom-nav" aria-label="Navigasi utama">
-						<span
-							aria-hidden="true"
-							className="resora-nav-indicator"
-							data-visible={activeNavIndex >= 0 ? "true" : "false"}
-							style={{
-								transform: `translateX(${Math.max(0, activeNavIndex) * 100}%)`,
-							}}
-						/>
-						{destinations.map(({ label, href, icon: Icon }) => {
-							const current = !open && destination === href;
-							return (
-								<Link
-									key={href}
-									href={href}
-									aria-current={current ? "page" : undefined}
-									className="resora-nav-item"
-									onClick={() => {
-										if (open) {
-											setOpen(false);
-											if (
-												historyEntry.current &&
-												window.history.state?.resoraApps
-											) {
-												const state = { ...window.history.state };
-												delete state.resoraApps;
-												window.history.replaceState(state, "");
-												historyEntry.current = false;
-											}
-										}
-									}}
-								>
+								<span className="n-nav-icon">
 									<Icon aria-hidden="true" />
-									<span>{label}</span>
-								</Link>
-							);
-						})}
-						<button
-							ref={trigger}
-							type="button"
-							className="resora-nav-item"
-							aria-expanded={open}
-							aria-controls="resora-apps"
-							aria-haspopup="dialog"
-							data-current={open || appsCurrent || undefined}
-							onClick={() => {
-								if (open) {
-									close();
-									return;
-								}
-								historyEntry.current = true;
-								window.history.pushState(
-									{ ...window.history.state, resoraApps: true },
-									"",
-								);
-								setOpen(true);
-							}}
-						>
-							<Grip aria-hidden="true" />
-							<span>Apps</span>
-						</button>
-					</nav>
-				</div>
-				{(isSr || isDt) && (
-					<Link
-						href="/scan"
-						className="resora-scan-action"
-						aria-label="Scan QR"
+								</span>
+								<span className="n-nav-label">{label}</span>
+							</Link>
+						);
+					})}
+					<button
+						ref={trigger}
+						type="button"
+						className="n-nav-item"
+						aria-haspopup="dialog"
+						aria-expanded={open}
+						data-current={open || appsCurrent || undefined}
+						onClick={() => (open ? hide() : show())}
 					>
+						<span className="n-nav-icon">
+							<Grip aria-hidden="true" />
+						</span>
+						<span className="n-nav-label">Apps</span>
+					</button>
+				</nav>
+				{(isSr || isDt) && (
+					<Link href="/scan" className="n-nav-scan" aria-label="Scan QR">
 						<QrCode aria-hidden="true" />
 					</Link>
 				)}
 			</div>
+
+			<BottomSheet
+				open={open}
+				onOpenChange={(next) => {
+					if (!next) hide();
+				}}
+				title="Apps"
+			>
+				<div className="n-apps">
+					<ul className="n-apps-grid">
+						{items.map(({ title, href, icon }) => {
+							const Icon = navigationIcons[icon];
+							return (
+								<li key={href}>
+									<Link
+										href={href as Route}
+										className="n-app"
+										aria-current={
+											pathname === href.split("?")[0] ? "page" : undefined
+										}
+										onClick={(event) => {
+											if (
+												event.metaKey ||
+												event.ctrlKey ||
+												event.shiftKey ||
+												event.altKey
+											)
+												return;
+											event.preventDefault();
+											go(href as Route);
+										}}
+									>
+										<span className="n-app-icon" data-tone={appTone[icon]}>
+											<Icon aria-hidden="true" />
+										</span>
+										<span className="n-app-label">{title}</span>
+									</Link>
+								</li>
+							);
+						})}
+					</ul>
+					{upcoming.length > 0 && (
+						<>
+							<h3 className="n-apps-heading">Segera hadir</h3>
+							<ul className="n-apps-grid">
+								{upcoming.map(({ title, href, icon }) => {
+									const Icon = navigationIcons[icon];
+									return (
+										<li key={href}>
+											<div className="n-app" aria-disabled="true">
+												<span className="n-app-icon">
+													<Icon aria-hidden="true" />
+												</span>
+												<span className="n-app-label">{title}</span>
+											</div>
+										</li>
+									);
+								})}
+							</ul>
+						</>
+					)}
+				</div>
+			</BottomSheet>
 		</>
 	);
 }

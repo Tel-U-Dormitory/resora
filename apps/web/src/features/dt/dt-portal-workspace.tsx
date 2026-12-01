@@ -5,6 +5,7 @@ import { CalendarDays, History, QrCode } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import { EmptyState } from "@/components/empty-state";
+import { usePageSubnav, useUrlTab } from "@/components/page-subnav";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -20,7 +21,18 @@ import {
 type PortalTab = "participation" | "history";
 
 export function DtPortalWorkspace() {
-	const [activeTab, setActiveTab] = useState<PortalTab>("participation");
+	const [activeTab, setActiveTab] = useUrlTab<PortalTab>(
+		["participation", "history"],
+		"participation",
+	);
+	usePageSubnav(
+		"dt-portal",
+		[
+			{ id: "participation", label: "Kegiatan & Kepanitiaan" },
+			{ id: "history", label: "Riwayat Periode & Penugasan" },
+		],
+		activeTab,
+	);
 	const portal = useQuery({
 		...trpc.dt.myPortal.queryOptions(),
 		meta: { errorHandledLocally: true },
@@ -74,16 +86,16 @@ export function DtPortalWorkspace() {
 						mengundang kamu.
 					</p>
 				</div>
-				<div className="flex flex-wrap gap-2">
+				<div className="flex flex-wrap items-center gap-2">
 					<Link
 						href="/scan"
-						className="focus-ring inline-flex min-h-11 items-center gap-2 rounded-xl bg-primary px-4 py-2 font-semibold text-primary-foreground text-sm hover:bg-primary-hover"
+						className="focus-ring inline-flex h-10 items-center gap-2 rounded-xl bg-primary px-4 font-semibold text-primary-foreground text-sm hover:bg-primary-hover sm:h-9 sm:rounded-lg"
 					>
 						<QrCode size={16} aria-hidden="true" /> Scan QR
 					</Link>
 					<Link
 						href="/attendance/history"
-						className="focus-ring inline-flex min-h-11 items-center gap-2 rounded-xl border border-border-control bg-surface px-4 py-2 font-semibold text-foreground text-sm hover:bg-muted"
+						className="focus-ring inline-flex h-10 items-center gap-2 rounded-xl border border-border bg-surface px-3.5 font-semibold text-foreground text-sm hover:border-border-control hover:bg-surface-subtle sm:h-9 sm:rounded-lg"
 					>
 						<History size={16} aria-hidden="true" /> Riwayat kehadiran
 					</Link>
@@ -170,6 +182,7 @@ export function DtPortalWorkspace() {
 			<Tabs
 				value={activeTab}
 				onValueChange={(next) => setActiveTab(next as PortalTab)}
+				className="resora-subnav-tabs"
 			>
 				<TabsList aria-label="Navigasi portal Dorm Team">
 					<TabsTrigger value="participation">

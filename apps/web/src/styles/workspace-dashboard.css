@@ -93,10 +93,8 @@
 }
 @media (hover: hover) {
 	.resora-metric-card[role="button"]:hover {
-		filter: brightness(0.97);
-	}
-	:root.dark .resora-metric-card[role="button"]:hover {
-		filter: brightness(1.08);
+		border-color: var(--border-control);
+		background: var(--surface-raised);
 	}
 }
 .resora-metric-icon {
@@ -138,10 +136,7 @@
 	color: var(--text-secondary);
 }
 .resora-metric-card[data-metric="assessment"] .resora-metric-title {
-	color: #3730a3;
-}
-:root.dark .resora-metric-card[data-metric="assessment"] .resora-metric-title {
-	color: #c7d2fe;
+	color: var(--text-secondary);
 }
 .resora-metric-value {
 	font-size: 1.625rem;
@@ -152,16 +147,10 @@
 	color: var(--foreground);
 }
 .resora-metric-card[data-metric="assessment"] .resora-metric-value {
-	color: #312e81;
+	color: var(--foreground);
 }
 .resora-metric-card[data-alert="true"] .resora-metric-value {
-	color: #dc3545;
-}
-:root.dark .resora-metric-card[data-metric="assessment"] .resora-metric-value {
-	color: #e0e7ff;
-}
-:root.dark .resora-metric-card[data-alert="true"] .resora-metric-value {
-	color: #fca5a5;
+	color: var(--danger);
 }
 .resora-tabs-scroll {
 	scrollbar-width: none;
@@ -179,18 +168,10 @@
 	color: var(--text-secondary);
 }
 .resora-metric-card[data-metric="assessment"] .resora-metric-substat {
-	color: #4338ca;
-}
-:root.dark
-	.resora-metric-card[data-metric="assessment"]
-	.resora-metric-substat {
-	color: #a5b4fc;
+	color: var(--text-secondary);
 }
 .resora-metric-alert-text {
-	color: #dc3545;
-}
-:root.dark .resora-metric-alert-text {
-	color: #fca5a5;
+	color: var(--danger);
 }
 .resora-dashboard-section {
 	border-top: 1px solid var(--border);
@@ -310,7 +291,7 @@
 	:root:has(.resora-workspace)
 		.resora-metric-card[data-metric="assessment"][data-slot="card"],
 	.resora-metric-card[data-metric="assessment"] {
-		border-color: rgb(99 102 241 / 0.28);
+		border-color: color-mix(in srgb, var(--accent) 32%, var(--border));
 	}
 	.resora-metric-value {
 		font-size: 1.875rem;
@@ -384,6 +365,7 @@
 	}
 	.resora-broadcast-deck[data-collapsed="true"] {
 		margin-bottom: 0;
+		transform: none;
 	}
 	.resora-broadcast-deck[data-collapsed="true"]::before,
 	.resora-broadcast-deck[data-collapsed="true"]::after {
@@ -392,9 +374,6 @@
 	.resora-broadcast-deck[data-collapsed="true"]
 		> [data-resora-card]:nth-child(n + 2) {
 		display: flex;
-	}
-	.resora-dashboard-broadcasts .resora-broadcast-more-btn {
-		display: none;
 	}
 }
 .resora-dashboard .resora-panel {
@@ -407,16 +386,24 @@
 }
 .resora-dashboard :is(.resora-panel, .resora-dashboard-broadcasts) :is(p, h3) {
 	min-width: 0;
-	overflow-wrap: anywhere;
+	overflow-wrap: break-word;
 }
 .resora-dashboard-broadcasts button {
 	max-width: 100%;
-	height: auto;
-	min-height: 44px;
-	white-space: normal;
-	overflow-wrap: anywhere;
+	overflow-wrap: break-word;
+}
+@keyframes resoraDeckCardReveal {
+	from {
+		opacity: 0;
+		transform: translateY(-10px) scale(0.985);
+	}
+	to {
+		opacity: 1;
+		transform: translateY(0) scale(1);
+	}
 }
 .resora-broadcast-deck {
+	--deck-pull: 0px;
 	position: relative;
 	isolation: isolate;
 	display: flex;
@@ -425,6 +412,8 @@
 }
 .resora-broadcast-deck[data-collapsed="true"] {
 	margin-bottom: 1rem;
+	touch-action: pan-y;
+	user-select: none;
 }
 .resora-broadcast-deck[data-collapsed="true"]::before,
 .resora-broadcast-deck[data-collapsed="true"]::after {
@@ -434,6 +423,9 @@
 	border-radius: var(--workspace-radius-card);
 	background: var(--surface);
 	pointer-events: none;
+	transition:
+		transform 280ms cubic-bezier(0.22, 1, 0.36, 1),
+		opacity 280ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 .resora-broadcast-deck[data-collapsed="true"]::after {
 	inset-inline: 1.5rem;
@@ -441,6 +433,7 @@
 	height: 2rem;
 	z-index: 0;
 	opacity: 0.72;
+	transform: translateY(calc(var(--deck-pull, 0px) * 0.55));
 }
 .resora-broadcast-deck[data-collapsed="true"]::before {
 	inset-inline: 0.75rem;
@@ -448,14 +441,34 @@
 	height: 2rem;
 	z-index: 1;
 	opacity: 0.94;
+	transform: translateY(calc(var(--deck-pull, 0px) * 0.28));
+}
+.resora-broadcast-deck:not([data-collapsed="true"]) > [data-resora-card] {
+	animation: resoraDeckCardReveal 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.resora-broadcast-deck:not([data-collapsed="true"])
+	> [data-resora-card]:nth-child(2) {
+	animation-delay: 40ms;
+}
+.resora-broadcast-deck:not([data-collapsed="true"])
+	> [data-resora-card]:nth-child(3) {
+	animation-delay: 80ms;
 }
 .resora-broadcast-deck[data-collapsed="true"] > [data-resora-card] {
 	position: relative;
 	z-index: 2;
+	transition: transform 280ms cubic-bezier(0.22, 1, 0.36, 1);
+	transform: translateY(calc(var(--deck-pull, 0px) * 0.14));
 }
 .resora-broadcast-deck[data-collapsed="true"]
 	> [data-resora-card]:nth-child(n + 2) {
 	display: none;
+}
+.resora-broadcast-deck[data-collapsed="true"][data-pulling="true"]::before,
+.resora-broadcast-deck[data-collapsed="true"][data-pulling="true"]::after,
+.resora-broadcast-deck[data-collapsed="true"][data-pulling="true"]
+	> [data-resora-card] {
+	transition: none;
 }
 .resora-broadcast-card[data-slot="card"],
 .resora-broadcast-card {
@@ -469,51 +482,762 @@
 	display: inline-flex;
 	align-items: center;
 	justify-content: center;
-	width: 2.75rem;
-	height: 2.75rem;
+	width: 2.25rem;
+	height: 2.25rem;
 	flex-shrink: 0;
-	border-radius: 0.75rem;
-	background: #ebe9fe;
-	color: #5b4fe9;
+	border-radius: 0.625rem;
+	background: var(--info-tint);
+	color: var(--info);
 }
 .resora-broadcast-badge[data-tone="1"] {
-	background: #fce7f3;
-	color: #e11d48;
+	background: var(--danger-tint);
+	color: var(--danger);
 }
 .resora-broadcast-badge[data-tone="2"] {
-	background: #d1fae5;
-	color: #059669;
+	background: var(--success-tint);
+	color: var(--success);
 }
-:root.dark .resora-broadcast-badge {
-	background: #2b2847;
-	color: #a5b4fc;
+@media (prefers-reduced-motion: reduce) {
+	.resora-broadcast-deck[data-collapsed="true"]::before,
+	.resora-broadcast-deck[data-collapsed="true"]::after,
+	.resora-broadcast-deck[data-collapsed="true"] > [data-resora-card],
+	.resora-broadcast-deck:not([data-collapsed="true"]) > [data-resora-card] {
+		animation: none;
+		transition: none;
+	}
 }
-:root.dark .resora-broadcast-badge[data-tone="1"] {
-	background: #3f1d2b;
-	color: #fda4af;
-}
-:root.dark .resora-broadcast-badge[data-tone="2"] {
-	background: #143328;
-	color: #6ee7b7;
-}
-.resora-dashboard-broadcasts .resora-broadcast-more-btn {
+
+/* ── Design System 1.3 dashboard: MaterialM eCommerce layout, RESORA data ── */
+.resora-dashboard-layout,
+.resora-dashboard-kpis-group {
 	display: flex;
+	flex-direction: column;
+	align-items: stretch;
+	gap: 1.875rem;
+}
+@media (max-width: 767px) {
+	.resora-dashboard-layout,
+	.resora-dashboard-kpis-group {
+		gap: 1.25rem;
+	}
+}
+.resora-dashboard-kpis {
+	display: contents;
+}
+.resora-dashboard-kpis > div:first-child:not(:has(*:not(h2.sr-only))) {
+	display: none;
+}
+:root:has([data-testid="dashboard-metric-detail"])
+	:is(.resora-mm-row, .resora-dash-hero) {
+	display: none;
+}
+.resora-mm-row {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	gap: 1.875rem;
+}
+@media (max-width: 767px) {
+	.resora-mm-row {
+		gap: 1.25rem;
+	}
+}
+@media (min-width: 768px) {
+	.resora-mm-row-top {
+		grid-template-columns: minmax(0, 1fr);
+	}
+	.resora-mm-row-lists {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+}
+@media (min-width: 1200px) {
+	.resora-mm-row-top {
+		grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+	}
+	.resora-mm-row-charts,
+	.resora-mm-row-bottom {
+		grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+	}
+	.resora-mm-row > :only-child {
+		grid-column: 1 / -1;
+	}
+}
+
+/* Cards */
+:root:has(.resora-workspace) .resora-mm-card[data-slot="card"],
+.resora-mm-section {
+	height: 100%;
+	gap: 0;
+	border: 0;
+	border-radius: var(--workspace-radius-card);
+	background: var(--surface);
+	padding: 0;
+	box-shadow: var(--elevation-card);
+}
+.resora-mm-section {
+	display: flex;
+	flex-direction: column;
+	gap: 1.25rem;
+	padding: 1.5rem;
+}
+.resora-mm-card-body {
+	display: flex;
+	height: 100%;
+	flex-direction: column;
+	gap: 1.25rem;
+	padding: 1.5rem !important;
+}
+.resora-mm-card-head {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: flex-start;
+	justify-content: space-between;
+	gap: 0.5rem 1rem;
+}
+.resora-mm-card-title {
+	font-size: 1.125rem;
+	font-weight: 600;
+	line-height: 1.4;
+	color: var(--heading);
+}
+.resora-mm-card-subtitle {
+	margin-top: 0.125rem;
+	font-size: 0.875rem;
+	color: var(--text-secondary);
+}
+
+/* Welcome card (MaterialM hero) */
+.resora-dash-hero {
+	position: relative;
+	isolation: isolate;
+	display: flex;
+	min-height: 11rem;
+	overflow: hidden;
+	border-radius: var(--workspace-radius-card);
+	background: var(--primary);
+	padding: 1.5rem;
+	color: var(--primary-foreground);
+	box-shadow: var(--elevation-card);
+}
+.resora-dash-hero-copy {
+	position: relative;
+	z-index: 1;
+	display: flex;
+	min-width: 0;
+	flex: 1;
+	flex-direction: column;
+	align-items: flex-start;
+	gap: 0.25rem;
+}
+.resora-dash-hero-badge {
+	display: none;
+}
+.resora-workspace main#workspace-content .resora-dash-hero-title {
+	font-size: 1.25rem;
+	font-weight: 600;
+	line-height: 1.4;
+	letter-spacing: 0;
+	color: var(--primary-foreground);
+}
+.resora-dash-hero-subtitle {
+	max-width: 22rem;
+	font-size: 0.875rem;
+	color: var(--primary-foreground);
+}
+.resora-dash-hero-stats {
+	display: inline-flex;
+	margin-top: auto;
+	border-radius: 0.75rem;
+	background: rgb(255 255 255 / 0.28);
+	padding-block: 0.625rem;
+}
+.resora-dash-hero-stat {
+	display: flex;
+	min-width: 6.5rem;
+	flex-direction: column;
+	align-items: center;
+	padding-inline: 1.25rem;
+	text-align: center;
+}
+.resora-dash-hero-stat + .resora-dash-hero-stat {
+	border-inline-start: 1px solid rgb(17 28 45 / 0.18);
+}
+.resora-dash-hero-stat dd {
+	font-size: 1.125rem;
+	font-weight: 600;
+	font-variant-numeric: tabular-nums;
+}
+.resora-dash-hero-stat dt {
+	font-size: 0.75rem;
+}
+.resora-dash-hero-art {
+	position: absolute;
+	right: -0.5rem;
+	bottom: -1.25rem;
+	z-index: 0;
+	display: none;
+	width: 11.5rem;
+}
+@media (min-width: 480px) {
+	.resora-dash-hero-art {
+		display: block;
+	}
+	.resora-dash-hero-copy {
+		padding-inline-end: 9rem;
+	}
+}
+
+/* Stat tiles (MaterialM tinted tiles) */
+.resora-mm-tiles {
+	display: grid;
+	grid-template-columns: repeat(3, minmax(0, 1fr));
+	gap: 1.875rem;
+}
+@media (max-width: 767px) {
+	.resora-mm-tiles {
+		gap: 0.75rem;
+	}
+}
+.resora-mm-tile {
+	position: relative;
+	display: flex;
+	min-width: 0;
+	flex-direction: column;
+	align-items: flex-start;
+	gap: 0.25rem;
+	overflow: hidden;
+	border-radius: var(--workspace-radius-card);
+	padding: 1.5rem;
+	text-align: left;
+	color: var(--heading);
+	--tile-color: var(--primary);
+	--tile-tint: var(--primary-tint);
+	background: var(--tile-tint);
+	transition: box-shadow 200ms ease;
+}
+.resora-mm-tile::after {
+	content: "";
+	position: absolute;
+	top: -2.5rem;
+	right: -2.5rem;
+	width: 7rem;
+	height: 7rem;
+	border-radius: 9999px;
+	background: var(--tile-color);
+	opacity: 0.08;
+}
+@media (max-width: 767px) {
+	.resora-mm-tile {
+		padding: 1rem;
+	}
+}
+button.resora-mm-tile {
+	cursor: pointer;
+}
+button.resora-mm-tile:hover {
+	box-shadow: var(--elevation-card-hover);
+}
+.resora-mm-tile[data-tone="accent"] {
+	--tile-color: var(--accent);
+	--tile-tint: var(--accent-tint);
+}
+.resora-mm-tile[data-tone="success"] {
+	--tile-color: var(--success-fill);
+	--tile-tint: var(--success-tint);
+}
+.resora-mm-tile[data-tone="warning"] {
+	--tile-color: var(--warning-fill);
+	--tile-tint: var(--warning-tint);
+}
+.resora-mm-tile-icon {
+	display: inline-flex;
+	width: 3rem;
+	height: 3rem;
 	align-items: center;
 	justify-content: center;
-	min-height: 2.375rem;
-	margin-inline: auto;
-	margin-top: 1.25rem;
-	border: 1px solid var(--border);
-	border-radius: 0.75rem;
-	background: var(--surface-subtle);
-	padding: 0.375rem 1rem;
-	font-size: 0.8125rem;
+	margin-bottom: 1rem;
+	border-radius: 9999px;
+	background: var(--tile-color);
+	color: #ffffff;
+}
+.resora-mm-tile[data-tone="accent"] .resora-mm-tile-icon {
+	color: #ffffff;
+}
+.resora-mm-tile-value {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 0.375rem 0.5rem;
+	font-size: 1.125rem;
+	font-weight: 600;
+	font-variant-numeric: tabular-nums;
+	color: var(--heading);
+}
+.resora-mm-tile-chip {
+	border-radius: 9999px;
+	background: var(--surface);
+	padding: 0.125rem 0.5rem;
+	font-size: 0.6875rem;
 	font-weight: 600;
 	color: var(--text-secondary);
 }
-@media (hover: hover) {
-	.resora-dashboard-broadcasts .resora-broadcast-more-btn:hover {
-		color: var(--foreground);
-		background: var(--surface-raised);
+.resora-mm-tile-label {
+	font-size: 0.875rem;
+	color: var(--text-secondary);
+}
+
+/* Chips */
+.resora-mm-chip {
+	display: inline-flex;
+	flex-shrink: 0;
+	align-items: center;
+	gap: 0.25rem;
+	border-radius: 0.375rem;
+	background: var(--surface-subtle);
+	padding: 0.25rem 0.625rem;
+	font-size: 0.75rem;
+	font-weight: 600;
+	white-space: nowrap;
+	color: var(--link-strong);
+}
+.resora-mm-chip[data-tone="success"] {
+	background: var(--success-tint);
+	color: var(--success);
+}
+.resora-mm-chip[data-tone="info"] {
+	background: var(--info-tint);
+	color: var(--info);
+}
+.resora-mm-chip[data-tone="accent"] {
+	background: var(--accent-tint);
+	color: var(--accent-text);
+}
+.resora-mm-chip[data-tone="primary"] {
+	background: var(--primary-tint);
+	color: var(--primary-text);
+}
+.resora-mm-footer-value .resora-mm-chip {
+	margin-inline-start: 0.5rem;
+	padding: 0.125rem 0.5rem;
+	border-radius: 9999px;
+	background: var(--success-tint);
+	color: var(--success);
+}
+
+/* Charts */
+.resora-apex,
+.resora-chart-placeholder {
+	min-height: 15rem;
+	margin-inline: -0.5rem;
+}
+.resora-apex .apexcharts-tooltip {
+	border: 0 !important;
+	border-radius: 0.5rem;
+	box-shadow: var(--elevation-overlay);
+}
+.resora-mm-semidonut {
+	position: relative;
+	margin-top: 0.5rem;
+}
+.resora-mm-semidonut .resora-apex,
+.resora-mm-semidonut .resora-chart-placeholder {
+	min-height: 9rem;
+}
+.resora-mm-semidonut-center {
+	position: absolute;
+	inset-inline: 0;
+	bottom: 0.5rem;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	pointer-events: none;
+}
+.resora-mm-semidonut-center strong {
+	font-size: 1.5rem;
+	font-weight: 600;
+	line-height: 1.2;
+	color: var(--heading);
+	font-variant-numeric: tabular-nums;
+}
+.resora-mm-semidonut-center span {
+	font-size: 0.8125rem;
+}
+.resora-mm-center-chip {
+	display: flex;
+	justify-content: center;
+}
+.resora-mm-legend {
+	display: flex;
+	flex-wrap: wrap;
+	justify-content: center;
+	gap: 0.75rem 1.5rem;
+	font-size: 0.875rem;
+}
+.resora-mm-legend li {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.5rem;
+}
+.resora-mm-legend strong {
+	color: var(--heading);
+	font-weight: 600;
+}
+.resora-mm-legend span {
+	width: 0.625rem;
+	height: 0.625rem;
+	border-radius: 9999px;
+}
+.resora-mm-legend span[data-token="chart-1"] {
+	background: var(--chart-1);
+}
+.resora-mm-legend span[data-token="chart-2"] {
+	background: var(--chart-2);
+}
+.resora-mm-note {
+	margin-top: auto;
+	border-top: 1px solid var(--border);
+	padding-top: 1rem;
+	text-align: center;
+	font-size: 0.8125rem;
+}
+.resora-mm-note strong {
+	color: var(--heading);
+}
+.resora-mm-footer-stats {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 1rem 2rem;
+	margin-top: auto;
+}
+.resora-mm-footer-stat {
+	display: flex;
+	align-items: center;
+	gap: 0.75rem;
+	--tile-color: var(--primary-text);
+	--tile-tint: var(--primary-tint);
+}
+.resora-mm-footer-stat[data-tone="accent"] {
+	--tile-color: var(--accent-text);
+	--tile-tint: var(--accent-tint);
+}
+.resora-mm-footer-stat[data-tone="success"] {
+	--tile-color: var(--success);
+	--tile-tint: var(--success-tint);
+}
+.resora-mm-footer-icon {
+	display: inline-flex;
+	width: 2.75rem;
+	height: 2.75rem;
+	flex-shrink: 0;
+	align-items: center;
+	justify-content: center;
+	border-radius: 9999px;
+	background: var(--tile-tint);
+	color: var(--tile-color);
+}
+.resora-mm-footer-value {
+	display: flex;
+	align-items: center;
+	font-size: 1rem;
+	font-weight: 600;
+	color: var(--heading);
+	font-variant-numeric: tabular-nums;
+}
+.resora-mm-footer-label {
+	display: block;
+	font-size: 0.8125rem;
+}
+.resora-mm-button {
+	display: inline-flex;
+	min-height: 2.5rem;
+	align-items: center;
+	justify-content: center;
+	margin-inline-start: auto;
+	border-radius: 9999px;
+	background: var(--primary);
+	padding: 0.5rem 2rem;
+	font-size: 0.875rem;
+	font-weight: 500;
+	color: var(--primary-foreground);
+	cursor: pointer;
+	text-decoration: none;
+	transition: background-color 200ms ease;
+}
+.resora-mm-button:hover {
+	background: var(--primary-hover);
+}
+.resora-mm-button-block {
+	width: 100%;
+	margin-top: auto;
+}
+.resora-chart-empty {
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
+	gap: 0.5rem;
+	min-height: 9rem;
+	border-radius: 0.75rem;
+	background: var(--surface-subtle);
+	padding: 1.25rem;
+	text-align: center;
+	font-size: 0.875rem;
+}
+
+/* Lists (MaterialM "Recent transactions") */
+.resora-mm-list,
+.resora-mm-quick {
+	display: flex;
+	flex-direction: column;
+	gap: 1rem;
+}
+.resora-mm-list-row {
+	display: flex;
+	min-width: 0;
+	align-items: center;
+	gap: 0.875rem;
+	border-radius: 0.75rem;
+	text-decoration: none;
+}
+a.resora-mm-list-row:hover .resora-mm-list-title {
+	color: var(--primary-text);
+}
+.resora-mm-list-icon {
+	display: inline-flex;
+	width: 2.75rem;
+	height: 2.75rem;
+	flex-shrink: 0;
+	align-items: center;
+	justify-content: center;
+	border-radius: 0.5rem;
+	background: var(--primary-tint);
+	color: var(--primary-text);
+	font-weight: 600;
+}
+.resora-mm-list-icon[data-tone="accent"] {
+	background: var(--accent-tint);
+	color: var(--accent-text);
+}
+.resora-mm-list-icon[data-tone="success"] {
+	background: var(--success-tint);
+	color: var(--success);
+}
+.resora-mm-list-icon[data-tone="warning"] {
+	background: var(--warning-tint);
+	color: var(--warning);
+}
+.resora-mm-list-icon[data-tone="info"] {
+	background: var(--info-tint);
+	color: var(--info);
+}
+.resora-mm-list-title {
+	font-size: 0.875rem;
+	font-weight: 600;
+	line-height: 1.4;
+	color: var(--heading);
+	transition: color 200ms ease;
+}
+.resora-mm-list-meta {
+	font-size: 0.8125rem;
+	color: var(--text-secondary);
+}
+.resora-mm-section > div:not(.resora-mm-card-head) {
+	min-width: 0;
+}
+.resora-mm-section .space-y-2\.5 {
+	display: flex;
+	flex-direction: column;
+	gap: 1rem;
+}
+
+/* Table (MaterialM "Top performing products") */
+.resora-mm-table-wrap {
+	overflow-x: auto;
+	margin-inline: -1.5rem;
+	padding-inline: 1.5rem;
+}
+.resora-mm-table {
+	width: 100%;
+	min-width: 34rem;
+	border-collapse: collapse;
+	font-size: 0.875rem;
+}
+.resora-workspace main#workspace-content .resora-mm-table th {
+	padding: 0 1rem 0.75rem 0;
+	text-align: left;
+	font-size: 0.875rem;
+	font-weight: 600;
+	color: var(--heading);
+}
+.resora-workspace main#workspace-content .resora-mm-table td {
+	padding: 0.875rem 1rem 0.875rem 0;
+	border-top: 1px solid var(--border);
+	vertical-align: middle;
+}
+.resora-mm-table-title {
+	display: flex;
+	align-items: center;
+	gap: 0.875rem;
+	font-weight: 600;
+	color: var(--heading);
+}
+
+/* Broadcast feed inside a MaterialM card */
+.resora-dashboard-broadcasts.resora-mm-section > * {
+	min-width: 0;
+}
+:root:has(.resora-workspace) .resora-mm-tile {
+	border-radius: var(--workspace-radius-card);
+}
+.resora-mm-dashboard .resora-dashboard-quick:not(:only-child) {
+	grid-column: auto;
+}
+@media (min-width: 768px) {
+	.resora-mm-row-lists {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+	.resora-mm-row-lists > :nth-child(3):last-child {
+		grid-column: 1 / -1;
+	}
+}
+@media (min-width: 1500px) {
+	.resora-mm-row-lists {
+		grid-template-columns: repeat(3, minmax(0, 1fr));
+	}
+	.resora-mm-row-lists > :nth-child(3):last-child {
+		grid-column: auto;
+	}
+}
+.resora-dashboard-broadcasts.resora-mm-section > * {
+	border: 0;
+	background: transparent;
+	padding: 0;
+	box-shadow: none;
+}
+.resora-mm-table td:last-child {
+	white-space: nowrap;
+}
+/* Mobile refactor (DS 2.0): the three KPI tiles sit side by side as compact
+   cards — same tint, icon disc and type, less vertical space. */
+@media (max-width: 639px) {
+	.resora-mm-tiles {
+		grid-template-columns: repeat(3, minmax(0, 1fr));
+		gap: 0.5rem;
+	}
+	.resora-mm-tile {
+		gap: 0.125rem;
+		padding: 0.75rem 0.625rem;
+	}
+	.resora-mm-tile::after {
+		top: -2rem;
+		right: -2rem;
+		width: 4.5rem;
+		height: 4.5rem;
+	}
+	.resora-mm-tile-icon {
+		width: 2.25rem;
+		height: 2.25rem;
+		margin-bottom: 0.5rem;
+	}
+	.resora-mm-tile-icon svg {
+		width: 1.125rem;
+		height: 1.125rem;
+	}
+	.resora-mm-tile-value {
+		gap: 0.25rem;
+		font-size: 1rem;
+		line-height: 1.25rem;
+	}
+	.resora-mm-tile-chip {
+		border-radius: 0.375rem;
+		padding: 0.0625rem 0.375rem;
+		font-size: 0.625rem;
+		line-height: 0.875rem;
+	}
+	.resora-mm-tile-label {
+		font-size: 0.75rem;
+		line-height: 1rem;
+	}
+}
+
+/* Mobile refactor (DS 2.0): task priority — schedule, announcements and
+   committees come right after the summary; analysis charts follow. Desktop
+   keeps its grid. Sections are independent, so meaning does not depend on
+   the visual sequence. */
+@media (max-width: 1199px) {
+	.resora-dashboard-kpis-group {
+		display: contents;
+	}
+	.resora-mm-row-top,
+	.resora-dashboard-kpis > * {
+		order: 1;
+	}
+	.resora-mm-row-lists {
+		order: 2;
+	}
+	.resora-mm-row-charts {
+		order: 3;
+	}
+	.resora-mm-row-bottom {
+		order: 4;
+	}
+	.resora-mm-row-lists > section.resora-mm-section {
+		order: -2;
+	}
+	.resora-mm-row-lists > .resora-dashboard-broadcasts {
+		order: -1;
+	}
+}
+
+/* Dashboard mode tabs: segmented control with a sliding coral indicator. */
+.resora-mode-tabs {
+	--active-index: 0;
+	position: relative;
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	isolation: isolate;
+	border-radius: 9999px;
+	background: var(--surface);
+	padding: 0.25rem;
+	box-shadow: var(--elevation-card);
+}
+@media (min-width: 768px) {
+	.resora-mode-tabs {
+		width: 20rem;
+	}
+}
+.resora-mode-indicator {
+	position: absolute;
+	inset-block: 0.25rem;
+	left: 0.25rem;
+	z-index: -1;
+	width: calc((100% - 0.5rem) / 2);
+	border-radius: 9999px;
+	background: var(--primary);
+	box-shadow: 0 6px 14px -6px
+		color-mix(in srgb, var(--primary) 80%, transparent);
+	transform: translateX(calc(var(--active-index) * 100%));
+	transition: transform 320ms cubic-bezier(0.34, 1.3, 0.64, 1);
+}
+:root:has(.resora-workspace) .resora-mode-tab {
+	min-height: 2.5rem;
+	border-radius: 9999px;
+	background: transparent;
+	font-size: 0.875rem;
+	font-weight: 600;
+	color: var(--text-secondary);
+	cursor: pointer;
+}
+:root:has(.resora-workspace) .resora-mode-tab:hover {
+	background: transparent;
+	color: var(--heading);
+}
+:root:has(.resora-workspace) .resora-mode-tab[aria-selected="true"] {
+	color: #ffffff;
+}
+@media (prefers-reduced-motion: reduce) {
+	.resora-mode-indicator {
+		transition: none;
 	}
 }

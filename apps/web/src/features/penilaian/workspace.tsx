@@ -2,11 +2,12 @@
 
 import { Select } from "@resora/ui/components/select";
 import { useQuery } from "@tanstack/react-query";
-import { useSearchParams } from "next/navigation";
 import { useMemo, useState } from "react";
+import { usePageSubnav, useUrlTab } from "@/components/page-subnav";
 import { Card, CardContent } from "@/components/ui/card";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { trpc } from "@/utils/trpc";
+import { FormsManagerPanel } from "./forms/forms-manager-panel";
 import { PenilaianAdminPanel } from "./penilaian-admin-panel";
 import { PenilaianAnalyticsPanel } from "./penilaian-analytics-panel";
 import { PenilaianInputPanel } from "./penilaian-input-panel";
@@ -18,13 +19,10 @@ import {
 	penilaianStatusBadgeClass,
 } from "./penilaian-ui";
 
-type TabId = "recap" | "input" | "points" | "analytics" | "manage";
+type TabId = "recap" | "input" | "points" | "analytics" | "forms" | "manage";
 
 export function PenilaianWorkspace() {
-	const searchParams = useSearchParams();
-	const urlTab = searchParams.get("tab") as TabId | null;
 	const [selectedPeriodId, setSelectedPeriodId] = useState("");
-	const [requestedTab, setRequestedTab] = useState<TabId | null>(urlTab);
 
 	const capsQuery = useQuery({
 		...trpc.penilaian.myCapabilities.queryOptions(),
@@ -67,6 +65,7 @@ export function PenilaianWorkspace() {
 	const canManageTab = Boolean(
 		caps && (caps.canManageGovernance || caps.canManageRoutine),
 	);
+	const canManageForms = Boolean(caps?.canManageRoutine);
 
 	const availableTabs = useMemo(() => {
 		const tabs: Array<{ id: TabId; label: string }> = [];
@@ -78,21 +77,25 @@ export function PenilaianWorkspace() {
 		if (canSeeAnalytics) {
 			tabs.push({ id: "analytics", label: "Analitik & Rekap SR" });
 		}
+		if (canManageForms) {
+			tabs.push({ id: "forms", label: "Formulir" });
+		}
 		if (canManageTab) {
 			tabs.push({ id: "manage", label: "Kelola & Impor" });
 		}
 		return tabs;
-	}, [caps?.isSr, canSeeAnalytics, canManageTab]);
+	}, [caps?.isSr, canSeeAnalytics, canManageForms, canManageTab]);
 
-	const activeTab: TabId =
-		requestedTab && availableTabs.some((t) => t.id === requestedTab)
-			? requestedTab
-			: (availableTabs[0]?.id ?? "points");
+	const [activeTab, setActiveTab] = useUrlTab<TabId>(
+		availableTabs.map((t) => t.id),
+		availableTabs[0]?.id ?? "points",
+	);
+	usePageSubnav("penilaian", availableTabs, activeTab);
 
 	if (capsQuery.isLoading || periodsQuery.isLoading) {
 		return (
-			<section className="space-y-4">
-				<h1 className="font-extrabold text-foreground text-xl sm:text-2xl">
+			<section className="resora-page space-y-4">
+				<h1 className="font-bold text-foreground text-xl tracking-tight sm:text-2xl">
 					Penilaian Kinerja SR
 				</h1>
 				<Card>
@@ -108,8 +111,8 @@ export function PenilaianWorkspace() {
 
 	if (capsQuery.error || periodsQuery.error) {
 		return (
-			<section className="space-y-4">
-				<h1 className="font-extrabold text-foreground text-xl sm:text-2xl">
+			<section className="resora-page space-y-4">
+				<h1 className="font-bold text-foreground text-xl tracking-tight sm:text-2xl">
 					Penilaian Kinerja SR
 				</h1>
 				<Card>
@@ -124,7 +127,7 @@ export function PenilaianWorkspace() {
 	}
 
 	return (
-		<section className="space-y-4 sm:space-y-5">
+		<section className="resora-page space-y-4 sm:space-y-5">
 			<header className="flex flex-wrap items-center justify-between gap-3">
 				<div className="space-y-1">
 					<h1 className="font-extrabold text-foreground text-xl sm:text-2xl">
@@ -170,8 +173,8 @@ export function PenilaianWorkspace() {
 
 			<Tabs
 				value={activeTab}
-				onValueChange={(next) => setRequestedTab(next as TabId)}
-				className="print:hidden"
+				onValueChange={(next) => setActiveTab(next as TabId)}
+				className="resora-subnav-tabs print:hidden"
 			>
 				<TabsList aria-label="Navigasi modul penilaian SR">
 					{availableTabs.map((tab) => (
@@ -261,6 +264,15 @@ export function PenilaianWorkspace() {
 					evaluationPeriodId={activePeriod.id}
 					canViewPreFinal={caps.canViewPreFinal}
 					canViewAllFinal={caps.canViewAllFinal}
+				/>
+			)}
+
+			{activeTab === "forms" && activePeriod && caps && canManageForms && (
+				<FormsManagerPanel
+					key={activePeriod.id}
+					evaluationPeriodId={activePeriod.id}
+					periodStatus={activePeriod.status}
+					canViewComments={caps.canViewComments}
 				/>
 			)}
 

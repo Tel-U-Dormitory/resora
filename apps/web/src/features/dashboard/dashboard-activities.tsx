@@ -31,30 +31,32 @@ function ActivityCard({
 	href?: `/events/${string}`;
 }) {
 	return (
-		<div className="flex min-w-0 items-start justify-between gap-3 rounded-xl border border-border bg-surface-subtle/50 p-3">
-			<div className="flex min-w-0 flex-1 items-start gap-3">
-				<span className="flex size-9 shrink-0 items-center justify-center rounded-xl border border-border bg-surface text-foreground">
-					<CalendarDays aria-hidden="true" className="size-4" />
-				</span>
-				<div className="min-w-0 flex-1 space-y-1">
-					<h3 className="line-clamp-2 font-bold text-sm leading-snug">
-						{href ? (
-							<Link
-								className="focus-ring rounded-md hover:text-primary"
-								href={href}
-							>
-								{activity.title}
-							</Link>
-						) : (
-							activity.title
-						)}
-					</h3>
-					<p className="text-muted-foreground text-xs">
-						{formatEventSchedule(activity.startsAt, activity.endsAt)}
-					</p>
-				</div>
+		<div className="resora-mm-list-row resora-hit-card">
+			<span
+				className="resora-mm-list-icon"
+				data-tone="accent"
+				aria-hidden="true"
+			>
+				<CalendarDays className="size-5" />
+			</span>
+			<div className="min-w-0 flex-1">
+				<h3 className="resora-mm-list-title">
+					{href ? (
+						<Link
+							className="resora-hit-target focus-ring rounded-md"
+							href={href}
+						>
+							{activity.title}
+						</Link>
+					) : (
+						activity.title
+					)}
+				</h3>
+				<p className="resora-mm-list-meta">
+					{formatEventSchedule(activity.startsAt, activity.endsAt)}
+				</p>
 			</div>
-			<span className="shrink-0 rounded-full border border-info/25 bg-info-tint px-2.5 py-0.5 font-semibold text-[11px] text-info">
+			<span className="resora-mm-chip" data-tone="info">
 				Terjadwal
 			</span>
 		</div>
@@ -69,32 +71,49 @@ function AttendanceHistoryCard({
 	linkEvents: boolean;
 }) {
 	return (
-		<div className="divide-y divide-border rounded-xl border border-border bg-surface-subtle/35 px-3.5 sm:px-4">
-			{items.map((item) => (
-				<article
-					key={item.id}
-					className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-3 py-3"
-				>
-					<div className="min-w-0 space-y-1">
-						<h3 className="truncate font-semibold text-sm leading-snug">
-							{linkEvents ? (
-								<Link
-									href={`/events/${item.id}`}
-									className="focus-ring rounded-sm hover:text-primary"
-								>
-									{item.title}
-								</Link>
-							) : (
-								item.title
-							)}
-						</h3>
-						<p className="text-muted-foreground text-xs">
-							{formatEventSchedule(item.startsAt, item.endsAt)}
-						</p>
-					</div>
-					<StatusBadge status={item.presence} />
-				</article>
-			))}
+		<div className="resora-mm-table-wrap">
+			<table className="resora-mm-table">
+				<thead>
+					<tr>
+						<th scope="col">Kegiatan</th>
+						<th scope="col">Jadwal</th>
+						<th scope="col">Status</th>
+					</tr>
+				</thead>
+				<tbody>
+					{items.map((item) => (
+						<tr key={item.id}>
+							<td>
+								<span className="resora-mm-table-title">
+									<span
+										className="resora-mm-list-icon"
+										data-tone="primary"
+										aria-hidden="true"
+									>
+										<CalendarDays className="size-5" />
+									</span>
+									{linkEvents ? (
+										<Link
+											href={`/events/${item.id}`}
+											className="focus-ring rounded-sm hover:text-link"
+										>
+											{item.title}
+										</Link>
+									) : (
+										item.title
+									)}
+								</span>
+							</td>
+							<td className="whitespace-nowrap">
+								{formatEventSchedule(item.startsAt, item.endsAt)}
+							</td>
+							<td>
+								<StatusBadge status={item.presence} />
+							</td>
+						</tr>
+					))}
+				</tbody>
+			</table>
 		</div>
 	);
 }
@@ -114,7 +133,13 @@ function EmptyAttendance() {
 	);
 }
 
-export function DashboardActivities({ personalSr }: { personalSr: boolean }) {
+export function DashboardActivities({
+	personalSr,
+	part = "all",
+}: {
+	personalSr: boolean;
+	part?: "all" | "upcoming" | "history";
+}) {
 	const { fixture, previewMode, identityKey, scenarios } =
 		useDashboardPreview();
 	const preview = useQuery({
@@ -141,7 +166,7 @@ export function DashboardActivities({ personalSr }: { personalSr: boolean }) {
 		meta: { errorHandledLocally: true },
 	});
 	const ownHistory = useQuery({
-		...trpc.attendance.ownHistory.queryOptions({ offset: 0, limit: 3 }),
+		...trpc.attendance.ownHistory.queryOptions({ offset: 0, limit: 5 }),
 		enabled: !fixture && personalSr && previewMode === "personal",
 		retry: false,
 		meta: { errorHandledLocally: true },
@@ -160,13 +185,13 @@ export function DashboardActivities({ personalSr }: { personalSr: boolean }) {
 					new Date(first.startsAt).getTime() -
 					new Date(second.startsAt).getTime(),
 			)
-			.slice(0, 5) ?? [];
+			.slice(0, 4) ?? [];
 	const fixtureActivities = preview.data?.activities ?? [];
 	const forbidden = query.error?.data?.code === "FORBIDDEN";
 	const showPersonalHistory = personalSr && previewMode === "personal";
 	const historyItems = fixture
 		? (preview.data?.attendanceHistory ?? [])
-		: ownHistory.data?.items.slice(0, 3).map((item) => ({
+		: ownHistory.data?.items.slice(0, 5).map((item) => ({
 				id: item.event.id,
 				title: item.event.title,
 				startsAt: item.event.startsAt,
@@ -175,145 +200,149 @@ export function DashboardActivities({ personalSr }: { personalSr: boolean }) {
 			}));
 	const historyForbidden = ownHistory.error?.data?.code === "FORBIDDEN";
 
+	const showUpcoming = part !== "history";
 	return (
-		<div className="space-y-5">
-			<section
-				aria-labelledby="dashboard-activities-title"
-				className="space-y-3 rounded-2xl border border-border bg-surface p-4 sm:p-5"
-			>
-				<div className="flex items-center justify-between gap-2">
-					<h2 id="dashboard-activities-title" className="font-bold text-base">
-						Kegiatan mendatang
-					</h2>
-					{!fixture && (
-						<Link
-							className="focus-ring inline-flex shrink-0 items-center rounded-lg px-2 py-1 font-semibold text-primary text-xs hover:underline"
-							href="/events"
+		<>
+			{showUpcoming && (
+				<section
+					aria-labelledby="dashboard-activities-title"
+					className="resora-mm-section"
+				>
+					<div className="resora-mm-card-head">
+						<h2
+							id="dashboard-activities-title"
+							className="resora-mm-card-title"
 						>
-							Lihat jadwal
-						</Link>
-					)}
-				</div>
-				{fixture ? (
-					preview.isPending ? (
+							Kegiatan Mendatang
+						</h2>
+						{!fixture && (
+							<Link
+								className="focus-ring inline-flex shrink-0 items-center rounded-lg px-2 py-1 font-semibold text-primary text-xs hover:underline"
+								href="/events"
+							>
+								Lihat jadwal
+							</Link>
+						)}
+					</div>
+					{fixture ? (
+						preview.isPending ? (
+							<div
+								role="status"
+								className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3"
+							>
+								<span className="sr-only">Memuat kegiatan…</span>
+								{[1, 2].map((item) => (
+									<Skeleton key={item} className="h-32 w-full rounded-2xl" />
+								))}
+							</div>
+						) : preview.error ? (
+							<div role="alert" className="space-y-3">
+								<p>{previewFailureState(preview.error).message}</p>
+								<Button
+									variant="outline"
+									onClick={() => void preview.refetch()}
+								>
+									Muat ulang kegiatan
+								</Button>
+							</div>
+						) : fixtureActivities.length ? (
+							<div className="space-y-2.5">
+								{fixtureActivities.map((activity) => (
+									<ActivityCard key={activity.id} activity={activity} />
+								))}
+							</div>
+						) : (
+							<EmptyActivities />
+						)
+					) : query.isPending ? (
 						<div
 							role="status"
 							className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3"
 						>
 							<span className="sr-only">Memuat kegiatan…</span>
-							{[1, 2].map((item) => (
-								<Skeleton key={item} className="h-32 w-full rounded-2xl" />
+							{[1, 2, 3].map((item) => (
+								<Skeleton key={item} className="h-32 w-full rounded-xl" />
 							))}
 						</div>
-					) : preview.error ? (
-						<div role="alert" className="space-y-3">
-							<p>{previewFailureState(preview.error).message}</p>
-							<Button variant="outline" onClick={() => void preview.refetch()}>
-								Muat ulang kegiatan
-							</Button>
-						</div>
-					) : fixtureActivities.length ? (
+					) : query.error ? (
+						<Card className="resora-panel">
+							<CardContent className="space-y-3 p-4 sm:p-5">
+								<p
+									role={
+										query.data && query.isRefetchError && !forbidden
+											? "status"
+											: "alert"
+									}
+									className={
+										query.data && query.isRefetchError && !forbidden
+											? "text-muted-foreground text-sm"
+											: "text-destructive text-sm"
+									}
+								>
+									{forbidden
+										? "Akses ke daftar kegiatan ditolak."
+										: query.data && query.isRefetchError
+											? "Data kegiatan yang tersimpan ditampilkan; pembaruan gagal."
+											: eventErrorMessage(query.error)}
+								</p>
+								{query.data &&
+									query.isRefetchError &&
+									!forbidden &&
+									events.length > 0 && (
+										<div className="grid min-w-0 gap-3 sm:grid-cols-2 xl:grid-cols-3">
+											{events.map((event) => (
+												<ActivityCard
+													key={event.id}
+													activity={{
+														id: event.id,
+														title: event.title,
+														startsAt: event.startsAt,
+														endsAt: event.endsAt,
+													}}
+													href={`/events/${event.id}`}
+												/>
+											))}
+										</div>
+									)}
+								<Button
+									variant="outline"
+									disabled={query.isFetching}
+									onClick={() => void query.refetch()}
+								>
+									Coba kembali
+								</Button>
+							</CardContent>
+						</Card>
+					) : events.length ? (
 						<div className="space-y-2.5">
-							{fixtureActivities.map((activity) => (
-								<ActivityCard key={activity.id} activity={activity} />
+							{events.map((event) => (
+								<ActivityCard
+									key={event.id}
+									activity={{
+										id: event.id,
+										title: event.title,
+										startsAt: event.startsAt,
+										endsAt: event.endsAt,
+									}}
+									href={`/events/${event.id}`}
+								/>
 							))}
 						</div>
 					) : (
 						<EmptyActivities />
-					)
-				) : query.isPending ? (
-					<div
-						role="status"
-						className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3"
-					>
-						<span className="sr-only">Memuat kegiatan…</span>
-						{[1, 2, 3].map((item) => (
-							<Skeleton key={item} className="h-32 w-full rounded-xl" />
-						))}
-					</div>
-				) : query.error ? (
-					<Card className="resora-panel">
-						<CardContent className="space-y-3 p-4 sm:p-5">
-							<p
-								role={
-									query.data && query.isRefetchError && !forbidden
-										? "status"
-										: "alert"
-								}
-								className={
-									query.data && query.isRefetchError && !forbidden
-										? "text-muted-foreground text-sm"
-										: "text-destructive text-sm"
-								}
-							>
-								{forbidden
-									? "Akses ke daftar kegiatan ditolak."
-									: query.data && query.isRefetchError
-										? "Data kegiatan yang tersimpan ditampilkan; pembaruan gagal."
-										: eventErrorMessage(query.error)}
-							</p>
-							{query.data &&
-								query.isRefetchError &&
-								!forbidden &&
-								events.length > 0 && (
-									<div className="grid min-w-0 gap-3 sm:grid-cols-2 xl:grid-cols-3">
-										{events.map((event) => (
-											<ActivityCard
-												key={event.id}
-												activity={{
-													id: event.id,
-													title: event.title,
-													startsAt: event.startsAt,
-													endsAt: event.endsAt,
-												}}
-												href={`/events/${event.id}`}
-											/>
-										))}
-									</div>
-								)}
-							<Button
-								variant="outline"
-								disabled={query.isFetching}
-								onClick={() => void query.refetch()}
-							>
-								Coba kembali
-							</Button>
-						</CardContent>
-					</Card>
-				) : events.length ? (
-					<div className="space-y-2.5">
-						{events.map((event) => (
-							<ActivityCard
-								key={event.id}
-								activity={{
-									id: event.id,
-									title: event.title,
-									startsAt: event.startsAt,
-									endsAt: event.endsAt,
-								}}
-								href={`/events/${event.id}`}
-							/>
-						))}
-					</div>
-				) : (
-					<EmptyActivities />
-				)}
-				{!fixture && query.isRefetching && !query.error && (
-					<p className="text-muted-foreground text-xs" role="status">
-						Memperbarui kegiatan…
-					</p>
-				)}
-			</section>
+					)}
+					{!fixture && query.isRefetching && !query.error && (
+						<p className="text-muted-foreground text-xs" role="status">
+							Memperbarui kegiatan…
+						</p>
+					)}
+				</section>
+			)}
 
-			{showPersonalHistory && (
-				<section
-					aria-label="Riwayat kehadiran"
-					className="space-y-3 rounded-2xl border border-border bg-surface p-4 sm:p-5"
-				>
-					<div className="flex items-center justify-between gap-2">
-						<h3 className="font-bold text-base text-foreground">
-							Riwayat kehadiran
-						</h3>
+			{showPersonalHistory && part !== "upcoming" && (
+				<section aria-label="Riwayat kehadiran" className="resora-mm-section">
+					<div className="resora-mm-card-head">
+						<h2 className="resora-mm-card-title">Riwayat Kehadiran</h2>
 						{!fixture && (
 							<Link
 								className="focus-ring inline-flex shrink-0 items-center rounded-lg px-2 py-1 font-semibold text-primary text-xs hover:underline"
@@ -367,7 +396,7 @@ export function DashboardActivities({ personalSr }: { personalSr: boolean }) {
 					)}
 				</section>
 			)}
-		</div>
+		</>
 	);
 }
 

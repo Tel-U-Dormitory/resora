@@ -1,19 +1,29 @@
 import { protectedProcedure, publicProcedure, router } from "../index";
+import { aspirationRouter } from "../modules/aspiration/aspiration.public";
 import { broadcastRouter } from "../modules/broadcast/broadcast.public";
+import { cmsRouter } from "../modules/cms/cms.public";
 import { committeeRouter } from "../modules/committee/committee.public";
+import { dailyLogRouter } from "../modules/daily-log/daily-log.public";
 import { identityRouter } from "../modules/identity/identity-transport.public";
-import { penilaianRouter } from "../modules/penilaian/penilaian.public";
+import {
+	penilaianPublicFormRouter,
+	penilaianRouter,
+} from "../modules/penilaian/penilaian.public";
 import { violationsRouter } from "../modules/violations/violations.public";
 import { attendanceRouter } from "../transport/attendance.router";
 import { dtRouter } from "../transport/dt.router";
 
 export const appRouter = router({
 	identity: identityRouter,
+	aspiration: aspirationRouter,
 	attendance: attendanceRouter,
 	broadcast: broadcastRouter,
+	cms: cmsRouter,
 	committee: committeeRouter,
+	dailyLog: dailyLogRouter,
 	dt: dtRouter,
 	penilaian: penilaianRouter,
+	penilaianPublicForm: penilaianPublicFormRouter,
 	violations: violationsRouter,
 	healthCheck: publicProcedure.query(() => {
 		return "OK";

@@ -4,10 +4,12 @@ import { Checkbox } from "@resora/ui/components/checkbox";
 import { Input } from "@resora/ui/components/input";
 import { Label } from "@resora/ui/components/label";
 import { useQuery } from "@tanstack/react-query";
+import { ArrowLeft, ChevronLeft, ChevronRight, Search } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import { IconAction } from "@/components/ui/icon-action";
 import { queryErrorMessage } from "@/utils/request-error";
 import { trpc } from "@/utils/trpc";
 import AccountPeriodManager from "./account-period-manager";
@@ -33,15 +35,13 @@ export default function PeriodWorkspace() {
 			.toLowerCase()
 			.includes(search.trim().toLowerCase()),
 	);
-	const currentPage = Math.min(
-		page,
-		Math.max(1, Math.ceil(filtered.length / 20)),
-	);
+	const totalPages = Math.max(1, Math.ceil(filtered.length / 20));
+	const currentPage = Math.min(page, totalPages);
 	const visible = filtered.slice((currentPage - 1) * 20, currentPage * 20);
 	return (
-		<section className="resora-page resora-administration resora-admin-periods space-y-6">
-			<header className="flex flex-wrap justify-between gap-4">
-				<div className="space-y-1.5">
+		<section className="resora-page resora-administration resora-admin-periods space-y-5">
+			<header className="flex flex-wrap items-center justify-between gap-4">
+				<div className="space-y-1">
 					<h1 className="font-bold text-2xl tracking-tight">
 						Periode menjabat
 					</h1>
@@ -52,8 +52,9 @@ export default function PeriodWorkspace() {
 				</div>
 				<Link
 					href="/admin/users"
-					className="focus-ring rounded-lg p-3 text-primary text-sm underline"
+					className="focus-ring inline-flex h-9 items-center gap-1.5 rounded-lg border border-border bg-surface px-3 font-semibold text-foreground text-xs hover:border-border-control hover:bg-surface-subtle"
 				>
+					<ArrowLeft size={14} aria-hidden="true" />
 					Kelola akun SR
 				</Link>
 			</header>
@@ -68,19 +69,27 @@ export default function PeriodWorkspace() {
 				<Card>
 					<CardContent className="space-y-4">
 						<div className="flex flex-wrap items-end justify-between gap-3">
-							<div className="w-full space-y-2 sm:max-w-sm">
-								<Label htmlFor="period-member-search">
+							<div className="w-full space-y-1.5 sm:max-w-sm">
+								<Label htmlFor="period-member-search" className="text-xs">
 									2. Pilih anggota periode
 								</Label>
-								<Input
-									id="period-member-search"
-									placeholder="Cari nama atau NIM"
-									value={search}
-									onChange={(e) => {
-										setSearch(e.target.value);
-										setPage(1);
-									}}
-								/>
+								<div className="relative">
+									<Search
+										size={15}
+										aria-hidden="true"
+										className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-muted-foreground"
+									/>
+									<Input
+										id="period-member-search"
+										placeholder="Cari nama atau NIM…"
+										className="pl-9"
+										value={search}
+										onChange={(e) => {
+											setSearch(e.target.value);
+											setPage(1);
+										}}
+									/>
+								</div>
 							</div>
 							<div className="flex flex-wrap gap-2">
 								<Button
@@ -184,25 +193,28 @@ export default function PeriodWorkspace() {
 										</li>
 									))}
 								</ul>
-								<div className="flex items-center justify-between gap-3 text-sm">
-									<span>
-										{filtered.length} anggota · Halaman {currentPage}
+								<div className="flex items-center justify-between gap-3 border-border border-t pt-3 text-xs">
+									<span className="text-muted-foreground tabular-nums">
+										{filtered.length} anggota · Halaman {currentPage} dari{" "}
+										{totalPages}
 									</span>
-									<div className="flex gap-2">
-										<Button
-											variant="outline"
+									<div className="flex items-center gap-1">
+										<IconAction
+											size="sm"
+											label="Halaman sebelumnya"
+											tooltip="Sebelumnya"
 											disabled={currentPage === 1}
+											icon={<ChevronLeft size={16} aria-hidden="true" />}
 											onClick={() => setPage(currentPage - 1)}
-										>
-											Sebelumnya
-										</Button>
-										<Button
-											variant="outline"
+										/>
+										<IconAction
+											size="sm"
+											label="Halaman berikutnya"
+											tooltip="Berikutnya"
 											disabled={currentPage * 20 >= filtered.length}
+											icon={<ChevronRight size={16} aria-hidden="true" />}
 											onClick={() => setPage(currentPage + 1)}
-										>
-											Berikutnya
-										</Button>
+										/>
 									</div>
 								</div>
 							</>

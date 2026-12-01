@@ -7,11 +7,22 @@ import { Label } from "@resora/ui/components/label";
 import { Select } from "@resora/ui/components/select";
 import { useQuery } from "@tanstack/react-query";
 import type { inferRouterOutputs } from "@trpc/server";
+import {
+	ChevronLeft,
+	ChevronRight,
+	Pencil,
+	Plus,
+	Search,
+	Trash2,
+	UserMinus,
+	UserPlus,
+} from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import { IconAction } from "@/components/ui/icon-action";
 import { trpc, trpcClient } from "@/utils/trpc";
 import { CommitteeDialog, CommitteeFields } from "./committee-dialog";
 import { committeeError, committeePositionLabels } from "./committee-ui";
@@ -347,7 +358,7 @@ export default function CommitteeDetail({
 				</span>
 			</nav>
 			<div className="flex flex-wrap items-start justify-between gap-4">
-				<div className="min-w-0 space-y-2">
+				<div className="min-w-0 space-y-1.5">
 					<h1 className="break-words font-bold text-2xl tracking-tight">
 						{data.name}
 					</h1>
@@ -355,28 +366,24 @@ export default function CommitteeDetail({
 						{data.description || "Belum ada deskripsi."}
 					</p>
 				</div>
-				<div className="flex flex-wrap gap-2">
-					<Button
-						variant="outline"
+				<div className="flex items-center gap-1">
+					<IconAction
+						label={`Edit kepanitiaan ${data.name}`}
+						tooltip="Edit kepanitiaan"
+						icon={<Pencil size={16} aria-hidden="true" />}
 						onClick={() => setEditor({ kind: "committee" })}
-					>
-						Edit kepanitiaan
-					</Button>
-					<Button
-						variant="outline"
+					/>
+					<IconAction
+						tone="danger"
+						label={`Hapus kepanitiaan ${data.name}`}
+						tooltip="Hapus kepanitiaan"
 						disabled={!!data.divisions.length || !!data.members.length}
+						disabledReason="Keluarkan seluruh anggota dan divisi terlebih dahulu"
+						icon={<Trash2 size={16} aria-hidden="true" />}
 						onClick={() => setEditor({ kind: "deleteCommittee" })}
-					>
-						Hapus kepanitiaan
-					</Button>
+					/>
 				</div>
 			</div>
-			{!!data.divisions.length && (
-				<p className="text-muted-foreground text-sm">
-					Kepanitiaan hanya dapat dihapus setelah seluruh anggota dan divisinya
-					dikeluarkan.
-				</p>
-			)}
 			<Card>
 				<CardContent className="space-y-4">
 					<div className="flex flex-wrap items-center justify-between gap-3">
@@ -385,6 +392,8 @@ export default function CommitteeDetail({
 						</h2>
 						<Button
 							variant="outline"
+							size="sm"
+							leftIcon={<Plus size={15} aria-hidden="true" />}
 							onClick={() => setEditor({ kind: "addDivision" })}
 						>
 							Tambah divisi
@@ -395,7 +404,7 @@ export default function CommitteeDetail({
 							Belum ada divisi. Tambahkan divisi sebelum memilih anggota.
 						</p>
 					) : (
-						<ul className="grid gap-3 sm:grid-cols-2">
+						<ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
 							{data.divisions.map((division) => {
 								const count = data.members.filter(
 									(row) => row.divisionId === division.id,
@@ -403,34 +412,38 @@ export default function CommitteeDetail({
 								return (
 									<li
 										key={division.id}
-										className="flex min-w-0 flex-wrap items-center justify-between gap-3 rounded-xl border border-border p-3"
+										className="flex min-w-0 items-center justify-between gap-3 rounded-xl border border-border p-3"
 									>
 										<div className="min-w-0">
-											<p className="break-words font-semibold">
+											<p className="truncate font-semibold text-sm">
 												{division.name}
 											</p>
-											<p className="text-muted-foreground text-sm">
-												{count} anggota{count > 0 && " · Tidak dapat dihapus"}
+											<p className="text-muted-foreground text-xs tabular-nums">
+												{count} anggota
 											</p>
 										</div>
-										<div className="flex gap-2">
-											<Button
-												variant="outline"
+										<div className="flex shrink-0 items-center gap-0.5">
+											<IconAction
+												size="sm"
+												label={`Ubah nama divisi ${division.name}`}
+												tooltip="Ubah nama divisi"
+												icon={<Pencil size={15} aria-hidden="true" />}
 												onClick={() =>
 													setEditor({ kind: "division", division })
 												}
-											>
-												Ubah nama
-											</Button>
-											<Button
-												variant="outline"
+											/>
+											<IconAction
+												size="sm"
+												tone="danger"
+												label={`Hapus divisi ${division.name}`}
+												tooltip="Hapus divisi"
 												disabled={count > 0}
+												disabledReason="Divisi masih memiliki anggota"
+												icon={<Trash2 size={15} aria-hidden="true" />}
 												onClick={() =>
 													setEditor({ kind: "deleteDivision", division })
 												}
-											>
-												Hapus
-											</Button>
+											/>
 										</div>
 									</li>
 								);
@@ -446,46 +459,59 @@ export default function CommitteeDetail({
 							Anggota ({data.members.length})
 						</h2>
 						<Button
+							size="sm"
+							leftIcon={<UserPlus size={15} aria-hidden="true" />}
 							disabled={!data.divisions.length}
 							onClick={() => setEditor({ kind: "addMember" })}
 						>
 							Tambah anggota
 						</Button>
 					</div>
-					<div className="max-w-lg space-y-2">
-						<Label htmlFor="member-search">Cari anggota (nama / NIM)</Label>
-						<Input
-							id="member-search"
-							type="search"
-							maxLength={100}
-							value={search}
-							onChange={(event) => {
-								setSearch(event.target.value);
-								setPage(0);
-							}}
-						/>
+					<div className="max-w-lg space-y-1.5">
+						<Label htmlFor="member-search" className="text-xs">
+							Cari anggota (nama / NIM)
+						</Label>
+						<div className="relative">
+							<Search
+								size={15}
+								aria-hidden="true"
+								className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-muted-foreground"
+							/>
+							<Input
+								id="member-search"
+								type="search"
+								maxLength={100}
+								placeholder="Cari nama atau NIM…"
+								className="pl-9"
+								value={search}
+								onChange={(event) => {
+									setSearch(event.target.value);
+									setPage(0);
+								}}
+							/>
+						</div>
 					</div>
 					{!members.length ? (
 						<p className="text-muted-foreground text-sm">
 							Belum ada anggota yang sesuai.
 						</p>
 					) : (
-						<ul className="space-y-3">
+						<ul className="divide-y divide-border rounded-xl border border-border">
 							{members
 								.slice(currentPage * 15, (currentPage + 1) * 15)
 								.map((member) => (
 									<li
 										key={member.userId}
-										className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-border p-4"
+										className="flex flex-wrap items-center justify-between gap-3 p-3.5 transition-colors hover:bg-surface-subtle/50"
 									>
-										<div className="min-w-0 space-y-1">
-											<h3 className="break-words font-semibold">
-												{member.name}{" "}
-												<span className="ml-1.5 rounded-md border border-border bg-surface-subtle px-1.5 py-0.5 font-semibold text-[11px] text-muted-foreground">
+										<div className="min-w-0 flex-1 space-y-0.5">
+											<h3 className="flex flex-wrap items-center gap-1.5 font-semibold text-sm">
+												<span>{member.name}</span>
+												<span className="rounded-md border border-border bg-surface-subtle px-1.5 py-0.5 font-semibold text-[11px] text-muted-foreground">
 													{member.actorType}
 												</span>
 											</h3>
-											<p className="text-muted-foreground text-sm">
+											<p className="text-muted-foreground text-xs">
 												NIM {member.nim}
 												{member.actorType === "DT" && member.buildingName
 													? ` · ${member.buildingName}`
@@ -494,56 +520,66 @@ export default function CommitteeDetail({
 												{committeePositionLabels[member.positionCode]}
 											</p>
 											{!member.eligible && (
-												<p className="text-sm">
+												<p className="text-warning text-xs">
 													Tidak memenuhi syarat untuk penugasan baru.
 													Keanggotaan tetap dapat dikeluarkan.
 												</p>
 											)}
 										</div>
-										<div className="flex flex-wrap gap-2">
-											<Button
-												variant="outline"
+										<div className="flex shrink-0 items-center gap-0.5">
+											<IconAction
+												size="sm"
+												label={`Edit penugasan ${member.name}`}
+												tooltip="Edit penugasan"
 												disabled={!member.eligible}
+												disabledReason="Akun tidak memenuhi syarat penugasan baru"
+												icon={<Pencil size={15} aria-hidden="true" />}
 												onClick={() => setEditor({ kind: "member", member })}
-											>
-												Edit penugasan
-											</Button>
-											<Button
-												variant="outline"
+											/>
+											<IconAction
+												size="sm"
+												tone="danger"
+												label={`Keluarkan ${member.name}`}
+												tooltip="Keluarkan dari kepanitiaan"
+												icon={<UserMinus size={15} aria-hidden="true" />}
 												onClick={() =>
 													setEditor({ kind: "removeMember", member })
 												}
-											>
-												Keluarkan
-											</Button>
+											/>
 										</div>
 									</li>
 								))}
 						</ul>
 					)}
-					<nav
-						aria-label="Halaman anggota"
-						className="flex flex-wrap items-center justify-between gap-3"
-					>
-						<Button
-							variant="outline"
-							disabled={currentPage === 0}
-							onClick={() => setPage(currentPage - 1)}
+					{members.length > 15 && (
+						<nav
+							aria-label="Halaman anggota"
+							className="flex flex-wrap items-center justify-between gap-3 border-border border-t pt-3"
 						>
-							Sebelumnya
-						</Button>
-						<span className="text-sm">
-							{members.length} hasil · Halaman {currentPage + 1} dari{" "}
-							{Math.max(1, Math.ceil(members.length / 15))}
-						</span>
-						<Button
-							variant="outline"
-							disabled={(currentPage + 1) * 15 >= members.length}
-							onClick={() => setPage(currentPage + 1)}
-						>
-							Berikutnya
-						</Button>
-					</nav>
+							<span className="text-muted-foreground text-xs tabular-nums">
+								{members.length} anggota · Halaman {currentPage + 1} dari{" "}
+								{Math.max(1, Math.ceil(members.length / 15))}
+							</span>
+							<div className="flex items-center gap-1">
+								<IconAction
+									size="sm"
+									label="Halaman sebelumnya"
+									tooltip="Sebelumnya"
+									disabled={currentPage === 0}
+									icon={<ChevronLeft size={16} aria-hidden="true" />}
+									onClick={() => setPage(currentPage - 1)}
+								/>
+								<IconAction
+									size="sm"
+									label="Halaman berikutnya"
+									tooltip="Berikutnya"
+									disabled={(currentPage + 1) * 15 >= members.length}
+									icon={<ChevronRight size={16} aria-hidden="true" />}
+									onClick={() => setPage(currentPage + 1)}
+								/>
+							</div>
+						</nav>
+					)}
 				</CardContent>
 			</Card>
 			{editor && (

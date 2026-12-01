@@ -23,14 +23,49 @@ function EmptyIllustration({ variant }: { variant: EmptyStateVariant }) {
 				/>
 				<path
 					d="M16 28a12 12 0 0 1 12-12h40a12 12 0 0 1 12 12v6H16v-6Z"
-					fill="#FF6F6F"
+					fill="var(--primary)"
 				/>
-				<rect x="30" y="10" width="6" height="12" rx="3" fill="#333333" />
-				<rect x="60" y="10" width="6" height="12" rx="3" fill="#333333" />
-				<rect x="28" y="42" width="10" height="8" rx="2.5" fill="#EBE9FE" />
-				<rect x="43" y="42" width="10" height="8" rx="2.5" fill="#FFF46E" />
-				<rect x="58" y="42" width="10" height="8" rx="2.5" fill="#EBE9FE" />
-				<rect x="28" y="54" width="22" height="6" rx="3" fill="#E2E2E2" />
+				<rect
+					x="30"
+					y="10"
+					width="6"
+					height="12"
+					rx="3"
+					fill="var(--foreground)"
+				/>
+				<rect
+					x="60"
+					y="10"
+					width="6"
+					height="12"
+					rx="3"
+					fill="var(--foreground)"
+				/>
+				<rect
+					x="28"
+					y="42"
+					width="10"
+					height="8"
+					rx="2.5"
+					fill="var(--surface-subtle)"
+				/>
+				<rect
+					x="43"
+					y="42"
+					width="10"
+					height="8"
+					rx="2.5"
+					fill="var(--secondary)"
+				/>
+				<rect
+					x="58"
+					y="42"
+					width="10"
+					height="8"
+					rx="2.5"
+					fill="var(--surface-subtle)"
+				/>
+				<rect x="28" y="54" width="22" height="6" rx="3" fill="var(--border)" />
 			</svg>
 		);
 	}
@@ -47,22 +82,22 @@ function EmptyIllustration({ variant }: { variant: EmptyStateVariant }) {
 					cx="48"
 					cy="42"
 					r="26"
-					fill="#EBE9FE"
-					stroke="#A58BFF"
+					fill="var(--surface-subtle)"
+					stroke="var(--accent)"
 					strokeWidth="2"
 				/>
 				<circle cx="48" cy="42" r="19" fill="var(--surface)" />
 				<path
 					d="M48 30v12l8 5"
-					stroke="#5B4FE9"
+					stroke="var(--accent)"
 					strokeWidth="3"
 					strokeLinecap="round"
 					strokeLinejoin="round"
 				/>
-				<circle cx="70" cy="24" r="9" fill="#FFF46E" />
+				<circle cx="70" cy="24" r="9" fill="var(--secondary)" />
 				<path
 					d="M66.5 24l2.5 2.5 4.5-4.5"
-					stroke="#333333"
+					stroke="var(--secondary-foreground)"
 					strokeWidth="2"
 					strokeLinecap="round"
 					strokeLinejoin="round"
@@ -85,21 +120,21 @@ function EmptyIllustration({ variant }: { variant: EmptyStateVariant }) {
 					width="64"
 					height="44"
 					rx="12"
-					fill="#EBE9FE"
-					stroke="#A58BFF"
+					fill="var(--surface-subtle)"
+					stroke="var(--accent)"
 					strokeWidth="2"
 				/>
 				<path
 					d="M18 26l30 20 30-20"
-					stroke="#5B4FE9"
+					stroke="var(--accent)"
 					strokeWidth="2.5"
 					strokeLinecap="round"
 					strokeLinejoin="round"
 				/>
-				<circle cx="72" cy="22" r="9" fill="#FF6F6F" />
+				<circle cx="72" cy="22" r="9" fill="var(--primary)" />
 				<path
 					d="M72 18v5m0 3h.01"
-					stroke="#FFFFFF"
+					stroke="var(--primary-foreground)"
 					strokeWidth="2.2"
 					strokeLinecap="round"
 				/>
@@ -114,10 +149,18 @@ function EmptyIllustration({ variant }: { variant: EmptyStateVariant }) {
 			fill="none"
 			className="mx-auto mb-3 h-16 w-20 shrink-0"
 		>
-			<circle cx="38" cy="32" r="11" fill="#A58BFF" />
-			<path d="M20 62c0-9.9 8.1-18 18-18s18 8.1 18 18H20Z" fill="#EBE9FE" />
-			<circle cx="62" cy="36" r="9" fill="#FFF46E" />
-			<path d="M48 62c0-7.7 6.3-14 14-14s14 6.3 14 14H48Z" fill="#FF6F6F" />
+			<circle cx="38" cy="32" r="11" fill="var(--accent)" />
+			<path
+				d="M20 62c0-9.9 8.1-18 18-18s18 8.1 18 18H20Z"
+				fill="var(--surface-subtle)"
+				stroke="var(--border)"
+				strokeWidth="1.5"
+			/>
+			<circle cx="62" cy="36" r="9" fill="var(--secondary)" />
+			<path
+				d="M48 62c0-7.7 6.3-14 14-14s14 6.3 14 14H48Z"
+				fill="var(--primary)"
+			/>
 		</svg>
 	);
 }

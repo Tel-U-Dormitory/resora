@@ -2,7 +2,10 @@
 
 import { Select } from "@resora/ui/components/select";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { ClipboardCheck } from "lucide-react";
+import Link from "next/link";
 import { useState } from "react";
+import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { trpc } from "@/utils/trpc";
 import {
@@ -38,6 +41,12 @@ export function PenilaianInputPanel({
 	);
 	const [feedback, setFeedback] = useState("");
 	const [error, setError] = useState("");
+
+	const openForms = useQuery({
+		...trpc.penilaian.forms.myOpenForms.queryOptions(),
+		retry: false,
+		meta: { errorHandledLocally: true },
+	});
 
 	const eventTasks = useQuery({
 		...trpc.penilaian.myEventTasks.queryOptions({ evaluationPeriodId }),
@@ -99,6 +108,31 @@ export function PenilaianInputPanel({
 				>
 					{error}
 				</p>
+			)}
+
+			{(openForms.data?.length ?? 0) > 0 && (
+				<Card>
+					<CardContent className="flex flex-wrap items-center justify-between gap-3 p-4">
+						<div className="flex items-center gap-3">
+							<span className="inline-flex size-10 items-center justify-center rounded-xl bg-[var(--primary-tint)] text-[var(--primary-text)]">
+								<ClipboardCheck className="size-5" aria-hidden="true" />
+							</span>
+							<div>
+								<p className="font-bold text-foreground text-sm">
+									{openForms.data?.length} Formulir Penilaian Terbuka
+								</p>
+								<p className="text-muted-foreground text-xs">
+									Isi penilaian rekan SR langsung lewat formulir mobile-native.
+								</p>
+							</div>
+						</div>
+						<Link href="/penilaian/isi">
+							<Button type="button" size="sm">
+								Buka Formulir
+							</Button>
+						</Link>
+					</CardContent>
+				</Card>
 			)}
 
 			<section className="space-y-3" aria-label="Penilaian Event">

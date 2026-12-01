@@ -71,6 +71,11 @@ function fail(
 	throw new TRPCError({ code, message });
 }
 
+/** Output-only rounding (Pedoman §13.14): hides float noise, keeps 4 decimals. */
+export function csvNumber(value: number) {
+	return String(Math.round(value * 10_000) / 10_000);
+}
+
 function csvCell(value: unknown, preserveText = false): string {
 	if (value === null || value === undefined) return "";
 	let text = String(value);
@@ -975,7 +980,9 @@ export async function exportEvaluationRecapCsv(
 				row.externalScoreAverage ?? "",
 				csvCell(row.thresholdStatus ?? "Belum ditetapkan"),
 			]
-				.map((cell) => (typeof cell === "number" ? String(cell) : String(cell)))
+				.map((cell) =>
+					typeof cell === "number" ? csvNumber(cell) : String(cell),
+				)
 				.join(","),
 		),
 	];

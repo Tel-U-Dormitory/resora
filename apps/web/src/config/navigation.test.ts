@@ -13,7 +13,6 @@ const UPCOMING_SR_HREFS = [
 	"#keluhan-fasilitas",
 	"#pendaftaran-event",
 	"#manajemen-prestasi",
-	"#penilaian-sesama-sr",
 	"#berita-acara-harian",
 	"#aspirasi-anonim",
 	"#proyek-event",
@@ -51,7 +50,12 @@ test("global, senior-resident, department and administration groups follow backe
 					);
 					expect(srGroup?.items.map((item) => item.href) ?? []).toEqual([
 						...(isSr
-							? (["/events", "/scan", "/attendance/history"] as const)
+							? ([
+									"/events",
+									"/scan",
+									"/attendance/history",
+									"/penilaian/isi",
+								] as const)
 							: []),
 						...(hasViolations(isSr, isSuperadmin)
 							? (["/pelanggaran"] as const)
@@ -69,7 +73,6 @@ test("global, senior-resident, department and administration groups follow backe
 						expect(deptGroup.items.map((item) => item.href)).toEqual([
 							...(canAccessPenilaianWorkspace ? (["/penilaian"] as const) : []),
 							...(canManageEvents ? (["/events?view=manage"] as const) : []),
-							"#penilaian-maba",
 						]);
 					}
 
@@ -87,9 +90,7 @@ test("global, senior-resident, department and administration groups follow backe
 							.find((group) => group.id === "administration")
 							?.items.map((item) => item.href) ?? [],
 					).toEqual(
-						isSuperadmin
-							? ["/admin/users", "/admin/periods", "#cms-website"]
-							: [],
+						isSuperadmin ? ["/admin/users", "/admin/periods", "/cms"] : [],
 					);
 					expect(groups.every((group) => group.items.length > 0)).toBe(true);
 				}
@@ -158,6 +159,12 @@ test("period settings and accounts highlight independently", () => {
 	expect(isSidebarLinkActive("/admin/periods", "/admin/users", false)).toBe(
 		false,
 	);
+	expect(isSidebarLinkActive("/penilaian", "/penilaian/isi", false)).toBe(
+		false,
+	);
+	expect(isSidebarLinkActive("/penilaian/isi", "/penilaian/isi", false)).toBe(
+		true,
+	);
 });
 
 test("Apps reuses sidebar capabilities and excludes primary destinations, disabled items, and QR", () => {
@@ -171,6 +178,7 @@ test("Apps reuses sidebar capabilities and excludes primary destinations, disabl
 	expect(participant.map((item) => item.href)).toEqual([
 		"/events",
 		"/attendance/history",
+		"/penilaian/isi",
 		...(process.env.NODE_ENV === "development" ||
 		process.env.NODE_ENV === "test"
 			? (["/pelanggaran"] as const)
@@ -199,6 +207,7 @@ test("Apps reuses sidebar capabilities and excludes primary destinations, disabl
 		"/penilaian",
 		"/admin/users",
 		"/admin/periods",
+		"/cms",
 	]);
 	const empty = getAppItems({
 		isSr: false,
@@ -222,7 +231,7 @@ test("Apps reuses sidebar capabilities and excludes primary destinations, disabl
 			canAccessPenilaianWorkspace: true,
 			isSuperadmin: false,
 		}).map((item) => item.href),
-	).toEqual([...UPCOMING_SR_HREFS, "#penilaian-maba"]);
+	).toEqual([...UPCOMING_SR_HREFS]);
 	expect(
 		getUpcomingAppItems({
 			isSr: true,
@@ -230,7 +239,34 @@ test("Apps reuses sidebar capabilities and excludes primary destinations, disabl
 			canManageEvents: false,
 			isSuperadmin: false,
 		}).map((item) => item.href),
-	).toEqual([...UPCOMING_SR_HREFS, "#cms-website"]);
+	).toEqual([...UPCOMING_SR_HREFS]);
+});
+
+test("CMS Website link mirrors backend canManageCms, shown once for MEDIA superadmin", () => {
+	const hrefs = (input: Parameters<typeof getSidebarGroups>[0]) =>
+		getSidebarGroups(input)
+			.flatMap<NavigationItem>((group) => group.items)
+			.map((item) => item.href)
+			.filter((href) => href.includes("cms"));
+	const base = { isSr: true, departmentCode: "MEDIA", canManageEvents: false };
+	expect(hrefs({ ...base, canManageCms: true, isSuperadmin: false })).toEqual([
+		"/cms",
+	]);
+	expect(hrefs({ ...base, canManageCms: false, isSuperadmin: false })).toEqual(
+		[],
+	);
+	expect(hrefs({ ...base, canManageCms: true, isSuperadmin: true })).toEqual([
+		"/cms",
+	]);
+	expect(
+		hrefs({
+			...base,
+			departmentCode: "HCO",
+			canManageCms: false,
+			isSuperadmin: false,
+		}),
+	).toEqual([]);
+	expect(isSidebarLinkActive("/cms", "/cms/new", false)).toBe(true);
 });
 
 test("primary destinations include Inbox history and personal attendance under Profil", () => {
@@ -244,4 +280,77 @@ test("primary destinations include Inbox history and personal attendance under P
 		"/scan",
 	])
 		expect(getPrimaryDestination(route)).toBeNull();
+});
+
+test("Aspirasi links mirror backend capabilities", () => {
+	const hrefs = (input: Parameters<typeof getSidebarGroups>[0]) =>
+		getSidebarGroups(input)
+			.flatMap<NavigationItem>((group) => group.items)
+			.map((item) => item.href)
+			.filter((href) => href.includes("aspirasi"));
+	const base = { isSr: true, canManageEvents: false, isSuperadmin: false };
+	expect(
+		hrefs({ ...base, departmentCode: "MEDIA", canSubmitAspiration: true }),
+	).toEqual(["/aspirasi"]);
+	expect(
+		hrefs({ ...base, departmentCode: "MEDIA", canSubmitAspiration: false }),
+	).toEqual(["#aspirasi-anonim"]);
+	expect(
+		hrefs({
+			...base,
+			departmentCode: "HCO",
+			canSubmitAspiration: true,
+			canManageAspiration: true,
+		}),
+	).toEqual(["/aspirasi", "/aspirasi/kelola"]);
+	expect(
+		hrefs({
+			...base,
+			departmentCode: "INTI",
+			isSuperadmin: true,
+			canSubmitAspiration: true,
+			canManageAspiration: true,
+		}),
+	).toEqual(["/aspirasi", "/aspirasi/kelola"]);
+	expect(
+		hrefs({
+			isSr: false,
+			isDt: true,
+			canManageEvents: false,
+			isSuperadmin: false,
+			canSubmitAspiration: true,
+		}),
+	).toEqual(["/aspirasi"]);
+	expect(isSidebarLinkActive("/aspirasi", "/aspirasi/kelola", false)).toBe(
+		false,
+	);
+	expect(
+		isSidebarLinkActive("/aspirasi/kelola", "/aspirasi/kelola/x", false),
+	).toBe(true);
+});
+
+test("Berita Acara link mirrors canAccessDailyLog; DT keeps the placeholder", () => {
+	const hrefs = (input: Parameters<typeof getSidebarGroups>[0]) =>
+		getSidebarGroups(input)
+			.flatMap<NavigationItem>((group) => group.items)
+			.map((item) => item.href)
+			.filter((href) => href.includes("berita-acara"));
+	const base = { isSr: true, canManageEvents: false, isSuperadmin: false };
+	expect(hrefs({ ...base, canAccessDailyLog: true })).toEqual([
+		"/berita-acara",
+	]);
+	expect(hrefs({ ...base, canAccessDailyLog: false })).toEqual([
+		"#berita-acara-harian",
+	]);
+	expect(
+		hrefs({
+			isSr: false,
+			isDt: true,
+			canManageEvents: false,
+			isSuperadmin: false,
+		}),
+	).toEqual(["#berita-acara-harian"]);
+	expect(isSidebarLinkActive("/berita-acara", "/berita-acara/abc", false)).toBe(
+		true,
+	);
 });

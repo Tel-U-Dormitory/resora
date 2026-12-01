@@ -1,53 +1,86 @@
-/* Design System 1.1. Root scope includes body portals, only while the workspace
-   is mounted; public routes keep the legacy tokens even after client navigation. */
+/* Design System 1.3 — MaterialM-derived tokens with RESORA coral as primary.
+   Root scope includes body portals, only while the workspace is mounted;
+   public routes keep the legacy tokens even after client navigation. */
 :root:has(.resora-workspace) {
 	--workspace-font: var(--font-plus-jakarta-sans);
-	--canvas: #f6f6f6;
+	/* MaterialM neutrals */
+	--canvas: #f8fafd;
 	--background: var(--canvas);
 	--surface: #ffffff;
 	--surface-raised: #ffffff;
-	--surface-subtle: #f6f6f6;
-	--foreground: #333333;
-	--text-secondary: #626262;
-	--border: #e2e2e2;
-	--border-control: #808080;
+	--surface-subtle: #f1f6fc;
+	--surface-hover: #f6f9fc;
+	--foreground: #111c2d;
+	--heading: #111c2d;
+	--link-strong: #2a3547;
+	--text-secondary: #5a6a85;
+	--border: #e0e6eb;
+	--border-control: #7b8893;
+	/* Brand + MaterialM proportions */
 	--primary: #ff6f6f;
 	--primary-foreground: #ffffff;
 	--primary-hover: #ff8585;
-	--primary-pressed: #ff7474;
-	--secondary: #fff46e;
-	--secondary-foreground: #333333;
-	--accent: #a58bff;
+	--primary-pressed: #f25f5f;
+	--primary-text: #c03838;
+	--secondary: #ffb900;
+	--secondary-foreground: #111c2d;
+	--accent: #7c5ce0;
 	--accent-foreground: #ffffff;
-	--link: #8c3434;
-	--ring: var(--link);
-	--success: #166534;
-	--success-tint: #dcfce7;
-	--warning: #854d0e;
-	--warning-tint: #fef9c3;
-	--danger: #b91c1c;
-	--danger-tint: #fee2e2;
-	--info: #1e40af;
-	--info-tint: #dbeafe;
-	--destructive: #b91c1c;
+	--accent-text: #6a4bd1;
+	--link: var(--primary-text);
+	--ring: #c03838;
+	--success: #00796b;
+	--success-fill: #00ceb6;
+	--warning: #8a5c00;
+	--warning-fill: #ffb900;
+	--danger: #c4213f;
+	--danger-fill: #d92d55;
+	--info: #0b6f91;
+	--info-fill: #46caeb;
+	--destructive: #d92d55;
 	--destructive-foreground: #ffffff;
-	--workspace-radius-sm: 0.5rem;
+	--primary-tint: color-mix(in srgb, var(--primary) 12%, var(--surface));
+	--secondary-tint: color-mix(in srgb, var(--warning-fill) 12%, var(--surface));
+	--accent-tint: color-mix(in srgb, var(--accent) 12%, var(--surface));
+	--success-tint: color-mix(in srgb, var(--success-fill) 12%, var(--surface));
+	--warning-tint: var(--secondary-tint);
+	--danger-tint: color-mix(in srgb, var(--danger-fill) 12%, var(--surface));
+	--info-tint: color-mix(in srgb, var(--info-fill) 12%, var(--surface));
+	/* Geometry */
+	--workspace-radius-sm: 0.375rem;
 	--workspace-radius-md: 0.5rem;
 	--workspace-radius-control: 0.75rem;
-	--workspace-radius-card: 1rem;
-	--workspace-radius-overlay: 1.5rem;
-	--radius: var(--workspace-radius-control);
+	--workspace-radius-button: 0.625rem;
+	--workspace-radius-field: 0.625rem;
+	--workspace-radius-chip: 0.375rem;
+	--workspace-radius-card: 0.75rem;
+	--workspace-radius-overlay: 1rem;
+	--workspace-radius-sheet: 1.25rem;
+	--radius: 0.75rem;
 	--page-gutter: 1rem;
 	--page-max-width: 90rem;
 	--form-max-width: 40rem;
-	--type-page: 1.5rem;
-	--type-section: 1.25rem;
-	--type-body: 1rem;
+	--type-page: 1.25rem;
+	--type-section: 1.125rem;
+	--type-body: 0.875rem;
 	--type-small: 0.875rem;
 	--type-caption: 0.75rem;
-	--type-metric: clamp(1.75rem, 3vw, 2.25rem);
-	--elevation-overlay: 0 0.5rem 1.5rem rgb(0 0 0 / 0.16);
-	--nav-shadow: 0 12px 32px rgb(0 0 0 / 0.12), 0 2px 8px rgb(0 0 0 / 0.06);
+	--type-metric: clamp(1.5rem, 2.4vw, 1.75rem);
+	/* Elevation (MaterialM) */
+	--elevation-card: 0px 1px 4px 0px #8592ad33;
+	--elevation-card-hover: 0px 12px 30px -2px #3a4b7424;
+	--elevation-overlay: 0 1rem 3rem #0000002d;
+	--nav-shadow: 7px 7px 10px rgb(0 0 0 / 0.03);
+	--dock-shadow:
+		0 12px 32px rgb(17 28 45 / 0.12), 0 2px 8px rgb(17 28 45 / 0.06);
+	/* Charts */
+	--chart-1: #ff6f6f;
+	--chart-2: #7c5ce0;
+	--chart-3: #00ceb6;
+	--chart-4: #ffb900;
+	--chart-5: #46caeb;
+	--chart-track: #eff4fa;
+	--chart-grid: #e0e6eb;
 	/* Compatibility aliases: reuse the existing shadcn and app primitives. */
 	--card: var(--surface);
 	--card-foreground: var(--foreground);
@@ -55,42 +88,53 @@
 	--popover-foreground: var(--foreground);
 	--muted: var(--surface-subtle);
 	--muted-foreground: var(--text-secondary);
-	--input: var(--border-control);
-	--primary-soft: var(--surface-subtle);
-	--primary-soft-foreground: var(--link);
+	--input: var(--border);
+	--primary-soft: var(--primary-tint);
+	--primary-soft-foreground: var(--primary-text);
 	--ink: var(--foreground);
 	--ink-foreground: var(--canvas);
 	--sidebar: var(--surface);
-	--sidebar-foreground: var(--foreground);
+	--sidebar-foreground: var(--text-secondary);
 	--sidebar-primary: var(--primary);
 	--sidebar-primary-foreground: var(--primary-foreground);
-	--sidebar-accent: var(--surface-subtle);
-	--sidebar-accent-foreground: var(--foreground);
+	--sidebar-accent: var(--primary-tint);
+	--sidebar-accent-foreground: var(--primary-text);
 	--sidebar-border: var(--border);
 	--sidebar-ring: var(--ring);
 }
 
 :root.dark:has(.resora-workspace) {
-	--canvas: #181818;
-	--surface: #222222;
-	--surface-raised: #2c2c2c;
-	--surface-subtle: #303030;
-	--foreground: #f6f6f6;
-	--text-secondary: #bdbdbd;
-	--border: #424242;
-	--border-control: #969696;
-	--primary-foreground: #ffffff;
-	--accent-foreground: #ffffff;
-	--link: #ff9a9a;
-	--success: #86efac;
-	--success-tint: #14291e;
-	--warning: #fde047;
-	--warning-tint: #2e2410;
-	--danger: #fca5a5;
-	--danger-tint: #331717;
-	--info: #93c5fd;
-	--info-tint: #15243d;
-	--nav-shadow: 0 14px 36px rgb(0 0 0 / 0.55), 0 2px 10px rgb(0 0 0 / 0.4);
+	--canvas: #111c2d;
+	--surface: #1a2537;
+	--surface-raised: #1a2537;
+	--surface-subtle: #2a3851;
+	--surface-hover: #22304a;
+	--foreground: #eaeff4;
+	--heading: #eaeff4;
+	--link-strong: #eaeff4;
+	--text-secondary: #7c8fac;
+	--border: #333f55;
+	--border-control: #7c8fac;
+	--primary-text: #ff8a8a;
+	--accent-text: #a48bf0;
+	--ring: #ff8a8a;
+	--success: #33e0c8;
+	--warning: #ffc94d;
+	--danger: #ff7a95;
+	--info: #6fd6f0;
+	--primary-tint: color-mix(in srgb, var(--primary) 16%, var(--surface));
+	--secondary-tint: color-mix(in srgb, var(--warning-fill) 16%, var(--surface));
+	--accent-tint: color-mix(in srgb, var(--accent) 20%, var(--surface));
+	--success-tint: color-mix(in srgb, var(--success-fill) 16%, var(--surface));
+	--danger-tint: color-mix(in srgb, var(--danger-fill) 16%, var(--surface));
+	--info-tint: color-mix(in srgb, var(--info-fill) 16%, var(--surface));
+	--elevation-card: #919eab4d 0px 0px 2px 0px, #919eab05 0px 12px 24px -4px;
+	--elevation-card-hover:
+		#919eab4d 0px 0px 2px 0px, #00000040 0px 12px 24px -4px;
+	--nav-shadow: none;
+	--dock-shadow: 0 14px 36px rgb(0 0 0 / 0.55), 0 2px 10px rgb(0 0 0 / 0.4);
+	--chart-track: #2a3851;
+	--chart-grid: #333f55;
 }
 
 @theme inline {
@@ -102,52 +146,91 @@
 	--color-info: var(--info);
 	--color-primary-pressed: var(--primary-pressed);
 	--color-destructive-foreground: var(--destructive-foreground);
+	--color-primary-tint: var(--primary-tint);
+	--color-secondary-tint: var(--secondary-tint);
+	--color-accent-tint: var(--accent-tint);
 }
 
 body:has(.resora-workspace) {
 	line-height: 1.5;
+	font-size: 0.875rem;
+	color: var(--text-secondary);
+	background: var(--canvas);
 }
 
 /* Shared control baseline, including controls rendered through body portals. */
+/* Radius scale (v1.3.1): fields + buttons 10px, chips 6px, cards 12px,
+   dialogs 16px, mobile sheets 20px top. Round controls opt out explicitly. */
 :root:has(.resora-workspace)
-:is(button, input, select, textarea, [data-slot="button"]) {
-	border-radius: var(--workspace-radius-control);
+:is(input:not([type="checkbox"]):not([type="radio"]), select, textarea) {
+	border-radius: var(--workspace-radius-field);
+}
+:root:has(.resora-workspace)
+	:is(button, [data-slot="button"]):not([class^="n-"]):not(
+		.rounded-full,
+		.resora-rail-button,
+		.resora-topbar-icon,
+		.resora-scan-action,
+		.resora-nav-item,
+		.resora-evaluator-role,
+		[data-resora-icon-action],
+		[role="tab"],
+		.resora-mode-tab,
+		.resora-camera-btn,
+		.resora-camera-segment-item
+	) {
+	border-radius: var(--workspace-radius-button);
 }
 :root:has(.resora-workspace)
 	:is(input:not([type="checkbox"]):not([type="radio"]), select, textarea) {
 	border-color: var(--border-control);
 	font-size: var(--type-body);
 }
-:root:has(.resora-workspace)
-	:is(
-		button,
-		input:not([type="checkbox"]):not([type="radio"]),
-		select,
-		[data-slot="button"]
-	) {
-	min-height: 2.75rem;
-}
-:root:has(.resora-workspace) :is(button, [data-slot="button"]) {
+:root:has(.resora-workspace) :is(button, [data-slot="button"]):not([class^="n-"]) {
 	font-size: var(--type-small);
+}
+@media (max-width: 1023px), (pointer: coarse) {
+	:root:has(.resora-workspace)
+		:is(
+			button:not([data-resora-icon-action]):not([class^="n-"]),
+			input:not([type="checkbox"]):not([type="radio"]),
+			select,
+			[data-slot="button"]:not([data-resora-icon-action])
+		) {
+		min-height: 2.75rem;
+	}
+	:root:has(.resora-workspace)
+		:is(button, [data-slot="button"]).bg-primary:not([role="tab"]):not(
+			[aria-pressed]
+		):not([data-resora-icon-action]) {
+		min-height: 3rem;
+	}
+}
+@media (min-width: 1024px) and (pointer: fine) {
+	:root:has(.resora-workspace)
+		:is(input:not([type="checkbox"]):not([type="radio"]), select) {
+		min-height: 2.25rem;
+		font-size: var(--type-small);
+	}
 }
 :root:has(.resora-workspace)
 	:is(button, [data-slot="button"]).bg-primary:not([role="tab"]):not(
 		[aria-pressed]
 	) {
-	min-height: 3rem;
 	background: var(--primary);
 	color: var(--primary-foreground);
 }
 :root:has(.resora-workspace)
 	:is(button[role="tab"], fieldset button[aria-pressed]) {
-	min-height: 2.25rem;
+	min-height: 2.125rem;
 	border-radius: var(--workspace-radius-sm);
 }
 :root:has(.resora-workspace) :is(button, [data-slot="button"]).bg-primary svg {
 	color: var(--primary-foreground);
 	stroke: currentColor;
 }
-:root:has(.resora-workspace) :is(button, [data-slot="button"]):disabled {
+:root:has(.resora-workspace)
+	:is(button, [data-slot="button"]):disabled:not(.bg-transparent):not([class^="n-"]) {
 	background: var(--surface-subtle);
 	color: var(--text-secondary);
 	opacity: 1;
@@ -171,7 +254,8 @@ body:has(.resora-workspace) {
 :root:has(.resora-workspace)
 	:is([data-slot="card"], .resora-panel, .resora-inbox-management) {
 	border-radius: var(--workspace-radius-card);
-	box-shadow: none;
+	border-color: transparent;
+	box-shadow: var(--elevation-card);
 }
 :root:has(.resora-workspace)
 	:is(
@@ -183,12 +267,17 @@ body:has(.resora-workspace) {
 	border-radius: var(--workspace-radius-overlay);
 	box-shadow: var(--elevation-overlay);
 }
+:root:has(.resora-workspace)
+	:is([data-slot="popover-content"], [data-slot="dropdown-menu-content"]) {
+	border-radius: var(--workspace-radius-card);
+}
 .resora-workspace main#workspace-content {
 	max-width: none;
 }
 .resora-workspace .resora-page {
 	width: 100%;
-	max-width: none;
+	max-width: var(--page-max-width);
+	margin-inline: auto;
 }
 .resora-workspace main#workspace-content h1:not(.text-xs) {
 	font-size: var(--type-page);
@@ -219,11 +308,10 @@ body:has(.resora-workspace) {
 	stroke: currentColor;
 }
 
-/* WCAG 2.2 AA contrast rule: #333333 on pastel brand (#FF6F6F / #A58BFF), #FFFFFF on destructive (#B91C1C). */
+/* WCAG 2.2 AA: dark ink on coral (6.3:1), white on purple accent (4.7:1). */
 :root:has(.resora-workspace)
 :is(button, [data-slot="button"], a, [data-resora-button]):is(
 	.bg-primary,
-	.bg-accent,
 	[data-active="true"]
 ) {
 	color: var(--primary-foreground);
@@ -231,12 +319,18 @@ body:has(.resora-workspace) {
 :root:has(.resora-workspace)
 	:is(button, [data-slot="button"], a, [data-resora-button]):is(
 		.bg-primary,
-		.bg-accent,
 		[data-active="true"]
 	)
 	svg {
 	color: var(--primary-foreground);
 	stroke: currentColor;
+}
+:root:has(.resora-workspace)
+	:is(button, [data-slot="button"], a, [data-resora-button]).bg-accent,
+:root:has(.resora-workspace)
+	:is(button, [data-slot="button"], a, [data-resora-button]).bg-accent
+	svg {
+	color: var(--accent-foreground);
 }
 
 @media (hover: hover) {
@@ -254,25 +348,13 @@ body:has(.resora-workspace) {
 	:root:has(.resora-workspace)
 		:is(button, [data-slot="button"], a, [data-resora-button]):not(
 			:disabled
-		):hover:is(
-			.bg-primary,
-			.bg-accent,
-			.hover\:bg-primary,
-			.hover\:bg-primary-hover,
-			.hover\:bg-accent
-		) {
+		):hover:is(.bg-primary, .hover\:bg-primary, .hover\:bg-primary-hover) {
 		color: var(--primary-foreground);
 	}
 	:root:has(.resora-workspace)
 		:is(button, [data-slot="button"], a, [data-resora-button]):not(
 			:disabled
-		):hover:is(
-			.bg-primary,
-			.bg-accent,
-			.hover\:bg-primary,
-			.hover\:bg-primary-hover,
-			.hover\:bg-accent
-		)
+		):hover:is(.bg-primary, .hover\:bg-primary, .hover\:bg-primary-hover)
 		svg {
 		color: var(--primary-foreground);
 		stroke: currentColor;
@@ -318,4 +400,308 @@ body:has(.resora-workspace) {
 
 :root:has(.resora-workspace) .resora-clock-picker .tp-ui-modal {
 	--tp-primary-rgb: 255, 111, 111;
+}
+
+/* MaterialM page title card: every page opens with a header block holding its h1. */
+.resora-workspace
+	main#workspace-content
+	.resora-page
+	> :first-child:has(> div > h1, > div > div > h1) {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: 0.75rem 1rem;
+	margin-bottom: 1.5rem;
+	border-radius: var(--workspace-radius-card);
+	background: var(--surface);
+	padding: 1.25rem 1.5rem;
+	box-shadow: var(--elevation-card);
+}
+.resora-workspace
+	main#workspace-content
+	.resora-page
+	> :first-child:is(:has(> h1), :has(> div > h1), :has(> div > div > h1))
+	h1 {
+	font-size: 1.125rem;
+	font-weight: 600;
+	letter-spacing: 0;
+	color: var(--heading);
+}
+.resora-workspace
+	main#workspace-content
+	.resora-page
+	> :first-child:is(:has(> h1), :has(> div > h1), :has(> div > div > h1))
+	p {
+	font-size: 0.8125rem;
+	color: var(--text-secondary);
+}
+.resora-workspace main#workspace-content :is(h1, h2, h3, h4) {
+	color: var(--heading);
+}
+.resora-workspace main#workspace-content .resora-page > :first-child:has(> h1) {
+	display: block;
+	margin-bottom: 1.5rem;
+	border-radius: var(--workspace-radius-card);
+	background: var(--surface);
+	padding: 1.25rem 1.5rem;
+	box-shadow: var(--elevation-card);
+}
+/* MaterialM tables: bold headings, roomy rows, hairline dividers. */
+.resora-workspace main#workspace-content table th {
+	padding: 0.75rem 1rem;
+	font-size: 0.875rem;
+	font-weight: 600;
+	color: var(--heading);
+	background: transparent;
+}
+.resora-workspace main#workspace-content table td {
+	padding: 1rem;
+	font-size: 0.875rem;
+}
+.resora-workspace main#workspace-content table tr {
+	border-color: var(--border);
+}
+
+/* ── v1.3.1 interaction layer: smooth hover glow, press feedback, full-card hit areas ── */
+:root:has(.resora-workspace)
+:is(a, button, summary, [role="button"], [data-slot="button"]) {
+	transition-property:
+		background-color, border-color, color, box-shadow, transform, opacity;
+	transition-duration: 180ms;
+	transition-timing-function: cubic-bezier(0.2, 0, 0, 1);
+	-webkit-tap-highlight-color: transparent;
+}
+@media (hover: hover) {
+	:root:has(.resora-workspace)
+		:is(button, [data-slot="button"]):not([class^="n-"]):not(:disabled):not(.bg-primary):not(
+			.bg-accent
+		):not(.bg-destructive):not(.bg-danger):not(.resora-rail-button):not(
+			.resora-nav-item
+		):not(.resora-scan-action):not(.resora-mode-tab):not(
+			.resora-evaluator-role
+		):not(.resora-camera-btn):not(.resora-camera-segment-item):hover {
+		background-color: color-mix(in srgb, var(--primary) 8%, transparent);
+	}
+	:root:has(.resora-workspace)
+		:is(button, [data-slot="button"], a).bg-primary:not(:disabled):hover {
+		box-shadow: 0 8px 18px -8px
+			color-mix(in srgb, var(--primary) 70%, transparent);
+	}
+}
+:root:has(.resora-workspace)
+	:is(button, [data-slot="button"]):not([class^="n-"]):not(:disabled):active {
+	transform: scale(0.97);
+}
+
+/* Full-card hit area: the card's primary link/button covers the whole card;
+   nested controls stay independently clickable above it. */
+.resora-hit-card {
+	position: relative;
+	cursor: pointer;
+	transition:
+		background-color 200ms cubic-bezier(0.2, 0, 0, 1),
+		box-shadow 200ms cubic-bezier(0.2, 0, 0, 1),
+		transform 200ms cubic-bezier(0.2, 0, 0, 1);
+}
+.resora-hit-card .resora-hit-target {
+	position: static !important;
+}
+.resora-hit-card a.resora-hit-target {
+	color: inherit;
+	text-decoration: none;
+}
+.resora-hit-card .resora-hit-target::after {
+	content: "";
+	position: absolute;
+	inset: 0;
+	z-index: 1;
+	border-radius: inherit;
+}
+.resora-hit-card
+	:is(a, button, summary, [role="button"]):not(.resora-hit-target) {
+	position: relative;
+	z-index: 2;
+}
+.resora-hit-card .resora-hit-target:focus-visible {
+	outline: none;
+}
+.resora-hit-card:has(.resora-hit-target:focus-visible) {
+	outline: 2px solid var(--ring);
+	outline-offset: 2px;
+}
+@media (hover: hover) {
+	.resora-hit-card:hover {
+		background-color: color-mix(in srgb, var(--primary) 5%, var(--surface));
+		box-shadow: var(--elevation-card-hover);
+	}
+	.resora-hit-card:hover :is(h2, h3, .resora-mm-list-title) {
+		color: var(--primary-text);
+	}
+}
+.resora-hit-card:active {
+	transform: scale(0.99);
+}
+.resora-hit-row {
+	margin-inline: -0.75rem;
+	padding-inline: 0.75rem;
+	border-radius: var(--workspace-radius-card);
+}
+@media (hover: hover) {
+	.resora-hit-row:hover {
+		box-shadow: none;
+	}
+}
+
+/* Long titles in list cards truncate with an ellipsis instead of growing the card;
+   detail pages and dialogs keep full titles. */
+.resora-workspace
+	main#workspace-content
+	:is(.resora-hit-card :is(h2, h3, h4), .resora-mm-list-title) {
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	:root:has(.resora-workspace)
+		:is(a, button, summary, [role="button"], .resora-hit-card) {
+		transition: none;
+	}
+	:root:has(.resora-workspace) :is(button, [data-slot="button"]):active,
+	.resora-hit-card:active {
+		transform: none;
+	}
+}
+
+/* ── v1.3.1 modals: one layout for every dialog (desktop card, mobile bottom sheet) ── */
+:root:has(.resora-workspace) [data-slot="dialog-content"] {
+	border-color: var(--border);
+	border-radius: var(--workspace-radius-overlay);
+	background: var(--surface);
+	box-shadow: var(--elevation-overlay);
+	transition:
+		transform 280ms cubic-bezier(0.2, 0, 0, 1),
+		scale 220ms cubic-bezier(0.2, 0, 0, 1),
+		opacity 200ms ease;
+}
+@media (min-width: 1200px) {
+	:root:has(.resora-workspace)
+		[data-slot="dialog-content"]:is(
+			[data-starting-style],
+			[data-ending-style]
+		) {
+		opacity: 0;
+		scale: 0.97;
+	}
+}
+@media (max-width: 1199px) {
+	:root:has(.resora-workspace) [data-slot="dialog-content"] {
+		border-width: 1px 0 0;
+		border-radius: var(--workspace-radius-sheet) var(--workspace-radius-sheet) 0
+			0;
+		padding-top: 1.75rem;
+	}
+	:root:has(.resora-workspace) [data-slot="dialog-content"].p-0 {
+		padding-top: 0.875rem;
+	}
+	/* Grab handle, like a native Android bottom sheet. */
+	:root:has(.resora-workspace) [data-slot="dialog-content"]::before {
+		content: "";
+		position: absolute;
+		top: 0.5rem;
+		left: 50%;
+		width: 2.5rem;
+		height: 0.25rem;
+		transform: translateX(-50%);
+		border-radius: 9999px;
+		background: var(--border-control);
+		opacity: 0.45;
+	}
+	:root:has(.resora-workspace)
+		[data-slot="dialog-content"]:is(
+			[data-starting-style],
+			[data-ending-style]
+		) {
+		transform: translateY(100%);
+	}
+}
+/* Title and description */
+:root:has(.resora-workspace)
+	:is([data-slot="dialog-content"], .resora-native-dialog)
+	:is(h2, h3):first-of-type {
+	font-size: 1.125rem;
+	font-weight: 600;
+	line-height: 1.4;
+	letter-spacing: -0.01em;
+	color: var(--heading);
+}
+:root:has(.resora-workspace) [data-slot="dialog-content"] [id$="-description"],
+:root:has(.resora-workspace)
+	[data-slot="dialog-content"]
+	[data-base-ui-dialog-description] {
+	font-size: 0.875rem;
+	line-height: 1.5;
+	color: var(--text-secondary);
+}
+/* Labels and field rhythm inside dialogs */
+:root:has(.resora-workspace) [data-slot="dialog-content"] label {
+	font-size: 0.8125rem;
+	font-weight: 600;
+	color: var(--link-strong);
+}
+/* Footer actions: right-aligned on desktop; equal full-width buttons on mobile. */
+:root:has(.resora-workspace)
+	:is([data-slot="dialog-content"], .resora-native-dialog)
+	:is(.justify-end, .sm\:justify-end):has(
+		> :is(button, [data-slot="button"], a)
+	) {
+	align-items: center;
+	gap: 0.625rem;
+}
+:root:has(.resora-workspace)
+	:is([data-slot="dialog-content"], .resora-native-dialog)
+	:is(.justify-end, .sm\:justify-end)
+	> :is(button, [data-slot="button"], a) {
+	min-width: 6.5rem;
+	min-height: 2.5rem;
+	justify-content: center;
+}
+@media (max-width: 1199px) {
+	:root:has(.resora-workspace)
+		:is([data-slot="dialog-content"], .resora-native-dialog)
+		:is(.justify-end, .sm\:justify-end):has(
+			> :is(button, [data-slot="button"], a)
+		) {
+		display: grid;
+		grid-auto-columns: minmax(0, 1fr);
+		grid-auto-flow: column;
+	}
+	:root:has(.resora-workspace)
+		:is([data-slot="dialog-content"], .resora-native-dialog)
+		:is(.justify-end, .sm\:justify-end)
+		> :is(button, [data-slot="button"], a) {
+		width: 100%;
+		min-width: 0;
+		min-height: 2.875rem;
+	}
+}
+@media (max-width: 1199px) {
+	:root:has(.resora-workspace)
+		:is([data-slot="dialog-content"], .resora-native-dialog)
+		:is(.justify-end, .sm\:justify-end):has(> :nth-child(2):last-child):has(
+			> :is(button, [data-slot="button"], a)
+		) {
+		grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+		grid-auto-flow: row;
+	}
+	:root:has(.resora-workspace)
+		:is([data-slot="dialog-content"], .resora-native-dialog)
+		:is(.justify-end, .sm\:justify-end)
+		> :is(button, [data-slot="button"], a) {
+		white-space: normal;
+		line-height: 1.2;
+		text-align: center;
+	}
 }

@@ -4,12 +4,21 @@ import { Input } from "@resora/ui/components/input";
 import { Label } from "@resora/ui/components/label";
 import { Select } from "@resora/ui/components/select";
 import { useQuery } from "@tanstack/react-query";
-import { ChevronLeft, Plus, UserCog } from "lucide-react";
+import {
+	ChevronLeft,
+	ChevronRight,
+	Plus,
+	RefreshCw,
+	RotateCcw,
+	Search,
+	UserCog,
+} from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { EmptyState } from "@/components/empty-state";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import { IconAction } from "@/components/ui/icon-action";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { queryErrorMessage } from "@/utils/request-error";
 import { queryClient, trpc } from "@/utils/trpc";
@@ -63,13 +72,15 @@ export default function AccountList() {
 			(!status || accountStatus(account, today) === status),
 	);
 	const total = filtered.length;
-	const currentPage = Math.min(page, Math.max(1, Math.ceil(total / 20)));
+	const totalPages = Math.max(1, Math.ceil(total / 20));
+	const currentPage = Math.min(page, totalPages);
 	const visible = filtered.slice((currentPage - 1) * 20, currentPage * 20);
+	const hasFilters = Boolean(search || departmentCode || status);
 
 	return (
-		<section className="resora-page resora-admin-accounts space-y-6">
+		<section className="resora-page resora-admin-accounts space-y-5">
 			<div className="flex flex-wrap items-start justify-between gap-4">
-				<div className="space-y-1.5">
+				<div className="space-y-1">
 					<h1 className="font-bold text-2xl tracking-tight">Kelola akun</h1>
 					<p className="hidden text-muted-foreground text-sm sm:block">
 						Kelola identitas, akses, dan keamanan akun Senior Resident dan Dorm
@@ -79,16 +90,16 @@ export default function AccountList() {
 				{accountTab === "sr" ? (
 					<Link
 						href="/admin/users/new"
-						className="focus-ring inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-primary px-4 py-2.5 font-semibold text-sm text-white hover:bg-primary-hover hover:text-white sm:w-auto"
+						className="focus-ring inline-flex h-10 w-full items-center justify-center gap-2 rounded-xl bg-primary px-4 font-semibold text-sm text-white hover:bg-primary-hover hover:text-white sm:h-9 sm:w-auto sm:rounded-lg"
 					>
-						<Plus size={17} aria-hidden="true" /> Tambah akun
+						<Plus size={16} aria-hidden="true" /> Tambah akun
 					</Link>
 				) : (
 					<Link
 						href="/dt"
-						className="focus-ring inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-border-control bg-surface px-4 py-2.5 font-semibold text-foreground text-sm hover:bg-muted sm:w-auto"
+						className="focus-ring inline-flex h-10 w-full items-center justify-center gap-2 rounded-xl border border-border bg-surface px-4 font-semibold text-foreground text-sm hover:border-border-control hover:bg-surface-subtle sm:h-9 sm:w-auto sm:rounded-lg"
 					>
-						<UserCog size={17} aria-hidden="true" /> Kelola keanggotaan DT
+						<UserCog size={16} aria-hidden="true" /> Kelola keanggotaan DT
 					</Link>
 				)}
 			</div>
@@ -108,30 +119,43 @@ export default function AccountList() {
 			) : (
 				<>
 					<Card>
-						<CardContent>
+						<CardContent className="p-3.5 sm:p-4">
 							<form
 								method="get"
-								className="grid items-end gap-4 sm:grid-cols-2 lg:grid-cols-4"
+								className="flex flex-wrap items-end gap-3"
 								onSubmit={(event) => {
 									event.preventDefault();
 									setPage(1);
 								}}
 							>
-								<div className="space-y-2">
-									<Label htmlFor="account-search">Nama atau NIM</Label>
-									<Input
-										id="account-search"
-										value={search}
-										maxLength={100}
-										onChange={(event) => {
-											setSearch(event.target.value);
-											setPage(1);
-										}}
-										placeholder="Cari akun SR"
-									/>
+								<div className="min-w-52 flex-1 space-y-1.5">
+									<Label htmlFor="account-search" className="text-xs">
+										Nama atau NIM
+									</Label>
+									<div className="relative">
+										<Search
+											size={15}
+											aria-hidden="true"
+											className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-muted-foreground"
+										/>
+										<Input
+											id="account-search"
+											type="search"
+											value={search}
+											maxLength={100}
+											className="pl-9"
+											onChange={(event) => {
+												setSearch(event.target.value);
+												setPage(1);
+											}}
+											placeholder="Cari akun SR…"
+										/>
+									</div>
 								</div>
-								<div className="space-y-2">
-									<Label htmlFor="account-department">Departemen</Label>
+								<div className="w-full space-y-1.5 sm:w-44">
+									<Label htmlFor="account-department" className="text-xs">
+										Departemen
+									</Label>
 									<Select
 										id="account-department"
 										value={departmentCode}
@@ -149,8 +173,10 @@ export default function AccountList() {
 										))}
 									</Select>
 								</div>
-								<div className="space-y-2">
-									<Label htmlFor="account-status">Status</Label>
+								<div className="w-full space-y-1.5 sm:w-44">
+									<Label htmlFor="account-status" className="text-xs">
+										Status
+									</Label>
 									<Select
 										id="account-status"
 										value={status}
@@ -167,21 +193,34 @@ export default function AccountList() {
 										<option value="unassigned">Belum ada periode</option>
 									</Select>
 								</div>
-								<Button
-									type="button"
-									variant="outline"
-									onClick={() => {
-										void accounts.refetch();
-										void references.refetch();
-										void queryClient.invalidateQueries({
-											queryKey: trpc.identity.listPeriods.pathKey(),
-										});
-									}}
-									disabled={accounts.isFetching}
-									loading={accounts.isFetching}
-								>
-									Perbarui data
-								</Button>
+								<div className="flex items-center gap-1">
+									{hasFilters && (
+										<IconAction
+											label="Hapus filter akun SR"
+											tooltip="Reset filter"
+											icon={<RotateCcw size={15} aria-hidden="true" />}
+											onClick={() => {
+												setSearch("");
+												setDepartmentCode("");
+												setStatus("");
+												setPage(1);
+											}}
+										/>
+									)}
+									<IconAction
+										label="Perbarui data akun SR"
+										tooltip="Perbarui data"
+										loading={accounts.isFetching}
+										icon={<RefreshCw size={15} aria-hidden="true" />}
+										onClick={() => {
+											void accounts.refetch();
+											void references.refetch();
+											void queryClient.invalidateQueries({
+												queryKey: trpc.identity.listPeriods.pathKey(),
+											});
+										}}
+									/>
+								</div>
 							</form>
 							{references.error && (
 								<p role="alert" className="mt-3 text-destructive text-sm">
@@ -473,24 +512,26 @@ export default function AccountList() {
 								</CardContent>
 							</Card>
 							<div className="flex flex-wrap items-center justify-between gap-3">
-								<p className="text-muted-foreground text-sm">
-									{total} akun · Halaman {currentPage}
+								<p className="text-muted-foreground text-xs tabular-nums">
+									{total} akun · Halaman {currentPage} dari {totalPages}
 								</p>
-								<div className="flex gap-2">
-									<Button
-										variant="outline"
+								<div className="flex items-center gap-1">
+									<IconAction
+										size="sm"
+										label="Halaman sebelumnya"
+										tooltip="Sebelumnya"
 										disabled={currentPage === 1}
+										icon={<ChevronLeft size={16} aria-hidden="true" />}
 										onClick={() => setPage(currentPage - 1)}
-									>
-										Sebelumnya
-									</Button>
-									<Button
-										variant="outline"
+									/>
+									<IconAction
+										size="sm"
+										label="Halaman berikutnya"
+										tooltip="Berikutnya"
 										disabled={currentPage * 20 >= total}
+										icon={<ChevronRight size={16} aria-hidden="true" />}
 										onClick={() => setPage(currentPage + 1)}
-									>
-										Berikutnya
-									</Button>
+									/>
 								</div>
 							</div>
 						</>
