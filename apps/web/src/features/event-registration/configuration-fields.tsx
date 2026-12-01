@@ -70,6 +70,44 @@ export function RegistrationFields({
 						</p>
 					</div>
 				)}
+				{draft.confirmationRequired !== undefined && (
+					<div className="space-y-1">
+						<label className="flex min-h-11 items-center gap-3 text-sm">
+							<input
+								type="checkbox"
+								className="focus-ring size-4 accent-primary"
+								checked={draft.confirmationRequired}
+								disabled={disabled}
+								aria-invalid={Boolean(errors.confirmationRequired)}
+								aria-describedby={`${id}-confirmation`}
+								onChange={(event) =>
+									onChange({
+										...draft,
+										confirmationRequired: event.target.checked,
+									})
+								}
+							/>
+							Wajibkan konfirmasi ulang
+						</label>
+						{errors.confirmationRequired ? (
+							<p
+								id={`${id}-confirmation`}
+								role="alert"
+								className="text-destructive text-sm"
+							>
+								{errors.confirmationRequired}
+							</p>
+						) : (
+							<p
+								id={`${id}-confirmation`}
+								className="text-muted-foreground text-sm"
+							>
+								Tersimpan untuk event dengan kuota terbatas. Konfirmasi oleh
+								peserta belum tersedia.
+							</p>
+						)}
+					</div>
+				)}
 				<label className="flex min-h-11 items-center gap-3 text-sm">
 					<input
 						type="checkbox"

@@ -7,20 +7,32 @@ const capacitySchema = z
 	.max(2_147_483_647)
 	.nullable();
 
-export const registrationConfigSchema = z.strictObject({
-	enabled: z.boolean(),
-	waitingListEnabled: z.boolean().optional(),
-	window: z
-		.strictObject({
-			opensAt: z.iso.datetime({ offset: true }),
-			closesAt: z.iso.datetime({ offset: true }),
-		})
-		.refine((window) => new Date(window.opensAt) < new Date(window.closesAt), {
-			message: "Registration closing time must follow opening time",
-		})
-		.nullable(),
-	capacity: capacitySchema,
-});
+export const registrationConfigSchema = z
+	.strictObject({
+		enabled: z.boolean(),
+		waitingListEnabled: z.boolean().optional(),
+		confirmationRequired: z.boolean().optional(),
+		window: z
+			.strictObject({
+				opensAt: z.iso.datetime({ offset: true }),
+				closesAt: z.iso.datetime({ offset: true }),
+			})
+			.refine(
+				(window) => new Date(window.opensAt) < new Date(window.closesAt),
+				{
+					message: "Registration closing time must follow opening time",
+				},
+			)
+			.nullable(),
+		capacity: capacitySchema,
+	})
+	.refine(
+		(config) => !config.confirmationRequired || config.capacity !== null,
+		{
+			path: ["confirmationRequired"],
+			message: "Confirmation requires limited capacity",
+		},
+	);
 
 export const registrationSessionSchema = z.strictObject({
 	sessionId: z.uuid().optional(),
@@ -54,6 +66,7 @@ export type RegistrationConfiguration = {
 	departmentCode: string;
 	enabled: boolean;
 	waitingListEnabled: boolean;
+	confirmationRequired: boolean;
 	opensAt: string | null;
 	closesAt: string | null;
 	capacity: number | null;

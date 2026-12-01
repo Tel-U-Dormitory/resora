@@ -25,6 +25,7 @@ function configValues(config: RegistrationConfig) {
 	return {
 		enabled: config.enabled,
 		waitingListEnabled: config.waitingListEnabled,
+		confirmationRequired: config.confirmationRequired,
 		opensAt: config.window ? new Date(config.window.opensAt) : null,
 		closesAt: config.window ? new Date(config.window.closesAt) : null,
 		capacity: config.capacity,
@@ -36,6 +37,7 @@ const configFields = {
 	departmentCode: activityRegistrationConfigs.departmentCode,
 	enabled: activityRegistrationConfigs.enabled,
 	waitingListEnabled: activityRegistrationConfigs.waitingListEnabled,
+	confirmationRequired: activityRegistrationConfigs.confirmationRequired,
 	opensAt: activityRegistrationConfigs.opensAt,
 	closesAt: activityRegistrationConfigs.closesAt,
 	capacity: activityRegistrationConfigs.capacity,

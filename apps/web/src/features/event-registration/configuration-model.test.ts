@@ -12,6 +12,7 @@ const saved = {
 	departmentCode: "RND",
 	enabled: false,
 	waitingListEnabled: false,
+	confirmationRequired: false,
 	opensAt: "2026-12-01T18:05:15.123Z",
 	closesAt: "2026-12-02T01:00:00.000Z",
 	capacity: 40,
@@ -35,6 +36,7 @@ test("displays saved UTC windows in WIB and retains the exact instants during un
 	).toEqual({
 		enabled: true,
 		waitingListEnabled: false,
+		confirmationRequired: false,
 		window: { opensAt: saved.opensAt, closesAt: saved.closesAt },
 		capacity: 40,
 	});
@@ -78,6 +80,19 @@ test("serializes optional settings and rejects capacity outside the API range", 
 			capacity: "2147483647",
 		}).config?.capacity,
 	).toBe(2_147_483_647);
+});
+
+test("requires a finite quota for a confirmation setting", () => {
+	expect(
+		parseRegistrationDraft({ ...emptyRegistration, confirmationRequired: true })
+			.errors,
+	).toHaveProperty("confirmationRequired");
+	expect(
+		parseRegistrationDraft({
+			...registrationDraft(saved),
+			confirmationRequired: true,
+		}).config,
+	).toMatchObject({ confirmationRequired: true, capacity: 40 });
 });
 
 test("only an eligible KADEP session exposes registration entry points", () => {

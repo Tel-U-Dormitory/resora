@@ -532,6 +532,46 @@ test("the Activity integration target must be a dedicated, explicit loopback dat
 			).rejects.toMatchObject({ code: "23505" });
 		});
 
+		test("confirmation is an opt-in setting restricted to finite event quotas", async () => {
+			const eventId = await publishedFixture(20);
+			const owner = caller("owner").activity;
+			expect(
+				(await owner.getConfiguration({ eventId })).confirmationRequired,
+			).toBe(false);
+			const required = { ...registration, confirmationRequired: true };
+			await expect(
+				caller("other").activity.configure({ eventId, registration: required }),
+			).rejects.toMatchObject({ code: "FORBIDDEN" });
+			await owner.configure({ eventId, registration: required });
+			await expect(
+				owner.configure({
+					eventId,
+					registration: { ...registration, capacity: null },
+				}),
+			).rejects.toMatchObject({ code: "BAD_REQUEST" });
+			await expect(
+				db.$client.query(
+					"UPDATE activity_registration_configs SET capacity = NULL WHERE event_id = $1",
+					[eventId],
+				),
+			).rejects.toMatchObject({ code: "23514" });
+			expect(
+				(await owner.getConfiguration({ eventId })).confirmationRequired,
+			).toBe(true);
+			const updated = await owner.configure({
+				eventId,
+				registration: {
+					...required,
+					confirmationRequired: false,
+					capacity: null,
+				},
+			});
+			expect(updated).toMatchObject({
+				confirmationRequired: false,
+				capacity: null,
+			});
+		});
+
 		test("waiting-list configuration is opt-in, scoped and retained by legacy saves", async () => {
 			const eventId = await publishedFixture(20);
 			const owner = caller("owner").activity;

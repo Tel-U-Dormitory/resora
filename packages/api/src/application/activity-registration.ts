@@ -155,7 +155,15 @@ export function configureEventRegistration(
 	return db.transaction(async (tx) => {
 		const [event] = await lockEventForManagement(tx, eventId);
 		if (!event) throw new TRPCError({ code: "NOT_FOUND" });
-		await scopedConfig(tx, identity, eventId);
+		const saved = await scopedConfig(tx, identity, eventId);
+		if (
+			config.capacity === null &&
+			(config.confirmationRequired ?? saved.confirmationRequired)
+		)
+			throw new TRPCError({
+				code: "BAD_REQUEST",
+				message: "CONFIRMATION_REQUIRES_LIMITED_CAPACITY",
+			});
 		const capacity = await registrationCapacity(tx, eventId, config.capacity);
 		if (
 			config.capacity !== null &&

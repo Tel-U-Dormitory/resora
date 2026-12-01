@@ -16,9 +16,10 @@ export const emptyRegistration = {
 
 export type RegistrationDraft = typeof emptyRegistration & {
 	waitingListEnabled?: boolean;
+	confirmationRequired?: boolean;
 };
 export type RegistrationErrors = Partial<
-	Record<"opensAt" | "closesAt" | "capacity", string>
+	Record<"opensAt" | "closesAt" | "capacity" | "confirmationRequired", string>
 >;
 
 export function registrationDraft(
@@ -27,6 +28,7 @@ export function registrationDraft(
 	return {
 		enabled: config.enabled,
 		waitingListEnabled: config.waitingListEnabled,
+		confirmationRequired: config.confirmationRequired,
 		hasWindow: Boolean(config.opensAt && config.closesAt),
 		opensAt: config.opensAt ? toWibDateTimeInput(config.opensAt, true) : "",
 		closesAt: config.closesAt ? toWibDateTimeInput(config.closesAt, true) : "",
@@ -58,6 +60,9 @@ export function parseRegistrationDraft(
 		? serializeTime(draft.closesAt, saved?.closesAt)
 		: null;
 	const capacity = draft.limited ? Number(draft.capacity) : null;
+	if (capacity === null && draft.confirmationRequired)
+		errors.confirmationRequired =
+			"Konfirmasi ulang hanya dapat diatur untuk event dengan kuota terbatas.";
 	if (draft.hasWindow) {
 		if (!opensAt) errors.opensAt = "Isi tanggal dan waktu buka yang valid.";
 		if (!closesAt) errors.closesAt = "Isi tanggal dan waktu tutup yang valid.";
@@ -81,6 +86,9 @@ export function parseRegistrationDraft(
 			enabled: draft.enabled,
 			...(draft.waitingListEnabled !== undefined && {
 				waitingListEnabled: draft.waitingListEnabled,
+			}),
+			...(draft.confirmationRequired !== undefined && {
+				confirmationRequired: draft.confirmationRequired,
 			}),
 			window: opensAt && closesAt ? { opensAt, closesAt } : null,
 			capacity,

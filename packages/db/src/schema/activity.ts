@@ -27,6 +27,9 @@ export const activityRegistrationConfigs = pgTable(
 		waitingListEnabled: boolean("waiting_list_enabled")
 			.notNull()
 			.default(false),
+		confirmationRequired: boolean("confirmation_required")
+			.notNull()
+			.default(false),
 		opensAt: timestamp("opens_at", { withTimezone: true }),
 		closesAt: timestamp("closes_at", { withTimezone: true }),
 		capacity: integer("capacity"),
@@ -34,6 +37,10 @@ export const activityRegistrationConfigs = pgTable(
 	(t) => [
 		index("activity_registration_configs_department_idx").on(t.departmentCode),
 		check("activity_registration_configs_capacity", sql`${t.capacity} > 0`),
+		check(
+			"activity_registration_configs_confirmation_capacity",
+			sql`NOT ${t.confirmationRequired} OR ${t.capacity} IS NOT NULL`,
+		),
 		check(
 			"activity_registration_configs_window",
 			sql`(${t.opensAt} IS NULL AND ${t.closesAt} IS NULL) OR (${t.opensAt} IS NOT NULL AND ${t.closesAt} IS NOT NULL AND ${t.opensAt} < ${t.closesAt})`,
