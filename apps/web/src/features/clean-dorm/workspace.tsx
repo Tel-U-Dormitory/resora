@@ -1,0 +1,204 @@
+"use client";
+
+import { buttonVariants } from "@resora/ui/components/button";
+import { Select } from "@resora/ui/components/select";
+import { skipToken, useQuery } from "@tanstack/react-query";
+import { Building2, CalendarDays, Settings2 } from "lucide-react";
+import Link from "next/link";
+import { useState } from "react";
+import { EmptyState } from "@/components/empty-state";
+import { formatEventSchedule } from "@/components/event-feedback";
+import { Card, CardContent, CardHeader } from "@/components/ui/card";
+import { cn } from "@/lib/utils";
+import { queryErrorMessage } from "@/utils/request-error";
+import { getPersonalTrpc } from "@/utils/trpc";
+import {
+	CleanDormError,
+	CleanDormLoading,
+	PeriodBadge,
+	periodStatusLabel,
+} from "./presentation";
+
+type RoomRow = {
+	floorId: string;
+	floorLabel: string;
+	roomId: string | null;
+	roomLabel: string | null;
+};
+
+function RoomFloors({ rows }: { rows: RoomRow[] }) {
+	const floors = new Map<string, RoomRow[]>();
+	for (const row of rows) {
+		const floor = floors.get(row.floorId);
+		if (floor) floor.push(row);
+		else floors.set(row.floorId, [row]);
+	}
+
+	return (
+		<ul className="divide-y divide-border">
+			{Array.from(floors, ([id, [first, ...rest]]) => (
+				<li key={id} className="space-y-2 py-3 first:pt-0 last:pb-0">
+					<h3 className="wrap-break-word font-semibold text-sm">
+						{first?.floorLabel}
+					</h3>
+					{first?.roomId ? (
+						<ul className="flex flex-wrap gap-2">
+							{[first, ...rest].map((room) => (
+								<li
+									key={room.roomId}
+									className="wrap-break-word min-w-0 max-w-full rounded-lg border border-border bg-surface-subtle px-2.5 py-1 text-sm"
+								>
+									{room.roomLabel}
+								</li>
+							))}
+						</ul>
+					) : (
+						<p className="text-muted-foreground text-sm">
+							Belum ada kamar di lantai ini.
+						</p>
+					)}
+				</li>
+			))}
+		</ul>
+	);
+}
+
+export function CleanDormWorkspace({ userId }: { userId: string }) {
+	const api = getPersonalTrpc(userId).cleanDorm;
+	const options = { meta: { errorHandledLocally: true } };
+	const workspace = useQuery({ ...api.workspace.queryOptions(), ...options });
+	const [periodId, setPeriodId] = useState("");
+	const buildingId = workspace.data?.building?.id ?? "";
+	const selectedPeriod = workspace.data?.periods.find(
+		(period) => period.id === periodId,
+	);
+	const targets = useQuery({
+		...api.periodTargets.queryOptions(
+			buildingId && selectedPeriod ? { buildingId, periodId } : skipToken,
+		),
+		...options,
+	});
+
+	return (
+		<section className="resora-page min-w-0 space-y-6">
+			<header className="flex flex-wrap items-start justify-between gap-4">
+				<h1 className="font-bold text-2xl tracking-tight">Kebersihan Kamar</h1>
+				{!workspace.isError && workspace.data?.canManage && (
+					<Link
+						href="/kebersihan-kamar/periode"
+						data-slot="button"
+						className={cn(
+							buttonVariants(),
+							"focus-ring min-h-11 w-full px-4 font-semibold [--primary-foreground:var(--secondary-foreground)] sm:w-auto",
+						)}
+					>
+						<Settings2 aria-hidden="true" className="size-4" />
+						Kelola periode
+					</Link>
+				)}
+			</header>
+			{workspace.isPending && <CleanDormLoading label="Memuat data gedung…" />}
+			{workspace.isError && (
+				<CleanDormError
+					message={queryErrorMessage(workspace.error)}
+					busy={workspace.isFetching}
+					retry={() => workspace.refetch()}
+				/>
+			)}
+			{!workspace.isError && workspace.data && (
+				<div className="grid min-w-0 items-start gap-6 xl:grid-cols-2">
+					<Card className="resora-panel min-w-0">
+						<CardHeader className="flex items-center gap-3 border-border border-b pb-5">
+							<Building2
+								aria-hidden="true"
+								className="size-5 shrink-0 text-link"
+							/>
+							<h2 className="wrap-break-word min-w-0">
+								{workspace.data.building?.name ?? "Gedung"}
+							</h2>
+						</CardHeader>
+						<CardContent>
+							{workspace.data.inventory.length ? (
+								<RoomFloors rows={workspace.data.inventory} />
+							) : (
+								<EmptyState
+									compact
+									title="Daftar lantai dan kamar belum tersedia."
+								/>
+							)}
+						</CardContent>
+					</Card>
+					<Card className="resora-panel min-w-0">
+						<CardHeader className="flex items-center gap-3 border-border border-b pb-5">
+							<CalendarDays
+								aria-hidden="true"
+								className="size-5 shrink-0 text-link"
+							/>
+							<h2>Periode inspeksi</h2>
+						</CardHeader>
+						<CardContent className="space-y-4">
+							{workspace.data.periods.length === 0 ? (
+								<EmptyState
+									compact
+									variant="calendar"
+									title="Belum ada periode untuk gedung ini."
+								/>
+							) : (
+								<label
+									htmlFor="clean-dorm-period"
+									className="grid gap-2 font-medium text-sm"
+								>
+									Pilih periode
+									<Select
+										id="clean-dorm-period"
+										className="min-w-0 truncate"
+										value={selectedPeriod?.id ?? ""}
+										onChange={(event) => setPeriodId(event.target.value)}
+									>
+										<option value="">Pilih periode</option>
+										{workspace.data.periods.map((period) => (
+											<option key={period.id} value={period.id}>
+												{period.name} · {periodStatusLabel(period.status)}
+											</option>
+										))}
+									</Select>
+								</label>
+							)}
+							{selectedPeriod && (
+								<>
+									<div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+										<PeriodBadge status={selectedPeriod.status} />
+										<p className="text-muted-foreground text-sm">
+											{formatEventSchedule(
+												selectedPeriod.startsAt,
+												selectedPeriod.endsAt,
+											)}
+										</p>
+									</div>
+									{targets.isPending && (
+										<CleanDormLoading label="Memuat cakupan kamar…" />
+									)}
+									{targets.isError && (
+										<CleanDormError
+											message={queryErrorMessage(targets.error)}
+											busy={targets.isFetching}
+											retry={() => targets.refetch()}
+										/>
+									)}
+									{!targets.isError && targets.data && (
+										<div className="space-y-3 border-border border-t pt-4">
+											<p role="status" className="font-semibold text-sm">
+												{targets.data.targetCount} kamar dalam cakupan
+											</p>
+											<RoomFloors rows={targets.data.targets} />
+										</div>
+									)}
+								</>
+							)}
+						</CardContent>
+					</Card>
+				</div>
+			)}
+		</section>
+	);
+}

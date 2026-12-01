@@ -118,7 +118,10 @@ export function AppShell({
 												: "Kelola DT"
 											: pathname === "/profile"
 												? "Profil"
-												: "Beranda";
+												: pathname === "/kebersihan-kamar" ||
+														pathname.startsWith("/kebersihan-kamar/")
+													? "Kebersihan Kamar"
+													: "Beranda";
 	const capabilities = {
 		isSr,
 		isDt,
