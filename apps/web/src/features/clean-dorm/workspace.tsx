@@ -24,6 +24,7 @@ type RoomRow = {
 	floorLabel: string;
 	roomId: string | null;
 	roomLabel: string | null;
+	inspectionStatus?: "NONE" | "DRAFT" | "FINALIZED";
 };
 
 function RoomFloors({
@@ -52,15 +53,32 @@ function RoomFloors({
 							{[first, ...rest].map((room) => (
 								<li
 									key={room.roomId}
-									className="wrap-break-word min-w-0 max-w-full rounded-lg border border-border bg-surface-subtle px-2.5 py-1 text-sm"
+									className={cn(
+										"wrap-break-word min-w-0 max-w-full rounded-lg border px-2.5 py-1 text-sm",
+										room.inspectionStatus === "FINALIZED"
+											? "border-success/30 bg-success-tint"
+											: room.inspectionStatus === "DRAFT"
+												? "border-warning/30 bg-warning-tint"
+												: "border-border bg-surface-subtle",
+									)}
 								>
 									{periodId && room.roomId ? (
 										<Link
 											href={`/kebersihan-kamar/inspeksi/${periodId}/${room.roomId}`}
-											className="focus-ring inline-flex min-h-11 max-w-full items-center rounded-md px-2 font-semibold text-link underline-offset-4 hover:underline"
+											className="focus-ring inline-flex min-h-11 max-w-full items-center gap-1.5 rounded-md px-2 font-semibold text-link underline-offset-4 hover:underline"
 											aria-label={`Buka inspeksi ${room.roomLabel}`}
 										>
-											{room.roomLabel}
+											<span>{room.roomLabel}</span>
+											{room.inspectionStatus === "FINALIZED" && (
+												<span className="rounded bg-success/15 px-1.5 py-0.5 font-semibold text-[10px] text-success">
+													Final
+												</span>
+											)}
+											{room.inspectionStatus === "DRAFT" && (
+												<span className="rounded bg-warning/15 px-1.5 py-0.5 font-semibold text-[10px] text-warning">
+													Draf
+												</span>
+											)}
 										</Link>
 									) : (
 										room.roomLabel
@@ -216,9 +234,36 @@ export function CleanDormWorkspace({
 									)}
 									{!targets.isError && targets.data && (
 										<div className="space-y-3 border-border border-t pt-4">
-											<p role="status" className="font-semibold text-sm">
-												{targets.data.targetCount} kamar dalam cakupan
-											</p>
+											<div className="space-y-2">
+												<div className="flex flex-wrap items-center justify-between gap-2">
+													<p role="status" className="font-semibold text-sm">
+														{targets.data.inspectedCount} /{" "}
+														{targets.data.targetCount} kamar diperiksa
+													</p>
+													<div className="flex flex-wrap items-center gap-1.5 text-xs">
+														<span className="rounded-md bg-success-tint px-2 py-0.5 font-semibold text-success">
+															{targets.data.finalizedCount} final
+														</span>
+														<span className="rounded-md bg-warning-tint px-2 py-0.5 font-semibold text-warning">
+															{targets.data.draftCount} draf
+														</span>
+														<span className="rounded-md bg-surface-subtle px-2 py-0.5 font-medium text-muted-foreground">
+															{targets.data.remainingCount} tersisa
+														</span>
+													</div>
+												</div>
+												<div
+													className="h-2 overflow-hidden rounded-full bg-surface-subtle"
+													aria-hidden="true"
+												>
+													<div
+														className="h-full rounded-full bg-primary transition-all"
+														style={{
+															width: `${targets.data.targetCount > 0 ? Math.round((targets.data.inspectedCount / targets.data.targetCount) * 100) : 0}%`,
+														}}
+													/>
+												</div>
+											</div>
 											<RoomFloors
 												rows={targets.data.targets}
 												periodId={selectedPeriod.id}

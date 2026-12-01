@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
 import {
+	finalizeInspectionInput,
 	inspectionCriteria,
 	saveInspectionDraftInput,
 } from "./clean-dorm.contracts";
@@ -48,4 +49,33 @@ test("scores four equally weighted ratings and leaves incomplete drafts unscored
 	for (const key of Object.keys(inspectionCriteria)) {
 		expect(inspectionScore({ ...draft.ratings, [key]: null })).toBeNull();
 	}
+});
+
+test("finalizeInspectionInput requires positive version and rejects extra keys", () => {
+	expect(
+		finalizeInspectionInput.parse({
+			periodId: draft.periodId,
+			roomId: draft.roomId,
+			version: 1,
+		}),
+	).toEqual({
+		periodId: draft.periodId,
+		roomId: draft.roomId,
+		version: 1,
+	});
+	expect(
+		finalizeInspectionInput.safeParse({
+			periodId: draft.periodId,
+			roomId: draft.roomId,
+			version: 0,
+		}).success,
+	).toBe(false);
+	expect(
+		finalizeInspectionInput.safeParse({
+			periodId: draft.periodId,
+			roomId: draft.roomId,
+			version: 1,
+			extra: true,
+		}).success,
+	).toBe(false);
 });

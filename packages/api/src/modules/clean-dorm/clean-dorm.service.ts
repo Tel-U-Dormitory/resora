@@ -1,6 +1,7 @@
 import type { Database, DatabaseTransaction } from "@resora/db";
 import {
 	cleanDormFloors,
+	cleanDormInspections,
 	cleanDormPeriods,
 	cleanDormRooms,
 	cleanDormRoomTargets,
@@ -137,9 +138,40 @@ export function periodTargets(
 					message: "Periode tidak tersedia untuk gedung ini.",
 				});
 			}
+			const inspections = await tx
+				.select({
+					roomId: cleanDormInspections.roomId,
+					finalizedAt: cleanDormInspections.finalizedAt,
+				})
+				.from(cleanDormInspections)
+				.where(
+					and(
+						eq(cleanDormInspections.periodId, periodId),
+						eq(cleanDormInspections.inspectorUserId, userId),
+					),
+				);
+			const statusByRoom = new Map<string, "DRAFT" | "FINALIZED">();
+			for (const row of inspections) {
+				statusByRoom.set(row.roomId, row.finalizedAt ? "FINALIZED" : "DRAFT");
+			}
+			const enriched = targets.sort(compareRoomPlacement).map((target) => ({
+				...target,
+				inspectionStatus: statusByRoom.get(target.roomId) ?? ("NONE" as const),
+			}));
+			const finalizedCount = enriched.filter(
+				(item) => item.inspectionStatus === "FINALIZED",
+			).length;
+			const draftCount = enriched.filter(
+				(item) => item.inspectionStatus === "DRAFT",
+			).length;
+			const inspectedCount = finalizedCount + draftCount;
 			return {
-				targetCount: targets.length,
-				targets: targets.sort(compareRoomPlacement),
+				targetCount: enriched.length,
+				inspectedCount,
+				finalizedCount,
+				draftCount,
+				remainingCount: Math.max(0, enriched.length - inspectedCount),
+				targets: enriched,
 			};
 		},
 		{ isolationLevel: "repeatable read", accessMode: "read only" },

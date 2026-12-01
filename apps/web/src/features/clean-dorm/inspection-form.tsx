@@ -11,7 +11,7 @@ import { Textarea } from "@resora/ui/components/textarea";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { TRPCClientError } from "@trpc/client";
 import type { inferRouterOutputs } from "@trpc/server";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, CheckCircle2 } from "lucide-react";
 import Link from "next/link";
 import { type FormEvent, useState } from "react";
 import { EmptyState } from "@/components/empty-state";
@@ -53,31 +53,57 @@ function InspectionDraftForm({
 		},
 	);
 	const [description, setDescription] = useState(draft?.description ?? "");
+	const [confirmFinalize, setConfirmFinalize] = useState(false);
 	const save = useMutation(api.saveInspectionDraft.mutationOptions());
+	const finalize = useMutation(api.finalizeInspection.mutationOptions());
 	const hasUnsavedChanges =
-		draft &&
-		(description !== (draft.description ?? "") ||
-			criteria.some(
-				(criterion) => ratings[criterion] !== draft.ratings[criterion],
-			));
+		!draft ||
+		description !== (draft.description ?? "") ||
+		criteria.some(
+			(criterion) => ratings[criterion] !== draft.ratings[criterion],
+		);
+	const activeError = finalize.error ?? save.error;
 	const code =
-		save.error instanceof TRPCClientError ? save.error.data?.code : undefined;
+		activeError instanceof TRPCClientError ? activeError.data?.code : undefined;
 	const blocked =
 		code === "PRECONDITION_FAILED" ||
 		code === "FORBIDDEN" ||
 		code === "UNAUTHORIZED";
 	const editable =
 		inspection.period.status === "OPEN" && !draft?.finalizedAt && !blocked;
+	const allRatingsFilled = criteria.every(
+		(criterion) => ratings[criterion] !== null,
+	);
+	const canFinalize = Boolean(
+		editable && draft && !hasUnsavedChanges && allRatingsFilled,
+	);
+	const busy = save.isPending || finalize.isPending;
 
 	function submit(event: FormEvent<HTMLFormElement>) {
 		event.preventDefault();
-		if (!editable || save.isPending || code === "CONFLICT") return;
+		if (!editable || busy || code === "CONFLICT") return;
+		finalize.reset();
+		setConfirmFinalize(false);
 		save.mutate(
 			{ ...target, version: draft?.version ?? null, ratings, description },
 			{
 				onSuccess(saved) {
 					setDraft(saved);
 					setDescription(saved.description ?? "");
+				},
+			},
+		);
+	}
+
+	function handleFinalize() {
+		if (!canFinalize || !draft || busy || code === "CONFLICT") return;
+		save.reset();
+		finalize.mutate(
+			{ ...target, version: draft.version },
+			{
+				onSuccess(finalized) {
+					setDraft(finalized);
+					setConfirmFinalize(false);
 				},
 			},
 		);
@@ -103,18 +129,20 @@ function InspectionDraftForm({
 			</CardHeader>
 			<CardContent className="space-y-4">
 				{!editable && !blocked && (
-					<p className="rounded-xl border border-border bg-surface-subtle p-3 text-sm">
+					<p
+						className={`rounded-xl border p-3 text-sm ${draft?.finalizedAt ? "border-success/30 bg-success-tint font-medium text-success" : "border-border bg-surface-subtle"}`}
+					>
 						{draft?.finalizedAt
-							? "Laporan ini sudah final."
+							? "Laporan ini sudah difinalisasi dan dikunci."
 							: "Draf hanya dapat disimpan selama periode berlangsung."}
 					</p>
 				)}
-				{!editable && !draft && !save.isError ? (
+				{!editable && !draft && !activeError ? (
 					<EmptyState compact title="Belum ada draf inspeksi." />
 				) : (
 					<form className="space-y-4" onSubmit={submit}>
 						<fieldset
-							disabled={!editable || save.isPending}
+							disabled={!editable || busy}
 							className="grid min-w-0 gap-4 sm:grid-cols-2"
 						>
 							<legend className="mb-3 font-semibold">Penilaian kamar</legend>
@@ -160,20 +188,82 @@ function InspectionDraftForm({
 						</fieldset>
 						<p role="status" className="text-muted-foreground text-sm">
 							{draft?.score != null
-								? `Nilai draf tersimpan ${scoreFormat.format(draft.score)} dari 5.`
+								? `${draft.finalizedAt ? "Nilai final" : "Nilai draf tersimpan"} ${scoreFormat.format(draft.score)} dari 5.`
 								: "Nilai tersedia setelah keempat penilaian disimpan."}
 						</p>
 						{editable && (
-							<Button
-								type="submit"
-								loading={save.isPending}
-								disabled={code === "CONFLICT"}
-								className="w-full sm:w-auto"
-							>
-								{save.isPending ? "Menyimpan…" : "Simpan draf"}
-							</Button>
+							<div className="space-y-3">
+								<div className="flex flex-wrap items-center gap-2">
+									<Button
+										type="submit"
+										loading={save.isPending}
+										disabled={busy || code === "CONFLICT"}
+										className="w-full sm:w-auto"
+									>
+										{save.isPending ? "Menyimpan…" : "Simpan draf"}
+									</Button>
+									{!confirmFinalize && (
+										<Button
+											type="button"
+											variant="outline"
+											disabled={!canFinalize || busy || code === "CONFLICT"}
+											leftIcon={
+												<CheckCircle2 aria-hidden="true" className="size-4" />
+											}
+											className="w-full sm:w-auto"
+											onClick={() => setConfirmFinalize(true)}
+										>
+											Finalisasi laporan
+										</Button>
+									)}
+								</div>
+								{draft && hasUnsavedChanges && allRatingsFilled && (
+									<p className="text-muted-foreground text-xs">
+										Simpan perubahan draf terlebih dahulu untuk mengaktifkan
+										finalisasi.
+									</p>
+								)}
+								{confirmFinalize && (
+									<div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-warning/30 bg-warning-tint p-3 text-sm">
+										<p className="text-foreground">
+											Laporan final tidak dapat diubah lagi. Yakin finalisasi
+											inspeksi ini?
+										</p>
+										<div className="flex flex-wrap gap-2">
+											<Button
+												type="button"
+												variant="outline"
+												size="sm"
+												disabled={busy}
+												onClick={() => setConfirmFinalize(false)}
+											>
+												Batal
+											</Button>
+											<Button
+												type="button"
+												size="sm"
+												loading={finalize.isPending}
+												disabled={busy}
+												onClick={handleFinalize}
+											>
+												{finalize.isPending
+													? "Memfinalisasi…"
+													: "Ya, finalisasi"}
+											</Button>
+										</div>
+									</div>
+								)}
+							</div>
 						)}
-						{save.isSuccess && !hasUnsavedChanges && (
+						{finalize.isSuccess && (
+							<p
+								role="status"
+								className="rounded-xl bg-[var(--success-tint)] p-3 text-sm text-success"
+							>
+								Laporan berhasil difinalisasi.
+							</p>
+						)}
+						{save.isSuccess && !hasUnsavedChanges && !finalize.isSuccess && (
 							<p
 								role="status"
 								className="rounded-xl bg-[var(--success-tint)] p-3 text-sm text-success"
@@ -183,13 +273,15 @@ function InspectionDraftForm({
 						)}
 					</form>
 				)}
-				{save.isError && (
+				{activeError && (
 					<>
 						<CleanDormError
 							message={
-								code === "CONFLICT" || code === "PRECONDITION_FAILED"
-									? save.error.message
-									: queryErrorMessage(save.error)
+								code === "CONFLICT" ||
+								code === "PRECONDITION_FAILED" ||
+								code === "BAD_REQUEST"
+									? activeError.message
+									: queryErrorMessage(activeError)
 							}
 						/>
 						{(blocked || code === "CONFLICT") && (

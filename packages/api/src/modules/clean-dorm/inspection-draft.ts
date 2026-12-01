@@ -12,6 +12,7 @@ import {
 	readOperationalIdentity,
 } from "../identity/identity.public";
 import type {
+	finalizeInspectionInput,
 	inspectionTargetInput,
 	saveInspectionDraftInput,
 } from "./clean-dorm.contracts";
@@ -192,5 +193,91 @@ export function saveInspectionDraft(
 				message: "Muat ulang draf sebelum menyimpan.",
 			});
 		return presentDraft(saved);
+	});
+}
+
+export function finalizeInspection(
+	db: Database,
+	userId: string,
+	input: z.infer<typeof finalizeInspectionInput>,
+) {
+	return db.transaction(async (tx) => {
+		const identity = requireInspector(
+			await getLiveOperationalIdentity(tx, userId),
+		);
+		const { buildingId } = await readTarget(tx, input, true);
+		requireInspector(identity, buildingId);
+		const lockKey = JSON.stringify([
+			"clean-dorm-inspection",
+			input.periodId,
+			input.roomId,
+			userId,
+		]);
+		await tx.execute(
+			sql`SELECT pg_advisory_xact_lock(hashtextextended(${lockKey}, 0))`,
+		);
+		const owner = ownedDraft(input, userId);
+		const [existing] = await tx
+			.select()
+			.from(cleanDormInspections)
+			.where(owner)
+			.for("update");
+		requireInspector(await readOperationalIdentity(tx, userId), buildingId);
+		const [period] = await tx
+			.select({ status: periodFields.status })
+			.from(cleanDormPeriods)
+			.where(eq(cleanDormPeriods.id, input.periodId));
+		if (period?.status !== "OPEN") {
+			throw new TRPCError({
+				code: "PRECONDITION_FAILED",
+				message: "Finalisasi hanya dapat dilakukan selama periode berlangsung.",
+			});
+		}
+		if (!existing) {
+			throw new TRPCError({
+				code: "NOT_FOUND",
+				message: "Simpan draf terlebih dahulu sebelum finalisasi.",
+			});
+		}
+		if (existing.finalizedAt) {
+			throw new TRPCError({
+				code: "PRECONDITION_FAILED",
+				message: "Laporan ini sudah difinalisasi.",
+			});
+		}
+		if (existing.version !== input.version) {
+			throw new TRPCError({
+				code: "CONFLICT",
+				message: "Draf sudah berubah. Muat ulang draf sebelum finalisasi.",
+			});
+		}
+		const score = inspectionScore({
+			bathroom: existing.bathroom,
+			room: existing.room,
+			mattress: existing.mattress,
+			odor: existing.odor,
+		});
+		if (score === null) {
+			throw new TRPCError({
+				code: "BAD_REQUEST",
+				message: "Lengkapi keempat kriteria penilaian sebelum finalisasi.",
+			});
+		}
+		const [finalized] = await tx
+			.update(cleanDormInspections)
+			.set({
+				finalizedAt: sql`statement_timestamp()`,
+				updatedAt: sql`statement_timestamp()`,
+				version: existing.version + 1,
+			})
+			.where(and(owner, isNull(cleanDormInspections.finalizedAt)))
+			.returning();
+		if (!finalized) {
+			throw new TRPCError({
+				code: "CONFLICT",
+				message: "Muat ulang draf sebelum finalisasi.",
+			});
+		}
+		return presentDraft(finalized);
 	});
 }
