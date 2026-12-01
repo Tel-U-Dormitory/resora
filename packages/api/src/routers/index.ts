@@ -4,11 +4,13 @@ import { committeeRouter } from "../modules/committee/committee.public";
 import { identityRouter } from "../modules/identity/identity-transport.public";
 import { penilaianRouter } from "../modules/penilaian/penilaian.public";
 import { violationsRouter } from "../modules/violations/violations.public";
+import { activityRouter } from "../transport/activity.router";
 import { attendanceRouter } from "../transport/attendance.router";
 import { dtRouter } from "../transport/dt.router";
 
 export const appRouter = router({
 	identity: identityRouter,
+	activity: activityRouter,
 	attendance: attendanceRouter,
 	broadcast: broadcastRouter,
 	committee: committeeRouter,

@@ -1,5 +1,5 @@
 import type { ActiveIdentity } from "@resora/auth/sr-access";
-import type { Database } from "@resora/db";
+import type { Database, DatabaseTransaction } from "@resora/db";
 import { TRPCError } from "@trpc/server";
 
 import { type EventDraft, eventDraftSchema } from "../../contracts/attendance";
@@ -38,19 +38,26 @@ export async function createEvent(
 			await getCommitteeRoster(tx, draft.committeeId, true);
 		const live = await getLiveOperationalIdentity(tx, identity.userId);
 		await assertEventScopeOperator(tx, live, draft);
-		const [event] = await eventOperations.createInternalDraft(
-			tx,
-			draft,
-			identity.userId,
-		);
-		if (!event) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR" });
-		await attendanceOperations.createInternalSession(
-			tx,
-			event.id,
-			draft.session,
-		);
-		return { eventId: event.id };
+		return {
+			eventId: await insertInternalEventDraft(tx, draft, identity.userId),
+		};
 	});
+}
+
+// Callers authorize the draft and validate/lock any committee before inserting.
+export async function insertInternalEventDraft(
+	tx: DatabaseTransaction,
+	draft: EventDraft,
+	actorUserId: string,
+) {
+	const [event] = await eventOperations.createInternalDraft(
+		tx,
+		draft,
+		actorUserId,
+	);
+	if (!event) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR" });
+	await attendanceOperations.createInternalSession(tx, event.id, draft.session);
+	return event.id;
 }
 
 export async function editDraft(

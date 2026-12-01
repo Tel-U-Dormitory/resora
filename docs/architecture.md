@@ -441,6 +441,23 @@ Do **not** retain old `UNIQUE(event_id,user_id)` as the universal shared-engine 
 
 ### 7.3 NEED-007 registration and Adaptif attendance flow
 
+#### P2-01 registration configuration
+
+P2-01 registration configuration follows the approved FR-REG requirements. It
+extends existing Events records through Activity-owned configuration keyed by
+event ID. An active KADEP creates the configuration for their current department
+alongside an Events draft and its required inactive Attendance session in one
+transaction. Subsequent configuration reads and writes require a live KADEP
+assignment in that department. Existing event management permissions still
+apply to the Events and Attendance workflows. The registration switch and
+window are stored configuration. Participant acceptance and its relationship
+to publication and attendance remain separate from this path.
+
+Existing events without an Activity configuration have no recorded registration
+department. Configuring those events requires an approved ownership and adoption rule.
+
+#### NEED-007 attendance design
+
 1. Adaptif configures a registration window and **limited positive integer capacity** or **unlimited** capacity. Successful registration immediately makes the participant eligible for attendance, until cancelled.
 2. On a limited-capacity event, count/reserve seats **atomically** under concurrent requests. Full capacity → new request **rejected**, not queued or silently accepted. An eligible cancellation releases capacity; fresh applicants may register again **only while the registration form is open**.
 3. Activity domain exposes a typed, backend-only **eligibility check for a given event and logged-in user**. A cancelled or nonexistent registration must fail. The student/maba login and account-provisioning mechanism is a separate dependency, not delivered by NEED-001.

@@ -102,6 +102,7 @@ function toServerEntry(specifier: string) {
 	return /(?:^|\/)server(?:\.ts)?$/.test(specifier);
 }
 const tableOwners: Record<string, string> = {
+	activity_registration_configs: "activity",
 	events: "events",
 	event_participants: "events",
 	event_audit_logs: "events",

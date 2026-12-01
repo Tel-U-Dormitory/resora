@@ -1,0 +1,60 @@
+import type { DatabaseTransaction } from "@resora/db";
+import { activityRegistrationConfigs } from "@resora/db/schema/activity";
+import { eq } from "drizzle-orm";
+import type { RegistrationConfig } from "./activity.contracts";
+
+// The application caller owns the transaction and verifies the operator's department.
+function configValues(config: RegistrationConfig) {
+	return {
+		enabled: config.enabled,
+		opensAt: config.window ? new Date(config.window.opensAt) : null,
+		closesAt: config.window ? new Date(config.window.closesAt) : null,
+		capacity: config.capacity,
+	};
+}
+
+const configFields = {
+	eventId: activityRegistrationConfigs.eventId,
+	departmentCode: activityRegistrationConfigs.departmentCode,
+	enabled: activityRegistrationConfigs.enabled,
+	opensAt: activityRegistrationConfigs.opensAt,
+	closesAt: activityRegistrationConfigs.closesAt,
+	capacity: activityRegistrationConfigs.capacity,
+};
+
+export async function createRegistrationConfig(
+	tx: DatabaseTransaction,
+	eventId: string,
+	departmentCode: string,
+	config: RegistrationConfig,
+) {
+	await tx.insert(activityRegistrationConfigs).values({
+		eventId,
+		departmentCode,
+		...configValues(config),
+	});
+}
+
+export async function readRegistrationConfig(
+	tx: DatabaseTransaction,
+	eventId: string,
+) {
+	const [config] = await tx
+		.select(configFields)
+		.from(activityRegistrationConfigs)
+		.where(eq(activityRegistrationConfigs.eventId, eventId));
+	return config;
+}
+
+export async function updateRegistrationConfig(
+	tx: DatabaseTransaction,
+	eventId: string,
+	config: RegistrationConfig,
+) {
+	const [updated] = await tx
+		.update(activityRegistrationConfigs)
+		.set(configValues(config))
+		.where(eq(activityRegistrationConfigs.eventId, eventId))
+		.returning(configFields);
+	return updated;
+}
