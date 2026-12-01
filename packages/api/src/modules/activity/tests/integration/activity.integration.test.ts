@@ -704,6 +704,54 @@ test("the Activity integration target must be a dedicated, explicit loopback dat
 			).toBe(0);
 		});
 
+		test("personal registration detail verifies attempt ownership and rechecks Events visibility", async () => {
+			const eventId = await publishedFixture(null);
+			const member = await participant("member");
+			const registration = await registerParticipant(
+				db,
+				member,
+				eventId,
+				approvedFixture,
+			);
+			const input = { registrationId: registration.registrationId };
+			const detail = caller("member").activity.getMyRegistrationDetail;
+			await expect(
+				caller().activity.getMyRegistrationDetail(input),
+			).rejects.toMatchObject({ code: "UNAUTHORIZED" });
+			await expect(
+				caller("other").activity.getMyRegistrationDetail(input),
+			).rejects.toMatchObject({ code: "NOT_FOUND" });
+			await expect(
+				detail({ ...input, userId: ids.member } as never),
+			).rejects.toMatchObject({ code: "BAD_REQUEST" });
+			expect(await detail(input)).toMatchObject({
+				accountId: ids.member,
+				event: {
+					title: event.title,
+					startsAt: new Date(event.startsAt).toISOString(),
+				},
+				registration: {
+					registrationId: registration.registrationId,
+					status: "REGISTERED",
+				},
+			});
+			await cancelParticipantRegistration(
+				db,
+				member,
+				eventId,
+				registration.registrationId,
+				approvedFixture,
+			);
+			await db.$client.query(
+				"UPDATE events SET visibility = 'HIDDEN' WHERE id = $1",
+				[eventId],
+			);
+			const hidden = await detail(input);
+			expect(hidden.event).toBeNull();
+			expect(hidden.registration.status).toBe("CANCELLED");
+			expect(hidden.registration).not.toHaveProperty("eventId");
+		});
+
 		test("personal registration history pages only caller records and hides restricted event metadata", async () => {
 			const member = await participant("member");
 			const hidden = await publishedFixture(null);

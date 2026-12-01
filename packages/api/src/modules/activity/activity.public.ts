@@ -13,6 +13,7 @@ export {
 	listEventRegistrations,
 	listOwnRegistrations,
 	readOwnRegistration,
+	readOwnRegistrationAttempt,
 	registrationCapacity,
 	registrationReportTotals,
 } from "./participant-registrations";

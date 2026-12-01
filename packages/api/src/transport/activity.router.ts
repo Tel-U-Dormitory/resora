@@ -1,6 +1,7 @@
 import { z } from "zod";
 import {
 	getMyRegistration,
+	getMyRegistrationDetail,
 	getMyRegistrationHistory,
 } from "../application/activity-participants";
 import {
@@ -19,6 +20,7 @@ import { eventDraftSchema, eventIdSchema } from "../contracts/attendance";
 import { protectedProcedure, router } from "../index";
 import {
 	managedRegistrationEventsSchema,
+	registrationAttemptSchema,
 	registrationConfigSchema,
 	registrationSessionSchema,
 } from "../modules/activity/activity.contracts";
@@ -75,6 +77,11 @@ export const activityRouter = router({
 		.input(managedRegistrationEventsSchema)
 		.query(({ ctx, input }) =>
 			getMyRegistrationHistory(ctx.db, ctx.identity, input),
+		),
+	getMyRegistrationDetail: protectedProcedure
+		.input(registrationAttemptSchema)
+		.query(({ ctx, input }) =>
+			getMyRegistrationDetail(ctx.db, ctx.identity, input.registrationId),
 		),
 	getMyRegistration: protectedProcedure
 		.input(eventIdSchema)

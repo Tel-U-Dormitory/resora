@@ -10,11 +10,13 @@ import {
 	insertParticipantRegistration,
 	listOwnRegistrations,
 	readOwnRegistration,
+	readOwnRegistrationAttempt,
 	readRegistrationConfig,
 } from "../modules/activity/activity.public";
 import {
 	type EventFact,
 	lockEventForManagement,
+	readEvent,
 	readEventSummaries,
 } from "../modules/events/events.public";
 import { getLiveOperationalIdentity } from "../modules/identity/identity.public";
@@ -52,6 +54,46 @@ export function getMyRegistration(
 	});
 }
 
+function canShowHistoricalEvent(
+	event: Pick<EventFact, "status" | "visibility">,
+) {
+	return event.visibility === "VISIBLE" && event.status !== "DRAFT";
+}
+
+export function getMyRegistrationDetail(
+	db: Database,
+	identity: ActiveIdentity,
+	registrationId: string,
+) {
+	return db.transaction(
+		async (tx) => {
+			const live = await liveParticipant(tx, identity);
+			const owned = await readOwnRegistrationAttempt(
+				tx,
+				registrationId,
+				live.userId,
+			);
+			if (!owned) throw new TRPCError({ code: "NOT_FOUND" });
+			const { eventId, ...registration } = owned;
+			const [event] = await readEvent(tx, eventId);
+			return {
+				accountId: live.userId,
+				registration,
+				event:
+					event && canShowHistoricalEvent(event)
+						? {
+								title: event.title,
+								description: event.description,
+								startsAt: event.startsAt.toISOString(),
+								endsAt: event.endsAt.toISOString(),
+							}
+						: null,
+			};
+		},
+		{ isolationLevel: "repeatable read" },
+	);
+}
+
 export function getMyRegistrationHistory(
 	db: Database,
 	identity: ActiveIdentity,
@@ -69,10 +111,7 @@ export function getMyRegistrationHistory(
 				: [];
 			const titles = new Map(
 				events
-					.filter(
-						(event) =>
-							event.visibility === "VISIBLE" && event.status !== "DRAFT",
-					)
+					.filter(canShowHistoricalEvent)
 					.map((event) => [event.id, event.title]),
 			);
 			return {

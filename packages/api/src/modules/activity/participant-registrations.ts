@@ -92,6 +92,23 @@ export async function listOwnRegistrations(
 	return rows.map(registrationResponse);
 }
 
+export async function readOwnRegistrationAttempt(
+	tx: DatabaseTransaction,
+	registrationId: string,
+	userId: string,
+) {
+	const [row] = await tx
+		.select(facts)
+		.from(registrations)
+		.where(
+			and(
+				eq(registrations.id, registrationId),
+				eq(registrations.userId, userId),
+			),
+		);
+	return row ? registrationResponse(row) : null;
+}
+
 export async function registrationReportTotals(
 	tx: DatabaseTransaction,
 	eventId: string,

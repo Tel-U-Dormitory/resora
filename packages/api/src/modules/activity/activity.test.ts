@@ -59,6 +59,7 @@ test("participant status is routed while policy-dependent catalog and writes rem
 		"exportRegistrationReport",
 		"getConfiguration",
 		"getMyRegistration",
+		"getMyRegistrationDetail",
 		"getRegistrationReport",
 		"listManagedEvents",
 		"listRegistrationSessions",

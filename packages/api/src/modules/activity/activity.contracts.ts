@@ -40,6 +40,10 @@ export const registrationSessionSchema = z.strictObject({
 	capacity: capacitySchema,
 });
 
+export const registrationAttemptSchema = z.strictObject({
+	registrationId: z.uuid(),
+});
+
 export type RegistrationConfig = z.infer<typeof registrationConfigSchema>;
 
 export const managedRegistrationEventsSchema = z.strictObject({

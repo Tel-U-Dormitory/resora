@@ -503,9 +503,11 @@ capacity in KADEP settings. Quota exhaustion is separate from configuration
 enabled state and participant-facing availability. The department listing
 still displays configured quotas only.
 
-The authenticated Events area lists the caller's registration history. Titles
-are limited to visible published or closed events. A restricted event is
-represented only by the caller's own status and attempt timestamps.
+The authenticated Events area lists the caller's registration history and
+allows opening an owned attempt by registration ID. Event titles, schedules,
+and descriptions are limited to visible published or closed events. A
+restricted event is represented only by the caller's own status and attempt
+timestamps.
 
 KADEP registration settings support class/session names and quotas, a saved
 waiting-list preference, and a confirmation requirement for limited-quota events.
