@@ -5,6 +5,7 @@ export {
 	type RegistrationErrors,
 	registrationOperator,
 } from "./configuration-model";
+export { ManagedRegistrationEvents } from "./managed-registration-events";
 export {
 	RegistrationSettings,
 	RegistrationSettingsLink,

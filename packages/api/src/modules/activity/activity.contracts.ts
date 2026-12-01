@@ -16,6 +16,25 @@ export const registrationConfigSchema = z.strictObject({
 
 export type RegistrationConfig = z.infer<typeof registrationConfigSchema>;
 
+export const managedRegistrationEventsSchema = z.strictObject({
+	offset: z.number().int().min(0).max(2_147_483_647).default(0),
+	limit: z.number().int().min(1).max(50).default(20),
+});
+
+export type ManagedRegistrationEventsInput = z.output<
+	typeof managedRegistrationEventsSchema
+>;
+
+export type ManagedRegistrationEvent = Pick<
+	RegistrationConfiguration,
+	"eventId" | "enabled" | "opensAt" | "closesAt" | "capacity"
+> & {
+	title: string;
+	startsAt: string;
+	endsAt: string;
+	status: RegistrationConfiguration["facts"]["eventStatus"];
+};
+
 export type RegistrationConfiguration = {
 	eventId: string;
 	departmentCode: string;

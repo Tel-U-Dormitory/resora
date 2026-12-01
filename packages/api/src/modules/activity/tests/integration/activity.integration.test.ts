@@ -309,5 +309,104 @@ test("the Activity integration target must be a dedicated, explicit loopback dat
 			);
 			expect(configs.rows).toEqual([]);
 		});
+
+		test("management listing derives live department, pages and reflects saved configuration", async () => {
+			const rnd = caller("owner").activity;
+			const hco = caller("other").activity;
+			await expect(
+				caller().activity.listManagedEvents({}),
+			).rejects.toMatchObject({ code: "UNAUTHORIZED" });
+			await expect(
+				caller("member").activity.listManagedEvents({}),
+			).rejects.toMatchObject({ code: "FORBIDDEN" });
+			await expect(
+				hco.listManagedEvents({ departmentCode: "RND" } as never),
+			).rejects.toMatchObject({ code: "BAD_REQUEST" });
+			expect(await hco.listManagedEvents({})).toEqual({
+				scope: { accountId: ids.other, departmentCode: "HCO" },
+				events: [],
+				hasMore: false,
+			});
+			const { eventId } = await rnd.create({
+				event: { ...event, title: "RND listing fixture" },
+				registration,
+			});
+			const { eventId: otherId } = await hco.create({
+				event: { ...event, title: "HCO listing fixture" },
+				registration: { enabled: false, window: null, capacity: null },
+			});
+			const ordinary = await caller("other").attendance.create({
+				...event,
+				rosterCriteria: {},
+			});
+			const listed = (await rnd.listManagedEvents({})).events;
+			expect(listed.find((item) => item.eventId === eventId)).toEqual({
+				eventId,
+				title: "RND listing fixture",
+				startsAt: "2026-12-01T10:00:00.000Z",
+				endsAt: "2026-12-01T11:00:00.000Z",
+				status: "DRAFT",
+				enabled: true,
+				opensAt: "2026-12-01T08:00:00.000Z",
+				closesAt: "2026-12-01T09:00:00.000Z",
+				capacity: 20,
+			});
+			expect(listed.map((item) => item.eventId)).not.toContain(otherId);
+			expect(
+				(await hco.listManagedEvents({})).events.map((item) => item.eventId),
+			).toEqual([otherId]);
+			expect(
+				(await hco.listManagedEvents({})).events.map((item) => item.eventId),
+			).not.toContain(ordinary.eventId);
+			const pageSize = 1;
+			expect(listed.length).toBeGreaterThan(2);
+			const idsAcrossPages: string[] = [];
+			for (let offset = 0; offset <= listed.length; offset += pageSize) {
+				const response = await rnd.listManagedEvents({
+					limit: pageSize,
+					offset,
+				});
+				expect(response.events).toEqual(
+					listed.slice(offset, offset + pageSize),
+				);
+				expect(response.hasMore).toBe(offset + pageSize < listed.length);
+				idsAcrossPages.push(...response.events.map((item) => item.eventId));
+			}
+			expect(idsAcrossPages).toEqual([...new Set(idsAcrossPages)].sort());
+			await rnd.configure({
+				eventId,
+				registration: { enabled: false, window: null, capacity: null },
+			});
+			expect(
+				(await rnd.listManagedEvents({})).events.find(
+					(item) => item.eventId === eventId,
+				),
+			).toMatchObject({
+				enabled: false,
+				opensAt: null,
+				closesAt: null,
+				capacity: null,
+			});
+			const colleague = caller("colleague").activity;
+			await db.$client.query(
+				"UPDATE sr_profiles SET department_code = 'HCO' WHERE user_id = $1",
+				[ids.colleague],
+			);
+			try {
+				const transferred = await colleague.listManagedEvents({});
+				expect(transferred.scope).toEqual({
+					accountId: ids.colleague,
+					departmentCode: "HCO",
+				});
+				expect(transferred.events.map((item) => item.eventId)).toEqual([
+					otherId,
+				]);
+			} finally {
+				await db.$client.query(
+					"UPDATE sr_profiles SET department_code = 'RND' WHERE user_id = $1",
+					[ids.colleague],
+				);
+			}
+		});
 	},
 );

@@ -90,10 +90,10 @@ export function RegistrationSettings({
 	return (
 		<section className="resora-page min-w-0 space-y-5">
 			<Link
-				href="/events"
+				href="/events?view=registration"
 				className="focus-ring inline-flex min-h-11 items-center rounded-md text-primary text-sm underline"
 			>
-				Kembali ke kegiatan
+				Kembali ke daftar pendaftaran
 			</Link>
 			<h1 className="font-bold text-2xl tracking-tight">
 				Kelola pendaftaran event
@@ -163,6 +163,9 @@ export function RegistrationSettings({
 							void queryClient.invalidateQueries({
 								queryKey: key,
 								exact: true,
+							});
+							void queryClient.invalidateQueries({
+								queryKey: api.activity.listManagedEvents.pathKey(),
 							});
 						} catch {
 							// Keep the unsaved edits available for retry.

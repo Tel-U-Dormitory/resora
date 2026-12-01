@@ -3,12 +3,15 @@ import type { Database, DatabaseTransaction } from "@resora/db";
 import { TRPCError } from "@trpc/server";
 import type { EventDraft } from "../contracts/attendance";
 import type {
+	ManagedRegistrationEvent,
+	ManagedRegistrationEventsInput,
 	RegistrationConfig,
 	RegistrationConfiguration,
 } from "../modules/activity/activity.contracts";
 import {
 	createRegistrationConfig,
 	evaluateRegistrationFacts,
+	listDepartmentRegistrationConfigs,
 	readRegistrationConfig,
 	updateRegistrationConfig,
 } from "../modules/activity/activity.public";
@@ -16,6 +19,7 @@ import {
 	type EventFact,
 	lockEventForManagement,
 	readEvent,
+	readEventSummaries,
 } from "../modules/events/events.public";
 import {
 	canAccessPersonalSr,
@@ -27,6 +31,49 @@ export function registrationDepartment(identity: ActiveIdentity | null) {
 	if (!canAccessPersonalSr(identity) || identity.positionCode !== "KADEP")
 		throw new TRPCError({ code: "FORBIDDEN" });
 	return identity.departmentCode;
+}
+
+export function listManagedRegistrationEvents(
+	db: Database,
+	identity: ActiveIdentity,
+	input: ManagedRegistrationEventsInput,
+) {
+	registrationDepartment(identity);
+	return db.transaction(
+		async (tx) => {
+			const department = registrationDepartment(
+				await getLiveOperationalIdentity(tx, identity.userId),
+			);
+			const scope = { accountId: identity.userId, departmentCode: department };
+			const configs = await listDepartmentRegistrationConfigs(
+				tx,
+				department,
+				input,
+			);
+			const page = configs.slice(0, input.limit);
+			if (!page.length) return { scope, events: [], hasMore: false };
+			const summaries = await readEventSummaries(
+				tx,
+				page.map(({ eventId }) => eventId),
+			);
+			const byId = new Map(summaries.map((event) => [event.id, event]));
+			const events: ManagedRegistrationEvent[] = page.map((config) => {
+				const event = byId.get(config.eventId);
+				if (!event) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR" });
+				return {
+					...config,
+					title: event.title,
+					startsAt: event.startsAt.toISOString(),
+					endsAt: event.endsAt.toISOString(),
+					status: event.status,
+					opensAt: config.opensAt?.toISOString() ?? null,
+					closesAt: config.closesAt?.toISOString() ?? null,
+				};
+			});
+			return { scope, events, hasMore: configs.length > input.limit };
+		},
+		{ isolationLevel: "repeatable read" },
+	);
 }
 
 export async function createRegistrationEvent(

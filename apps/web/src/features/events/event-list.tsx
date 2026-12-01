@@ -94,10 +94,10 @@ export default function EventList({
 				<div className="flex w-full flex-wrap gap-2 sm:w-auto">
 					{canCreateRegistration && !dtManageView && (
 						<Link
-							href="/events/new?registration=1"
+							href="/events?view=registration"
 							className="focus-ring inline-flex min-h-11 w-full items-center justify-center rounded-xl border border-border px-4 py-2.5 font-semibold text-sm hover:bg-muted sm:w-auto"
 						>
-							Buat event dengan pendaftaran
+							Kelola pendaftaran
 						</Link>
 					)}
 					{management && (

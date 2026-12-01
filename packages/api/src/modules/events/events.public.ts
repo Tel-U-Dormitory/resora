@@ -39,6 +39,7 @@ export {
 	lockEventForCheckIn,
 	lockEventForManagement,
 	readEvent,
+	readEventSummaries,
 } from "./event-queries";
 export {
 	addInvitationSnapshots,

@@ -153,6 +153,20 @@ export async function readEvent(db: Db, eventId: string): Promise<EventFact[]> {
 		.where(eq(events.id, eventId));
 }
 
+// Event IDs are already scoped by the calling application workflow.
+export function readEventSummaries(db: Db, eventIds: string[]) {
+	return db
+		.select({
+			id: eventListFields.id,
+			title: eventListFields.title,
+			startsAt: eventListFields.startsAt,
+			endsAt: eventListFields.endsAt,
+			status: eventListFields.status,
+		})
+		.from(events)
+		.where(inArray(events.id, eventIds));
+}
+
 export async function lockEventForCheckIn(
 	db: Db,
 	eventId: string,

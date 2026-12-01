@@ -3,10 +3,14 @@ import {
 	configureEventRegistration,
 	createRegistrationEvent,
 	getEventRegistration,
+	listManagedRegistrationEvents,
 } from "../application/activity-registration";
 import { eventDraftSchema, eventIdSchema } from "../contracts/attendance";
 import { protectedProcedure, router } from "../index";
-import { registrationConfigSchema } from "../modules/activity/activity.contracts";
+import {
+	managedRegistrationEventsSchema,
+	registrationConfigSchema,
+} from "../modules/activity/activity.contracts";
 
 const eventFields = eventDraftSchema.shape;
 const registrationEventDraftSchema = z
@@ -26,6 +30,11 @@ const registrationEventDraftSchema = z
 	.pipe(eventDraftSchema);
 
 export const activityRouter = router({
+	listManagedEvents: protectedProcedure
+		.input(managedRegistrationEventsSchema)
+		.query(({ ctx, input }) =>
+			listManagedRegistrationEvents(ctx.db, ctx.identity, input),
+		),
 	create: protectedProcedure
 		.input(
 			z.strictObject({

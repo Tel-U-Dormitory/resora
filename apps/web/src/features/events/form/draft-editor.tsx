@@ -16,7 +16,11 @@ import {
 	type RegistrationErrors,
 	RegistrationFields,
 } from "@/features/event-registration/public";
-import { attendanceQueryKeys, queryClient } from "@/utils/trpc";
+import {
+	attendanceQueryKeys,
+	getPersonalTrpc,
+	queryClient,
+} from "@/utils/trpc";
 import {
 	eventErrorMessage,
 	formatEventTime,
@@ -89,13 +93,17 @@ export function DraftEditor(props: DraftEditorProps) {
 							className="focus-ring rounded-md text-muted-foreground hover:text-primary"
 							href={
 								registrationMode
-									? "/events"
+									? "/events?view=registration"
 									: dtOnly
 										? "/dt?tab=events"
 										: "/events?view=manage"
 							}
 						>
-							{dtOnly ? "Kelola DT · Absensi" : "Kelola event"}
+							{registrationMode
+								? "Kelola pendaftaran"
+								: dtOnly
+									? "Kelola DT · Absensi"
+									: "Kelola event"}
 						</Link>
 					</li>
 					<li aria-hidden="true" className="text-muted-foreground">
@@ -290,6 +298,12 @@ export function DraftEditor(props: DraftEditorProps) {
 						} else if (eventId)
 							await edit.mutateAsync({ eventId, draft: input });
 						saved = true;
+						if (registrationMode && props.registrationAccount)
+							void queryClient.invalidateQueries({
+								queryKey: getPersonalTrpc(
+									props.registrationAccount,
+								).activity.listManagedEvents.pathKey(),
+							});
 						await refreshAttendanceQueries(
 							queryClient,
 							attendanceQueryKeys,

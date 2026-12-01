@@ -469,9 +469,16 @@ REG-03 reuses the Events creation form for registration drafts. The frontend
 defaults to registration enabled, no window, and unlimited capacity. These are
 form defaults. Availability for participants remains undetermined. After
 creation, the form opens `/events/[eventId]/registration`. The existing Events
-list is scoped to internal event management, DT, or invitations and cannot
-reliably surface Activity drafts for every KADEP. Rediscovery requires a
-department-scoped Activity listing operation and an entry point on `/events`.
+list is scoped to internal event management, DT, or invitations. KADEP users
+rediscover registration drafts through `/events?view=registration`.
+`activity.listManagedEvents` checks live Identity and reads one page of the
+department's Activity configurations, then batches the Events summaries for
+those IDs in the same snapshot. The browser scopes the listing cache by account,
+department, and page. It checks the server-confirmed account and department
+before caching each response. The listing also includes disabled configurations.
+Pages use offset pagination ordered by event ID. Page boundaries are stable
+while the dataset stays unchanged. Inserts or deletes before an offset can cause
+a repeated or skipped row between requests because each page has its own snapshot.
 
 #### NEED-007 attendance design
 

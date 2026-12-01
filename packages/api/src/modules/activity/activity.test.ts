@@ -1,7 +1,10 @@
 import { expect, test } from "bun:test";
 import type { ActiveSrIdentity } from "@resora/auth/sr-access";
 import { registrationDepartment } from "../../application/activity-registration";
-import { registrationConfigSchema } from "./activity.contracts";
+import {
+	managedRegistrationEventsSchema,
+	registrationConfigSchema,
+} from "./activity.contracts";
 import { evaluateRegistrationFacts } from "./registration-facts";
 
 test("registration configuration validates capacity, time order, and input shape", () => {
@@ -29,6 +32,23 @@ test("registration configuration validates capacity, time order, and input shape
 		{ ...base, window: { opensAt } },
 	])
 		expect(registrationConfigSchema.safeParse(invalid).success).toBe(false);
+});
+
+test("managed listing accepts only bounded pagination inputs", () => {
+	expect(managedRegistrationEventsSchema.parse({})).toEqual({
+		offset: 0,
+		limit: 20,
+	});
+	for (const input of [
+		{ departmentCode: "RND" },
+		{ offset: -1 },
+		{ offset: 0.5 },
+		{ limit: 0 },
+		{ limit: 51 },
+	])
+		expect(managedRegistrationEventsSchema.safeParse(input).success).toBe(
+			false,
+		);
 });
 
 test("the registration operator must be an active KADEP and uses their own department", () => {
