@@ -692,6 +692,13 @@
 	grid-template-columns: repeat(3, minmax(0, 1fr));
 	gap: 1.875rem;
 }
+.resora-mm-tiles[data-count="2"] {
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.resora-mm-tiles[data-count="4"] {
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: 1rem;
+}
 @media (max-width: 767px) {
 	.resora-mm-tiles {
 		gap: 0.75rem;
@@ -1124,6 +1131,11 @@ a.resora-mm-list-row:hover .resora-mm-list-title {
 	.resora-mm-tiles {
 		grid-template-columns: repeat(3, minmax(0, 1fr));
 		gap: 0.5rem;
+	}
+	.resora-mm-tiles[data-count="2"],
+	.resora-mm-tiles[data-count="4"] {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		gap: 0.625rem;
 	}
 	.resora-mm-tile {
 		gap: 0.125rem;

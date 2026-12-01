@@ -109,6 +109,9 @@ function metricDetailHref(
 			? "/penilaian?tab=points"
 			: "/attendance/history";
 	}
+	if (metricId === "violations") {
+		return "/violations/dashboard";
+	}
 	return undefined;
 }
 
@@ -162,6 +165,7 @@ export function DashboardMetrics({
 	showCleanliness = true,
 	liveAssessmentMetric,
 	liveAttendanceMetric,
+	liveViolationsMetric,
 	canAccessPenilaian = false,
 	onDownloadPersonalAssessmentCsv,
 	personalCsvDownloading = false,
@@ -171,6 +175,7 @@ export function DashboardMetrics({
 	showCleanliness?: boolean;
 	liveAssessmentMetric?: DashboardMetric;
 	liveAttendanceMetric?: DashboardMetric;
+	liveViolationsMetric?: DashboardMetric;
 	canAccessPenilaian?: boolean;
 	onDownloadPersonalAssessmentCsv?: (() => Promise<void> | void) | null;
 	personalCsvDownloading?: boolean;
@@ -283,28 +288,35 @@ export function DashboardMetrics({
 	const metrics =
 		fixture?.metrics ??
 		(previewMode === "management"
-			? unavailableMetrics.map((metric) =>
-					metric.id === "assessment" && liveAssessmentMetric
-						? liveAssessmentMetric
-						: {
-								...metric,
-								scope: "organization" as const,
-								state:
-									metric.id === "cleanliness"
-										? metric.state
-										: {
-												kind: "unavailable" as const,
-												message: "Data belum tersedia.",
-											},
-								export: null,
-							},
-				)
+			? unavailableMetrics.map((metric) => {
+					if (metric.id === "assessment" && liveAssessmentMetric) {
+						return liveAssessmentMetric;
+					}
+					if (metric.id === "violations" && liveViolationsMetric) {
+						return liveViolationsMetric;
+					}
+					return {
+						...metric,
+						scope: "organization" as const,
+						state:
+							metric.id === "cleanliness"
+								? metric.state
+								: {
+										kind: "unavailable" as const,
+										message: "Data belum tersedia.",
+									},
+						export: null,
+					};
+				})
 			: unavailableMetrics.map((metric) => {
 					if (metric.id === "assessment" && liveAssessmentMetric) {
 						return liveAssessmentMetric;
 					}
 					if (metric.id === "attendance" && liveAttendanceMetric) {
 						return liveAttendanceMetric;
+					}
+					if (metric.id === "violations" && liveViolationsMetric) {
+						return liveViolationsMetric;
 					}
 					return metric;
 				}));
