@@ -184,15 +184,15 @@ export function RegistrationHistory({ accountId }: { accountId: string }) {
 			: undefined;
 	return (
 		<section className="resora-page min-w-0 space-y-5">
-			<div className="space-y-3">
-				<Link
-					href="/events"
-					className="focus-ring inline-flex min-h-11 items-center gap-1.5 rounded-lg font-medium text-muted-foreground text-sm transition-colors hover:text-foreground sm:min-h-9"
-				>
-					<ArrowLeft size={16} aria-hidden="true" />
-					Kembali ke kegiatan
-				</Link>
+			<header className="flex flex-wrap items-center justify-between gap-4">
 				<div className="space-y-1">
+					<Link
+						href="/events"
+						className="focus-ring inline-flex items-center gap-1.5 rounded-md font-medium text-muted-foreground text-xs transition-colors hover:text-foreground"
+					>
+						<ArrowLeft size={14} aria-hidden="true" />
+						Kembali ke kegiatan
+					</Link>
 					<h1 className="font-bold text-2xl tracking-tight">
 						Riwayat pendaftaran saya
 					</h1>
@@ -200,7 +200,7 @@ export function RegistrationHistory({ accountId }: { accountId: string }) {
 						Pantau status pendaftaran kegiatan yang pernah diikuti.
 					</p>
 				</div>
-			</div>
+			</header>
 			{query.isError || query.isPaused ? (
 				<Card>
 					<CardContent className="space-y-3">

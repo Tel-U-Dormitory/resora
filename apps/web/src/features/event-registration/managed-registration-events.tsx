@@ -61,34 +61,32 @@ export function ManagedRegistrationEvents({
 			: undefined;
 	return (
 		<section className="resora-page resora-events min-w-0 space-y-5">
-			<div className="space-y-3">
-				<Link
-					href="/events"
-					className="focus-ring inline-flex min-h-11 items-center gap-1.5 rounded-lg font-medium text-muted-foreground text-sm transition-colors hover:text-foreground sm:min-h-9"
-				>
-					<ArrowLeft size={16} aria-hidden="true" />
-					Kembali ke kegiatan
-				</Link>
-				<header className="flex flex-wrap items-start justify-between gap-3">
-					<div className="space-y-1">
-						<h1 className="font-bold text-2xl tracking-tight">
-							Kelola pendaftaran
-						</h1>
-						<p className="text-muted-foreground text-sm">
-							Atur kuota, sesi, dan rekap peserta pendaftaran event departemen.
-						</p>
-					</div>
-					{!denied && !scopeChanged && (
-						<Link
-							href="/events/new?registration=1"
-							className="focus-ring inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-primary px-4 py-2 font-semibold text-sm text-white hover:bg-primary-hover hover:text-white sm:min-h-9 sm:w-auto sm:rounded-lg"
-						>
-							<Plus size={16} aria-hidden="true" />
-							Buat event dengan pendaftaran
-						</Link>
-					)}
-				</header>
-			</div>
+			<header className="flex flex-wrap items-center justify-between gap-4">
+				<div className="space-y-1">
+					<Link
+						href="/events"
+						className="focus-ring inline-flex items-center gap-1.5 rounded-md font-medium text-muted-foreground text-xs transition-colors hover:text-foreground"
+					>
+						<ArrowLeft size={14} aria-hidden="true" />
+						Kembali ke kegiatan
+					</Link>
+					<h1 className="font-bold text-2xl tracking-tight">
+						Kelola pendaftaran
+					</h1>
+					<p className="text-muted-foreground text-sm">
+						Atur kuota, sesi, dan rekap peserta pendaftaran event departemen.
+					</p>
+				</div>
+				{!denied && !scopeChanged && (
+					<Link
+						href="/events/new?registration=1"
+						className="focus-ring inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-primary px-4 py-2 font-semibold text-sm text-white hover:bg-primary-hover hover:text-white sm:min-h-9 sm:w-auto sm:rounded-lg"
+					>
+						<Plus size={16} aria-hidden="true" />
+						Buat event dengan pendaftaran
+					</Link>
+				)}
+			</header>
 			{!query.isError && !query.isPaused && !data && (
 				<div
 					role="status"

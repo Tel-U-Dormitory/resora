@@ -167,22 +167,22 @@ export function ViolationsDashboard({
 
 			<nav
 				aria-label="Bagian pelanggaran"
-				className="inline-flex flex-wrap gap-1 rounded-xl bg-surface-subtle p-1"
+				className="grid w-full grid-cols-3 gap-1 rounded-xl bg-surface-subtle p-1 sm:inline-flex sm:w-auto"
 			>
 				<Link
-					className="focus-ring inline-flex min-h-10 items-center rounded-lg bg-surface px-4 font-semibold text-foreground text-xs shadow-xs sm:min-h-9 sm:text-sm"
+					className="focus-ring inline-flex min-h-10 items-center justify-center rounded-lg bg-surface px-2.5 text-center font-semibold text-foreground text-xs shadow-xs sm:min-h-9 sm:px-4 sm:text-sm"
 					href="/violations/dashboard"
 				>
 					Dashboard rekap
 				</Link>
 				<Link
-					className="focus-ring inline-flex min-h-10 items-center rounded-lg px-4 font-semibold text-muted-foreground text-xs transition-colors hover:text-foreground sm:min-h-9 sm:text-sm"
+					className="focus-ring inline-flex min-h-10 items-center justify-center rounded-lg px-2.5 text-center font-semibold text-muted-foreground text-xs transition-colors hover:text-foreground sm:min-h-9 sm:px-4 sm:text-sm"
 					href="/violations"
 				>
 					Laporan aktif
 				</Link>
 				<Link
-					className="focus-ring inline-flex min-h-10 items-center rounded-lg px-4 font-semibold text-muted-foreground text-xs transition-colors hover:text-foreground sm:min-h-9 sm:text-sm"
+					className="focus-ring inline-flex min-h-10 items-center justify-center rounded-lg px-2.5 text-center font-semibold text-muted-foreground text-xs transition-colors hover:text-foreground sm:min-h-9 sm:px-4 sm:text-sm"
 					href="/violations/history"
 				>
 					Riwayat hapus

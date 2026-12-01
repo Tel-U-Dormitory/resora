@@ -119,29 +119,29 @@ export function RegistrationSettings({
 	const canShowDraft = configuration.isFetchedAfterMount && draft;
 	return (
 		<section className="resora-page min-w-0 space-y-5">
-			<div className="space-y-3">
-				<Link
-					href="/events?view=registration"
-					className="focus-ring inline-flex min-h-11 items-center gap-1.5 rounded-lg font-medium text-muted-foreground text-sm transition-colors hover:text-foreground sm:min-h-9"
-				>
-					<ArrowLeft size={16} aria-hidden="true" />
-					Kembali ke daftar pendaftaran
-				</Link>
-				<header className="flex flex-wrap items-start justify-between gap-3">
+			<header className="flex flex-wrap items-center justify-between gap-4">
+				<div className="space-y-1">
+					<Link
+						href="/events?view=registration"
+						className="focus-ring inline-flex items-center gap-1.5 rounded-md font-medium text-muted-foreground text-xs transition-colors hover:text-foreground"
+					>
+						<ArrowLeft size={14} aria-hidden="true" />
+						Kembali ke daftar pendaftaran
+					</Link>
 					<h1 className="font-bold text-2xl tracking-tight">
 						Kelola pendaftaran event
 					</h1>
-					{confirmed && !loading && !unavailable && !denied && (
-						<Link
-							href={`/events/${eventId}/registration?view=report`}
-							className="focus-ring inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-border bg-surface px-4 font-semibold text-foreground text-xs transition-colors hover:border-border-control hover:bg-surface-subtle sm:min-h-9 sm:rounded-lg"
-						>
-							<ClipboardList size={15} aria-hidden="true" />
-							Rekap pendaftaran
-						</Link>
-					)}
-				</header>
-			</div>
+				</div>
+				{confirmed && !loading && !unavailable && !denied && (
+					<Link
+						href={`/events/${eventId}/registration?view=report`}
+						className="focus-ring inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-border bg-surface px-4 font-semibold text-foreground text-xs transition-colors hover:border-border-control hover:bg-surface-subtle sm:min-h-9 sm:rounded-lg"
+					>
+						<ClipboardList size={15} aria-hidden="true" />
+						Rekap pendaftaran
+					</Link>
+				)}
+			</header>
 			{loading && (
 				<div role="status">
 					<span className="sr-only">Memuat konfigurasi…</span>
