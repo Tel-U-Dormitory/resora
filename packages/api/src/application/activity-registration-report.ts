@@ -1,7 +1,10 @@
 import type { ActiveIdentity } from "@resora/auth/sr-access";
 import type { Database, DatabaseTransaction } from "@resora/db";
 import { TRPCError } from "@trpc/server";
-import type { ManagedRegistrationEventsInput } from "../modules/activity/activity.contracts";
+import type {
+	ManagedRegistrationEventsInput,
+	RegistrationReportStatus,
+} from "../modules/activity/activity.contracts";
 import {
 	listEventRegistrations,
 	registrationReportTotals,
@@ -12,6 +15,20 @@ import { csvCell } from "../utils/csv";
 import { registrationDepartment, scopedConfig } from "./activity-registration";
 
 const exportLimit = 10_000;
+const statusLabels = {
+	ALL: "Semua status",
+	REGISTERED: "Terdaftar",
+	CANCELLED: "Dibatalkan",
+};
+
+function matchingCount(
+	totals: { active: number; cancelled: number },
+	status: RegistrationReportStatus,
+) {
+	if (status === "REGISTERED") return totals.active;
+	if (status === "CANCELLED") return totals.cancelled;
+	return totals.active + totals.cancelled;
+}
 
 async function reportEventTitle(tx: DatabaseTransaction, eventId: string) {
 	const [event] = await readEvent(tx, eventId);
@@ -22,7 +39,7 @@ async function reportEventTitle(tx: DatabaseTransaction, eventId: string) {
 async function participantRows(
 	tx: DatabaseTransaction,
 	eventId: string,
-	input: ManagedRegistrationEventsInput,
+	input: ManagedRegistrationEventsInput & { status: RegistrationReportStatus },
 ) {
 	const rows = await listEventRegistrations(tx, eventId, input);
 	const names = await getUserDisplayNames(
@@ -44,7 +61,7 @@ export function getManagedRegistrationReport(
 	db: Database,
 	identity: ActiveIdentity,
 	eventId: string,
-	input: ManagedRegistrationEventsInput,
+	input: ManagedRegistrationEventsInput & { status: RegistrationReportStatus },
 ) {
 	registrationDepartment(identity);
 	return db.transaction(
@@ -62,7 +79,9 @@ export function getManagedRegistrationReport(
 				totals,
 				eventTitle,
 				participants,
-				hasMore: input.offset + input.limit < totals.active + totals.cancelled,
+				status: input.status,
+				hasMore:
+					input.offset + input.limit < matchingCount(totals, input.status),
 			};
 		},
 		{ isolationLevel: "repeatable read" },
@@ -73,6 +92,7 @@ export function exportManagedRegistrationReport(
 	db: Database,
 	identity: ActiveIdentity,
 	eventId: string,
+	status: RegistrationReportStatus,
 ) {
 	registrationDepartment(identity);
 	return db.transaction(
@@ -80,7 +100,7 @@ export function exportManagedRegistrationReport(
 			const config = await scopedConfig(tx, identity, eventId);
 			const eventTitle = await reportEventTitle(tx, eventId);
 			const totals = await registrationReportTotals(tx, eventId);
-			if (totals.active + totals.cancelled > exportLimit)
+			if (matchingCount(totals, status) > exportLimit)
 				throw new TRPCError({
 					code: "PAYLOAD_TOO_LARGE",
 					message: "REGISTRATION_REPORT_TOO_LARGE",
@@ -88,11 +108,13 @@ export function exportManagedRegistrationReport(
 			const participants = await participantRows(tx, eventId, {
 				offset: 0,
 				limit: exportLimit,
+				status,
 			});
 			const rows = [
 				["Event", eventTitle],
 				["Pendaftar aktif", totals.active],
 				["Pendaftaran dibatalkan", totals.cancelled],
+				["Filter daftar peserta", statusLabels[status]],
 				[],
 				["Nama", "Status", "Waktu pendaftaran (UTC)", "Waktu pembatalan (UTC)"],
 				...participants.map(({ name, status, registeredAt, cancelledAt }) => [
@@ -108,7 +130,8 @@ export function exportManagedRegistrationReport(
 					departmentCode: config.departmentCode,
 					eventId: config.eventId,
 				},
-				filename: `rekap-pendaftaran-${config.eventId}.csv`,
+				status,
+				filename: `rekap-pendaftaran-${config.eventId}${status === "ALL" ? "" : `-${statusLabels[status].toLowerCase()}`}.csv`,
 				content: `\uFEFF${rows.map((row) => row.map((cell) => csvCell(cell)).join(",")).join("\r\n")}\r\n`,
 			};
 		},

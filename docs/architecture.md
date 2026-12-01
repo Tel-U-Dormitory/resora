@@ -516,9 +516,10 @@ approved. Waiting-list and confirmation settings do not run participant workflow
 
 The per-event registration report and CSV use the live KADEP department check
 and a repeatable-read snapshot. The report includes active and cancelled
-attempts, names, and timestamps. It omits confirmation and attendance metrics
-until Activity has authoritative records for them. CSV exports over 10,000
-attempts return an error before reading participant rows.
+attempts, names, and timestamps. The list and CSV share a registration-status
+filter and show event-wide totals. Confirmation and attendance metrics require
+authoritative records. CSV exports over 10,000 matching attempts return an
+error before reading participant rows.
 
 #### NEED-007 attendance design
 

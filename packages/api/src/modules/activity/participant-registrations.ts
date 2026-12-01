@@ -1,10 +1,11 @@
 import type { DatabaseTransaction } from "@resora/db";
 import { activityRegistrations as registrations } from "@resora/db/schema/activity";
 import { TRPCError } from "@trpc/server";
-import { and, count, desc, eq, isNull, sql } from "drizzle-orm";
+import { and, count, desc, eq, isNotNull, isNull, sql } from "drizzle-orm";
 import type {
 	ParticipantRegistration,
 	RegistrationCapacity,
+	RegistrationReportStatus,
 } from "./activity.contracts";
 
 const facts = {
@@ -132,12 +133,23 @@ export async function registrationReportTotals(
 export async function listEventRegistrations(
 	tx: DatabaseTransaction,
 	eventId: string,
-	{ offset, limit }: { offset: number; limit: number },
+	{
+		offset,
+		limit,
+		status,
+	}: { offset: number; limit: number; status: RegistrationReportStatus },
 ) {
+	const cancelledAt = registrations.cancelledAt;
+	const filter =
+		status === "REGISTERED"
+			? isNull(cancelledAt)
+			: status === "CANCELLED"
+				? isNotNull(cancelledAt)
+				: undefined;
 	const rows = await tx
 		.select({ ...facts, userId: registrations.userId })
 		.from(registrations)
-		.where(eq(registrations.eventId, eventId))
+		.where(and(eq(registrations.eventId, eventId), filter))
 		.orderBy(desc(registrations.registeredAt), desc(registrations.id))
 		.offset(offset)
 		.limit(limit);

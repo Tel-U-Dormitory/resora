@@ -582,6 +582,63 @@ test("the Activity integration target must be a dedicated, explicit loopback dat
 			expect(csv).not.toContain(second.registrationId);
 		});
 
+		test("registration report and CSV apply the same authorized status filter", async () => {
+			const eventId = await publishedFixture(20);
+			const member = await participant("member");
+			const other = await participant("other");
+			const active = await registerParticipant(
+				db,
+				member,
+				eventId,
+				approvedFixture,
+			);
+			const cancelled = await registerParticipant(
+				db,
+				other,
+				eventId,
+				approvedFixture,
+			);
+			await cancelParticipantRegistration(
+				db,
+				other,
+				eventId,
+				cancelled.registrationId,
+				approvedFixture,
+			);
+			const owner = caller("owner").activity;
+			const input = { eventId, status: "CANCELLED" as const };
+			const filtered = await owner.getRegistrationReport({
+				...input,
+				limit: 1,
+			});
+			expect(filtered).toMatchObject({
+				status: "CANCELLED",
+				totals: { active: 1, cancelled: 1 },
+				hasMore: false,
+			});
+			expect(filtered.participants.map((row) => row.registrationId)).toEqual([
+				cancelled.registrationId,
+			]);
+			const registered = await owner.getRegistrationReport({
+				eventId,
+				status: "REGISTERED",
+			});
+			expect(registered.participants.map((row) => row.registrationId)).toEqual([
+				active.registrationId,
+			]);
+			const file = await owner.exportRegistrationReport(input);
+			expect(file.filename).toEndWith("-dibatalkan.csv");
+			expect(file.content).toContain('"Filter daftar peserta","Dibatalkan"');
+			expect(file.content).toContain('"Synthetic SR","Dibatalkan"');
+			expect(file.content).not.toContain('"Synthetic SR","Terdaftar"');
+			await expect(
+				caller("other").activity.exportRegistrationReport(input),
+			).rejects.toMatchObject({ code: "FORBIDDEN" });
+			await expect(
+				owner.getRegistrationReport({ ...input, status: "PENDING" } as never),
+			).rejects.toMatchObject({ code: "BAD_REQUEST" });
+		});
+
 		test("confirmation is an opt-in setting restricted to finite event quotas", async () => {
 			const eventId = await publishedFixture(20);
 			const owner = caller("owner").activity;

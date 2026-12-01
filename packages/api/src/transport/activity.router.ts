@@ -22,10 +22,14 @@ import {
 	managedRegistrationEventsSchema,
 	registrationAttemptSchema,
 	registrationConfigSchema,
+	registrationReportStatusSchema,
 	registrationSessionSchema,
 } from "../modules/activity/activity.contracts";
 
 const eventFields = eventDraftSchema.shape;
+const reportEventSchema = eventIdSchema.extend({
+	status: registrationReportStatusSchema.default("ALL"),
+});
 const registrationEventDraftSchema = z
 	.strictObject({
 		title: eventFields.title,
@@ -44,14 +48,19 @@ const registrationEventDraftSchema = z
 
 export const activityRouter = router({
 	getRegistrationReport: protectedProcedure
-		.input(eventIdSchema.extend(managedRegistrationEventsSchema.shape))
+		.input(reportEventSchema.extend(managedRegistrationEventsSchema.shape))
 		.query(({ ctx, input }) =>
 			getManagedRegistrationReport(ctx.db, ctx.identity, input.eventId, input),
 		),
 	exportRegistrationReport: protectedProcedure
-		.input(eventIdSchema)
+		.input(reportEventSchema)
 		.query(({ ctx, input }) =>
-			exportManagedRegistrationReport(ctx.db, ctx.identity, input.eventId),
+			exportManagedRegistrationReport(
+				ctx.db,
+				ctx.identity,
+				input.eventId,
+				input.status,
+			),
 		),
 	listRegistrationSessions: protectedProcedure
 		.input(eventIdSchema.extend(managedRegistrationEventsSchema.shape))

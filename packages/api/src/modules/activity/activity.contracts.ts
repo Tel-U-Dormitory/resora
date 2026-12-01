@@ -44,6 +44,15 @@ export const registrationAttemptSchema = z.strictObject({
 	registrationId: z.uuid(),
 });
 
+export const registrationReportStatusSchema = z.enum([
+	"ALL",
+	"REGISTERED",
+	"CANCELLED",
+]);
+export type RegistrationReportStatus = z.infer<
+	typeof registrationReportStatusSchema
+>;
+
 export type RegistrationConfig = z.infer<typeof registrationConfigSchema>;
 
 export const managedRegistrationEventsSchema = z.strictObject({

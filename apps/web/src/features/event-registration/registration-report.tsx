@@ -1,5 +1,10 @@
 "use client";
 
+import {
+	type RegistrationReportStatus,
+	registrationReportStatusSchema,
+} from "@resora/api/modules/activity/activity.contracts";
+import { Select } from "@resora/ui/components/select";
 import { useQuery } from "@tanstack/react-query";
 import { TRPCClientError } from "@trpc/client";
 import Link from "next/link";
@@ -28,13 +33,14 @@ export function RegistrationReport({
 	eventId: string;
 }) {
 	const [page, setPage] = useState(0);
+	const [status, setStatus] = useState<RegistrationReportStatus>("ALL");
 	const [message, setMessage] = useState("");
 	const [exportError, setExportError] = useState(false);
 	const [accessLost, setAccessLost] = useState(false);
 	const [exporting, setExporting] = useState(false);
 	const exportRequest = useRef<AbortController | null>(null);
 	useEffect(() => () => exportRequest.current?.abort(), []);
-	const input = { eventId, offset: page * limit, limit };
+	const input = { eventId, offset: page * limit, limit, status };
 	const api = getPersonalTrpc(accountId).activity;
 	function checkScope(scope: {
 		accountId: string;
@@ -55,6 +61,8 @@ export function RegistrationReport({
 				{ signal },
 			);
 			checkScope(report.scope);
+			if (report.status !== status)
+				throw new Error("REGISTRATION_SCOPE_CHANGED");
 			return report;
 		},
 		refetchOnMount: "always",
@@ -79,11 +87,12 @@ export function RegistrationReport({
 		setMessage("");
 		try {
 			const csv = await trpcClient.activity.exportRegistrationReport.query(
-				{ eventId },
+				{ eventId, status },
 				{ signal: request.signal },
 			);
 			if (request.signal.aborted) return;
 			checkScope(csv.scope);
+			if (csv.status !== status) throw new Error("REGISTRATION_SCOPE_CHANGED");
 			const url = URL.createObjectURL(
 				new Blob([csv.content], { type: "text/csv;charset=utf-8" }),
 			);
@@ -117,6 +126,32 @@ export function RegistrationReport({
 				Kembali ke pengaturan pendaftaran
 			</Link>
 			<h1 className="font-bold text-2xl tracking-tight">Rekap pendaftaran</h1>
+			{!denied && (
+				<label
+					htmlFor="registration-report-status"
+					className="block max-w-xs space-y-2 text-sm"
+				>
+					<span>Status peserta</span>
+					<Select
+						id="registration-report-status"
+						value={status}
+						disabled={exporting}
+						onChange={(event) => {
+							const parsed = registrationReportStatusSchema.safeParse(
+								event.target.value,
+							);
+							if (!parsed.success) return;
+							setStatus(parsed.data);
+							setPage(0);
+							setMessage("");
+						}}
+					>
+						<option value="ALL">Semua status</option>
+						<option value="REGISTERED">Terdaftar</option>
+						<option value="CANCELLED">Dibatalkan</option>
+					</Select>
+				</label>
+			)}
 			{denied ? (
 				<p role="alert">
 					Akun ini tidak dapat mengakses rekap pendaftaran event ini.
@@ -154,7 +189,8 @@ export function RegistrationReport({
 								</div>
 							</dl>
 							<p className="text-muted-foreground text-sm">
-								Data konfirmasi dan kehadiran belum tersedia.
+								Angka di atas mencakup seluruh event. CSV mengikuti filter
+								status peserta. Data konfirmasi dan kehadiran belum tersedia.
 							</p>
 							<Button
 								type="button"
