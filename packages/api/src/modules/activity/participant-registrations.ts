@@ -77,6 +77,21 @@ export async function readOwnRegistration(
 	return row ? registrationResponse(row) : null;
 }
 
+export async function listOwnRegistrations(
+	tx: DatabaseTransaction,
+	userId: string,
+	{ offset, limit }: { offset: number; limit: number },
+) {
+	const rows = await tx
+		.select(facts)
+		.from(registrations)
+		.where(eq(registrations.userId, userId))
+		.orderBy(desc(registrations.registeredAt), desc(registrations.id))
+		.limit(limit + 1)
+		.offset(offset);
+	return rows.map(registrationResponse);
+}
+
 // Registration, cancellation and configuration writers hold the same Events row lock.
 export async function insertParticipantRegistration(
 	tx: DatabaseTransaction,

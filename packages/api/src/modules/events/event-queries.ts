@@ -162,6 +162,7 @@ export function readEventSummaries(db: Db, eventIds: string[]) {
 			startsAt: eventListFields.startsAt,
 			endsAt: eventListFields.endsAt,
 			status: eventListFields.status,
+			visibility: eventListFields.visibility,
 		})
 		.from(events)
 		.where(inArray(events.id, eventIds));

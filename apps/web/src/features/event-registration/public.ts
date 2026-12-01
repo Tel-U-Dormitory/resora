@@ -6,6 +6,7 @@ export {
 	registrationOperator,
 } from "./configuration-model";
 export { ManagedRegistrationEvents } from "./managed-registration-events";
+export { RegistrationHistory } from "./registration-history";
 export {
 	RegistrationSettings,
 	RegistrationSettingsLink,

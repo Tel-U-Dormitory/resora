@@ -29,9 +29,11 @@ const visibilityFilters = [
 export default function EventList({
 	canReadPoints = false,
 	canCreateRegistration = false,
+	canViewRegistrationHistory = false,
 }: {
 	canReadPoints?: boolean;
 	canCreateRegistration?: boolean;
+	canViewRegistrationHistory?: boolean;
 } = {}) {
 	const params = useSearchParams();
 	const [search, setSearch] = useState("");
@@ -92,6 +94,14 @@ export default function EventList({
 					</p>
 				</div>
 				<div className="flex w-full flex-wrap gap-2 sm:w-auto">
+					{canViewRegistrationHistory && (
+						<Link
+							href="/events?view=registration-history"
+							className="focus-ring inline-flex min-h-11 w-full items-center justify-center rounded-xl border border-border px-4 py-2.5 font-semibold text-sm hover:bg-muted sm:w-auto"
+						>
+							Riwayat pendaftaran saya
+						</Link>
+					)}
 					{canCreateRegistration && !dtManageView && (
 						<Link
 							href="/events?view=registration"

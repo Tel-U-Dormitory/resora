@@ -1,16 +1,21 @@
 import type { ActiveIdentity } from "@resora/auth/sr-access";
 import type { Database, DatabaseTransaction } from "@resora/db";
 import { TRPCError } from "@trpc/server";
-import type { ParticipantRegistration } from "../modules/activity/activity.contracts";
+import type {
+	ManagedRegistrationEventsInput,
+	ParticipantRegistration,
+} from "../modules/activity/activity.contracts";
 import {
 	cancelOwnParticipantRegistration,
 	insertParticipantRegistration,
+	listOwnRegistrations,
 	readOwnRegistration,
 	readRegistrationConfig,
 } from "../modules/activity/activity.public";
 import {
 	type EventFact,
 	lockEventForManagement,
+	readEventSummaries,
 } from "../modules/events/events.public";
 import { getLiveOperationalIdentity } from "../modules/identity/identity.public";
 
@@ -45,6 +50,42 @@ export function getMyRegistration(
 		const live = await liveParticipant(tx, identity);
 		return readOwnRegistration(tx, eventId, live.userId);
 	});
+}
+
+export function getMyRegistrationHistory(
+	db: Database,
+	identity: ActiveIdentity,
+	input: ManagedRegistrationEventsInput,
+) {
+	return db.transaction(
+		async (tx) => {
+			const live = await liveParticipant(tx, identity);
+			const registrations = await listOwnRegistrations(tx, live.userId, input);
+			const page = registrations.slice(0, input.limit);
+			const events = page.length
+				? await readEventSummaries(tx, [
+						...new Set(page.map((row) => row.eventId)),
+					])
+				: [];
+			const titles = new Map(
+				events
+					.filter(
+						(event) =>
+							event.visibility === "VISIBLE" && event.status !== "DRAFT",
+					)
+					.map((event) => [event.id, event.title]),
+			);
+			return {
+				accountId: live.userId,
+				hasMore: registrations.length > input.limit,
+				registrations: page.map(({ eventId, ...row }) => ({
+					...row,
+					eventTitle: titles.get(eventId) ?? null,
+				})),
+			};
+		},
+		{ isolationLevel: "repeatable read" },
+	);
 }
 
 async function participantContext(

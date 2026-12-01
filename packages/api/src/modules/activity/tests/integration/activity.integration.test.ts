@@ -532,6 +532,58 @@ test("the Activity integration target must be a dedicated, explicit loopback dat
 			).rejects.toMatchObject({ code: "23505" });
 		});
 
+		test("personal registration history pages only caller records and hides restricted event metadata", async () => {
+			const member = await participant("member");
+			const hidden = await publishedFixture(null);
+			const visible = await publishedFixture(null);
+			const first = await registerParticipant(
+				db,
+				member,
+				visible,
+				approvedFixture,
+			);
+			const second = await registerParticipant(
+				db,
+				member,
+				hidden,
+				approvedFixture,
+			);
+			await db.$client.query(
+				"UPDATE events SET visibility = 'HIDDEN' WHERE id = $1",
+				[hidden],
+			);
+			await expect(
+				caller().activity.myRegistrationHistory({}),
+			).rejects.toMatchObject({ code: "UNAUTHORIZED" });
+			await expect(
+				caller("member").activity.myRegistrationHistory({
+					userId: ids.other,
+				} as never),
+			).rejects.toMatchObject({ code: "BAD_REQUEST" });
+			const page = await caller("member").activity.myRegistrationHistory({
+				limit: 1,
+			});
+			const next = await caller("member").activity.myRegistrationHistory({
+				limit: 1,
+				offset: 1,
+			});
+			expect(page.accountId).toBe(ids.member);
+			expect(page.hasMore).toBe(true);
+			expect(page.registrations[0]).toMatchObject({
+				registrationId: second.registrationId,
+				eventTitle: null,
+			});
+			expect(page.registrations[0]).not.toHaveProperty("eventId");
+			expect(next.registrations[0]).toMatchObject({
+				registrationId: first.registrationId,
+				eventTitle: event.title,
+			});
+			const outsider = await caller("colleague").activity.myRegistrationHistory(
+				{},
+			);
+			expect(outsider.registrations).toEqual([]);
+		});
+
 		test("independent transactions cannot overbook the final slot or reduce capacity below the active count", async () => {
 			const member = await participant("member");
 			const other = await participant("other");

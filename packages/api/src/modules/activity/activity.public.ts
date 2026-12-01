@@ -10,6 +10,7 @@ import type {
 export {
 	cancelOwnParticipantRegistration,
 	insertParticipantRegistration,
+	listOwnRegistrations,
 	readOwnRegistration,
 	registrationCapacity,
 } from "./participant-registrations";
