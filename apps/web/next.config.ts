@@ -1,4 +1,5 @@
 import { varlockNextConfigPlugin } from "@varlock/nextjs-integration/plugin";
+import { ENV } from "./src/env";
 
 const withVarlock = varlockNextConfigPlugin();
 
@@ -6,6 +7,9 @@ import type { NextConfig } from "next";
 import { getApiRewrites } from "./src/utils/api-rewrites";
 
 const nextConfig: NextConfig = {
+	env: {
+		NEXT_PUBLIC_SERVER_URL: ENV.NEXT_PUBLIC_SERVER_URL,
+	},
 	compiler: {
 		styledComponents: true,
 	},

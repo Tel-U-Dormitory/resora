@@ -39,12 +39,21 @@ export function getSidebarGroups({
 					({ href }) =>
 						isSr || ["/dashboard", "/broadcasts", "/profile"].includes(href),
 				),
+				...(isSr || isSuperadmin
+					? [
+							{
+								title: "Pelanggaran",
+								href: "/violations/dashboard",
+								icon: "violations",
+							} as const,
+						]
+					: []),
 				...((process.env.NODE_ENV === "development" ||
 					process.env.NODE_ENV === "test") &&
 				(isSr || isSuperadmin)
 					? [
 							{
-								title: "Pelanggaran",
+								title: "Pratinjau Pelanggaran",
 								href: "/pelanggaran",
 								icon: "violations",
 							} as const,
@@ -126,6 +135,8 @@ export function isSidebarLinkActive(
 	pathname: string,
 	managementView: boolean,
 ) {
+	if (href === "/violations/dashboard")
+		return pathname === "/violations" || pathname.startsWith("/violations/");
 	const managingEvents =
 		pathname.startsWith("/events") &&
 		pathname !== "/events/points" &&

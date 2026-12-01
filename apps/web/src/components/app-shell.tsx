@@ -86,6 +86,10 @@ export function AppShell({
 			window.removeEventListener("resora:metric-detail", onCustomDetail);
 		};
 	}, [pathname]);
+	const isViolationsPage =
+		pathname === "/pelanggaran" ||
+		pathname === "/violations" ||
+		pathname.startsWith("/violations/");
 	const sectionTitle = pathname.startsWith("/committees")
 		? "Kepanitiaan"
 		: pathname.startsWith("/admin/users")
@@ -192,7 +196,7 @@ export function AppShell({
 												}
 												className="focus-ring cursor-pointer rounded-lg py-2 font-semibold text-muted-foreground hover:text-foreground"
 											>
-												{sectionTitle}
+												{isViolationsPage ? "Pelanggaran" : sectionTitle}
 											</button>
 											<ChevronRight
 												size={16}
@@ -212,7 +216,7 @@ export function AppShell({
 										aria-current="page"
 										className="truncate font-semibold text-foreground"
 									>
-										{sectionTitle}
+										{isViolationsPage ? "Pelanggaran" : sectionTitle}
 									</li>
 								)}
 							</ol>
