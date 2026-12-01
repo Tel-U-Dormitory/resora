@@ -3,17 +3,17 @@
 }
 .resora-events :is(h1, h2, h3, p, dt, dd, label, a, button, summary, span) {
 	min-width: 0;
-	overflow-wrap: anywhere;
+	overflow-wrap: break-word;
 }
 .resora-events :is(button, a, summary) {
 	transition-property: background-color, border-color, color, box-shadow;
 	max-width: 100%;
-	min-height: 44px;
-	height: auto;
-	white-space: normal;
 }
-.resora-events .text-xs {
-	font-size: var(--type-small);
+@media (max-width: 1023px), (pointer: coarse) {
+	.resora-events :is(button:not([data-resora-icon-action]), summary) {
+		min-height: 44px;
+		height: auto;
+	}
 }
 .resora-events [data-slot="card"] {
 	padding-block: 0;
@@ -85,17 +85,11 @@
 }
 .resora-events-dialog :is(h2, h3, p, button) {
 	min-width: 0;
-	overflow-wrap: anywhere;
+	overflow-wrap: break-word;
 }
 .resora-events-dialog button {
 	transition-property: background-color, border-color, color, box-shadow;
-	min-height: 44px;
 	max-width: 100%;
-	height: auto;
-	white-space: normal;
-}
-.resora-events .flex:not(.flex-col) {
-	flex-wrap: wrap;
 }
 .resora-events [aria-label="Rekap peserta kegiatan"] {
 	max-width: 100%;

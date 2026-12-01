@@ -13,21 +13,22 @@ import { Spinner } from "./spinner";
  */
 const variants = {
 	primary:
-		"bg-primary text-primary-foreground shadow-xs hover:bg-primary-hover hover:text-primary-foreground",
+		"bg-primary text-primary-foreground shadow-2xs hover:bg-primary-hover hover:text-primary-foreground",
 	secondary: "bg-secondary text-secondary-foreground hover:opacity-90",
 	outline:
-		"border border-border-control bg-surface text-foreground shadow-xs hover:bg-muted",
-	ghost: "text-foreground hover:bg-muted",
+		"border border-border bg-surface text-foreground shadow-2xs hover:border-border-control hover:bg-surface-subtle",
+	ghost: "text-foreground hover:bg-surface-subtle",
 	dark: "bg-ink text-ink-foreground shadow-sm hover:bg-slate-800",
-	danger: "bg-danger text-white shadow-sm hover:bg-red-700 hover:text-white",
+	danger: "bg-danger text-white shadow-2xs hover:bg-red-700 hover:text-white",
 	link: "text-primary underline-offset-4 hover:underline px-0 h-auto",
 } as const;
 
 const sizes = {
-	sm: "h-8 px-3 text-xs gap-1.5 rounded-md",
-	md: "h-10 px-4 text-sm gap-2 rounded-md",
-	lg: "h-12 px-6 text-sm gap-2 rounded-lg",
-	icon: "h-10 w-10 rounded-md",
+	sm: "h-8 px-2.5 text-xs gap-1.5 rounded-lg",
+	md: "h-9 px-3.5 text-sm gap-2 rounded-lg",
+	lg: "h-11 px-5 text-sm gap-2 rounded-xl",
+	icon: "size-9 rounded-lg",
+	"icon-sm": "size-8 rounded-lg",
 } as const;
 
 export type ButtonVariant = keyof typeof variants;

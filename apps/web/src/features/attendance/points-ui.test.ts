@@ -32,6 +32,7 @@ function load(file: string, modules: Record<string, unknown>) {
 		(name: string) =>
 			modules[name] ?? {
 				Button: "Button",
+				IconAction: "IconAction",
 				Card: "Card",
 				CardContent: "CardContent",
 				Select: "Select",
@@ -263,6 +264,7 @@ function fixture() {
 				Select: "Select",
 				Checkbox: "Checkbox",
 				Button: "Button",
+				IconAction: "IconAction",
 				Card: "Card",
 				CardContent: "CardContent",
 				Tabs: "Tabs",
@@ -288,7 +290,10 @@ function fixture() {
 	};
 	const button = (tree: Node, label: string) => {
 		const found = nodes(tree).find(
-			(node) => node.type === "Button" && text(node.children) === label,
+			(node) =>
+				(node.type === "Button" && text(node.children).trim() === label) ||
+				(node.type === "IconAction" &&
+					(node.props.tooltip === label || node.props.label === label)),
 		);
 		if (!found) throw Error(`Button missing: ${label}`);
 		return found;
@@ -708,7 +713,11 @@ test("event list searches its authorized response and paginates without changing
 		25,
 	);
 	const next = nodes(tree).find(
-		(node) => node.type === "Button" && text(node) === "Berikutnya",
+		(node) =>
+			(node.type === "Button" && text(node).trim() === "Berikutnya") ||
+			(node.type === "IconAction" &&
+				(node.props.tooltip === "Berikutnya" ||
+					node.props.label === "Halaman berikutnya")),
 	);
 	if (!next) throw Error("Missing next");
 	(next.props.onClick as () => void)();

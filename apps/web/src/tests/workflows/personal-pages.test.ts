@@ -6,25 +6,26 @@ import * as feedback from "../../components/event-feedback";
 import { queryErrorMessage } from "../../utils/request-error";
 
 type Node = { type: unknown; props: Record<string, unknown> };
+const isNode = (value: object): value is Node =>
+	"props" in value && "type" in value;
 function nodes(value: unknown): Node[] {
 	if (Array.isArray(value)) return value.flatMap(nodes);
 	if (!value || typeof value !== "object") return [];
-	const node = value as Node;
-	return [node, ...nodes(node.props?.children)];
+	if (!isNode(value)) return Object.values(value).flatMap(nodes);
+	return [value, ...Object.values(value.props ?? {}).flatMap(nodes)];
 }
 function text(value: unknown): string {
 	if (Array.isArray(value)) return value.map(text).join(" ");
 	if (typeof value === "string" || typeof value === "number")
 		return String(value);
-	return value && typeof value === "object"
-		? [
-				text((value as Node).props?.children),
-				(value as Node).type === "EmptyState"
-					? `${String((value as Node).props?.title ?? "")} ${String((value as Node).props?.description ?? "")}`
-					: "",
-			].join(" ")
-		: "";
+	if (!value || typeof value !== "object") return "";
+	const source = isNode(value) ? (value.props ?? {}) : value;
+	return Object.entries(source)
+		.filter(([key]) => key !== "className")
+		.map(([, item]) => text(item))
+		.join(" ");
 }
+const urlTab = { value: "kehadiran" };
 function fixture(file: string) {
 	const state: unknown[] = [];
 	let cursor = 0;
@@ -48,6 +49,16 @@ function fixture(file: string) {
 			useEffect: (callback: () => void) => effects.push(callback),
 		},
 		"@tanstack/react-query": {
+			useInfiniteQuery: (options: Record<string, unknown>) => {
+				queries.push(options);
+				return {
+					isPending: false,
+					isFetching: false,
+					fetchNextPage: () => actions.push("next"),
+					refetch: () => actions.push("retry"),
+					...result,
+				};
+			},
 			useQuery: (options: Record<string, unknown>) => {
 				queries.push(options);
 				return {
@@ -79,6 +90,16 @@ function fixture(file: string) {
 					},
 				},
 			},
+			trpcClient: {
+				attendance: {
+					ownHistory: {
+						query: async (input: unknown) => {
+							actions.push(`history:${JSON.stringify(input)}`);
+							return { items: [], nextOffset: null };
+						},
+					},
+				},
+			},
 			queryClient: { clear: () => actions.push("clear") },
 		},
 		"next/navigation": {
@@ -91,12 +112,38 @@ function fixture(file: string) {
 		"next-themes": {
 			useTheme: () => ({
 				theme: "light",
+				resolvedTheme: "light",
 				setTheme: (value: string) => actions.push(value),
 			}),
 		},
 		"lucide-react": new Proxy({}, { get: (_, name) => String(name) }),
 		"@/utils/request-error": { queryErrorMessage },
 		"../../components/event-feedback": feedback,
+		"@/components/event-feedback": feedback,
+		"@/components/page-subnav": {
+			useUrlTab: () => [
+				urlTab.value,
+				(next: string) => actions.push(`tab:${next}`),
+			],
+		},
+		"@/components/native/page": { Page: "Page", PageBanner: "PageBanner" },
+		"@/components/native/list": Object.fromEntries(
+			[
+				"DetailList",
+				"ListGroup",
+				"ListMessage",
+				"ListRow",
+				"ListSkeleton",
+				"LoadMore",
+				"SectionLabel",
+				"Segmented",
+				"StatusDot",
+			].map((name) => [name, name]),
+		),
+		"@resora/ui/components/bottom-sheet": { BottomSheet: "BottomSheet" },
+		"@/features/attendance/public": {
+			AttendanceHistoryList: "AttendanceHistoryList",
+		},
 		"../auth/password-change-form": {
 			__esModule: true,
 			default: "PasswordChangeForm",
@@ -156,6 +203,13 @@ function fixture(file: string) {
 			for (const effect of effects) effect();
 			return tree;
 		},
+		renderList: () => {
+			cursor = 0;
+			effects = [];
+			const tree = exports.AttendanceHistoryList({ userId: "synthetic-user" });
+			for (const effect of effects) effect();
+			return tree;
+		},
 	};
 }
 const identity = {
@@ -168,29 +222,41 @@ const identity = {
 	building: null,
 	isActive: true,
 };
-test("profile shows only available personal fields and unavailable aggregate, without invented periods or scores", () => {
+test("profile shows only available personal fields, attendance in Profil and no invented periods or scores", () => {
 	const f = fixture("../../features/identity/profile/sr-profile.tsx");
 	f.setResult({ data: identity });
-	const tree = f.render();
-	expect(text(tree)).toContain("Ringkasan kehadiran belum tersedia.");
-	expect(text(tree)).toContain("Belum tersedia");
-	expect(text(tree)).not.toContain("92%");
-	expect(nodes(tree).find((node) => node.type === "a")?.props.href).toBe(
-		"/attendance/history",
+	urlTab.value = "kehadiran";
+	let tree = f.render();
+	const history = nodes(tree).find(
+		(node) => node.type === "AttendanceHistoryList",
 	);
+	expect(history?.props.userId).toBe("synthetic-user");
+	expect(text(tree)).not.toContain("92%");
 	expect(f.queries[0]?.placeholderData).toBeUndefined();
 	expect(f.queries[0]?.refetchOnMount).toBe("always");
+	urlTab.value = "akun";
+	const akun = fixture("../../features/identity/profile/sr-profile.tsx");
+	akun.setResult({ data: identity });
+	tree = akun.render();
+	expect(text(tree)).toContain("Belum tersedia");
+	expect(text(tree)).toContain("NIM");
 	expect(
 		nodes(tree).filter((node) => node.type === "PasswordChangeForm"),
 	).toHaveLength(1);
-	f.setResult({
+	const system = fixture("../../features/identity/profile/sr-profile.tsx");
+	system.setResult({
 		data: { ...identity, actor: "SYSTEM_ADMIN", username: "synthetic-admin" },
 	});
-	const system = f.render();
-	expect(text(system)).not.toContain("Kehadiran pribadi");
-	expect(text(system)).not.toContain("NIM");
-	expect(text(system)).toContain("Username");
-	expect(nodes(system).filter((node) => node.type === "a")).toHaveLength(0);
+	urlTab.value = "kehadiran";
+	const systemTree = system.render();
+	expect(
+		nodes(systemTree).some(
+			(node) =>
+				node.type === "AttendanceHistoryList" || node.type === "Segmented",
+		),
+	).toBe(false);
+	expect(text(systemTree)).not.toContain("NIM");
+	expect(text(systemTree)).toContain("Username");
 });
 test("profile hides cached identity on errors and clears cache before auth redirect", () => {
 	const f = fixture("../../features/identity/profile/sr-profile.tsx");
@@ -224,31 +290,45 @@ const historyItem = {
 	lateMinutes: 5,
 	source: "MANUAL",
 };
-test("own history preserves server presence/timing, WIB and personal pagination without new metrics or user selectors", () => {
+const historyPages = (items: unknown[], nextOffset: number | null) => ({
+	data: { pages: [{ items, nextOffset }] },
+	hasNextPage: nextOffset !== null,
+});
+test("own history preserves server presence/timing, WIB and personal incremental loading without new metrics or user selectors", async () => {
 	const f = fixture("../../features/attendance/own-history.tsx");
-	f.setResult({ data: { items: [historyItem], nextOffset: 25 } });
-	let tree = f.render();
-	expect(f.queries[0]?.input).toEqual({ offset: 0, limit: 25 });
-	expect(f.queries[0]?.refetchOnMount).toBe("always");
+	f.setResult(historyPages([historyItem], 25));
+	let tree = f.renderList();
+	const query = f.queries[0] as {
+		queryKey: unknown[];
+		refetchOnMount: string;
+		queryFn: (context: { pageParam: number }) => Promise<unknown>;
+		getNextPageParam: (page: { nextOffset: number | null }) => unknown;
+	};
+	expect(query.refetchOnMount).toBe("always");
+	expect(JSON.stringify(query.queryKey)).toContain(
+		"personal:synthetic-user:v1",
+	);
+	await query.queryFn({ pageParam: 25 });
+	expect(f.actions).toContain('history:{"offset":25,"limit":25}');
+	expect(query.getNextPageParam({ nextOffset: 25 })).toBe(25);
+	expect(query.getNextPageParam({ nextOffset: null })).toBeUndefined();
 	expect(text(tree)).toContain("07.30");
 	expect(text(tree)).toContain("WIB");
+	expect(text(tree)).toContain("Hadir");
+	const row = nodes(tree).find((node) => node.type === "ListRow");
+	if (!row) throw Error("History row missing");
+	(row.props.onClick as () => void)();
+	tree = f.renderList();
 	expect(text(tree)).toContain("Terlambat 5 mnt");
 	expect(text(tree)).toContain("Dicatat manual");
-	expect(
-		nodes(tree).find((node) => node.type === feedback.StatusBadge)?.props
-			.status,
-	).toBe("PRESENT");
-	expect(nodes(tree).find((node) => node.type === "details")).toBeDefined();
-	const next = nodes(tree).find(
-		(node) => node.type === "Button" && text(node).includes("Berikutnya"),
-	);
-	if (!next) throw Error("Next page missing");
-	(next.props.onClick as () => void)();
-	tree = f.render();
-	expect(f.queries.at(-1)?.input).toEqual({ offset: 25, limit: 25 });
-	f.setResult({
-		data: {
-			items: [
+	const more = nodes(tree).find((node) => node.type === "LoadMore");
+	if (!more) throw Error("Load more missing");
+	(more.props.onClick as () => void)();
+	expect(f.actions).toContain("next");
+	const absent = fixture("../../features/attendance/own-history.tsx");
+	absent.setResult(
+		historyPages(
+			[
 				{
 					...historyItem,
 					attendanceAt: null,
@@ -257,32 +337,30 @@ test("own history preserves server presence/timing, WIB and personal pagination 
 					presence: "ABSENT",
 				},
 			],
-			nextOffset: null,
-		},
-	});
-	tree = f.render();
-	expect(text(tree)).toContain("Belum tercatat");
+			null,
+		),
+	);
+	tree = absent.renderList();
+	expect(text(tree)).toContain("Tidak hadir");
 	expect(text(tree)).not.toContain("07.30");
-	expect(
-		nodes(tree).find((node) => node.type === feedback.StatusBadge)?.props
-			.status,
-	).toBe("ABSENT");
+	expect(nodes(tree).some((node) => node.type === "LoadMore")).toBe(false);
 });
 test("own history hides cached rows after errors and separates loading, offline and empty", () => {
 	const f = fixture("../../features/attendance/own-history.tsx");
 	f.setResult({
-		data: { items: [historyItem], nextOffset: 25 },
+		...historyPages([historyItem], 25),
 		error: Error("private failure"),
+		isFetchNextPageError: false,
 	});
-	let tree = f.render();
+	let tree = f.renderList();
 	expect(text(tree)).not.toContain(historyItem.event.title);
-	expect(nodes(tree).filter((node) => node.type === "nav")).toHaveLength(0);
+	expect(nodes(tree).some((node) => node.type === "LoadMore")).toBe(false);
 	f.setResult({ isPending: true, fetchStatus: "paused" });
-	tree = f.render();
+	tree = f.renderList();
 	expect(text(tree)).toContain("Memuat riwayat");
-	expect(text(tree)).toContain("Koneksi terputus");
-	f.setResult({ data: { items: [], nextOffset: null } });
-	expect(text(f.render())).toContain("Belum ada riwayat kegiatan");
+	expect(text(tree)).toContain("offline");
+	f.setResult(historyPages([], null));
+	expect(text(f.renderList())).toContain("Belum ada riwayat");
 });
 
 test("actual tRPC personal keys isolate accounts without sending identity to the API", async () => {

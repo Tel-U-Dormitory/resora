@@ -1,5 +1,5 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
-import { dirname, relative, resolve } from "node:path";
+import { posix, relative, resolve, sep } from "node:path";
 import ts from "typescript";
 
 export type SourceMap = Map<string, string>;
@@ -69,7 +69,10 @@ export function imports(path: string, source: string) {
 function target(path: string, specifier: string, sources: SourceMap) {
 	let base: string | undefined;
 	if (specifier.startsWith("."))
-		base = relative("/", resolve("/", dirname(path), specifier));
+		base = posix.relative(
+			"/",
+			posix.resolve("/", posix.dirname(path), specifier),
+		);
 	else
 		for (const [alias, replacement] of Object.entries(aliases)) {
 			if (
@@ -102,6 +105,9 @@ function toServerEntry(specifier: string) {
 	return /(?:^|\/)server(?:\.ts)?$/.test(specifier);
 }
 const tableOwners: Record<string, string> = {
+	activity_registration_configs: "activity",
+	activity_registrations: "activity",
+	activity_registration_sessions: "activity",
 	events: "events",
 	event_participants: "events",
 	event_audit_logs: "events",
@@ -114,6 +120,26 @@ const tableOwners: Record<string, string> = {
 	committee_divisions: "committee",
 	committee_members: "committee",
 	broadcasts: "broadcast",
+	aspirations: "aspiration",
+	aspiration_notes: "aspiration",
+	aspiration_audits: "aspiration",
+	aspiration_submission_counters: "aspiration",
+	daily_logs: "daily-log",
+	daily_log_media: "daily-log",
+	daily_log_upload_intents: "daily-log",
+	daily_log_notes: "daily-log",
+	daily_log_audits: "daily-log",
+	cms_contents: "cms",
+	cms_media: "cms",
+	cms_upload_intents: "cms",
+	cms_content_media: "cms",
+	cms_public_renditions: "cms",
+	cms_audits: "cms",
+	clean_dorm_floors: "clean-dorm",
+	clean_dorm_rooms: "clean-dorm",
+	clean_dorm_periods: "clean-dorm",
+	clean_dorm_room_targets: "clean-dorm",
+	clean_dorm_inspections: "clean-dorm",
 	user: "identity",
 	account: "identity",
 	session: "identity",
@@ -137,6 +163,9 @@ const tableOwners: Record<string, string> = {
 	evaluation_point_transactions: "penilaian",
 	evaluation_result_snapshots: "penilaian",
 	evaluation_audits: "penilaian",
+	evaluation_forms: "penilaian",
+	evaluation_form_questions: "penilaian",
+	evaluation_form_responses: "penilaian",
 	dt_memberships: "dt",
 	dt_assignment_histories: "dt",
 	dt_audits: "dt",
@@ -303,7 +332,10 @@ export function repositorySources(root: string): SourceMap {
 			)
 				visit(path);
 			else if (entry.isFile() && /\.tsx?$/.test(path))
-				sources.set(relative(root, path), readFileSync(path, "utf8"));
+				sources.set(
+					relative(root, path).split(sep).join("/"),
+					readFileSync(path, "utf8"),
+				);
 		}
 	}
 	for (const part of [

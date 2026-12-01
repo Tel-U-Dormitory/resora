@@ -1,10 +1,11 @@
 "use client";
 import { Input } from "@resora/ui/components/input";
 
-import { Users } from "lucide-react";
+import { ChevronLeft, ChevronRight, Search, Users } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
+import { IconAction } from "@/components/ui/icon-action";
 
 import { committeePositionLabels } from "../../committee/public";
 
@@ -61,18 +62,32 @@ export function InvitationsPanel({ view }: { view: EventDetailView }) {
 				hidden={!invitationsOpen}
 				className="space-y-3"
 			>
-				<label htmlFor="invitation-search" className="block space-y-2 text-sm">
-					Cari nama atau NIM
-					<Input
-						id="invitation-search"
-						type="search"
-						value={invitationSearch}
-						onChange={(e) => {
-							setInvitationSearch(e.target.value);
-							setInvitationPage(1);
-						}}
-					/>
-				</label>
+				<div className="space-y-1.5">
+					<label
+						htmlFor="invitation-search"
+						className="block font-medium text-muted-foreground text-xs"
+					>
+						Cari nama atau NIM
+					</label>
+					<div className="relative max-w-sm">
+						<Search
+							size={15}
+							aria-hidden="true"
+							className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-muted-foreground"
+						/>
+						<Input
+							id="invitation-search"
+							type="search"
+							placeholder="Cari peserta…"
+							className="pl-9"
+							value={invitationSearch}
+							onChange={(e) => {
+								setInvitationSearch(e.target.value);
+								setInvitationPage(1);
+							}}
+						/>
+					</div>
+				</div>
 				{event.status === "DRAFT" && preview.isPending && (
 					<p role="status" className="text-muted-foreground text-sm">
 						Memuat preview peserta…
@@ -155,27 +170,27 @@ export function InvitationsPanel({ view }: { view: EventDetailView }) {
 					</div>
 				)}
 				<div className="flex flex-wrap items-center justify-between gap-3">
-					<p className="text-muted-foreground text-sm">
+					<p className="text-muted-foreground text-xs tabular-nums">
 						Halaman {visibleInvitations.page} dari {visibleInvitations.pages} ·{" "}
 						{visibleInvitations.matching} peserta
 					</p>
-					<div className="flex gap-2">
-						<Button
-							variant="outline"
+					<div className="flex items-center gap-1">
+						<IconAction
 							size="sm"
+							label="Halaman sebelumnya"
+							tooltip="Sebelumnya"
 							disabled={visibleInvitations.page === 1}
+							icon={<ChevronLeft size={16} aria-hidden="true" />}
 							onClick={() => setInvitationPage(visibleInvitations.page - 1)}
-						>
-							Sebelumnya
-						</Button>
-						<Button
-							variant="outline"
+						/>
+						<IconAction
 							size="sm"
+							label="Halaman berikutnya"
+							tooltip="Berikutnya"
 							disabled={visibleInvitations.page === visibleInvitations.pages}
+							icon={<ChevronRight size={16} aria-hidden="true" />}
 							onClick={() => setInvitationPage(visibleInvitations.page + 1)}
-						>
-							Berikutnya
-						</Button>
+						/>
 					</div>
 				</div>
 			</CardContent>

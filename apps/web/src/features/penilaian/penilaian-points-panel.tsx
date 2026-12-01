@@ -9,10 +9,12 @@ import { Input } from "@resora/ui/components/input";
 import { Select } from "@resora/ui/components/select";
 import { Textarea } from "@resora/ui/components/textarea";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Check, ChevronLeft, ChevronRight, X } from "lucide-react";
 import { useState } from "react";
 import type { z } from "zod";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import { IconAction } from "@/components/ui/icon-action";
 import { PointsRecap } from "@/features/attendance/public";
 import { trpc } from "@/utils/trpc";
 import {
@@ -344,33 +346,29 @@ export function PenilaianPointsPanel({
 												Halaman {safePage} dari {totalPages} · {filtered.length}{" "}
 												SR
 											</p>
-											<div className="flex items-center gap-2">
-												<Button
-													type="button"
-													variant="outline"
+											<div className="flex items-center gap-1">
+												<IconAction
+													icon={ChevronLeft}
+													label="Halaman sebelumnya"
+													tooltip="Sebelumnya"
 													size="sm"
-													className="min-h-10"
 													disabled={safePage <= 1}
 													onClick={() =>
 														setAttendancePage((p) => Math.max(1, p - 1))
 													}
-												>
-													Sebelumnya
-												</Button>
-												<Button
-													type="button"
-													variant="outline"
+												/>
+												<IconAction
+													icon={ChevronRight}
+													label="Halaman berikutnya"
+													tooltip="Berikutnya"
 													size="sm"
-													className="min-h-10"
 													disabled={safePage >= totalPages}
 													onClick={() =>
 														setAttendancePage((p) =>
 															Math.min(totalPages, p + 1),
 														)
 													}
-												>
-													Berikutnya
-												</Button>
+												/>
 											</div>
 										</div>
 									)}
@@ -764,11 +762,13 @@ export function PenilaianPointsPanel({
 									{canApprovePoints &&
 										tx.status === "PENDING" &&
 										periodStatus !== "FINAL" && (
-											<div className="flex items-center gap-2">
-												<Button
-													type="button"
+											<div className="flex items-center gap-1">
+												<IconAction
+													icon={Check}
+													label="Setujui transaksi poin"
+													tooltip="Setujui"
+													tone="success"
 													size="sm"
-													className="min-h-11"
 													disabled={decideTx.isPending}
 													onClick={() =>
 														decideTx.mutate({
@@ -777,14 +777,13 @@ export function PenilaianPointsPanel({
 															decision: "APPROVED",
 														})
 													}
-												>
-													Setujui
-												</Button>
-												<Button
-													type="button"
-													variant="outline"
+												/>
+												<IconAction
+													icon={X}
+													label="Tolak transaksi poin"
+													tooltip="Tolak"
+													tone="danger"
 													size="sm"
-													className="min-h-11"
 													disabled={decideTx.isPending}
 													onClick={() =>
 														decideTx.mutate({
@@ -793,9 +792,7 @@ export function PenilaianPointsPanel({
 															decision: "REJECTED",
 														})
 													}
-												>
-													Tolak
-												</Button>
+												/>
 											</div>
 										)}
 								</div>

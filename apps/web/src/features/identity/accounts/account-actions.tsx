@@ -34,14 +34,15 @@ export default function AccountActions({
 	const [notice, setNotice] = useState("");
 	return (
 		<>
-			<div className="flex items-center gap-1">
+			<div className="flex items-center gap-0.5">
 				<Tooltip>
 					<TooltipTrigger
 						render={
 							<Button
 								variant="ghost"
-								size="icon"
-								className="resora-account-action size-11"
+								size="icon-sm"
+								data-resora-icon-action=""
+								className="resora-account-action text-muted-foreground hover:bg-surface-subtle hover:text-foreground"
 								aria-label={`Edit ${account.name}`}
 								onClick={() => {
 									setNotice("");
@@ -50,17 +51,18 @@ export default function AccountActions({
 							/>
 						}
 					>
-						<Pencil size={18} aria-hidden="true" />
+						<Pencil size={16} aria-hidden="true" />
 					</TooltipTrigger>
-					<TooltipContent className="rounded-lg">Edit data akun</TooltipContent>
+					<TooltipContent>Edit data akun</TooltipContent>
 				</Tooltip>
 				<Tooltip>
 					<TooltipTrigger
 						render={
 							<Button
 								variant="ghost"
-								size="icon"
-								className="resora-account-action size-11 text-destructive hover:bg-destructive/10 aria-disabled:opacity-50"
+								size="icon-sm"
+								data-resora-icon-action=""
+								className="resora-account-action text-muted-foreground hover:bg-[var(--danger-tint)] hover:text-danger aria-disabled:opacity-50"
 								aria-label={`Hapus dan arsipkan ${account.name}`}
 								aria-disabled={!account.isActive}
 								onClick={() => {
@@ -70,9 +72,9 @@ export default function AccountActions({
 							/>
 						}
 					>
-						<Trash2 size={18} aria-hidden="true" />
+						<Trash2 size={16} aria-hidden="true" />
 					</TooltipTrigger>
-					<TooltipContent className="rounded-lg">
+					<TooltipContent>
 						{!account.isActive
 							? "Akun sudah diarsipkan manual"
 							: "Hapus dan arsipkan akun"}
@@ -84,8 +86,9 @@ export default function AccountActions({
 						render={
 							<Button
 								variant="ghost"
-								size="icon"
-								className="resora-account-action size-11"
+								size="icon-sm"
+								data-resora-icon-action=""
+								className="resora-account-action text-muted-foreground hover:bg-surface-subtle hover:text-foreground"
 								aria-label={`Kelola Hak Akses ${account.name} (${account.nim ?? "Tanpa NIM"})`}
 								onClick={() => {
 									setNotice("");
@@ -94,11 +97,9 @@ export default function AccountActions({
 							/>
 						}
 					>
-						<ShieldCheck size={18} aria-hidden="true" />
+						<ShieldCheck size={16} aria-hidden="true" />
 					</TooltipTrigger>
-					<TooltipContent className="rounded-lg">
-						Kelola Hak Akses
-					</TooltipContent>
+					<TooltipContent>Kelola Hak Akses</TooltipContent>
 				</Tooltip>
 			</div>
 			{notice && (

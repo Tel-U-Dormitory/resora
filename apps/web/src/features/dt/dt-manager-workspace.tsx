@@ -1,10 +1,36 @@
 "use client";
 
+import {
+	DropdownMenu,
+	DropdownMenuContent,
+	DropdownMenuItem,
+	DropdownMenuSeparator,
+	DropdownMenuTrigger,
+} from "@resora/ui/components/dropdown-menu";
 import { Input } from "@resora/ui/components/input";
 import { Label } from "@resora/ui/components/label";
 import { Select } from "@resora/ui/components/select";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { CalendarDays, Plus, RefreshCw } from "lucide-react";
+import {
+	Archive,
+	ArrowUpRight,
+	Briefcase,
+	CalendarDays,
+	CalendarPlus,
+	ChevronLeft,
+	ChevronRight,
+	Eye,
+	KeyRound,
+	MoreHorizontal,
+	Pencil,
+	Plus,
+	RefreshCw,
+	RotateCcw,
+	Search,
+	UserCheck,
+	UserX,
+	XCircle,
+} from "lucide-react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useState } from "react";
@@ -15,8 +41,10 @@ import {
 	formatEventSchedule,
 	StatusBadge,
 } from "@/components/event-feedback";
+import { usePageSubnav, useUrlTab } from "@/components/page-subnav";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import { IconAction } from "@/components/ui/icon-action";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { trpc, trpcClient } from "@/utils/trpc";
 import {
@@ -53,12 +81,18 @@ type ActiveModal =
 
 export function DtManagerWorkspace() {
 	const queryClient = useQueryClient();
-	const params = useSearchParams();
-	const initialTabParam = params.get("tab");
-	const [activeTab, setActiveTab] = useState<TabId>(
-		initialTabParam === "events" || initialTabParam === "recap"
-			? initialTabParam
-			: "members",
+	const [activeTab, setActiveTab] = useUrlTab<TabId>(
+		["members", "events", "recap"],
+		"members",
+	);
+	usePageSubnav(
+		"dt-manager",
+		[
+			{ id: "members", label: "Daftar & Kelola DT" },
+			{ id: "events", label: "Absensi & Event DT" },
+			{ id: "recap", label: "Rekap Partisipasi" },
+		],
+		activeTab,
 	);
 	const [search, setSearch] = useState("");
 	const [periodName, setPeriodName] = useState("");
@@ -176,6 +210,100 @@ export function DtManagerWorkspace() {
 	const counts = listQuery.data?.counts;
 	const references = refsQuery.data ?? { buildings: [] };
 	const totalPages = Math.max(1, Math.ceil((listQuery.data?.total ?? 0) / 20));
+	const hasFilters = Boolean(search || periodName || buildingId || status);
+
+	function renderMemberMenu(member: DtMemberItem) {
+		const hasLifecycleActions =
+			member.effectiveStatus === "CANDIDATE" ||
+			member.effectiveStatus === "ACTIVE" ||
+			member.effectiveStatus === "EXPIRED" ||
+			member.effectiveStatus === "ENDED" ||
+			member.effectiveStatus === "REJECTED";
+		if (!hasLifecycleActions) return null;
+		return (
+			<DropdownMenu>
+				<DropdownMenuTrigger
+					render={
+						<Button
+							variant="ghost"
+							size="icon-sm"
+							data-resora-icon-action=""
+							aria-label={`Tindakan untuk ${member.name}`}
+							className="text-muted-foreground hover:bg-surface-subtle hover:text-foreground"
+						/>
+					}
+				>
+					<MoreHorizontal size={16} aria-hidden="true" />
+				</DropdownMenuTrigger>
+				<DropdownMenuContent align="end">
+					{member.effectiveStatus === "CANDIDATE" && (
+						<>
+							<DropdownMenuItem
+								onClick={() => setModal({ kind: "activate", member })}
+							>
+								<UserCheck aria-hidden="true" /> Aktifkan keanggotaan
+							</DropdownMenuItem>
+							<DropdownMenuSeparator />
+							<DropdownMenuItem
+								variant="destructive"
+								onClick={() => setModal({ kind: "reject", member })}
+							>
+								<XCircle aria-hidden="true" /> Tolak calon
+							</DropdownMenuItem>
+						</>
+					)}
+					{member.effectiveStatus === "ACTIVE" && (
+						<>
+							<DropdownMenuItem
+								onClick={() => setModal({ kind: "assign", member })}
+							>
+								<Briefcase aria-hidden="true" /> Ubah penugasan
+							</DropdownMenuItem>
+							<DropdownMenuItem
+								onClick={() => setModal({ kind: "extend", member })}
+							>
+								<CalendarPlus aria-hidden="true" /> Perpanjang periode
+							</DropdownMenuItem>
+							<DropdownMenuItem
+								onClick={() => setModal({ kind: "resetPassword", member })}
+							>
+								<KeyRound aria-hidden="true" /> Reset password
+							</DropdownMenuItem>
+							<DropdownMenuSeparator />
+							<DropdownMenuItem
+								variant="destructive"
+								onClick={() => setModal({ kind: "end", member })}
+							>
+								<UserX aria-hidden="true" /> Akhiri keanggotaan
+							</DropdownMenuItem>
+						</>
+					)}
+					{member.effectiveStatus === "EXPIRED" && (
+						<>
+							<DropdownMenuItem
+								onClick={() => setModal({ kind: "extend", member })}
+							>
+								<CalendarPlus aria-hidden="true" /> Perpanjang periode
+							</DropdownMenuItem>
+							<DropdownMenuItem
+								onClick={() => setModal({ kind: "archive", member })}
+							>
+								<Archive aria-hidden="true" /> Arsipkan riwayat
+							</DropdownMenuItem>
+						</>
+					)}
+					{(member.effectiveStatus === "ENDED" ||
+						member.effectiveStatus === "REJECTED") && (
+						<DropdownMenuItem
+							onClick={() => setModal({ kind: "archive", member })}
+						>
+							<Archive aria-hidden="true" /> Arsipkan riwayat
+						</DropdownMenuItem>
+					)}
+				</DropdownMenuContent>
+			</DropdownMenu>
+		);
+	}
 
 	return (
 		<section className="resora-page space-y-5">
@@ -189,16 +317,16 @@ export function DtManagerWorkspace() {
 						partisipasi Dorm Team di bawah Departemen Adaptif.
 					</p>
 				</div>
-				<div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
-					<Button
-						variant="outline"
-						leftIcon={<RefreshCw size={15} aria-hidden="true" />}
+				<div className="flex w-full items-center justify-end gap-2 sm:w-auto">
+					<IconAction
+						label="Perbarui data DT"
+						tooltip="Perbarui data"
 						loading={listQuery.isFetching || eventsQuery.isFetching}
+						icon={<RefreshCw size={16} aria-hidden="true" />}
 						onClick={() => void invalidateDt()}
-					>
-						Perbarui
-					</Button>
+					/>
 					<Button
+						className="flex-1 sm:flex-initial"
 						leftIcon={<Plus size={16} aria-hidden="true" />}
 						onClick={() => setModal({ kind: "register" })}
 					>
@@ -247,6 +375,7 @@ export function DtManagerWorkspace() {
 			<Tabs
 				value={activeTab}
 				onValueChange={(next) => setActiveTab(next as TabId)}
+				className="resora-subnav-tabs"
 			>
 				<TabsList aria-label="Navigasi manajemen Dorm Team">
 					<TabsTrigger value="members">Daftar & Kelola DT</TabsTrigger>
@@ -257,24 +386,36 @@ export function DtManagerWorkspace() {
 
 			{activeTab !== "events" && (
 				<Card>
-					<CardContent className="p-4">
-						<div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-							<div className="space-y-1.5">
-								<Label htmlFor="dt-search">Cari nama / NIM / proker</Label>
-								<Input
-									id="dt-search"
-									type="search"
-									maxLength={100}
-									placeholder="Cari anggota DT"
-									value={search}
-									onChange={(e) => {
-										setSearch(e.target.value);
-										setPage(0);
-									}}
-								/>
+					<CardContent className="p-3.5 sm:p-4">
+						<div className="flex flex-wrap items-end gap-3">
+							<div className="min-w-52 flex-1 space-y-1.5">
+								<Label htmlFor="dt-search" className="text-xs">
+									Cari nama / NIM / proker
+								</Label>
+								<div className="relative">
+									<Search
+										size={15}
+										aria-hidden="true"
+										className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-muted-foreground"
+									/>
+									<Input
+										id="dt-search"
+										type="search"
+										maxLength={100}
+										placeholder="Cari anggota DT…"
+										value={search}
+										className="pl-9"
+										onChange={(e) => {
+											setSearch(e.target.value);
+											setPage(0);
+										}}
+									/>
+								</div>
 							</div>
-							<div className="space-y-1.5">
-								<Label htmlFor="dt-filter-period">Periode</Label>
+							<div className="w-full space-y-1.5 sm:w-40">
+								<Label htmlFor="dt-filter-period" className="text-xs">
+									Periode
+								</Label>
 								<Select
 									id="dt-filter-period"
 									value={periodName}
@@ -291,8 +432,10 @@ export function DtManagerWorkspace() {
 									))}
 								</Select>
 							</div>
-							<div className="space-y-1.5">
-								<Label htmlFor="dt-filter-bldg">Gedung</Label>
+							<div className="w-full space-y-1.5 sm:w-40">
+								<Label htmlFor="dt-filter-bldg" className="text-xs">
+									Gedung
+								</Label>
 								<Select
 									id="dt-filter-bldg"
 									value={buildingId}
@@ -309,8 +452,10 @@ export function DtManagerWorkspace() {
 									))}
 								</Select>
 							</div>
-							<div className="space-y-1.5">
-								<Label htmlFor="dt-filter-status">Status</Label>
+							<div className="w-full space-y-1.5 sm:w-40">
+								<Label htmlFor="dt-filter-status" className="text-xs">
+									Status
+								</Label>
 								<Select
 									id="dt-filter-status"
 									value={status}
@@ -327,6 +472,20 @@ export function DtManagerWorkspace() {
 									))}
 								</Select>
 							</div>
+							{hasFilters && (
+								<IconAction
+									label="Reset filter DT"
+									tooltip="Reset filter"
+									icon={<RotateCcw size={15} aria-hidden="true" />}
+									onClick={() => {
+										setSearch("");
+										setPeriodName("");
+										setBuildingId("");
+										setStatus("");
+										setPage(0);
+									}}
+								/>
+							)}
 						</div>
 					</CardContent>
 				</Card>
@@ -415,25 +574,27 @@ export function DtManagerWorkspace() {
 												</p>
 											)}
 										</div>
-										<div className="flex flex-wrap items-center gap-2 pt-1">
+										<div className="flex items-center justify-between gap-2 border-border border-t pt-2">
 											<Link
 												href={`/events/${ev.id}`}
-												className="focus-ring inline-flex min-h-9 items-center rounded-lg border border-border px-3 py-1.5 font-semibold text-foreground text-xs hover:bg-muted"
+												className="focus-ring inline-flex items-center gap-1 rounded-md px-1 py-1 font-semibold text-link text-xs hover:underline"
 											>
 												{(ev as { isExternalCommitteeQr?: boolean })
 													.isExternalCommitteeQr
 													? "Lihat QR DT"
 													: "Detail & Cek Absensi"}
+												<ArrowUpRight size={14} aria-hidden="true" />
 											</Link>
 											{ev.status === "DRAFT" &&
 												(ev as { canControlSession?: boolean })
 													.canControlSession !== false && (
-													<Link
+													<IconAction
+														size="sm"
 														href={`/events/${ev.id}/edit`}
-														className="focus-ring inline-flex min-h-9 items-center rounded-lg border border-border px-3 py-1.5 font-semibold text-primary text-xs hover:bg-muted"
-													>
-														Edit draft
-													</Link>
+														label={`Edit draft ${ev.title}`}
+														tooltip="Edit draft"
+														icon={<Pencil size={15} aria-hidden="true" />}
+													/>
 												)}
 										</div>
 									</article>
@@ -520,85 +681,25 @@ export function DtManagerWorkspace() {
 												{member.buildingName ?? "Tanpa gedung"}
 												{member.workProgram ? ` · ${member.workProgram}` : ""}
 											</p>
-											<p className="text-muted-foreground text-xs">
-												{formatDtPeriodRange(member.startsOn, member.endsOn)}
-											</p>
-											<div className="flex flex-wrap gap-2 pt-1">
-												<Button
-													size="sm"
-													variant="outline"
-													onClick={() =>
-														setModal({
-															kind: "detail",
-															membershipId: member.id,
-														})
-													}
-												>
-													Detail
-												</Button>
-												{member.effectiveStatus === "CANDIDATE" && (
-													<>
-														<Button
-															size="sm"
-															onClick={() =>
-																setModal({ kind: "activate", member })
-															}
-														>
-															Aktifkan
-														</Button>
-														<Button
-															size="sm"
-															variant="danger"
-															onClick={() =>
-																setModal({ kind: "reject", member })
-															}
-														>
-															Tolak
-														</Button>
-													</>
-												)}
-												{member.effectiveStatus === "ACTIVE" && (
-													<>
-														<Button
-															size="sm"
-															variant="outline"
-															onClick={() =>
-																setModal({ kind: "assign", member })
-															}
-														>
-															Penugasan
-														</Button>
-														<Button
-															size="sm"
-															variant="outline"
-															onClick={() =>
-																setModal({ kind: "extend", member })
-															}
-														>
-															Perpanjang
-														</Button>
-														<Button
-															size="sm"
-															variant="danger"
-															onClick={() => setModal({ kind: "end", member })}
-														>
-															Akhiri
-														</Button>
-													</>
-												)}
-												{(member.effectiveStatus === "EXPIRED" ||
-													member.effectiveStatus === "ENDED" ||
-													member.effectiveStatus === "REJECTED") && (
-													<Button
+											<div className="flex items-center justify-between gap-2 border-border border-t pt-2">
+												<span className="text-muted-foreground text-xs">
+													{formatDtPeriodRange(member.startsOn, member.endsOn)}
+												</span>
+												<div className="flex items-center gap-1">
+													<IconAction
 														size="sm"
-														variant="outline"
+														label={`Lihat detail ${member.name}`}
+														tooltip="Lihat detail"
+														icon={<Eye size={16} aria-hidden="true" />}
 														onClick={() =>
-															setModal({ kind: "archive", member })
+															setModal({
+																kind: "detail",
+																membershipId: member.id,
+															})
 														}
-													>
-														Arsipkan
-													</Button>
-												)}
+													/>
+													{renderMemberMenu(member)}
+												</div>
 											</div>
 										</article>
 									))}
@@ -619,7 +720,7 @@ export function DtManagerWorkspace() {
 										</thead>
 										<tbody className="divide-y divide-border">
 											{listQuery.data.items.map((member) => (
-												<tr key={member.id} className="align-top">
+												<tr key={member.id} className="align-middle">
 													<td className="px-3 py-3">
 														<p className="font-semibold text-foreground">
 															{member.name}
@@ -655,117 +756,20 @@ export function DtManagerWorkspace() {
 														</span>
 													</td>
 													<td className="px-3 py-3">
-														<div className="flex flex-wrap justify-end gap-1.5">
-															<Button
+														<div className="flex items-center justify-end gap-1">
+															<IconAction
 																size="sm"
-																variant="outline"
+																label={`Lihat detail ${member.name}`}
+																tooltip="Lihat detail"
+																icon={<Eye size={16} aria-hidden="true" />}
 																onClick={() =>
 																	setModal({
 																		kind: "detail",
 																		membershipId: member.id,
 																	})
 																}
-															>
-																Detail
-															</Button>
-															{member.effectiveStatus === "CANDIDATE" && (
-																<>
-																	<Button
-																		size="sm"
-																		onClick={() =>
-																			setModal({ kind: "activate", member })
-																		}
-																	>
-																		Aktifkan
-																	</Button>
-																	<Button
-																		size="sm"
-																		variant="danger"
-																		onClick={() =>
-																			setModal({ kind: "reject", member })
-																		}
-																	>
-																		Tolak
-																	</Button>
-																</>
-															)}
-															{member.effectiveStatus === "ACTIVE" && (
-																<>
-																	<Button
-																		size="sm"
-																		variant="outline"
-																		onClick={() =>
-																			setModal({ kind: "assign", member })
-																		}
-																	>
-																		Penugasan
-																	</Button>
-																	<Button
-																		size="sm"
-																		variant="outline"
-																		onClick={() =>
-																			setModal({ kind: "extend", member })
-																		}
-																	>
-																		Perpanjang
-																	</Button>
-																	<Button
-																		size="sm"
-																		variant="outline"
-																		onClick={() =>
-																			setModal({
-																				kind: "resetPassword",
-																				member,
-																			})
-																		}
-																	>
-																		Reset PW
-																	</Button>
-																	<Button
-																		size="sm"
-																		variant="danger"
-																		onClick={() =>
-																			setModal({ kind: "end", member })
-																		}
-																	>
-																		Akhiri
-																	</Button>
-																</>
-															)}
-															{member.effectiveStatus === "EXPIRED" && (
-																<>
-																	<Button
-																		size="sm"
-																		variant="outline"
-																		onClick={() =>
-																			setModal({ kind: "extend", member })
-																		}
-																	>
-																		Perpanjang
-																	</Button>
-																	<Button
-																		size="sm"
-																		variant="outline"
-																		onClick={() =>
-																			setModal({ kind: "archive", member })
-																		}
-																	>
-																		Arsipkan
-																	</Button>
-																</>
-															)}
-															{(member.effectiveStatus === "ENDED" ||
-																member.effectiveStatus === "REJECTED") && (
-																<Button
-																	size="sm"
-																	variant="outline"
-																	onClick={() =>
-																		setModal({ kind: "archive", member })
-																	}
-																>
-																	Arsipkan
-																</Button>
-															)}
+															/>
+															{renderMemberMenu(member)}
 														</div>
 													</td>
 												</tr>
@@ -776,29 +780,33 @@ export function DtManagerWorkspace() {
 
 								<nav
 									aria-label="Halaman daftar DT"
-									className="flex flex-wrap items-center justify-between gap-3 pt-2"
+									className="flex items-center justify-between gap-3 border-border border-t pt-3"
 								>
-									<Button
-										variant="outline"
-										disabled={page === 0 || listQuery.isFetching}
-										onClick={() => setPage(page - 1)}
-									>
-										Sebelumnya
-									</Button>
-									<span className="text-muted-foreground text-sm">
+									<span className="text-muted-foreground text-xs tabular-nums">
 										{listQuery.data.total} anggota · Halaman {page + 1} dari{" "}
 										{totalPages}
 									</span>
-									<Button
-										variant="outline"
-										disabled={
-											(page + 1) * 20 >= listQuery.data.total ||
-											listQuery.isFetching
-										}
-										onClick={() => setPage(page + 1)}
-									>
-										Berikutnya
-									</Button>
+									<div className="flex items-center gap-1">
+										<IconAction
+											size="sm"
+											label="Halaman sebelumnya"
+											tooltip="Sebelumnya"
+											disabled={page === 0 || listQuery.isFetching}
+											icon={<ChevronLeft size={16} aria-hidden="true" />}
+											onClick={() => setPage(page - 1)}
+										/>
+										<IconAction
+											size="sm"
+											label="Halaman berikutnya"
+											tooltip="Berikutnya"
+											disabled={
+												(page + 1) * 20 >= listQuery.data.total ||
+												listQuery.isFetching
+											}
+											icon={<ChevronRight size={16} aria-hidden="true" />}
+											onClick={() => setPage(page + 1)}
+										/>
+									</div>
 								</nav>
 							</>
 						)}

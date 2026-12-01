@@ -177,33 +177,39 @@ export function DashboardMetricCard({
 					: undefined
 			}
 		>
-			<CardContent className="flex h-full flex-col justify-between gap-3 p-3.5 sm:p-4">
+			<CardContent
+				className={`flex h-full flex-col justify-between ${isComingSoonLike ? "gap-2 p-3 sm:p-3.5" : "gap-3 p-3.5 sm:p-4"}`}
+			>
 				<div className="flex items-center justify-between gap-2">
-					<span className="resora-metric-icon" data-tone={metric.id}>
-						<Icon size={18} aria-hidden="true" />
+					<span
+						className={`resora-metric-icon ${isComingSoonLike ? "!size-8 !rounded-lg" : ""}`}
+						data-tone={metric.id}
+					>
+						<Icon size={isComingSoonLike ? 16 : 18} aria-hidden="true" />
 					</span>
-					{interactive && (
-						<span className="resora-metric-drill" aria-hidden="true">
-							<ArrowUpRight size={15} aria-hidden="true" />
+					{isComingSoonLike ? (
+						<span className="inline-flex shrink-0 items-center rounded-full border border-border bg-surface px-2 py-0.5 font-medium text-[10px] text-muted-foreground">
+							Segera hadir
 						</span>
+					) : (
+						interactive && (
+							<span className="resora-metric-drill" aria-hidden="true">
+								<ArrowUpRight size={15} aria-hidden="true" />
+							</span>
+						)
 					)}
 				</div>
 
 				{isComingSoonLike ? (
-					<div className="space-y-3">
-						<div className="space-y-0.5">
-							<h3
-								className={`resora-metric-title truncate ${isViolationAlert ? "resora-metric-alert-text" : ""}`}
-							>
-								{metric.title}
-							</h3>
-							<p className="resora-metric-substat line-clamp-2">
-								Modul belum aktif
-							</p>
-						</div>
-						<span className="inline-flex w-fit items-center rounded-lg border border-border bg-surface px-2.5 py-0.5 font-semibold text-[11px] text-muted-foreground">
-							Segera hadir
-						</span>
+					<div className="space-y-0.5">
+						<h3
+							className={`resora-metric-title truncate ${isViolationAlert ? "resora-metric-alert-text" : ""}`}
+						>
+							{metric.title}
+						</h3>
+						<p className="resora-metric-substat line-clamp-1">
+							Modul belum aktif
+						</p>
 					</div>
 				) : (
 					<div className="space-y-1.5">

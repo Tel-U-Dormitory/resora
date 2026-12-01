@@ -1,5 +1,6 @@
 "use client";
 
+import { ChevronDown, Database, Download } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -59,11 +60,23 @@ export default function DatabaseBackup() {
 	}
 	return (
 		<Card>
-			<details>
-				<summary className="focus-ring cursor-pointer rounded-xl p-5 font-medium text-sm">
-					Backup database
+			<details className="group">
+				<summary className="focus-ring flex cursor-pointer list-none items-center justify-between gap-3 rounded-xl p-4 font-semibold text-sm sm:p-5">
+					<span className="flex items-center gap-2.5">
+						<Database
+							size={16}
+							aria-hidden="true"
+							className="text-muted-foreground"
+						/>
+						<span>Backup database</span>
+					</span>
+					<ChevronDown
+						size={16}
+						aria-hidden="true"
+						className="shrink-0 text-muted-foreground transition-transform duration-150 group-open:rotate-180"
+					/>
 				</summary>
-				<CardContent className="space-y-3">
+				<CardContent className="space-y-3 border-border border-t pt-4">
 					<p className="text-muted-foreground text-sm">
 						Unduh seluruh data RESORA untuk pemulihan manual. File memuat data
 						pribadi dan informasi autentikasi; simpan dengan aman dan jangan
@@ -71,6 +84,7 @@ export default function DatabaseBackup() {
 					</p>
 					<Button
 						variant="outline"
+						leftIcon={<Download size={15} aria-hidden="true" />}
 						onClick={download}
 						disabled={busy}
 						loading={busy}

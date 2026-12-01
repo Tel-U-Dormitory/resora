@@ -240,8 +240,21 @@ PM-selected object-storage provider; technical realization is specified in
   duplicate handling; FR-EVAL-021 approves export. They do not require permanent
   retention of the original import/export files. File formats, limits and any
   retention of source files must be decided before the affected implementation.
+- **CMS implementation (2026-11-30):** the landing page is a separate service;
+  RESORA implements the CMS and backend only. Editor permission is decided as all
+  active MEDIA SR plus SUPERADMIN; see the [CMS module PRD](modules/cms/prd.md).
+- **Aspirasi Anonim implementation (2026-11-30):** PX-02 is implemented; the
+  open actor questions were decided by best practice at the user's direction
+  (submit: active SR + DT; manage: HCO + SUPERADMIN; publication is
+  maker-checker). Decisions D1–D9 are in the [Aspirasi module PRD](modules/aspirasi/prd.md).
+- **Berita Acara Harian implementation (2026-11-30):** PX-03 internal reports
+  (FR-LOG-001..018, 023, 024) are implemented as a social-feed style module at
+  `/berita-acara`. Actors marked "perlu ACC" were decided by best practice
+  (write: active SR; oversight: Pimpinan SR/INTI + SUPERADMIN for all, KADEP for
+  own department; DT pending). Public publication FR-LOG-019..022 stays pending.
+  Decisions D1–D10 are in the [Berita Acara module PRD](modules/berita-acara/prd.md).
 - **Remaining decisions:** permitted file formats/size/count by purpose (KTM count
-  is already one), retention and purge authority, CMS editor permission mapping,
+  is already one), retention and purge authority,
   public-profile fields/source, publication cache withdrawal target and backup
   RPO/RTO remain TBD. Existing HCO threshold/access questions remain tracked by
   RSA-27/28; category remains Pending under RSA-31. Do not invent these policies.

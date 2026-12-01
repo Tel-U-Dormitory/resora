@@ -38,16 +38,17 @@ export default function AccountPasswordReset({
 					render={
 						<Button
 							variant="ghost"
-							size="icon"
-							className="resora-account-action size-11"
+							size="icon-sm"
+							data-resora-icon-action=""
+							className="resora-account-action text-muted-foreground hover:bg-surface-subtle hover:text-foreground"
 							aria-label={`Reset password ${name}`}
 							onClick={() => setOpen(true)}
 						/>
 					}
 				>
-					<KeyRound size={18} aria-hidden="true" />
+					<KeyRound size={16} aria-hidden="true" />
 				</TooltipTrigger>
-				<TooltipContent className="rounded-lg">Reset password</TooltipContent>
+				<TooltipContent>Reset password</TooltipContent>
 			</Tooltip>
 			{open && (
 				<AccountModal

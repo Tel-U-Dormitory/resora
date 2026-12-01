@@ -8,6 +8,9 @@
 @import "./styles/workspace-events.css";
 @import "./styles/workspace-committee.css";
 @import "./styles/workspace-administration.css";
+@import "./styles/workspace-mobile.css";
+@import "./styles/native.css";
+@import "./styles/daily-log.css";
 
 .resora-scan-line {
 	animation: resora-scan-line 2.4s ease-in-out infinite;
@@ -79,7 +82,7 @@
 
 @theme inline {
 	--font-sans:
-		var(--workspace-font, var(--font-geist-sans)), system-ui, sans-serif;
+		var(--workspace-font, var(--font-plus-jakarta-sans)), system-ui, sans-serif;
 	--font-mono: var(--font-geist-mono), ui-monospace, monospace;
 	--color-surface: var(--surface);
 	--color-primary-hover: var(--primary-hover);
@@ -148,7 +151,6 @@
 
 /* Dialog portals sit outside the workspace; keep shared action sizing consistent. */
 .resora-admin-dialog [data-slot="button"] {
-	min-height: 2.75rem;
 	border-radius: 0.75rem;
 	transition-property: background-color, border-color, box-shadow, color;
 }
@@ -174,15 +176,13 @@
 .resora-workspace main h1:not(.text-xs),
 .resora-workspace main h2,
 .resora-workspace main h3 {
-	overflow-wrap: anywhere;
+	overflow-wrap: break-word;
 }
 .resora-workspace [data-slot="button"] {
 	cursor: pointer;
 }
 .resora-workspace main [data-slot="button"] {
 	cursor: pointer;
-	border-radius: var(--workspace-radius-control, 0.75rem);
-	min-height: 2.75rem;
 	transition-property: background-color, border-color, box-shadow, color;
 }
 .resora-workspace button:disabled {
@@ -190,9 +190,8 @@
 }
 .resora-workspace
 	main
-	:is(input:not([type="checkbox"]):not([type="radio"]), select, textarea) {
-	border-radius: var(--workspace-radius-control, 0.75rem);
-	min-height: 2.75rem;
+	:is(input:not([type="checkbox"]):not([type="radio"]), select) {
+	border-radius: var(--workspace-radius-field, 0.625rem);
 }
 .resora-workspace main :is(input[type="checkbox"], input[type="radio"]) {
 	accent-color: var(--primary);
@@ -210,17 +209,17 @@
 .resora-workspace main th {
 	white-space: nowrap;
 	font-size: 0.75rem;
+	letter-spacing: 0.01em;
 }
 .resora-workspace main tbody tr {
-	transition: background-color 0.15s;
+	transition: background-color 140ms ease;
 }
 .resora-workspace main tbody tr:hover {
-	background: var(--surface-subtle, var(--muted));
-}
-@media (min-width: 640px) {
-	.resora-workspace main [data-slot="button"].h-8 {
-		min-height: 2.25rem;
-	}
+	background: color-mix(
+		in srgb,
+		var(--surface-subtle, var(--muted)) 65%,
+		transparent
+	);
 }
 @media (max-width: 639px) {
 	.resora-workspace
@@ -241,11 +240,11 @@
 	main
 	label
 	> :is(input:not([type="checkbox"]):not([type="radio"]), select, textarea) {
-	margin-top: 0.5rem;
+	margin-top: 0.375rem;
 }
 .resora-workspace header [data-slot="button"] {
-	min-width: 2.75rem;
-	min-height: 2.75rem;
+	min-width: 2.25rem;
+	min-height: 2.25rem;
 }
 [data-mobile="true"][data-sidebar="sidebar"] {
 	--sidebar: var(--surface);
@@ -478,4 +477,66 @@
 		width: 100%;
 		max-width: none;
 	}
+}
+
+/* Dev-only evaluator role switcher (rendered only when evaluator mode is enabled). */
+.resora-evaluator-bar {
+	position: sticky;
+	top: 0;
+	z-index: 70;
+	display: flex;
+	align-items: center;
+	gap: 0.5rem;
+	min-height: 2rem;
+	padding: 0.25rem 1rem;
+	overflow-x: auto;
+	background: #333333;
+	color: #f6f6f6;
+	font-size: 0.75rem;
+	font-family: var(--font-plus-jakarta-sans), system-ui, sans-serif;
+	scrollbar-width: none;
+}
+.resora-evaluator-tag {
+	flex-shrink: 0;
+	border-radius: 999px;
+	background: #fff46e;
+	color: #333333;
+	padding: 0.125rem 0.5rem;
+	font-weight: 700;
+}
+.resora-evaluator-roles {
+	display: flex;
+	gap: 0.25rem;
+}
+.resora-evaluator-bar .resora-evaluator-role {
+	flex-shrink: 0;
+	min-height: 1.5rem;
+	border-radius: 999px;
+	border: 1px solid #626262;
+	padding: 0.125rem 0.625rem;
+	font-size: 0.75rem;
+	font-weight: 600;
+	color: #f6f6f6;
+	cursor: pointer;
+}
+.resora-evaluator-bar .resora-evaluator-role[aria-pressed="true"] {
+	background: #ff6f6f;
+	border-color: #ff6f6f;
+	color: #ffffff;
+}
+.resora-evaluator-bar .resora-evaluator-role:disabled {
+	cursor: progress;
+	opacity: 0.7;
+}
+.resora-evaluator-error {
+	flex-shrink: 0;
+	color: #fca5a5;
+}
+.resora-evaluator-bar {
+	height: 2rem;
+}
+:root:has(.resora-workspace) .resora-evaluator-bar .resora-evaluator-role {
+	min-height: 1.5rem;
+	font-size: 0.75rem;
+	border-radius: 999px;
 }

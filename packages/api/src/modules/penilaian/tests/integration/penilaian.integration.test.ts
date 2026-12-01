@@ -344,7 +344,8 @@ const target = process.env.RESORA_PENILAIAN_TEST_DB_URL;
 			}>(
 				sql`SELECT relname, relrowsecurity FROM pg_class WHERE relname LIKE 'evaluation_%' AND relkind = 'r' ORDER BY relname`,
 			);
-			expect(rls.rows.length).toBe(9);
+			// 9 foundation tables + 3 custom-form tables (forms-prd §8).
+			expect(rls.rows.length).toBe(12);
 			for (const row of rls.rows) {
 				expect(row.relrowsecurity).toBe(true);
 			}

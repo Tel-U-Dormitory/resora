@@ -1,0 +1,326 @@
+"use client";
+
+import { Textarea } from "@resora/ui/components/textarea";
+import { useQuery } from "@tanstack/react-query";
+import { ArrowLeft, Clock3, FileText } from "lucide-react";
+import Image from "next/image";
+import Link from "next/link";
+import { useState } from "react";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
+import { queryClient, trpc, trpcClient } from "@/utils/trpc";
+import { formatViolationDate, violationError } from "./violations-ui";
+
+export function ViolationDetail({
+	reportId,
+	userId,
+	isSuperadmin,
+}: {
+	reportId: string;
+	userId: string;
+	isSuperadmin: boolean;
+}) {
+	const [deleting, setDeleting] = useState(false);
+	const [reason, setReason] = useState("");
+	const [busy, setBusy] = useState(false);
+	const [actionError, setActionError] = useState("");
+	const detail = useQuery({
+		...trpc.violations.detail.queryOptions({ reportId }),
+		retry: false,
+		meta: { errorHandledLocally: true },
+	});
+	const canManage = isSuperadmin || detail.data?.reporterUserId === userId;
+	const audit = useQuery({
+		...trpc.violations.history.queryOptions({ reportId }),
+		enabled: Boolean(detail.data && canManage),
+		retry: false,
+		meta: { errorHandledLocally: true },
+	});
+
+	async function removeReport() {
+		if (!detail.data || busy) return;
+		setBusy(true);
+		setActionError("");
+		try {
+			await trpcClient.violations.remove.mutate({
+				reportId,
+				reason: reason.trim(),
+			});
+			await queryClient
+				.invalidateQueries({ queryKey: trpc.violations.pathKey() })
+				.catch(() => undefined);
+			setDeleting(false);
+			setReason("");
+			await detail.refetch();
+			await audit.refetch();
+		} catch (error) {
+			setActionError(violationError(error));
+			setBusy(false);
+		}
+	}
+
+	return (
+		<section className="resora-page mx-auto max-w-4xl space-y-6">
+			<Link
+				href="/violations"
+				className="inline-flex min-h-10 items-center gap-2 rounded-lg px-2 font-semibold text-muted-foreground text-sm hover:text-foreground"
+			>
+				<ArrowLeft aria-hidden="true" className="size-4" />
+				Kembali ke laporan
+			</Link>
+			{detail.isPending ? (
+				<p role="status" className="py-12 text-center text-muted-foreground">
+					Memuat detail laporan…
+				</p>
+			) : detail.isError ? (
+				<Card className="resora-panel">
+					<CardContent className="space-y-3 p-6" role="alert">
+						<p>{violationError(detail.error)}</p>
+						<Button variant="outline" onClick={() => void detail.refetch()}>
+							Coba lagi
+						</Button>
+					</CardContent>
+				</Card>
+			) : (
+				detail.data && (
+					<article className="space-y-6">
+						<header className="flex flex-wrap items-start justify-between gap-4">
+							<div className="space-y-2">
+								<p className="font-semibold text-primary text-xs uppercase tracking-[0.14em]">
+									Detail laporan
+								</p>
+								<h1 className="font-bold text-2xl tracking-tight">
+									{detail.data.publicCode}
+								</h1>
+								<p className="text-muted-foreground text-sm">
+									Dicatat {formatViolationDate(detail.data.recordedAt)} oleh{" "}
+									{detail.data.reporterName ?? "pelapor"}
+								</p>
+							</div>
+							<span
+								className={`rounded-md px-3 py-1 font-semibold text-xs ${detail.data.deletedAt ? "bg-surface-subtle text-muted-foreground" : "bg-success-tint text-success"}`}
+							>
+								{detail.data.deletedAt ? "Dihapus" : "Aktif"}
+							</span>
+						</header>
+						<div className="grid gap-4 lg:grid-cols-[minmax(0,1.2fr)_minmax(16rem,.8fr)]">
+							<Card className="resora-panel">
+								<CardContent className="space-y-5 p-5 sm:p-6">
+									<div className="grid gap-4 sm:grid-cols-2">
+										<Info
+											label="Nama mahasiswa"
+											value={detail.data.studentName}
+										/>
+										<Info label="NIM" value={detail.data.studentNim} />
+										<Info
+											label="Gedung asrama"
+											value={detail.data.recordedBuildingName}
+										/>
+										<Info
+											label="Tanggal kejadian"
+											value={
+												detail.data.incidentDate
+													? formatViolationDate(detail.data.incidentDate)
+													: null
+											}
+										/>
+									</div>
+									<div className="space-y-2">
+										<h2 className="font-semibold text-sm">Kronologi</h2>
+										<p className="whitespace-pre-wrap break-words rounded-xl bg-muted/50 p-4 text-sm leading-6">
+											{detail.data.description ??
+												"Informasi laporan disamarkan."}
+										</p>
+									</div>
+									{detail.data.deletedAt && (
+										<div className="rounded-xl border border-border p-4">
+											<p className="font-semibold text-sm">
+												Informasi penghapusan
+											</p>
+											<p className="mt-1 text-muted-foreground text-sm">
+												{formatViolationDate(detail.data.deletedAt)}
+												{detail.data.deletedByName
+													? ` · ${detail.data.deletedByName}`
+													: ""}
+											</p>
+											{detail.data.deleteReason && (
+												<p className="mt-2 whitespace-pre-wrap text-sm">
+													{detail.data.deleteReason}
+												</p>
+											)}
+										</div>
+									)}
+								</CardContent>
+							</Card>
+							<Card className="resora-panel">
+								<CardContent className="space-y-3 p-5 sm:p-6">
+									<h2 className="font-semibold text-lg">Bukti KTM</h2>
+									{detail.data.ktm?.url ? (
+										<a
+											href={detail.data.ktm.url}
+											target="_blank"
+											rel="noreferrer"
+											className="block rounded-xl border border-border p-2"
+										>
+											<div className="relative h-80 w-full">
+												<Image
+													src={detail.data.ktm.url}
+													alt={`Bukti KTM untuk ${detail.data.publicCode}`}
+													fill
+													unoptimized
+													className="rounded-lg object-contain"
+												/>
+											</div>
+										</a>
+									) : (
+										<div className="flex min-h-40 flex-col items-center justify-center gap-2 rounded-xl border border-border border-dashed text-center text-muted-foreground">
+											<FileText aria-hidden="true" className="size-6" />
+											<p className="text-sm">
+												Bukti tidak tersedia untuk laporan ini.
+											</p>
+										</div>
+									)}
+								</CardContent>
+							</Card>
+						</div>
+						{canManage && !detail.data.deletedAt && (
+							<Card className="resora-panel">
+								<CardContent className="space-y-4 p-5">
+									<div>
+										<h2 className="font-semibold text-lg">Tindakan laporan</h2>
+										<p className="text-muted-foreground text-sm">
+											Penghapusan menyimpan alasan dan catatan audit.
+										</p>
+									</div>
+									{!deleting ? (
+										<Button variant="danger" onClick={() => setDeleting(true)}>
+											Hapus laporan
+										</Button>
+									) : (
+										<div className="max-w-xl space-y-3">
+											<label
+												htmlFor="delete-reason"
+												className="font-medium text-sm"
+											>
+												Alasan penghapusan
+											</label>
+											<Textarea
+												id="delete-reason"
+												value={reason}
+												maxLength={1000}
+												rows={3}
+												onChange={(event) => setReason(event.target.value)}
+												placeholder="Jelaskan alasan laporan dihapus"
+											/>
+											{actionError && (
+												<p role="alert" className="text-danger text-sm">
+													{actionError}
+												</p>
+											)}
+											<div className="flex flex-wrap gap-2">
+												<Button
+													variant="outline"
+													disabled={busy}
+													onClick={() => {
+														setDeleting(false);
+														setReason("");
+														setActionError("");
+													}}
+												>
+													Batal
+												</Button>
+												<Button
+													variant="danger"
+													disabled={busy || !reason.trim()}
+													loading={busy}
+													onClick={() => void removeReport()}
+												>
+													{busy ? "Menghapus…" : "Konfirmasi hapus"}
+												</Button>
+											</div>
+										</div>
+									)}
+								</CardContent>
+							</Card>
+						)}
+						{canManage && (
+							<Card className="resora-panel">
+								<CardContent className="space-y-4 p-5">
+									<div className="flex items-center gap-2">
+										<Clock3
+											aria-hidden="true"
+											className="size-5 text-primary"
+										/>
+										<div>
+											<h2 className="font-semibold text-lg">
+												Riwayat perubahan
+											</h2>
+											<p className="text-muted-foreground text-sm">
+												Catatan audit laporan ini.
+											</p>
+										</div>
+									</div>
+									{audit.isPending ? (
+										<p role="status" className="text-muted-foreground text-sm">
+											Memuat riwayat…
+										</p>
+									) : audit.isError ? (
+										<div role="alert" className="space-y-2">
+											<p className="text-muted-foreground text-sm">
+												{violationError(audit.error)}
+											</p>
+											<Button
+												variant="outline"
+												size="sm"
+												onClick={() => void audit.refetch()}
+											>
+												Coba lagi
+											</Button>
+										</div>
+									) : audit.data?.length ? (
+										<ol className="space-y-3">
+											{audit.data.map((entry) => (
+												<li
+													key={entry.id}
+													className="rounded-xl bg-surface-subtle p-3.5"
+												>
+													<div className="flex flex-wrap justify-between gap-2">
+														<span className="font-semibold text-sm">
+															{entry.action}
+														</span>
+														<time className="text-muted-foreground text-xs">
+															{formatViolationDate(entry.createdAt)}
+														</time>
+													</div>
+													<p className="mt-1 text-muted-foreground text-sm">
+														{entry.actorName}
+														{entry.reason ? ` · ${entry.reason}` : ""}
+													</p>
+												</li>
+											))}
+										</ol>
+									) : (
+										<p className="text-muted-foreground text-sm">
+											Belum ada catatan perubahan.
+										</p>
+									)}
+								</CardContent>
+							</Card>
+						)}
+					</article>
+				)
+			)}
+		</section>
+	);
+}
+
+function Info({ label, value }: { label: string; value: string | null }) {
+	return (
+		<div className="space-y-1">
+			<p className="text-muted-foreground text-xs">{label}</p>
+			<p className="break-words font-semibold text-sm">
+				{value ?? "Data disamarkan"}
+			</p>
+		</div>
+	);
+}

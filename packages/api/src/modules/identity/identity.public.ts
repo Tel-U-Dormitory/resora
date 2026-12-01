@@ -6,7 +6,10 @@ import {
 	requiresPasswordChange,
 } from "@resora/auth/sr-access";
 import type { Database, DatabaseTransaction } from "@resora/db";
-import { isValidSrAssignment } from "@resora/db/organization";
+import {
+	compareBuildingCodes,
+	isValidSrAssignment,
+} from "@resora/db/organization";
 import { account, session, user } from "@resora/db/schema/auth";
 import {
 	accountAuditLogs,
@@ -26,11 +29,17 @@ import { and, asc, eq, inArray, isNull, or, sql } from "drizzle-orm";
 import { canManageInternalAttendanceManually } from "./identity-policy";
 import { eligibleForManualGrant } from "./permission-catalog";
 
-export { isValidSrAssignment } from "@resora/db/organization";
 export {
+	getDormitoryClassification,
+	isValidSrAssignment,
+} from "@resora/db/organization";
+export {
+	canAccessDailyLog,
 	canAccessPersonalDt,
 	canAccessPersonalSr,
+	canManageAspiration,
 	canManageBroadcast,
+	canManageCms,
 	canManageCommittee,
 	canManageDt,
 	canManageEventScoring,
@@ -38,6 +47,10 @@ export {
 	canManageInternalEvent,
 	canReadAttendancePoints,
 	canReadBroadcast,
+	canSubmitAspiration,
+	canWriteDailyLog,
+	type DailyLogOversight,
+	dailyLogOversight,
 	hasSuperadminPrivilege,
 } from "./identity-policy";
 
@@ -123,11 +136,24 @@ export async function getActiveSrDirectory(
 
 // Narrow reference-data contract for modules that need selectable active buildings.
 export async function getActiveBuildings(db: Database | DatabaseTransaction) {
-	return db
+	const active = await db
 		.select({ id: buildings.id, code: buildings.code, name: buildings.name })
 		.from(buildings)
-		.where(eq(buildings.isActive, true))
-		.orderBy(asc(buildings.code));
+		.where(eq(buildings.isActive, true));
+	return active.sort((a, b) => compareBuildingCodes(a.code, b.code));
+}
+
+// Display names for stored building references, including since-deactivated ones.
+export async function getBuildingNames(
+	db: Database | DatabaseTransaction,
+	buildingIds: readonly string[],
+): Promise<Map<string, string>> {
+	if (!buildingIds.length) return new Map();
+	const rows = await db
+		.select({ id: buildings.id, name: buildings.name })
+		.from(buildings)
+		.where(inArray(buildings.id, [...new Set(buildingIds)]));
+	return new Map(rows.map((row) => [row.id, row.name]));
 }
 
 export async function getActiveBuilding(
@@ -141,6 +167,25 @@ export async function getActiveBuilding(
 		.where(and(eq(buildings.id, buildingId), eq(buildings.isActive, true)));
 	const [building] = await (lock ? query.for("share") : query);
 	return building ?? null;
+}
+
+export async function hasCleanDormPeriodGrant(
+	db: Database | DatabaseTransaction,
+	userId: string,
+	lock = false,
+) {
+	const query = db
+		.select({ userId: userPermissionGrants.userId })
+		.from(userPermissionGrants)
+		.where(
+			and(
+				eq(userPermissionGrants.userId, userId),
+				eq(userPermissionGrants.permissionCode, "CLEAN_DORM_PERIOD_MANAGE"),
+				isNull(userPermissionGrants.revokedAt),
+			),
+		);
+	const [grant] = await (lock ? query.for("share") : query);
+	return Boolean(grant);
 }
 
 // Read-only counterpart for consistent reports; write authorization still uses live locks.

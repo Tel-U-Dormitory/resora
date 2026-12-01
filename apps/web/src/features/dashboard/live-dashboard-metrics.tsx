@@ -3,13 +3,32 @@
 import { Card, CardContent } from "@resora/ui/components/card";
 import { useQuery } from "@tanstack/react-query";
 import { TRPCClientError } from "@trpc/client";
-import { Download, Users } from "lucide-react";
+import {
+	Award,
+	ChartNoAxesColumn,
+	ClipboardCheck,
+	Download,
+	Hourglass,
+	type LucideIcon,
+	Scale,
+	UserCheck,
+	Users,
+} from "lucide-react";
 import { useState } from "react";
-import { Button } from "@/components/ui/button";
+import { IconAction } from "@/components/ui/icon-action";
+import { Skeleton } from "@/components/ui/skeleton";
 import { triggerCsvDownload } from "@/features/penilaian/public";
 import { trpc, trpcClient } from "@/utils/trpc";
+import {
+	ApexChart,
+	baseOptions,
+	type ChartTokens,
+	useChartTokens,
+} from "./apex-chart";
 import type { DashboardMetric } from "./dashboard.contracts";
+import { DashboardHero, type DashboardHeroStat } from "./dashboard-hero";
 import { DashboardMetrics } from "./dashboard-metrics";
+import { DashboardModeTabs } from "./dashboard-mode-tabs";
 import { useDashboardPreview } from "./dashboard-preview-context";
 
 const scoreNumberFormat = new Intl.NumberFormat("id-ID", {
@@ -17,9 +36,11 @@ const scoreNumberFormat = new Intl.NumberFormat("id-ID", {
 });
 
 export function LiveDashboardMetrics({
+	hero,
 	showCleanliness = true,
 	canAccessPenilaian = false,
 }: {
+	hero: { name: string; subtitle: string; badge: string };
 	showCleanliness?: boolean;
 	canAccessPenilaian?: boolean;
 }) {
@@ -34,15 +55,15 @@ export function LiveDashboardMetrics({
 		meta: { errorHandledLocally: true },
 	});
 
-	const liveAttendance = useQuery({
-		...trpc.attendance.ownDashboardSummary.queryOptions(),
+	const liveCommittee = useQuery({
+		...trpc.committee.ownMemberships.queryOptions(),
 		enabled: fixture === null && previewMode === "personal",
 		retry: false,
 		meta: { errorHandledLocally: true },
 	});
 
-	const liveCommittee = useQuery({
-		...trpc.committee.ownMemberships.queryOptions(),
+	const liveAttendance = useQuery({
+		...trpc.attendance.ownDashboardSummary.queryOptions(),
 		enabled: fixture === null && previewMode === "personal",
 		retry: false,
 		meta: { errorHandledLocally: true },
@@ -404,62 +425,172 @@ export function LiveDashboardMetrics({
 		};
 	})();
 
-	const componentBars = personalSummaryReady
+	const attendanceReady =
+		liveAttendance.data?.state === "ready" ? liveAttendance.data : null;
+	const managementSummary =
+		previewMode === "management" &&
+		liveAssessment.data?.mode === "management" &&
+		liveAssessment.data.state === "ready_summary"
+			? liveAssessment.data
+			: null;
+	const showLive = fixture === null;
+	const attendancePct =
+		attendanceReady && attendanceReady.eventCount > 0
+			? Math.round(
+					(attendanceReady.attendedCount / attendanceReady.eventCount) * 100,
+				)
+			: null;
+	const openDetail = (id: DashboardMetric["id"]) =>
+		window.dispatchEvent(
+			new CustomEvent("resora:metric-detail-open", { detail: id }),
+		);
+
+	const heroStats: DashboardHeroStat[] =
+		previewMode === "management"
+			? managementSummary
+				? [
+						{
+							label: "SR dinilai",
+							value: String(managementSummary.assessedCount),
+						},
+						{
+							label: "Kelengkapan",
+							value: `${scoreNumberFormat.format(managementSummary.completionPercentage)}%`,
+						},
+					]
+				: []
+			: [
+					...(attendanceReady
+						? [
+								{
+									label: "Poin kehadiran",
+									value: scoreNumberFormat.format(attendanceReady.totalPoints),
+								},
+							]
+						: []),
+					...(attendancePct !== null
+						? [{ label: "Kehadiran", value: `${attendancePct}%` }]
+						: []),
+				];
+
+	const thresholdLabel =
+		personalSummaryReady?.thresholdStatus === "MEMENUHI_STANDAR"
+			? "Memenuhi standar"
+			: personalSummaryReady?.thresholdStatus === "PERLU_PENINGKATAN"
+				? "Perlu peningkatan"
+				: "Periode final";
+	const tiles: StatTileProps[] =
+		previewMode === "management"
+			? [
+					{
+						tone: "primary",
+						icon: ClipboardCheck,
+						label: "Rata-rata nilai SR",
+						value:
+							managementSummary?.averageScore != null
+								? scoreNumberFormat.format(managementSummary.averageScore)
+								: null,
+						chip: managementSummary
+							? managementSummary.isFinalized
+								? "Final"
+								: "Pra-final"
+							: null,
+						loading: liveAssessment.isPending,
+						onSelect: () => openDetail("assessment"),
+					},
+					{
+						tone: "accent",
+						icon: UserCheck,
+						label: "SR sudah dinilai",
+						value: managementSummary
+							? String(managementSummary.assessedCount)
+							: null,
+						chip: managementSummary
+							? `${scoreNumberFormat.format(managementSummary.completionPercentage)}%`
+							: null,
+						loading: liveAssessment.isPending,
+					},
+					{
+						tone: "success",
+						icon: Hourglass,
+						label: "SR belum dinilai",
+						value: managementSummary
+							? String(managementSummary.unassessedCount)
+							: null,
+						chip: null,
+						loading: liveAssessment.isPending,
+					},
+				]
+			: [
+					{
+						tone: "primary",
+						icon: ClipboardCheck,
+						label: "Nilai akhir",
+						value:
+							personalSummaryReady?.finalScore != null
+								? scoreNumberFormat.format(personalSummaryReady.finalScore)
+								: null,
+						chip: personalSummaryReady ? thresholdLabel : null,
+						loading: liveAssessment.isPending,
+						onSelect: () => openDetail("assessment"),
+					},
+					{
+						tone: "accent",
+						icon: UserCheck,
+						label: "Kegiatan dihadiri",
+						value: attendanceReady
+							? `${attendanceReady.attendedCount}/${attendanceReady.eventCount}`
+							: null,
+						chip: attendancePct !== null ? `${attendancePct}%` : null,
+						loading: liveAttendance.isPending,
+						onSelect: attendanceReady
+							? () => openDetail("attendance")
+							: undefined,
+					},
+					{
+						tone: "success",
+						icon: Users,
+						label: "Kepanitiaan aktif",
+						value:
+							liveCommittee.data != null
+								? String(liveCommittee.data.totalCommittees)
+								: null,
+						chip: null,
+						loading: liveCommittee.isPending,
+					},
+				];
+
+	const components = personalSummaryReady
 		? [
-				{
-					label: "Event Tahunan",
-					value: personalSummaryReady.components.annualWeighted,
-					unit: "",
-				},
-				{
-					label: "Event Bulanan",
-					value: personalSummaryReady.components.monthlyWeighted,
-					unit: "",
-				},
-				{
-					label: "Event Mingguan",
-					value: personalSummaryReady.components.weeklyWeighted,
-					unit: "",
-				},
-				{
-					label: "Penilaian Departemen",
-					value: personalSummaryReady.components.departmentWeighted,
-					unit: "",
-				},
-				{
-					label: "Evaluasi GForm",
-					value: personalSummaryReady.components.gformWeighted,
-					unit: "",
-				},
-				{
-					label: "Kegiatan Eksternal",
-					value: personalSummaryReady.components.externalScoreAverage,
-					unit: "/50",
-				},
-				{
-					label: "Poin Kehadiran",
-					value: personalSummaryReady.attendancePointsTotal,
-					unit: " poin",
-				},
-				{
-					label: "Penyesuaian Poin (+/-)",
-					value: personalSummaryReady.netAdjustmentPoints,
-					unit: " poin",
-				},
-			].filter(
-				(item): item is { label: string; value: number; unit: string } =>
-					item.value !== null,
-			)
+				["Tahunan", personalSummaryReady.components.annualWeighted],
+				["Bulanan", personalSummaryReady.components.monthlyWeighted],
+				["Mingguan", personalSummaryReady.components.weeklyWeighted],
+				["Departemen", personalSummaryReady.components.departmentWeighted],
+				["GForm", personalSummaryReady.components.gformWeighted],
+			].filter((item): item is [string, number] => item[1] !== null)
 		: [];
 
-	const maxBarValue = Math.max(
-		100,
-		...componentBars.map((item) => Math.abs(item.value)),
-	);
-
 	return (
-		<div className="resora-dashboard-kpis-group space-y-5">
+		<div className="resora-dashboard-kpis-group">
+			<DashboardModeTabs />
+			<div className="resora-mm-row resora-mm-row-top">
+				<DashboardHero
+					name={hero.name}
+					subtitle={hero.subtitle}
+					badge={hero.badge}
+					stats={heroStats}
+				/>
+				{showLive && (
+					<div className="resora-mm-tiles">
+						{tiles.map((tile) => (
+							<StatTile key={tile.label} {...tile} />
+						))}
+					</div>
+				)}
+			</div>
+
 			<DashboardMetrics
+				tilesHidden={showLive}
 				showCleanliness={showCleanliness}
 				canAccessPenilaian={canAccessPenilaian}
 				liveAssessmentMetric={liveAssessmentMetric}
@@ -469,182 +600,500 @@ export function LiveDashboardMetrics({
 				personalCsvError={personalCsvError}
 			/>
 
-			{previewMode === "personal" && fixture === null && (
-				<div className="grid grid-cols-1 items-stretch gap-5 min-[1200px]:grid-cols-12">
-					<Card className="flex flex-col min-[1200px]:col-span-7">
-						<CardContent className="flex flex-1 flex-col justify-between gap-4 p-4 sm:p-5">
-							<div className="flex items-start justify-between gap-3">
-								<div className="min-w-0 space-y-0.5">
-									<h3 className="font-bold text-base text-foreground">
-										Statistik Penilaian Pribadi
-									</h3>
-									<p className="truncate text-muted-foreground text-xs">
+			{showLive && previewMode === "personal" && (
+				<div className="resora-mm-row resora-mm-row-charts">
+					<Card className="resora-mm-card">
+						<CardContent className="resora-mm-card-body">
+							<div className="resora-mm-card-head">
+								<div className="min-w-0">
+									<h2 className="resora-mm-card-title">Statistik Penilaian</h2>
+									<p className="resora-mm-card-subtitle">
 										{liveAssessment.data?.periodName ??
-											"Rekap nilai periode final pribadi"}
+											"Komponen nilai berbobot periode final"}
 									</p>
 								</div>
 								{handleDownloadPersonalAssessmentCsv && (
-									<Button
-										type="button"
-										variant="outline"
+									<IconAction
+										icon={Download}
 										size="sm"
-										className="min-h-9 shrink-0 gap-1.5"
+										label="Unduh Rekap Penilaian Pribadi (CSV)"
+										tooltip={
+											personalCsvDownloading
+												? "Mengunduh…"
+												: "Unduh Rekap (CSV)"
+										}
+										loading={personalCsvDownloading}
 										disabled={personalCsvDownloading}
 										onClick={() => void handleDownloadPersonalAssessmentCsv()}
-									>
-										<Download size={14} aria-hidden="true" />
-										<span>
-											{personalCsvDownloading
-												? "Mengunduh…"
-												: "Unduh Rekap (CSV)"}
-										</span>
-									</Button>
+									/>
 								)}
 							</div>
-
 							{personalCsvError && (
 								<p role="alert" className="text-danger text-xs">
 									{personalCsvError}
 								</p>
 							)}
-
 							{personalSummaryReady &&
-							personalSummaryReady.finalScore !== null ? (
-								<div className="space-y-4">
-									<div className="flex items-center justify-between gap-3 rounded-xl border border-border bg-surface-subtle/60 px-4 py-3">
-										<div>
-											<p className="text-muted-foreground text-xs">
-												Nilai Akhir Berbobot
-											</p>
-											<p className="font-bold text-2xl text-foreground tabular-nums">
-												{scoreNumberFormat.format(
-													personalSummaryReady.finalScore,
-												)}
-											</p>
-										</div>
-										<span
-											className={`shrink-0 rounded-full border px-2.5 py-1 font-semibold text-xs ${
-												personalSummaryReady.thresholdStatus ===
-												"MEMENUHI_STANDAR"
-													? "border-success/30 bg-success-tint text-success"
-													: personalSummaryReady.thresholdStatus ===
-															"PERLU_PENINGKATAN"
-														? "border-warning/30 bg-warning-tint text-warning"
-														: "border-border bg-surface text-foreground"
-											}`}
+							personalSummaryReady.finalScore !== null &&
+							components.length > 0 ? (
+								<>
+									<ComponentBarChart components={components} />
+									<div className="resora-mm-footer-stats">
+										<FooterStat
+											tone="primary"
+											icon={ClipboardCheck}
+											value={scoreNumberFormat.format(
+												personalSummaryReady.finalScore,
+											)}
+											chip={thresholdLabel}
+											label="Nilai akhir berbobot"
+										/>
+										{personalSummaryReady.components.externalScoreAverage !==
+											null && (
+											<FooterStat
+												tone="accent"
+												icon={Award}
+												value={`${scoreNumberFormat.format(personalSummaryReady.components.externalScoreAverage)}/50`}
+												label="Kegiatan eksternal"
+											/>
+										)}
+										<FooterStat
+											tone="success"
+											icon={Scale}
+											value={`${personalSummaryReady.netAdjustmentPoints > 0 ? "+" : ""}${scoreNumberFormat.format(personalSummaryReady.netAdjustmentPoints)}`}
+											label="Penyesuaian poin"
+										/>
+										<button
+											type="button"
+											className="resora-mm-button"
+											onClick={() => openDetail("assessment")}
 										>
-											{personalSummaryReady.thresholdStatus ===
-											"MEMENUHI_STANDAR"
-												? "Memenuhi Standar"
-												: personalSummaryReady.thresholdStatus ===
-														"PERLU_PENINGKATAN"
-													? "Perlu Peningkatan"
-													: "Periode Final"}
-										</span>
+											Lihat detail
+										</button>
 									</div>
-
-									<div className="grid grid-cols-1 gap-x-6 gap-y-3 sm:grid-cols-2">
-										{componentBars.map((item) => {
-											const pct = Math.min(
-												100,
-												Math.max(
-													4,
-													Math.round(
-														(Math.max(0, item.value) / maxBarValue) * 100,
-													),
-												),
-											);
-											return (
-												<div key={item.label} className="space-y-1.5">
-													<div className="flex items-baseline justify-between gap-2 text-xs">
-														<span className="truncate font-medium text-foreground">
-															{item.label}
-														</span>
-														<span className="shrink-0 font-semibold text-foreground tabular-nums">
-															{scoreNumberFormat.format(item.value)}
-															{item.unit}
-														</span>
-													</div>
-													<div className="h-2 overflow-hidden rounded-full border border-border-control/40 bg-surface-subtle">
-														<div
-															className="h-full rounded-full bg-primary transition-[width] duration-300"
-															style={{
-																width: `${item.value <= 0 ? 0 : pct}%`,
-															}}
-														/>
-													</div>
-												</div>
-											);
-										})}
-									</div>
-								</div>
+								</>
 							) : (
-								<p className="text-muted-foreground text-sm">
-									{liveAssessment.isPending
-										? "Memuat statistik penilaian pribadi…"
-										: liveAssessment.data && "message" in liveAssessment.data
-											? liveAssessment.data.message
-											: "Nilai final pribadi tersedia setelah periode difinalisasi."}
-								</p>
+								<ChartEmpty
+									message={
+										liveAssessment.isPending
+											? "Memuat statistik penilaian pribadi…"
+											: liveAssessment.data && "message" in liveAssessment.data
+												? liveAssessment.data.message
+												: "Nilai final pribadi tersedia setelah periode difinalisasi."
+									}
+								/>
 							)}
 						</CardContent>
 					</Card>
 
-					<Card className="flex flex-col min-[1200px]:col-span-5">
-						<CardContent className="flex flex-1 flex-col gap-4 p-4 sm:p-5">
-							<div className="flex items-start justify-between gap-3">
-								<div className="min-w-0 space-y-0.5">
-									<h3 className="font-bold text-base text-foreground">
-										Keaktifan Kepanitiaan
-									</h3>
-									<p className="text-muted-foreground text-xs">
-										Riwayat divisi dan jabatan kepanitiaan aktifmu
+					<Card className="resora-mm-card">
+						<CardContent className="resora-mm-card-body">
+							<div className="resora-mm-card-head">
+								<div className="min-w-0">
+									<h2 className="resora-mm-card-title">Kehadiran</h2>
+									<p className="resora-mm-card-subtitle">
+										{liveAttendance.data?.periodName ?? "Periode menjabat"}
 									</p>
 								</div>
-								<span className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full border border-border bg-surface-subtle px-2.5 py-1 font-bold text-foreground text-xs tabular-nums">
-									<Users size={13} aria-hidden="true" />
-									{liveCommittee.data?.totalCommittees ?? 0} kepanitiaan
-								</span>
 							</div>
-
-							{liveCommittee.isPending ? (
-								<p className="text-muted-foreground text-sm">
-									Memuat riwayat kepanitiaan…
-								</p>
-							) : liveCommittee.error ? (
-								<p role="alert" className="text-danger text-sm">
-									Data keaktifan kepanitiaan belum dapat dimuat.
-								</p>
-							) : (liveCommittee.data?.items.length ?? 0) === 0 ? (
-								<p className="text-muted-foreground text-sm">
-									Belum terdaftar pada kepanitiaan apa pun di periode ini.
-								</p>
-							) : (
-								<ul className="divide-y divide-border rounded-xl border border-border bg-surface-subtle/35">
-									{liveCommittee.data?.items.map((item) => (
-										<li
-											key={`${item.committeeId}:${item.divisionName}:${item.positionCode}`}
-											className="flex items-center justify-between gap-3 px-4 py-3"
-										>
-											<div className="min-w-0 flex-1 space-y-0.5">
-												<p className="truncate font-semibold text-foreground text-sm">
-													{item.committeeName}
-												</p>
-												<p className="truncate text-muted-foreground text-xs">
-													Divisi {item.divisionName}
-												</p>
-											</div>
-											<span className="shrink-0 whitespace-nowrap rounded-full border border-border bg-surface px-2.5 py-0.5 font-semibold text-foreground text-xs">
-												{item.positionCode}
+							{attendanceReady ? (
+								<>
+									<SemiDonut
+										label="Kegiatan"
+										total={attendanceReady.eventCount}
+										segments={[
+											{
+												name: "Hadir",
+												value: attendanceReady.attendedCount,
+												token: "--chart-2",
+											},
+											{
+												name: "Tidak hadir",
+												value: attendanceReady.absentCount,
+												token: "--chart-1",
+											},
+										]}
+									/>
+									{attendancePct !== null && (
+										<p className="resora-mm-center-chip">
+											<span className="resora-mm-chip" data-tone="success">
+												{attendancePct}% hadir
 											</span>
+										</p>
+									)}
+									<ul className="resora-mm-legend">
+										<li>
+											<span data-token="chart-2" aria-hidden="true" />
+											Hadir · <strong>{attendanceReady.attendedCount}</strong>
 										</li>
-									))}
-								</ul>
+										<li>
+											<span data-token="chart-1" aria-hidden="true" />
+											Tidak hadir ·{" "}
+											<strong>{attendanceReady.absentCount}</strong>
+										</li>
+									</ul>
+									<p className="resora-mm-note">
+										Total poin kehadiran{" "}
+										<strong>
+											{scoreNumberFormat.format(attendanceReady.totalPoints)}{" "}
+											poin
+										</strong>
+									</p>
+								</>
+							) : (
+								<ChartEmpty
+									message={
+										liveAttendance.isPending
+											? "Memuat kehadiran pribadi…"
+											: liveAttendance.error
+												? "Ringkasan kehadiran pribadi belum dapat dimuat."
+												: liveAttendance.data &&
+														"message" in liveAttendance.data
+													? liveAttendance.data.message
+													: "Ringkasan kehadiran belum tersedia."
+									}
+								/>
 							)}
 						</CardContent>
 					</Card>
 				</div>
 			)}
+
+			{showLive && previewMode === "management" && (
+				<div className="resora-mm-row resora-mm-row-charts">
+					<Card className="resora-mm-card">
+						<CardContent className="resora-mm-card-body">
+							<div className="resora-mm-card-head">
+								<div className="min-w-0">
+									<h2 className="resora-mm-card-title">Progres Penilaian SR</h2>
+									<p className="resora-mm-card-subtitle">
+										{liveAssessment.data?.periodName ?? "Periode evaluasi"}
+									</p>
+								</div>
+								{managementSummary && (
+									<span className="resora-mm-chip" data-tone="neutral">
+										{managementSummary.isFinalized
+											? "Periode final"
+											: "Berjalan (pra-final)"}
+									</span>
+								)}
+							</div>
+							{managementSummary ? (
+								<>
+									<SemiDonut
+										label="SR"
+										total={
+											managementSummary.assessedCount +
+											managementSummary.unassessedCount
+										}
+										segments={[
+											{
+												name: "Sudah dinilai",
+												value: managementSummary.assessedCount,
+												token: "--chart-2",
+											},
+											{
+												name: "Belum dinilai",
+												value: managementSummary.unassessedCount,
+												token: "--chart-1",
+											},
+										]}
+									/>
+									<ul className="resora-mm-legend">
+										<li>
+											<span data-token="chart-2" aria-hidden="true" />
+											Sudah dinilai ·{" "}
+											<strong>{managementSummary.assessedCount}</strong>
+										</li>
+										<li>
+											<span data-token="chart-1" aria-hidden="true" />
+											Belum dinilai ·{" "}
+											<strong>{managementSummary.unassessedCount}</strong>
+										</li>
+									</ul>
+								</>
+							) : (
+								<ChartEmpty
+									message={
+										liveAssessment.isPending
+											? "Memuat progres penilaian…"
+											: liveAssessment.error
+												? "Data penilaian belum dapat dimuat."
+												: liveAssessment.data &&
+														"message" in liveAssessment.data
+													? liveAssessment.data.message
+													: "Ringkasan penilaian belum tersedia."
+									}
+								/>
+							)}
+						</CardContent>
+					</Card>
+					<Card className="resora-mm-card">
+						<CardContent className="resora-mm-card-body">
+							<div className="resora-mm-card-head">
+								<div className="min-w-0">
+									<h2 className="resora-mm-card-title">
+										Kelengkapan Penilaian
+									</h2>
+									<p className="resora-mm-card-subtitle">
+										Persentase SR yang sudah dinilai lengkap
+									</p>
+								</div>
+							</div>
+							{managementSummary ? (
+								<>
+									<RadialProgress
+										percent={managementSummary.completionPercentage}
+										label="Kelengkapan"
+									/>
+									{managementSummary.averageScore !== null && (
+										<div className="resora-mm-footer-stats">
+											<FooterStat
+												tone="primary"
+												icon={ClipboardCheck}
+												value={scoreNumberFormat.format(
+													managementSummary.averageScore,
+												)}
+												label="Rata-rata nilai SR"
+											/>
+										</div>
+									)}
+								</>
+							) : (
+								<ChartEmpty
+									message={
+										liveAssessment.isPending
+											? "Memuat kelengkapan…"
+											: "Ringkasan penilaian belum tersedia."
+									}
+								/>
+							)}
+						</CardContent>
+					</Card>
+				</div>
+			)}
+		</div>
+	);
+}
+
+type Tone = "primary" | "accent" | "success" | "warning";
+type StatTileProps = {
+	tone: Tone;
+	icon: LucideIcon;
+	label: string;
+	value: string | null;
+	chip: string | null;
+	loading: boolean;
+	onSelect?: () => void;
+};
+
+function StatTile({
+	tone,
+	icon: Icon,
+	label,
+	value,
+	chip,
+	loading,
+	onSelect,
+}: StatTileProps) {
+	const body = (
+		<>
+			<span className="resora-mm-tile-icon" aria-hidden="true">
+				<Icon size={22} strokeWidth={1.75} />
+			</span>
+			<span className="resora-mm-tile-value">
+				{loading ? (
+					<Skeleton className="h-6 w-14" />
+				) : (
+					<span>{value ?? "—"}</span>
+				)}
+				{!loading && chip && (
+					<span className="resora-mm-tile-chip">{chip}</span>
+				)}
+			</span>
+			<span className="resora-mm-tile-label">{label}</span>
+		</>
+	);
+	return onSelect ? (
+		<button
+			type="button"
+			className="resora-mm-tile focus-ring"
+			data-tone={tone}
+			onClick={onSelect}
+			aria-label={`${label}: ${value ?? "belum tersedia"}. Lihat detail`}
+		>
+			{body}
+		</button>
+	) : (
+		<div className="resora-mm-tile" data-tone={tone}>
+			{body}
+		</div>
+	);
+}
+
+function FooterStat({
+	tone,
+	icon: Icon,
+	value,
+	label,
+	chip,
+}: {
+	tone: Tone;
+	icon: LucideIcon;
+	value: string;
+	label: string;
+	chip?: string;
+}) {
+	return (
+		<div className="resora-mm-footer-stat" data-tone={tone}>
+			<span className="resora-mm-footer-icon" aria-hidden="true">
+				<Icon size={20} strokeWidth={1.75} />
+			</span>
+			<span className="min-w-0">
+				<span className="resora-mm-footer-value">
+					{value}
+					{chip && <span className="resora-mm-chip">{chip}</span>}
+				</span>
+				<span className="resora-mm-footer-label">{label}</span>
+			</span>
+		</div>
+	);
+}
+
+function ComponentBarChart({ components }: { components: [string, number][] }) {
+	const tokens = useChartTokens();
+	if (!tokens) return <div className="resora-chart-placeholder" />;
+	const base = baseOptions(tokens);
+	return (
+		<ApexChart
+			themeKey={tokens["--heading"]}
+			type="bar"
+			height={300}
+			label={`Komponen nilai berbobot: ${components
+				.map(([name, value]) => `${name} ${scoreNumberFormat.format(value)}`)
+				.join(", ")}`}
+			series={[{ name: "Nilai berbobot", data: components.map((c) => c[1]) }]}
+			options={{
+				...base,
+				colors: [tokens["--chart-1"]],
+				plotOptions: {
+					bar: {
+						columnWidth: "32%",
+						borderRadius: 6,
+						borderRadiusApplication: "end",
+						distributed: false,
+					},
+				},
+				xaxis: {
+					categories: components.map((c) => c[0]),
+					axisBorder: { show: false },
+					axisTicks: { show: false },
+				},
+				yaxis: {
+					labels: {
+						formatter: (value) => scoreNumberFormat.format(value),
+					},
+				},
+				tooltip: {
+					...base.tooltip,
+					y: { formatter: (value) => scoreNumberFormat.format(value) },
+				},
+			}}
+		/>
+	);
+}
+
+function SemiDonut({
+	segments,
+	total,
+	label,
+}: {
+	segments: { name: string; value: number; token: keyof ChartTokens }[];
+	total: number;
+	label: string;
+}) {
+	const tokens = useChartTokens();
+	if (!tokens) return <div className="resora-chart-placeholder" />;
+	const base = baseOptions(tokens);
+	return (
+		<div className="resora-mm-semidonut">
+			<ApexChart
+				themeKey={tokens["--heading"]}
+				type="donut"
+				height={240}
+				label={segments.map((s) => `${s.name} ${s.value}`).join(", ")}
+				series={segments.map((s) => s.value)}
+				options={{
+					...base,
+					labels: segments.map((s) => s.name),
+					colors: segments.map((s) => tokens[s.token]),
+					stroke: { width: 3, colors: [tokens["--surface"]] },
+					plotOptions: {
+						pie: {
+							startAngle: -90,
+							endAngle: 90,
+							offsetY: 10,
+							donut: { size: "80%" },
+						},
+					},
+					grid: { padding: { bottom: -90 } },
+				}}
+			/>
+			<div className="resora-mm-semidonut-center">
+				<strong>{total}</strong>
+				<span>{label}</span>
+			</div>
+		</div>
+	);
+}
+
+function RadialProgress({
+	percent,
+	label,
+}: {
+	percent: number;
+	label: string;
+}) {
+	const tokens = useChartTokens();
+	if (!tokens) return <div className="resora-chart-placeholder" />;
+	const base = baseOptions(tokens);
+	return (
+		<ApexChart
+			themeKey={tokens["--heading"]}
+			type="radialBar"
+			height={260}
+			label={`${label} ${scoreNumberFormat.format(percent)}%`}
+			series={[Math.round(percent * 10) / 10]}
+			options={{
+				...base,
+				colors: [tokens["--chart-1"]],
+				labels: [label],
+				plotOptions: {
+					radialBar: {
+						hollow: { size: "62%" },
+						track: { background: tokens["--chart-track"] },
+						dataLabels: {
+							name: { color: tokens["--text-secondary"], fontSize: "13px" },
+							value: {
+								color: tokens["--heading"],
+								fontSize: "26px",
+								fontWeight: 600,
+								formatter: (value) => `${scoreNumberFormat.format(value)}%`,
+							},
+						},
+					},
+				},
+				stroke: { lineCap: "round" },
+			}}
+		/>
+	);
+}
+
+function ChartEmpty({ message }: { message: string }) {
+	return (
+		<div className="resora-chart-empty">
+			<ChartNoAxesColumn size={20} aria-hidden="true" />
+			<p>{message}</p>
 		</div>
 	);
 }

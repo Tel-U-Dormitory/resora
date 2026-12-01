@@ -16,11 +16,14 @@ import {
 	Plus,
 	RotateCcw,
 	SlidersHorizontal,
+	X,
 } from "lucide-react";
 import { type FormEvent, type ReactNode, useEffect, useState } from "react";
 import { EmptyState } from "@/components/empty-state";
+import { usePageSubnav, useUrlTab } from "@/components/page-subnav";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import { IconAction } from "@/components/ui/icon-action";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
 	buildings,
@@ -41,11 +44,13 @@ function Modal({
 	title,
 	description,
 	close,
+	footer,
 	children,
 }: {
 	title: string;
 	description: string;
 	close: () => void;
+	footer?: ReactNode;
 	children: ReactNode;
 }) {
 	return (
@@ -55,25 +60,32 @@ function Modal({
 				if (!open) close();
 			}}
 		>
-			<DialogContent className="max-h-[85dvh] overflow-y-auto rounded-2xl p-5 sm:max-w-lg sm:p-6">
-				<div className="space-y-1">
-					<DialogTitle className="font-bold text-xl tracking-tight">
-						{title}
-					</DialogTitle>
-					<DialogDescription className="text-muted-foreground text-sm">
-						{description}
-					</DialogDescription>
-				</div>
-				<div className="mt-4">{children}</div>
-				<div className="mt-5 flex justify-end border-border border-t pt-4">
+			<DialogContent className="flex max-h-[85dvh] flex-col overflow-hidden rounded-2xl p-0 sm:max-w-lg">
+				<div className="flex items-start justify-between gap-3 border-border border-b px-5 py-4">
+					<div className="min-w-0 space-y-0.5">
+						<DialogTitle className="font-bold text-lg tracking-tight sm:text-xl">
+							{title}
+						</DialogTitle>
+						<DialogDescription className="text-muted-foreground text-xs sm:text-sm">
+							{description}
+						</DialogDescription>
+					</div>
 					<Button
-						variant="outline"
-						className="min-h-11 w-full rounded-xl sm:w-auto"
+						type="button"
+						variant="ghost"
+						size="icon-sm"
+						aria-label="Tutup dialog"
 						onClick={close}
 					>
-						Tutup
+						<X size={16} aria-hidden="true" />
 					</Button>
 				</div>
+				<div className="flex-1 overflow-y-auto px-5 py-4">{children}</div>
+				{footer && (
+					<div className="border-border border-t bg-surface px-5 py-3.5">
+						{footer}
+					</div>
+				)}
 			</DialogContent>
 		</Dialog>
 	);
@@ -102,7 +114,21 @@ export function ViolationsWorkspace({ fixedAdmin }: { fixedAdmin?: boolean }) {
 	const [demoAdmin, setAdmin] = useState(false);
 	const admin = fixedAdmin ?? demoAdmin;
 	const [filtersOpen, setFiltersOpen] = useState(false);
-	const [view, setView] = useState<View>(views[0]);
+	const [viewId, setViewId] = useUrlTab(
+		["active", "deleted"] as const,
+		"active",
+	);
+	const view: View = viewId === "deleted" ? views[1] : views[0];
+	const setView = (next: View) =>
+		setViewId(next === views[1] ? "deleted" : "active");
+	usePageSubnav(
+		"violations",
+		[
+			{ id: "active", label: views[0] },
+			{ id: "deleted", label: views[1] },
+		],
+		viewId,
+	);
 	const [panel, setPanel] = useState<Panel>();
 	const [draft, setDraft] = useState<Draft>();
 	const [notice, setNotice] = useState("");
@@ -248,8 +274,7 @@ export function ViolationsWorkspace({ fixedAdmin }: { fixedAdmin?: boolean }) {
 					</p>
 				</div>
 				<Button
-					size="lg"
-					className="min-h-11 w-full rounded-xl sm:w-auto"
+					className="w-full sm:w-auto"
 					leftIcon={<Plus size={18} aria-hidden="true" />}
 					onClick={() => {
 						setNotice("");
@@ -263,7 +288,7 @@ export function ViolationsWorkspace({ fixedAdmin }: { fixedAdmin?: boolean }) {
 			<Card className="rounded-2xl border-border bg-surface shadow-none">
 				<CardContent className="flex flex-col gap-3 p-3.5 sm:flex-row sm:items-center sm:justify-between sm:p-4">
 					<div className="flex flex-wrap items-center gap-2.5">
-						<span className="inline-flex items-center rounded-full border border-amber-500/35 bg-amber-500/10 px-2.5 py-0.5 font-semibold text-amber-800 text-xs dark:text-amber-300">
+						<span className="inline-flex items-center rounded-full border border-border bg-[var(--warning-tint)] px-2.5 py-0.5 font-semibold text-warning text-xs">
 							Preview sintetis
 						</span>
 						<p className="text-muted-foreground text-sm">
@@ -296,7 +321,7 @@ export function ViolationsWorkspace({ fixedAdmin }: { fixedAdmin?: boolean }) {
 			{notice && (
 				<p
 					role="status"
-					className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3.5 py-2.5 font-medium text-emerald-800 text-sm dark:text-emerald-300"
+					className="rounded-xl border border-border bg-[var(--success-tint)] px-3.5 py-2.5 font-medium text-sm text-success"
 				>
 					{notice}
 				</p>
@@ -305,7 +330,7 @@ export function ViolationsWorkspace({ fixedAdmin }: { fixedAdmin?: boolean }) {
 			<Tabs
 				value={view}
 				onValueChange={(next) => setView(next as View)}
-				className="w-full sm:w-auto"
+				className="resora-subnav-tabs w-full sm:w-auto"
 			>
 				<TabsList
 					aria-label="Tampilan pelanggaran"
@@ -336,7 +361,7 @@ export function ViolationsWorkspace({ fixedAdmin }: { fixedAdmin?: boolean }) {
 					<div className="flex flex-wrap items-center gap-2 sm:col-start-2 sm:justify-end">
 						<Button
 							variant="outline"
-							className="min-h-11 flex-1 rounded-xl sm:flex-initial"
+							className="flex-1 sm:flex-initial"
 							leftIcon={<SlidersHorizontal size={16} aria-hidden="true" />}
 							aria-expanded={filtersOpen}
 							aria-controls="violations-filters"
@@ -346,14 +371,12 @@ export function ViolationsWorkspace({ fixedAdmin }: { fixedAdmin?: boolean }) {
 							{activeFilterCount ? ` (${activeFilterCount})` : ""}
 						</Button>
 						{hasAnyFilter && (
-							<Button
-								variant="ghost"
-								className="min-h-11 rounded-xl"
-								leftIcon={<RotateCcw size={15} aria-hidden="true" />}
+							<IconAction
+								icon={RotateCcw}
+								label="Reset filter pelanggaran"
+								tooltip="Reset filter"
 								onClick={resetFilters}
-							>
-								Reset
-							</Button>
+							/>
 						)}
 					</div>
 					<div
@@ -441,8 +464,8 @@ export function ViolationsWorkspace({ fixedAdmin }: { fixedAdmin?: boolean }) {
 						{visible.map((report) => (
 							<li key={report.code}>
 								<Card className="rounded-2xl border-border bg-surface shadow-none transition-colors hover:border-border-control">
-									<CardContent className="flex flex-col gap-3.5 p-3.5 sm:flex-row sm:items-center sm:justify-between sm:p-4">
-										<div className="min-w-0 space-y-1.5">
+									<CardContent className="flex items-center justify-between gap-3 p-3.5 sm:p-4">
+										<div className="min-w-0 flex-1 space-y-1.5">
 											<div className="flex flex-wrap items-center gap-2">
 												<span className="inline-flex items-center rounded-md bg-muted px-2 py-0.5 font-mono font-semibold text-muted-foreground text-xs">
 													{report.code}
@@ -487,19 +510,16 @@ export function ViolationsWorkspace({ fixedAdmin }: { fixedAdmin?: boolean }) {
 											)}
 										</div>
 										{(!report.deleted || admin) && (
-											<Button
-												variant="outline"
-												className="min-h-11 w-full shrink-0 rounded-xl sm:w-auto"
-												rightIcon={
-													<ChevronRight size={16} aria-hidden="true" />
-												}
-												aria-label={`Lihat detail ${report.code}`}
+											<IconAction
+												icon={ChevronRight}
+												label={`Lihat detail ${report.code}`}
+												tooltip="Lihat detail"
+												size="sm"
+												className="shrink-0"
 												onClick={() =>
 													setPanel({ kind: "detail", code: report.code })
 												}
-											>
-												Lihat detail
-											</Button>
+											/>
 										)}
 									</CardContent>
 								</Card>
@@ -519,7 +539,6 @@ export function ViolationsWorkspace({ fixedAdmin }: { fixedAdmin?: boolean }) {
 							hasAnyFilter ? (
 								<Button
 									variant="outline"
-									className="min-h-11 rounded-xl"
 									leftIcon={<RotateCcw size={16} aria-hidden="true" />}
 									onClick={resetFilters}
 								>
@@ -527,7 +546,6 @@ export function ViolationsWorkspace({ fixedAdmin }: { fixedAdmin?: boolean }) {
 								</Button>
 							) : view === views[0] ? (
 								<Button
-									className="min-h-11 rounded-xl"
 									leftIcon={<Plus size={16} aria-hidden="true" />}
 									onClick={() => {
 										setNotice("");
@@ -562,16 +580,10 @@ export function ViolationsWorkspace({ fixedAdmin }: { fixedAdmin?: boolean }) {
 								<strong className="font-bold">{draft.building}</strong>?
 							</p>
 							<div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-								<Button
-									className="min-h-11 rounded-xl"
-									variant="outline"
-									onClick={() => setDraft(undefined)}
-								>
+								<Button variant="outline" onClick={() => setDraft(undefined)}>
 									Tidak, kembali ke form
 								</Button>
-								<Button className="min-h-11 rounded-xl" onClick={create}>
-									Ya, simpan laporan
-								</Button>
+								<Button onClick={create}>Ya, simpan laporan</Button>
 							</div>
 						</div>
 					)}
@@ -617,7 +629,7 @@ export function ViolationsWorkspace({ fixedAdmin }: { fixedAdmin?: boolean }) {
 						<Button
 							type="submit"
 							variant="danger"
-							className="min-h-11 w-full rounded-xl sm:w-auto sm:justify-self-start"
+							className="w-full sm:w-auto sm:justify-self-start"
 						>
 							Hapus laporan simulasi
 						</Button>
@@ -626,8 +638,34 @@ export function ViolationsWorkspace({ fixedAdmin }: { fixedAdmin?: boolean }) {
 			)}
 
 			{panel?.kind === "detail" && selected && (!selected.deleted || admin) && (
-				<Modal title="Detail laporan" description={selected.code} close={close}>
-					<dl className="grid gap-3 rounded-xl border border-border bg-surface-subtle/60 p-3.5 text-sm sm:grid-cols-2">
+				<Modal
+					title="Detail laporan"
+					description={selected.code}
+					close={close}
+					footer={
+						canChange ? (
+							<div className="grid grid-cols-2 gap-2.5">
+								<Button
+									variant="outline"
+									onClick={() =>
+										setPanel({ kind: "edit", code: selected.code })
+									}
+								>
+									Edit laporan
+								</Button>
+								<Button
+									variant="danger"
+									onClick={() =>
+										setPanel({ kind: "delete", code: selected.code })
+									}
+								>
+									Hapus laporan
+								</Button>
+							</div>
+						) : undefined
+					}
+				>
+					<dl className="grid grid-cols-2 gap-x-4 gap-y-3 rounded-xl border border-border bg-surface-subtle/50 p-3.5 text-sm">
 						{Object.entries({
 							Mahasiswa: selected.name,
 							NIM: selected.nim,
@@ -640,7 +678,11 @@ export function ViolationsWorkspace({ fixedAdmin }: { fixedAdmin?: boolean }) {
 						}).map(([label, value]) => (
 							<div
 								key={label}
-								className={label === "Keterangan" ? "sm:col-span-2" : undefined}
+								className={
+									label === "Mahasiswa" || label === "Keterangan"
+										? "col-span-2"
+										: undefined
+								}
 							>
 								<dt className="text-muted-foreground text-xs">{label}</dt>
 								<dd className="mt-0.5 whitespace-pre-wrap font-medium text-foreground">
@@ -724,27 +766,6 @@ export function ViolationsWorkspace({ fixedAdmin }: { fixedAdmin?: boolean }) {
 								</div>
 							)}
 						</section>
-					)}
-
-					{canChange && (
-						<div className="mt-5 grid grid-cols-2 gap-2.5">
-							<Button
-								className="min-h-11 rounded-xl"
-								variant="outline"
-								onClick={() => setPanel({ kind: "edit", code: selected.code })}
-							>
-								Edit laporan
-							</Button>
-							<Button
-								className="min-h-11 rounded-xl"
-								variant="danger"
-								onClick={() =>
-									setPanel({ kind: "delete", code: selected.code })
-								}
-							>
-								Hapus laporan
-							</Button>
-						</div>
 					)}
 				</Modal>
 			)}

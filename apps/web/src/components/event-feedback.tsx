@@ -156,6 +156,12 @@ function StatusToneIcon({ tone }: { tone: BadgeTone }) {
 	);
 }
 
+/** Label and tone for a status code, for compact native status dots. */
+export function statusMeta(status: string): { label: string; tone: BadgeTone } {
+	const { label, tone } = statuses[status] ?? statuses.NONE;
+	return { label, tone };
+}
+
 export function StatusBadge({ status }: { status: string }) {
 	const { label, tone, style } = statuses[status] ?? statuses.NONE;
 	return (

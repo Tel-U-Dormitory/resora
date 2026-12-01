@@ -176,9 +176,46 @@ For the isolated Docker database:
 
 1. Store a strong generated password in ignored `.private/postgres-password` (mode 0600), or set Compose `POSTGRES_PASSWORD_FILE` to another private absolute password-file path. There is no development credential fallback. The secret is mounted only in PostgreSQL; backend credentials use the existing private server environment.
 2. Run `docker compose --profile local-db up -d --wait postgres` only on the approved local development host. The existing service uses PostgreSQL 18, its own `resora_postgres_data` persistent volume, an internal network shared only with the backend, and loopback-only port `127.0.0.1:5432`. Container recreation preserves this volume; `down -v` destroys it. Never attach an existing PostgreSQL 18 data directory to PostgreSQL 17.
-3. Configure the backend privately with `DATABASE_URL=postgresql://<role>:<encoded-password>@postgres:5432/resora`. Clear remote `DB_SSL_CA`/SSL URL options and clear or deliberately realign `DIRECT_DB_URL`. Provision a reviewed runtime role with application access and SELECT on all application tables/sequences for exports; bootstrap `postgres` is not the intended production runtime role. Password-file changes do not rotate credentials of an initialized database.
-4. Review/apply the existing migrations only to the explicitly approved new local database; no real-data transfer is included here. Use the low-level Drizzle Kit command with the verified local Varlock configuration (`pnpm --dir packages/db exec drizzle-kit migrate`), rather than the Supabase-only `db:migrate dev|prod` wrapper. Host development tools may use `localhost:5432`; containers use `postgres:5432`. Do not run `db:push` or overwrite existing data.
+3. For Windows host development, configure the private `apps/server/.env` with `NODE_ENV=development` and `DATABASE_URL=postgresql://<role>:<encoded-password>@127.0.0.1:5432/resora`. Set `DIRECT_DB_URL` to the same endpoint if a separate migration role is needed. Clear remote `DB_SSL_CA` and URL options. A containerized backend uses `postgres:5432/resora` on the Docker network. Provision a reviewed runtime role with application access and SELECT on all application tables/sequences for exports. Password-file changes do not rotate credentials of an initialized database.
+4. Follow the guarded host migration procedure below and review the target and pending migrations before authorizing application.
 5. Build/start the local stack with `docker compose --profile local-db up -d --build` after schema preparation. Existing web/server env files are required as BuildKit secrets. Browser API remains `http://localhost:3000`, SSR uses `SERVER_URL=http://server:3000`. Server `/` is process liveness, not schema/database readiness; verify backend connectivity/login separately before directing users here.
+
+### Migrate local PostgreSQL from Windows
+
+Run from the repository root with dependencies installed, Docker Desktop running and `resora-postgres` healthy. If PostgreSQL is already running, start at `docker port`. If the workstation needs the local Compose network override, include `-f docker-compose.yml -f docker-compose.local.yml` before `--profile` in the start command. Confirm the published port reads `127.0.0.1:5432`.
+
+```powershell
+docker compose --profile local-db up -d --wait postgres
+docker port resora-postgres 5432/tcp
+pnpm.cmd run db:migrate:local --check
+```
+
+The preview reads Varlock's shared server database settings, verifies the loopback TCP peer, connected database, role and `public` schema, and checks that the database is empty or has a matching prefix of the branch's Drizzle history. Both configured URLs must use `127.0.0.1:5432/resora` with credentials and without URL options. Use a direct Docker port binding and keep port forwards and PostgreSQL session overrides out of this workflow.
+
+After explicit approval for that database and migration scope, apply the existing chain and verify the result. The migrator serializes local apply attempts and checks migration hashes again after application. A repeat apply with zero pending files exits without writing. An older history format that would need an upgrade requires separate review before applying pending files.
+
+```powershell
+pnpm.cmd run db:migrate:local --apply
+pnpm.cmd run db:migrate:local --check
+docker exec resora-postgres psql -X -U postgres -d resora -v ON_ERROR_STOP=1 -c '\dt public.*' -c '\dt public.clean_dorm_*' -c 'SELECT count(*) AS applied_migrations FROM drizzle.__drizzle_migrations;'
+```
+
+The post-apply preview should report zero pending migrations. On the Clean-Dorm foundation branch, expect four tables in the `clean_dorm_*` listing. The migration creates empty room inventory and period tables. It also updates the Identity permission-code constraint to accept `CLEAN_DORM_PERIOD_MANAGE`.
+
+### Prepare local Clean-Dorm test data
+
+Manual testing requires the canonical organization dictionaries, synthetic floors and rooms tied to the test buildings, and active SR accounts assigned to a current SR tenure period. For period management, prepare an `ADAPTIF` + `KADEP` account. For building visibility, prepare inspectors assigned to different buildings. The foundation leaves inventory provisioning and issuance of `CLEAN_DORM_PERIOD_MANAGE` grants open.
+
+On a separately migrated, guarded loopback `resora_identity_test_*` scratch database, privately set `RESORA_IDENTITY_TEST_DB_URL` and use the existing seed and CSV provisioning commands. Apply commands require separate approval. See the [organization seed](#phase-3-local-organization-dictionary-seed) and [synthetic CSV format](#phase-2c-internal-csv-provisioning-local-synthetic-imports-only).
+
+```powershell
+pnpm.cmd run org:seed
+pnpm.cmd run org:seed --apply
+pnpm.cmd run sr:provision --input .\tmp\synthetic-sr.csv --dry-run
+pnpm.cmd run sr:provision --input .\tmp\synthetic-sr.csv --apply
+```
+
+These CLIs and `system-admin:bootstrap --target local` require the scratch database name and verify a server-side loopback address. The Docker host binding alone does not satisfy that requirement. For the `resora` application database, follow the [local Clean-Dorm UAT fixture procedure](modules/clean-dorm/local-uat.md). For automated foundation coverage, use the [dedicated Clean-Dorm integration fixture](modules/clean-dorm/foundation.md#local-postgresql-verification), which prepares its own dictionary, inventory and SR rows in an empty `resora_test_clean_dorm` database.
 
 ### Download a backup
 
@@ -293,6 +330,14 @@ Varlock also regenerated the ignored `src/env.ts` files. No dependencies or secr
 | `git diff --check` | Passed. |
 
 Generated baseline: `packages/db/src/migrations/20261010093513_phase1_scaffold/{migration.sql,snapshot.json}`. SQL was reviewed against the four existing Better Auth tables and has not been applied. Docker image builds/container startup and browser dev smoke checks are left for manual verification; Phase 1 does not establish auth/pilot/production readiness.
+
+### Dev-only evaluator mode (role switcher)
+
+For local visual review across roles, `apps/web` can render a slim top bar that signs in as preconfigured **development** accounts. Each click signs out the current session and performs a normal `/api/auth/sign-in/username` request server-side (route `apps/web/src/app/api/evaluator/session/route.ts`), so the backend still enforces every permission.
+
+- Enable in `apps/web/.env` only: `RESORA_EVALUATOR_MODE=true` and `RESORA_EVALUATOR_ACCOUNTS='[{"id":"superadmin","label":"Superadmin","username":"<dev-username>","password":"<dev-password>"}]'` (see `.env.example`). Never commit real values; `.env*` is gitignored.
+- Hard-disabled when `NODE_ENV=production` (route returns 404, bar not rendered), and ignored unless the flag is exactly `true`. Passwords never reach the browser; only role ids and labels do.
+- Use only accounts that exist in the Development database. Each switch creates a real session row there.
 
 ## 7. SR authentication and provisioning
 

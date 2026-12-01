@@ -1,0 +1,2 @@
+ALTER TABLE "activity_registration_configs" ADD COLUMN "confirmation_required" boolean DEFAULT false NOT NULL;--> statement-breakpoint
+ALTER TABLE "activity_registration_configs" ADD CONSTRAINT "activity_registration_configs_confirmation_capacity" CHECK (NOT "confirmation_required" OR "capacity" IS NOT NULL);

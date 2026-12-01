@@ -44,7 +44,10 @@ function fixture(file: string, extraExports = "") {
 		},
 		"next/link": { default: "Link" },
 		"next/navigation": { useRouter: () => ({ replace: () => {} }) },
+		"lucide-react": new Proxy({}, { get: (_, prop) => String(prop) }),
+		"@/components/empty-state": { EmptyState: "EmptyState" },
 		"@/components/ui/button": { Button: "Button" },
+		"@/components/ui/icon-action": { IconAction: "IconAction" },
 		"@/components/ui/card": { Card: "Card", CardContent: "CardContent" },
 		"./committee-dialog": {
 			CommitteeDialog: "CommitteeDialog",
@@ -134,20 +137,39 @@ function elements(value: unknown): Element[] {
 	if (Array.isArray(value)) return value.flatMap(elements);
 	if (!value || typeof value !== "object" || !("props" in value)) return [];
 	const element = value as Element;
-	return [element, ...elements(element.props.children)];
+	return [
+		element,
+		...elements(element.props.action),
+		...elements(element.props.children),
+	];
 }
 function text(value: unknown): string {
 	if (typeof value === "function") return text(value(false));
 	if (Array.isArray(value)) return value.map(text).join(" ");
-	if (value && typeof value === "object" && "props" in value)
-		return text((value as Element).props.children);
+	if (value && typeof value === "object" && "props" in value) {
+		const element = value as Element;
+		if (element.type === "EmptyState") {
+			return [
+				element.props.title,
+				element.props.description,
+				element.props.action,
+				element.props.children,
+			]
+				.map(text)
+				.join(" ");
+		}
+		return text(element.props.children);
+	}
 	return typeof value === "string" || typeof value === "number"
 		? String(value)
 		: "";
 }
 function byText(tree: Element, label: string) {
 	const found = elements(tree).find(
-		(row) => row.type === "Button" && text(row) === label,
+		(row) =>
+			(row.type === "Button" && text(row) === label) ||
+			(row.type === "IconAction" &&
+				(row.props.label === label || row.props.tooltip === label)),
 	);
 	if (!found) throw Error(`Missing ${label}`);
 	return found;
@@ -639,7 +661,13 @@ test("detail keeps ineligible members visible/removable and uses responsive card
 	let tree = f.render({ committeeId: "synthetic" });
 	expect(byText(tree, "Hapus kepanitiaan").props.disabled).toBe(true);
 	expect(byText(tree, "Edit penugasan").props.disabled).toBe(true);
-	expect(byText(tree, "Keluarkan").props.disabled).toBeUndefined();
+	expect(
+		elements(tree).find(
+			(row) =>
+				row.type === "IconAction" &&
+				String(row.props.label ?? "").startsWith("Keluarkan "),
+		)?.props.disabled,
+	).toBeUndefined();
 	expect(text(tree)).toContain("Tidak memenuhi syarat");
 	expect(elements(tree).filter((row) => row.type === "li")).toHaveLength(16); // 1 division + 15 members
 	expect(elements(tree).some((row) => row.type === "table")).toBe(false);

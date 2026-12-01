@@ -14,6 +14,8 @@ import express from "express";
 
 import { createContext } from "./context";
 import { DatabaseBackupError, type DownloadBackup } from "./database-backup";
+import { createPublicAspirationRouter } from "./public-aspiration";
+import { createPublicCmsRouter } from "./public-cms";
 
 export function resolveClientIp(
 	remoteAddress: string | undefined,
@@ -185,6 +187,9 @@ export function createApp(
 		});
 		next();
 	});
+	// Public landing-page delivery: mounted before the credentialed CORS policy.
+	app.use("/api/public/cms", createPublicCmsRouter(services));
+	app.use("/api/public/aspirasi", createPublicAspirationRouter(services));
 	app.use(["/api/auth", "/trpc", "/api/admin"], (_req, res, next) => {
 		res.set("Cache-Control", "no-store");
 		next();
@@ -323,7 +328,15 @@ export function createApp(
 		"/trpc",
 		createExpressMiddleware({
 			router: appRouter,
-			createContext: (opts) => createContext(services, opts),
+			createContext: async (opts) => ({
+				...(await createContext(services, opts)),
+				// Same selection as the auth limiter; used by public form rate limits.
+				clientIp: resolveClientIp(
+					opts.req.socket.remoteAddress,
+					opts.req.headers["x-vercel-forwarded-for"],
+					isVercel,
+				),
+			}),
 		}),
 	);
 	app.get("/", (_req, res) => res.status(200).send("OK"));

@@ -24,11 +24,20 @@ export type SidebarNavHref =
 	| "/events"
 	| "/scan"
 	| "/attendance/history"
+	| "/kebersihan-kamar"
 	| "/events?view=manage"
 	| "/committees"
 	| "/penilaian"
+	| "/penilaian/isi"
 	| "/pelanggaran"
+	| "/violations/dashboard"
+	| "/events?view=registration"
+	| "/events?view=registration-history"
 	| "/dt"
+	| "/cms"
+	| "/aspirasi"
+	| "/aspirasi/kelola"
+	| "/berita-acara"
 	| "/admin/users"
 	| "/admin/periods";
 
@@ -64,6 +73,8 @@ export type SidebarNavItem =
 			icon: SidebarNavIcon;
 			disabled?: false;
 			badge?: undefined;
+			/** Desktop sub-navigation shown under the item while it is active. */
+			children?: Array<{ title: string; href: string }>;
 	  }
 	| {
 			title: string;
@@ -78,26 +89,83 @@ export function getSidebarGroups({
 	isDt = false,
 	departmentCode = null,
 	canManageEvents,
+	canManageRegistration = false,
 	canManageCommittee = false,
 	canReadAttendancePoints = false,
 	canAccessPenilaianWorkspace = false,
 	canManageDt = false,
+	canManageCms = false,
+	canSubmitAspiration = false,
+	canManageAspiration = false,
+	canAccessDailyLog = false,
 	isSuperadmin,
 }: {
 	isSr: boolean;
 	isDt?: boolean;
 	departmentCode?: string | null;
 	canManageEvents: boolean;
+	canManageRegistration?: boolean;
 	canManageCommittee?: boolean;
 	canReadAttendancePoints?: boolean;
 	canAccessPenilaianWorkspace?: boolean;
 	canManageDt?: boolean;
+	canManageCms?: boolean;
+	canSubmitAspiration?: boolean;
+	canManageAspiration?: boolean;
+	canAccessDailyLog?: boolean;
 	isSuperadmin: boolean;
 }) {
 	void canReadAttendancePoints;
 	const showAdaptifGroup = canManageDt || isSuperadmin;
+	// Backend canManageCms is the authority; the link only mirrors it.
+	const cmsItem: SidebarNavItem = {
+		title: "CMS Website",
+		href: "/cms",
+		icon: "cms",
+		children: [
+			{ title: "Semua konten", href: "/cms" },
+			{ title: "Tulis konten", href: "/cms/new" },
+		],
+	};
+	const showCmsInMedia = departmentCode === "MEDIA" && canManageCms;
+	// Backend canSubmitAspiration/canManageAspiration are the authority (PX-02).
+	const aspirationItem: SidebarNavItem = {
+		title: "Aspirasi Anonim",
+		href: "/aspirasi",
+		icon: "aspiration",
+	};
+	const aspirationPlaceholder: SidebarNavItem = {
+		title: "Aspirasi Anonim",
+		href: "#aspirasi-anonim",
+		icon: "aspiration",
+		disabled: true,
+		badge: "Segera hadir",
+	};
+	const aspirationManageItem: SidebarNavItem = {
+		title: "Kelola aspirasi",
+		href: "/aspirasi/kelola",
+		icon: "aspiration",
+	};
+	const showAspirationInHco = departmentCode === "HCO" && canManageAspiration;
+	// Backend canAccessDailyLog is the authority (PX-03); DT stays "Segera hadir".
+	const dailyLogItem: SidebarNavItem = {
+		title: "Berita Acara Harian",
+		href: "/berita-acara",
+		icon: "dailyLog",
+	};
+	const dailyLogPlaceholder: SidebarNavItem = {
+		title: "Berita Acara Harian",
+		href: "#berita-acara-harian",
+		icon: "dailyLog",
+		disabled: true,
+		badge: "Segera hadir",
+	};
 	const hasDepartmentAccess =
-		canManageEvents || canManageCommittee || canAccessPenilaianWorkspace;
+		canManageEvents ||
+		canManageRegistration ||
+		canManageCommittee ||
+		canAccessPenilaianWorkspace ||
+		showAspirationInHco;
 	const departmentTitle =
 		departmentCode && departmentCode !== "ADAPTIF"
 			? `Departemen · ${departmentCode}`
@@ -112,39 +180,47 @@ export function getSidebarGroups({
 						href: "/attendance/history",
 						icon: "history",
 					},
-				] as SidebarNavItem[])
-			: []),
-		...((process.env.NODE_ENV === "development" ||
-			process.env.NODE_ENV === "test") &&
-		(isSr || isSuperadmin)
-			? ([
 					{
-						title: "Pelanggaran",
-						href: "/pelanggaran",
-						icon: "violations",
+						title: "Isi Formulir Penilaian",
+						href: "/penilaian/isi",
+						icon: "peerReview",
 					},
 				] as SidebarNavItem[])
 			: []),
 		...(isSr || isSuperadmin
 			? ([
 					{
-						title: "Kebersihan Kamar",
-						href: "#kebersihan-kamar",
-						icon: "cleanliness",
-						disabled: true,
-						badge: "Segera hadir",
+						title: "Pelanggaran",
+						href: "/violations/dashboard",
+						icon: "violations",
+						children: [
+							{ title: "Dashboard rekap", href: "/violations/dashboard" },
+							{ title: "Laporan aktif", href: "/violations" },
+							{ title: "Riwayat hapus", href: "/violations/history" },
+						],
 					},
+				] as SidebarNavItem[])
+			: []),
+		...(isSr
+			? ([
+					{
+						title: "Kebersihan Kamar",
+						href: "/kebersihan-kamar",
+						icon: "cleanliness",
+					},
+					{
+						title: "Pendaftaran Event",
+						href: "/events?view=registration-history",
+						icon: "registration",
+					},
+				] as SidebarNavItem[])
+			: []),
+		...(isSr || isSuperadmin
+			? ([
 					{
 						title: "Keluhan Fasilitas",
 						href: "#keluhan-fasilitas",
 						icon: "facilities",
-						disabled: true,
-						badge: "Segera hadir",
-					},
-					{
-						title: "Pendaftaran Event",
-						href: "#pendaftaran-event",
-						icon: "registration",
 						disabled: true,
 						badge: "Segera hadir",
 					},
@@ -155,27 +231,8 @@ export function getSidebarGroups({
 						disabled: true,
 						badge: "Segera hadir",
 					},
-					{
-						title: "Penilaian Sesama SR",
-						href: "#penilaian-sesama-sr",
-						icon: "peerReview",
-						disabled: true,
-						badge: "Segera hadir",
-					},
-					{
-						title: "Berita Acara Harian",
-						href: "#berita-acara-harian",
-						icon: "dailyLog",
-						disabled: true,
-						badge: "Segera hadir",
-					},
-					{
-						title: "Aspirasi Anonim",
-						href: "#aspirasi-anonim",
-						icon: "aspiration",
-						disabled: true,
-						badge: "Segera hadir",
-					},
+					canAccessDailyLog ? dailyLogItem : dailyLogPlaceholder,
+					canSubmitAspiration ? aspirationItem : aspirationPlaceholder,
 					{
 						title: "Proyek Event",
 						href: "#proyek-event",
@@ -197,19 +254,18 @@ export function getSidebarGroups({
 					icon: "history",
 				},
 				{
+					title: "Pendaftaran Event",
+					href: "/events?view=registration-history",
+					icon: "registration",
+				},
+				{
 					title: "Berita Acara Harian",
 					href: "#berita-acara-harian",
 					icon: "dailyLog",
 					disabled: true,
 					badge: "Segera hadir",
 				},
-				{
-					title: "Aspirasi Anonim",
-					href: "#aspirasi-anonim",
-					icon: "aspiration",
-					disabled: true,
-					badge: "Segera hadir",
-				},
+				canSubmitAspiration ? aspirationItem : aspirationPlaceholder,
 			]
 		: [];
 
@@ -271,7 +327,32 @@ export function getSidebarGroups({
 									] as SidebarNavItem[])
 								: []),
 							...(canManageEvents
-								? ([...HCO_NAVIGATION] as SidebarNavItem[])
+								? ([
+										{
+											...HCO_NAVIGATION[0],
+											children: [
+												{ title: "Daftar event", href: "/events?view=manage" },
+												{ title: "Buat event", href: "/events/new" },
+												...(canReadAttendancePoints || isSuperadmin
+													? [
+															{
+																title: "Rekap poin kehadiran",
+																href: "/events/points",
+															},
+														]
+													: []),
+											],
+										},
+									] as SidebarNavItem[])
+								: []),
+							...(canManageRegistration
+								? ([
+										{
+											title: "Kelola pendaftaran",
+											href: "/events?view=registration",
+											icon: "registration",
+										},
+									] as SidebarNavItem[])
 								: []),
 							...(canManageCommittee
 								? ([
@@ -282,38 +363,17 @@ export function getSidebarGroups({
 										},
 									] as SidebarNavItem[])
 								: []),
-							...(canAccessPenilaianWorkspace ||
-							canManageEvents ||
-							departmentCode === "HCO" ||
-							isSuperadmin
-								? ([
-										{
-											title: "Penilaian Maba ke SR",
-											href: "#penilaian-maba",
-											icon: "mabaSurvey",
-											disabled: true,
-											badge: "Segera hadir",
-										},
-									] as SidebarNavItem[])
-								: []),
+							...(showAspirationInHco ? [aspirationManageItem] : []),
 						],
 					},
 				]
 			: []),
-		...(departmentCode === "MEDIA"
+		...(showCmsInMedia
 			? [
 					{
 						id: "media",
 						title: "Departemen · MEDIA",
-						items: [
-							{
-								title: "CMS Website",
-								href: "#cms-website",
-								icon: "cms",
-								disabled: true,
-								badge: "Segera hadir",
-							},
-						] satisfies SidebarNavItem[],
+						items: [cmsItem],
 					},
 				]
 			: []),
@@ -324,13 +384,10 @@ export function getSidebarGroups({
 						title: "Administrasi",
 						items: [
 							...ADMIN_NAVIGATION,
-							{
-								title: "CMS Website",
-								href: "#cms-website",
-								icon: "cms",
-								disabled: true,
-								badge: "Segera hadir",
-							},
+							...(showCmsInMedia ? [] : [cmsItem]),
+							...(canManageAspiration && !showAspirationInHco
+								? [aspirationManageItem]
+								: []),
 						] as SidebarNavItem[],
 					},
 				]
@@ -383,23 +440,39 @@ export function isSidebarLinkActive(
 	pathname: string,
 	managementView: boolean,
 	dtEventsView = false,
+	registrationView: "manage" | "history" | null = null,
 ) {
+	if (href === "/violations/dashboard")
+		return (
+			pathname === "/violations" ||
+			pathname.startsWith("/violations/") ||
+			pathname === "/pelanggaran"
+		);
+	if (href === "/events?view=registration")
+		return registrationView === "manage";
+	if (href === "/events?view=registration-history")
+		return registrationView === "history";
 	const managingEvents =
 		pathname.startsWith("/events") &&
 		pathname !== "/events/points" &&
+		registrationView === null &&
 		(managementView ||
 			pathname === "/events/new" ||
 			pathname.endsWith("/edit"));
 	if (href === "/dt") {
 		return dtEventsView || pathname === "/dt" || pathname.startsWith("/dt/");
 	}
-	if (href === "/events?view=manage") return managingEvents && !dtEventsView;
+	if (href === "/penilaian") return pathname === "/penilaian";
+	if (href === "/aspirasi") return pathname === "/aspirasi";
+	if (href === "/events?view=manage")
+		return managingEvents && !dtEventsView && registrationView === null;
 	if (href === "/events")
 		return (
 			pathname.startsWith("/events") &&
 			pathname !== "/events/points" &&
 			!managingEvents &&
-			!dtEventsView
+			!dtEventsView &&
+			registrationView === null
 		);
 	return pathname === href || pathname.startsWith(`${href}/`);
 }

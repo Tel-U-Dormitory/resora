@@ -9,6 +9,7 @@ import {
 import { Input } from "@resora/ui/components/input";
 import { Label } from "@resora/ui/components/label";
 import { Textarea } from "@resora/ui/components/textarea";
+import { X } from "lucide-react";
 import { type ReactNode, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -79,43 +80,37 @@ export function CommitteeDialog({
 			}}
 		>
 			<DialogContent
-				className="resora-admin-dialog resora-committee-dialog"
+				className="resora-admin-dialog resora-committee-dialog flex max-h-[88dvh] flex-col overflow-hidden p-0"
 				initialFocus={titleRef}
 			>
-				<div className="flex items-start justify-between gap-3">
-					<DialogTitle
-						ref={titleRef}
-						tabIndex={-1}
-						className="font-semibold text-xl outline-none"
-					>
-						{title}
-					</DialogTitle>
+				<div className="flex shrink-0 items-start justify-between gap-3 border-border border-b px-5 py-4">
+					<div className="min-w-0 space-y-1">
+						<DialogTitle
+							ref={titleRef}
+							tabIndex={-1}
+							className="font-bold text-lg outline-none sm:text-xl"
+						>
+							{title}
+						</DialogTitle>
+						<DialogDescription className="text-muted-foreground text-xs sm:text-sm">
+							{description}
+						</DialogDescription>
+					</div>
 					<Button
 						type="button"
-						variant="outline"
-						size="icon"
+						variant="ghost"
+						size="icon-sm"
+						data-resora-icon-action=""
 						aria-label="Tutup dialog"
 						disabled={busy}
 						onClick={onClose}
-						className="size-10 shrink-0 rounded-full"
+						className="shrink-0 rounded-lg text-muted-foreground hover:bg-surface-subtle hover:text-foreground"
 					>
-						<svg
-							aria-hidden="true"
-							viewBox="0 0 16 16"
-							fill="none"
-							stroke="currentColor"
-							strokeWidth="1.75"
-							className="size-4"
-						>
-							<path d="m4 4 8 8M12 4l-8 8" />
-						</svg>
+						<X size={16} aria-hidden="true" />
 					</Button>
 				</div>
-				<DialogDescription className="mt-2 text-muted-foreground text-sm">
-					{description}
-				</DialogDescription>
 				<form
-					className="mt-5 space-y-4"
+					className="flex min-h-0 flex-1 flex-col"
 					onSubmit={async (event) => {
 						event.preventDefault();
 						if (submitting.current) return;
@@ -143,15 +138,17 @@ export function CommitteeDialog({
 						onSuccess?.();
 					}}
 				>
-					<fieldset disabled={busy} className="min-w-0 space-y-4">
-						{typeof children === "function" ? children(busy) : children}
-					</fieldset>
-					{error && (
-						<p role="alert" className="text-destructive text-sm">
-							{error}
-						</p>
-					)}
-					<div className="flex flex-wrap justify-end gap-2">
+					<div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-5 py-4">
+						<fieldset disabled={busy} className="min-w-0 space-y-4">
+							{typeof children === "function" ? children(busy) : children}
+						</fieldset>
+						{error && (
+							<p role="alert" className="text-destructive text-sm">
+								{error}
+							</p>
+						)}
+					</div>
+					<div className="flex shrink-0 flex-wrap justify-end gap-2 border-border border-t bg-popover px-5 pt-3 pb-[max(0.875rem,env(safe-area-inset-bottom,0px))]">
 						<Button
 							type="button"
 							variant="outline"

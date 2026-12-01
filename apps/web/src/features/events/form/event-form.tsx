@@ -15,9 +15,11 @@ import { type Draft, empty } from "./form-model";
 export default function EventForm({
 	eventId,
 	dtOnlyScope = false,
+	registrationAccount,
 }: {
 	eventId?: string;
 	dtOnlyScope?: boolean;
+	registrationAccount?: string;
 }) {
 	const detail = useQuery({
 		...trpc.attendance.detail.queryOptions({
@@ -29,7 +31,7 @@ export default function EventForm({
 	});
 	const advancedMode = detail.data?.advancedEditMode ?? undefined;
 	const needsDirectory =
-		!eventId ||
+		(!eventId && !registrationAccount) ||
 		detail.data?.event.status === "DRAFT" ||
 		advancedMode === "FULL";
 	const directory = useQuery({
@@ -90,7 +92,10 @@ export default function EventForm({
 	const data = detail.data;
 	const dtOnly = Boolean(
 		dtOnlyScope ||
-			(!eventId && directory.data && directory.data.candidates.length === 0),
+			(!registrationAccount &&
+				!eventId &&
+				directory.data &&
+				directory.data.candidates.length === 0),
 	);
 	const initial: Draft = data?.event.rosterCriteria
 		? {
@@ -128,6 +133,7 @@ export default function EventForm({
 			}
 			advancedMode={advancedMode}
 			eventId={eventId}
+			registrationAccount={registrationAccount}
 			dtOnly={dtOnly}
 			candidates={[
 				...(dtOnly ? [] : (directory.data?.candidates ?? [])),

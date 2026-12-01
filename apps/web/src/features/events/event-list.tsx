@@ -4,12 +4,23 @@ import { Card, CardContent } from "@resora/ui/components/card";
 import { Input } from "@resora/ui/components/input";
 import { Select } from "@resora/ui/components/select";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowRight, CalendarDays, Plus } from "lucide-react";
+import {
+	BarChart3,
+	CalendarDays,
+	ChevronLeft,
+	ChevronRight,
+	ClipboardList,
+	History,
+	Plus,
+	RotateCcw,
+	Search,
+} from "lucide-react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { EmptyState } from "@/components/empty-state";
 import { Button } from "@/components/ui/button";
+import { IconAction } from "@/components/ui/icon-action";
 import { Skeleton } from "@/components/ui/skeleton";
 import { trpc } from "@/utils/trpc";
 import {
@@ -28,8 +39,12 @@ const visibilityFilters = [
 
 export default function EventList({
 	canReadPoints = false,
+	canCreateRegistration = false,
+	canViewRegistrationHistory = false,
 }: {
 	canReadPoints?: boolean;
+	canCreateRegistration?: boolean;
+	canViewRegistrationHistory?: boolean;
 } = {}) {
 	const params = useSearchParams();
 	const [search, setSearch] = useState("");
@@ -71,9 +86,9 @@ export default function EventList({
 	const currentPage = Math.min(page, lastPage);
 	const events = matching.slice(currentPage * 25, (currentPage + 1) * 25);
 	return (
-		<section className="resora-page resora-events resora-events-list space-y-6">
+		<section className="resora-page resora-events resora-events-list space-y-5">
 			<div className="flex flex-wrap items-start justify-between gap-4">
-				<div className="space-y-1.5">
+				<div className="space-y-1">
 					<h1 className="font-bold text-2xl tracking-tight">
 						{dtManageView
 							? "Absensi & kegiatan DT"
@@ -89,59 +104,116 @@ export default function EventList({
 								: "Kegiatan yang mengundang kamu."}
 					</p>
 				</div>
-				{management && (
-					<Link
-						href={dtManageView ? "/events/new?scope=dt" : "/events/new"}
-						className="focus-ring inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-primary px-4 py-2.5 font-semibold text-sm text-white hover:bg-primary-hover hover:text-white sm:w-auto"
-					>
-						<Plus size={18} aria-hidden="true" />
-						{dtManageView ? "Buat absensi DT" : "Buat event"}
-					</Link>
+				{(canViewRegistrationHistory ||
+					(canCreateRegistration && !dtManageView) ||
+					management) && (
+					<div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
+						{canViewRegistrationHistory && (
+							<Link
+								href="/events?view=registration-history"
+								className="focus-ring inline-flex h-10 items-center justify-center gap-1.5 rounded-xl border border-border bg-surface px-3.5 font-semibold text-foreground text-xs hover:border-border-control hover:bg-surface-subtle sm:h-9 sm:rounded-lg"
+							>
+								<History size={15} aria-hidden="true" />
+								Riwayat pendaftaran saya
+							</Link>
+						)}
+						{canCreateRegistration && !dtManageView && (
+							<Link
+								href="/events?view=registration"
+								className="focus-ring inline-flex h-10 items-center justify-center gap-1.5 rounded-xl border border-border bg-surface px-3.5 font-semibold text-foreground text-xs hover:border-border-control hover:bg-surface-subtle sm:h-9 sm:rounded-lg"
+							>
+								<ClipboardList size={15} aria-hidden="true" />
+								Kelola pendaftaran
+							</Link>
+						)}
+						{management && canReadPoints && (
+							<Link
+								href="/penilaian?tab=points"
+								className="focus-ring inline-flex h-10 items-center justify-center gap-1.5 rounded-xl border border-border bg-surface px-3.5 font-semibold text-foreground text-xs hover:border-border-control hover:bg-surface-subtle sm:h-9 sm:rounded-lg"
+							>
+								<BarChart3 size={15} aria-hidden="true" />
+								Rekap Poin Kehadiran
+							</Link>
+						)}
+						{management && (
+							<Link
+								href={dtManageView ? "/events/new?scope=dt" : "/events/new"}
+								className="focus-ring inline-flex h-10 flex-1 items-center justify-center gap-2 rounded-xl bg-primary px-4 font-semibold text-sm text-white hover:bg-primary-hover hover:text-white sm:h-9 sm:flex-initial sm:rounded-lg"
+							>
+								<Plus size={16} aria-hidden="true" />
+								{dtManageView ? "Buat absensi DT" : "Buat event"}
+							</Link>
+						)}
+					</div>
 				)}
 			</div>
-			{management && canReadPoints && (
-				<Link
-					href="/penilaian?tab=points"
-					className="focus-ring inline-flex min-h-11 items-center rounded-xl border border-border px-4 py-2 font-semibold text-sm hover:bg-muted"
-				>
-					Rekap Poin Kehadiran
-				</Link>
-			)}
-			{management && query.data?.isSuperadmin && (
-				<label
-					htmlFor="event-visibility"
-					className="block max-w-xs space-y-2 text-sm"
-				>
-					Visibilitas event
-					<Select
-						id="event-visibility"
-						value={visibility}
-						disabled={query.isFetching}
-						onChange={(event) => {
-							setVisibility(event.target.value as typeof visibility);
-							setPage(0);
-						}}
-					>
-						{visibilityFilters.map(([value, label]) => (
-							<option key={value} value={value}>
-								{label}
-							</option>
-						))}
-					</Select>
-				</label>
-			)}
-			<label htmlFor="event-search" className="block space-y-2 text-sm">
-				Cari judul atau deskripsi kegiatan
-				<Input
-					id="event-search"
-					type="search"
-					value={search}
-					onChange={(event) => {
-						setSearch(event.target.value);
-						setPage(0);
-					}}
-				/>
-			</label>
+			<Card className="resora-panel py-0">
+				<CardContent className="flex flex-wrap items-end gap-3 p-3.5 sm:p-4">
+					<div className="min-w-52 flex-1 space-y-1.5">
+						<label
+							htmlFor="event-search"
+							className="block font-medium text-muted-foreground text-xs"
+						>
+							Cari judul atau deskripsi kegiatan
+						</label>
+						<div className="relative">
+							<Search
+								size={15}
+								aria-hidden="true"
+								className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-muted-foreground"
+							/>
+							<Input
+								id="event-search"
+								type="search"
+								placeholder="Cari kegiatan…"
+								value={search}
+								className="pl-9"
+								onChange={(event) => {
+									setSearch(event.target.value);
+									setPage(0);
+								}}
+							/>
+						</div>
+					</div>
+					{management && query.data?.isSuperadmin && (
+						<div className="w-full space-y-1.5 sm:w-48">
+							<label
+								htmlFor="event-visibility"
+								className="block font-medium text-muted-foreground text-xs"
+							>
+								Visibilitas event
+							</label>
+							<Select
+								id="event-visibility"
+								value={visibility}
+								disabled={query.isFetching}
+								onChange={(event) => {
+									setVisibility(event.target.value as typeof visibility);
+									setPage(0);
+								}}
+							>
+								{visibilityFilters.map(([value, label]) => (
+									<option key={value} value={value}>
+										{label}
+									</option>
+								))}
+							</Select>
+						</div>
+					)}
+					{(search || (management && visibility !== "NON_ARCHIVED")) && (
+						<IconAction
+							label="Reset filter kegiatan"
+							tooltip="Reset filter"
+							icon={<RotateCcw size={15} aria-hidden="true" />}
+							onClick={() => {
+								setSearch("");
+								setVisibility("NON_ARCHIVED");
+								setPage(0);
+							}}
+						/>
+					)}
+				</CardContent>
+			</Card>
 			{query.fetchStatus === "paused" && (
 				<p role="status">
 					Koneksi terputus. Daftar yang sudah dimuat bisa belum terbaru.
@@ -225,29 +297,29 @@ export default function EventList({
 				)}
 			{!query.error && !query.isPlaceholderData && events.length > 0 && (
 				<Card className="resora-panel gap-0 py-0" aria-busy={query.isFetching}>
-					<div className="resora-event-list-head hidden grid-cols-[minmax(0,1fr)_180px_140px] items-center gap-6 border-border border-b bg-muted/30 px-6 py-3 font-medium text-muted-foreground text-xs min-[1200px]:grid">
+					<div className="resora-event-list-head hidden grid-cols-[minmax(0,1fr)_180px_72px] items-center gap-4 border-border border-b bg-surface-subtle/70 px-5 py-2.5 font-semibold text-muted-foreground text-xs min-[1200px]:grid">
 						<span>Kegiatan & jadwal</span>
 						<span>Status</span>
-						<span className="text-right">Detail kegiatan</span>
+						<span className="text-right">Aksi</span>
 					</div>
-					<CardContent className="divide-y divide-border px-4 sm:px-6">
+					<CardContent className="divide-y divide-border px-4 sm:px-5">
 						{events.map((event) => (
 							<article
 								key={event.id}
-								className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-4 py-5 sm:py-6 min-[1200px]:grid-cols-[minmax(0,1fr)_180px_140px] min-[1200px]:items-center min-[1200px]:gap-6"
+								className="resora-hit-card resora-hit-row grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 py-4 min-[1200px]:grid-cols-[minmax(0,1fr)_180px_72px] min-[1200px]:gap-4"
 							>
-								<div className="min-w-0 space-y-2">
+								<div className="min-w-0 space-y-1.5">
 									<h2 className="truncate font-semibold text-base leading-snug">
 										<Link
-											className="focus-ring rounded-md transition-colors hover:text-primary"
+											className="resora-hit-target focus-ring rounded-md transition-colors"
 											href={`/events/${event.id}`}
 										>
 											{event.title}
 										</Link>
 									</h2>
-									<p className="flex min-w-0 items-center gap-2 text-muted-foreground text-xs leading-relaxed sm:text-sm">
+									<p className="flex min-w-0 items-center gap-1.5 text-muted-foreground text-xs leading-relaxed">
 										<CalendarDays
-											className="size-4 shrink-0"
+											className="size-3.5 shrink-0"
 											aria-hidden="true"
 										/>
 										<span className="truncate">
@@ -255,20 +327,32 @@ export default function EventList({
 										</span>
 									</p>
 								</div>
-								<div className="flex max-w-36 flex-col items-end gap-2 self-start min-[1200px]:max-w-none min-[1200px]:items-start min-[1200px]:self-center">
-									<StatusBadge status={event.status} />
-									{event.visibility !== "VISIBLE" && (
-										<StatusBadge status={event.visibility} />
-									)}
+								<div className="flex items-center justify-end gap-2">
+									<div className="flex max-w-36 flex-col items-end gap-1.5 min-[1200px]:max-w-none min-[1200px]:items-start">
+										<StatusBadge status={event.status} />
+										{event.visibility !== "VISIBLE" && (
+											<StatusBadge status={event.visibility} />
+										)}
+									</div>
+									<div className="min-[1200px]:hidden">
+										<IconAction
+											size="sm"
+											href={`/events/${event.id}`}
+											label={`Lihat detail ${event.title}`}
+											tooltip="Lihat detail"
+											icon={<ChevronRight size={18} aria-hidden="true" />}
+										/>
+									</div>
 								</div>
-								<Link
-									className="focus-ring col-span-2 inline-flex min-h-11 items-center justify-between gap-2 rounded-xl bg-muted/40 px-3.5 font-medium text-sm transition-colors hover:bg-muted min-[1200px]:col-span-1"
-									href={`/events/${event.id}`}
-									aria-label={`Lihat detail ${event.title}`}
-								>
-									Lihat detail
-									<ArrowRight size={16} data-action-arrow aria-hidden="true" />
-								</Link>
+								<div className="hidden justify-end min-[1200px]:flex">
+									<IconAction
+										size="sm"
+										href={`/events/${event.id}`}
+										label={`Lihat detail ${event.title}`}
+										tooltip="Lihat detail"
+										icon={<ChevronRight size={18} aria-hidden="true" />}
+									/>
+								</div>
 							</article>
 						))}
 					</CardContent>
@@ -284,25 +368,27 @@ export default function EventList({
 						aria-label="Halaman kegiatan"
 						className="flex flex-wrap items-center justify-between gap-3"
 					>
-						<p className="text-sm">
+						<p className="text-muted-foreground text-xs tabular-nums">
 							Halaman {currentPage + 1} dari {lastPage + 1} · {matching.length}{" "}
-							hasil pada daftar ini
+							kegiatan
 						</p>
-						<div className="flex flex-wrap gap-2">
-							<Button
-								variant="outline"
+						<div className="flex items-center gap-1">
+							<IconAction
+								size="sm"
+								label="Halaman sebelumnya"
+								tooltip="Sebelumnya"
 								disabled={currentPage === 0 || query.isFetching}
+								icon={<ChevronLeft size={16} aria-hidden="true" />}
 								onClick={() => setPage(currentPage - 1)}
-							>
-								Sebelumnya
-							</Button>
-							<Button
-								variant="outline"
+							/>
+							<IconAction
+								size="sm"
+								label="Halaman berikutnya"
+								tooltip="Berikutnya"
 								disabled={currentPage === lastPage || query.isFetching}
+								icon={<ChevronRight size={16} aria-hidden="true" />}
 								onClick={() => setPage(currentPage + 1)}
-							>
-								Berikutnya
-							</Button>
+							/>
 						</div>
 					</nav>
 				)}

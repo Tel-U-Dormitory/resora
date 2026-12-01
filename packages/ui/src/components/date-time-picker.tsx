@@ -105,7 +105,7 @@ export function DateTimePicker({
 			);
 	};
 	return (
-		<div className="mt-2 space-y-3">
+		<div className="mt-1.5 grid grid-cols-1 gap-2 sm:grid-cols-2">
 			<div className="relative">
 				<Input
 					ref={input}
@@ -118,7 +118,7 @@ export function DateTimePicker({
 					placeholder="YYYY-MM-DD"
 					maxLength={10}
 					pattern="[0-9]{4}-[0-9]{2}-[0-9]{2}"
-					className={`pr-12 tabular-nums ${className ?? ""}`}
+					className={`pr-10 tabular-nums ${className ?? ""}`}
 					onChange={(event) => update(event.target.value)}
 				/>
 				<Popover open={open && !disabled} onOpenChange={setOpen}>
@@ -128,7 +128,8 @@ export function DateTimePicker({
 								type="button"
 								variant="ghost"
 								disabled={disabled}
-								className="absolute inset-y-0 right-0 h-full w-11 rounded-xl p-0"
+								data-resora-icon-action=""
+								className="absolute inset-y-0 right-0 h-full w-10 rounded-lg bg-transparent p-0 hover:bg-muted/60 disabled:bg-transparent disabled:opacity-45"
 								aria-label={`${label}: pilih tanggal dari kalender`}
 							/>
 						}

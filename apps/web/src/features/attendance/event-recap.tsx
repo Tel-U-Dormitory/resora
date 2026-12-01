@@ -14,10 +14,20 @@ import { Textarea } from "@resora/ui/components/textarea";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { TRPCClientError } from "@trpc/client";
 import type { inferRouterOutputs } from "@trpc/server";
+import {
+	ChevronLeft,
+	ChevronRight,
+	Download,
+	Pencil,
+	RotateCcw,
+	Search,
+	UserPlus,
+} from "lucide-react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
+import { IconAction } from "@/components/ui/icon-action";
 import {
 	attendanceQueryKeys,
 	queryClient,
@@ -103,7 +113,7 @@ function RecapDialog({
 				event.preventDefault();
 				if (!busy) onClose();
 			}}
-			className="fixed inset-0 m-auto max-h-[90dvh] w-[calc(100%-2rem)] max-w-2xl overflow-y-auto rounded-xl border border-border bg-surface p-5 text-foreground shadow-xl backdrop:bg-ink/50 sm:p-6"
+			className="resora-native-dialog fixed inset-0 m-auto max-h-[90dvh] w-[calc(100%-2rem)] max-w-2xl overflow-y-auto rounded-2xl border border-border bg-surface p-5 text-foreground shadow-xl backdrop:bg-ink/50 sm:p-6"
 		>
 			<div className="mb-4 flex items-start justify-between gap-3">
 				<h2
@@ -400,29 +410,65 @@ export default function EventRecap({ eventId }: { eventId: string }) {
 						</p>
 					)}
 				</div>
-				<p className="text-sm">
-					Undangan: {counts.invited} · Hadir: {counts.present} · Belum hadir:{" "}
-					{counts.pending} · Tidak hadir: {counts.absent}
-				</p>
+				<div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+					<div className="rounded-xl border border-border bg-surface-subtle/60 px-3 py-2.5">
+						<p className="text-muted-foreground text-xs">Undangan</p>
+						<p className="mt-0.5 font-bold text-foreground text-lg tabular-nums">
+							{counts.invited}
+						</p>
+					</div>
+					<div className="rounded-xl border border-border bg-[var(--success-tint)]/50 px-3 py-2.5">
+						<p className="text-success text-xs">Hadir</p>
+						<p className="mt-0.5 font-bold text-lg text-success tabular-nums">
+							{counts.present}
+						</p>
+					</div>
+					<div className="rounded-xl border border-border bg-[var(--warning-tint)]/50 px-3 py-2.5">
+						<p className="text-warning text-xs">Belum hadir</p>
+						<p className="mt-0.5 font-bold text-lg text-warning tabular-nums">
+							{counts.pending}
+						</p>
+					</div>
+					<div className="rounded-xl border border-border bg-[var(--danger-tint)]/50 px-3 py-2.5">
+						<p className="text-danger text-xs">Tidak hadir</p>
+						<p className="mt-0.5 font-bold text-danger text-lg tabular-nums">
+							{counts.absent}
+						</p>
+					</div>
+				</div>
 				<div className="flex flex-wrap items-end gap-3">
 					<div className="min-w-0 flex-1 basis-full space-y-1 sm:basis-auto">
-						<label htmlFor="attendance-search" className="text-sm">
+						<label
+							htmlFor="attendance-search"
+							className="font-medium text-muted-foreground text-xs"
+						>
 							Cari nama atau NIM
 						</label>
-						<Input
-							id="attendance-search"
-							maxLength={150}
-							disabled={exporting}
-							className={fieldClass}
-							value={search}
-							onChange={(e) => {
-								setSearch(e.target.value);
-								setPage(1);
-							}}
-						/>
+						<div className="relative">
+							<Search
+								size={15}
+								aria-hidden="true"
+								className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-muted-foreground"
+							/>
+							<Input
+								id="attendance-search"
+								maxLength={150}
+								disabled={exporting}
+								placeholder="Cari peserta…"
+								className={`${fieldClass} pl-9`}
+								value={search}
+								onChange={(e) => {
+									setSearch(e.target.value);
+									setPage(1);
+								}}
+							/>
+						</div>
 					</div>
 					<div className="min-w-0 flex-1 basis-full space-y-1 sm:basis-40">
-						<label htmlFor="recap-division" className="text-sm">
+						<label
+							htmlFor="recap-division"
+							className="font-medium text-muted-foreground text-xs"
+						>
 							{committeeMode ? "Divisi" : "Departemen"}
 						</label>
 						<Select
@@ -445,7 +491,10 @@ export default function EventRecap({ eventId }: { eventId: string }) {
 						</Select>
 					</div>
 					<div className="min-w-0 flex-1 basis-full space-y-1 sm:basis-40">
-						<label htmlFor="recap-position" className="text-sm">
+						<label
+							htmlFor="recap-position"
+							className="font-medium text-muted-foreground text-xs"
+						>
 							Jabatan
 						</label>
 						<Select
@@ -467,7 +516,10 @@ export default function EventRecap({ eventId }: { eventId: string }) {
 					</div>
 					{committeeMode && (
 						<div className="min-w-0 flex-1 basis-full space-y-1 sm:basis-40">
-							<label htmlFor="recap-participant-type" className="text-sm">
+							<label
+								htmlFor="recap-participant-type"
+								className="font-medium text-muted-foreground text-xs"
+							>
 								Jenis Peserta
 							</label>
 							<Select
@@ -487,9 +539,11 @@ export default function EventRecap({ eventId }: { eventId: string }) {
 							</Select>
 						</div>
 					)}
-					<Button
-						variant="outline"
+					<IconAction
+						label="Reset filter rekap"
+						tooltip="Reset filter"
 						disabled={exporting}
+						icon={<RotateCcw size={15} aria-hidden="true" />}
 						onClick={() => {
 							setSearch("");
 							setDivision("");
@@ -497,17 +551,18 @@ export default function EventRecap({ eventId }: { eventId: string }) {
 							setParticipantType("ALL");
 							setPage(1);
 						}}
-					>
-						Reset filter
-					</Button>
+					/>
 				</div>
-				<p role="status" className="text-muted-foreground text-sm">
+				<p role="status" className="text-muted-foreground text-xs">
 					Hasil filter: {filtered.length} dari {counts.invited} peserta.
 					Statistik di atas tetap mencakup seluruh event.
 				</p>
 				<div className="flex flex-wrap items-end gap-3">
 					<div className="min-w-0 space-y-1">
-						<label htmlFor="recap-export-scope" className="text-sm">
+						<label
+							htmlFor="recap-export-scope"
+							className="font-medium text-muted-foreground text-xs"
+						>
 							Pilihan Export CSV
 						</label>
 						<Select
@@ -520,12 +575,13 @@ export default function EventRecap({ eventId }: { eventId: string }) {
 							<option value="FILTERED">Export Sesuai Filter</option>
 						</Select>
 					</div>
-					<p className="self-center text-muted-foreground text-sm">
+					<p className="self-center text-muted-foreground text-xs">
 						{exportScope === "FILTERED" ? filtered.length : participants.length}{" "}
 						peserta akan diekspor, berdasarkan rekap yang dimuat.
 					</p>
 					<Button
 						variant="outline"
+						leftIcon={<Download size={14} aria-hidden="true" />}
 						loading={exporting}
 						disabled={exporting}
 						onClick={async () => {
@@ -667,18 +723,30 @@ export default function EventRecap({ eventId }: { eventId: string }) {
 										<td className="p-3">{formatRecapSource(row.source)}</td>
 										{canManual && (
 											<td className="p-3">
-												<div className="flex items-center gap-2">
-													<Button
+												<div className="flex items-center gap-1">
+													<IconAction
 														size="sm"
-														variant="outline"
+														label={
+															row.attendanceId
+																? `Koreksi kehadiran ${row.name}`
+																: `Input kehadiran manual ${row.name}`
+														}
+														tooltip={
+															row.attendanceId ? "Koreksi" : "Input manual"
+														}
+														icon={
+															row.attendanceId ? (
+																<Pencil size={15} aria-hidden="true" />
+															) : (
+																<UserPlus size={15} aria-hidden="true" />
+															)
+														}
 														onClick={() => {
 															setSelected(row);
 															setAudit(null);
 															setMessage("");
 														}}
-													>
-														{row.attendanceId ? "Koreksi" : "Input manual"}
-													</Button>
+													/>
 													{row.attendanceId && (
 														<Button
 															size="sm"
@@ -706,27 +774,27 @@ export default function EventRecap({ eventId }: { eventId: string }) {
 					</p>
 				)}
 				<div className="flex flex-wrap items-center justify-between gap-3">
-					<p className="text-muted-foreground text-sm">
+					<p className="text-muted-foreground text-xs tabular-nums">
 						Halaman {visible.page} dari {visible.pages} · {visible.matching}{" "}
 						peserta
 					</p>
-					<div className="flex gap-2">
-						<Button
-							variant="outline"
+					<div className="flex items-center gap-1">
+						<IconAction
 							size="sm"
+							label="Halaman sebelumnya"
+							tooltip="Sebelumnya"
 							disabled={visible.page === 1}
+							icon={<ChevronLeft size={16} aria-hidden="true" />}
 							onClick={() => setPage(visible.page - 1)}
-						>
-							Sebelumnya
-						</Button>
-						<Button
-							variant="outline"
+						/>
+						<IconAction
 							size="sm"
+							label="Halaman berikutnya"
+							tooltip="Berikutnya"
 							disabled={visible.page === visible.pages}
+							icon={<ChevronRight size={16} aria-hidden="true" />}
 							onClick={() => setPage(visible.page + 1)}
-						>
-							Berikutnya
-						</Button>
+						/>
 					</div>
 				</div>
 				{audit && canManual && (
