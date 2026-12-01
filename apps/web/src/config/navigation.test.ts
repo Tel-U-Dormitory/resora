@@ -18,11 +18,6 @@ const UPCOMING_SR_HREFS = [
 ] as const;
 
 test("global, senior-resident, department and administration groups follow backend capabilities", () => {
-	const hasViolations = (isSr: boolean, isSuperadmin: boolean) =>
-		(process.env.NODE_ENV === "development" ||
-			process.env.NODE_ENV === "test") &&
-		(isSr || isSuperadmin);
-
 	for (const isSr of [false, true]) {
 		for (const canManageEvents of [false, true]) {
 			for (const canAccessPenilaianWorkspace of [false, true]) {
@@ -42,8 +37,7 @@ test("global, senior-resident, department and administration groups follow backe
 					]);
 
 					const srGroup = groups.find((group) => group.id === "sr");
-					const hasSrGroup =
-						isSr || isSuperadmin || hasViolations(isSr, isSuperadmin);
+					const hasSrGroup = isSr || isSuperadmin;
 					expect(srGroup?.title).toBe(
 						hasSrGroup ? "Senior Resident" : undefined,
 					);
@@ -56,9 +50,7 @@ test("global, senior-resident, department and administration groups follow backe
 									"/penilaian/isi",
 								] as const)
 							: []),
-						...(hasViolations(isSr, isSuperadmin)
-							? (["/pelanggaran"] as const)
-							: []),
+						...(isSr || isSuperadmin ? (["/violations/dashboard"] as const) : []),
 						...(isSr ? (["/kebersihan-kamar"] as const) : []),
 						...(isSr || isSuperadmin ? UPCOMING_SR_HREFS : []),
 					]);
@@ -179,10 +171,7 @@ test("Apps reuses sidebar capabilities and excludes primary destinations, disabl
 		"/events",
 		"/attendance/history",
 		"/penilaian/isi",
-		...(process.env.NODE_ENV === "development" ||
-		process.env.NODE_ENV === "test"
-			? (["/pelanggaran"] as const)
-			: []),
+		"/violations/dashboard",
 		"/kebersihan-kamar",
 	]);
 	const hcoMember = getAppItems({
@@ -200,10 +189,7 @@ test("Apps reuses sidebar capabilities and excludes primary destinations, disabl
 		isSuperadmin: true,
 	});
 	expect(admin.map((item) => item.href)).toEqual([
-		...(process.env.NODE_ENV === "development" ||
-		process.env.NODE_ENV === "test"
-			? (["/pelanggaran"] as const)
-			: []),
+		"/violations/dashboard",
 		"/dt",
 		"/penilaian",
 		"/admin/users",

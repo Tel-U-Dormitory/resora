@@ -30,6 +30,9 @@ export type SidebarNavHref =
 	| "/penilaian"
 	| "/penilaian/isi"
 	| "/pelanggaran"
+	| "/violations/dashboard"
+	| "/events?view=registration"
+	| "/events?view=registration-history"
 	| "/dt"
 	| "/cms"
 	| "/aspirasi"
@@ -181,14 +184,17 @@ export function getSidebarGroups({
 					},
 				] as SidebarNavItem[])
 			: []),
-		...((process.env.NODE_ENV === "development" ||
-			process.env.NODE_ENV === "test") &&
-		(isSr || isSuperadmin)
+		...(isSr || isSuperadmin
 			? ([
 					{
 						title: "Pelanggaran",
-						href: "/pelanggaran",
+						href: "/violations/dashboard",
 						icon: "violations",
+						children: [
+							{ title: "Dashboard rekap", href: "/violations/dashboard" },
+							{ title: "Laporan aktif", href: "/violations" },
+							{ title: "Riwayat hapus", href: "/violations/history" },
+						],
 					},
 				] as SidebarNavItem[])
 			: []),
@@ -420,6 +426,8 @@ export function isSidebarLinkActive(
 	managementView: boolean,
 	dtEventsView = false,
 ) {
+	if (href === "/violations/dashboard")
+		return pathname === "/violations" || pathname.startsWith("/violations/");
 	const managingEvents =
 		pathname.startsWith("/events") &&
 		pathname !== "/events/points" &&
