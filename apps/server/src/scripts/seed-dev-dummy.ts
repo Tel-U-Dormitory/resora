@@ -3,6 +3,16 @@ import { appRouter } from "@resora/api/routers/index";
 import { createAuth } from "@resora/auth";
 import { createDb } from "@resora/db";
 import {
+	activityRegistrationConfigs,
+	activityRegistrationSessions,
+	activityRegistrations,
+} from "@resora/db/schema/activity";
+import {
+	aspirationAudits,
+	aspirationNotes,
+	aspirations,
+} from "@resora/db/schema/aspiration";
+import {
 	attendanceRecords,
 	attendanceSessions,
 	eventParticipants,
@@ -11,10 +21,23 @@ import {
 } from "@resora/db/schema/attendance";
 import { broadcasts } from "@resora/db/schema/broadcast";
 import {
+	cleanDormFloors,
+	cleanDormInspections,
+	cleanDormPeriods,
+	cleanDormRooms,
+	cleanDormRoomTargets,
+} from "@resora/db/schema/clean-dorm";
+import { cmsAudits, cmsContents } from "@resora/db/schema/cms";
+import {
 	committeeDivisions,
 	committeeMembers,
 	committees,
 } from "@resora/db/schema/committee";
+import {
+	dailyLogAudits,
+	dailyLogNotes,
+	dailyLogs,
+} from "@resora/db/schema/daily-log";
 import {
 	dtAssignmentHistories,
 	dtAudits,
@@ -101,6 +124,56 @@ const SEED_IDS = {
 		p1Monthly: "d0000000-0000-4000-8000-000000000412",
 		p1Weekly: "d0000000-0000-4000-8000-000000000413",
 		p2Raker: "d0000000-0000-4000-8000-000000000414",
+	},
+	activityRegSessions: {
+		morning: "d0000000-0000-4000-8000-000000000a01",
+		afternoon: "d0000000-0000-4000-8000-000000000a02",
+	},
+	activityRegistrations: {
+		reg1: "d0000000-0000-4000-8000-000000000a11",
+		reg2: "d0000000-0000-4000-8000-000000000a12",
+	},
+	cleanDormPeriods: {
+		open: "d0000000-0000-4000-8000-000000000b01",
+	},
+	cleanDormInspections: {
+		finalized: "d0000000-0000-4000-8000-000000000b11",
+		draft: "d0000000-0000-4000-8000-000000000b12",
+	},
+	cmsContents: {
+		prestasi: "d0000000-0000-4000-8000-000000000c01",
+		artikelPub: "d0000000-0000-4000-8000-000000000c02",
+		artikelDraft: "d0000000-0000-4000-8000-000000000c03",
+	},
+	cmsAudits: {
+		a1: "d0000000-0000-4000-8000-000000000c11",
+		a2: "d0000000-0000-4000-8000-000000000c12",
+		a3: "d0000000-0000-4000-8000-000000000c13",
+	},
+	aspirations: {
+		masuk: "d0000000-0000-4000-8000-000000000d01",
+		ditinjau: "d0000000-0000-4000-8000-000000000d02",
+		published: "d0000000-0000-4000-8000-000000000d03",
+	},
+	aspirationNotes: {
+		note1: "d0000000-0000-4000-8000-000000000d11",
+	},
+	aspirationAudits: {
+		a1: "d0000000-0000-4000-8000-000000000d21",
+		a2: "d0000000-0000-4000-8000-000000000d22",
+		a3: "d0000000-0000-4000-8000-000000000d23",
+	},
+	dailyLogs: {
+		draft: "d0000000-0000-4000-8000-000000000e01",
+		waiting: "d0000000-0000-4000-8000-000000000e02",
+		reviewed: "d0000000-0000-4000-8000-000000000e03",
+	},
+	dailyLogNotes: {
+		note1: "d0000000-0000-4000-8000-000000000e11",
+	},
+	dailyLogAudits: {
+		a1: "d0000000-0000-4000-8000-000000000e21",
+		a2: "d0000000-0000-4000-8000-000000000e22",
 	},
 } as const;
 
@@ -1783,6 +1856,561 @@ async function main() {
 			}
 		});
 
+		// Step 5: P2-01 Registration, Clean-Dorm, CMS Website, Aspirasi Anonim, Berita Acara Harian SR
+		const mediaKadep =
+			pickUser("kadep.media") ??
+			rosterRows.find((r) => r.departmentCode === "MEDIA" && r.isActive) ??
+			devHco;
+		const hcoMemberAlt =
+			rosterRows.find(
+				(r) =>
+					r.departmentCode === "HCO" &&
+					r.isActive &&
+					r.userId !== devHco.userId,
+			) ?? devKadepRnd;
+		const todayJakarta = new Intl.DateTimeFormat("en-CA", {
+			timeZone: "Asia/Jakarta",
+			year: "numeric",
+			month: "2-digit",
+			day: "2-digit",
+		}).format(now);
+		const yesterdayJakarta = new Intl.DateTimeFormat("en-CA", {
+			timeZone: "Asia/Jakarta",
+			year: "numeric",
+			month: "2-digit",
+			day: "2-digit",
+		}).format(new Date(now.getTime() - 86_400_000));
+
+		await db.transaction(async (tx) => {
+			// 5a. P2-01 Event Registration config + sessions + sample registrations on upcomingCareer (2026-12-09)
+			await tx
+				.insert(activityRegistrationConfigs)
+				.values({
+					eventId: SEED_IDS.events.upcomingCareer,
+					departmentCode: "AKADEMIK",
+					enabled: true,
+					waitingListEnabled: false,
+					confirmationRequired: false,
+					opensAt: hoursAgo(24),
+					closesAt: daysFromNow(6, 15),
+					capacity: 30,
+				})
+				.onConflictDoNothing();
+
+			await tx
+				.insert(activityRegistrationSessions)
+				.values([
+					{
+						id: SEED_IDS.activityRegSessions.morning,
+						eventId: SEED_IDS.events.upcomingCareer,
+						name: "Sesi Pagi · Aula Gedung A",
+						capacity: 15,
+					},
+					{
+						id: SEED_IDS.activityRegSessions.afternoon,
+						eventId: SEED_IDS.events.upcomingCareer,
+						name: "Sesi Siang · Ruang Rapat B",
+						capacity: 15,
+					},
+				])
+				.onConflictDoNothing();
+
+			await tx
+				.insert(activityRegistrations)
+				.values([
+					{
+						id: SEED_IDS.activityRegistrations.reg1,
+						eventId: SEED_IDS.events.upcomingCareer,
+						userId: mediaKadep.userId,
+						registeredAt: hoursAgo(10),
+						cancelledAt: null,
+					},
+					{
+						id: SEED_IDS.activityRegistrations.reg2,
+						eventId: SEED_IDS.events.upcomingCareer,
+						userId: hcoMemberAlt.userId,
+						registeredAt: hoursAgo(8),
+						cancelledAt: null,
+					},
+				])
+				.onConflictDoNothing();
+
+			// 5b. Clean-Dorm master floors & rooms across active buildings + active open period
+			const buildingRoomPairs = ["101", "102", "201", "202"];
+			for (const building of allBuildings) {
+				for (const floorLabel of ["Lantai 1", "Lantai 2"]) {
+					await tx
+						.insert(cleanDormFloors)
+						.values({ buildingId: building.id, label: floorLabel })
+						.onConflictDoNothing();
+				}
+			}
+			const floorsInDb = await tx
+				.select({
+					id: cleanDormFloors.id,
+					buildingId: cleanDormFloors.buildingId,
+					label: cleanDormFloors.label,
+				})
+				.from(cleanDormFloors);
+			const buildingById = new Map(allBuildings.map((b) => [b.id, b]));
+			for (const floor of floorsInDb) {
+				const bld = buildingById.get(floor.buildingId);
+				if (!bld) continue;
+				const nums =
+					floor.label === "Lantai 1"
+						? buildingRoomPairs.slice(0, 2)
+						: buildingRoomPairs.slice(2, 4);
+				for (const num of nums) {
+					await tx
+						.insert(cleanDormRooms)
+						.values({
+							floorId: floor.id,
+							label: `Kamar ${bld.code}-${num}`,
+						})
+						.onConflictDoNothing();
+				}
+			}
+
+			await tx
+				.insert(cleanDormPeriods)
+				.values({
+					id: SEED_IDS.cleanDormPeriods.open,
+					name: "Inspeksi Kebersihan Pekan Ini",
+					startsAt: hoursAgo(24),
+					endsAt: daysFromNow(6, 15),
+					version: 1,
+				})
+				.onConflictDoNothing();
+
+			const floorById = new Map(floorsInDb.map((f) => [f.id, f]));
+			const rawRooms = await tx
+				.select({
+					roomId: cleanDormRooms.id,
+					roomLabel: cleanDormRooms.label,
+					floorId: cleanDormRooms.floorId,
+				})
+				.from(cleanDormRooms);
+			const allRooms = rawRooms.flatMap((r) => {
+				const floor = floorById.get(r.floorId);
+				if (!floor) return [];
+				return [
+					{
+						roomId: r.roomId,
+						roomLabel: r.roomLabel,
+						floorId: floor.id,
+						floorLabel: floor.label,
+						buildingId: floor.buildingId,
+					},
+				];
+			});
+
+			for (const room of allRooms) {
+				const bld = buildingById.get(room.buildingId);
+				if (!bld) continue;
+				await tx
+					.insert(cleanDormRoomTargets)
+					.values({
+						periodId: SEED_IDS.cleanDormPeriods.open,
+						roomId: room.roomId,
+						buildingId: room.buildingId,
+						buildingName: bld.name,
+						floorId: room.floorId,
+						floorLabel: room.floorLabel,
+						roomLabel: room.roomLabel,
+					})
+					.onConflictDoNothing();
+			}
+
+			const devBuildingRooms = allRooms.filter(
+				(r) => r.buildingId === devAnggota.buildingId,
+			);
+			const roomA = devBuildingRooms[0];
+			const roomB = devBuildingRooms[1];
+			if (roomA && roomB) {
+				await tx
+					.insert(cleanDormInspections)
+					.values([
+						{
+							id: SEED_IDS.cleanDormInspections.finalized,
+							periodId: SEED_IDS.cleanDormPeriods.open,
+							roomId: roomA.roomId,
+							inspectorUserId: devAnggota.userId,
+							bathroom: 5,
+							room: 4,
+							mattress: 5,
+							odor: 4,
+							description: "Kamar rapi, kamar mandi bersih dan tidak berbau.",
+							version: 2,
+							createdAt: hoursAgo(6),
+							updatedAt: hoursAgo(5),
+							finalizedAt: hoursAgo(5),
+						},
+						{
+							id: SEED_IDS.cleanDormInspections.draft,
+							periodId: SEED_IDS.cleanDormPeriods.open,
+							roomId: roomB.roomId,
+							inspectorUserId: devAnggota.userId,
+							bathroom: 4,
+							room: 4,
+							mattress: 4,
+							odor: 4,
+							description: "Masih dalam pengecekan ulang area kasur.",
+							version: 1,
+							createdAt: hoursAgo(2),
+							updatedAt: hoursAgo(2),
+							finalizedAt: null,
+						},
+					])
+					.onConflictDoNothing();
+			}
+
+			// 5c. P1-02 CMS Website contents & audits
+			await tx
+				.insert(cmsContents)
+				.values([
+					{
+						id: SEED_IDS.cmsContents.prestasi,
+						section: "PRESTASI",
+						category: null,
+						slug: "juara-1-lomba-inovasi-asrama-nasional-2026",
+						title: "Juara 1 Lomba Inovasi Pengelolaan Asrama Nasional 2026",
+						summary:
+							"Tim kolaborasi Senior Resident meraih penghargaan terbaik atas program pembinaan karakter penghuni.",
+						body: "Telkom University Dormitory bersama Senior Resident 14 berhasil meraih Juara 1 tingkat nasional berkat integrasi sistem pembinaan karakter, absensi digital, dan pelaporan asrama terpadu.",
+						status: "PUBLISHED",
+						version: 2,
+						createdByUserId: mediaKadep.userId,
+						updatedByUserId: mediaKadep.userId,
+						publishedByUserId: mediaKadep.userId,
+						createdAt: hoursAgo(72),
+						updatedAt: hoursAgo(48),
+						firstPublishedAt: hoursAgo(48),
+						publishedAt: hoursAgo(48),
+						unpublishedAt: null,
+					},
+					{
+						id: SEED_IDS.cmsContents.artikelPub,
+						section: "ARTIKEL",
+						category: "KEHIDUPAN_ASRAMA",
+						slug: "panduan-adaptasi-penghuni-baru-asrama-telkom",
+						title: "Panduan Adaptasi Minggu Pertama di Asrama Mahasiswa",
+						summary:
+							"Tips menjaga kebersihan kamar, manajemen waktu kuliah, dan mengenal peran Senior Resident gedung.",
+						body: "Menghuni asrama adalah pengalaman awal membangun kemandirian dan kolaborasi. Kenali jadwal piket gedung, manfaatkan forum aspirasi, serta ikuti program pembinaan di gedung masing-masing.",
+						status: "PUBLISHED",
+						version: 2,
+						createdByUserId: mediaKadep.userId,
+						updatedByUserId: mediaKadep.userId,
+						publishedByUserId: mediaKadep.userId,
+						createdAt: hoursAgo(36),
+						updatedAt: hoursAgo(24),
+						firstPublishedAt: hoursAgo(24),
+						publishedAt: hoursAgo(24),
+						unpublishedAt: null,
+					},
+					{
+						id: SEED_IDS.cmsContents.artikelDraft,
+						section: "ARTIKEL",
+						category: "ORGANISASI_SR",
+						slug: "rangkuman-program-kerja-triwulan-ii-sr-14",
+						title: "Rangkuman Program Kerja Triwulan II Kepengurusan SR 14",
+						summary:
+							"Draft publikasi agenda kolaborasi lintas departemen periode Triwulan II.",
+						body: "Draft artikel internal tim Media untuk merangkum agenda unggulan HCO, RND, Akademik, dan Adaptif menjelang semester baru.",
+						status: "DRAFT",
+						version: 1,
+						createdByUserId: mediaKadep.userId,
+						updatedByUserId: mediaKadep.userId,
+						publishedByUserId: null,
+						createdAt: hoursAgo(4),
+						updatedAt: hoursAgo(4),
+						firstPublishedAt: null,
+						publishedAt: null,
+						unpublishedAt: null,
+					},
+				])
+				.onConflictDoNothing();
+
+			await tx
+				.insert(cmsAudits)
+				.values([
+					{
+						id: SEED_IDS.cmsAudits.a1,
+						contentId: SEED_IDS.cmsContents.prestasi,
+						actorUserId: mediaKadep.userId,
+						action: "PUBLISHED",
+						beforeState: { status: "DRAFT" },
+						afterState: { status: "PUBLISHED" },
+						createdAt: hoursAgo(48),
+					},
+					{
+						id: SEED_IDS.cmsAudits.a2,
+						contentId: SEED_IDS.cmsContents.artikelPub,
+						actorUserId: mediaKadep.userId,
+						action: "PUBLISHED",
+						beforeState: { status: "DRAFT" },
+						afterState: { status: "PUBLISHED" },
+						createdAt: hoursAgo(24),
+					},
+					{
+						id: SEED_IDS.cmsAudits.a3,
+						contentId: SEED_IDS.cmsContents.artikelDraft,
+						actorUserId: mediaKadep.userId,
+						action: "CREATED",
+						beforeState: null,
+						afterState: { status: "DRAFT" },
+						createdAt: hoursAgo(4),
+					},
+				])
+				.onConflictDoNothing();
+
+			// 5d. P4-02 Aspirasi Anonim + notes + audits (preserving structural anonymity & maker-checker CHECK)
+			const targetBuildingA =
+				allBuildings.find((b) => b.code === "A") ?? allBuildings[0];
+			const minuteTrunc = (d: Date) =>
+				new Date(Math.floor(d.getTime() / 60_000) * 60_000);
+
+			await tx
+				.insert(aspirations)
+				.values([
+					{
+						id: SEED_IDS.aspirations.masuk,
+						referenceCode: "ASP-DEV101",
+						category: "SARAN",
+						body: "Mohon jadwal belajar bersama menjelang UAS diadakan lebih awal di ruang komunal Gedung A.",
+						targetBuildingId: targetBuildingA?.id ?? null,
+						status: "MASUK",
+						rejectionReason: null,
+						isSensitive: false,
+						sensitiveNote: null,
+						publicationStatus: "NONE",
+						publicTitle: null,
+						publicBody: null,
+						publicDraftByUserId: null,
+						publishedAt: null,
+						publishedByUserId: null,
+						withdrawnAt: null,
+						withdrawalReason: null,
+						version: 1,
+						submittedAt: minuteTrunc(hoursAgo(12)),
+						updatedAt: hoursAgo(12),
+					},
+					{
+						id: SEED_IDS.aspirations.ditinjau,
+						referenceCode: "ASP-DEV102",
+						category: "KELUHAN",
+						body: "Penerangan koridor lantai 2 saat malam hari terasa redup dan perlu pengecekan teknisi.",
+						targetBuildingId: targetBuildingA?.id ?? null,
+						status: "DITINJAU",
+						rejectionReason: null,
+						isSensitive: false,
+						sensitiveNote: null,
+						publicationStatus: "NONE",
+						publicTitle: null,
+						publicBody: null,
+						publicDraftByUserId: null,
+						publishedAt: null,
+						publishedByUserId: null,
+						withdrawnAt: null,
+						withdrawalReason: null,
+						version: 2,
+						submittedAt: minuteTrunc(hoursAgo(36)),
+						updatedAt: hoursAgo(18),
+					},
+					{
+						id: SEED_IDS.aspirations.published,
+						referenceCode: "ASP-DEV103",
+						category: "APRESIASI",
+						body: "Terima kasih untuk SR pendamping yang rutin membantu koordinasi penghuni selama UTS.",
+						targetBuildingId: null,
+						status: "SELESAI",
+						rejectionReason: null,
+						isSensitive: false,
+						sensitiveNote: null,
+						publicationStatus: "PUBLISHED",
+						publicTitle: "Apresiasi Pendampingan Akademik Penghuni",
+						publicBody:
+							"Terima kasih dari penghuni asrama atas pendampingan rutin Senior Resident selama masa ujian tengah semester.",
+						publicDraftByUserId: hcoMemberAlt.userId,
+						publishedAt: hoursAgo(20),
+						publishedByUserId: devHco.userId,
+						withdrawnAt: null,
+						withdrawalReason: null,
+						version: 3,
+						submittedAt: minuteTrunc(hoursAgo(72)),
+						updatedAt: hoursAgo(20),
+					},
+				])
+				.onConflictDoNothing();
+
+			await tx
+				.insert(aspirationNotes)
+				.values({
+					id: SEED_IDS.aspirationNotes.note1,
+					aspirationId: SEED_IDS.aspirations.ditinjau,
+					authorUserId: devHco.userId,
+					body: "Sudah dikoordinasikan dengan SR penanggung jawab lantai 2 dan tim sarana gedung.",
+					createdAt: hoursAgo(18),
+				})
+				.onConflictDoNothing();
+
+			await tx
+				.insert(aspirationAudits)
+				.values([
+					{
+						id: SEED_IDS.aspirationAudits.a1,
+						aspirationId: SEED_IDS.aspirations.masuk,
+						actorUserId: null,
+						action: "SUBMITTED",
+						beforeState: null,
+						afterState: { status: "MASUK" },
+						createdAt: hoursAgo(12),
+					},
+					{
+						id: SEED_IDS.aspirationAudits.a2,
+						aspirationId: SEED_IDS.aspirations.ditinjau,
+						actorUserId: devHco.userId,
+						action: "STATUS_CHANGED",
+						beforeState: { status: "MASUK" },
+						afterState: { status: "DITINJAU" },
+						createdAt: hoursAgo(18),
+					},
+					{
+						id: SEED_IDS.aspirationAudits.a3,
+						aspirationId: SEED_IDS.aspirations.published,
+						actorUserId: devHco.userId,
+						action: "PUBLISHED",
+						beforeState: { publicationStatus: "CANDIDATE" },
+						afterState: { publicationStatus: "PUBLISHED" },
+						createdAt: hoursAgo(20),
+					},
+				])
+				.onConflictDoNothing();
+
+			// 5e. P4-03 Berita Acara Harian SR + notes + audits
+			await tx
+				.insert(dailyLogs)
+				.values([
+					{
+						id: SEED_IDS.dailyLogs.draft,
+						authorUserId: devAnggota.userId,
+						authorDepartmentCode: devAnggota.departmentCode,
+						authorBuildingId: devAnggota.buildingId,
+						contextType: "GEDUNG",
+						contextBuildingId: devAnggota.buildingId,
+						contextDepartmentCode: null,
+						contextEventId: null,
+						contextEventTitle: null,
+						activityDate: todayJakarta,
+						activityType: "PENDAMPINGAN",
+						location: `Ruang Komunal ${devAnggota.buildingName}`,
+						summary: "Draft pendampingan penghuni malam hari",
+						body: "Menyusun catatan pendampingan penghuni tingkat awal dan pengecekan ketertiban jam malam.",
+						isRestricted: false,
+						status: "DRAFT",
+						reviewStatus: null,
+						reviewedByUserId: null,
+						reviewedAt: null,
+						publicationCandidate: false,
+						version: 1,
+						submittedAt: null,
+						correctedAt: null,
+						createdAt: hoursAgo(3),
+						updatedAt: hoursAgo(3),
+					},
+					{
+						id: SEED_IDS.dailyLogs.waiting,
+						authorUserId: devAnggota.userId,
+						authorDepartmentCode: devAnggota.departmentCode,
+						authorBuildingId: devAnggota.buildingId,
+						contextType: "DEPARTEMEN",
+						contextBuildingId: null,
+						contextDepartmentCode: devAnggota.departmentCode,
+						contextEventId: null,
+						contextEventTitle: null,
+						activityDate: todayJakarta,
+						activityType: "KOORDINASI",
+						location: "Sekretariat SR Gedung A",
+						summary: "Koordinasi internal tim RND minggu ini",
+						body: "Membahas evaluasi materi pembinaan bulanan dan pembagian tugas dokumentasi.",
+						isRestricted: false,
+						status: "SUBMITTED",
+						reviewStatus: "MENUNGGU",
+						reviewedByUserId: null,
+						reviewedAt: null,
+						publicationCandidate: false,
+						version: 1,
+						submittedAt: hoursAgo(14),
+						correctedAt: null,
+						createdAt: hoursAgo(14),
+						updatedAt: hoursAgo(14),
+					},
+					{
+						id: SEED_IDS.dailyLogs.reviewed,
+						authorUserId: devAnggota.userId,
+						authorDepartmentCode: devAnggota.departmentCode,
+						authorBuildingId: devAnggota.buildingId,
+						contextType: "KEGIATAN",
+						contextBuildingId: null,
+						contextDepartmentCode: null,
+						contextEventId: SEED_IDS.events.upcomingRaker,
+						contextEventTitle: "Rapat Kerja Triwulan II SR 14",
+						activityDate: yesterdayJakarta,
+						activityType: "KEGIATAN_GEDUNG",
+						location: "Dorm Hall Telkom University",
+						summary: "Rekap kehadiran & tindak lanjut Rapat Kerja Triwulan II",
+						body: "Pelaksanaan rapat kerja berjalan lancar dengan partisipasi aktif tiap perwakilan gedung dan pembagian target kerja Triwulan II.",
+						isRestricted: false,
+						status: "SUBMITTED",
+						reviewStatus: "SELESAI",
+						reviewedByUserId: devKadepRnd.userId,
+						reviewedAt: hoursAgo(8),
+						publicationCandidate: true,
+						version: 2,
+						submittedAt: hoursAgo(22),
+						correctedAt: null,
+						createdAt: hoursAgo(22),
+						updatedAt: hoursAgo(8),
+					},
+				])
+				.onConflictDoNothing();
+
+			await tx
+				.insert(dailyLogNotes)
+				.values({
+					id: SEED_IDS.dailyLogNotes.note1,
+					logId: SEED_IDS.dailyLogs.reviewed,
+					authorUserId: devKadepRnd.userId,
+					body: "Laporan lengkap dan layak dijadikan bahan publikasi ringkasan kegiatan departemen.",
+					createdAt: hoursAgo(8),
+				})
+				.onConflictDoNothing();
+
+			await tx
+				.insert(dailyLogAudits)
+				.values([
+					{
+						id: SEED_IDS.dailyLogAudits.a1,
+						logId: SEED_IDS.dailyLogs.waiting,
+						actorUserId: devAnggota.userId,
+						action: "SUBMITTED",
+						beforeState: { status: "DRAFT" },
+						afterState: { status: "SUBMITTED", reviewStatus: "MENUNGGU" },
+						createdAt: hoursAgo(14),
+					},
+					{
+						id: SEED_IDS.dailyLogAudits.a2,
+						logId: SEED_IDS.dailyLogs.reviewed,
+						actorUserId: devKadepRnd.userId,
+						action: "REVIEW_CHANGED",
+						beforeState: { reviewStatus: "MENUNGGU" },
+						afterState: { reviewStatus: "SELESAI" },
+						createdAt: hoursAgo(8),
+					},
+				])
+				.onConflictDoNothing();
+		});
+
 		// Summary counts
 		const summaryTables = [
 			"broadcasts",
@@ -1796,6 +2424,22 @@ async function main() {
 			"event_participants",
 			"attendance_sessions",
 			"attendance_records",
+			"activity_registration_configs",
+			"activity_registration_sessions",
+			"activity_registrations",
+			"clean_dorm_floors",
+			"clean_dorm_rooms",
+			"clean_dorm_periods",
+			"clean_dorm_room_targets",
+			"clean_dorm_inspections",
+			"cms_contents",
+			"cms_audits",
+			"aspirations",
+			"aspiration_notes",
+			"aspiration_audits",
+			"daily_logs",
+			"daily_log_notes",
+			"daily_log_audits",
 			"violations_reports",
 			"violations_audits",
 			"evaluation_periods",
