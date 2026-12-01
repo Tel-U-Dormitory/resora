@@ -220,6 +220,67 @@ test("the Activity integration target must be a dedicated, explicit loopback dat
 			).rejects.toMatchObject({ code: "23503" });
 		});
 
+		test("concurrent repeated configuration keeps one row and reports existing lifecycle facts", async () => {
+			const owner = caller("owner");
+			const { eventId } = await owner.activity.create({ event, registration });
+			const draft = await owner.activity.getConfiguration({ eventId });
+			expect(draft).toMatchObject({
+				opensAt: "2026-12-01T08:00:00.000Z",
+				closesAt: "2026-12-01T09:00:00.000Z",
+				facts: {
+					windowConfigured: true,
+					eventStatus: "DRAFT",
+					eventVisibility: "VISIBLE",
+				},
+			});
+			await expect(owner.attendance.publish({ eventId })).rejects.toMatchObject(
+				{ code: "FORBIDDEN" },
+			);
+			await caller("other").attendance.publish({ eventId });
+			const disabled = { capacity: null, window: null, enabled: false };
+			const responses = await Promise.all([
+				owner.activity.configure({ eventId, registration: disabled }),
+				caller("colleague").activity.configure({
+					eventId,
+					registration: disabled,
+				}),
+			]);
+			for (const result of responses)
+				expect(result).toMatchObject({
+					eventId,
+					enabled: false,
+					capacity: null,
+					opensAt: null,
+					closesAt: null,
+					facts: {
+						windowConfigured: false,
+						openingReached: null,
+						closingReached: null,
+						eventStatus: "PUBLISHED",
+						eventVisibility: "VISIBLE",
+					},
+				});
+			expect(
+				(
+					await db.$client.query(
+						"SELECT enabled FROM activity_registration_configs WHERE event_id = $1",
+						[eventId],
+					)
+				).rows,
+			).toEqual([{ enabled: false }]);
+			expect(await owner.activity.getConfiguration({ eventId })).toMatchObject({
+				enabled: false,
+				facts: { eventStatus: "PUBLISHED" },
+			});
+			expect(
+				await owner.activity.configure({ eventId, registration }),
+			).toMatchObject({
+				enabled: true,
+				capacity: 20,
+				facts: { eventStatus: "PUBLISHED" },
+			});
+		});
+
 		test("the configuration has RLS and follows its event on deletion", async () => {
 			const { eventId } = await caller("owner").activity.create({
 				event,

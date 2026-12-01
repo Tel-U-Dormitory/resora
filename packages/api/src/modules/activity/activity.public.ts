@@ -1,7 +1,10 @@
 import type { DatabaseTransaction } from "@resora/db";
 import { activityRegistrationConfigs } from "@resora/db/schema/activity";
+import { TRPCError } from "@trpc/server";
 import { eq } from "drizzle-orm";
 import type { RegistrationConfig } from "./activity.contracts";
+
+export { evaluateRegistrationFacts } from "./registration-facts";
 
 // The application caller owns the transaction and verifies the operator's department.
 function configValues(config: RegistrationConfig) {
@@ -56,5 +59,6 @@ export async function updateRegistrationConfig(
 		.set(configValues(config))
 		.where(eq(activityRegistrationConfigs.eventId, eventId))
 		.returning(configFields);
+	if (!updated) throw new TRPCError({ code: "NOT_FOUND" });
 	return updated;
 }

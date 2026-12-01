@@ -454,7 +454,16 @@ window are stored configuration. Participant acceptance and its relationship
 to publication and attendance remain separate from this path.
 
 Existing events without an Activity configuration have no recorded registration
-department. Configuring those events requires an approved ownership and adoption rule.
+department. The configuration procedures return `NOT_FOUND` for those events.
+Initial configuration requires an approved ownership and adoption rule.
+
+Authorized management responses include the event lifecycle and visibility, UTC
+window timestamps, and server-evaluated facts for whether each timestamp has been
+reached. A missing window produces unknown boundary facts. Reaching a timestamp
+includes equality. Participant-facing publication and timing rules remain open,
+including availability at either boundary or when no window exists. FR-REG-005
+counts and remaining capacity require actual participant registrations and
+approved slot-counting rules.
 
 #### NEED-007 attendance design
 

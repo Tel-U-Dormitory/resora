@@ -15,3 +15,20 @@ export const registrationConfigSchema = z.strictObject({
 });
 
 export type RegistrationConfig = z.infer<typeof registrationConfigSchema>;
+
+export type RegistrationConfiguration = {
+	eventId: string;
+	departmentCode: string;
+	enabled: boolean;
+	opensAt: string | null;
+	closesAt: string | null;
+	capacity: number | null;
+	facts: {
+		evaluatedAt: string;
+		windowConfigured: boolean;
+		openingReached: boolean | null;
+		closingReached: boolean | null;
+		eventStatus: "DRAFT" | "PUBLISHED" | "CLOSED";
+		eventVisibility: "VISIBLE" | "HIDDEN" | "ARCHIVED";
+	};
+};

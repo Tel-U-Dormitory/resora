@@ -2,6 +2,7 @@ import { expect, test } from "bun:test";
 import type { ActiveSrIdentity } from "@resora/auth/sr-access";
 import { registrationDepartment } from "../../application/activity-registration";
 import { registrationConfigSchema } from "./activity.contracts";
+import { evaluateRegistrationFacts } from "./registration-facts";
 
 test("registration configuration validates capacity, time order, and input shape", () => {
 	const base = { enabled: true, window: null, capacity: 20 };
@@ -50,4 +51,37 @@ test("the registration operator must be an active KADEP and uses their own depar
 		{ ...kadep, mustChangePassword: true, isSuperadmin: true },
 	])
 		expect(() => registrationDepartment(identity)).toThrow();
+});
+
+test("registration facts distinguish absent, upcoming, reached, and elapsed boundaries", () => {
+	const opensAt = new Date("2026-12-01T09:00:00+07:00");
+	const closesAt = new Date("2026-12-01T03:00:00Z");
+	const event = { status: "PUBLISHED", visibility: "HIDDEN" } as const;
+	const window = { opensAt, closesAt };
+	for (const [now, openingReached, closingReached] of [
+		[new Date(opensAt.getTime() - 1), false, false],
+		[opensAt, true, false],
+		[new Date(closesAt.getTime() - 1), true, false],
+		[closesAt, true, true],
+		[new Date(closesAt.getTime() + 1), true, true],
+	] as const)
+		expect(evaluateRegistrationFacts(window, event, now)).toEqual({
+			evaluatedAt: now.toISOString(),
+			windowConfigured: true,
+			openingReached,
+			closingReached,
+			eventStatus: "PUBLISHED",
+			eventVisibility: "HIDDEN",
+		});
+	expect(
+		evaluateRegistrationFacts(
+			{ opensAt: null, closesAt: null },
+			event,
+			opensAt,
+		),
+	).toMatchObject({
+		windowConfigured: false,
+		openingReached: null,
+		closingReached: null,
+	});
 });
