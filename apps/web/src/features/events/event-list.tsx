@@ -28,8 +28,10 @@ const visibilityFilters = [
 
 export default function EventList({
 	canReadPoints = false,
+	canCreateRegistration = false,
 }: {
 	canReadPoints?: boolean;
+	canCreateRegistration?: boolean;
 } = {}) {
 	const params = useSearchParams();
 	const [search, setSearch] = useState("");
@@ -89,15 +91,25 @@ export default function EventList({
 								: "Kegiatan yang mengundang kamu."}
 					</p>
 				</div>
-				{management && (
-					<Link
-						href={dtManageView ? "/events/new?scope=dt" : "/events/new"}
-						className="focus-ring inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-primary px-4 py-2.5 font-semibold text-sm text-white hover:bg-primary-hover hover:text-white sm:w-auto"
-					>
-						<Plus size={18} aria-hidden="true" />
-						{dtManageView ? "Buat absensi DT" : "Buat event"}
-					</Link>
-				)}
+				<div className="flex w-full flex-wrap gap-2 sm:w-auto">
+					{canCreateRegistration && !dtManageView && (
+						<Link
+							href="/events/new?registration=1"
+							className="focus-ring inline-flex min-h-11 w-full items-center justify-center rounded-xl border border-border px-4 py-2.5 font-semibold text-sm hover:bg-muted sm:w-auto"
+						>
+							Buat event dengan pendaftaran
+						</Link>
+					)}
+					{management && (
+						<Link
+							href={dtManageView ? "/events/new?scope=dt" : "/events/new"}
+							className="focus-ring inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-primary px-4 py-2.5 font-semibold text-sm text-white hover:bg-primary-hover hover:text-white sm:w-auto"
+						>
+							<Plus size={18} aria-hidden="true" />
+							{dtManageView ? "Buat absensi DT" : "Buat event"}
+						</Link>
+					)}
+				</div>
 			</div>
 			{management && canReadPoints && (
 				<Link

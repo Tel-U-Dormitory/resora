@@ -465,6 +465,14 @@ including availability at either boundary or when no window exists. FR-REG-005
 counts and remaining capacity require actual participant registrations and
 approved slot-counting rules.
 
+REG-03 reuses the Events creation form for registration drafts. The frontend
+defaults to registration enabled, no window, and unlimited capacity. These are
+form defaults. Availability for participants remains undetermined. After
+creation, the form opens `/events/[eventId]/registration`. The existing Events
+list is scoped to internal event management, DT, or invitations and cannot
+reliably surface Activity drafts for every KADEP. Rediscovery requires a
+department-scoped Activity listing operation and an entry point on `/events`.
+
 #### NEED-007 attendance design
 
 1. Adaptif configures a registration window and **limited positive integer capacity** or **unlimited** capacity. Successful registration immediately makes the participant eligible for attendance, until cancelled.
