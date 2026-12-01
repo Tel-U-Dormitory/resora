@@ -245,10 +245,18 @@ export function ViolationsList({
 												? formatViolationDate(row.incidentDate)
 												: "Tanggal disamarkan"}
 										</p>
-										{row.description && (
-											<p className="line-clamp-2 whitespace-pre-wrap text-muted-foreground text-sm">
-												{row.description}
+										{row.deletedAt ? (
+											<p className="rounded-lg bg-surface-subtle px-3 py-2 text-muted-foreground text-sm">
+												Laporan {row.publicCode} dihapus oleh{" "}
+												{row.deletedByName ?? "pelapor"} karena{" "}
+												{row.deleteReason ?? "-"}.
 											</p>
+										) : (
+											row.description && (
+												<p className="line-clamp-2 whitespace-pre-wrap text-muted-foreground text-sm">
+													{row.description}
+												</p>
+											)
 										)}
 									</div>
 									<Link

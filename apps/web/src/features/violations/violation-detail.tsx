@@ -1,15 +1,48 @@
 "use client";
 
+import { Input } from "@resora/ui/components/input";
+import { Label } from "@resora/ui/components/label";
 import { Textarea } from "@resora/ui/components/textarea";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowLeft, Clock3, FileText } from "lucide-react";
+import { ArrowLeft, Clock3, FileText, Pencil, Trash2 } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { queryClient, trpc, trpcClient } from "@/utils/trpc";
-import { formatViolationDate, violationError } from "./violations-ui";
+import {
+	formatViolationDate,
+	todayInJakarta,
+	violationError,
+} from "./violations-ui";
+
+const maxImageBytes = 10 * 1024 * 1024;
+const imageTypes = ["image/jpeg", "image/png", "image/webp"] as const;
+
+async function uploadReplacementKtm(file: File) {
+	if (!(imageTypes as readonly string[]).includes(file.type)) {
+		throw new Error("Gunakan file JPG, PNG, atau WEBP.");
+	}
+	if (file.size <= 0 || file.size > maxImageBytes) {
+		throw new Error("Ukuran foto KTM harus lebih dari 0 dan maksimal 10 MiB.");
+	}
+	const contentType = file.type as (typeof imageTypes)[number];
+	const intent = await trpcClient.violations.createUploadIntent.mutate({
+		contentType,
+	});
+	const response = await fetch(intent.upload.url, {
+		method: intent.upload.method,
+		headers: intent.upload.headers,
+		body: file,
+	});
+	if (!response.ok) {
+		throw new Error(
+			"Unggah foto KTM gagal. Periksa koneksi atau konfigurasi penyimpanan.",
+		);
+	}
+	return intent.uploadIntentId;
+}
 
 export function ViolationDetail({
 	reportId,
@@ -20,22 +53,135 @@ export function ViolationDetail({
 	userId: string;
 	isSuperadmin: boolean;
 }) {
-	const [deleting, setDeleting] = useState(false);
+	const [mode, setMode] = useState<"idle" | "edit" | "delete">("idle");
 	const [reason, setReason] = useState("");
+	const [editStudentName, setEditStudentName] = useState("");
+	const [editStudentNim, setEditStudentNim] = useState("");
+	const [editIncidentDate, setEditIncidentDate] = useState("");
+	const [editDescription, setEditDescription] = useState("");
+	const [editReason, setEditReason] = useState("");
+	const [editFile, setEditFile] = useState<File | null>(null);
+	const [maxDate, setMaxDate] = useState("");
 	const [busy, setBusy] = useState(false);
 	const [actionError, setActionError] = useState("");
+
+	useEffect(() => {
+		setMaxDate(todayInJakarta());
+	}, []);
+
 	const detail = useQuery({
 		...trpc.violations.detail.queryOptions({ reportId }),
 		retry: false,
 		meta: { errorHandledLocally: true },
 	});
 	const canManage = isSuperadmin || detail.data?.reporterUserId === userId;
+	const canReadAudit = Boolean(
+		detail.data &&
+			(isSuperadmin ||
+				(!detail.data.deletedAt && detail.data.reporterUserId === userId)),
+	);
 	const audit = useQuery({
 		...trpc.violations.history.queryOptions({ reportId }),
-		enabled: Boolean(detail.data && canManage),
+		enabled: canReadAudit,
 		retry: false,
 		meta: { errorHandledLocally: true },
 	});
+
+	function openEdit() {
+		if (!detail.data) return;
+		setEditStudentName(detail.data.studentName ?? "");
+		setEditStudentNim(detail.data.studentNim ?? "");
+		setEditIncidentDate(detail.data.incidentDate?.slice(0, 10) ?? "");
+		setEditDescription(detail.data.description ?? "");
+		setEditReason("");
+		setEditFile(null);
+		setActionError("");
+		setMode("edit");
+	}
+
+	async function saveEdit() {
+		if (!detail.data || busy) return;
+		const trimmedReason = editReason.trim();
+		if (!trimmedReason) {
+			setActionError("Alasan perubahan wajib diisi.");
+			return;
+		}
+		const trimmedName = editStudentName.trim();
+		const trimmedNim = editStudentNim.trim();
+		const trimmedDesc = editDescription.trim();
+		const payload: {
+			reportId: string;
+			expectedVersion: number;
+			reason: string;
+			studentName?: string;
+			studentNim?: string;
+			incidentDate?: string;
+			description?: string;
+			uploadIntentId?: string;
+		} = {
+			reportId,
+			expectedVersion: detail.data.version,
+			reason: trimmedReason,
+		};
+
+		if (trimmedName && trimmedName !== (detail.data.studentName ?? "")) {
+			payload.studentName = trimmedName;
+		}
+		if (trimmedNim && trimmedNim !== (detail.data.studentNim ?? "")) {
+			payload.studentNim = trimmedNim;
+		}
+		if (
+			editIncidentDate &&
+			editIncidentDate !== (detail.data.incidentDate?.slice(0, 10) ?? "")
+		) {
+			payload.incidentDate = editIncidentDate;
+		}
+		if (trimmedDesc && trimmedDesc !== (detail.data.description ?? "")) {
+			payload.description = trimmedDesc;
+		}
+
+		const hasFieldChange =
+			payload.studentName !== undefined ||
+			payload.studentNim !== undefined ||
+			payload.incidentDate !== undefined ||
+			payload.description !== undefined ||
+			editFile !== null;
+
+		if (!hasFieldChange) {
+			setActionError("Ubah minimal satu data atau lampirkan foto KTM baru.");
+			return;
+		}
+
+		setBusy(true);
+		setActionError("");
+		try {
+			if (editFile) {
+				payload.uploadIntentId = await uploadReplacementKtm(editFile);
+			}
+			await trpcClient.violations.update.mutate(payload);
+			await queryClient
+				.invalidateQueries({ queryKey: trpc.violations.pathKey() })
+				.catch(() => undefined);
+			setMode("idle");
+			setEditReason("");
+			setEditFile(null);
+			await detail.refetch();
+			await audit.refetch();
+		} catch (error) {
+			setActionError(
+				error instanceof Error &&
+					[
+						"Gunakan file JPG, PNG, atau WEBP.",
+						"Ukuran foto KTM harus lebih dari 0 dan maksimal 10 MiB.",
+						"Unggah foto KTM gagal. Periksa koneksi atau konfigurasi penyimpanan.",
+					].includes(error.message)
+					? error.message
+					: violationError(error),
+			);
+		} finally {
+			setBusy(false);
+		}
+	}
 
 	async function removeReport() {
 		if (!detail.data || busy) return;
@@ -49,12 +195,15 @@ export function ViolationDetail({
 			await queryClient
 				.invalidateQueries({ queryKey: trpc.violations.pathKey() })
 				.catch(() => undefined);
-			setDeleting(false);
+			setMode("idle");
 			setReason("");
 			await detail.refetch();
-			await audit.refetch();
+			if (isSuperadmin) {
+				await audit.refetch();
+			}
 		} catch (error) {
 			setActionError(violationError(error));
+		} finally {
 			setBusy(false);
 		}
 	}
@@ -133,21 +282,19 @@ export function ViolationDetail({
 										</p>
 									</div>
 									{detail.data.deletedAt && (
-										<div className="rounded-xl border border-border p-4">
+										<div className="space-y-1.5 rounded-xl border border-border bg-surface-subtle p-4">
 											<p className="font-semibold text-sm">
 												Informasi penghapusan
 											</p>
-											<p className="mt-1 text-muted-foreground text-sm">
-												{formatViolationDate(detail.data.deletedAt)}
-												{detail.data.deletedByName
-													? ` · ${detail.data.deletedByName}`
-													: ""}
+											<p className="text-foreground text-sm">
+												Laporan {detail.data.publicCode} dihapus oleh{" "}
+												{detail.data.deletedByName ?? "pelapor"} karena{" "}
+												{detail.data.deleteReason ?? "-"}.
 											</p>
-											{detail.data.deleteReason && (
-												<p className="mt-2 whitespace-pre-wrap text-sm">
-													{detail.data.deleteReason}
-												</p>
-											)}
+											<p className="text-muted-foreground text-xs">
+												Waktu hapus:{" "}
+												{formatViolationDate(detail.data.deletedAt)}
+											</p>
 										</div>
 									)}
 								</CardContent>
@@ -189,14 +336,164 @@ export function ViolationDetail({
 									<div>
 										<h2 className="font-semibold text-lg">Tindakan laporan</h2>
 										<p className="text-muted-foreground text-sm">
-											Penghapusan menyimpan alasan dan catatan audit.
+											Perubahan atau penghapusan menyimpan alasan dan catatan
+											audit secara permanen.
 										</p>
 									</div>
-									{!deleting ? (
-										<Button variant="danger" onClick={() => setDeleting(true)}>
-											Hapus laporan
-										</Button>
-									) : (
+									{mode === "idle" && (
+										<div className="flex flex-wrap gap-2">
+											<Button
+												type="button"
+												variant="outline"
+												leftIcon={
+													<Pencil aria-hidden="true" className="size-4" />
+												}
+												onClick={openEdit}
+											>
+												Edit laporan
+											</Button>
+											<Button
+												type="button"
+												variant="danger"
+												leftIcon={
+													<Trash2 aria-hidden="true" className="size-4" />
+												}
+												onClick={() => {
+													setActionError("");
+													setMode("delete");
+												}}
+											>
+												Hapus laporan
+											</Button>
+										</div>
+									)}
+
+									{mode === "edit" && (
+										<form
+											className="space-y-4"
+											onSubmit={(event) => {
+												event.preventDefault();
+												void saveEdit();
+											}}
+										>
+											<div className="grid gap-4 sm:grid-cols-2">
+												<div className="space-y-2">
+													<Label htmlFor="edit-student-name">
+														Nama mahasiswa
+													</Label>
+													<Input
+														id="edit-student-name"
+														value={editStudentName}
+														maxLength={200}
+														required
+														onChange={(event) =>
+															setEditStudentName(event.target.value)
+														}
+													/>
+												</div>
+												<div className="space-y-2">
+													<Label htmlFor="edit-student-nim">
+														NIM mahasiswa
+													</Label>
+													<Input
+														id="edit-student-nim"
+														value={editStudentNim}
+														maxLength={40}
+														required
+														onChange={(event) =>
+															setEditStudentNim(event.target.value)
+														}
+													/>
+												</div>
+												<div className="space-y-2">
+													<Label htmlFor="edit-incident-date">
+														Tanggal kejadian
+													</Label>
+													<Input
+														id="edit-incident-date"
+														type="date"
+														max={maxDate || undefined}
+														value={editIncidentDate}
+														required
+														onChange={(event) =>
+															setEditIncidentDate(event.target.value)
+														}
+													/>
+												</div>
+												<div className="space-y-2">
+													<Label htmlFor="edit-ktm">
+														Ganti foto KTM (opsional)
+													</Label>
+													<Input
+														key={editFile?.name ?? "keep-ktm"}
+														id="edit-ktm"
+														type="file"
+														accept="image/jpeg,image/png,image/webp"
+														onChange={(event) =>
+															setEditFile(event.target.files?.[0] ?? null)
+														}
+													/>
+												</div>
+											</div>
+											<div className="space-y-2">
+												<Label htmlFor="edit-description">Kronologi</Label>
+												<Textarea
+													id="edit-description"
+													value={editDescription}
+													maxLength={5000}
+													rows={4}
+													required
+													onChange={(event) =>
+														setEditDescription(event.target.value)
+													}
+												/>
+											</div>
+											<div className="space-y-2">
+												<Label htmlFor="edit-reason">
+													Alasan perubahan (wajib)
+												</Label>
+												<Textarea
+													id="edit-reason"
+													value={editReason}
+													maxLength={1000}
+													rows={2}
+													required
+													onChange={(event) =>
+														setEditReason(event.target.value)
+													}
+													placeholder="Jelaskan koreksi data yang dilakukan"
+												/>
+											</div>
+											{actionError && (
+												<p role="alert" className="text-danger text-sm">
+													{actionError}
+												</p>
+											)}
+											<div className="flex flex-wrap gap-2">
+												<Button
+													type="button"
+													variant="outline"
+													disabled={busy}
+													onClick={() => {
+														setMode("idle");
+														setActionError("");
+														setEditFile(null);
+													}}
+												>
+													Batal
+												</Button>
+												<Button
+													type="submit"
+													disabled={busy || !editReason.trim()}
+													loading={busy}
+												>
+													{busy ? "Menyimpan…" : "Simpan perubahan"}
+												</Button>
+											</div>
+										</form>
+									)}
+
+									{mode === "delete" && (
 										<div className="max-w-xl space-y-3">
 											<label
 												htmlFor="delete-reason"
@@ -222,7 +519,7 @@ export function ViolationDetail({
 													variant="outline"
 													disabled={busy}
 													onClick={() => {
-														setDeleting(false);
+														setMode("idle");
 														setReason("");
 														setActionError("");
 													}}
@@ -243,7 +540,7 @@ export function ViolationDetail({
 								</CardContent>
 							</Card>
 						)}
-						{canManage && (
+						{canReadAudit && (
 							<Card className="resora-panel">
 								<CardContent className="space-y-4 p-5">
 									<div className="flex items-center gap-2">

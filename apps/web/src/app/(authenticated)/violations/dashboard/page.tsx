@@ -3,7 +3,8 @@ import { ViolationsDashboard } from "@/features/violations/public";
 
 export default async function ViolationsDashboardPage() {
 	const session = await getSrSession();
-	return (
-		<ViolationsDashboard canFilterBuilding={session?.isSuperadmin ?? false} />
+	const canFilterBuilding = Boolean(
+		session && (session.actor === "SR" || session.isSuperadmin),
 	);
+	return <ViolationsDashboard canFilterBuilding={canFilterBuilding} />;
 }

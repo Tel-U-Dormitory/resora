@@ -3,10 +3,8 @@ import { ViolationsList } from "@/features/violations/public";
 
 export default async function ViolationsPage() {
 	const session = await getSrSession();
-	return (
-		<ViolationsList
-			canFilterBuilding={session?.isSuperadmin ?? false}
-			canCreate={session?.isSuperadmin ?? false}
-		/>
+	const canAccess = Boolean(
+		session && (session.actor === "SR" || session.isSuperadmin),
 	);
+	return <ViolationsList canFilterBuilding={canAccess} canCreate={canAccess} />;
 }

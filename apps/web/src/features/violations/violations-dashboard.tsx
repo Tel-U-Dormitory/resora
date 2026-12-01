@@ -1,13 +1,15 @@
 "use client";
 
+import { Input } from "@resora/ui/components/input";
+import { Label } from "@resora/ui/components/label";
 import { Select } from "@resora/ui/components/select";
 import { useQuery } from "@tanstack/react-query";
 import {
 	AlertTriangle,
 	Building2,
+	CalendarRange,
 	FileText,
-	Flame,
-	Percent,
+	TrendingUp,
 	UserRound,
 } from "lucide-react";
 import Link from "next/link";
@@ -18,11 +20,8 @@ import { trpc } from "@/utils/trpc";
 import {
 	buildBuildingTabOptions,
 	buildPeriodOptions,
-	DUMMY_DEFAULT_BUILDING_COUNT,
-	DUMMY_RESIDENTS_PER_BUILDING,
-	DUMMY_VIOLATION_CATEGORIES,
+	formatDateRangeLabel,
 	formatMonthLabel,
-	formatViolationPercentage,
 	groupTrendByWeek,
 	monthRangeFromYm,
 } from "./violations-dashboard-data";
@@ -41,19 +40,25 @@ export function ViolationsDashboard({
 	const [periodOptions, setPeriodOptions] = useState<
 		Array<{ value: string; label: string }>
 	>([]);
-	const [selectedBuildingKey, setSelectedBuildingKey] = useState("");
+	const [dateFrom, setDateFrom] = useState("");
+	const [dateTo, setDateTo] = useState("");
+	const [selectedBuildingId, setSelectedBuildingId] = useState("");
 
 	useEffect(() => {
 		const currentDay = todayInJakarta();
 		const currentYm = currentDay.slice(0, 7);
+		const range = monthRangeFromYm(currentYm);
 		setSelectedPeriod(currentYm);
 		setPeriodOptions(buildPeriodOptions(currentDay));
+		setDateFrom(range.dateFrom);
+		setDateTo(range.dateTo);
 	}, []);
 
-	const { dateFrom, dateTo } = selectedPeriod
-		? monthRangeFromYm(selectedPeriod)
-		: { dateFrom: "", dateTo: "" };
-	const periodLabel = selectedPeriod ? formatMonthLabel(selectedPeriod) : "";
+	const isRangeValid = Boolean(dateFrom && dateTo && dateFrom <= dateTo);
+	const periodLabel =
+		selectedPeriod && selectedPeriod !== "custom"
+			? formatMonthLabel(selectedPeriod)
+			: formatDateRangeLabel(dateFrom, dateTo);
 
 	const buildings = useQuery({
 		...trpc.violations.activeBuildings.queryOptions({}),
@@ -68,79 +73,65 @@ export function ViolationsDashboard({
 		}),
 		retry: false,
 		meta: { errorHandledLocally: true },
-		enabled: Boolean(dateFrom && dateTo),
+		enabled: isRangeValid,
 	});
 
 	const buildingTabs = buildBuildingTabOptions(
 		buildings.data,
 		overviewStats.data?.byBuilding,
 	);
-	const selectedBuildingTab =
-		buildingTabs.find((tab) => tab.key === selectedBuildingKey) ?? null;
-	const buildingId = selectedBuildingTab?.id ?? "";
-	const isDummyBuildingSelected = Boolean(
-		selectedBuildingTab && !selectedBuildingTab.id,
-	);
 
 	const filteredStats = useQuery({
 		...trpc.violations.statistics.queryOptions({
 			dateFrom,
 			dateTo,
-			buildingId,
+			buildingId: selectedBuildingId,
 		}),
 		retry: false,
 		meta: { errorHandledLocally: true },
-		enabled: Boolean(dateFrom && dateTo && buildingId),
+		enabled: Boolean(isRangeValid && selectedBuildingId),
 	});
 
-	const stats = buildingId ? filteredStats : overviewStats;
+	const stats = selectedBuildingId ? filteredStats : overviewStats;
 
 	const recentReports = useQuery({
 		...trpc.violations.list.queryOptions({
 			view: "ACTIVE",
 			dateFrom,
 			dateTo,
-			...(buildingId ? { buildingId } : {}),
-			limit: 4,
+			...(selectedBuildingId ? { buildingId: selectedBuildingId } : {}),
+			limit: 5,
 			offset: 0,
 		}),
 		retry: false,
 		meta: { errorHandledLocally: true },
-		enabled: Boolean(dateFrom && dateTo && !isDummyBuildingSelected),
+		enabled: isRangeValid,
 	});
 
-	const allBuildingsStats = overviewStats.data?.byBuilding;
-	const buildingCount = buildingTabs.length || DUMMY_DEFAULT_BUILDING_COUNT;
-	const residentBase = selectedBuildingTab
-		? DUMMY_RESIDENTS_PER_BUILDING
-		: buildingCount * DUMMY_RESIDENTS_PER_BUILDING;
-
-	const totalActive = isDummyBuildingSelected
-		? 0
-		: (stats.data?.totalActive ?? 0);
-	const topBuilding = allBuildingsStats?.[0] ?? null;
-	const sortedCategories = [...DUMMY_VIOLATION_CATEGORIES].sort(
-		(a, b) => b.count - a.count,
-	);
-	const topCategory = sortedCategories[0];
-	const top3Categories = sortedCategories.slice(0, 3);
-	const maxCategoryCount = Math.max(
+	const allBuildingsStats = overviewStats.data?.byBuilding ?? [];
+	const totalActive = stats.data?.totalActive ?? 0;
+	const topBuilding = allBuildingsStats[0] ?? null;
+	const affectedBuildingsCount = allBuildingsStats.filter(
+		(item) => item.count > 0,
+	).length;
+	const totalActiveBuildings = buildingTabs.length;
+	const top5Buildings = allBuildingsStats.slice(0, 5);
+	const maxTopBuildingCount = Math.max(
 		1,
-		...top3Categories.map((item) => item.count),
+		...top5Buildings.map((item) => item.count),
 	);
 
-	const weeklyTrend = groupTrendByWeek(
-		isDummyBuildingSelected ? [] : (stats.data?.trend ?? []),
-	);
+	const weeklyTrend = groupTrendByWeek(stats.data?.trend ?? []);
 	const maxWeeklyCount = Math.max(1, ...weeklyTrend.map((item) => item.count));
-	const comparisonRows = allBuildingsStats ?? [];
+	const avgPerWeek =
+		weeklyTrend.length > 0
+			? (totalActive / weeklyTrend.length).toFixed(1)
+			: "0";
 	const maxComparisonCount = Math.max(
 		1,
-		...comparisonRows.map((item) => item.count),
+		...allBuildingsStats.map((item) => item.count),
 	);
-	const recentItems = isDummyBuildingSelected
-		? []
-		: (recentReports.data?.items ?? []);
+	const recentItems = recentReports.data?.items ?? [];
 
 	return (
 		<section className="resora-page space-y-6">
@@ -153,7 +144,8 @@ export function ViolationsDashboard({
 						Dashboard rekap pelanggaran
 					</h1>
 					<p className="max-w-2xl text-muted-foreground text-sm">
-						Ringkasan laporan aktif berdasarkan periode bulan dan gedung asrama.
+						Ringkasan laporan aktif berdasarkan rentang tanggal dan gedung
+						asrama.
 					</p>
 				</div>
 				<Link
@@ -190,40 +182,79 @@ export function ViolationsDashboard({
 			</nav>
 
 			<Card className="resora-panel">
-				<CardContent className="flex flex-col gap-4 p-4 lg:flex-row lg:items-center lg:justify-between">
-					<div className="flex shrink-0 flex-wrap items-center gap-3">
-						<label
-							htmlFor="dashboard-period-select"
-							className="font-semibold text-muted-foreground text-xs uppercase tracking-wider"
-						>
-							Rekapan Periode
-						</label>
-						<Select
-							id="dashboard-period-select"
-							value={selectedPeriod}
-							onChange={(event) => setSelectedPeriod(event.target.value)}
-							className="w-auto min-w-[180px]"
-						>
-							{periodOptions.map((option) => (
-								<option key={option.value} value={option.value}>
-									{option.label}
-								</option>
-							))}
-						</Select>
+				<CardContent className="space-y-4 p-4">
+					<div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4 lg:items-end">
+						<div className="space-y-1.5">
+							<Label htmlFor="dashboard-period-select">Periode cepat</Label>
+							<Select
+								id="dashboard-period-select"
+								value={selectedPeriod}
+								onChange={(event) => {
+									const next = event.target.value;
+									setSelectedPeriod(next);
+									if (next && next !== "custom") {
+										const range = monthRangeFromYm(next);
+										setDateFrom(range.dateFrom);
+										setDateTo(range.dateTo);
+									}
+								}}
+							>
+								{periodOptions.map((option) => (
+									<option key={option.value} value={option.value}>
+										{option.label}
+									</option>
+								))}
+								<option value="custom">Rentang kustom</option>
+							</Select>
+						</div>
+						<div className="space-y-1.5">
+							<Label htmlFor="dashboard-date-from">Dari tanggal</Label>
+							<Input
+								id="dashboard-date-from"
+								type="date"
+								value={dateFrom}
+								onChange={(event) => {
+									setSelectedPeriod("custom");
+									setDateFrom(event.target.value);
+								}}
+							/>
+						</div>
+						<div className="space-y-1.5">
+							<Label htmlFor="dashboard-date-to">Sampai tanggal</Label>
+							<Input
+								id="dashboard-date-to"
+								type="date"
+								value={dateTo}
+								onChange={(event) => {
+									setSelectedPeriod("custom");
+									setDateTo(event.target.value);
+								}}
+							/>
+						</div>
+						<div className="flex items-center gap-2 text-muted-foreground text-xs lg:justify-end">
+							<CalendarRange aria-hidden="true" className="size-4 shrink-0" />
+							<span>{periodLabel || "Pilih rentang tanggal"}</span>
+						</div>
 					</div>
+
+					{!isRangeValid && dateFrom && dateTo && (
+						<p role="alert" className="text-danger text-sm">
+							Tanggal mulai tidak boleh melebihi tanggal akhir.
+						</p>
+					)}
 
 					<div
 						role="tablist"
 						aria-label="Filter gedung asrama"
-						className="flex items-center gap-2 overflow-x-auto pb-1 [-ms-overflow-style:none] [scrollbar-width:none] lg:max-w-[68%] lg:pb-0 [&::-webkit-scrollbar]:hidden"
+						className="flex items-center gap-2 overflow-x-auto pb-1 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
 					>
 						<button
 							type="button"
 							role="tab"
-							aria-selected={selectedBuildingKey === ""}
-							onClick={() => setSelectedBuildingKey("")}
+							aria-selected={selectedBuildingId === ""}
+							onClick={() => setSelectedBuildingId("")}
 							className={`shrink-0 rounded-full px-3.5 py-1.5 font-semibold text-xs transition ${
-								selectedBuildingKey === ""
+								selectedBuildingId === ""
 									? "bg-primary text-white"
 									: "bg-surface-subtle text-muted-foreground hover:text-foreground"
 							}`}
@@ -235,10 +266,10 @@ export function ViolationsDashboard({
 								key={building.key}
 								type="button"
 								role="tab"
-								aria-selected={selectedBuildingKey === building.key}
-								onClick={() => setSelectedBuildingKey(building.key)}
+								aria-selected={selectedBuildingId === building.id}
+								onClick={() => setSelectedBuildingId(building.id)}
 								className={`shrink-0 rounded-full px-3.5 py-1.5 font-semibold text-xs transition ${
-									selectedBuildingKey === building.key
+									selectedBuildingId === building.id
 										? "bg-primary text-white"
 										: "bg-surface-subtle text-muted-foreground hover:text-foreground"
 								}`}
@@ -250,7 +281,7 @@ export function ViolationsDashboard({
 				</CardContent>
 			</Card>
 
-			{stats.isPending ? (
+			{!isRangeValid ? null : stats.isPending ? (
 				<p role="status" className="py-8 text-center text-muted-foreground">
 					Memuat rekap…
 				</p>
@@ -287,28 +318,8 @@ export function ViolationsDashboard({
 										/>
 									</div>
 									<span className="inline-flex w-fit rounded-md bg-success-tint px-2.5 py-0.5 font-semibold text-[11px] text-success">
-										Rekap {periodLabel}
+										{periodLabel}
 									</span>
-								</CardContent>
-							</Card>
-
-							<Card className="resora-panel">
-								<CardContent className="flex h-full flex-col justify-between p-4">
-									<p className="font-semibold text-foreground text-xs">
-										Presentase Pelanggar
-									</p>
-									<div className="my-2 flex items-center justify-between gap-2">
-										<span className="font-bold text-2xl text-danger tabular-nums lg:text-3xl">
-											{formatViolationPercentage(totalActive, residentBase)}
-										</span>
-										<Percent
-											aria-hidden="true"
-											className="size-7 shrink-0 text-danger"
-										/>
-									</div>
-									<p className="text-[11px] text-muted-foreground">
-										Dari {residentBase.toLocaleString("id-ID")} penghuni (dummy)
-									</p>
 								</CardContent>
 							</Card>
 
@@ -329,7 +340,7 @@ export function ViolationsDashboard({
 									</div>
 									<span className="inline-flex w-fit items-center gap-1 rounded-md bg-primary-tint px-2.5 py-0.5 font-semibold text-[11px] text-link">
 										<Building2 aria-hidden="true" className="size-3" />
-										{buildingCount} Gedung Asrama
+										Lintas gedung
 									</span>
 								</CardContent>
 							</Card>
@@ -337,22 +348,51 @@ export function ViolationsDashboard({
 							<Card className="resora-panel">
 								<CardContent className="flex h-full flex-col justify-between p-4">
 									<p className="font-semibold text-foreground text-xs">
-										Jenis Dominan
+										Gedung Terdampak
 									</p>
-									<div className="my-2">
-										<p className="truncate font-bold text-base lg:text-lg">
-											{topCategory?.name ?? "-"}
-										</p>
-										<p className="mt-0.5 font-semibold text-success text-xs">
-											{topCategory
-												? `${topCategory.count} Laporan`
-												: "0 Laporan"}
-										</p>
+									<div className="my-2 flex items-center justify-between gap-2">
+										<div className="flex items-baseline gap-1.5">
+											<span className="font-bold text-2xl tabular-nums lg:text-3xl">
+												{affectedBuildingsCount}
+											</span>
+											<span className="font-medium text-muted-foreground text-xs">
+												/ {totalActiveBuildings || affectedBuildingsCount}{" "}
+												gedung
+											</span>
+										</div>
+										<Building2
+											aria-hidden="true"
+											className="size-7 shrink-0 text-primary"
+										/>
 									</div>
-									<span className="inline-flex w-fit items-center gap-1 rounded-md bg-warning-tint px-2.5 py-0.5 font-semibold text-[11px] text-warning">
-										<Flame aria-hidden="true" className="size-3" />
-										Data Dummy
-									</span>
+									<p className="text-[11px] text-muted-foreground">
+										Memiliki minimal 1 laporan aktif
+									</p>
+								</CardContent>
+							</Card>
+
+							<Card className="resora-panel">
+								<CardContent className="flex h-full flex-col justify-between p-4">
+									<p className="font-semibold text-foreground text-xs">
+										Rata-rata Mingguan
+									</p>
+									<div className="my-2 flex items-center justify-between gap-2">
+										<div className="flex items-baseline gap-1.5">
+											<span className="font-bold text-2xl tabular-nums lg:text-3xl">
+												{avgPerWeek}
+											</span>
+											<span className="font-medium text-muted-foreground text-xs">
+												Kasus / pekan
+											</span>
+										</div>
+										<TrendingUp
+											aria-hidden="true"
+											className="size-7 shrink-0 text-success"
+										/>
+									</div>
+									<p className="text-[11px] text-muted-foreground">
+										Berdasarkan laporan aktif tercatat
+									</p>
 								</CardContent>
 							</Card>
 						</div>
@@ -412,38 +452,45 @@ export function ViolationsDashboard({
 									<div className="flex items-start justify-between gap-2">
 										<div>
 											<h2 className="font-semibold text-base lg:text-lg">
-												Kategori Pelanggaran
+												Gedung dengan Laporan Terbanyak
 											</h2>
 											<p className="text-muted-foreground text-xs">
-												Rekap kategori dominan (menggunakan data dummy)
+												Distribusi aktual berdasarkan laporan aktif pada periode
+												terpilih
 											</p>
 										</div>
-										<span className="font-bold text-danger text-xs">TOP 3</span>
+										<span className="rounded-md bg-danger-tint px-2 py-0.5 font-bold text-danger text-xs">
+											TOP 5
+										</span>
 									</div>
-									<ul className="space-y-4 py-2">
-										{top3Categories.map((category) => (
-											<li key={category.name} className="space-y-1.5">
-												<div className="flex items-center justify-between gap-3 text-sm">
-													<span className="font-medium">{category.name}</span>
-													<span className="font-semibold text-muted-foreground text-xs tabular-nums">
-														{category.count} kasus
-													</span>
-												</div>
-												<div className="h-3 overflow-hidden rounded-md bg-muted">
-													<div
-														className="h-full rounded-md bg-accent"
-														style={{
-															width: `${Math.max(6, (category.count / maxCategoryCount) * 100)}%`,
-														}}
-													/>
-												</div>
-											</li>
-										))}
-									</ul>
-									<div className="flex items-center gap-2 text-muted-foreground text-xs">
-										<span className="inline-block size-2.5 rounded-xs bg-accent" />
-										<span>Jumlah Kasus (Dummy)</span>
-									</div>
+									{top5Buildings.length ? (
+										<ul className="space-y-4 py-2">
+											{top5Buildings.map((item) => (
+												<li key={item.buildingId} className="space-y-1.5">
+													<div className="flex items-center justify-between gap-3 text-sm">
+														<span className="truncate font-medium">
+															{item.buildingName}
+														</span>
+														<span className="shrink-0 font-semibold text-muted-foreground text-xs tabular-nums">
+															{item.count} kasus
+														</span>
+													</div>
+													<div className="h-3 overflow-hidden rounded-md bg-muted">
+														<div
+															className="h-full rounded-md bg-primary"
+															style={{
+																width: `${Math.max(6, (item.count / maxTopBuildingCount) * 100)}%`,
+															}}
+														/>
+													</div>
+												</li>
+											))}
+										</ul>
+									) : (
+										<p className="rounded-xl border border-border border-dashed p-6 text-center text-muted-foreground text-sm">
+											Belum ada laporan aktif pada periode {periodLabel}.
+										</p>
+									)}
 								</CardContent>
 							</Card>
 						</div>
@@ -464,9 +511,9 @@ export function ViolationsDashboard({
 									</span>
 								</div>
 
-								{comparisonRows.length ? (
+								{allBuildingsStats.length ? (
 									<ul className="space-y-3">
-										{comparisonRows.map((item, idx) => (
+										{allBuildingsStats.map((item, idx) => (
 											<li
 												key={item.buildingId}
 												className="grid grid-cols-[8rem_minmax(0,1fr)_3rem] items-center gap-3 text-sm sm:grid-cols-[11rem_minmax(0,1fr)_3.5rem]"
@@ -523,7 +570,7 @@ export function ViolationsDashboard({
 									</Link>
 								</div>
 
-								{!isDummyBuildingSelected && recentReports.isPending ? (
+								{recentReports.isPending ? (
 									<p className="py-6 text-center text-muted-foreground text-sm">
 										Memuat laporan terbaru…
 									</p>
@@ -541,10 +588,10 @@ export function ViolationsDashboard({
 													</div>
 													<div className="min-w-0 space-y-0.5">
 														<div className="flex flex-wrap items-center gap-1.5">
-															<span className="rounded bg-warning/15 px-1.5 py-0.5 font-bold text-[10px] text-warning">
+															<span className="rounded bg-warning-tint px-1.5 py-0.5 font-bold text-[10px] text-warning">
 																{item.publicCode}
 															</span>
-															<span className="rounded bg-primary-soft px-1.5 py-0.5 font-semibold text-[10px] text-primary">
+															<span className="rounded bg-primary-tint px-1.5 py-0.5 font-semibold text-[10px] text-link">
 																{item.recordedBuildingName}
 															</span>
 														</div>
@@ -567,7 +614,7 @@ export function ViolationsDashboard({
 														</p>
 													</div>
 												</div>
-												<span className="shrink-0 rounded-full bg-success/10 px-3 py-1 font-semibold text-success text-xs">
+												<span className="shrink-0 rounded-md bg-success-tint px-2.5 py-0.5 font-semibold text-success text-xs">
 													Aktif
 												</span>
 											</Link>
