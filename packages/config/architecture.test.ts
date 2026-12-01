@@ -107,6 +107,8 @@ test("raw SQL, relational queries, external private consumers and client/server 
 		"db.query.events.findMany()",
 		"db.execute(sql`select * from activity_registration_configs`)",
 		"db.query.activityRegistrationConfigs.findMany()",
+		"db.execute(sql`select * from activity_registrations`)",
+		"db.query.activityRegistrations.findMany()",
 	]) {
 		expect(
 			violations(new Map([[modulePath("broadcast", "service"), code]])).join(),

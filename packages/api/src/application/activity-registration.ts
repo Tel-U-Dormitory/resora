@@ -3,16 +3,18 @@ import type { Database, DatabaseTransaction } from "@resora/db";
 import { TRPCError } from "@trpc/server";
 import type { EventDraft } from "../contracts/attendance";
 import type {
+	ManagedRegistrationConfiguration,
 	ManagedRegistrationEvent,
 	ManagedRegistrationEventsInput,
+	RegistrationCapacity,
 	RegistrationConfig,
-	RegistrationConfiguration,
 } from "../modules/activity/activity.contracts";
 import {
 	createRegistrationConfig,
 	evaluateRegistrationFacts,
 	listDepartmentRegistrationConfigs,
 	readRegistrationConfig,
+	registrationCapacity,
 	updateRegistrationConfig,
 } from "../modules/activity/activity.public";
 import {
@@ -109,9 +111,11 @@ async function scopedConfig(
 function configurationResponse(
 	config: NonNullable<Awaited<ReturnType<typeof readRegistrationConfig>>>,
 	event: Pick<EventFact, "status" | "visibility">,
-): RegistrationConfiguration {
+	capacity: RegistrationCapacity,
+): ManagedRegistrationConfiguration {
 	return {
 		...config,
+		...capacity,
 		opensAt: config.opensAt?.toISOString() ?? null,
 		closesAt: config.closesAt?.toISOString() ?? null,
 		facts: evaluateRegistrationFacts(config, event, new Date()),
@@ -129,7 +133,11 @@ export function getEventRegistration(
 			const config = await scopedConfig(tx, identity, eventId);
 			const [event] = await readEvent(tx, eventId);
 			if (!event) throw new TRPCError({ code: "NOT_FOUND" });
-			return configurationResponse(config, event);
+			return configurationResponse(
+				config,
+				event,
+				await registrationCapacity(tx, eventId, config.capacity),
+			);
 		},
 		{ isolationLevel: "repeatable read" },
 	);
@@ -146,7 +154,16 @@ export function configureEventRegistration(
 		const [event] = await lockEventForManagement(tx, eventId);
 		if (!event) throw new TRPCError({ code: "NOT_FOUND" });
 		await scopedConfig(tx, identity, eventId);
+		const capacity = await registrationCapacity(tx, eventId, config.capacity);
+		if (
+			config.capacity !== null &&
+			capacity.registrationCount > config.capacity
+		)
+			throw new TRPCError({
+				code: "CONFLICT",
+				message: "CAPACITY_BELOW_REGISTRATIONS",
+			});
 		const updated = await updateRegistrationConfig(tx, eventId, config);
-		return configurationResponse(updated, event);
+		return configurationResponse(updated, event, capacity);
 	});
 }

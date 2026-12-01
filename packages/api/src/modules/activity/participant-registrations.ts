@@ -1,0 +1,128 @@
+import type { DatabaseTransaction } from "@resora/db";
+import { activityRegistrations as registrations } from "@resora/db/schema/activity";
+import { TRPCError } from "@trpc/server";
+import { and, count, desc, eq, isNull } from "drizzle-orm";
+import type {
+	ParticipantRegistration,
+	RegistrationCapacity,
+} from "./activity.contracts";
+
+const facts = {
+	id: registrations.id,
+	eventId: registrations.eventId,
+	registeredAt: registrations.registeredAt,
+	cancelledAt: registrations.cancelledAt,
+};
+type RegistrationFact = {
+	id: string;
+	eventId: string;
+	registeredAt: Date;
+	cancelledAt: Date | null;
+};
+
+function registrationResponse(row: RegistrationFact): ParticipantRegistration {
+	return {
+		registrationId: row.id,
+		eventId: row.eventId,
+		status: row.cancelledAt ? "CANCELLED" : "REGISTERED",
+		registeredAt: row.registeredAt.toISOString(),
+		cancelledAt: row.cancelledAt?.toISOString() ?? null,
+	};
+}
+
+export async function registrationCapacity(
+	tx: DatabaseTransaction,
+	eventId: string,
+	capacity: number | null,
+): Promise<RegistrationCapacity> {
+	const [row] = await tx
+		.select({ total: count() })
+		.from(registrations)
+		.where(
+			and(
+				eq(registrations.eventId, eventId),
+				isNull(registrations.cancelledAt),
+			),
+		);
+	const registrationCount = row?.total ?? 0;
+	return {
+		registrationCount,
+		remainingCapacity:
+			capacity === null ? null : Math.max(0, capacity - registrationCount),
+	};
+}
+
+export async function readOwnRegistration(
+	tx: DatabaseTransaction,
+	eventId: string,
+	userId: string,
+	registrationId?: string,
+) {
+	const [row] = await tx
+		.select(facts)
+		.from(registrations)
+		.where(
+			and(
+				eq(registrations.eventId, eventId),
+				eq(registrations.userId, userId),
+				registrationId ? eq(registrations.id, registrationId) : undefined,
+			),
+		)
+		.orderBy(
+			desc(isNull(registrations.cancelledAt)),
+			desc(registrations.registeredAt),
+			desc(registrations.id),
+		)
+		.limit(1);
+	return row ? registrationResponse(row) : null;
+}
+
+// Registration, cancellation and configuration writers hold the same Events row lock.
+export async function insertParticipantRegistration(
+	tx: DatabaseTransaction,
+	eventId: string,
+	userId: string,
+	capacity: number | null,
+	now: Date,
+) {
+	if (
+		capacity !== null &&
+		(await registrationCapacity(tx, eventId, capacity)).remainingCapacity === 0
+	)
+		throw new TRPCError({ code: "CONFLICT", message: "REGISTRATION_FULL" });
+	const [row] = await tx
+		.insert(registrations)
+		.values({ eventId, userId, registeredAt: now })
+		.onConflictDoNothing()
+		.returning(facts);
+	if (!row)
+		throw new TRPCError({ code: "CONFLICT", message: "ALREADY_REGISTERED" });
+	return registrationResponse(row);
+}
+
+export async function cancelOwnParticipantRegistration(
+	tx: DatabaseTransaction,
+	eventId: string,
+	registrationId: string,
+	userId: string,
+	now: Date,
+) {
+	const [row] = await tx
+		.update(registrations)
+		.set({ cancelledAt: now })
+		.where(
+			and(
+				eq(registrations.eventId, eventId),
+				eq(registrations.id, registrationId),
+				eq(registrations.userId, userId),
+				isNull(registrations.cancelledAt),
+			),
+		)
+		.returning(facts);
+	if (!row)
+		throw new TRPCError({
+			code: "CONFLICT",
+			message: "REGISTRATION_NOT_ACTIVE",
+		});
+	return registrationResponse(row);
+}

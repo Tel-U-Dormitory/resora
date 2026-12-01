@@ -7,6 +7,12 @@ import type {
 	RegistrationConfig,
 } from "./activity.contracts";
 
+export {
+	cancelOwnParticipantRegistration,
+	insertParticipantRegistration,
+	readOwnRegistration,
+	registrationCapacity,
+} from "./participant-registrations";
 export { evaluateRegistrationFacts } from "./registration-facts";
 
 // The application caller owns the transaction and verifies the operator's department.

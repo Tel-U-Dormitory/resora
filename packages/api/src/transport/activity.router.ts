@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { getMyRegistration } from "../application/activity-participants";
 import {
 	configureEventRegistration,
 	createRegistrationEvent,
@@ -30,6 +31,11 @@ const registrationEventDraftSchema = z
 	.pipe(eventDraftSchema);
 
 export const activityRouter = router({
+	getMyRegistration: protectedProcedure
+		.input(eventIdSchema)
+		.query(({ ctx, input }) =>
+			getMyRegistration(ctx.db, ctx.identity, input.eventId),
+		),
 	listManagedEvents: protectedProcedure
 		.input(managedRegistrationEventsSchema)
 		.query(({ ctx, input }) =>

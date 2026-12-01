@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 import type { ActiveSrIdentity } from "@resora/auth/sr-access";
 import { registrationDepartment } from "../../application/activity-registration";
+import { activityRouter } from "../../transport/activity.router";
 import {
 	managedRegistrationEventsSchema,
 	registrationConfigSchema,
@@ -49,6 +50,16 @@ test("managed listing accepts only bounded pagination inputs", () => {
 		expect(managedRegistrationEventsSchema.safeParse(input).success).toBe(
 			false,
 		);
+});
+
+test("participant status is routed while policy-dependent catalog and writes remain unavailable", () => {
+	expect(Object.keys(activityRouter._def.procedures).sort()).toEqual([
+		"configure",
+		"create",
+		"getConfiguration",
+		"getMyRegistration",
+		"listManagedEvents",
+	]);
 });
 
 test("the registration operator must be an active KADEP and uses their own department", () => {

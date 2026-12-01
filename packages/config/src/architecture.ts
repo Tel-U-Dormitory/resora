@@ -103,6 +103,7 @@ function toServerEntry(specifier: string) {
 }
 const tableOwners: Record<string, string> = {
 	activity_registration_configs: "activity",
+	activity_registrations: "activity",
 	events: "events",
 	event_participants: "events",
 	event_audit_logs: "events",

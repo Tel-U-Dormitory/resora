@@ -7,9 +7,11 @@ import {
 	pgTable,
 	text,
 	timestamp,
+	uniqueIndex,
 	uuid,
 } from "drizzle-orm/pg-core";
 import { events } from "./attendance";
+import { user } from "./auth";
 import { departments } from "./identity";
 
 export const activityRegistrationConfigs = pgTable(
@@ -32,6 +34,36 @@ export const activityRegistrationConfigs = pgTable(
 		check(
 			"activity_registration_configs_window",
 			sql`(${t.opensAt} IS NULL AND ${t.closesAt} IS NULL) OR (${t.opensAt} IS NOT NULL AND ${t.closesAt} IS NOT NULL AND ${t.opensAt} < ${t.closesAt})`,
+		),
+	],
+).enableRLS();
+
+export const activityRegistrations = pgTable(
+	"activity_registrations",
+	{
+		id: uuid("id").defaultRandom().primaryKey(),
+		eventId: uuid("event_id")
+			.notNull()
+			.references(() => activityRegistrationConfigs.eventId),
+		userId: text("user_id")
+			.notNull()
+			.references(() => user.id),
+		registeredAt: timestamp("registered_at", { withTimezone: true }).notNull(),
+		cancelledAt: timestamp("cancelled_at", { withTimezone: true }),
+	},
+	(t) => [
+		uniqueIndex("activity_registrations_active_event_user_idx")
+			.on(t.eventId, t.userId)
+			.where(sql`${t.cancelledAt} IS NULL`),
+		index("activity_registrations_event_idx").on(t.eventId),
+		index("activity_registrations_user_event_idx").on(
+			t.userId,
+			t.eventId,
+			t.registeredAt,
+		),
+		check(
+			"activity_registrations_cancellation_time",
+			sql`${t.cancelledAt} IS NULL OR ${t.cancelledAt} >= ${t.registeredAt}`,
 		),
 	],
 ).enableRLS();

@@ -11,7 +11,7 @@ public data API for domain consumers.
 | Auth provider (Identity infrastructure) | user, account, session, verification, password recovery and provider rate limits |
 | Events | events, event_participants, event_audit_logs, event_deletion_audits |
 | Attendance | attendance_sessions, qr_challenges, attendance_records, attendance_audit_logs |
-| Activity | activity_registration_configs (P2-01 configuration for existing Events records) |
+| Activity | activity_registration_configs and activity_registrations (P2-01 configuration and participant history for existing Events records) |
 | Committee | committees, committee_divisions, committee_members |
 | Broadcast | broadcasts |
 | Pelanggaran | violations_reports, violations_audits, violations_upload_intents |

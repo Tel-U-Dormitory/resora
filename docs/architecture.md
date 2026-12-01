@@ -461,9 +461,7 @@ Authorized management responses include the event lifecycle and visibility, UTC
 window timestamps, and server-evaluated facts for whether each timestamp has been
 reached. A missing window produces unknown boundary facts. Reaching a timestamp
 includes equality. Participant-facing publication and timing rules remain open,
-including availability at either boundary or when no window exists. FR-REG-005
-counts and remaining capacity require actual participant registrations and
-approved slot-counting rules.
+including availability at either boundary or when no window exists.
 
 REG-03 reuses the Events creation form for registration drafts. The frontend
 defaults to registration enabled, no window, and unlimited capacity. These are
@@ -479,6 +477,26 @@ before caching each response. The listing also includes disabled configurations.
 Pages use offset pagination ordered by event ID. Page boundaries are stable
 while the dataset stays unchanged. Inserts or deletes before an offset can cause
 a repeated or skipped row between requests because each page has its own snapshot.
+
+REG-04 stores Activity participant attempts against the event configuration and
+Better Auth user. Uncancelled rows consume one slot. Cancelled rows retain their
+timestamps and release one slot. The partial unique index permits one active
+event-level registration per user in this phase. Class or session enrollment
+requires a separately reviewed scope and corresponding uniqueness migration.
+Foreign keys prevent deleting a referenced configuration or user and prevent
+the Events cascade from deleting registration history. Slot consumption for
+verification and waiting-list states remains undecided.
+Registration, cancellation, and capacity updates acquire the Events row lock
+before live Identity reads and Activity writes. Counts for writes are read
+after locking under PostgreSQL read committed. A finite capacity cannot be
+reduced below the active count. A future trusted policy callback must not open
+a separate transaction that waits on the locked row. Transaction failures roll
+back the write. No automatic retries are configured.
+The manager configuration response includes that count and remaining capacity
+(`null` means unlimited). The personal status query returns only the caller's
+own registration. Participant catalog, detail, registration, and cancellation
+routes remain unavailable pending the applicable eligibility, visibility,
+timing, and cancellation decisions.
 
 #### NEED-007 attendance design
 

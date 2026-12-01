@@ -51,3 +51,19 @@ export type RegistrationConfiguration = {
 		eventVisibility: "VISIBLE" | "HIDDEN" | "ARCHIVED";
 	};
 };
+
+export type RegistrationCapacity = {
+	registrationCount: number;
+	remainingCapacity: number | null;
+};
+
+export type ManagedRegistrationConfiguration = RegistrationConfiguration &
+	RegistrationCapacity;
+
+export type ParticipantRegistration = {
+	registrationId: string;
+	eventId: string;
+	status: "REGISTERED" | "CANCELLED";
+	registeredAt: string;
+	cancelledAt: string | null;
+};
