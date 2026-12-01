@@ -1,5 +1,5 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
-import { dirname, relative, resolve } from "node:path";
+import { posix, relative, resolve, sep } from "node:path";
 import ts from "typescript";
 
 export type SourceMap = Map<string, string>;
@@ -69,7 +69,10 @@ export function imports(path: string, source: string) {
 function target(path: string, specifier: string, sources: SourceMap) {
 	let base: string | undefined;
 	if (specifier.startsWith("."))
-		base = relative("/", resolve("/", dirname(path), specifier));
+		base = posix.relative(
+			"/",
+			posix.resolve("/", posix.dirname(path), specifier),
+		);
 	else
 		for (const [alias, replacement] of Object.entries(aliases)) {
 			if (
@@ -132,6 +135,11 @@ const tableOwners: Record<string, string> = {
 	cms_content_media: "cms",
 	cms_public_renditions: "cms",
 	cms_audits: "cms",
+	clean_dorm_floors: "clean-dorm",
+	clean_dorm_rooms: "clean-dorm",
+	clean_dorm_periods: "clean-dorm",
+	clean_dorm_room_targets: "clean-dorm",
+	clean_dorm_inspections: "clean-dorm",
 	user: "identity",
 	account: "identity",
 	session: "identity",
@@ -324,7 +332,10 @@ export function repositorySources(root: string): SourceMap {
 			)
 				visit(path);
 			else if (entry.isFile() && /\.tsx?$/.test(path))
-				sources.set(relative(root, path), readFileSync(path, "utf8"));
+				sources.set(
+					relative(root, path).split(sep).join("/"),
+					readFileSync(path, "utf8"),
+				);
 		}
 	}
 	for (const part of [

@@ -1,6 +1,7 @@
 import { protectedProcedure, publicProcedure, router } from "../index";
 import { aspirationRouter } from "../modules/aspiration/aspiration.public";
 import { broadcastRouter } from "../modules/broadcast/broadcast.public";
+import { cleanDormRouter } from "../modules/clean-dorm/clean-dorm.public";
 import { cmsRouter } from "../modules/cms/cms.public";
 import { committeeRouter } from "../modules/committee/committee.public";
 import { dailyLogRouter } from "../modules/daily-log/daily-log.public";
@@ -20,6 +21,7 @@ export const appRouter = router({
 	aspiration: aspirationRouter,
 	attendance: attendanceRouter,
 	broadcast: broadcastRouter,
+	cleanDorm: cleanDormRouter,
 	cms: cmsRouter,
 	committee: committeeRouter,
 	dailyLog: dailyLogRouter,

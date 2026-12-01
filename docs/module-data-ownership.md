@@ -14,6 +14,7 @@ public data API for domain consumers.
 | Activity | activity_registration_configs, activity_registration_sessions, and activity_registrations (P2-01 configuration, class/session quotas, and participant history for existing Events records) |
 | Committee | committees, committee_divisions, committee_members |
 | Broadcast | broadcasts |
+| Clean-Dorm | clean_dorm_floors, clean_dorm_rooms, clean_dorm_periods, clean_dorm_room_targets, clean_dorm_inspections |
 | Pelanggaran | violations_reports, violations_audits, violations_upload_intents |
 | CMS | cms_contents, cms_media, cms_upload_intents, cms_content_media, cms_public_renditions, cms_audits |
 | Aspiration | aspirations, aspiration_notes, aspiration_audits, aspiration_submission_counters |

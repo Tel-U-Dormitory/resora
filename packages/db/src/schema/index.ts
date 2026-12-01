@@ -3,6 +3,7 @@ export * from "./aspiration";
 export * from "./attendance";
 export * from "./auth";
 export * from "./broadcast";
+export * from "./clean-dorm";
 export * from "./cms";
 export * from "./committee";
 export * from "./daily-log";

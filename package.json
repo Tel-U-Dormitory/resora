@@ -12,6 +12,7 @@
 		"db:studio": "turbo run db:studio -F @resora/db --",
 		"db:generate": "turbo run db:generate -F @resora/db --",
 		"db:migrate": "pnpm --dir packages/db run db:migrate",
+		"db:migrate:local": "pnpm --dir packages/db run db:migrate:local",
 		"db:check": "pnpm --dir apps/server run db:check",
 		"db:check:direct": "pnpm --dir apps/server run db:check:direct",
 		"db:start": "docker compose up -d postgres",

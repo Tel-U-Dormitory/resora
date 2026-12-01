@@ -24,6 +24,7 @@ export type SidebarNavHref =
 	| "/events"
 	| "/scan"
 	| "/attendance/history"
+	| "/kebersihan-kamar"
 	| "/events?view=manage"
 	| "/committees"
 	| "/penilaian"
@@ -191,15 +192,17 @@ export function getSidebarGroups({
 					},
 				] as SidebarNavItem[])
 			: []),
-		...(isSr || isSuperadmin
+		...(isSr
 			? ([
 					{
 						title: "Kebersihan Kamar",
-						href: "#kebersihan-kamar",
+						href: "/kebersihan-kamar",
 						icon: "cleanliness",
-						disabled: true,
-						badge: "Segera hadir",
 					},
+				] as const)
+			: []),
+		...(isSr || isSuperadmin
+			? ([
 					{
 						title: "Keluhan Fasilitas",
 						href: "#keluhan-fasilitas",

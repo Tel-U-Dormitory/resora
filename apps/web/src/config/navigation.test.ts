@@ -9,7 +9,6 @@ import {
 } from "./navigation";
 
 const UPCOMING_SR_HREFS = [
-	"#kebersihan-kamar",
 	"#keluhan-fasilitas",
 	"#pendaftaran-event",
 	"#manajemen-prestasi",
@@ -60,6 +59,7 @@ test("global, senior-resident, department and administration groups follow backe
 						...(hasViolations(isSr, isSuperadmin)
 							? (["/pelanggaran"] as const)
 							: []),
+						...(isSr ? (["/kebersihan-kamar"] as const) : []),
 						...(isSr || isSuperadmin ? UPCOMING_SR_HREFS : []),
 					]);
 
@@ -183,6 +183,7 @@ test("Apps reuses sidebar capabilities and excludes primary destinations, disabl
 		process.env.NODE_ENV === "test"
 			? (["/pelanggaran"] as const)
 			: []),
+		"/kebersihan-kamar",
 	]);
 	const hcoMember = getAppItems({
 		isSr: true,
