@@ -198,7 +198,7 @@ export const userPermissionGrants = pgTable(
 		primaryKey({ columns: [t.userId, t.permissionCode] }),
 		check(
 			"user_permission_grants_code_check",
-			sql`${t.permissionCode} IN ('ATTENDANCE_MANUAL_MANAGE')`,
+			sql`${t.permissionCode} IN ('ATTENDANCE_MANUAL_MANAGE', 'CLEAN_DORM_PERIOD_MANAGE')`,
 		),
 		check(
 			"user_permission_grants_revocation_check",

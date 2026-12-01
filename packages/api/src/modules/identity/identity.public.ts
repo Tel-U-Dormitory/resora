@@ -143,6 +143,25 @@ export async function getActiveBuilding(
 	return building ?? null;
 }
 
+export async function hasCleanDormPeriodGrant(
+	db: Database | DatabaseTransaction,
+	userId: string,
+	lock = false,
+) {
+	const query = db
+		.select({ userId: userPermissionGrants.userId })
+		.from(userPermissionGrants)
+		.where(
+			and(
+				eq(userPermissionGrants.userId, userId),
+				eq(userPermissionGrants.permissionCode, "CLEAN_DORM_PERIOD_MANAGE"),
+				isNull(userPermissionGrants.revokedAt),
+			),
+		);
+	const [grant] = await (lock ? query.for("share") : query);
+	return Boolean(grant);
+}
+
 // Read-only counterpart for consistent reports; write authorization still uses live locks.
 export async function readOperationalIdentity(
 	db: Database | DatabaseTransaction,

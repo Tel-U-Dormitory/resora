@@ -13,6 +13,7 @@ public data API for domain consumers.
 | Attendance | attendance_sessions, qr_challenges, attendance_records, attendance_audit_logs |
 | Committee | committees, committee_divisions, committee_members |
 | Broadcast | broadcasts |
+| Clean-Dorm | clean_dorm_floors, clean_dorm_rooms, clean_dorm_periods, clean_dorm_room_targets |
 | Pelanggaran | violations_reports, violations_audits, violations_upload_intents |
 | Penilaian (planned F1) | `evaluation_*` tables (evaluation periods, event/department assessments, GForm SR/Maba & external imports, fallback attendance entries, bonus/deduction point transactions, revision versions, and append-only evaluation audits) |
 | Manajemen DT (`dt`) | `dt_memberships`, `dt_assignment_histories`, `dt_audits` (periode, status keanggotaan, riwayat penugasan, dan audit append-only Dorm Team) |
