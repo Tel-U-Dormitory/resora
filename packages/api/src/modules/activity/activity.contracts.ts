@@ -9,6 +9,7 @@ const capacitySchema = z
 
 export const registrationConfigSchema = z.strictObject({
 	enabled: z.boolean(),
+	waitingListEnabled: z.boolean().optional(),
 	window: z
 		.strictObject({
 			opensAt: z.iso.datetime({ offset: true }),
@@ -52,6 +53,7 @@ export type RegistrationConfiguration = {
 	eventId: string;
 	departmentCode: string;
 	enabled: boolean;
+	waitingListEnabled: boolean;
 	opensAt: string | null;
 	closesAt: string | null;
 	capacity: number | null;

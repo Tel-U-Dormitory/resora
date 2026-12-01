@@ -11,6 +11,7 @@ const saved = {
 	eventId: "event",
 	departmentCode: "RND",
 	enabled: false,
+	waitingListEnabled: false,
 	opensAt: "2026-12-01T18:05:15.123Z",
 	closesAt: "2026-12-02T01:00:00.000Z",
 	capacity: 40,
@@ -33,6 +34,7 @@ test("displays saved UTC windows in WIB and retains the exact instants during un
 		parseRegistrationDraft({ ...draft, enabled: true }, saved).config,
 	).toEqual({
 		enabled: true,
+		waitingListEnabled: false,
 		window: { opensAt: saved.opensAt, closesAt: saved.closesAt },
 		capacity: 40,
 	});

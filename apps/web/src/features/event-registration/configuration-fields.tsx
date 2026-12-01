@@ -43,6 +43,33 @@ export function RegistrationFields({
 					/>
 					Aktifkan pendaftaran
 				</label>
+				{draft.waitingListEnabled !== undefined && (
+					<div className="space-y-1">
+						<label className="flex min-h-11 items-center gap-3 text-sm">
+							<input
+								type="checkbox"
+								className="focus-ring size-4 accent-primary"
+								checked={draft.waitingListEnabled}
+								disabled={disabled}
+								aria-describedby={`${id}-waiting-list`}
+								onChange={(event) =>
+									onChange({
+										...draft,
+										waitingListEnabled: event.target.checked,
+									})
+								}
+							/>
+							Siapkan daftar tunggu
+						</label>
+						<p
+							id={`${id}-waiting-list`}
+							className="text-muted-foreground text-sm"
+						>
+							Pengaturan ini disimpan untuk event ini. Pendaftaran daftar tunggu
+							belum tersedia.
+						</p>
+					</div>
+				)}
 				<label className="flex min-h-11 items-center gap-3 text-sm">
 					<input
 						type="checkbox"

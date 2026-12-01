@@ -532,6 +532,35 @@ test("the Activity integration target must be a dedicated, explicit loopback dat
 			).rejects.toMatchObject({ code: "23505" });
 		});
 
+		test("waiting-list configuration is opt-in, scoped and retained by legacy saves", async () => {
+			const eventId = await publishedFixture(20);
+			const owner = caller("owner").activity;
+			expect(
+				(await owner.getConfiguration({ eventId })).waitingListEnabled,
+			).toBe(false);
+			await expect(
+				caller("other").activity.configure({
+					eventId,
+					registration: { ...registration, waitingListEnabled: true },
+				}),
+			).rejects.toMatchObject({ code: "FORBIDDEN" });
+			await owner.configure({
+				eventId,
+				registration: { ...registration, waitingListEnabled: true },
+			});
+			expect(
+				(await owner.configure({ eventId, registration })).waitingListEnabled,
+			).toBe(true);
+			expect(
+				(
+					await owner.configure({
+						eventId,
+						registration: { ...registration, waitingListEnabled: false },
+					})
+				).waitingListEnabled,
+			).toBe(false);
+		});
+
 		test("KADEP manages configuration-only classes within the authorized event", async () => {
 			const first = await publishedFixture(null);
 			const second = await publishedFixture(null);

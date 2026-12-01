@@ -24,6 +24,9 @@ export const activityRegistrationConfigs = pgTable(
 			.notNull()
 			.references(() => departments.code),
 		enabled: boolean("enabled").notNull(),
+		waitingListEnabled: boolean("waiting_list_enabled")
+			.notNull()
+			.default(false),
 		opensAt: timestamp("opens_at", { withTimezone: true }),
 		closesAt: timestamp("closes_at", { withTimezone: true }),
 		capacity: integer("capacity"),

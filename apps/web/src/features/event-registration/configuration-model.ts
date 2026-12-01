@@ -14,7 +14,9 @@ export const emptyRegistration = {
 	capacity: "",
 };
 
-export type RegistrationDraft = typeof emptyRegistration;
+export type RegistrationDraft = typeof emptyRegistration & {
+	waitingListEnabled?: boolean;
+};
 export type RegistrationErrors = Partial<
 	Record<"opensAt" | "closesAt" | "capacity", string>
 >;
@@ -24,6 +26,7 @@ export function registrationDraft(
 ): RegistrationDraft {
 	return {
 		enabled: config.enabled,
+		waitingListEnabled: config.waitingListEnabled,
 		hasWindow: Boolean(config.opensAt && config.closesAt),
 		opensAt: config.opensAt ? toWibDateTimeInput(config.opensAt, true) : "",
 		closesAt: config.closesAt ? toWibDateTimeInput(config.closesAt, true) : "",
@@ -76,6 +79,9 @@ export function parseRegistrationDraft(
 	return {
 		config: registrationConfigSchema.parse({
 			enabled: draft.enabled,
+			...(draft.waitingListEnabled !== undefined && {
+				waitingListEnabled: draft.waitingListEnabled,
+			}),
 			window: opensAt && closesAt ? { opensAt, closesAt } : null,
 			capacity,
 		}),
