@@ -186,7 +186,8 @@ body:has(.resora-workspace) {
 	border-color: var(--border-control);
 	font-size: var(--type-body);
 }
-:root:has(.resora-workspace) :is(button, [data-slot="button"]):not([class^="n-"]) {
+:root:has(.resora-workspace)
+	:is(button, [data-slot="button"]):not([class^="n-"]) {
 	font-size: var(--type-small);
 }
 @media (max-width: 1023px), (pointer: coarse) {
@@ -230,7 +231,9 @@ body:has(.resora-workspace) {
 	stroke: currentColor;
 }
 :root:has(.resora-workspace)
-	:is(button, [data-slot="button"]):disabled:not(.bg-transparent):not([class^="n-"]) {
+	:is(button, [data-slot="button"]):disabled:not(.bg-transparent):not(
+		[class^="n-"]
+	) {
 	background: var(--surface-subtle);
 	color: var(--text-secondary);
 	opacity: 1;
@@ -474,11 +477,11 @@ body:has(.resora-workspace) {
 }
 @media (hover: hover) {
 	:root:has(.resora-workspace)
-		:is(button, [data-slot="button"]):not([class^="n-"]):not(:disabled):not(.bg-primary):not(
-			.bg-accent
-		):not(.bg-destructive):not(.bg-danger):not(.resora-rail-button):not(
-			.resora-nav-item
-		):not(.resora-scan-action):not(.resora-mode-tab):not(
+		:is(button, [data-slot="button"]):not([class^="n-"]):not(:disabled):not(
+			.bg-primary
+		):not(.bg-accent):not(.bg-destructive):not(.bg-danger):not(
+			.resora-rail-button
+		):not(.resora-nav-item):not(.resora-scan-action):not(.resora-mode-tab):not(
 			.resora-evaluator-role
 		):not(.resora-camera-btn):not(.resora-camera-segment-item):hover {
 		background-color: color-mix(in srgb, var(--primary) 8%, transparent);
