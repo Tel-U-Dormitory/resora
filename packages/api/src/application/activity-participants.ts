@@ -7,11 +7,13 @@ import type {
 } from "../modules/activity/activity.contracts";
 import {
 	cancelOwnParticipantRegistration,
+	evaluateRegistrationFacts,
 	insertParticipantRegistration,
 	listOwnRegistrations,
 	readOwnRegistration,
 	readOwnRegistrationAttempt,
 	readRegistrationConfig,
+	registrationCapacity,
 } from "../modules/activity/activity.public";
 import {
 	type EventFact,
@@ -178,6 +180,154 @@ export function registerParticipant(
 			registeredAt,
 		);
 	});
+}
+
+export function isEligibleInternalParticipant(identity: ActiveIdentity) {
+	return identity.actor === "SR" || identity.actor === "DT";
+}
+
+type SelfActionContext = Pick<
+	ParticipantContext,
+	"identity" | "config" | "registration" | "now"
+> & {
+	event: Pick<EventFact, "status" | "visibility" | "startsAt">;
+};
+
+export function canSelfRegister(context: SelfActionContext) {
+	if (!isEligibleInternalParticipant(context.identity)) return false;
+	if (
+		context.event.status !== "PUBLISHED" ||
+		context.event.visibility !== "VISIBLE"
+	)
+		return false;
+	if (!context.config.enabled) return false;
+	const facts = evaluateRegistrationFacts(
+		context.config,
+		context.event,
+		context.now,
+	);
+	if (facts.openingReached === false) return false;
+	if (facts.closingReached === true) return false;
+	return true;
+}
+
+export function canSelfCancel(context: SelfActionContext) {
+	if (!isEligibleInternalParticipant(context.identity)) return false;
+	if (context.registration?.status !== "REGISTERED") return false;
+	if (
+		context.event.status !== "PUBLISHED" ||
+		context.event.visibility !== "VISIBLE"
+	)
+		return false;
+	if (context.config.closesAt && context.now >= context.config.closesAt) {
+		return false;
+	}
+	if (!context.config.closesAt && context.now >= context.event.startsAt) {
+		return false;
+	}
+	return true;
+}
+
+export function getParticipantRegistrationState(
+	db: Database,
+	identity: ActiveIdentity,
+	eventId: string,
+) {
+	return db.transaction(
+		async (tx) => {
+			const live = await liveParticipant(tx, identity);
+			const [event] = await readEvent(tx, eventId);
+			if (event?.visibility !== "VISIBLE" || event.status === "DRAFT") {
+				return null;
+			}
+			const config = await readRegistrationConfig(tx, eventId);
+			if (!config) return null;
+			const myRegistration = await readOwnRegistration(
+				tx,
+				eventId,
+				live.userId,
+			);
+			if (!config.enabled && !myRegistration) return null;
+
+			const now = new Date();
+			const facts = evaluateRegistrationFacts(config, event, now);
+			const capacity = await registrationCapacity(tx, eventId, config.capacity);
+			const context: ParticipantContext = {
+				identity: live,
+				event,
+				config,
+				registration: myRegistration,
+				now,
+			};
+			const isRegistered = myRegistration?.status === "REGISTERED";
+			const isFull =
+				capacity.remainingCapacity !== null && capacity.remainingCapacity <= 0;
+			const eligible = isEligibleInternalParticipant(live);
+			const canRegister = !isRegistered && !isFull && canSelfRegister(context);
+			const canCancel = isRegistered && canSelfCancel(context);
+
+			let unavailableReason:
+				| "NOT_ELIGIBLE"
+				| "DISABLED"
+				| "NOT_OPEN_YET"
+				| "CLOSED"
+				| "FULL"
+				| null = null;
+			if (!isRegistered) {
+				if (!eligible) unavailableReason = "NOT_ELIGIBLE";
+				else if (!config.enabled) unavailableReason = "DISABLED";
+				else if (event.status !== "PUBLISHED") unavailableReason = "CLOSED";
+				else if (facts.openingReached === false)
+					unavailableReason = "NOT_OPEN_YET";
+				else if (facts.closingReached === true) unavailableReason = "CLOSED";
+				else if (isFull) unavailableReason = "FULL";
+			}
+
+			return {
+				eventId,
+				enabled: config.enabled,
+				capacity: config.capacity,
+				registrationCount: capacity.registrationCount,
+				remainingCapacity: capacity.remainingCapacity,
+				window:
+					config.opensAt && config.closesAt
+						? {
+								opensAt: config.opensAt.toISOString(),
+								closesAt: config.closesAt.toISOString(),
+							}
+						: null,
+				facts,
+				myRegistration,
+				canRegister,
+				canCancel,
+				unavailableReason,
+			};
+		},
+		{ isolationLevel: "repeatable read" },
+	);
+}
+
+export function selfRegisterForEvent(
+	db: Database,
+	identity: ActiveIdentity,
+	eventId: string,
+) {
+	return registerParticipant(db, identity, eventId, canSelfRegister);
+}
+
+export function selfCancelRegistration(
+	db: Database,
+	identity: ActiveIdentity,
+	eventId: string,
+	registrationId: string,
+) {
+	return cancelParticipantRegistration(
+		db,
+		identity,
+		eventId,
+		registrationId,
+		canSelfCancel,
+	);
 }
 
 export function cancelParticipantRegistration(

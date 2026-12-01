@@ -6,7 +6,10 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { EventRecap } from "@/features/attendance/public";
-import { RegistrationSettingsLink } from "@/features/event-registration/public";
+import {
+	ParticipantRegistrationCard,
+	RegistrationSettingsLink,
+} from "@/features/event-registration/public";
 import { EventEvaluationCard } from "@/features/penilaian/public";
 import {
 	eventErrorMessage,
@@ -296,6 +299,12 @@ export default function EventDetail({
 				>
 					Edit event (SUPERADMIN)
 				</Link>
+			)}
+			{event.status !== "DRAFT" && (
+				<ParticipantRegistrationCard
+					key={`participant-reg:${eventId}`}
+					eventId={eventId}
+				/>
 			)}
 			{administration && <AdministrationPanel view={view} />}
 			{event.status !== "DRAFT" && (
