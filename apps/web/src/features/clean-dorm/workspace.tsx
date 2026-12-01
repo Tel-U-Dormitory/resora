@@ -111,7 +111,7 @@ export function CleanDormWorkspace({
 						data-slot="button"
 						className={cn(
 							buttonVariants(),
-							"focus-ring min-h-11 w-full px-4 font-semibold [--primary-foreground:var(--secondary-foreground)] sm:w-auto",
+							"focus-ring min-h-11 w-full px-4 font-semibold sm:w-auto",
 						)}
 					>
 						<Settings2 aria-hidden="true" className="size-4" />

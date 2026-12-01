@@ -150,7 +150,7 @@ export function CleanDormManagement({
 						<CardContent>
 							<form
 								key={formKey}
-								className="grid max-w-[var(--form-max-width)] gap-5 [--primary-foreground:var(--secondary-foreground)]"
+								className="grid max-w-[var(--form-max-width)] gap-5"
 								onSubmit={submit}
 							>
 								<label

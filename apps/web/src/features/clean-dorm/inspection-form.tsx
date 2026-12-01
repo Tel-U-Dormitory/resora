@@ -112,10 +112,7 @@ function InspectionDraftForm({
 				{!editable && !draft && !save.isError ? (
 					<EmptyState compact title="Belum ada draf inspeksi." />
 				) : (
-					<form
-						className="space-y-4 [--primary-foreground:var(--secondary-foreground)]"
-						onSubmit={submit}
-					>
+					<form className="space-y-4" onSubmit={submit}>
 						<fieldset
 							disabled={!editable || save.isPending}
 							className="grid min-w-0 gap-4 sm:grid-cols-2"

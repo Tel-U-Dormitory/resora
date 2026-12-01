@@ -34,7 +34,7 @@ export function PeriodBadge({
 	return (
 		<span
 			className={cn(
-				"inline-flex w-fit items-center gap-1.5 rounded-full border border-border px-2.5 py-1 font-bold text-xs",
+				"inline-flex w-fit items-center gap-1.5 rounded-md px-2.5 py-1 font-semibold text-xs",
 				color,
 			)}
 		>
