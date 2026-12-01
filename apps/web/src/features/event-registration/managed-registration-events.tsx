@@ -2,7 +2,7 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { TRPCClientError } from "@trpc/client";
-import { ArrowRight, Plus } from "lucide-react";
+import { ArrowLeft, ArrowRight, Plus } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import { EmptyState } from "@/components/empty-state";
@@ -61,25 +61,33 @@ export function ManagedRegistrationEvents({
 			: undefined;
 	return (
 		<section className="resora-page resora-events min-w-0 space-y-5">
-			<Link
-				href="/events"
-				className="focus-ring inline-flex min-h-11 items-center rounded-md text-primary text-sm underline"
-			>
-				Kembali ke kegiatan
-			</Link>
-			<div className="flex flex-wrap items-start justify-between gap-3">
-				<h1 className="font-bold text-2xl tracking-tight">
-					Kelola pendaftaran
-				</h1>
-				{!denied && !scopeChanged && (
-					<Link
-						href="/events/new?registration=1"
-						className="focus-ring inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-primary px-4 py-2.5 font-semibold text-primary-foreground text-sm hover:bg-primary-hover sm:w-auto"
-					>
-						<Plus size={18} aria-hidden="true" />
-						Buat event dengan pendaftaran
-					</Link>
-				)}
+			<div className="space-y-3">
+				<Link
+					href="/events"
+					className="focus-ring inline-flex min-h-11 items-center gap-1.5 rounded-lg font-medium text-muted-foreground text-sm transition-colors hover:text-foreground sm:min-h-9"
+				>
+					<ArrowLeft size={16} aria-hidden="true" />
+					Kembali ke kegiatan
+				</Link>
+				<header className="flex flex-wrap items-start justify-between gap-3">
+					<div className="space-y-1">
+						<h1 className="font-bold text-2xl tracking-tight">
+							Kelola pendaftaran
+						</h1>
+						<p className="text-muted-foreground text-sm">
+							Atur kuota, sesi, dan rekap peserta pendaftaran event departemen.
+						</p>
+					</div>
+					{!denied && !scopeChanged && (
+						<Link
+							href="/events/new?registration=1"
+							className="focus-ring inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-primary px-4 py-2 font-semibold text-sm text-white hover:bg-primary-hover hover:text-white sm:min-h-9 sm:w-auto sm:rounded-lg"
+						>
+							<Plus size={16} aria-hidden="true" />
+							Buat event dengan pendaftaran
+						</Link>
+					)}
+				</header>
 			</div>
 			{!query.isError && !query.isPaused && !data && (
 				<div
@@ -157,7 +165,13 @@ export function ManagedRegistrationEvents({
 									</p>
 									<div className="flex flex-wrap items-center gap-2">
 										<StatusBadge status={event.status} />
-										<span className="rounded-full border border-border px-2.5 py-1 font-medium text-sm">
+										<span
+											className={
+												event.enabled
+													? "inline-flex items-center rounded-md bg-success-tint px-2.5 py-0.5 font-semibold text-success text-xs"
+													: "inline-flex items-center rounded-md bg-surface-subtle px-2.5 py-0.5 font-semibold text-muted-foreground text-xs"
+											}
+										>
 											{event.enabled
 												? "Konfigurasi aktif"
 												: "Konfigurasi nonaktif"}
@@ -187,10 +201,10 @@ export function ManagedRegistrationEvents({
 								<Link
 									href={`/events/${event.eventId}/registration`}
 									aria-label={`Pengaturan pendaftaran ${event.title}`}
-									className="focus-ring inline-flex min-h-11 items-center justify-between gap-2 rounded-xl bg-muted/40 px-3.5 font-medium text-sm hover:bg-muted"
+									className="focus-ring inline-flex min-h-11 items-center justify-between gap-2 rounded-xl border border-border bg-surface px-3.5 font-semibold text-foreground text-xs transition-colors hover:border-border-control hover:bg-surface-subtle sm:min-h-9 sm:rounded-lg"
 								>
 									Pengaturan pendaftaran{" "}
-									<ArrowRight size={16} aria-hidden="true" />
+									<ArrowRight size={15} aria-hidden="true" />
 								</Link>
 							</li>
 						))}

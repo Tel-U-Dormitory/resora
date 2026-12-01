@@ -3,6 +3,7 @@
 import type { ParticipantRegistration } from "@resora/api/modules/activity/activity.contracts";
 import { useQuery } from "@tanstack/react-query";
 import { TRPCClientError } from "@trpc/client";
+import { ArrowLeft, ArrowRight } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import { formatEventSchedule } from "@/components/event-feedback";
@@ -24,19 +25,25 @@ function RegistrationStatus({
 	cancelledAt,
 }: Pick<ParticipantRegistration, "status" | "registeredAt" | "cancelledAt">) {
 	return (
-		<>
-			<p className="text-sm">
+		<div className="space-y-1">
+			<span
+				className={
+					status === "CANCELLED"
+						? "inline-flex items-center rounded-md bg-danger-tint px-2.5 py-0.5 font-semibold text-danger text-xs"
+						: "inline-flex items-center rounded-md bg-success-tint px-2.5 py-0.5 font-semibold text-success text-xs"
+				}
+			>
 				{status === "CANCELLED" ? "Dibatalkan" : "Terdaftar"}
-			</p>
-			<p className="text-muted-foreground text-sm">
+			</span>
+			<p className="text-muted-foreground text-xs">
 				Didaftarkan {dateTime.format(new Date(registeredAt))} WIB
 			</p>
 			{cancelledAt && (
-				<p className="text-muted-foreground text-sm">
+				<p className="text-muted-foreground text-xs">
 					Dibatalkan {dateTime.format(new Date(cancelledAt))} WIB
 				</p>
 			)}
-		</>
+		</div>
 	);
 }
 
@@ -84,15 +91,18 @@ export function RegistrationHistoryDetail({
 			: undefined;
 	return (
 		<section className="resora-page min-w-0 space-y-5">
-			<Link
-				href="/events?view=registration-history"
-				className="focus-ring inline-flex min-h-11 items-center rounded-md text-primary text-sm underline"
-			>
-				Kembali ke riwayat pendaftaran
-			</Link>
-			<h1 className="font-bold text-2xl tracking-tight">
-				Detail pendaftaran saya
-			</h1>
+			<div className="space-y-3">
+				<Link
+					href="/events?view=registration-history"
+					className="focus-ring inline-flex min-h-11 items-center gap-1.5 rounded-lg font-medium text-muted-foreground text-sm transition-colors hover:text-foreground sm:min-h-9"
+				>
+					<ArrowLeft size={16} aria-hidden="true" />
+					Kembali ke riwayat pendaftaran
+				</Link>
+				<h1 className="font-bold text-2xl tracking-tight">
+					Detail pendaftaran saya
+				</h1>
+			</div>
 			{query.isError || query.isPaused ? (
 				<Card>
 					<CardContent className="space-y-3">
@@ -174,15 +184,23 @@ export function RegistrationHistory({ accountId }: { accountId: string }) {
 			: undefined;
 	return (
 		<section className="resora-page min-w-0 space-y-5">
-			<Link
-				href="/events"
-				className="focus-ring inline-flex min-h-11 items-center rounded-md text-primary text-sm underline"
-			>
-				Kembali ke kegiatan
-			</Link>
-			<h1 className="font-bold text-2xl tracking-tight">
-				Riwayat pendaftaran saya
-			</h1>
+			<div className="space-y-3">
+				<Link
+					href="/events"
+					className="focus-ring inline-flex min-h-11 items-center gap-1.5 rounded-lg font-medium text-muted-foreground text-sm transition-colors hover:text-foreground sm:min-h-9"
+				>
+					<ArrowLeft size={16} aria-hidden="true" />
+					Kembali ke kegiatan
+				</Link>
+				<div className="space-y-1">
+					<h1 className="font-bold text-2xl tracking-tight">
+						Riwayat pendaftaran saya
+					</h1>
+					<p className="text-muted-foreground text-sm">
+						Pantau status pendaftaran kegiatan yang pernah diikuti.
+					</p>
+				</div>
+			</div>
 			{query.isError || query.isPaused ? (
 				<Card>
 					<CardContent className="space-y-3">
@@ -204,16 +222,22 @@ export function RegistrationHistory({ accountId }: { accountId: string }) {
 						) : (
 							<ul className="divide-y divide-border">
 								{data.registrations.map((item) => (
-									<li key={item.registrationId} className="space-y-1 py-3">
-										<h2 className="break-words font-semibold">
-											{item.eventTitle ?? "Event tidak tersedia"}
-										</h2>
-										<RegistrationStatus {...item} />
+									<li
+										key={item.registrationId}
+										className="flex flex-wrap items-center justify-between gap-3 py-4"
+									>
+										<div className="min-w-0 space-y-1.5">
+											<h2 className="break-words font-semibold text-foreground">
+												{item.eventTitle ?? "Event tidak tersedia"}
+											</h2>
+											<RegistrationStatus {...item} />
+										</div>
 										<Link
 											href={`/events?view=registration-history&registrationId=${item.registrationId}`}
-											className="focus-ring inline-flex min-h-11 items-center rounded-md text-primary text-sm underline"
+											className="focus-ring inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-border bg-surface px-3.5 font-semibold text-foreground text-xs transition-colors hover:border-border-control hover:bg-surface-subtle sm:min-h-9 sm:rounded-lg"
 										>
 											Lihat detail pendaftaran
+											<ArrowRight size={14} aria-hidden="true" />
 										</Link>
 									</li>
 								))}

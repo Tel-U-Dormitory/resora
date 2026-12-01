@@ -13,34 +13,36 @@ export function RegistrationCapacitySummary({
 >) {
 	const full = capacity !== null && remainingCapacity === 0;
 	return (
-		<Card>
+		<Card className="resora-panel">
 			<CardContent className="space-y-4">
 				<div className="flex flex-wrap items-center justify-between gap-2">
-					<h2 className="font-semibold text-base">Kapasitas pendaftaran</h2>
+					<h2 className="font-semibold text-base text-foreground">
+						Kapasitas pendaftaran
+					</h2>
 					{full && (
-						<span className="rounded-full border border-warning/30 bg-warning-tint px-3 py-1 font-medium text-sm text-warning">
+						<span className="inline-flex items-center rounded-md bg-warning-tint px-2.5 py-0.5 font-semibold text-warning text-xs">
 							Kuota penuh
 						</span>
 					)}
 				</div>
 				<dl className="grid gap-3 text-sm sm:grid-cols-3">
-					<div>
-						<dt className="text-muted-foreground">Pendaftar aktif</dt>
-						<dd className="font-semibold tabular-nums">
+					<div className="rounded-xl bg-surface-subtle p-3.5">
+						<dt className="text-muted-foreground text-xs">Pendaftar aktif</dt>
+						<dd className="mt-1 font-bold text-foreground text-xl tabular-nums">
 							{numberFormat.format(registrationCount)}
 						</dd>
 					</div>
-					<div>
-						<dt className="text-muted-foreground">Kuota ditetapkan</dt>
-						<dd className="font-semibold tabular-nums">
+					<div className="rounded-xl bg-surface-subtle p-3.5">
+						<dt className="text-muted-foreground text-xs">Kuota ditetapkan</dt>
+						<dd className="mt-1 font-bold text-foreground text-xl tabular-nums">
 							{capacity === null
 								? "Tanpa batas kuota"
 								: numberFormat.format(capacity)}
 						</dd>
 					</div>
-					<div>
-						<dt className="text-muted-foreground">Sisa kuota</dt>
-						<dd className="font-semibold tabular-nums">
+					<div className="rounded-xl bg-surface-subtle p-3.5">
+						<dt className="text-muted-foreground text-xs">Sisa kuota</dt>
+						<dd className="mt-1 font-bold text-foreground text-xl tabular-nums">
 							{remainingCapacity === null
 								? "Tanpa batas"
 								: numberFormat.format(remainingCapacity)}

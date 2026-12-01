@@ -74,9 +74,11 @@ export function RegistrationSessions({
 			? query.data
 			: undefined;
 	return (
-		<Card>
+		<Card className="resora-panel">
 			<CardContent className="space-y-4">
-				<h2 className="font-semibold text-base">Kelas dan sesi pendaftaran</h2>
+				<h2 className="font-semibold text-base text-foreground">
+					Kelas dan sesi pendaftaran
+				</h2>
 				{denied ? (
 					<p role="alert">Kelas dan sesi event ini tidak dapat diakses.</p>
 				) : query.isError || query.isPaused ? (

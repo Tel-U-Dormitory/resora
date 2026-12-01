@@ -111,7 +111,7 @@ export default function EventList({
 						{canViewRegistrationHistory && (
 							<Link
 								href="/events?view=registration-history"
-								className="focus-ring inline-flex min-h-11 items-center justify-center gap-1.5 rounded-full border border-border bg-surface px-4 font-semibold text-foreground text-xs hover:border-border-control hover:bg-surface-subtle sm:min-h-9"
+								className="focus-ring inline-flex h-10 items-center justify-center gap-1.5 rounded-xl border border-border bg-surface px-3.5 font-semibold text-foreground text-xs hover:border-border-control hover:bg-surface-subtle sm:h-9 sm:rounded-lg"
 							>
 								<History size={15} aria-hidden="true" />
 								Riwayat pendaftaran saya
@@ -120,7 +120,7 @@ export default function EventList({
 						{canCreateRegistration && !dtManageView && (
 							<Link
 								href="/events?view=registration"
-								className="focus-ring inline-flex min-h-11 items-center justify-center gap-1.5 rounded-full border border-border bg-surface px-4 font-semibold text-foreground text-xs hover:border-border-control hover:bg-surface-subtle sm:min-h-9"
+								className="focus-ring inline-flex h-10 items-center justify-center gap-1.5 rounded-xl border border-border bg-surface px-3.5 font-semibold text-foreground text-xs hover:border-border-control hover:bg-surface-subtle sm:h-9 sm:rounded-lg"
 							>
 								<ClipboardList size={15} aria-hidden="true" />
 								Kelola pendaftaran
@@ -129,7 +129,7 @@ export default function EventList({
 						{management && canReadPoints && (
 							<Link
 								href="/penilaian?tab=points"
-								className="focus-ring inline-flex min-h-11 items-center justify-center gap-1.5 rounded-full border border-border bg-surface px-4 font-semibold text-foreground text-xs hover:border-border-control hover:bg-surface-subtle sm:min-h-9"
+								className="focus-ring inline-flex h-10 items-center justify-center gap-1.5 rounded-xl border border-border bg-surface px-3.5 font-semibold text-foreground text-xs hover:border-border-control hover:bg-surface-subtle sm:h-9 sm:rounded-lg"
 							>
 								<BarChart3 size={15} aria-hidden="true" />
 								Rekap Poin Kehadiran
@@ -138,7 +138,7 @@ export default function EventList({
 						{management && (
 							<Link
 								href={dtManageView ? "/events/new?scope=dt" : "/events/new"}
-								className="focus-ring inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-full bg-primary px-4 font-semibold text-sm text-white hover:bg-primary-hover hover:text-white sm:min-h-9 sm:flex-initial"
+								className="focus-ring inline-flex h-10 flex-1 items-center justify-center gap-2 rounded-xl bg-primary px-4 font-semibold text-sm text-white hover:bg-primary-hover hover:text-white sm:h-9 sm:flex-initial sm:rounded-lg"
 							>
 								<Plus size={16} aria-hidden="true" />
 								{dtManageView ? "Buat absensi DT" : "Buat event"}

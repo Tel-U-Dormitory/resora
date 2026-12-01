@@ -7,6 +7,7 @@ import {
 import { Select } from "@resora/ui/components/select";
 import { useQuery } from "@tanstack/react-query";
 import { TRPCClientError } from "@trpc/client";
+import { ArrowLeft, Download } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -119,38 +120,47 @@ export function RegistrationReport({
 	}
 	return (
 		<section className="resora-page min-w-0 space-y-5">
-			<Link
-				href={`/events/${eventId}/registration`}
-				className="focus-ring inline-flex min-h-11 items-center rounded-md text-primary text-sm underline"
-			>
-				Kembali ke pengaturan pendaftaran
-			</Link>
-			<h1 className="font-bold text-2xl tracking-tight">Rekap pendaftaran</h1>
-			{!denied && (
-				<label
-					htmlFor="registration-report-status"
-					className="block max-w-xs space-y-2 text-sm"
+			<div className="space-y-3">
+				<Link
+					href={`/events/${eventId}/registration`}
+					className="focus-ring inline-flex min-h-11 items-center gap-1.5 rounded-lg font-medium text-muted-foreground text-sm transition-colors hover:text-foreground sm:min-h-9"
 				>
-					<span>Status peserta</span>
-					<Select
-						id="registration-report-status"
-						value={status}
-						disabled={exporting}
-						onChange={(event) => {
-							const parsed = registrationReportStatusSchema.safeParse(
-								event.target.value,
-							);
-							if (!parsed.success) return;
-							setStatus(parsed.data);
-							setPage(0);
-							setMessage("");
-						}}
-					>
-						<option value="ALL">Semua status</option>
-						<option value="REGISTERED">Terdaftar</option>
-						<option value="CANCELLED">Dibatalkan</option>
-					</Select>
-				</label>
+					<ArrowLeft size={16} aria-hidden="true" />
+					Kembali ke pengaturan pendaftaran
+				</Link>
+				<h1 className="font-bold text-2xl tracking-tight">Rekap pendaftaran</h1>
+			</div>
+			{!denied && (
+				<Card className="resora-panel py-0">
+					<CardContent className="p-4">
+						<label
+							htmlFor="registration-report-status"
+							className="block max-w-xs space-y-1.5 text-sm"
+						>
+							<span className="font-medium text-muted-foreground text-xs">
+								Status peserta
+							</span>
+							<Select
+								id="registration-report-status"
+								value={status}
+								disabled={exporting}
+								onChange={(event) => {
+									const parsed = registrationReportStatusSchema.safeParse(
+										event.target.value,
+									);
+									if (!parsed.success) return;
+									setStatus(parsed.data);
+									setPage(0);
+									setMessage("");
+								}}
+							>
+								<option value="ALL">Semua status</option>
+								<option value="REGISTERED">Terdaftar</option>
+								<option value="CANCELLED">Dibatalkan</option>
+							</Select>
+						</label>
+					</CardContent>
+				</Card>
 			)}
 			{denied ? (
 				<p role="alert">
@@ -171,24 +181,30 @@ export function RegistrationReport({
 				</div>
 			) : (
 				<>
-					<Card>
+					<Card className="resora-panel">
 						<CardContent className="space-y-4">
-							<h2 className="break-words font-semibold">{data.eventTitle}</h2>
+							<h2 className="break-words font-semibold text-foreground">
+								{data.eventTitle}
+							</h2>
 							<dl className="grid gap-3 text-sm sm:grid-cols-2">
-								<div>
-									<dt>Pendaftar aktif</dt>
-									<dd className="font-semibold">
+								<div className="rounded-xl bg-surface-subtle p-3.5">
+									<dt className="text-muted-foreground text-xs">
+										Pendaftar aktif
+									</dt>
+									<dd className="mt-1 font-bold text-foreground text-xl tabular-nums">
 										{countFormat.format(data.totals.active)}
 									</dd>
 								</div>
-								<div>
-									<dt>Pendaftaran dibatalkan</dt>
-									<dd className="font-semibold">
+								<div className="rounded-xl bg-surface-subtle p-3.5">
+									<dt className="text-muted-foreground text-xs">
+										Pendaftaran dibatalkan
+									</dt>
+									<dd className="mt-1 font-bold text-foreground text-xl tabular-nums">
 										{countFormat.format(data.totals.cancelled)}
 									</dd>
 								</div>
 							</dl>
-							<p className="text-muted-foreground text-sm">
+							<p className="text-muted-foreground text-xs">
 								Angka di atas mencakup seluruh event. CSV mengikuti filter
 								status peserta. Data konfirmasi dan kehadiran belum tersedia.
 							</p>
@@ -199,6 +215,7 @@ export function RegistrationReport({
 								disabled={exporting}
 								onClick={() => void exportReport()}
 							>
+								<Download size={15} aria-hidden="true" />
 								Unduh rekap CSV
 							</Button>
 							{message && (
@@ -208,9 +225,9 @@ export function RegistrationReport({
 							)}
 						</CardContent>
 					</Card>
-					<Card>
+					<Card className="resora-panel">
 						<CardContent className="space-y-3">
-							<h2 className="font-semibold">Daftar peserta</h2>
+							<h2 className="font-semibold text-foreground">Daftar peserta</h2>
 							{data.participants.length === 0 ? (
 								<p className="text-muted-foreground text-sm">
 									Tidak ada pendaftaran di halaman ini.
@@ -220,19 +237,25 @@ export function RegistrationReport({
 									{data.participants.map((row) => (
 										<li
 											key={row.registrationId}
-											className="grid gap-1 py-3 text-sm sm:grid-cols-2"
+											className="grid gap-2 py-3.5 text-sm sm:grid-cols-2 sm:items-center"
 										>
-											<div className="min-w-0">
-												<p className="break-words font-medium">
+											<div className="min-w-0 space-y-1">
+												<p className="break-words font-semibold text-foreground">
 													{row.name ?? "Nama tidak tersedia"}
 												</p>
-												<p>
+												<span
+													className={
+														row.status === "REGISTERED"
+															? "inline-flex items-center rounded-md bg-success-tint px-2.5 py-0.5 font-semibold text-success text-xs"
+															: "inline-flex items-center rounded-md bg-danger-tint px-2.5 py-0.5 font-semibold text-danger text-xs"
+													}
+												>
 													{row.status === "REGISTERED"
 														? "Terdaftar"
 														: "Dibatalkan"}
-												</p>
+												</span>
 											</div>
-											<div className="text-muted-foreground">
+											<div className="text-muted-foreground text-xs sm:text-right">
 												<p>
 													Didaftarkan{" "}
 													{dateTime.format(new Date(row.registeredAt))} WIB
