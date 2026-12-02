@@ -195,7 +195,7 @@ export function AspirationManageList() {
 						)}
 						{summary.data && (
 							<ul
-								className="hidden gap-2.5 rounded-2xl bg-surface p-3.5 shadow-[0_0_0_1px_var(--border)] min-[1200px]:grid"
+								className="hidden gap-2.5 rounded-2xl bg-surface p-3.5 shadow-[var(--elevation-card)] min-[1200px]:grid"
 								aria-label="Jumlah per jenis"
 							>
 								{ASPIRATION_CATEGORIES.map((code) => {
@@ -240,7 +240,7 @@ export function AspirationManageList() {
 					</section>
 					<section
 						aria-labelledby="aspiration-filter-panel"
-						className="hidden gap-3 rounded-2xl bg-surface p-4 shadow-[0_0_0_1px_var(--border)] min-[1200px]:grid"
+						className="hidden gap-3 rounded-2xl bg-surface p-4 shadow-[var(--elevation-card)] min-[1200px]:grid"
 					>
 						<div className="flex items-center justify-between">
 							<h2

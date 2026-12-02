@@ -3,9 +3,9 @@
 import { Select } from "@resora/ui/components/select";
 import { useQuery } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
+import { Page } from "@/components/native/page";
 import { usePageSubnav, useUrlTab } from "@/components/page-subnav";
 import { Card, CardContent } from "@/components/ui/card";
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { trpc } from "@/utils/trpc";
 import { FormsManagerPanel } from "./forms/forms-manager-panel";
 import { PenilaianAdminPanel } from "./penilaian-admin-panel";
@@ -127,19 +127,30 @@ export function PenilaianWorkspace() {
 	}
 
 	return (
-		<section className="resora-page space-y-4 sm:space-y-5">
-			<header className="flex flex-wrap items-center justify-between gap-3">
-				<div className="space-y-1">
-					<h1 className="font-extrabold text-foreground text-xl sm:text-2xl">
-						Penilaian Kinerja SR
-					</h1>
-					<p className="text-muted-foreground text-xs sm:text-sm">
-						Evaluasi KPI berbobot, poin kehadiran, dan analitik performa Senior
-						Resident.
-					</p>
-				</div>
-
-				<div className="flex w-full flex-wrap items-center gap-2.5 sm:w-auto">
+		<Page
+			title="Penilaian Kinerja SR"
+			subtitle="KPI berbobot, poin kehadiran, dan analitik performa SR"
+			toolbar={
+				availableTabs.length > 1 ? (
+					<fieldset className="n-chip-row resora-subnav-tabs border-0 p-0 print:hidden">
+						<legend className="sr-only">Navigasi modul penilaian SR</legend>
+						{availableTabs.map((tab) => (
+							<button
+								key={tab.id}
+								type="button"
+								className="n-chip"
+								aria-pressed={activeTab === tab.id}
+								onClick={() => setActiveTab(tab.id)}
+							>
+								{tab.label}
+							</button>
+						))}
+					</fieldset>
+				) : undefined
+			}
+		>
+			<div className="grid w-full min-w-0 grid-cols-[minmax(0,1fr)] gap-4">
+				<div className="flex w-full flex-wrap items-center gap-2.5 print:hidden">
 					{activePeriod && (
 						<span
 							className={`rounded-full border px-3 py-1 font-bold text-xs ${penilaianStatusBadgeClass(activePeriod.status)}`}
@@ -169,123 +180,110 @@ export function PenilaianWorkspace() {
 						</div>
 					)}
 				</div>
-			</header>
 
-			<Tabs
-				value={activeTab}
-				onValueChange={(next) => setActiveTab(next as TabId)}
-				className="resora-subnav-tabs print:hidden"
-			>
-				<TabsList aria-label="Navigasi modul penilaian SR">
-					{availableTabs.map((tab) => (
-						<TabsTrigger key={tab.id} value={tab.id}>
-							{tab.label}
-						</TabsTrigger>
-					))}
-				</TabsList>
-			</Tabs>
+				{activePeriod?.schedules && (
+					<Card className="print:hidden">
+						<CardContent className="flex items-center gap-2 overflow-x-auto p-3.5 text-xs [scrollbar-width:none] md:flex-wrap [&::-webkit-scrollbar]:hidden">
+							<span className="shrink-0 font-semibold text-foreground">
+								Jadwal Penilaian:
+							</span>
+							{(
+								[
+									["Tahunan (25%)", activePeriod.schedules.annualEvent],
+									["Bulanan (10%)", activePeriod.schedules.monthlyEvent],
+									["Mingguan (10%)", activePeriod.schedules.weeklyEvent],
+									["Departemen (25%)", activePeriod.schedules.department],
+									["GForm (50%)", activePeriod.schedules.gform],
+								] as const
+							).map(([label, win]) => {
+								const range =
+									win?.startsOn || win?.endsOn
+										? `${win.startsOn ?? "—"} s/d ${win.endsOn ?? "—"}`
+										: win?.cadenceNote || "Sesuai jadwal periode";
+								return (
+									<span
+										key={label}
+										className="shrink-0 whitespace-nowrap rounded-lg border border-border bg-surface-subtle px-2.5 py-1 text-text-secondary"
+									>
+										<strong className="text-foreground">{label}:</strong>{" "}
+										{range}
+									</span>
+								);
+							})}
+						</CardContent>
+					</Card>
+				)}
 
-			{activePeriod?.schedules && (
-				<Card className="print:hidden">
-					<CardContent className="flex items-center gap-2 overflow-x-auto p-3.5 text-xs [scrollbar-width:none] md:flex-wrap [&::-webkit-scrollbar]:hidden">
-						<span className="shrink-0 font-semibold text-foreground">
-							Jadwal Penilaian:
-						</span>
-						{(
-							[
-								["Tahunan (25%)", activePeriod.schedules.annualEvent],
-								["Bulanan (10%)", activePeriod.schedules.monthlyEvent],
-								["Mingguan (10%)", activePeriod.schedules.weeklyEvent],
-								["Departemen (25%)", activePeriod.schedules.department],
-								["GForm (50%)", activePeriod.schedules.gform],
-							] as const
-						).map(([label, win]) => {
-							const range =
-								win?.startsOn || win?.endsOn
-									? `${win.startsOn ?? "—"} s/d ${win.endsOn ?? "—"}`
-									: win?.cadenceNote || "Sesuai jadwal periode";
-							return (
-								<span
-									key={label}
-									className="shrink-0 whitespace-nowrap rounded-lg border border-border bg-surface-subtle px-2.5 py-1 text-text-secondary"
-								>
-									<strong className="text-foreground">{label}:</strong> {range}
-								</span>
-							);
-						})}
-					</CardContent>
-				</Card>
-			)}
+				{!activePeriod && activeTab !== "manage" ? (
+					<Card>
+						<CardContent className="space-y-2 p-5">
+							<h2 className="font-bold text-base text-foreground">
+								Periode Evaluasi Belum Tersedia
+							</h2>
+							<p role="status" className="text-muted-foreground text-sm">
+								Belum ada periode evaluasi yang dibuat. Kadep HCO atau
+								SUPERADMIN dapat membuat periode baru pada tab Kelola & Impor.
+							</p>
+						</CardContent>
+					</Card>
+				) : null}
 
-			{!activePeriod && activeTab !== "manage" ? (
-				<Card>
-					<CardContent className="space-y-2 p-5">
-						<h2 className="font-bold text-base text-foreground">
-							Periode Evaluasi Belum Tersedia
-						</h2>
-						<p role="status" className="text-muted-foreground text-sm">
-							Belum ada periode evaluasi yang dibuat. Kadep HCO atau SUPERADMIN
-							dapat membuat periode baru pada tab Kelola & Impor.
-						</p>
-					</CardContent>
-				</Card>
-			) : null}
+				{activeTab === "recap" && caps?.isSr && (
+					<PenilaianRecapPanel
+						data={ownRecapQuery.data}
+						isLoading={ownRecapQuery.isLoading}
+						error={ownRecapQuery.error}
+						onRetry={() => void ownRecapQuery.refetch()}
+					/>
+				)}
 
-			{activeTab === "recap" && caps?.isSr && (
-				<PenilaianRecapPanel
-					data={ownRecapQuery.data}
-					isLoading={ownRecapQuery.isLoading}
-					error={ownRecapQuery.error}
-					onRetry={() => void ownRecapQuery.refetch()}
-				/>
-			)}
+				{activeTab === "input" && activePeriod && caps?.isSr && (
+					<PenilaianInputPanel
+						evaluationPeriodId={activePeriod.id}
+						canEvaluateDepartment={caps.canEvaluateDepartment}
+					/>
+				)}
 
-			{activeTab === "input" && activePeriod && caps?.isSr && (
-				<PenilaianInputPanel
-					evaluationPeriodId={activePeriod.id}
-					canEvaluateDepartment={caps.canEvaluateDepartment}
-				/>
-			)}
+				{activeTab === "points" && activePeriod && caps && (
+					<PenilaianPointsPanel
+						evaluationPeriodId={activePeriod.id}
+						periodStatus={activePeriod.status}
+						sidakMaxPoints={activePeriod.sidakMaxPoints}
+						canManageRoutine={caps.canManageRoutine}
+						canProposePoints={caps.canProposePoints}
+						canApprovePoints={caps.canApprovePoints}
+						canViewPreFinal={caps.canViewPreFinal}
+					/>
+				)}
 
-			{activeTab === "points" && activePeriod && caps && (
-				<PenilaianPointsPanel
-					evaluationPeriodId={activePeriod.id}
-					periodStatus={activePeriod.status}
-					sidakMaxPoints={activePeriod.sidakMaxPoints}
-					canManageRoutine={caps.canManageRoutine}
-					canProposePoints={caps.canProposePoints}
-					canApprovePoints={caps.canApprovePoints}
-					canViewPreFinal={caps.canViewPreFinal}
-				/>
-			)}
+				{activeTab === "analytics" && activePeriod && caps && (
+					<PenilaianAnalyticsPanel
+						evaluationPeriodId={activePeriod.id}
+						canViewPreFinal={caps.canViewPreFinal}
+						canViewAllFinal={caps.canViewAllFinal}
+					/>
+				)}
 
-			{activeTab === "analytics" && activePeriod && caps && (
-				<PenilaianAnalyticsPanel
-					evaluationPeriodId={activePeriod.id}
-					canViewPreFinal={caps.canViewPreFinal}
-					canViewAllFinal={caps.canViewAllFinal}
-				/>
-			)}
+				{activeTab === "forms" && activePeriod && caps && canManageForms && (
+					<FormsManagerPanel
+						key={activePeriod.id}
+						evaluationPeriodId={activePeriod.id}
+						periodStatus={activePeriod.status}
+						canViewComments={caps.canViewComments}
+					/>
+				)}
 
-			{activeTab === "forms" && activePeriod && caps && canManageForms && (
-				<FormsManagerPanel
-					key={activePeriod.id}
-					evaluationPeriodId={activePeriod.id}
-					periodStatus={activePeriod.status}
-					canViewComments={caps.canViewComments}
-				/>
-			)}
-
-			{activeTab === "manage" && caps && (
-				<PenilaianAdminPanel
-					key={activePeriod?.id ?? "none"}
-					selectedPeriod={activePeriod}
-					canManageGovernance={caps.canManageGovernance}
-					canManageRoutine={caps.canManageRoutine}
-					canViewPreFinal={caps.canViewPreFinal}
-					onPeriodCreated={(id) => setSelectedPeriodId(id)}
-				/>
-			)}
-		</section>
+				{activeTab === "manage" && caps && (
+					<PenilaianAdminPanel
+						key={activePeriod?.id ?? "none"}
+						selectedPeriod={activePeriod}
+						canManageGovernance={caps.canManageGovernance}
+						canManageRoutine={caps.canManageRoutine}
+						canViewPreFinal={caps.canViewPreFinal}
+						onPeriodCreated={(id) => setSelectedPeriodId(id)}
+					/>
+				)}
+			</div>
+		</Page>
 	);
 }

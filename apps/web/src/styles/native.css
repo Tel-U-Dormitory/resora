@@ -236,7 +236,7 @@
 	overflow: hidden;
 	border-radius: var(--n-radius-group);
 	background: var(--surface);
-	box-shadow: 0 0 0 1px color-mix(in srgb, var(--border) 70%, transparent);
+	box-shadow: var(--elevation-card);
 }
 .n-row-item + .n-row-item .n-row::before,
 .n-list > .n-row + .n-row::before {
@@ -498,6 +498,7 @@
 .n-segmented {
 	display: flex;
 	min-width: 0;
+	min-inline-size: 0;
 	margin: 0;
 	border: 0;
 	gap: 0.25rem;
@@ -536,6 +537,8 @@
 /* Chips */
 .n-chip-row {
 	display: flex;
+	/* fieldset defaults to min-content width and would push the page wide */
+	min-inline-size: 0;
 	gap: 0.5rem;
 	overflow-x: auto;
 	margin-inline: calc(var(--n-gutter) * -1);

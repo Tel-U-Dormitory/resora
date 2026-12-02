@@ -129,7 +129,7 @@ export function AspirationSubmit({ canManage }: { canManage: boolean }) {
 			<Page title="Aspirasi Anonim" actions={actions}>
 				<div
 					role="status"
-					className="mx-auto flex w-full max-w-lg flex-col items-center gap-3 rounded-2xl bg-surface px-5 py-8 text-center shadow-[0_0_0_1px_var(--border)] sm:px-8 sm:py-10"
+					className="mx-auto flex w-full max-w-lg flex-col items-center gap-3 rounded-2xl bg-surface px-5 py-8 text-center shadow-[var(--elevation-card)] sm:px-8 sm:py-10"
 				>
 					<span className="flex size-14 items-center justify-center rounded-full bg-[var(--success-tint)] text-success">
 						<CircleCheckBig size={28} aria-hidden="true" />
@@ -383,7 +383,7 @@ export function AspirationSubmit({ canManage }: { canManage: boolean }) {
 								</p>
 							)}
 
-							<div className="sticky bottom-[calc(var(--n-bottom-space,0px)+0.5rem)] z-10 -mx-1 rounded-2xl bg-[var(--canvas)]/95 px-1 pt-1 backdrop-blur-sm min-[1200px]:static min-[1200px]:bg-transparent">
+							<div className="pt-1">
 								<Button
 									type="submit"
 									size="lg"

@@ -285,7 +285,7 @@ export function DailyLogDetail({ logId }: { logId: string }) {
 					{item.status === "SUBMITTED" && (
 						<section aria-labelledby="log-info" className="grid gap-2">
 							<SectionLabel id="log-info">Informasi laporan</SectionLabel>
-							<div className="rounded-2xl bg-surface p-4 shadow-[0_0_0_1px_var(--border)]">
+							<div className="rounded-2xl bg-surface p-4 shadow-[var(--elevation-card)]">
 								<DetailList
 									items={[
 										{

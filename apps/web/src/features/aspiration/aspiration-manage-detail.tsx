@@ -214,7 +214,7 @@ export function AspirationManageDetail({
 			{/* Mobile order: isi → tindak lanjut → publikasi → catatan → riwayat. ≥1024px: aksi di kolom kanan. */}
 			<div className="grid w-full max-w-6xl gap-5 lg:grid-cols-[minmax(0,1fr)_22rem] lg:grid-rows-[auto_auto_1fr] lg:gap-6 min-[1200px]:max-w-none min-[1200px]:grid-cols-[minmax(0,1fr)_24rem]">
 				<div className="flex min-w-0 flex-col gap-4 lg:col-start-1">
-					<section className="space-y-3 rounded-2xl bg-surface p-4 shadow-[0_0_0_1px_var(--border)]">
+					<section className="space-y-3 rounded-2xl bg-surface p-4 shadow-[var(--elevation-card)]">
 						<div className="flex flex-wrap items-center justify-between gap-2">
 							<span
 								className="n-row-leading !size-auto !rounded-full gap-1.5 px-2.5 py-1 font-semibold text-xs [&_svg]:size-3.5"
@@ -331,7 +331,7 @@ export function AspirationManageDetail({
 
 					<section aria-labelledby="asp-publication" className="space-y-2">
 						<SectionLabel id="asp-publication">Publikasi website</SectionLabel>
-						<div className="space-y-3 rounded-2xl bg-surface p-4 shadow-[0_0_0_1px_var(--border)]">
+						<div className="space-y-3 rounded-2xl bg-surface p-4 shadow-[var(--elevation-card)]">
 							<div className="flex items-center justify-between gap-2">
 								<StatusDot tone={publicationTone[data.publicationStatus]}>
 									{ASPIRATION_PUBLICATION_LABELS[data.publicationStatus]}

@@ -113,7 +113,7 @@ export function DailyLogSummary() {
 			back="/berita-acara"
 		>
 			<div className="grid gap-5">
-				<div className="grid gap-3 rounded-2xl bg-surface p-4 shadow-[0_0_0_1px_var(--border)]">
+				<div className="grid gap-3 rounded-2xl bg-surface p-4 shadow-[var(--elevation-card)]">
 					<Field label="Periode kepengurusan" id="summary-period">
 						<Select
 							id="summary-period"
@@ -194,7 +194,7 @@ export function DailyLogSummary() {
 								{DAILY_LOG_REVIEW_STATUSES.map((code) => (
 									<div
 										key={code}
-										className="grid gap-1 rounded-2xl bg-surface p-3 shadow-[0_0_0_1px_var(--border)]"
+										className="grid gap-1 rounded-2xl bg-surface p-3 shadow-[var(--elevation-card)]"
 									>
 										<span className="font-bold text-foreground text-xl tabular-nums leading-6">
 											{data.byReviewStatus.find(

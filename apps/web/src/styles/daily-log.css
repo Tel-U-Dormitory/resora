@@ -5,7 +5,7 @@
 	overflow: hidden;
 	border-radius: var(--n-radius-group);
 	background: var(--surface);
-	box-shadow: 0 0 0 1px color-mix(in srgb, var(--border) 70%, transparent);
+	box-shadow: var(--elevation-card);
 }
 @media (max-width: 767px) {
 	/* Edge-to-edge timeline on phones, like a social feed. */
