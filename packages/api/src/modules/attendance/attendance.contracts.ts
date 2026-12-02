@@ -1,5 +1,12 @@
 import { committeePositionLabels } from "../committee/committee.contracts";
 
+// Browser-safe check-in diagnostics (no server dependencies).
+export {
+	type AttendanceLocationDiagnostic,
+	AttendanceLocationError,
+	attendanceLocationDiagnostic,
+} from "./check-in/location-diagnostics";
+
 export const nonCommitteeLabel = "Non-Panitia / Undangan";
 export type ReportingContext = {
 	organizationContext?: "SR" | "COMMITTEE";

@@ -6,9 +6,9 @@ import { Select } from "@resora/ui/components/select";
 import { Textarea } from "@resora/ui/components/textarea";
 import { type FormEvent, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
+import { prepareImageForUpload } from "@/utils/image-upload";
 import {
 	buildings,
-	compressKtm,
 	emptyFields,
 	type Fields,
 	localDate,
@@ -67,7 +67,9 @@ export function ReportForm({
 		setError("");
 		try {
 			const image =
-				file instanceof File && file.name ? await compressKtm(file) : undefined;
+				file instanceof File && file.name
+					? await prepareImageForUpload(file, "Foto KTM")
+					: undefined;
 			if (!report && !image) throw new Error("Pilih satu foto KTM sintetis.");
 			if (form.isConnected) onContinue({ fields, building, reason, image });
 		} catch (cause) {

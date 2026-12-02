@@ -13,8 +13,8 @@ import {
 	uniqueIndex,
 	uuid,
 } from "drizzle-orm/pg-core";
-import { events } from "./attendance";
 import { user } from "./auth";
+import { events } from "./events";
 import { buildings } from "./identity";
 
 // PX-03 Berita Acara Harian SR (FR-LOG-001..018, 023, 024). Internal activity

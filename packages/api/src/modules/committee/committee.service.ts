@@ -9,6 +9,7 @@ import {
 import { TRPCError } from "@trpc/server";
 import { and, asc, count, desc, eq, ilike, inArray, sql } from "drizzle-orm";
 import type { z } from "zod";
+import { escapeLike } from "../../utils/database";
 import { getActiveDtCandidate, getActiveDtDirectory } from "../dt/dt.public";
 import {
 	canAccessPersonalDt,
@@ -105,7 +106,7 @@ export async function listCommittees(
 ) {
 	authorize(identity);
 	const filter = input.search
-		? ilike(committees.name, `%${input.search.replace(/[\\%_]/g, "\\$&")}%`)
+		? ilike(committees.name, `%${escapeLike(input.search)}%`)
 		: undefined;
 	const rows = await db
 		.select({

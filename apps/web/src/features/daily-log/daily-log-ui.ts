@@ -7,6 +7,7 @@ import {
 } from "@resora/api/modules/daily-log/daily-log.contracts";
 import { TRPCClientError } from "@trpc/client";
 import type { Tone } from "@/components/native/list";
+import { ImageUploadError } from "@/utils/image-upload";
 
 export {
 	DAILY_LOG_ACTIVITY_LABELS,
@@ -222,6 +223,7 @@ export function dailyLogErrorMessage(error: unknown) {
 		if (error.data?.code === "BAD_REQUEST")
 			return "Periksa kembali isian, lalu coba lagi.";
 	}
+	if (error instanceof ImageUploadError) return error.message;
 	if (error instanceof TypeError)
 		return "Koneksi terputus. Periksa internet lalu coba lagi.";
 	return "Permintaan tidak dapat diproses. Coba lagi.";

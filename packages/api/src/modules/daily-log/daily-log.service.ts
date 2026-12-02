@@ -27,7 +27,15 @@ import {
 	sql,
 } from "drizzle-orm";
 import type { z } from "zod";
-import { validateUploadedImage } from "../cms/cms.public";
+import { databaseNow, escapeLike } from "../../utils/database";
+import { jakartaDate as wibDate } from "../../utils/time";
+import {
+	privateDownloadUrl,
+	promoteUploadedImage,
+	requireStorage,
+	reserveUploadTarget,
+	UploadedImageInvalidError,
+} from "../../utils/uploaded-image";
 import { listInvitedEventsForUsers } from "../events/events.public";
 import {
 	canWriteDailyLog,
@@ -78,9 +86,8 @@ type FilterInput = {
 	>;
 };
 
-// Images are capped at the shared validator's limit (10 MB); the composer
-// downsizes photos before upload so this is rarely reached.
-const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
+// The composer downsizes photos before upload so this is rarely reached.
+const DAILY_LOG_MAX_IMAGE_BYTES = 10 * 1024 * 1024;
 
 function fail(
 	message: string,
@@ -92,24 +99,6 @@ function fail(
 		| "PRECONDITION_FAILED",
 ): never {
 	throw new TRPCError({ code, message });
-}
-
-async function dbNow(tx: Tx) {
-	const result = await tx.execute<{ now: Date }>(
-		sql`SELECT clock_timestamp() AS now`,
-	);
-	const now = new Date(result.rows[0]?.now ?? Number.NaN);
-	if (!Number.isFinite(now.getTime())) throw Error("Database time unavailable");
-	return now;
-}
-
-/** Calendar date in Asia/Jakarta (UTC+7, no DST) as YYYY-MM-DD. */
-export function wibDate(value: Date) {
-	return new Date(value.getTime() + 7 * 3600_000).toISOString().slice(0, 10);
-}
-
-function escapeLike(value: string) {
-	return value.replace(/[\\%_]/g, (character) => `\\${character}`);
 }
 
 // ---------------------------------------------------------------------------
@@ -324,7 +313,7 @@ export async function dailyLogComposeOptions(
 			events: (await invitedEvents(tx, live.userId)).slice(0, 40),
 			maxImages: DAILY_LOG_MAX_IMAGES,
 			attachmentsAvailable: Boolean(storage),
-			today: wibDate(await dbNow(tx)),
+			today: wibDate(await databaseNow(tx)),
 		};
 	});
 }
@@ -388,11 +377,6 @@ function assertActivityDate(activityDate: string, now: Date) {
 // ---------------------------------------------------------------------------
 // Attachments (FR-LOG-006)
 // ---------------------------------------------------------------------------
-
-function requireStorage(storage: ObjectStorage | undefined): ObjectStorage {
-	if (!storage) fail("DAILY_LOG_STORAGE_UNAVAILABLE", "PRECONDITION_FAILED");
-	return storage;
-}
 
 /** Attach the requested media in order; return keys of media dropped from the log. */
 async function replaceMedia(
@@ -465,18 +449,20 @@ export async function createDailyLogUploadIntent(
 	identity: ActiveIdentity,
 	input: z.infer<typeof dailyLogUploadIntentSchema>,
 ) {
-	const objectStorage = requireStorage(storage);
+	const objectStorage = requireStorage(
+		storage,
+		"DAILY_LOG_STORAGE_UNAVAILABLE",
+	);
 	precheckAccess(identity);
 	return db.transaction(async (tx) => {
 		const { live } = await requireWriter(tx, identity);
-		const now = await dbNow(tx);
-		const id = randomUUID();
-		const temporaryObjectKey = `daily-log/tmp/${randomUUID()}`;
-		const expiresAt = new Date(now.getTime() + 5 * 60 * 1000);
-		const upload = await objectStorage.createPrivateUploadUrl(
-			temporaryObjectKey,
-			input.contentType,
-		);
+		const now = await databaseNow(tx);
+		const { id, temporaryObjectKey, expiresAt, upload } =
+			await reserveUploadTarget(objectStorage, {
+				keyPrefix: "daily-log",
+				contentType: input.contentType,
+				now,
+			});
 		await tx.insert(dailyLogUploadIntents).values({
 			id,
 			uploaderUserId: live.userId,
@@ -489,20 +475,16 @@ export async function createDailyLogUploadIntent(
 	});
 }
 
-async function signedUrl(storage: ObjectStorage | undefined, key: string) {
-	if (!storage) return null;
-	return (
-		(await storage.createPrivateDownloadUrl(key).catch(() => null))?.url ?? null
-	);
-}
-
 export async function completeDailyLogUpload(
 	db: Database,
 	storage: ObjectStorage | undefined,
 	identity: ActiveIdentity,
 	input: z.infer<typeof dailyLogCompleteUploadSchema>,
 ) {
-	const objectStorage = requireStorage(storage);
+	const objectStorage = requireStorage(
+		storage,
+		"DAILY_LOG_STORAGE_UNAVAILABLE",
+	);
 	precheckAccess(identity);
 	const intent = await db.transaction(async (tx) => {
 		const { live } = await requireWriter(tx, identity);
@@ -516,7 +498,7 @@ export async function completeDailyLogUpload(
 				),
 			);
 		if (!row) fail("DAILY_LOG_UPLOAD_INVALID", "BAD_REQUEST");
-		if (!row.consumedAt && row.expiresAt <= (await dbNow(tx)))
+		if (!row.consumedAt && row.expiresAt <= (await databaseNow(tx)))
 			fail("DAILY_LOG_UPLOAD_INVALID", "BAD_REQUEST");
 		return row;
 	});
@@ -530,33 +512,20 @@ export async function completeDailyLogUpload(
 			mediaId: media.id,
 			width: media.width,
 			height: media.height,
-			url: await signedUrl(objectStorage, media.privateObjectKey),
+			url: await privateDownloadUrl(objectStorage, media.privateObjectKey),
 		};
 	}
-	const source = await objectStorage.getPrivateObjectMetadata(
-		intent.temporaryObjectKey,
-	);
-	if (
-		!source?.size ||
-		source.size > MAX_IMAGE_BYTES ||
-		source.contentType !== intent.contentType
-	)
-		fail("DAILY_LOG_IMAGE_INVALID", "BAD_REQUEST");
-	const original = await objectStorage.getPrivateObjectBytes(
-		intent.temporaryObjectKey,
-		MAX_IMAGE_BYTES,
-	);
-	const validated = await validateUploadedImage(
-		original.bytes,
-		intent.contentType,
-	).catch(() => fail("DAILY_LOG_IMAGE_INVALID", "BAD_REQUEST"));
-	// The canonical key was never signed for a browser write.
 	const finalKey = `daily-log/media/${randomUUID()}`;
-	await objectStorage.copyPrivateObject(
-		intent.temporaryObjectKey,
-		finalKey,
-		validated.contentType,
-	);
+	const validated = await promoteUploadedImage(objectStorage, {
+		sourceKey: intent.temporaryObjectKey,
+		targetKey: finalKey,
+		contentType: intent.contentType,
+		maxBytes: DAILY_LOG_MAX_IMAGE_BYTES,
+	}).catch((error) => {
+		if (error instanceof UploadedImageInvalidError)
+			fail("DAILY_LOG_IMAGE_INVALID", "BAD_REQUEST");
+		throw error;
+	});
 	try {
 		const mediaId = await db.transaction(async (tx) => {
 			const { live } = await requireWriter(tx, identity);
@@ -570,7 +539,7 @@ export async function completeDailyLogUpload(
 					),
 				)
 				.for("update");
-			const now = await dbNow(tx);
+			const now = await databaseNow(tx);
 			if (!locked || locked.consumedAt || locked.expiresAt <= now)
 				fail("DAILY_LOG_UPLOAD_INVALID", "BAD_REQUEST");
 			const [media] = await tx
@@ -599,7 +568,7 @@ export async function completeDailyLogUpload(
 			mediaId,
 			width: validated.width,
 			height: validated.height,
-			url: await signedUrl(objectStorage, finalKey),
+			url: await privateDownloadUrl(objectStorage, finalKey),
 		};
 	} catch (error) {
 		await objectStorage.deletePrivateObject(finalKey).catch(() => undefined);
@@ -646,7 +615,7 @@ export async function createDailyLog(
 	return db.transaction(async (tx) => {
 		const { viewer, live } = await requireWriter(tx, identity);
 		if (live.actor !== "SR") fail("DAILY_LOG_WRITE_DENIED", "FORBIDDEN");
-		const now = await dbNow(tx);
+		const now = await databaseNow(tx);
 		assertActivityDate(input.activityDate, now);
 		const context = await resolveContext(tx, viewer, live, input.context);
 		const [log] = await tx
@@ -700,7 +669,7 @@ export async function updateDailyLog(
 		requireVersion(log, input.expectedVersion);
 		if (log.reviewStatus === "SELESAI")
 			fail("DAILY_LOG_LOCKED", "PRECONDITION_FAILED");
-		const now = await dbNow(tx);
+		const now = await databaseNow(tx);
 		assertActivityDate(input.activityDate, now);
 		const context = await resolveContext(tx, viewer, live, input.context);
 		const content = {
@@ -806,7 +775,7 @@ export async function reviewDailyLog(
 		requireVersion(log, input.expectedVersion);
 		if (log.reviewStatus === input.reviewStatus)
 			return { logId: log.id, version: log.version };
-		const now = await dbNow(tx);
+		const now = await databaseNow(tx);
 		const [updated] = await tx
 			.update(dailyLogs)
 			.set({
@@ -842,7 +811,7 @@ export async function addDailyLogNote(
 		const log = await requireVisibleLog(tx, viewer, input.logId, true);
 		if (log.status !== "SUBMITTED" || !oversightCovers(viewer.oversight, log))
 			fail("DAILY_LOG_NOTE_DENIED", "FORBIDDEN");
-		const now = await dbNow(tx);
+		const now = await databaseNow(tx);
 		const [note] = await tx
 			.insert(dailyLogNotes)
 			.values({
@@ -884,7 +853,7 @@ export async function setDailyLogCandidate(
 			fail("DAILY_LOG_RESTRICTED", "PRECONDITION_FAILED");
 		if (log.publicationCandidate === input.candidate)
 			return { logId: log.id, version: log.version };
-		const now = await dbNow(tx);
+		const now = await databaseNow(tx);
 		const [updated] = await tx
 			.update(dailyLogs)
 			.set({
@@ -1047,7 +1016,7 @@ async function presentLogs(
 						id: row.id,
 						width: row.width,
 						height: row.height,
-						url: await signedUrl(storage, row.privateObjectKey),
+						url: await privateDownloadUrl(storage, row.privateObjectKey),
 					})),
 				),
 				// Notes are internal follow-up: only the author and supervisors see them.

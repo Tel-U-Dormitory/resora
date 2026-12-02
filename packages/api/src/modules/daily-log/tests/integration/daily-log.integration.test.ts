@@ -15,6 +15,7 @@ import {
 } from "@resora/db/schema/identity";
 import { asc, eq } from "drizzle-orm";
 import { migrate } from "drizzle-orm/node-postgres/migrator";
+import { jakartaDate as wibDate } from "../../../../utils/time";
 import { createSrAccount } from "../../../identity/provisioning/sr-account";
 import {
 	addDailyLogNote,
@@ -29,7 +30,6 @@ import {
 	reviewDailyLog,
 	setDailyLogCandidate,
 	updateDailyLog,
-	wibDate,
 } from "../../daily-log.service";
 
 const TEST_DB_URL = process.env.DAILY_LOG_TEST_DATABASE_URL;

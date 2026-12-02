@@ -22,6 +22,8 @@ import {
 	sql,
 } from "drizzle-orm";
 import type { z } from "zod";
+import { databaseNow, escapeLike } from "../../utils/database";
+import { jakartaDate as wibDate } from "../../utils/time";
 import {
 	canManageAspiration,
 	canSubmitAspiration,
@@ -64,20 +66,6 @@ function fail(
 	throw new TRPCError({ code, message });
 }
 
-async function dbNow(tx: Tx) {
-	const result = await tx.execute<{ now: Date }>(
-		sql`SELECT clock_timestamp() AS now`,
-	);
-	const now = new Date(result.rows[0]?.now ?? Number.NaN);
-	if (!Number.isFinite(now.getTime())) throw Error("Database time unavailable");
-	return now;
-}
-
-/** Calendar date in Asia/Jakarta (UTC+7, no DST) as YYYY-MM-DD. */
-export function wibDate(value: Date) {
-	return new Date(value.getTime() + 7 * 3600_000).toISOString().slice(0, 10);
-}
-
 function wibDayStart(date: string) {
 	return new Date(`${date}T00:00:00+07:00`);
 }
@@ -95,10 +83,6 @@ export function aspirationSubjectKey(secret: string, userId: string) {
 function referenceCode() {
 	const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 	return `ASP-${Array.from(randomBytes(6), (byte) => alphabet[byte & 31]).join("")}`;
-}
-
-function escapeLike(value: string) {
-	return value.replace(/[\\%_]/g, (character) => `\\${character}`);
 }
 
 // ---------------------------------------------------------------------------
@@ -147,7 +131,7 @@ export async function aspirationSubmissionContext(
 	const key = requireSecret(secret);
 	return db.transaction(async (tx) => {
 		const live = await requireSubmitter(tx, identity);
-		const now = await dbNow(tx);
+		const now = await databaseNow(tx);
 		const { used } = await usedToday(
 			tx,
 			aspirationSubjectKey(key, live.userId),
@@ -176,7 +160,7 @@ export async function submitAspiration(
 			!(await getActiveBuilding(tx, input.targetBuildingId, true))
 		)
 			fail("ASPIRATION_TARGET_INVALID", "BAD_REQUEST");
-		const now = await dbNow(tx);
+		const now = await databaseNow(tx);
 		const day = wibDate(now);
 		const subjectKey = aspirationSubjectKey(key, live.userId);
 		// Data minimisation: counters are only needed for the current WIB day.
@@ -537,7 +521,7 @@ export async function updateAspirationStatus(
 			fail("ASPIRATION_TRANSITION_INVALID", "BAD_REQUEST");
 		if (input.status === "DITOLAK" && row.publicationStatus === "PUBLISHED")
 			fail("ASPIRATION_WITHDRAW_FIRST", "BAD_REQUEST");
-		const now = await dbNow(tx);
+		const now = await databaseNow(tx);
 		await tx
 			.update(aspirations)
 			.set({
@@ -583,7 +567,7 @@ export async function setAspirationSensitivity(
 			fail("ASPIRATION_TRANSITION_INVALID", "BAD_REQUEST");
 		if (input.isSensitive && row.publicationStatus === "PUBLISHED")
 			fail("ASPIRATION_WITHDRAW_FIRST", "BAD_REQUEST");
-		const now = await dbNow(tx);
+		const now = await databaseNow(tx);
 		await tx
 			.update(aspirations)
 			.set({
@@ -615,7 +599,7 @@ export async function addAspirationNote(
 	return db.transaction(async (tx) => {
 		const live = await requireManager(tx, identity);
 		const row = await lockAspiration(tx, input.aspirationId);
-		const now = await dbNow(tx);
+		const now = await databaseNow(tx);
 		const [note] = await tx
 			.insert(aspirationNotes)
 			.values({
@@ -658,7 +642,7 @@ export async function saveAspirationPublicDraft(
 		if (row.publicationStatus === "PUBLISHED")
 			fail("ASPIRATION_WITHDRAW_FIRST", "BAD_REQUEST");
 		const next: AspirationPublicationStatus = "CANDIDATE";
-		const now = await dbNow(tx);
+		const now = await databaseNow(tx);
 		await tx
 			.update(aspirations)
 			.set({
@@ -701,7 +685,7 @@ export async function discardAspirationPublicDraft(
 			row.publicationStatus !== "WITHDRAWN"
 		)
 			fail("ASPIRATION_TRANSITION_INVALID", "BAD_REQUEST");
-		const now = await dbNow(tx);
+		const now = await databaseNow(tx);
 		await tx
 			.update(aspirations)
 			.set({
@@ -747,7 +731,7 @@ export async function publishAspiration(
 		assertPublishable(row);
 		if (row.publicDraftByUserId === live.userId)
 			fail("ASPIRATION_SELF_PUBLISH", "FORBIDDEN");
-		const now = await dbNow(tx);
+		const now = await databaseNow(tx);
 		await tx
 			.update(aspirations)
 			.set({
@@ -786,7 +770,7 @@ export async function withdrawAspiration(
 		);
 		if (row.publicationStatus !== "PUBLISHED")
 			fail("ASPIRATION_TRANSITION_INVALID", "BAD_REQUEST");
-		const now = await dbNow(tx);
+		const now = await databaseNow(tx);
 		await tx
 			.update(aspirations)
 			.set({

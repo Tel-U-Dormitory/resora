@@ -8,6 +8,7 @@ export * from "./cms";
 export * from "./committee";
 export * from "./daily-log";
 export * from "./dt";
+export * from "./events";
 export * from "./identity";
 export * from "./password-reset";
 export * from "./penilaian";

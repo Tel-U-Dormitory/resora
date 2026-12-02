@@ -8,10 +8,6 @@ import {
 import { TRPCError } from "@trpc/server";
 import { and, eq } from "drizzle-orm";
 import type { z } from "zod";
-import {
-	manualCorrectSchema,
-	manualInsertSchema,
-} from "../../contracts/attendance";
 import { getActiveDtCandidate } from "../dt/dt.public";
 import {
 	invitationForUser,
@@ -22,6 +18,7 @@ import {
 	getActiveSrCandidate,
 	getLiveOperationalIdentity,
 } from "../identity/identity.public";
+import { manualCorrectSchema, manualInsertSchema } from "./attendance.inputs";
 import {
 	auditState,
 	classifyTiming,

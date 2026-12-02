@@ -1,10 +1,10 @@
 import { expect, test } from "bun:test";
 import { TRPCError } from "@trpc/server";
-import { t } from "../index";
+import { t } from "../../../index";
 import {
 	AttendanceLocationError,
 	attendanceLocationDiagnostic,
-} from "./attendance-diagnostics";
+} from "./location-diagnostics";
 
 const diagnostic = {
 	code: "OUTSIDE_GEOFENCE" as const,

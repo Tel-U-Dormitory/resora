@@ -14,6 +14,7 @@ import {
 import { TRPCError } from "@trpc/server";
 import { and, desc, eq } from "drizzle-orm";
 import type { z } from "zod";
+import { csvCell } from "../../utils/csv";
 import { readEvent } from "../events/events.public";
 import {
 	getUserDisplayNames,
@@ -74,15 +75,6 @@ function fail(
 /** Output-only rounding (Pedoman §13.14): hides float noise, keeps 4 decimals. */
 export function csvNumber(value: number) {
 	return String(Math.round(value * 10_000) / 10_000);
-}
-
-function csvCell(value: unknown, preserveText = false): string {
-	if (value === null || value === undefined) return "";
-	let text = String(value);
-	if (/^[=+\-@\t\r]/.test(text) || preserveText) {
-		text = `'${text}`;
-	}
-	return `"${text.replace(/"/g, '""')}"`;
 }
 
 function roundDisplay(value: number | null): number | null {

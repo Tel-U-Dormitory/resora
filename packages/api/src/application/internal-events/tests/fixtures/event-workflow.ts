@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 
 import type { ActiveIdentity } from "@resora/auth/sr-access";
 import type { Database } from "@resora/db";
-import type { EventEditAuditState, events } from "@resora/db/schema/attendance";
+import type { EventEditAuditState, events } from "@resora/db/schema/events";
 import { getTableName, type SQL } from "drizzle-orm";
 import { PgDialect } from "drizzle-orm/pg-core";
 

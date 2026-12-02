@@ -2,7 +2,7 @@ import type { Database, DatabaseTransaction } from "@resora/db";
 import { attendanceSessions, qrChallenges } from "@resora/db/schema/attendance";
 import { TRPCError } from "@trpc/server";
 import { and, eq, sql } from "drizzle-orm";
-import type { EventDraft } from "../../../contracts/attendance";
+import type { SessionConfig } from "../attendance.inputs";
 import type { SessionFact } from "../session.types";
 
 type Db = Database | DatabaseTransaction;
@@ -10,7 +10,7 @@ type Db = Database | DatabaseTransaction;
 export async function configureSession(
 	db: Db,
 	sessionId: string,
-	configuration: EventDraft["session"],
+	configuration: SessionConfig,
 ) {
 	await db
 		.update(attendanceSessions)
@@ -28,7 +28,7 @@ export async function deleteUnusedSession(db: Db, sessionId: string) {
 export async function createInternalSession(
 	db: Db,
 	eventId: string,
-	configuration: EventDraft["session"],
+	configuration: SessionConfig,
 ) {
 	await db
 		.insert(attendanceSessions)
@@ -38,7 +38,7 @@ export async function createInternalSession(
 export async function configureInternalSession(
 	db: Db,
 	eventId: string,
-	configuration: EventDraft["session"],
+	configuration: SessionConfig,
 ) {
 	await db
 		.update(attendanceSessions)

@@ -7,8 +7,6 @@ import {
 } from "@resora/db/schema/attendance";
 import { TRPCError } from "@trpc/server";
 import { and, eq } from "drizzle-orm";
-import type { CheckInInput } from "../../../contracts/attendance";
-import { AttendanceLocationError } from "../../../contracts/attendance-diagnostics";
 import { getActiveDtCandidate } from "../../dt/dt.public";
 import {
 	invitationForUser,
@@ -20,11 +18,13 @@ import {
 	getCheckInSr,
 	isValidSrAssignment,
 } from "../../identity/identity.public";
+import type { CheckInInput } from "../attendance.inputs";
 import {
 	classifyTiming,
 	haversineMeters,
 	locationFailure,
 } from "./check-in-policy";
+import { AttendanceLocationError } from "./location-diagnostics";
 import {
 	extractSessionIdFromToken,
 	parseChallenge,

@@ -8,8 +8,8 @@ public data API for domain consumers.
 | Owner | Tables / capabilities |
 | --- | --- |
 | Identity | user_profiles, sr_profiles, departments, positions, buildings, sr_periods, sr_period_memberships, system_privileges, user_permission_grants, account audit; Accounts/Provisioning are internal |
-| Auth provider (Identity infrastructure) | user, account, session, verification, password recovery and provider rate limits |
-| Events | events, event_participants, event_audit_logs, event_deletion_audits |
+| Auth provider (Identity infrastructure) | user, account, session, verification, `password_reset_audit` and provider `rate_limit` |
+| Events | events, event_participants, event_audit_logs, event_deletion_audits (defined in `schema/events.ts`) |
 | Attendance | attendance_sessions, qr_challenges, attendance_records, attendance_audit_logs |
 | Activity | activity_registration_configs, activity_registration_sessions, and activity_registrations (P2-01 configuration, class/session quotas, and participant history for existing Events records) |
 | Committee | committees, committee_divisions, committee_members |
@@ -31,7 +31,13 @@ Events/Committee (published/closed event facts and participant snapshots), and
 Attendance (primary attendance point records) exclusively through narrow server-only
 `*.public.ts` operations; it must not query foreign domain tables directly.
 An existing foreign key is not permission for a consumer to query the referenced
-table. Public operations accept an internal transaction and return materialized
+table. Each `schema/<owner>.ts` file defines only that owner's tables.
+
+Upload intents and media are owner data: Pelanggaran, CMS and Daily-log each keep
+their own `*_upload_intents` and media/reference tables. They share only the
+stateless verification pipeline in `packages/api/src/utils/uploaded-image.ts`, not
+tables. The one sanctioned cross-owner read is authentication resolving an active DT
+actor from `dt_memberships` ([ADR 0006](decisions/0006-modular-monolith.md#boundary-alignment-follow-up--2026-12-02)). Public operations accept an internal transaction and return materialized
 DTOs; schemas/table objects and arbitrary query predicates are not public contracts.
 
 No physical migration/backfill is required for this refactor. Preserve exactly-one

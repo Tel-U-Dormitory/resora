@@ -5,7 +5,7 @@ import {
 import { initTRPC, TRPCError } from "@trpc/server";
 
 import type { Context } from "./context";
-import { attendanceLocationDiagnostic } from "./contracts/attendance-diagnostics";
+import { attendanceLocationDiagnostic } from "./modules/attendance/attendance.contracts";
 
 export const t = initTRPC.context<Context>().create({
 	errorFormatter({ shape, error, path }) {

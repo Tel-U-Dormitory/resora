@@ -22,6 +22,13 @@ import {
 	sql,
 } from "drizzle-orm";
 import type { z } from "zod";
+import { databaseNow, escapeLike } from "../../utils/database";
+import {
+	promoteUploadedImage,
+	requireStorage,
+	reserveUploadTarget,
+	UploadedImageInvalidError,
+} from "../../utils/uploaded-image";
 import {
 	getActiveBuilding,
 	getActiveBuildings,
@@ -29,8 +36,6 @@ import {
 	getUserDisplayNames,
 	hasSuperadminPrivilege,
 } from "../identity/identity.public";
-import { validateKtmImage } from "./ktm-image";
-import { matchesKtmImageSignature } from "./ktm-validation";
 import type {
 	createViolationSchema,
 	updateViolationSchema,
@@ -84,47 +89,24 @@ function newPublicCode() {
 	return `PLG-${Array.from(randomBytes(10), (byte) => codeAlphabet[byte & 31]).join("")}`;
 }
 
+// KTM-specific wrapper: the shared pipeline verifies bytes read back from storage.
 async function copyValidatedKtm(
 	storage: ObjectStorage,
 	temporaryObjectKey: string,
 	finalObjectKey: string,
 	contentType: string,
 ) {
-	const source = await storage.getPrivateObjectMetadata(temporaryObjectKey);
-	if (
-		!source?.size ||
-		source.size > maxKtmBytes ||
-		source.contentType !== contentType
-	)
-		fail("VIOLATION_KTM_INVALID", "BAD_REQUEST");
-	const original = await storage.getPrivateObjectBytes(
-		temporaryObjectKey,
-		maxKtmBytes,
-	);
-	if (
-		original.contentType !== contentType ||
-		original.bytes.byteLength !== source.size ||
-		!matchesKtmImageSignature(contentType, original.bytes)
-	)
-		fail("VIOLATION_KTM_INVALID", "BAD_REQUEST");
-	const validated = await validateKtmImage(original.bytes, contentType).catch(
-		() => fail("VIOLATION_KTM_INVALID", "BAD_REQUEST"),
-	);
-	await storage.copyPrivateObject(
-		temporaryObjectKey,
-		finalObjectKey,
-		validated.contentType,
-	);
-	const stored = await storage.getPrivateObjectMetadata(finalObjectKey);
-	if (
-		!stored ||
-		stored.size !== validated.sizeBytes ||
-		stored.contentType !== validated.contentType
-	)
-		fail("VIOLATION_KTM_INVALID", "BAD_REQUEST");
-	if (!matchesKtmImageSignature(validated.contentType, original.bytes))
-		fail("VIOLATION_KTM_INVALID", "BAD_REQUEST");
-	return { sizeBytes: stored.size, contentType: stored.contentType };
+	const validated = await promoteUploadedImage(storage, {
+		sourceKey: temporaryObjectKey,
+		targetKey: finalObjectKey,
+		contentType,
+		maxBytes: maxKtmBytes,
+	}).catch((error) => {
+		if (error instanceof UploadedImageInvalidError)
+			fail("VIOLATION_KTM_INVALID", "BAD_REQUEST");
+		throw error;
+	});
+	return { sizeBytes: validated.sizeBytes, contentType: validated.contentType };
 }
 export async function createViolationUploadIntent(
 	db: Database,
@@ -132,30 +114,23 @@ export async function createViolationUploadIntent(
 	identity: ActiveIdentity,
 	input: z.infer<typeof violationUploadIntentSchema>,
 ) {
-	if (!storage)
-		throw new TRPCError({
-			code: "PRECONDITION_FAILED",
-			message: "VIOLATIONS_STORAGE_UNAVAILABLE",
-		});
+	const objectStorage = requireStorage(
+		storage,
+		"VIOLATIONS_STORAGE_UNAVAILABLE",
+	);
 	if (!canCreateViolation(identity))
 		fail("VIOLATION_SR_REPORTER_REQUIRED", "FORBIDDEN");
 	return db.transaction(async (tx) => {
 		const live = await getLiveOperationalIdentity(tx, identity.userId);
 		if (!live || !canCreateViolation(live))
 			fail("VIOLATION_SR_REPORTER_REQUIRED", "FORBIDDEN");
-		const id = randomUUID();
-		const temporaryObjectKey = `violations/tmp/${randomUUID()}`;
-		const result = await tx.execute<{ now: Date }>(
-			sql`SELECT clock_timestamp() AS now`,
-		);
-		const now = new Date(result.rows[0]?.now ?? Number.NaN);
-		if (!Number.isFinite(now.getTime()))
-			throw Error("Database time unavailable");
-		const expiresAt = new Date(now.getTime() + 5 * 60 * 1000);
-		const upload = await storage.createPrivateUploadUrl(
-			temporaryObjectKey,
-			input.contentType,
-		);
+		const now = await databaseNow(tx);
+		const { id, temporaryObjectKey, expiresAt, upload } =
+			await reserveUploadTarget(objectStorage, {
+				keyPrefix: "violations",
+				contentType: input.contentType,
+				now,
+			});
 		await tx.insert(violationsUploadIntents).values({
 			id,
 			reporterUserId: live.userId,
@@ -185,11 +160,10 @@ export async function createViolation(
 	identity: ActiveIdentity,
 	input: z.infer<typeof createViolationSchema>,
 ) {
-	if (!storage)
-		throw new TRPCError({
-			code: "PRECONDITION_FAILED",
-			message: "VIOLATIONS_STORAGE_UNAVAILABLE",
-		});
+	const objectStorage = requireStorage(
+		storage,
+		"VIOLATIONS_STORAGE_UNAVAILABLE",
+	);
 	if (!canCreateViolation(identity))
 		fail("VIOLATION_SR_REPORTER_REQUIRED", "FORBIDDEN");
 	let copiedKey: string | undefined;
@@ -234,12 +208,7 @@ export async function createViolation(
 					};
 				fail("VIOLATION_IDEMPOTENCY_CONFLICT", "BAD_REQUEST");
 			}
-			const nowResult = await tx.execute<{ now: Date }>(
-				sql`SELECT clock_timestamp() AS now`,
-			);
-			const now = new Date(nowResult.rows[0]?.now ?? Number.NaN);
-			if (!Number.isFinite(now.getTime()))
-				throw Error("Database time unavailable");
+			const now = await databaseNow(tx);
 			if (!intent || intent.consumedAt || intent.expiresAt <= now)
 				fail("VIOLATION_UPLOAD_INTENT_INVALID", "BAD_REQUEST");
 			return {
@@ -251,7 +220,7 @@ export async function createViolation(
 		const finalKey = `violations/ktm/${randomUUID()}`;
 		copiedKey = finalKey;
 		const storedKtm = await copyValidatedKtm(
-			storage,
+			objectStorage,
 			preflight.temporaryObjectKey,
 			finalKey,
 			preflight.contentType,
@@ -304,20 +273,10 @@ export async function createViolation(
 					};
 				fail("VIOLATION_IDEMPOTENCY_CONFLICT", "BAD_REQUEST");
 			}
-			const intentClock = await tx.execute<{ now: Date }>(
-				sql`SELECT clock_timestamp() AS now`,
-			);
-			const intentNow = new Date(intentClock.rows[0]?.now ?? Number.NaN);
-			if (!Number.isFinite(intentNow.getTime()))
-				throw Error("Database time unavailable");
+			const intentNow = await databaseNow(tx);
 			if (!intent || intent.consumedAt || intent.expiresAt <= intentNow)
 				fail("VIOLATION_UPLOAD_INTENT_INVALID", "BAD_REQUEST");
-			const nowResult = await tx.execute<{ now: Date }>(
-				sql`SELECT clock_timestamp() AS now`,
-			);
-			const recordedAt = new Date(nowResult.rows[0]?.now ?? Number.NaN);
-			if (!Number.isFinite(recordedAt.getTime()))
-				throw Error("Database time unavailable");
+			const recordedAt = await databaseNow(tx);
 			const publicCode = newPublicCode();
 			const [report] = await tx
 				.insert(violationsReports)
@@ -361,16 +320,16 @@ export async function createViolation(
 			return { reportId: report.id, publicCode, recordedAt, replayed: false };
 		});
 		if (response.replayed)
-			await storage.deletePrivateObject(finalKey).catch(() => undefined);
+			await objectStorage.deletePrivateObject(finalKey).catch(() => undefined);
 		else
-			await storage
+			await objectStorage
 				.deletePrivateObject(preflight.temporaryObjectKey)
 				.catch(() => undefined);
 		copiedKey = undefined;
 		return response;
 	} catch (error) {
 		if (copiedKey)
-			await storage.deletePrivateObject(copiedKey).catch(() => undefined);
+			await objectStorage.deletePrivateObject(copiedKey).catch(() => undefined);
 		if (error instanceof TRPCError) throw error;
 		throw new TRPCError({
 			code: "INTERNAL_SERVER_ERROR",
@@ -405,8 +364,14 @@ export async function listViolations(
 					: undefined,
 				input.query && input.view === "ACTIVE"
 					? or(
-							ilike(violationsReports.studentName, `%${input.query}%`),
-							ilike(violationsReports.studentNim, `%${input.query}%`),
+							ilike(
+								violationsReports.studentName,
+								`%${escapeLike(input.query)}%`,
+							),
+							ilike(
+								violationsReports.studentNim,
+								`%${escapeLike(input.query)}%`,
+							),
 						)
 					: undefined,
 			);
@@ -497,12 +462,13 @@ export async function violationDetail(
 					: null;
 				return { ...base, deletedByName, ktm: ktm ?? null };
 			}
-			if (!storage)
-				throw new TRPCError({
-					code: "PRECONDITION_FAILED",
-					message: "VIOLATIONS_STORAGE_UNAVAILABLE",
-				});
-			const ktm = await storage.createPrivateDownloadUrl(row.ktmObjectKey);
+			const objectStorage = requireStorage(
+				storage,
+				"VIOLATIONS_STORAGE_UNAVAILABLE",
+			);
+			const ktm = await objectStorage.createPrivateDownloadUrl(
+				row.ktmObjectKey,
+			);
 			return { ...base, deletedByName: null, ktm };
 		},
 		{ isolationLevel: "repeatable read" },
@@ -580,12 +546,7 @@ export async function deleteViolation(
 			if (!canMutateViolation(live, row.reporterUserId))
 				fail("VIOLATION_NOT_OWNER", "FORBIDDEN");
 			if (row.deletedAt) fail("VIOLATION_ALREADY_DELETED", "BAD_REQUEST");
-			const deletedAtResult = await tx.execute<{ now: Date }>(
-				sql`SELECT clock_timestamp() AS now`,
-			);
-			const deletedAt = new Date(deletedAtResult.rows[0]?.now ?? Number.NaN);
-			if (!Number.isFinite(deletedAt.getTime()))
-				throw Error("Database time unavailable");
+			const deletedAt = await databaseNow(tx);
 			await tx
 				.update(violationsReports)
 				.set({
@@ -646,11 +607,10 @@ export async function updateViolation(
 			| { objectKey: string; contentType: string; sizeBytes: number }
 			| undefined;
 		if (input.uploadIntentId) {
-			if (!storage)
-				throw new TRPCError({
-					code: "PRECONDITION_FAILED",
-					message: "VIOLATIONS_STORAGE_UNAVAILABLE",
-				});
+			const objectStorage = requireStorage(
+				storage,
+				"VIOLATIONS_STORAGE_UNAVAILABLE",
+			);
 			const preflight = await db.transaction(async (tx) => {
 				const [row] = await tx
 					.select()
@@ -674,12 +634,7 @@ export async function updateViolation(
 							eq(violationsUploadIntents.reporterUserId, live.userId),
 						),
 					);
-				const time = await tx.execute<{ now: Date }>(
-					sql`SELECT clock_timestamp() AS now`,
-				);
-				const now = new Date(time.rows[0]?.now ?? Number.NaN);
-				if (!Number.isFinite(now.getTime()))
-					throw Error("Database time unavailable");
+				const now = await databaseNow(tx);
 				if (!intent || intent.consumedAt || intent.expiresAt <= now)
 					fail("VIOLATION_UPLOAD_INTENT_INVALID", "BAD_REQUEST");
 				return intent;
@@ -688,7 +643,7 @@ export async function updateViolation(
 			const objectKey = `violations/ktm/${randomUUID()}`;
 			copiedKey = objectKey;
 			const stored = await copyValidatedKtm(
-				storage,
+				objectStorage,
 				preflight.temporaryObjectKey,
 				objectKey,
 				preflight.contentType,
@@ -722,12 +677,7 @@ export async function updateViolation(
 						),
 					)
 					.for("update");
-				const nowResult = await tx.execute<{ now: Date }>(
-					sql`SELECT clock_timestamp() AS now`,
-				);
-				const now = new Date(nowResult.rows[0]?.now ?? Number.NaN);
-				if (!Number.isFinite(now.getTime()))
-					throw Error("Database time unavailable");
+				const now = await databaseNow(tx);
 				if (!intent || intent.consumedAt || intent.expiresAt <= now)
 					fail("VIOLATION_UPLOAD_INTENT_INVALID", "BAD_REQUEST");
 				if (!nextKtm) throw Error("Prepared KTM object is missing");
@@ -737,12 +687,7 @@ export async function updateViolation(
 					.where(eq(violationsUploadIntents.id, intent.id));
 			}
 
-			const timeResult = await tx.execute<{ now: Date }>(
-				sql`SELECT clock_timestamp() AS now`,
-			);
-			const updatedAt = new Date(timeResult.rows[0]?.now ?? Number.NaN);
-			if (!Number.isFinite(updatedAt.getTime()))
-				throw Error("Database time unavailable");
+			const updatedAt = await databaseNow(tx);
 			const next = {
 				studentName: input.studentName ?? row.studentName,
 				studentNim: input.studentNim ?? row.studentNim,
