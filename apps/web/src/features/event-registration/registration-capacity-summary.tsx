@@ -25,24 +25,33 @@ export function RegistrationCapacitySummary({
 						</span>
 					)}
 				</div>
-				<dl className="grid gap-3 text-sm sm:grid-cols-3">
-					<div className="rounded-xl bg-surface-subtle p-3.5">
-						<dt className="text-muted-foreground text-xs">Pendaftar aktif</dt>
-						<dd className="mt-1 font-bold text-foreground text-xl tabular-nums">
+				<dl
+					className="grid grid-cols-3 gap-2 text-sm sm:gap-3"
+					data-keep-cols=""
+				>
+					<div className="min-w-0 rounded-xl bg-surface-subtle p-3 sm:p-3.5">
+						<dt className="truncate text-muted-foreground text-xs">
+							Pendaftar aktif
+						</dt>
+						<dd className="mt-1 break-words font-bold text-base text-foreground tabular-nums leading-tight sm:text-xl">
 							{numberFormat.format(registrationCount)}
 						</dd>
 					</div>
-					<div className="rounded-xl bg-surface-subtle p-3.5">
-						<dt className="text-muted-foreground text-xs">Kuota ditetapkan</dt>
-						<dd className="mt-1 font-bold text-foreground text-xl tabular-nums">
+					<div className="min-w-0 rounded-xl bg-surface-subtle p-3 sm:p-3.5">
+						<dt className="truncate text-muted-foreground text-xs">
+							Kuota ditetapkan
+						</dt>
+						<dd className="mt-1 break-words font-bold text-base text-foreground tabular-nums leading-tight sm:text-xl">
 							{capacity === null
 								? "Tanpa batas kuota"
 								: numberFormat.format(capacity)}
 						</dd>
 					</div>
-					<div className="rounded-xl bg-surface-subtle p-3.5">
-						<dt className="text-muted-foreground text-xs">Sisa kuota</dt>
-						<dd className="mt-1 font-bold text-foreground text-xl tabular-nums">
+					<div className="min-w-0 rounded-xl bg-surface-subtle p-3 sm:p-3.5">
+						<dt className="truncate text-muted-foreground text-xs">
+							Sisa kuota
+						</dt>
+						<dd className="mt-1 break-words font-bold text-base text-foreground tabular-nums leading-tight sm:text-xl">
 							{remainingCapacity === null
 								? "Tanpa batas"
 								: numberFormat.format(remainingCapacity)}

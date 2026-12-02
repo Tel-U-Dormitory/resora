@@ -7,9 +7,10 @@ import {
 import { Select } from "@resora/ui/components/select";
 import { useQuery } from "@tanstack/react-query";
 import { TRPCClientError } from "@trpc/client";
-import { ArrowLeft, Download } from "lucide-react";
-import Link from "next/link";
+import { Download } from "lucide-react";
+import type { Route } from "next";
 import { useEffect, useRef, useState } from "react";
+import { Page } from "@/components/native/page";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -119,182 +120,182 @@ export function RegistrationReport({
 		}
 	}
 	return (
-		<section className="resora-page min-w-0 space-y-5">
-			<div className="space-y-3">
-				<Link
-					href={`/events/${eventId}/registration`}
-					className="focus-ring inline-flex min-h-11 items-center gap-1.5 rounded-lg font-medium text-muted-foreground text-sm transition-colors hover:text-foreground sm:min-h-9"
-				>
-					<ArrowLeft size={16} aria-hidden="true" />
-					Kembali ke pengaturan pendaftaran
-				</Link>
-				<h1 className="font-bold text-2xl tracking-tight">Rekap pendaftaran</h1>
-			</div>
-			{!denied && (
-				<Card className="resora-panel py-0">
-					<CardContent className="p-4">
-						<label
-							htmlFor="registration-report-status"
-							className="block max-w-xs space-y-1.5 text-sm"
-						>
-							<span className="font-medium text-muted-foreground text-xs">
-								Status peserta
-							</span>
-							<Select
-								id="registration-report-status"
-								value={status}
-								disabled={exporting}
-								onChange={(event) => {
-									const parsed = registrationReportStatusSchema.safeParse(
-										event.target.value,
-									);
-									if (!parsed.success) return;
-									setStatus(parsed.data);
-									setPage(0);
-									setMessage("");
-								}}
+		<Page
+			title="Rekap pendaftaran"
+			back={`/events/${eventId}/registration` as Route}
+		>
+			<div className="grid w-full min-w-0 grid-cols-[minmax(0,1fr)] gap-4">
+				{!denied && (
+					<Card className="resora-panel py-0">
+						<CardContent className="p-4">
+							<label
+								htmlFor="registration-report-status"
+								className="block max-w-xs space-y-1.5 text-sm"
 							>
-								<option value="ALL">Semua status</option>
-								<option value="REGISTERED">Terdaftar</option>
-								<option value="CANCELLED">Dibatalkan</option>
-							</Select>
-						</label>
-					</CardContent>
-				</Card>
-			)}
-			{denied ? (
-				<p role="alert">
-					Akun ini tidak dapat mengakses rekap pendaftaran event ini.
-				</p>
-			) : query.isError || query.isPaused ? (
-				<Card>
-					<CardContent className="space-y-3">
-						<p role="alert">Rekap pendaftaran belum dapat dimuat.</p>
-						<Button variant="outline" onClick={() => void query.refetch()}>
-							Coba kembali
-						</Button>
-					</CardContent>
-				</Card>
-			) : !data ? (
-				<div role="status" aria-label="Memuat rekap pendaftaran">
-					<Skeleton className="h-36" />
-				</div>
-			) : (
-				<>
-					<Card className="resora-panel">
-						<CardContent className="space-y-4">
-							<h2 className="break-words font-semibold text-foreground">
-								{data.eventTitle}
-							</h2>
-							<dl className="grid gap-3 text-sm sm:grid-cols-2">
-								<div className="rounded-xl bg-surface-subtle p-3.5">
-									<dt className="text-muted-foreground text-xs">
-										Pendaftar aktif
-									</dt>
-									<dd className="mt-1 font-bold text-foreground text-xl tabular-nums">
-										{countFormat.format(data.totals.active)}
-									</dd>
-								</div>
-								<div className="rounded-xl bg-surface-subtle p-3.5">
-									<dt className="text-muted-foreground text-xs">
-										Pendaftaran dibatalkan
-									</dt>
-									<dd className="mt-1 font-bold text-foreground text-xl tabular-nums">
-										{countFormat.format(data.totals.cancelled)}
-									</dd>
-								</div>
-							</dl>
-							<p className="text-muted-foreground text-xs">
-								Angka di atas mencakup seluruh event. CSV mengikuti filter
-								status peserta. Data konfirmasi dan kehadiran belum tersedia.
-							</p>
-							<Button
-								type="button"
-								variant="outline"
-								loading={exporting}
-								disabled={exporting}
-								onClick={() => void exportReport()}
-							>
-								<Download size={15} aria-hidden="true" />
-								Unduh rekap CSV
-							</Button>
-							{message && (
-								<p role={exportError ? "alert" : "status"} className="text-sm">
-									{message}
-								</p>
-							)}
+								<span className="font-medium text-muted-foreground text-xs">
+									Status peserta
+								</span>
+								<Select
+									id="registration-report-status"
+									value={status}
+									disabled={exporting}
+									onChange={(event) => {
+										const parsed = registrationReportStatusSchema.safeParse(
+											event.target.value,
+										);
+										if (!parsed.success) return;
+										setStatus(parsed.data);
+										setPage(0);
+										setMessage("");
+									}}
+								>
+									<option value="ALL">Semua status</option>
+									<option value="REGISTERED">Terdaftar</option>
+									<option value="CANCELLED">Dibatalkan</option>
+								</Select>
+							</label>
 						</CardContent>
 					</Card>
-					<Card className="resora-panel">
+				)}
+				{denied ? (
+					<p role="alert">
+						Akun ini tidak dapat mengakses rekap pendaftaran event ini.
+					</p>
+				) : query.isError || query.isPaused ? (
+					<Card>
 						<CardContent className="space-y-3">
-							<h2 className="font-semibold text-foreground">Daftar peserta</h2>
-							{data.participants.length === 0 ? (
-								<p className="text-muted-foreground text-sm">
-									Tidak ada pendaftaran di halaman ini.
-								</p>
-							) : (
-								<ul className="divide-y divide-border">
-									{data.participants.map((row) => (
-										<li
-											key={row.registrationId}
-											className="grid gap-2 py-3.5 text-sm sm:grid-cols-2 sm:items-center"
-										>
-											<div className="min-w-0 space-y-1">
-												<p className="break-words font-semibold text-foreground">
-													{row.name ?? "Nama tidak tersedia"}
-												</p>
-												<span
-													className={
-														row.status === "REGISTERED"
-															? "inline-flex items-center rounded-md bg-success-tint px-2.5 py-0.5 font-semibold text-success text-xs"
-															: "inline-flex items-center rounded-md bg-danger-tint px-2.5 py-0.5 font-semibold text-danger text-xs"
-													}
-												>
-													{row.status === "REGISTERED"
-														? "Terdaftar"
-														: "Dibatalkan"}
-												</span>
-											</div>
-											<div className="text-muted-foreground text-xs sm:text-right">
-												<p>
-													Didaftarkan{" "}
-													{dateTime.format(new Date(row.registeredAt))} WIB
-												</p>
-												{row.cancelledAt && (
-													<p>
-														Dibatalkan{" "}
-														{dateTime.format(new Date(row.cancelledAt))} WIB
-													</p>
-												)}
-											</div>
-										</li>
-									))}
-								</ul>
-							)}
-							{(page > 0 || data.hasMore) && (
-								<div className="flex flex-wrap items-center gap-2">
-									<Button
-										variant="outline"
-										disabled={page === 0}
-										onClick={() => setPage(page - 1)}
-									>
-										Sebelumnya
-									</Button>
-									<span className="text-sm">Halaman {page + 1}</span>
-									<Button
-										variant="outline"
-										disabled={!data.hasMore}
-										onClick={() => setPage(page + 1)}
-									>
-										Berikutnya
-									</Button>
-								</div>
-							)}
+							<p role="alert">Rekap pendaftaran belum dapat dimuat.</p>
+							<Button variant="outline" onClick={() => void query.refetch()}>
+								Coba kembali
+							</Button>
 						</CardContent>
 					</Card>
-				</>
-			)}
-		</section>
+				) : !data ? (
+					<div role="status" aria-label="Memuat rekap pendaftaran">
+						<Skeleton className="h-36" />
+					</div>
+				) : (
+					<>
+						<Card className="resora-panel">
+							<CardContent className="space-y-4">
+								<h2 className="break-words font-semibold text-foreground">
+									{data.eventTitle}
+								</h2>
+								<dl className="grid gap-3 text-sm sm:grid-cols-2">
+									<div className="rounded-xl bg-surface-subtle p-3.5">
+										<dt className="text-muted-foreground text-xs">
+											Pendaftar aktif
+										</dt>
+										<dd className="mt-1 font-bold text-foreground text-xl tabular-nums">
+											{countFormat.format(data.totals.active)}
+										</dd>
+									</div>
+									<div className="rounded-xl bg-surface-subtle p-3.5">
+										<dt className="text-muted-foreground text-xs">
+											Pendaftaran dibatalkan
+										</dt>
+										<dd className="mt-1 font-bold text-foreground text-xl tabular-nums">
+											{countFormat.format(data.totals.cancelled)}
+										</dd>
+									</div>
+								</dl>
+								<p className="text-muted-foreground text-xs">
+									Angka di atas mencakup seluruh event. CSV mengikuti filter
+									status peserta. Data konfirmasi dan kehadiran belum tersedia.
+								</p>
+								<Button
+									type="button"
+									variant="outline"
+									loading={exporting}
+									disabled={exporting}
+									onClick={() => void exportReport()}
+								>
+									<Download size={15} aria-hidden="true" />
+									Unduh rekap CSV
+								</Button>
+								{message && (
+									<p
+										role={exportError ? "alert" : "status"}
+										className="text-sm"
+									>
+										{message}
+									</p>
+								)}
+							</CardContent>
+						</Card>
+						<Card className="resora-panel">
+							<CardContent className="space-y-3">
+								<h2 className="font-semibold text-foreground">
+									Daftar peserta
+								</h2>
+								{data.participants.length === 0 ? (
+									<p className="text-muted-foreground text-sm">
+										Tidak ada pendaftaran di halaman ini.
+									</p>
+								) : (
+									<ul className="divide-y divide-border">
+										{data.participants.map((row) => (
+											<li
+												key={row.registrationId}
+												className="grid gap-2 py-3.5 text-sm sm:grid-cols-2 sm:items-center"
+											>
+												<div className="min-w-0 space-y-1">
+													<p className="break-words font-semibold text-foreground">
+														{row.name ?? "Nama tidak tersedia"}
+													</p>
+													<span
+														className={
+															row.status === "REGISTERED"
+																? "inline-flex items-center rounded-md bg-success-tint px-2.5 py-0.5 font-semibold text-success text-xs"
+																: "inline-flex items-center rounded-md bg-danger-tint px-2.5 py-0.5 font-semibold text-danger text-xs"
+														}
+													>
+														{row.status === "REGISTERED"
+															? "Terdaftar"
+															: "Dibatalkan"}
+													</span>
+												</div>
+												<div className="text-muted-foreground text-xs sm:text-right">
+													<p>
+														Didaftarkan{" "}
+														{dateTime.format(new Date(row.registeredAt))} WIB
+													</p>
+													{row.cancelledAt && (
+														<p>
+															Dibatalkan{" "}
+															{dateTime.format(new Date(row.cancelledAt))} WIB
+														</p>
+													)}
+												</div>
+											</li>
+										))}
+									</ul>
+								)}
+								{(page > 0 || data.hasMore) && (
+									<div className="flex flex-wrap items-center gap-2">
+										<Button
+											variant="outline"
+											disabled={page === 0}
+											onClick={() => setPage(page - 1)}
+										>
+											Sebelumnya
+										</Button>
+										<span className="text-sm">Halaman {page + 1}</span>
+										<Button
+											variant="outline"
+											disabled={!data.hasMore}
+											onClick={() => setPage(page + 1)}
+										>
+											Berikutnya
+										</Button>
+									</div>
+								)}
+							</CardContent>
+						</Card>
+					</>
+				)}
+			</div>
+		</Page>
 	);
 }
 
