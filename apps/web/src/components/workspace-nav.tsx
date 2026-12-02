@@ -9,6 +9,7 @@ import {
 	CalendarDays,
 	ChartNoAxesColumn,
 	Globe,
+	GraduationCap,
 	House,
 	type LucideIcon,
 	ShieldCheck,
@@ -32,7 +33,9 @@ export type WorkspaceCapabilities = Parameters<typeof getSidebarGroups>[0];
 
 const groupIcons: Record<string, LucideIcon> = {
 	global: House,
-	ditmawa: ShieldCheck,
+	"ditmawa-umum": House,
+	"ditmawa-organisasi": Users,
+	"ditmawa-kemahasiswaan": GraduationCap,
 	dt: UserCheck,
 	sr: CalendarDays,
 	adaptif: Users,

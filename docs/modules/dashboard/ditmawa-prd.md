@@ -93,8 +93,16 @@ Browser ──tRPC dashboard.ditmawa.*──► dashboard.router (ditmawaProcedu
   `identity.resetDitmawaPassword` tersedia di backend (audit `PASSWORD_RESET`, sesi dicabut); UI reset belum ada karena belum ada daftar akun Ditmawa.
 - **Login:** memakai form login yang sama (username). Akun Ditmawa **wajib ganti password** pada login pertama
   (`requiresPasswordChange` memasukkan `DITMAWA`; berbeda dengan SR biasa), dan `change-password` kini mengizinkan aktor `DITMAWA`.
-- **UI:** `/dashboard` merender `DitmawaDashboard` bila aktor `DITMAWA` (tile KPI, grafik batang/donat, daftar, status `coming_soon`).
-  Navigasi hanya satu grup "Pengawasan Ditmawa"; Inbox dan Apps disembunyikan. Memakai komponen dan token grafik dashboard SR (gaya MaterialM).
+- **UI (Beranda):** `/dashboard` merender `DitmawaDashboard` bila aktor `DITMAWA`: ringkasan KPI yang bisa diklik,
+  grafik dengan tautan "Lihat detail", kegiatan dan berita acara terbaru, serta satu kartu "Segera hadir".
+- **Halaman detail** (`/ditmawa/<halaman>`, dijaga layout server: hanya aktor `DITMAWA`; selain itu dialihkan ke `/dashboard`,
+  slug tak dikenal 404): `organisasi`, `kegiatan` (berhalaman), `kehadiran`, `kinerja`, `pelanggaran`, `kebersihan`,
+  `berita-acara` (berhalaman). Tiap halaman memuat breadcrumb, penjelasan isi dan batas privasi, KPI, grafik, dan tabel rincian.
+  Periode SR yang dipilih diingat per tab browser (sessionStorage) dan dipakai semua halaman berperiode; Kinerja dan
+  Kebersihan memakai periode modulnya sendiri dan menyatakannya di halaman.
+- **Navigasi:** rail tiga grup: Umum (Beranda), Organisasi SR (struktur, kegiatan, kehadiran & poin, kinerja; timeline dan
+  evaluasi eksternal "Segera"), Kemahasiswaan & Asrama (pelanggaran, kebersihan, berita acara; isu sosial "Segera").
+  Di mobile semua halaman tersedia lewat menu Apps. Inbox dan Portal DT disembunyikan.
 - Halaman SR lain (mis. `/events`) tidak ditautkan untuk Ditmawa dan tetap dijaga backend; belum ada pengalihan otomatis di sisi route.
 
 ## 7. Belum diverifikasi / di luar cakupan implementasi ini

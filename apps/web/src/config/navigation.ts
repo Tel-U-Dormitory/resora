@@ -47,7 +47,21 @@ export type SidebarNavHref =
 	| "/aspirasi/kelola"
 	| "/berita-acara"
 	| "/admin/users"
-	| "/admin/periods";
+	| "/admin/periods"
+	| DitmawaHref;
+
+/** Ditmawa oversight pages (read-only, aggregate). */
+export const DITMAWA_PAGES = {
+	organisasi: "/ditmawa/organisasi",
+	kegiatan: "/ditmawa/kegiatan",
+	kehadiran: "/ditmawa/kehadiran",
+	kinerja: "/ditmawa/kinerja",
+	pelanggaran: "/ditmawa/pelanggaran",
+	kebersihan: "/ditmawa/kebersihan",
+	"berita-acara": "/ditmawa/berita-acara",
+} as const;
+export type DitmawaPage = keyof typeof DITMAWA_PAGES;
+export type DitmawaHref = (typeof DITMAWA_PAGES)[DitmawaPage];
 
 export type SidebarNavIcon =
 	| "dashboard"
@@ -126,14 +140,83 @@ export function getSidebarGroups({
 	isSuperadmin: boolean;
 }) {
 	void canReadAttendancePoints;
-	// Ditmawa is an external read-only reviewer: one oversight dashboard, no SR modules.
+	// Ditmawa is an external read-only reviewer: oversight pages grouped by
+	// category; upcoming features sit in the category they will belong to.
 	if (isDitmawa)
 		return [
 			{
-				id: "ditmawa",
-				title: "Pengawasan Ditmawa",
+				id: "ditmawa-umum",
+				title: "Umum",
 				items: [
 					{ title: "Beranda", href: "/dashboard", icon: "dashboard" },
+				] satisfies SidebarNavItem[],
+			},
+			{
+				id: "ditmawa-organisasi",
+				title: "Organisasi SR",
+				items: [
+					{
+						title: "Struktur organisasi",
+						href: DITMAWA_PAGES.organisasi,
+						icon: "accounts",
+					},
+					{
+						title: "Kegiatan SR",
+						href: DITMAWA_PAGES.kegiatan,
+						icon: "events",
+					},
+					{
+						title: "Kehadiran & poin",
+						href: DITMAWA_PAGES.kehadiran,
+						icon: "points",
+					},
+					{
+						title: "Kinerja SR",
+						href: DITMAWA_PAGES.kinerja,
+						icon: "achievements",
+					},
+					{
+						title: "Timeline kegiatan",
+						href: "#ditmawa-timeline",
+						icon: "periods",
+						disabled: true,
+						badge: "Segera",
+					},
+					{
+						title: "Evaluasi eksternal",
+						href: "#ditmawa-evaluasi",
+						icon: "peerReview",
+						disabled: true,
+						badge: "Segera",
+					},
+				] satisfies SidebarNavItem[],
+			},
+			{
+				id: "ditmawa-kemahasiswaan",
+				title: "Kemahasiswaan & Asrama",
+				items: [
+					{
+						title: "Pelanggaran MABA",
+						href: DITMAWA_PAGES.pelanggaran,
+						icon: "violations",
+					},
+					{
+						title: "Kebersihan kamar",
+						href: DITMAWA_PAGES.kebersihan,
+						icon: "cleanliness",
+					},
+					{
+						title: "Berita acara harian",
+						href: DITMAWA_PAGES["berita-acara"],
+						icon: "dailyLog",
+					},
+					{
+						title: "Isu sosial MABA",
+						href: "#ditmawa-isu-sosial",
+						icon: "aspiration",
+						disabled: true,
+						badge: "Segera",
+					},
 				] satisfies SidebarNavItem[],
 			},
 		];

@@ -59,7 +59,7 @@ ALTER TABLE "clean_dorm_inspections" ADD CONSTRAINT "clean_dorm_inspections_fina
 				AND ("has_resident_conflict" = false OR coalesce(length(btrim("conflict_description")), 0) > 0)
 			)
 		);--> statement-breakpoint
-ALTER TABLE "clean_dorm_inspections" DROP CONSTRAINT "clean_dorm_inspections_ratings_range", ADD CONSTRAINT "clean_dorm_inspections_ratings_range" CHECK (
+ALTER TABLE "clean_dorm_inspections" DROP CONSTRAINT IF EXISTS "clean_dorm_inspections_ratings_range", ADD CONSTRAINT "clean_dorm_inspections_ratings_range" CHECK (
 			"bathroom" BETWEEN 1 AND 5 AND "room" BETWEEN 1 AND 5
 			AND "odor" BETWEEN 1 AND 5
 		);
