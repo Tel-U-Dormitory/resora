@@ -36,6 +36,12 @@ import {
 	updateAccountSchema,
 } from "./accounts/account-admin.schema";
 import {
+	createDitmawaAccount,
+	createDitmawaAccountSchema,
+	resetDitmawaPassword,
+	resetDitmawaPasswordSchema,
+} from "./accounts/account-ditmawa";
+import {
 	assignPeriod,
 	createPeriod,
 	extendPeriod,
@@ -119,7 +125,34 @@ export const identityRouter = router({
 		.mutation(({ ctx, input }) =>
 			createAccount(ctx.db, ctx.identity, ctx.authConfig, input),
 		),
+	createDitmawaAccount: protectedProcedure
+		.input(createDitmawaAccountSchema)
+		.mutation(({ ctx, input }) =>
+			createDitmawaAccount(ctx.db, ctx.identity, ctx.authConfig, input),
+		),
+	resetDitmawaPassword: protectedProcedure
+		.input(resetDitmawaPasswordSchema)
+		.mutation(({ ctx, input }) =>
+			resetDitmawaPassword(ctx.db, ctx.identity, ctx.authConfig, input),
+		),
 	profile: protectedProcedure.query(async ({ ctx }) => {
+		if (ctx.identity.actor === "DITMAWA") {
+			const [profile] = await ctx.db
+				.select({ name: user.name, email: user.email })
+				.from(user)
+				.where(eq(user.id, ctx.session.user.id));
+			if (!profile)
+				throw new TRPCError({
+					code: "UNAUTHORIZED",
+					message: "Authentication required",
+				});
+			return {
+				...profile,
+				actor: "DITMAWA" as const,
+				username: ctx.identity.nim,
+				isActive: ctx.identity.isActive,
+			};
+		}
 		if (ctx.identity.actor === "SYSTEM_ADMIN") {
 			const [profile] = await ctx.db
 				.select({ name: user.name, email: user.email })
@@ -187,7 +220,12 @@ export const identityRouter = router({
 				? { actor: "SR" as const, nim: identity.nim }
 				: identity.actor === "DT"
 					? { actor: "DT" as const, nim: identity.nim }
-					: { actor: "SYSTEM_ADMIN" as const, username: identity.username }),
+					: identity.actor === "DITMAWA"
+						? { actor: "DITMAWA" as const, nim: identity.nim }
+						: {
+								actor: "SYSTEM_ADMIN" as const,
+								username: identity.username,
+							}),
 			mustChangePassword: identity.mustChangePassword,
 			requiresPasswordChange: requiresPasswordChange(identity),
 			name: ctx.session.user.name,

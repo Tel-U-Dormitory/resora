@@ -78,6 +78,7 @@ decision stands; these refinements bring the code and the rules back in line.
 | Penilaian | Identity, Events, Attendance |
 | Daily-log | Identity, Events |
 | Broadcast, CMS, Aspiration, Clean-Dorm, Violations | Identity |
+| Dashboard (Ditmawa oversight) | Identity, Events, Attendance, Penilaian, Violations, Clean-Dorm, Daily-log (read-only `.public` operations; owns no tables) |
 
 Committee and Events reading active DT membership is an approved DT capability
 (DT PRD); it does not let them query `dt_*` tables.

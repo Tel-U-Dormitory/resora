@@ -34,7 +34,7 @@ const appTone: Partial<Record<SidebarNavIcon, string>> = {
  * opens a bottom sheet launcher; system Back closes the sheet first.
  */
 export function AppNavigation(capabilities: Capabilities) {
-	const { isSr, isDt = false } = capabilities;
+	const { isSr, isDt = false, isDitmawa = false } = capabilities;
 	const pathname = usePathname();
 	const router = useRouter();
 	const [open, setOpen] = useState(false);
@@ -45,9 +45,17 @@ export function AppNavigation(capabilities: Capabilities) {
 	const upcoming = getUpcomingAppItems(capabilities);
 	const destinations = [
 		{ label: "Beranda", href: "/dashboard" as Route, icon: House },
-		isDt
-			? { label: "Portal DT", href: "/dt" as Route, icon: navigationIcons.dt }
-			: { label: "Inbox", href: "/broadcasts" as Route, icon: Inbox },
+		...(isDitmawa
+			? []
+			: [
+					isDt
+						? {
+								label: "Portal DT",
+								href: "/dt" as Route,
+								icon: navigationIcons.dt,
+							}
+						: { label: "Inbox", href: "/broadcasts" as Route, icon: Inbox },
+				]),
 		{ label: "Profil", href: "/profile" as Route, icon: UserRound },
 	];
 	const primary =
@@ -109,20 +117,22 @@ export function AppNavigation(capabilities: Capabilities) {
 							</Link>
 						);
 					})}
-					<button
-						ref={trigger}
-						type="button"
-						className="n-nav-item"
-						aria-haspopup="dialog"
-						aria-expanded={open}
-						data-current={open || appsCurrent || undefined}
-						onClick={() => (open ? hide() : show())}
-					>
-						<span className="n-nav-icon">
-							<Grip aria-hidden="true" />
-						</span>
-						<span className="n-nav-label">Apps</span>
-					</button>
+					{items.length > 0 && (
+						<button
+							ref={trigger}
+							type="button"
+							className="n-nav-item"
+							aria-haspopup="dialog"
+							aria-expanded={open}
+							data-current={open || appsCurrent || undefined}
+							onClick={() => (open ? hide() : show())}
+						>
+							<span className="n-nav-icon">
+								<Grip aria-hidden="true" />
+							</span>
+							<span className="n-nav-label">Apps</span>
+						</button>
+					)}
 				</nav>
 				{(isSr || isDt) && (
 					<Link href="/scan" className="n-nav-scan" aria-label="Scan QR">

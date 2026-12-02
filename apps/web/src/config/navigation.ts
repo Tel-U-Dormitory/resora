@@ -13,7 +13,15 @@ export const HCO_NAVIGATION = [
 ] as const;
 
 export const ADMIN_NAVIGATION = [
-	{ title: "Kelola akun", href: "/admin/users", icon: "accounts" },
+	{
+		title: "Kelola akun",
+		href: "/admin/users",
+		icon: "accounts",
+		children: [
+			{ title: "Akun SR", href: "/admin/users" },
+			{ title: "Akun Ditmawa", href: "/admin/users/ditmawa" },
+		],
+	},
 	{ title: "Periode menjabat", href: "/admin/periods", icon: "periods" },
 ] as const;
 
@@ -87,6 +95,7 @@ export type SidebarNavItem =
 export function getSidebarGroups({
 	isSr,
 	isDt = false,
+	isDitmawa = false,
 	departmentCode = null,
 	canManageEvents,
 	canManageRegistration = false,
@@ -102,6 +111,7 @@ export function getSidebarGroups({
 }: {
 	isSr: boolean;
 	isDt?: boolean;
+	isDitmawa?: boolean;
 	departmentCode?: string | null;
 	canManageEvents: boolean;
 	canManageRegistration?: boolean;
@@ -116,6 +126,17 @@ export function getSidebarGroups({
 	isSuperadmin: boolean;
 }) {
 	void canReadAttendancePoints;
+	// Ditmawa is an external read-only reviewer: one oversight dashboard, no SR modules.
+	if (isDitmawa)
+		return [
+			{
+				id: "ditmawa",
+				title: "Pengawasan Ditmawa",
+				items: [
+					{ title: "Beranda", href: "/dashboard", icon: "dashboard" },
+				] satisfies SidebarNavItem[],
+			},
+		];
 	const showAdaptifGroup = canManageDt || isSuperadmin;
 	// Backend canManageCms is the authority; the link only mirrors it.
 	const cmsItem: SidebarNavItem = {

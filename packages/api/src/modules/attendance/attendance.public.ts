@@ -13,6 +13,7 @@ export {
 	type SessionConfig,
 	sessionConfigSchema,
 } from "./attendance.inputs";
+export { readAttendanceAggregate } from "./attendance-oversight";
 export { checkIn } from "./check-in/check-in";
 export {
 	extractSessionIdFromToken,

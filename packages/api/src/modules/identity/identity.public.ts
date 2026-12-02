@@ -35,6 +35,7 @@ export {
 } from "@resora/db/organization";
 export {
 	canAccessDailyLog,
+	canAccessDitmawaDashboard,
 	canAccessPersonalDt,
 	canAccessPersonalSr,
 	canManageAspiration,
@@ -724,3 +725,36 @@ export type {
 	ActiveIdentity,
 	ActiveSrIdentity,
 } from "@resora/auth/sr-access";
+
+// Read-only aggregate for institutional oversight. Counts only: no names, NIM or
+// contact data leave Identity (Ditmawa field policy, FR-01/FR-02).
+export async function readOrganizationSummary(
+	db: Database | DatabaseTransaction,
+) {
+	const [activeDepartments, directory] = await Promise.all([
+		getActiveDepartments(db),
+		getActiveSrDirectory(db),
+	]);
+	const members = new Map<string, number>();
+	const leaders = new Map<string, number>();
+	for (const candidate of directory.candidates) {
+		members.set(
+			candidate.departmentCode,
+			(members.get(candidate.departmentCode) ?? 0) + 1,
+		);
+		if (candidate.positionCode === "KADEP")
+			leaders.set(
+				candidate.departmentCode,
+				(leaders.get(candidate.departmentCode) ?? 0) + 1,
+			);
+	}
+	return {
+		totalActiveSr: directory.candidates.length,
+		departments: activeDepartments.map((department) => ({
+			code: department.code,
+			name: department.name,
+			activeMembers: members.get(department.code) ?? 0,
+			leaderCount: leaders.get(department.code) ?? 0,
+		})),
+	};
+}

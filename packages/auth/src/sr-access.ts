@@ -77,6 +77,15 @@ export async function getActiveIdentity(
 			username: profile.nim,
 			isSuperadmin: true as const,
 		};
+	// Ditmawa is an external institutional reviewer: no SR profile, no privilege.
+	// Resource scope and field access are decided by the dashboard policy, not here.
+	if (profile.actor === "DITMAWA" && !profile.srUserId && !profile.isSuperadmin)
+		return {
+			...common,
+			actor: "DITMAWA" as const,
+			nim: profile.nim,
+			isSuperadmin: false as const,
+		};
 	if (profile.actor === "DT" && !profile.srUserId) {
 		const today = sql`(statement_timestamp() AT TIME ZONE 'Asia/Jakarta')::date`;
 		const [activeDt] = await database
@@ -142,7 +151,12 @@ export type ActiveSrIdentity = NonNullable<
 
 export type ActiveDtIdentity = Extract<ActiveIdentity, { actor: "DT" }>;
 
-// Preserve the stored flag; only privileged accounts must rotate before access.
+export type ActiveDitmawaIdentity = Extract<
+	ActiveIdentity,
+	{ actor: "DITMAWA" }
+>;
+
+// Preserve the stored flag; privileged and external-reviewer (Ditmawa) accounts must rotate before access.
 export function requiresPasswordChange(
 	identity: Pick<
 		ActiveIdentity,
@@ -152,7 +166,9 @@ export function requiresPasswordChange(
 	return (
 		identity.passwordResetRequired === true ||
 		(identity.mustChangePassword &&
-			(identity.actor === "SYSTEM_ADMIN" || identity.isSuperadmin === true))
+			(identity.actor === "SYSTEM_ADMIN" ||
+				identity.actor === "DITMAWA" ||
+				identity.isSuperadmin === true))
 	);
 }
 

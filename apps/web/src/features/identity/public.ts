@@ -2,6 +2,7 @@
 export { default as AccountCreateForm } from "./accounts/account-create-form";
 export { default as AccountList } from "./accounts/account-list";
 export { default as DatabaseBackup } from "./accounts/database-backup";
+export { default as DitmawaAccountForm } from "./accounts/ditmawa-account-form";
 export { default as LoginForm } from "./auth/login-form";
 export { default as PasswordChangeForm } from "./auth/password-change-form";
 export { default as PasswordRecoveryForm } from "./auth/password-recovery-form";

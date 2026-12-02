@@ -20,6 +20,7 @@ public data API for domain consumers.
 | Aspiration | aspirations, aspiration_notes, aspiration_audits, aspiration_submission_counters |
 | Daily log (`daily-log`) | daily_logs, daily_log_media, daily_log_upload_intents, daily_log_notes, daily_log_audits |
 | Penilaian (planned F1) | `evaluation_*` tables (evaluation periods, event/department assessments, GForm SR/Maba & external imports, fallback attendance entries, bonus/deduction point transactions, revision versions, and append-only evaluation audits) |
+| Dashboard (`dashboard`) | No tables. Ditmawa oversight read model composed at request time from source `.public` aggregate operations; never a copy of business data |
 | Manajemen DT (`dt`) | `dt_memberships`, `dt_assignment_histories`, `dt_audits` (periode, status keanggotaan, riwayat penugasan, dan audit append-only Dorm Team) |
 
 Identity supplies minimal display names and active SR/building facts through its
