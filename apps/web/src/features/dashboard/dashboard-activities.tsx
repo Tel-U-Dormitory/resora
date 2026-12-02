@@ -72,7 +72,7 @@ function AttendanceHistoryCard({
 }) {
 	return (
 		<div className="resora-mm-table-wrap">
-			<table className="resora-mm-table">
+			<table className="resora-mm-table" data-stack-mobile="">
 				<thead>
 					<tr>
 						<th scope="col">Kegiatan</th>

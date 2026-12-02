@@ -144,35 +144,43 @@ export function DtPortalWorkspace() {
 				</Card>
 			)}
 
-			<div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+			<div className="grid grid-cols-4 gap-2 sm:gap-3">
 				<Card>
-					<CardContent className="p-4">
-						<p className="text-muted-foreground text-xs">Kegiatan diundang</p>
-						<p className="mt-1 font-bold text-2xl tabular-nums">
+					<CardContent className="p-3 sm:p-4">
+						<p className="truncate text-[0.6875rem] text-muted-foreground sm:text-xs">
+							Diundang
+						</p>
+						<p className="mt-1 font-bold text-xl tabular-nums sm:text-2xl">
 							{data.attendanceSummary.invited}
 						</p>
 					</CardContent>
 				</Card>
 				<Card>
-					<CardContent className="p-4">
-						<p className="text-muted-foreground text-xs">Hadir</p>
-						<p className="mt-1 font-bold text-2xl text-success tabular-nums">
+					<CardContent className="p-3 sm:p-4">
+						<p className="truncate text-[0.6875rem] text-muted-foreground sm:text-xs">
+							Hadir
+						</p>
+						<p className="mt-1 font-bold text-success text-xl tabular-nums sm:text-2xl">
 							{data.attendanceSummary.present}
 						</p>
 					</CardContent>
 				</Card>
 				<Card>
-					<CardContent className="p-4">
-						<p className="text-muted-foreground text-xs">Pending</p>
-						<p className="mt-1 font-bold text-2xl text-warning tabular-nums">
+					<CardContent className="p-3 sm:p-4">
+						<p className="truncate text-[0.6875rem] text-muted-foreground sm:text-xs">
+							Pending
+						</p>
+						<p className="mt-1 font-bold text-warning text-xl tabular-nums sm:text-2xl">
 							{data.attendanceSummary.pending}
 						</p>
 					</CardContent>
 				</Card>
 				<Card>
-					<CardContent className="p-4">
-						<p className="text-muted-foreground text-xs">Kepanitiaan</p>
-						<p className="mt-1 font-bold text-2xl tabular-nums">
+					<CardContent className="p-3 sm:p-4">
+						<p className="truncate text-[0.6875rem] text-muted-foreground sm:text-xs">
+							Kepanitiaan
+						</p>
+						<p className="mt-1 font-bold text-xl tabular-nums sm:text-2xl">
 							{data.committees.length}
 						</p>
 					</CardContent>
@@ -184,11 +192,22 @@ export function DtPortalWorkspace() {
 				onValueChange={(next) => setActiveTab(next as PortalTab)}
 				className="resora-subnav-tabs"
 			>
-				<TabsList aria-label="Navigasi portal Dorm Team">
-					<TabsTrigger value="participation">
+				<TabsList
+					aria-label="Navigasi portal Dorm Team"
+					className="grid w-full grid-cols-2 sm:inline-flex sm:w-auto"
+				>
+					<TabsTrigger
+						value="participation"
+						className="h-auto min-h-10 whitespace-normal text-center leading-tight"
+					>
 						Kegiatan & Kepanitiaan
 					</TabsTrigger>
-					<TabsTrigger value="history">Riwayat Periode & Penugasan</TabsTrigger>
+					<TabsTrigger
+						value="history"
+						className="h-auto min-h-10 whitespace-normal text-center leading-tight"
+					>
+						Riwayat Periode & Penugasan
+					</TabsTrigger>
 				</TabsList>
 			</Tabs>
 

@@ -8,12 +8,13 @@ import {
 	AlertTriangle,
 	Building2,
 	CalendarRange,
-	FileText,
 	TrendingUp,
 	UserRound,
 } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { ListSkeleton } from "@/components/native/list";
+import { Page } from "@/components/native/page";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { trpc } from "@/utils/trpc";
@@ -25,6 +26,7 @@ import {
 	groupTrendByWeek,
 	monthRangeFromYm,
 } from "./violations-dashboard-data";
+import { ViolationsSectionNav } from "./violations-section-nav";
 import {
 	formatViolationDate,
 	todayInJakarta,
@@ -139,57 +141,15 @@ export function ViolationsDashboard({
 	const recentItems = recentReports.data?.items ?? [];
 
 	return (
-		<section className="resora-page space-y-6">
-			<header className="flex flex-wrap items-end justify-between gap-4">
-				<div className="space-y-2">
-					<p className="font-semibold text-primary text-xs uppercase tracking-[0.14em]">
-						Asrama · Senior Resident
-					</p>
-					<h1 className="font-bold text-2xl tracking-tight">
-						Dashboard rekap pelanggaran
-					</h1>
-					<p className="max-w-2xl text-muted-foreground text-sm">
-						Ringkasan laporan aktif berdasarkan rentang tanggal dan gedung
-						asrama.
-					</p>
-				</div>
-				<Link
-					href="/violations"
-					className="focus-ring inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-primary px-4 font-semibold text-sm text-white hover:bg-primary-hover hover:text-white sm:min-h-9 sm:rounded-lg"
-				>
-					<FileText size={15} aria-hidden="true" />
-					Data laporan
-				</Link>
-			</header>
-
-			<nav
-				aria-label="Bagian pelanggaran"
-				className="grid w-full grid-cols-3 gap-1 rounded-xl bg-surface-subtle p-1 sm:inline-flex sm:w-auto"
-			>
-				<Link
-					className="focus-ring inline-flex min-h-10 items-center justify-center rounded-lg bg-surface px-2.5 text-center font-semibold text-foreground text-xs shadow-xs sm:min-h-9 sm:px-4 sm:text-sm"
-					href="/violations/dashboard"
-				>
-					Dashboard rekap
-				</Link>
-				<Link
-					className="focus-ring inline-flex min-h-10 items-center justify-center rounded-lg px-2.5 text-center font-semibold text-muted-foreground text-xs transition-colors hover:text-foreground sm:min-h-9 sm:px-4 sm:text-sm"
-					href="/violations"
-				>
-					Laporan aktif
-				</Link>
-				<Link
-					className="focus-ring inline-flex min-h-10 items-center justify-center rounded-lg px-2.5 text-center font-semibold text-muted-foreground text-xs transition-colors hover:text-foreground sm:min-h-9 sm:px-4 sm:text-sm"
-					href="/violations/history"
-				>
-					Riwayat hapus
-				</Link>
-			</nav>
-
+		<Page
+			title="Rekap pelanggaran"
+			subtitle="Ringkasan laporan aktif per rentang tanggal dan gedung"
+			toolbar={<ViolationsSectionNav current="dashboard" />}
+		>
 			<Card className="resora-panel">
 				<CardContent className="space-y-4 p-4">
-					<div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4 lg:items-end">
-						<div className="space-y-1.5">
+					<div className="grid grid-cols-2 gap-3 lg:grid-cols-4 lg:items-end">
+						<div className="col-span-2 space-y-1.5 lg:col-span-1">
 							<Label htmlFor="dashboard-period-select">Periode cepat</Label>
 							<Select
 								id="dashboard-period-select"
@@ -236,7 +196,7 @@ export function ViolationsDashboard({
 								}}
 							/>
 						</div>
-						<div className="flex items-center gap-2 text-muted-foreground text-xs lg:justify-end">
+						<div className="col-span-2 flex items-center gap-2 text-muted-foreground text-xs lg:col-span-1 lg:justify-end">
 							<CalendarRange aria-hidden="true" className="size-4 shrink-0" />
 							<span>{periodLabel || "Pilih rentang tanggal"}</span>
 						</div>
@@ -248,48 +208,33 @@ export function ViolationsDashboard({
 						</p>
 					)}
 
-					<div
-						role="tablist"
-						aria-label="Filter gedung asrama"
-						className="flex items-center gap-2 overflow-x-auto pb-1 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-					>
+					<fieldset className="n-chip-row border-0 p-0 lg:flex-wrap">
+						<legend className="sr-only">Filter gedung asrama</legend>
 						<button
 							type="button"
-							role="tab"
-							aria-selected={selectedBuildingId === ""}
+							className="n-chip"
+							aria-pressed={selectedBuildingId === ""}
 							onClick={() => setSelectedBuildingId("")}
-							className={`shrink-0 rounded-full px-3.5 py-1.5 font-semibold text-xs transition ${
-								selectedBuildingId === ""
-									? "bg-primary text-white"
-									: "bg-surface-subtle text-muted-foreground hover:text-foreground"
-							}`}
 						>
-							Semua Gedung
+							Semua gedung
 						</button>
 						{buildingTabs.map((building) => (
 							<button
 								key={building.key}
 								type="button"
-								role="tab"
-								aria-selected={selectedBuildingId === building.id}
+								className="n-chip"
+								aria-pressed={selectedBuildingId === building.id}
 								onClick={() => setSelectedBuildingId(building.id)}
-								className={`shrink-0 rounded-full px-3.5 py-1.5 font-semibold text-xs transition ${
-									selectedBuildingId === building.id
-										? "bg-primary text-white"
-										: "bg-surface-subtle text-muted-foreground hover:text-foreground"
-								}`}
 							>
 								{building.name}
 							</button>
 						))}
-					</div>
+					</fieldset>
 				</CardContent>
 			</Card>
 
 			{!isRangeValid ? null : stats.isPending ? (
-				<p role="status" className="py-8 text-center text-muted-foreground">
-					Memuat rekap…
-				</p>
+				<ListSkeleton rows={4} label="Memuat rekap…" />
 			) : stats.isError ? (
 				<Card className="resora-panel">
 					<CardContent className="space-y-3 p-6" role="alert">
@@ -709,6 +654,6 @@ export function ViolationsDashboard({
 					</>
 				)
 			)}
-		</section>
+		</Page>
 	);
 }

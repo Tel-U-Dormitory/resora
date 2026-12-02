@@ -524,7 +524,8 @@
 	width: 1rem;
 	height: 1rem;
 }
-.n-segment[aria-pressed="true"] {
+.n-segment[aria-pressed="true"],
+.n-segment[aria-current="page"] {
 	background: var(--surface);
 	color: var(--heading);
 	box-shadow:
@@ -958,7 +959,8 @@
 
 @media (min-width: 1200px) {
 	.n-dock,
-	.n-fab-slot {
+	.n-fab-slot,
+	[data-compact-only] {
 		display: none;
 	}
 	.n-appbar {

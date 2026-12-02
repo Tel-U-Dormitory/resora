@@ -325,7 +325,7 @@ export function PenilaianRecapPanel({
 					<h3 className="font-bold text-base text-foreground">
 						Rincian Komponen Penilaian
 					</h3>
-					<div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-5">
+					<div className="grid grid-cols-2 gap-2.5 lg:grid-cols-5">
 						{kpiComponents.map((item) => (
 							<div
 								key={item.label}
@@ -361,7 +361,60 @@ export function PenilaianRecapPanel({
 								<h3 className="font-bold text-base text-foreground">
 									Riwayat & Rincian Indikator per Event
 								</h3>
-								<div className="overflow-x-auto">
+								<ul className="grid gap-2 md:hidden">
+									{recap.detailed.eventHistory.map((evt) => (
+										<li
+											key={evt.periodEventId}
+											className="rounded-xl border border-border bg-surface-subtle p-3"
+										>
+											<div className="flex items-start justify-between gap-3">
+												<div className="min-w-0">
+													<p className="font-semibold text-foreground text-sm leading-5">
+														{evt.title}
+													</p>
+													<p className="mt-0.5 text-muted-foreground text-xs">
+														{evt.category === "ANNUAL"
+															? "Tahunan (25%)"
+															: evt.category === "MONTHLY"
+																? "Bulanan (10%)"
+																: "Mingguan (10%)"}{" "}
+														· {evt.submittedEvaluators}/{evt.expectedEvaluators}{" "}
+														penilai
+													</p>
+												</div>
+												<div className="shrink-0 text-right">
+													<p className="font-bold text-foreground text-lg tabular-nums leading-6">
+														{formatPenilaianScore(evt.weightedScore)}
+													</p>
+													<p className="text-[0.6875rem] text-muted-foreground">
+														berbobot
+													</p>
+												</div>
+											</div>
+											<dl className="mt-2.5 grid grid-cols-5 gap-1 border-border border-t pt-2.5 text-center">
+												{(
+													[
+														["Komitmen", evt.indicators?.commitment],
+														["Teamwork", evt.indicators?.teamwork],
+														["Sikap", evt.indicators?.attitude],
+														["Kontribusi", evt.indicators?.contribution],
+														["Rata-rata", evt.rawAverage],
+													] as const
+												).map(([label, value]) => (
+													<div key={label} className="min-w-0">
+														<dt className="truncate text-[0.625rem] text-muted-foreground">
+															{label}
+														</dt>
+														<dd className="font-semibold text-foreground text-xs tabular-nums">
+															{formatPenilaianScore(value)}
+														</dd>
+													</div>
+												))}
+											</dl>
+										</li>
+									))}
+								</ul>
+								<div className="hidden overflow-x-auto md:block">
 									<table className="w-full text-left text-xs">
 										<thead>
 											<tr className="border-border border-b text-muted-foreground">

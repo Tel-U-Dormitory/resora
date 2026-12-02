@@ -187,8 +187,8 @@ export function PenilaianWorkspace() {
 
 			{activePeriod?.schedules && (
 				<Card className="print:hidden">
-					<CardContent className="flex flex-wrap items-center gap-2 p-3.5 text-xs">
-						<span className="font-semibold text-foreground">
+					<CardContent className="flex items-center gap-2 overflow-x-auto p-3.5 text-xs [scrollbar-width:none] md:flex-wrap [&::-webkit-scrollbar]:hidden">
+						<span className="shrink-0 font-semibold text-foreground">
 							Jadwal Penilaian:
 						</span>
 						{(
@@ -207,7 +207,7 @@ export function PenilaianWorkspace() {
 							return (
 								<span
 									key={label}
-									className="rounded-lg border border-border bg-surface-subtle px-2.5 py-1 text-text-secondary"
+									className="shrink-0 whitespace-nowrap rounded-lg border border-border bg-surface-subtle px-2.5 py-1 text-text-secondary"
 								>
 									<strong className="text-foreground">{label}:</strong> {range}
 								</span>

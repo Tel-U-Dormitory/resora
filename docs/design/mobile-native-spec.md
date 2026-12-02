@@ -100,7 +100,9 @@ Desktop memakai komponen yang sama (`Page`, `ListGroup`, `StatusDot`, dst.) sehi
 | Profil + Riwayat kehadiran (`identity/profile/sr-profile.tsx`, `attendance/own-history.tsx`) | Diimplementasikan; diverifikasi mobile + desktop |
 | Scan QR overlay (`attendance/check-in-scanner.tsx`, `styles/workspace-scanner.css`) | Diimplementasikan; kamera tidak bisa diuji di browser pane — **wajib uji perangkat nyata** |
 | Beranda — refactor CSS mobile (`styles/workspace-dashboard.css`) | Diimplementasikan; diverifikasi mobile 375px + desktop tidak berubah |
-| Inbox, Events, Pelanggaran/DT/Penilaian, Kepanitiaan/Admin | Belum — berikutnya Inbox (pendekatan refactor) |
+| Pelanggaran (`features/violations/*`: daftar, catat, detail, rekap; `violations-section-nav.tsx`) | Diimplementasikan 2 Des 2026 (branch `fix/ui-ux-sr-dt`): `Page`/`ListRow`, filter → bottom sheet di mobile & panel di desktop, konfirmasi gedung via `BottomSheet`; diverifikasi 390px + 1440px + dark. Detail laporan belum terverifikasi visual (server butuh storage bukti) |
+| Perbaikan mobile parsial: Penilaian (kartu per-event <768px, jadwal satu baris geser), Portal DT (statistik ringkas, tab dua kolom), Beranda (Riwayat Kehadiran bertumpuk <768px) | Diimplementasikan 2 Des 2026; diverifikasi 390px |
+| Inbox, Events, sisa Penilaian/DT, Kepanitiaan/Admin | Belum — migrasi penuh ke `Page` berikutnya |
 
 Aturan migrasi untuk modul berikutnya:
 

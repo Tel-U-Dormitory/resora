@@ -1429,3 +1429,48 @@ a.resora-mm-tile:hover {
 		gap: 1.25rem;
 	}
 }
+
+/* Attendance history on phones: one stacked row per activity instead of a
+   34rem table that scrolls sideways and hides the schedule and status. */
+@media (max-width: 767px) {
+	.resora-mm-table[data-stack-mobile] {
+		min-width: 0;
+	}
+	.resora-mm-table[data-stack-mobile] thead {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		overflow: hidden;
+		clip-path: inset(50%);
+		white-space: nowrap;
+	}
+	.resora-mm-table[data-stack-mobile] tr {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) auto;
+		align-items: center;
+		column-gap: 0.75rem;
+		row-gap: 0.125rem;
+		padding-block: 0.75rem;
+		border-top: 1px solid var(--border);
+	}
+	.resora-workspace
+		main#workspace-content
+		.resora-mm-table[data-stack-mobile]
+		td {
+		display: block;
+		padding: 0;
+		border-top: 0;
+	}
+	.resora-mm-table[data-stack-mobile] td:first-child {
+		grid-column: 1 / -1;
+	}
+	.resora-workspace
+		main#workspace-content
+		.resora-mm-table[data-stack-mobile]
+		td:nth-child(2) {
+		padding-left: 3.625rem;
+		color: var(--text-secondary);
+		font-size: 0.8125rem;
+		white-space: normal;
+	}
+}
