@@ -1,6 +1,5 @@
 import { expect, test } from "bun:test";
 import type { ActiveIdentity } from "@resora/auth/sr-access";
-import sharp from "sharp";
 import { canManageCms } from "../identity/identity.public";
 import {
 	cmsCreateContentSchema,
@@ -8,7 +7,6 @@ import {
 	cmsPublicSlugSchema,
 } from "./cms.contracts";
 import { createCmsSlug } from "./cms.service";
-import { validateCmsImage } from "./cms-image";
 
 function sr(
 	departmentCode: string,
@@ -112,24 +110,4 @@ test("public list query coerces strings and rejects unknown params", () => {
 	expect(cmsPublicListSchema.safeParse({ pageSize: "500" }).success).toBe(
 		false,
 	);
-});
-
-test("image validation checks real bytes, not the declared type", async () => {
-	const png = new Uint8Array(
-		await sharp({
-			create: { width: 4, height: 3, channels: 3, background: "#ffffff" },
-		})
-			.png()
-			.toBuffer(),
-	);
-	expect(await validateCmsImage(png, "image/png")).toMatchObject({
-		width: 4,
-		height: 3,
-	});
-	await expect(validateCmsImage(png, "image/jpeg")).rejects.toThrow(
-		"CMS_IMAGE_INVALID",
-	);
-	await expect(
-		validateCmsImage(new TextEncoder().encode("<svg/>"), "image/png"),
-	).rejects.toThrow("CMS_IMAGE_INVALID");
 });

@@ -1,4 +1,4 @@
-import type { VisibilityAction } from "../../contracts/attendance";
+import type { VisibilityAction } from "./event.inputs";
 
 import type { EventFact, RosterCriteria } from "./events.public";
 

@@ -1,22 +1,22 @@
 import type { ActiveIdentity } from "@resora/auth/sr-access";
 import type { Database, DatabaseTransaction } from "@resora/db";
-import type { RosterCriteria } from "@resora/db/schema/attendance";
+import type { RosterCriteria } from "@resora/db/schema/events";
 import {
 	eventAuditLogs,
 	eventDeletionAudits,
 	events,
-} from "@resora/db/schema/attendance";
+} from "@resora/db/schema/events";
 import { TRPCError } from "@trpc/server";
 import { desc, eq } from "drizzle-orm";
 import type { z } from "zod";
 import {
-	administrativeHistorySchema,
-	eventAuditHistorySchema,
-} from "../../contracts/attendance";
-import {
 	getUserDisplayNames,
 	hasSuperadminPrivilege,
 } from "../identity/identity.public";
+import {
+	administrativeHistorySchema,
+	eventAuditHistorySchema,
+} from "./event.inputs";
 
 type AuditState = typeof eventAuditLogs.$inferSelect.beforeState;
 type AuditValue = string | number | null;

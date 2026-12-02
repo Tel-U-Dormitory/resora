@@ -3,7 +3,7 @@ import {
 	eventAuditLogs,
 	eventParticipants,
 	events,
-} from "@resora/db/schema/attendance";
+} from "@resora/db/schema/events";
 import {
 	and,
 	asc,
@@ -17,7 +17,7 @@ import {
 	or,
 	sql,
 } from "drizzle-orm";
-import type { EventListInput } from "../../contracts/attendance";
+import type { EventListInput } from "./event.inputs";
 import type { EventFact } from "./event.types";
 
 type Db = Database | DatabaseTransaction;

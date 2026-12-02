@@ -12,9 +12,9 @@ import {
 	isNull,
 	lte,
 	or,
-	sql,
 } from "drizzle-orm";
 import type { z } from "zod";
+import { databaseNow } from "../../utils/database";
 import {
 	canManageBroadcast,
 	canReadBroadcast,
@@ -48,15 +48,6 @@ function fail(
 function authorize(identity: ActiveIdentity | null, write = false) {
 	if (!(write ? canManageBroadcast(identity) : canReadBroadcast(identity)))
 		fail("BROADCAST_ACCESS_DENIED", "FORBIDDEN");
-}
-async function databaseTime(tx: DatabaseTransaction) {
-	// Evaluate after waiting for locks; transaction-start time can already be stale.
-	const result = await tx.execute<{ now: Date }>(
-		sql`SELECT clock_timestamp() AS now`,
-	);
-	const now = new Date(result.rows[0]?.now ?? Number.NaN);
-	if (!Number.isFinite(now.getTime())) throw Error("Database time unavailable");
-	return now;
 }
 export function isBroadcastActive(
 	row: Pick<BroadcastRow, "publishedAt" | "expiresAt" | "archivedAt">,
@@ -124,7 +115,7 @@ export async function listBroadcasts(
 			const live = await getLiveOperationalIdentity(tx, identity.userId);
 			authorize(live);
 			if (!live) fail("BROADCAST_ACCESS_DENIED", "FORBIDDEN");
-			const now = await databaseTime(tx);
+			const now = await databaseNow(tx);
 			const filter =
 				input.view === "ACTIVE"
 					? and(
@@ -181,7 +172,7 @@ export async function broadcastDetail(
 			const live = await getLiveOperationalIdentity(tx, identity.userId);
 			authorize(live);
 			if (!live) fail("BROADCAST_ACCESS_DENIED", "FORBIDDEN");
-			const now = await databaseTime(tx);
+			const now = await databaseNow(tx);
 			const [row] = await tx
 				.select({ ...fields, createdByUserId: broadcasts.createdByUserId })
 				.from(broadcasts)
@@ -245,7 +236,7 @@ async function write<T>(
 			if (broadcastId && !row) fail("BROADCAST_NOT_FOUND", "NOT_FOUND");
 			if (row && !canOwn(live, row.createdByUserId))
 				fail("BROADCAST_NOT_OWNER", "FORBIDDEN");
-			const now = await databaseTime(tx);
+			const now = await databaseNow(tx);
 			if (row?.archivedAt) fail("BROADCAST_ALREADY_ARCHIVED", "CONFLICT");
 			if (row && !isBroadcastActive(row, now))
 				fail("BROADCAST_EXPIRED", "CONFLICT");

@@ -27,6 +27,11 @@ import {
 import { Page } from "@/components/native/page";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import {
+	ImageUploadError,
+	prepareImageForUpload,
+	putToPresignedUrl,
+} from "@/utils/image-upload";
 import { trpc, trpcClient } from "@/utils/trpc";
 import { Field } from "./daily-log-feed";
 import { Avatar } from "./daily-log-post";
@@ -61,47 +66,15 @@ type FormState = {
 	isRestricted: boolean;
 };
 
-const MAX_EDGE = 1600;
-
-/**
- * Downsize on the device before upload. Re-encoding through a canvas also drops
- * EXIF metadata such as GPS position (FR-LOG-006 privacy note).
- */
-async function prepareImage(file: File): Promise<Blob> {
-	try {
-		const bitmap = await createImageBitmap(file, {
-			imageOrientation: "from-image",
-		});
-		const scale = Math.min(1, MAX_EDGE / Math.max(bitmap.width, bitmap.height));
-		const canvas = document.createElement("canvas");
-		canvas.width = Math.round(bitmap.width * scale);
-		canvas.height = Math.round(bitmap.height * scale);
-		canvas
-			.getContext("2d")
-			?.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-		bitmap.close();
-		const blob = await new Promise<Blob | null>((resolve) =>
-			canvas.toBlob(resolve, "image/jpeg", 0.85),
-		);
-		if (blob) return blob;
-	} catch {
-		/* Fall back to the original file below. */
-	}
-	return file;
-}
-
 async function uploadPhoto(file: File) {
-	const blob = await prepareImage(file);
-	const contentType = blob.type as "image/jpeg" | "image/png" | "image/webp";
-	if (!["image/jpeg", "image/png", "image/webp"].includes(contentType))
-		throw new Error("DAILY_LOG_IMAGE_INVALID");
-	const intent = await trpcClient.dailyLog.uploadIntent.mutate({ contentType });
-	const response = await fetch(intent.upload.url, {
-		method: intent.upload.method,
-		headers: intent.upload.headers,
-		body: blob,
+	const blob = await prepareImageForUpload(file);
+	const intent = await trpcClient.dailyLog.uploadIntent.mutate({
+		contentType: "image/jpeg",
 	});
-	if (!response.ok) throw new Error("DAILY_LOG_UPLOAD_INVALID");
+	if (!(await putToPresignedUrl(intent.upload, blob)))
+		throw new ImageUploadError(
+			"Foto gagal diunggah. Periksa koneksi lalu coba lagi.",
+		);
 	return trpcClient.dailyLog.completeUpload.mutate({
 		uploadIntentId: intent.uploadIntentId,
 	});

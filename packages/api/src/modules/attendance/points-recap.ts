@@ -7,7 +7,6 @@ import {
 import { TRPCError } from "@trpc/server";
 import { and, eq, inArray } from "drizzle-orm";
 import type { z } from "zod";
-import { pointsRecapSchema } from "../../contracts/attendance";
 import {
 	closedEventsForScoring,
 	scoringInvitationSnapshots,
@@ -20,6 +19,7 @@ import {
 	readSrPeriod,
 	readSrPeriodRoster,
 } from "../identity/identity.public";
+import { pointsRecapSchema } from "./attendance.inputs";
 import { pointsCsv } from "./points-csv";
 import {
 	attendancePoints,

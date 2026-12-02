@@ -1,6 +1,18 @@
 // Trusted server lifecycle operations. Caller holds Event locks before Session
 // locks and revalidates live Identity before writes; reuse the SAME transaction.
 
+export {
+	auditHistorySchema,
+	type CheckInInput,
+	checkInSchema,
+	exportCsvSchema,
+	manualCorrectSchema,
+	manualInsertSchema,
+	ownHistorySchema,
+	pointsRecapSchema,
+	type SessionConfig,
+	sessionConfigSchema,
+} from "./attendance.inputs";
 export { checkIn } from "./check-in/check-in";
 export {
 	extractSessionIdFromToken,

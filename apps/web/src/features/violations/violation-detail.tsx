@@ -10,39 +10,14 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import { ImageUploadError } from "@/utils/image-upload";
 import { queryClient, trpc, trpcClient } from "@/utils/trpc";
+import { uploadKtm } from "./ktm-upload";
 import {
 	formatViolationDate,
 	todayInJakarta,
 	violationError,
 } from "./violations-ui";
-
-const maxImageBytes = 10 * 1024 * 1024;
-const imageTypes = ["image/jpeg", "image/png", "image/webp"] as const;
-
-async function uploadReplacementKtm(file: File) {
-	if (!(imageTypes as readonly string[]).includes(file.type)) {
-		throw new Error("Gunakan file JPG, PNG, atau WEBP.");
-	}
-	if (file.size <= 0 || file.size > maxImageBytes) {
-		throw new Error("Ukuran foto KTM harus lebih dari 0 dan maksimal 10 MiB.");
-	}
-	const contentType = file.type as (typeof imageTypes)[number];
-	const intent = await trpcClient.violations.createUploadIntent.mutate({
-		contentType,
-	});
-	const response = await fetch(intent.upload.url, {
-		method: intent.upload.method,
-		headers: intent.upload.headers,
-		body: file,
-	});
-	if (!response.ok) {
-		throw new Error(
-			"Unggah foto KTM gagal. Periksa koneksi atau konfigurasi penyimpanan.",
-		);
-	}
-	return intent.uploadIntentId;
-}
 
 export function ViolationDetail({
 	reportId,
@@ -156,7 +131,7 @@ export function ViolationDetail({
 		setActionError("");
 		try {
 			if (editFile) {
-				payload.uploadIntentId = await uploadReplacementKtm(editFile);
+				payload.uploadIntentId = await uploadKtm(editFile);
 			}
 			await trpcClient.violations.update.mutate(payload);
 			await queryClient
@@ -169,12 +144,7 @@ export function ViolationDetail({
 			await audit.refetch();
 		} catch (error) {
 			setActionError(
-				error instanceof Error &&
-					[
-						"Gunakan file JPG, PNG, atau WEBP.",
-						"Ukuran foto KTM harus lebih dari 0 dan maksimal 10 MiB.",
-						"Unggah foto KTM gagal. Periksa koneksi atau konfigurasi penyimpanan.",
-					].includes(error.message)
+				error instanceof ImageUploadError
 					? error.message
 					: violationError(error),
 			);

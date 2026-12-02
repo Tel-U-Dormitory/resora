@@ -10,6 +10,7 @@ import {
 import { TRPCError } from "@trpc/server";
 import { and, eq, sql } from "drizzle-orm";
 import { z } from "zod";
+import { databaseNow } from "../../utils/database";
 import { getLiveOperationalIdentity } from "./identity.public";
 import { hasSuperadminPrivilege } from "./identity-policy";
 import {
@@ -135,11 +136,7 @@ export async function setAccountPermission(
 			.for("update");
 		if (Boolean(existing && !existing.revokedAt) === data.enabled)
 			return { changed: false, ...before };
-		const {
-			rows: [clock],
-		} = await tx.execute<{ now: Date }>(sql`select clock_timestamp() now`);
-		if (!clock) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR" });
-		const now = new Date(clock.now);
+		const now = await databaseNow(tx);
 		if (data.enabled) {
 			await tx
 				.insert(userPermissionGrants)

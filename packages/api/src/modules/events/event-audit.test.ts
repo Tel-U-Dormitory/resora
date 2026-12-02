@@ -2,8 +2,8 @@ import { expect, test } from "bun:test";
 import { randomUUID } from "node:crypto";
 import type { ActiveIdentity, ActiveSrIdentity } from "@resora/auth/sr-access";
 import type { Database } from "@resora/db";
-import { eventAuditLogs, events } from "@resora/db/schema/attendance";
 import { user } from "@resora/db/schema/auth";
+import { eventAuditLogs, events } from "@resora/db/schema/events";
 import {
 	administrativeHistorySchema,
 	eventAuditHistorySchema,

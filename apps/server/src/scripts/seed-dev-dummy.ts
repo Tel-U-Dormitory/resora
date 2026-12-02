@@ -15,8 +15,6 @@ import {
 import {
 	attendanceRecords,
 	attendanceSessions,
-	eventParticipants,
-	events,
 	qrChallenges,
 } from "@resora/db/schema/attendance";
 import { broadcasts } from "@resora/db/schema/broadcast";
@@ -43,6 +41,7 @@ import {
 	dtAudits,
 	dtMemberships,
 } from "@resora/db/schema/dt";
+import { eventParticipants, events } from "@resora/db/schema/events";
 import { userProfiles } from "@resora/db/schema/identity";
 import {
 	evaluationAttendanceFallbacks,

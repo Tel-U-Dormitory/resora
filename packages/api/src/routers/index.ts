@@ -1,16 +1,15 @@
 import { protectedProcedure, publicProcedure, router } from "../index";
-import { aspirationRouter } from "../modules/aspiration/aspiration.public";
-import { broadcastRouter } from "../modules/broadcast/broadcast.public";
-import { cleanDormRouter } from "../modules/clean-dorm/clean-dorm.public";
-import { cmsRouter } from "../modules/cms/cms.public";
-import { committeeRouter } from "../modules/committee/committee.public";
-import { dailyLogRouter } from "../modules/daily-log/daily-log.public";
-import { identityRouter } from "../modules/identity/identity-transport.public";
-import {
-	penilaianPublicFormRouter,
-	penilaianRouter,
-} from "../modules/penilaian/penilaian.public";
-import { violationsRouter } from "../modules/violations/violations.public";
+// Composition root: the only place that imports module routers (`*.router.ts`).
+import { aspirationRouter } from "../modules/aspiration/aspiration.router";
+import { broadcastRouter } from "../modules/broadcast/broadcast.router";
+import { cleanDormRouter } from "../modules/clean-dorm/clean-dorm.router";
+import { cmsRouter } from "../modules/cms/cms.router";
+import { committeeRouter } from "../modules/committee/committee.router";
+import { dailyLogRouter } from "../modules/daily-log/daily-log.router";
+import { identityRouter } from "../modules/identity/identity.router";
+import { penilaianPublicFormRouter } from "../modules/penilaian/forms/forms.router";
+import { penilaianRouter } from "../modules/penilaian/penilaian.router";
+import { violationsRouter } from "../modules/violations/violations.router";
 import { activityRouter } from "../transport/activity.router";
 import { attendanceRouter } from "../transport/attendance.router";
 import { dtRouter } from "../transport/dt.router";

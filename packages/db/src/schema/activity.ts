@@ -10,8 +10,8 @@ import {
 	uniqueIndex,
 	uuid,
 } from "drizzle-orm/pg-core";
-import { events } from "./attendance";
 import { user } from "./auth";
+import { events } from "./events";
 import { departments } from "./identity";
 
 export const activityRegistrationConfigs = pgTable(

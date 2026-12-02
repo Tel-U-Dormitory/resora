@@ -12,11 +12,10 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import { ImageUploadError } from "@/utils/image-upload";
 import { queryClient, trpc, trpcClient } from "@/utils/trpc";
+import { checkKtmFile, uploadKtm } from "./ktm-upload";
 import { todayInJakarta, violationError } from "./violations-ui";
-
-const maxImageBytes = 10 * 1024 * 1024;
-const imageTypes = ["image/jpeg", "image/png", "image/webp"] as const;
 
 type DraftPayload = {
 	studentName: string;
@@ -92,32 +91,6 @@ function EvidenceField({
 			)}
 		</div>
 	);
-}
-
-function checkFile(file: File | null, required: boolean) {
-	if (!file && required) throw new Error("Pilih file KTM terlebih dahulu.");
-	if (!file) return;
-	if (!(imageTypes as readonly string[]).includes(file.type))
-		throw new Error("Gunakan file JPG, PNG, atau WEBP.");
-	if (file.size <= 0 || file.size > maxImageBytes)
-		throw new Error("Ukuran foto KTM harus lebih dari 0 dan maksimal 10 MiB.");
-}
-
-async function uploadKtm(file: File) {
-	const contentType = file.type as (typeof imageTypes)[number];
-	const intent = await trpcClient.violations.createUploadIntent.mutate({
-		contentType,
-	});
-	const response = await fetch(intent.upload.url, {
-		method: intent.upload.method,
-		headers: intent.upload.headers,
-		body: file,
-	});
-	if (!response.ok)
-		throw new Error(
-			"Unggah foto KTM gagal. Periksa koneksi atau konfigurasi penyimpanan.",
-		);
-	return intent.uploadIntentId;
 }
 
 function Fields({
@@ -291,7 +264,7 @@ export function ViolationCreateForm({
 		setBusy(true);
 		setError("");
 		try {
-			checkFile(file, true);
+			checkKtmFile(file, true);
 			const payload = JSON.stringify({
 				studentName: draft.studentName,
 				studentNim: draft.studentNim,
@@ -337,14 +310,9 @@ export function ViolationCreateForm({
 		} catch (failure) {
 			setConfirmDraft(null);
 			setError(
-				failure instanceof Error &&
-					[
-						"Pilih file KTM terlebih dahulu.",
-						"Gunakan file JPG, PNG, atau WEBP.",
-						"Ukuran foto KTM harus lebih dari 0 dan maksimal 10 MiB.",
-						"Pilih gedung asrama.",
-						"Unggah foto KTM gagal. Periksa koneksi atau konfigurasi penyimpanan.",
-					].includes(failure.message)
+				failure instanceof ImageUploadError ||
+					(failure instanceof Error &&
+						failure.message === "Pilih gedung asrama.")
 					? failure.message
 					: violationError(failure),
 			);
@@ -399,7 +367,7 @@ export function ViolationCreateForm({
 								setError("");
 								const data = new FormData(event.currentTarget);
 								try {
-									checkFile(file, true);
+									checkKtmFile(file, true);
 									if (!effectiveBuildingId) {
 										throw new Error("Pilih gedung asrama.");
 									}

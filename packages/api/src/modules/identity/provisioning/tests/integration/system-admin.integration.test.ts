@@ -9,10 +9,10 @@ import { seedOrganization } from "@resora/db/organization";
 import {
 	attendanceAuditLogs,
 	attendanceRecords,
-	events,
 	qrChallenges,
 } from "@resora/db/schema/attendance";
 import { user } from "@resora/db/schema/auth";
+import { events } from "@resora/db/schema/events";
 import {
 	accountAuditLogs,
 	srProfiles,

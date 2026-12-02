@@ -8,10 +8,6 @@ import {
 import { TRPCError } from "@trpc/server";
 import { and, desc, eq, inArray } from "drizzle-orm";
 import type { z } from "zod";
-import {
-	auditHistorySchema,
-	ownHistorySchema,
-} from "../../contracts/attendance";
 import { getAllDtUserIds } from "../dt/dt.public";
 import {
 	isDtScopedCriteria,
@@ -32,6 +28,7 @@ import {
 	filterRecapParticipants,
 	type RecapFilters,
 } from "./attendance.contracts";
+import { auditHistorySchema, ownHistorySchema } from "./attendance.inputs";
 import { attendanceCsv, reportAttendance } from "./reporting-policy";
 
 const recordFields = {

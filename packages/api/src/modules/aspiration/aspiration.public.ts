@@ -1,4 +1,3 @@
-export { aspirationRouter } from "./aspiration.router";
 export {
 	aspirationPublicTaxonomy,
 	listPublishedAspirations,
