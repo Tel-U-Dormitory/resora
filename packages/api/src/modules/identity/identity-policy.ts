@@ -1,4 +1,5 @@
 import {
+	type ActiveDitmawaIdentity,
 	type ActiveDtIdentity,
 	type ActiveIdentity,
 	type ActiveSrIdentity,
@@ -25,6 +26,18 @@ export function canAccessPersonalDt(
 ): identity is ActiveDtIdentity {
 	return (
 		identity?.actor === "DT" &&
+		identity.isActive === true &&
+		!requiresPasswordChange(identity)
+	);
+}
+
+// Ditmawa (pengawas institusi eksternal): akun DITMAWA aktif tanpa kewajiban ganti
+// password. Ini hanya gerbang masuk; cakupan data dan field dibatasi modul dashboard.
+export function canAccessDitmawaDashboard(
+	identity: Identity,
+): identity is ActiveDitmawaIdentity {
+	return (
+		identity?.actor === "DITMAWA" &&
 		identity.isActive === true &&
 		!requiresPasswordChange(identity)
 	);

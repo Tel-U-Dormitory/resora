@@ -34,6 +34,7 @@ export default async function AuthenticatedLayout({
 			isSuperadmin={session.isSuperadmin}
 			isSr={session.actor === "SR"}
 			isDt={session.actor === "DT"}
+			isDitmawa={session.actor === "DITMAWA"}
 		>
 			{children}
 		</AppShell>

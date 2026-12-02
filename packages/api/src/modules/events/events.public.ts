@@ -53,6 +53,10 @@ export {
 	replaceDraftDetails,
 } from "./event-commands";
 export {
+	type OversightEventInput,
+	readEventOversight,
+} from "./event-oversight";
+export {
 	closedEventsForScoring,
 	eventHasDeletionReferences,
 	eventHasDtParticipants,

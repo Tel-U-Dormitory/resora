@@ -35,6 +35,7 @@
 		"org:seed": "pnpm --dir apps/server run org:seed",
 		"system-admin:bootstrap": "pnpm --dir apps/server run system-admin:bootstrap",
 		"auth:reset-link": "pnpm --dir apps/server run auth:reset-link",
+		"test:dashboard": "bun --no-env-file test packages/api/src/modules/dashboard",
 		"test:rbac": "bun test packages/api/src/modules/identity/identity-policy.test.ts packages/api/src/modules/identity/tests/integration/identity-policy.integration.test.ts packages/db/src/organization.integration.test.ts",
 		"test:system-admin": "bun --no-env-file test packages/auth/src/identity-access.test.ts packages/api/src/modules/identity/identity-policy.test.ts packages/api/src/modules/identity/provisioning/system-admin-bootstrap.test.ts packages/api/src/modules/identity/provisioning/tests/integration/system-admin.integration.test.ts",
 		"test:account-lifecycle": "bun --no-env-file test packages/api/src/modules/identity/accounts/account-admin.test.ts packages/api/src/modules/identity/accounts/tests/integration/account-lifecycle.integration.test.ts apps/web/src/features/identity/accounts/account-status.test.ts",

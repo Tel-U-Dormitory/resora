@@ -150,7 +150,9 @@ export default function SrProfile({ userId }: { userId: string }) {
 			? "Senior Resident"
 			: info.actor === "DT"
 				? "Dorm Team"
-				: "Admin sistem";
+				: info.actor === "DITMAWA"
+					? "Ditmawa"
+					: "Admin sistem";
 
 	const fields: Array<{
 		label: string;

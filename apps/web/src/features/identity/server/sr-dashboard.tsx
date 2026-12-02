@@ -5,6 +5,7 @@ import {
 	DashboardCommitteeCard,
 	LiveDashboardMetrics as DashboardMetrics,
 	DashboardPreviewProvider,
+	DitmawaDashboard,
 } from "@/features/dashboard/public";
 import { getSrSession } from "./server-session";
 
@@ -12,6 +13,8 @@ export default async function SrDashboard() {
 	const session = await getSrSession();
 	if (!session) redirect("/login?reason=session");
 	if (session.requiresPasswordChange) redirect("/change-password");
+	if (session.actor === "DITMAWA")
+		return <DitmawaDashboard name={session.name} />;
 	const isSr = session.actor === "SR";
 	const isDt = session.actor === "DT";
 	const isParticipant = isSr || isDt;

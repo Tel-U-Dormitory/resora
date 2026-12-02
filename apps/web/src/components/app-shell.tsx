@@ -45,6 +45,7 @@ export function AppShell({
 	isSuperadmin,
 	isSr,
 	isDt = false,
+	isDitmawa = false,
 	children,
 }: {
 	name: string;
@@ -62,6 +63,7 @@ export function AppShell({
 	isSuperadmin: boolean;
 	isSr: boolean;
 	isDt?: boolean;
+	isDitmawa?: boolean;
 	children: ReactNode;
 }) {
 	const pathname = usePathname();
@@ -101,6 +103,7 @@ export function AppShell({
 	const capabilities: WorkspaceCapabilities = {
 		isSr,
 		isDt,
+		isDitmawa,
 		departmentCode,
 		canManageEvents,
 		canManageRegistration,
@@ -118,7 +121,9 @@ export function AppShell({
 		? "Senior Resident"
 		: isDt
 			? "Dorm Team"
-			: "Administrator Sistem";
+			: isDitmawa
+				? "Ditmawa"
+				: "Administrator Sistem";
 
 	if (pathname === "/scan") {
 		return (
@@ -216,7 +221,7 @@ export function AppShell({
 								allowSystem={false}
 								className="resora-topbar-icon border-0 bg-transparent"
 							/>
-							{!isDt && (
+							{!isDt && !isDitmawa && (
 								<Tooltip>
 									<TooltipTrigger
 										render={

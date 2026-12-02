@@ -32,6 +32,7 @@ export type WorkspaceCapabilities = Parameters<typeof getSidebarGroups>[0];
 
 const groupIcons: Record<string, LucideIcon> = {
 	global: House,
+	ditmawa: ShieldCheck,
 	dt: UserCheck,
 	sr: CalendarDays,
 	adaptif: Users,

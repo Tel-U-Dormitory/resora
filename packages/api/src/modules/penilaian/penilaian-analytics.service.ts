@@ -408,7 +408,7 @@ async function loadMemberDetailedBreakdown(
 	};
 }
 
-async function loadPeriodDataset(
+export async function loadPeriodDataset(
 	tx: Database | DatabaseTransaction,
 	period: {
 		id: string;

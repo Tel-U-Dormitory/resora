@@ -381,7 +381,7 @@ export function createAuth(
 					.where(
 						and(
 							eq(userProfiles.userId, userId),
-							inArray(userProfiles.actor, ["SR", "SYSTEM_ADMIN"]),
+							inArray(userProfiles.actor, ["SR", "SYSTEM_ADMIN", "DITMAWA"]),
 							eq(userProfiles.isActive, true),
 						),
 					)
