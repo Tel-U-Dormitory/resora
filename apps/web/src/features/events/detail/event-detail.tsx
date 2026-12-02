@@ -6,7 +6,10 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { EventRecap } from "@/features/attendance/public";
-import { RegistrationSettingsLink } from "@/features/event-registration/public";
+import {
+	ParticipantRegistrationCard,
+	RegistrationSettingsLink,
+} from "@/features/event-registration/public";
 import { EventEvaluationCard } from "@/features/penilaian/public";
 import {
 	eventErrorMessage,
@@ -297,6 +300,12 @@ export default function EventDetail({
 					Edit event (SUPERADMIN)
 				</Link>
 			)}
+			{event.status !== "DRAFT" && (
+				<ParticipantRegistrationCard
+					key={`participant-reg:${eventId}`}
+					eventId={eventId}
+				/>
+			)}
 			{administration && <AdministrationPanel view={view} />}
 			{event.status !== "DRAFT" && (
 				<ScoringPanel key={`scoring:${eventId}`} view={view} />
@@ -346,7 +355,7 @@ export default function EventDetail({
 			{!canManage && canViewDtQr && event.status === "PUBLISHED" && (
 				<SessionPanel view={view} />
 			)}
-			{!canManage && (!canViewDtQr || data.isInvited) && (
+			{!canManage && data.isInvited && (
 				<p className="rounded-xl border border-border bg-surface-subtle p-5 text-foreground text-sm">
 					Kamu diundang pada kegiatan ini. Gunakan Scan QR untuk check-in dan
 					riwayat kehadiran untuk melihat status pribadi.

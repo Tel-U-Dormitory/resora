@@ -1,4 +1,3 @@
-import { ChartNoAxesCombined, ClipboardCheck, FileWarning } from "lucide-react";
 import { redirect } from "next/navigation";
 import { BroadcastFeed } from "@/features/broadcast/public";
 import {
@@ -16,8 +15,12 @@ export default async function SrDashboard() {
 	const isSr = session.actor === "SR";
 	const isDt = session.actor === "DT";
 	const isParticipant = isSr || isDt;
-	const canManageDashboard = session.canManageBroadcast || session.isSuperadmin;
-	// Backend KPI modules are not integrated yet; real /dashboard renders all 4 cards as "Segera hadir".
+	const canReadPenilaian = isSr || session.isSuperadmin;
+	const canReadViolations = isSr || session.isSuperadmin;
+	const canManageDashboard =
+		session.canManageBroadcast ||
+		session.canAccessPenilaianWorkspace ||
+		session.isSuperadmin;
 	const previewFixtures = null;
 	const isSystem = session.actor === "SYSTEM_ADMIN";
 	return (
@@ -43,7 +46,9 @@ export default async function SrDashboard() {
 							: "Ringkasan kinerja, jadwal kegiatan, kepanitiaan, dan pengumuman terkini.",
 					}}
 					showCleanliness={isSr}
-					canAccessPenilaian={session.canAccessPenilaianWorkspace}
+					canAccessPenilaian={canReadPenilaian}
+					canReadPenilaian={canReadPenilaian}
+					canReadViolations={canReadViolations}
 				/>
 				<div className="resora-mm-row resora-mm-row-lists">
 					<DashboardCommitteeCard />
@@ -61,22 +66,6 @@ export default async function SrDashboard() {
 					<DashboardActivities personalSr={isParticipant} part="history" />
 				</div>
 			</DashboardPreviewProvider>
-			<section aria-label="Modul mendatang" className="sr-only">
-				<h2>Modul mendatang</h2>
-				<div>
-					{[
-						{ title: "Penilaian & Analitik", icon: ChartNoAxesCombined },
-						{ title: "Pelanggaran", icon: FileWarning },
-						{ title: "Kebersihan Kamar", icon: ClipboardCheck },
-					].map(({ title, icon: Icon }) => (
-						<div key={title}>
-							<Icon size={18} aria-hidden="true" />
-							<span>{title}</span>
-							<span>Segera hadir</span>
-						</div>
-					))}
-				</div>
-			</section>
 			<details className="sr-only">
 				<summary>Informasi akun</summary>
 				<p>

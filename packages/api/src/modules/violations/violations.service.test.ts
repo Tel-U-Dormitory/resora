@@ -4,7 +4,11 @@ import type { Database } from "@resora/db";
 import { violationsAudits } from "@resora/db/schema/violations";
 import type { ObjectStorage } from "@resora/storage";
 import * as identity from "../identity/identity.public";
-import { violationDetail, violationHistory } from "./violations.service";
+import {
+	violationBuildingOptions,
+	violationDetail,
+	violationHistory,
+} from "./violations.service";
 
 const reporter: ActiveIdentity = {
 	userId: "synthetic-reporter",
@@ -147,4 +151,44 @@ test("SUPERADMIN retains full audit access for deleted reports", async () => {
 	expect(await violationHistory(db, admin, { reportId: report.id })).toEqual([
 		{ ...audit, actorName: "Synthetic Reporter" },
 	]);
+});
+
+test("active SR can read active building options for violation filters", async () => {
+	const buildingsSpy = spyOn(identity, "getActiveBuildings").mockResolvedValue([
+		{ id: "synthetic-building", code: "G1", name: "Gedung 1" },
+	]);
+	try {
+		const { db } = database();
+		expect(await violationBuildingOptions(db, reporter)).toEqual([
+			{ id: "synthetic-building", code: "G1", name: "Gedung 1" },
+		]);
+	} finally {
+		buildingsSpy.mockRestore();
+	}
+});
+
+test("DT cannot read violation building options", async () => {
+	const dtIdentity: ActiveIdentity = {
+		userId: "synthetic-dt",
+		actor: "DT",
+		nim: "0000000009",
+		isActive: true,
+		mustChangePassword: false,
+		isSuperadmin: false,
+		membershipId: "synthetic-membership",
+		periodName: "2026/2027",
+		startsOn: "2026-01-01",
+		endsOn: "2026-12-31",
+		departmentCode: null,
+		buildingId: "synthetic-building",
+		buildingCode: "G1",
+		buildingName: "Gedung 1",
+		workProgram: "Program",
+	};
+	liveIdentity = dtIdentity;
+	const { db } = database();
+	await expect(violationBuildingOptions(db, dtIdentity)).rejects.toMatchObject({
+		code: "FORBIDDEN",
+		message: "VIOLATIONS_ACCESS_DENIED",
+	});
 });

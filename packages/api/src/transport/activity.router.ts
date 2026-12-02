@@ -3,6 +3,9 @@ import {
 	getMyRegistration,
 	getMyRegistrationDetail,
 	getMyRegistrationHistory,
+	getParticipantRegistrationState,
+	selfCancelRegistration,
+	selfRegisterForEvent,
 } from "../application/activity-participants";
 import {
 	configureEventRegistration,
@@ -96,6 +99,26 @@ export const activityRouter = router({
 		.input(eventIdSchema)
 		.query(({ ctx, input }) =>
 			getMyRegistration(ctx.db, ctx.identity, input.eventId),
+		),
+	getParticipantRegistrationState: protectedProcedure
+		.input(eventIdSchema)
+		.query(({ ctx, input }) =>
+			getParticipantRegistrationState(ctx.db, ctx.identity, input.eventId),
+		),
+	register: protectedProcedure
+		.input(eventIdSchema)
+		.mutation(({ ctx, input }) =>
+			selfRegisterForEvent(ctx.db, ctx.identity, input.eventId),
+		),
+	cancelRegistration: protectedProcedure
+		.input(eventIdSchema.extend(registrationAttemptSchema.shape))
+		.mutation(({ ctx, input }) =>
+			selfCancelRegistration(
+				ctx.db,
+				ctx.identity,
+				input.eventId,
+				input.registrationId,
+			),
 		),
 	listManagedEvents: protectedProcedure
 		.input(managedRegistrationEventsSchema)

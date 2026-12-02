@@ -11,10 +11,11 @@ import {
 	Hourglass,
 	type LucideIcon,
 	Scale,
+	ShieldAlert,
 	UserCheck,
 	Users,
 } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { IconAction } from "@/components/ui/icon-action";
 import { Skeleton } from "@/components/ui/skeleton";
 import { triggerCsvDownload } from "@/features/penilaian/public";
@@ -35,22 +36,73 @@ const scoreNumberFormat = new Intl.NumberFormat("id-ID", {
 	maximumFractionDigits: 2,
 });
 
+function currentJakartaMonthRange() {
+	const parts = new Intl.DateTimeFormat("en-CA", {
+		timeZone: "Asia/Jakarta",
+		year: "numeric",
+		month: "2-digit",
+	}).formatToParts(new Date());
+	const values = Object.fromEntries(
+		parts.map(({ type, value }) => [type, value]),
+	);
+	const year = Number(values.year);
+	const month = Number(values.month);
+	const ym = `${values.year}-${values.month}`;
+	const lastDay = new Date(Date.UTC(year, month, 0)).getUTCDate();
+	const label = new Intl.DateTimeFormat("id-ID", {
+		month: "long",
+		year: "numeric",
+		timeZone: "UTC",
+	}).format(new Date(Date.UTC(year, month - 1, 1)));
+	return {
+		dateFrom: `${ym}-01`,
+		dateTo: `${ym}-${String(lastDay).padStart(2, "0")}`,
+		label,
+	};
+}
+
 export function LiveDashboardMetrics({
 	hero,
 	showCleanliness = true,
 	canAccessPenilaian = false,
+	canReadPenilaian = true,
+	canReadViolations = false,
 }: {
 	hero: { name: string; subtitle: string; badge: string };
 	showCleanliness?: boolean;
 	canAccessPenilaian?: boolean;
+	canReadPenilaian?: boolean;
+	canReadViolations?: boolean;
 }) {
 	const { fixture, previewMode } = useDashboardPreview();
 	const [personalCsvDownloading, setPersonalCsvDownloading] = useState(false);
 	const [personalCsvError, setPersonalCsvError] = useState<string | null>(null);
+	const [violationRange, setViolationRange] = useState({
+		dateFrom: "",
+		dateTo: "",
+		label: "Bulan ini",
+	});
+
+	useEffect(() => {
+		setViolationRange(currentJakartaMonthRange());
+	}, []);
 
 	const liveAssessment = useQuery({
 		...trpc.penilaian.dashboardSummary.queryOptions({ mode: previewMode }),
-		enabled: fixture === null,
+		enabled: fixture === null && canReadPenilaian,
+		retry: false,
+		meta: { errorHandledLocally: true },
+	});
+
+	const liveViolations = useQuery({
+		...trpc.violations.statistics.queryOptions({
+			dateFrom: violationRange.dateFrom,
+			dateTo: violationRange.dateTo,
+		}),
+		enabled:
+			fixture === null &&
+			canReadViolations &&
+			Boolean(violationRange.dateFrom && violationRange.dateTo),
 		retry: false,
 		meta: { errorHandledLocally: true },
 	});
@@ -425,6 +477,84 @@ export function LiveDashboardMetrics({
 		};
 	})();
 
+	const liveViolationsMetric: DashboardMetric | undefined = (() => {
+		if (!canReadViolations || fixture !== null) return undefined;
+		const period = {
+			label: violationRange.label,
+			startsAt: violationRange.dateFrom || null,
+			endsAt: violationRange.dateTo || null,
+		};
+		if (liveViolations.isPending || !violationRange.dateFrom) {
+			return {
+				id: "violations",
+				title: "Pelanggaran",
+				period,
+				scope: "organization",
+				state: { kind: "loading", message: "Memuat ringkasan pelanggaran…" },
+				export: null,
+			};
+		}
+		if (liveViolations.error) {
+			const isForbidden =
+				liveViolations.error instanceof TRPCClientError &&
+				liveViolations.error.data?.code === "FORBIDDEN";
+			return {
+				id: "violations",
+				title: "Pelanggaran",
+				period,
+				scope: "organization",
+				state: isForbidden
+					? {
+							kind: "forbidden",
+							message: "Akun ini belum memiliki akses ringkasan pelanggaran.",
+						}
+					: {
+							kind: "error",
+							message: "Ringkasan pelanggaran belum dapat dimuat.",
+						},
+				export: null,
+			};
+		}
+		const data = liveViolations.data;
+		if (!data) return undefined;
+		const affectedBuildings = data.byBuilding.filter((b) => b.count > 0).length;
+		const topBuilding = data.byBuilding[0] ?? null;
+		return {
+			id: "violations",
+			title: "Pelanggaran",
+			period,
+			scope: "organization",
+			state: {
+				kind: "ready_summary",
+				values: [
+					{
+						label: "Laporan aktif bulan ini",
+						value: data.totalActive,
+						unit: "kasus",
+					},
+					{
+						label: "Gedung terdampak",
+						value: affectedBuildings,
+						unit: "gedung",
+					},
+					...(topBuilding
+						? [
+								{
+									label: `Terbanyak (${topBuilding.buildingName})`,
+									value: topBuilding.count,
+									unit: "kasus",
+								},
+							]
+						: []),
+				],
+				note: topBuilding
+					? `${topBuilding.buildingName} terbanyak (${topBuilding.count} kasus)`
+					: "Belum ada laporan pelanggaran aktif bulan ini",
+			},
+			export: null,
+		};
+	})();
+
 	const attendanceReady =
 		liveAttendance.data?.state === "ready" ? liveAttendance.data : null;
 	const managementSummary =
@@ -479,6 +609,26 @@ export function LiveDashboardMetrics({
 			: personalSummaryReady?.thresholdStatus === "PERLU_PENINGKATAN"
 				? "Perlu peningkatan"
 				: "Periode final";
+	const topViolationBuilding = liveViolations.data?.byBuilding[0] ?? null;
+	const violationsTile: StatTileProps | null = canReadViolations
+		? {
+				tone: "warning",
+				icon: ShieldAlert,
+				label: "Pelanggaran bulan ini",
+				value:
+					liveViolations.data != null
+						? String(liveViolations.data.totalActive)
+						: null,
+				chip: topViolationBuilding
+					? topViolationBuilding.buildingName
+					: liveViolations.data != null
+						? "Aktif"
+						: null,
+				loading: liveViolations.isPending || !violationRange.dateFrom,
+				onSelect: () => openDetail("violations"),
+			}
+		: null;
+
 	const tiles: StatTileProps[] =
 		previewMode === "management"
 			? [
@@ -520,20 +670,27 @@ export function LiveDashboardMetrics({
 						chip: null,
 						loading: liveAssessment.isPending,
 					},
+					...(violationsTile ? [violationsTile] : []),
 				]
 			: [
-					{
-						tone: "primary",
-						icon: ClipboardCheck,
-						label: "Nilai akhir",
-						value:
-							personalSummaryReady?.finalScore != null
-								? scoreNumberFormat.format(personalSummaryReady.finalScore)
-								: null,
-						chip: personalSummaryReady ? thresholdLabel : null,
-						loading: liveAssessment.isPending,
-						onSelect: () => openDetail("assessment"),
-					},
+					...(canReadPenilaian
+						? [
+								{
+									tone: "primary" as const,
+									icon: ClipboardCheck,
+									label: "Nilai akhir",
+									value:
+										personalSummaryReady?.finalScore != null
+											? scoreNumberFormat.format(
+													personalSummaryReady.finalScore,
+												)
+											: null,
+									chip: personalSummaryReady ? thresholdLabel : null,
+									loading: liveAssessment.isPending,
+									onSelect: () => openDetail("assessment"),
+								},
+							]
+						: []),
 					{
 						tone: "accent",
 						icon: UserCheck,
@@ -558,6 +715,7 @@ export function LiveDashboardMetrics({
 						chip: null,
 						loading: liveCommittee.isPending,
 					},
+					...(violationsTile ? [violationsTile] : []),
 				];
 
 	const components = personalSummaryReady
@@ -581,7 +739,7 @@ export function LiveDashboardMetrics({
 					stats={heroStats}
 				/>
 				{showLive && (
-					<div className="resora-mm-tiles">
+					<div className="resora-mm-tiles" data-count={tiles.length}>
 						{tiles.map((tile) => (
 							<StatTile key={tile.label} {...tile} />
 						))}
@@ -593,8 +751,11 @@ export function LiveDashboardMetrics({
 				tilesHidden={showLive}
 				showCleanliness={showCleanliness}
 				canAccessPenilaian={canAccessPenilaian}
-				liveAssessmentMetric={liveAssessmentMetric}
+				liveAssessmentMetric={
+					canReadPenilaian ? liveAssessmentMetric : undefined
+				}
 				liveAttendanceMetric={liveAttendanceMetric}
+				liveViolationsMetric={liveViolationsMetric}
 				onDownloadPersonalAssessmentCsv={handleDownloadPersonalAssessmentCsv}
 				personalCsvDownloading={personalCsvDownloading}
 				personalCsvError={personalCsvError}
@@ -602,89 +763,94 @@ export function LiveDashboardMetrics({
 
 			{showLive && previewMode === "personal" && (
 				<div className="resora-mm-row resora-mm-row-charts">
-					<Card className="resora-mm-card">
-						<CardContent className="resora-mm-card-body">
-							<div className="resora-mm-card-head">
-								<div className="min-w-0">
-									<h2 className="resora-mm-card-title">Statistik Penilaian</h2>
-									<p className="resora-mm-card-subtitle">
-										{liveAssessment.data?.periodName ??
-											"Komponen nilai berbobot periode final"}
-									</p>
+					{canReadPenilaian && (
+						<Card className="resora-mm-card">
+							<CardContent className="resora-mm-card-body">
+								<div className="resora-mm-card-head">
+									<div className="min-w-0">
+										<h2 className="resora-mm-card-title">
+											Statistik Penilaian
+										</h2>
+										<p className="resora-mm-card-subtitle">
+											{liveAssessment.data?.periodName ??
+												"Komponen nilai berbobot periode final"}
+										</p>
+									</div>
+									{handleDownloadPersonalAssessmentCsv && (
+										<IconAction
+											icon={Download}
+											size="sm"
+											label="Unduh Rekap Penilaian Pribadi (CSV)"
+											tooltip={
+												personalCsvDownloading
+													? "Mengunduh…"
+													: "Unduh Rekap (CSV)"
+											}
+											loading={personalCsvDownloading}
+											disabled={personalCsvDownloading}
+											onClick={() => void handleDownloadPersonalAssessmentCsv()}
+										/>
+									)}
 								</div>
-								{handleDownloadPersonalAssessmentCsv && (
-									<IconAction
-										icon={Download}
-										size="sm"
-										label="Unduh Rekap Penilaian Pribadi (CSV)"
-										tooltip={
-											personalCsvDownloading
-												? "Mengunduh…"
-												: "Unduh Rekap (CSV)"
+								{personalCsvError && (
+									<p role="alert" className="text-danger text-xs">
+										{personalCsvError}
+									</p>
+								)}
+								{personalSummaryReady &&
+								personalSummaryReady.finalScore !== null &&
+								components.length > 0 ? (
+									<>
+										<ComponentBarChart components={components} />
+										<div className="resora-mm-footer-stats">
+											<FooterStat
+												tone="primary"
+												icon={ClipboardCheck}
+												value={scoreNumberFormat.format(
+													personalSummaryReady.finalScore,
+												)}
+												chip={thresholdLabel}
+												label="Nilai akhir berbobot"
+											/>
+											{personalSummaryReady.components.externalScoreAverage !==
+												null && (
+												<FooterStat
+													tone="accent"
+													icon={Award}
+													value={`${scoreNumberFormat.format(personalSummaryReady.components.externalScoreAverage)}/50`}
+													label="Kegiatan eksternal"
+												/>
+											)}
+											<FooterStat
+												tone="success"
+												icon={Scale}
+												value={`${personalSummaryReady.netAdjustmentPoints > 0 ? "+" : ""}${scoreNumberFormat.format(personalSummaryReady.netAdjustmentPoints)}`}
+												label="Penyesuaian poin"
+											/>
+											<button
+												type="button"
+												className="resora-mm-button"
+												onClick={() => openDetail("assessment")}
+											>
+												Lihat detail
+											</button>
+										</div>
+									</>
+								) : (
+									<ChartEmpty
+										message={
+											liveAssessment.isPending
+												? "Memuat statistik penilaian pribadi…"
+												: liveAssessment.data &&
+														"message" in liveAssessment.data
+													? liveAssessment.data.message
+													: "Nilai final pribadi tersedia setelah periode difinalisasi."
 										}
-										loading={personalCsvDownloading}
-										disabled={personalCsvDownloading}
-										onClick={() => void handleDownloadPersonalAssessmentCsv()}
 									/>
 								)}
-							</div>
-							{personalCsvError && (
-								<p role="alert" className="text-danger text-xs">
-									{personalCsvError}
-								</p>
-							)}
-							{personalSummaryReady &&
-							personalSummaryReady.finalScore !== null &&
-							components.length > 0 ? (
-								<>
-									<ComponentBarChart components={components} />
-									<div className="resora-mm-footer-stats">
-										<FooterStat
-											tone="primary"
-											icon={ClipboardCheck}
-											value={scoreNumberFormat.format(
-												personalSummaryReady.finalScore,
-											)}
-											chip={thresholdLabel}
-											label="Nilai akhir berbobot"
-										/>
-										{personalSummaryReady.components.externalScoreAverage !==
-											null && (
-											<FooterStat
-												tone="accent"
-												icon={Award}
-												value={`${scoreNumberFormat.format(personalSummaryReady.components.externalScoreAverage)}/50`}
-												label="Kegiatan eksternal"
-											/>
-										)}
-										<FooterStat
-											tone="success"
-											icon={Scale}
-											value={`${personalSummaryReady.netAdjustmentPoints > 0 ? "+" : ""}${scoreNumberFormat.format(personalSummaryReady.netAdjustmentPoints)}`}
-											label="Penyesuaian poin"
-										/>
-										<button
-											type="button"
-											className="resora-mm-button"
-											onClick={() => openDetail("assessment")}
-										>
-											Lihat detail
-										</button>
-									</div>
-								</>
-							) : (
-								<ChartEmpty
-									message={
-										liveAssessment.isPending
-											? "Memuat statistik penilaian pribadi…"
-											: liveAssessment.data && "message" in liveAssessment.data
-												? liveAssessment.data.message
-												: "Nilai final pribadi tersedia setelah periode difinalisasi."
-									}
-								/>
-							)}
-						</CardContent>
-					</Card>
+							</CardContent>
+						</Card>
+					)}
 
 					<Card className="resora-mm-card">
 						<CardContent className="resora-mm-card-body">

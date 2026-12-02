@@ -6,6 +6,7 @@ export {
 	registrationOperator,
 } from "./configuration-model";
 export { ManagedRegistrationEvents } from "./managed-registration-events";
+export { ParticipantRegistrationCard } from "./participant-registration-card";
 export {
 	RegistrationHistory,
 	RegistrationHistoryDetail,

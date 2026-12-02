@@ -44,7 +44,6 @@ import {
 	canCreateViolation,
 	canMutateViolation,
 	canReadViolations,
-	canSelectViolationBuilding,
 } from "./violations-policy";
 import { publicReport } from "./violations-presenter";
 
@@ -174,7 +173,7 @@ export async function violationBuildingOptions(
 ) {
 	return db.transaction(async (tx) => {
 		const live = await getLiveOperationalIdentity(tx, identity.userId);
-		if (!live || !canSelectViolationBuilding(live))
+		if (!live || !canReadViolations(live))
 			fail("VIOLATIONS_ACCESS_DENIED", "FORBIDDEN");
 		return getActiveBuildings(tx);
 	});

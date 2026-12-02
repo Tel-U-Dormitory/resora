@@ -1,35 +1,6 @@
-export type ViolationCategoryDummy = {
-	name: string;
-	count: number;
-};
-
-export const DUMMY_RESIDENTS_PER_BUILDING = 100;
-export const DUMMY_DEFAULT_BUILDING_COUNT = 18;
-
-export const DUMMY_DORMITORY_NAMES: readonly string[] = [
-	"Gedung 1",
-	"Gedung 2",
-	"Gedung 3",
-	"Gedung 4",
-	"Gedung 5",
-	"Gedung 6",
-	"Gedung 7",
-	"Gedung 8",
-	"Gedung 9",
-	"Gedung 10",
-	"Gedung A",
-	"Gedung B",
-	"Gedung C",
-	"Gedung D",
-	"Gedung E",
-	"Gedung F",
-	"Gedung 11",
-	"Gedung 12",
-];
-
 export type BuildingTabOption = {
 	key: string;
-	id: string | null;
+	id: string;
 	name: string;
 };
 
@@ -39,57 +10,31 @@ export function buildBuildingTabOptions(
 		| ReadonlyArray<{ buildingId: string; buildingName: string }>
 		| undefined,
 ): BuildingTabOption[] {
-	if (activeBuildings?.length) {
-		return activeBuildings.map((building) => ({
+	const seenIds = new Set<string>();
+	const tabs: BuildingTabOption[] = [];
+
+	for (const building of activeBuildings ?? []) {
+		if (seenIds.has(building.id)) continue;
+		seenIds.add(building.id);
+		tabs.push({
 			key: building.id,
 			id: building.id,
 			name: building.name,
-		}));
+		});
 	}
 
-	const realByName = new Map<string, { id: string; name: string }>();
 	for (const item of statsBuildings ?? []) {
-		realByName.set(item.buildingName.trim().toLowerCase(), {
+		if (seenIds.has(item.buildingId)) continue;
+		seenIds.add(item.buildingId);
+		tabs.push({
+			key: item.buildingId,
 			id: item.buildingId,
 			name: item.buildingName,
 		});
 	}
 
-	const tabs: BuildingTabOption[] = [];
-	const seenNames = new Set<string>();
-
-	for (const dummyName of DUMMY_DORMITORY_NAMES) {
-		const normalized = dummyName.toLowerCase();
-		seenNames.add(normalized);
-		const real = realByName.get(normalized);
-		tabs.push({
-			key: real ? real.id : `dummy:${dummyName}`,
-			id: real ? real.id : null,
-			name: real ? real.name : dummyName,
-		});
-	}
-
-	for (const [normalized, real] of realByName.entries()) {
-		if (!seenNames.has(normalized)) {
-			tabs.push({
-				key: real.id,
-				id: real.id,
-				name: real.name,
-			});
-		}
-	}
-
 	return tabs;
 }
-
-export const DUMMY_VIOLATION_CATEGORIES: readonly ViolationCategoryDummy[] = [
-	{ name: "Merokok", count: 8 },
-	{ name: "Pulang malam", count: 5 },
-	{ name: "Gaduh", count: 4 },
-	{ name: "Mabuk", count: 2 },
-	{ name: "Mencuri", count: 1 },
-	{ name: "Lainnya", count: 1 },
-];
 
 export type PeriodOption = {
 	value: string;
@@ -115,6 +60,19 @@ export function formatMonthLabel(ym: string) {
 		year: "numeric",
 		timeZone: "UTC",
 	}).format(date);
+}
+
+export function formatDateRangeLabel(dateFrom: string, dateTo: string) {
+	if (!dateFrom || !dateTo) return "";
+	const formatter = new Intl.DateTimeFormat("id-ID", {
+		day: "numeric",
+		month: "short",
+		year: "numeric",
+		timeZone: "Asia/Jakarta",
+	});
+	const start = formatter.format(new Date(`${dateFrom}T00:00:00+07:00`));
+	const end = formatter.format(new Date(`${dateTo}T00:00:00+07:00`));
+	return start === end ? start : `${start} – ${end}`;
 }
 
 export function buildPeriodOptions(
@@ -149,9 +107,4 @@ export function groupTrendByWeek(
 		if (target) target.count += item.count;
 	}
 	return weeks;
-}
-
-export function formatViolationPercentage(count: number, residentBase: number) {
-	if (residentBase <= 0) return "0.00%";
-	return `${((count / residentBase) * 100).toFixed(2)}%`;
 }

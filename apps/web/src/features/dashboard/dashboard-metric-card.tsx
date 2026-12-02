@@ -18,6 +18,7 @@ export type DashboardDetailHref =
 	| "/events/points"
 	| "/attendance/history"
 	| "/events"
+	| "/violations/dashboard"
 	| "/profile";
 
 const numberFormat = new Intl.NumberFormat("id-ID", {

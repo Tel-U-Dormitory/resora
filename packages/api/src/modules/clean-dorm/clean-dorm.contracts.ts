@@ -74,3 +74,9 @@ export const saveInspectionDraftInput = inspectionTargetInput
 			.optional(),
 	})
 	.strict();
+
+export const finalizeInspectionInput = inspectionTargetInput
+	.extend({
+		version: z.number().int().positive(),
+	})
+	.strict();

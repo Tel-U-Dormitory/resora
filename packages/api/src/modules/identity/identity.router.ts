@@ -193,6 +193,7 @@ export const identityRouter = router({
 			name: ctx.session.user.name,
 			departmentCode: identity.actor === "SR" ? identity.departmentCode : null,
 			positionCode: identity.actor === "SR" ? identity.positionCode : null,
+			buildingId: identity.actor === "SR" ? identity.buildingId : null,
 			dtMembership:
 				identity.actor === "DT"
 					? {

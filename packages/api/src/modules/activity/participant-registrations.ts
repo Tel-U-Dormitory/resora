@@ -1,4 +1,4 @@
-import type { DatabaseTransaction } from "@resora/db";
+import type { Database, DatabaseTransaction } from "@resora/db";
 import { activityRegistrations as registrations } from "@resora/db/schema/activity";
 import { TRPCError } from "@trpc/server";
 import { and, count, desc, eq, isNotNull, isNull, sql } from "drizzle-orm";
@@ -54,7 +54,7 @@ export async function registrationCapacity(
 }
 
 export async function readOwnRegistration(
-	tx: DatabaseTransaction,
+	tx: Database | DatabaseTransaction,
 	eventId: string,
 	userId: string,
 	registrationId?: string,

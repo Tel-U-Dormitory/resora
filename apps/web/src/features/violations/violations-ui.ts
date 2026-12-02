@@ -25,6 +25,12 @@ export function violationError(error: unknown) {
 			"Pengiriman sebelumnya berbeda. Muat ulang lalu coba kembali.",
 		VIOLATIONS_FUTURE_DATE_NOT_ALLOWED:
 			"Tanggal kejadian tidak boleh di masa depan.",
+		VIOLATION_UPDATE_EMPTY:
+			"Ubah minimal satu data atau lampirkan foto KTM baru.",
+		VIOLATIONS_DATE_RANGE_INVALID:
+			"Tanggal mulai tidak boleh melebihi tanggal akhir.",
+		VIOLATION_HISTORY_ACCESS_DENIED:
+			"Akun ini tidak memiliki akses ke riwayat audit laporan tersebut.",
 	};
 	return (
 		messages[message] ??

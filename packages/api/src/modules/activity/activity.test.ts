@@ -1,5 +1,9 @@
 import { expect, test } from "bun:test";
 import type { ActiveSrIdentity } from "@resora/auth/sr-access";
+import {
+	canSelfCancel,
+	canSelfRegister,
+} from "../../application/activity-participants";
 import { registrationDepartment } from "../../application/activity-registration";
 import { activityRouter } from "../../transport/activity.router";
 import {
@@ -52,20 +56,98 @@ test("managed listing accepts only bounded pagination inputs", () => {
 		);
 });
 
-test("participant status is routed while policy-dependent catalog and writes remain unavailable", () => {
+test("activity router exposes management and participant registration procedures", () => {
 	expect(Object.keys(activityRouter._def.procedures).sort()).toEqual([
+		"cancelRegistration",
 		"configure",
 		"create",
 		"exportRegistrationReport",
 		"getConfiguration",
 		"getMyRegistration",
 		"getMyRegistrationDetail",
+		"getParticipantRegistrationState",
 		"getRegistrationReport",
 		"listManagedEvents",
 		"listRegistrationSessions",
 		"myRegistrationHistory",
+		"register",
 		"saveRegistrationSession",
 	]);
+});
+
+test("self-registration and self-cancellation policies enforce internal actor and schedule window", () => {
+	const sr: ActiveSrIdentity = {
+		actor: "SR",
+		userId: "participant",
+		nim: "0124",
+		departmentCode: "RND",
+		positionCode: "ANGGOTA",
+		buildingId: "building",
+		isActive: true,
+		isSuperadmin: false,
+		mustChangePassword: false,
+	};
+	const opensAt = new Date("2026-12-01T08:00:00Z");
+	const closesAt = new Date("2026-12-05T08:00:00Z");
+	const base = {
+		identity: sr,
+		event: {
+			id: "event-1",
+			title: "Event",
+			description: "",
+			startsAt: new Date("2026-12-06T08:00:00Z"),
+			endsAt: new Date("2026-12-06T10:00:00Z"),
+			status: "PUBLISHED" as const,
+			visibility: "VISIBLE" as const,
+			organizationContext: "STRUCTURAL" as const,
+			committeeId: null,
+		},
+		config: {
+			eventId: "event-1",
+			departmentCode: "RND",
+			enabled: true,
+			waitingListEnabled: false,
+			confirmationRequired: false,
+			opensAt,
+			closesAt,
+			capacity: 10,
+		},
+		registration: null,
+		now: new Date("2026-12-02T08:00:00Z"),
+	};
+
+	expect(canSelfRegister(base)).toBe(true);
+	expect(
+		canSelfRegister({ ...base, now: new Date("2026-11-30T08:00:00Z") }),
+	).toBe(false);
+	expect(canSelfRegister({ ...base, now: closesAt })).toBe(false);
+	expect(
+		canSelfRegister({
+			...base,
+			identity: {
+				actor: "SYSTEM_ADMIN",
+				userId: "admin",
+				username: "admin",
+				isActive: true,
+				isSuperadmin: true,
+				mustChangePassword: false,
+			},
+		}),
+	).toBe(false);
+
+	const registered = {
+		...base,
+		registration: {
+			registrationId: "reg-1",
+			eventId: "event-1",
+			status: "REGISTERED" as const,
+			registeredAt: "2026-12-02T07:00:00Z",
+			cancelledAt: null,
+		},
+	};
+	expect(canSelfCancel(registered)).toBe(true);
+	expect(canSelfCancel({ ...registered, now: closesAt })).toBe(false);
+	expect(canSelfCancel(base)).toBe(false);
 });
 
 test("the registration operator must be an active KADEP and uses their own department", () => {
