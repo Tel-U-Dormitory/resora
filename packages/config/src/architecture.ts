@@ -155,6 +155,8 @@ const tableOwners: Record<string, string> = {
 	clean_dorm_periods: "clean-dorm",
 	clean_dorm_room_targets: "clean-dorm",
 	clean_dorm_inspections: "clean-dorm",
+	clean_dorm_media: "clean-dorm",
+	clean_dorm_upload_intents: "clean-dorm",
 	user: "identity",
 	account: "identity",
 	session: "identity",
