@@ -108,7 +108,8 @@ Desktop memakai komponen yang sama (`Page`, `ListGroup`, `StatusDot`, dst.) sehi
 | Portal DT (`features/dt/dt-portal-workspace.tsx`) | Diimplementasikan 2 Des 2026 (`fix/ui-ux-sr-dt`): `Page` + ikon Riwayat kehadiran & Scan QR, tab → `Segmented` (tersembunyi bila menu desktop terbuka), keanggotaan via `DetailList`, empat statistik dalam satu kartu |
 | Detail Kepanitiaan, formulir Events (header) | Diimplementasikan 2 Des 2026 (`fix/ui-ux-sr-dt`): `Page` dengan kembali; detail kepanitiaan: subjudul jumlah divisi/anggota + ikon Edit; formulir event: breadcrumb diganti app bar, isi form tidak berubah |
 | Kelola DT (`features/dt/dt-manager-workspace.tsx`) | Diimplementasikan 2 Des 2026 (`fix/ui-ux-sr-dt`): `Page` + ikon Perbarui, tab → chip row, FAB "Daftarkan calon DT" hanya di tab Daftar, statistik dalam satu kartu. Filter anggota di mobile masih bertumpuk (kandidat bottom sheet) |
-| Sisa Penilaian (input/formulir), Admin/CMS | Belum — migrasi ke `Page` berikutnya |
+| Penilaian: tab Poin & Kehadiran; filter Kelola DT | Diimplementasikan 2 Des 2026 (`fix/ui-ux-sr-dt`): rekap poin jadi kartu di <768px (total poin menonjol, NIM/hadir/RESORA/fallback di baris kedua), tabel tetap ≥768px; filter periode/gedung/status Kelola DT pindah ke `BottomSheet` di <640px. Matriks per-event tetap tabel bergulir |
+| Admin/CMS | Belum — khusus superadmin, di luar cakupan SR/DT |
 
 Aturan migrasi untuk modul berikutnya:
 

@@ -294,7 +294,32 @@ export function PenilaianPointsPanel({
 											}}
 										/>
 									</div>
-									<div className="overflow-x-auto">
+									<ul className="grid gap-2 md:hidden">
+										{visibleRows.map((row) => (
+											<li
+												key={row.userId}
+												className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 rounded-xl bg-surface-subtle px-3.5 py-3"
+											>
+												<p className="truncate font-semibold text-foreground text-sm">
+													{row.name}
+												</p>
+												<p className="row-span-2 text-right">
+													<span className="block font-bold text-foreground text-lg tabular-nums leading-tight">
+														{formatPenilaianScore(row.totalAttendancePoints)}
+													</span>
+													<span className="text-[0.6875rem] text-muted-foreground">
+														total poin
+													</span>
+												</p>
+												<p className="text-muted-foreground text-xs tabular-nums leading-relaxed">
+													{row.nim} · hadir {row.attendedCount}/{row.eventCount}{" "}
+													· RESORA {formatPenilaianScore(row.resoraPoints)} ·
+													fallback {formatPenilaianScore(row.fallbackPoints)}
+												</p>
+											</li>
+										))}
+									</ul>
+									<div className="hidden overflow-x-auto md:block">
 										<table className="w-full text-left text-sm">
 											<thead>
 												<tr className="border-border border-b text-muted-foreground text-xs">
