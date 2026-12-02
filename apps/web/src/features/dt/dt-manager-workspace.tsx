@@ -1,5 +1,7 @@
 "use client";
 
+import { BottomSheet } from "@resora/ui/components/bottom-sheet";
+
 import {
 	DropdownMenu,
 	DropdownMenuContent,
@@ -27,6 +29,7 @@ import {
 	RefreshCw,
 	RotateCcw,
 	Search,
+	SlidersHorizontal,
 	UserCheck,
 	UserX,
 	XCircle,
@@ -305,6 +308,74 @@ export function DtManagerWorkspace() {
 		);
 	}
 
+	const [filterSheetOpen, setFilterSheetOpen] = useState(false);
+	const activeFilterCount = [periodName, buildingId, status].filter(
+		Boolean,
+	).length;
+	const renderFilterFields = (prefix: string) => (
+		<>
+			<div className="w-full space-y-1.5 sm:w-40">
+				<Label htmlFor={`${prefix}-period`} className="text-xs">
+					Periode
+				</Label>
+				<Select
+					id={`${prefix}-period`}
+					value={periodName}
+					onChange={(e) => {
+						setPeriodName(e.target.value);
+						setPage(0);
+					}}
+				>
+					<option value="">Semua periode</option>
+					{(listQuery.data?.periodOptions ?? []).map((p) => (
+						<option key={p} value={p}>
+							{p}
+						</option>
+					))}
+				</Select>
+			</div>
+			<div className="w-full space-y-1.5 sm:w-40">
+				<Label htmlFor={`${prefix}-bldg`} className="text-xs">
+					Gedung
+				</Label>
+				<Select
+					id={`${prefix}-bldg`}
+					value={buildingId}
+					onChange={(e) => {
+						setBuildingId(e.target.value);
+						setPage(0);
+					}}
+				>
+					<option value="">Semua gedung</option>
+					{references.buildings.map((b) => (
+						<option key={b.id} value={b.id}>
+							{b.name}
+						</option>
+					))}
+				</Select>
+			</div>
+			<div className="w-full space-y-1.5 sm:w-40">
+				<Label htmlFor={`${prefix}-status`} className="text-xs">
+					Status
+				</Label>
+				<Select
+					id={`${prefix}-status`}
+					value={status}
+					onChange={(e) => {
+						setStatus(e.target.value as DtEffectiveStatus | "");
+						setPage(0);
+					}}
+				>
+					<option value="">Semua status</option>
+					{Object.entries(DT_STATUS_LABELS).map(([code, label]) => (
+						<option key={code} value={code}>
+							{String(label)}
+						</option>
+					))}
+				</Select>
+			</div>
+		</>
+	);
 	const tabs = [
 		{ id: "members", label: "Daftar & Kelola DT" },
 		{ id: "events", label: "Absensi & Event DT" },
@@ -391,111 +462,106 @@ export function DtManagerWorkspace() {
 				)}
 
 				{activeTab !== "events" && (
-					<Card>
-						<CardContent className="p-3.5 sm:p-4">
-							<div className="flex flex-wrap items-end gap-3">
-								<div className="min-w-52 flex-1 space-y-1.5">
-									<Label htmlFor="dt-search" className="text-xs">
-										Cari nama / NIM / proker
-									</Label>
-									<div className="relative">
-										<Search
-											size={15}
-											aria-hidden="true"
-											className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-muted-foreground"
-										/>
-										<Input
-											id="dt-search"
-											type="search"
-											maxLength={100}
-											placeholder="Cari anggota DT…"
-											value={search}
-											className="pl-9"
-											onChange={(e) => {
-												setSearch(e.target.value);
-												setPage(0);
-											}}
-										/>
-									</div>
-								</div>
-								<div className="w-full space-y-1.5 sm:w-40">
-									<Label htmlFor="dt-filter-period" className="text-xs">
-										Periode
-									</Label>
-									<Select
-										id="dt-filter-period"
-										value={periodName}
+					<section
+						aria-label="Filter anggota DT"
+						className="rounded-xl bg-surface p-3.5 shadow-[var(--elevation-card)] sm:p-4"
+					>
+						<div className="flex flex-wrap items-end gap-3">
+							<div className="min-w-52 flex-1 space-y-1.5">
+								<Label htmlFor="dt-search" className="text-xs">
+									Cari nama / NIM / proker
+								</Label>
+								<div className="relative">
+									<Search
+										size={15}
+										aria-hidden="true"
+										className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-muted-foreground"
+									/>
+									<Input
+										id="dt-search"
+										type="search"
+										maxLength={100}
+										placeholder="Cari anggota DT…"
+										value={search}
+										className="pl-9"
 										onChange={(e) => {
-											setPeriodName(e.target.value);
-											setPage(0);
-										}}
-									>
-										<option value="">Semua periode</option>
-										{(listQuery.data?.periodOptions ?? []).map((p) => (
-											<option key={p} value={p}>
-												{p}
-											</option>
-										))}
-									</Select>
-								</div>
-								<div className="w-full space-y-1.5 sm:w-40">
-									<Label htmlFor="dt-filter-bldg" className="text-xs">
-										Gedung
-									</Label>
-									<Select
-										id="dt-filter-bldg"
-										value={buildingId}
-										onChange={(e) => {
-											setBuildingId(e.target.value);
-											setPage(0);
-										}}
-									>
-										<option value="">Semua gedung</option>
-										{references.buildings.map((b) => (
-											<option key={b.id} value={b.id}>
-												{b.name}
-											</option>
-										))}
-									</Select>
-								</div>
-								<div className="w-full space-y-1.5 sm:w-40">
-									<Label htmlFor="dt-filter-status" className="text-xs">
-										Status
-									</Label>
-									<Select
-										id="dt-filter-status"
-										value={status}
-										onChange={(e) => {
-											setStatus(e.target.value as DtEffectiveStatus | "");
-											setPage(0);
-										}}
-									>
-										<option value="">Semua status</option>
-										{Object.entries(DT_STATUS_LABELS).map(([code, label]) => (
-											<option key={code} value={code}>
-												{String(label)}
-											</option>
-										))}
-									</Select>
-								</div>
-								{hasFilters && (
-									<IconAction
-										label="Reset filter DT"
-										tooltip="Reset filter"
-										icon={<RotateCcw size={15} aria-hidden="true" />}
-										onClick={() => {
-											setSearch("");
-											setPeriodName("");
-											setBuildingId("");
-											setStatus("");
+											setSearch(e.target.value);
 											setPage(0);
 										}}
 									/>
-								)}
+								</div>
 							</div>
-						</CardContent>
-					</Card>
+							<button
+								type="button"
+								className="n-icon-btn relative size-11 shrink-0 rounded-xl border border-border bg-surface sm:hidden"
+								aria-label={
+									activeFilterCount
+										? `Filter, ${activeFilterCount} aktif`
+										: "Buka filter"
+								}
+								onClick={() => setFilterSheetOpen(true)}
+							>
+								<SlidersHorizontal size={18} aria-hidden="true" />
+								{activeFilterCount > 0 && (
+									<span className="absolute -top-1 -right-1 grid size-5 place-items-center rounded-full bg-primary font-semibold text-[0.6875rem] text-white">
+										{activeFilterCount}
+									</span>
+								)}
+							</button>
+							<div className="hidden flex-wrap items-end gap-3 sm:flex">
+								{renderFilterFields("dt-filter")}
+							</div>
+							{hasFilters && (
+								<IconAction
+									label="Reset filter DT"
+									tooltip="Reset filter"
+									icon={<RotateCcw size={15} aria-hidden="true" />}
+									onClick={() => {
+										setSearch("");
+										setPeriodName("");
+										setBuildingId("");
+										setStatus("");
+										setPage(0);
+									}}
+								/>
+							)}
+						</div>
+					</section>
 				)}
+				<BottomSheet
+					open={filterSheetOpen}
+					onOpenChange={setFilterSheetOpen}
+					title="Filter anggota DT"
+					footer={
+						<div className="flex gap-2">
+							<Button
+								variant="outline"
+								size="lg"
+								className="flex-1"
+								disabled={!activeFilterCount}
+								onClick={() => {
+									setPeriodName("");
+									setBuildingId("");
+									setStatus("");
+									setPage(0);
+								}}
+							>
+								Hapus
+							</Button>
+							<Button
+								size="lg"
+								className="flex-1"
+								onClick={() => setFilterSheetOpen(false)}
+							>
+								Selesai
+							</Button>
+						</div>
+					}
+				>
+					<div className="grid gap-4 [&>div]:w-full">
+						{renderFilterFields("dt-sheet")}
+					</div>
+				</BottomSheet>
 
 				{activeTab === "events" && (
 					<Card>
