@@ -15,6 +15,32 @@ import {
 import { user } from "./auth";
 import { buildings } from "./identity";
 
+// Derived identity of a reported student: one row per normalized NIM so repeat
+// reports share the same offender. It is not a validated student master.
+export const violationsOffenders = pgTable(
+	"violations_offenders",
+	{
+		id: uuid("id").defaultRandom().primaryKey(),
+		code: text("code").notNull(),
+		nimKey: text("nim_key").notNull(),
+		createdAt: timestamp("created_at", { withTimezone: true })
+			.defaultNow()
+			.notNull(),
+	},
+	(t) => [
+		check(
+			"violations_offenders_code_valid",
+			sql`${t.code} ~ '^PLR-[0-9A-HJKMNP-TV-Z]{10}$'`,
+		),
+		check(
+			"violations_offenders_nim_key_nonblank",
+			sql`length(btrim(${t.nimKey})) > 0`,
+		),
+		uniqueIndex("violations_offenders_code_idx").on(t.code),
+		uniqueIndex("violations_offenders_nim_key_idx").on(t.nimKey),
+	],
+).enableRLS();
+
 export const violationsReports = pgTable(
 	"violations_reports",
 	{
@@ -22,6 +48,10 @@ export const violationsReports = pgTable(
 		publicCode: text("public_code").notNull(),
 		studentName: text("student_name").notNull(),
 		studentNim: text("student_nim").notNull(),
+		offenderId: uuid("offender_id")
+			.notNull()
+			.references(() => violationsOffenders.id),
+		violationType: text("violation_type").notNull(),
 		incidentDate: date("incident_date", { mode: "string" }).notNull(),
 		description: text("description").notNull(),
 		reporterUserId: text("reporter_user_id")
@@ -55,6 +85,10 @@ export const violationsReports = pgTable(
 			"violations_reports_required_text_nonblank",
 			sql`length(btrim(${t.studentName})) > 0 AND length(btrim(${t.studentNim})) > 0 AND length(btrim(${t.description})) > 0 AND length(btrim(${t.recordedBuildingName})) > 0 AND length(btrim(${t.ktmObjectKey})) > 0 AND length(btrim(${t.ktmContentType})) > 0`,
 		),
+		check(
+			"violations_reports_violation_type_valid",
+			sql`${t.violationType} IN ('MEROKOK', 'MABUK', 'MENCURI', 'PULANG_MALAM', 'GADUH', 'LAINNYA')`,
+		),
 		check("violations_reports_ktm_size_valid", sql`${t.ktmSizeBytes} > 0`),
 		check("violations_reports_version_valid", sql`${t.version} > 0`),
 		check(
@@ -73,6 +107,11 @@ export const violationsReports = pgTable(
 		),
 		index("violations_reports_reporter_date_idx").on(
 			t.reporterUserId,
+			t.incidentDate,
+		),
+		index("violations_reports_offender_idx").on(t.offenderId),
+		index("violations_reports_type_date_idx").on(
+			t.violationType,
 			t.incidentDate,
 		),
 		index("violations_reports_active_date_idx")

@@ -40,9 +40,11 @@ apps/web/src/
   components/event-feedback.tsx  reused display labels, date formatting and errors
   utils/internal-event-queries.ts  actual shared cache invalidation workflow
 packages/api/src/
-  routers/index.ts             tRPC composition
-  transport/attendance.router.ts  unchanged attendance.* compatibility namespace
-  contracts/attendance.ts      existing composite transport inputs; server validation
+  routers/index.ts             tRPC composition root; the only importer of `*.router.ts`
+  transport/                   routers for multi-owner workflows (activity, attendance, dt)
+  contracts/attendance.ts      attendance.* compatibility contract; composes owner inputs
+  utils/                       technical kernel: database clock, LIKE escape, Jakarta date,
+                               uploaded-image pipeline (no business rules or tables)
   application/internal-events/
     index.ts                   explicit atomic workflow entry
     context.ts                 lock/authorization coordination
@@ -56,8 +58,11 @@ packages/api/src/
     broadcast/                announcement lifecycle
     violations/               violation reports, private KTM lifecycle, audits and source analytics API
     cms/                      website CMS content, CMS media publication and public read API
+    activity/ aspiration/ clean-dorm/ daily-log/ dt/ penilaian/  later approved owners
+    <owner>/<owner>.router.ts module transport, mounted by routers/index.ts only
     <owner>/tests/integration/ owner-local guarded PostgreSQL suites
-packages/db/src/               central Drizzle schema, FKs and immutable migration history
+packages/db/src/               central Drizzle schema, FKs and immutable migration history;
+                               schema/<owner>.ts defines only that owner's tables
 packages/config/src/architecture.ts  executable boundary policy
 ```
 
@@ -65,6 +70,13 @@ packages/config/src/architecture.ts  executable boundary policy
 
 - Domain consumers import explicit `.public.ts` server operations or `.contracts.ts`
   browser-safe data/helper entry points. No wildcard API package export is available.
+  A public entry never re-exports the module's tRPC router: routers are transport and
+  only `routers/index.ts` mounts them, so module-to-module calls stay in-process
+  function calls and browser-to-server calls always go through tRPC.
+- Each owner validates its own inputs (`event.inputs.ts`, `attendance.inputs.ts`);
+  `contracts/attendance.ts` only composes them for the legacy `attendance.*` routes.
+- The current dependency DAG is recorded in
+  [ADR 0006](decisions/0006-modular-monolith.md#boundary-alignment-follow-up--2026-12-02).
 - Identity owns account/organization data and provider integration. Historical author
   names are obtained through `getUserDisplayNames` in one batch per result page.
 - Events owns `events`, invitation snapshots and event audits. Attendance owns sessions,
@@ -112,8 +124,12 @@ is introduced. The existing SUPERADMIN advanced-edit exception is preserved.
 
 Run `pnpm check:architecture`. CI runs it before lint, types, unit tests and builds.
 There are no transitional import exceptions. The checker resolves aliases/relative
-imports, rejects private cross-owner imports and domain/feature cycles, checks table
-imports and explicit SQL/relational access, and traverses browser runtime dependencies.
+imports, rejects private cross-owner imports, router imports outside the composition
+root and domain/feature cycles (contract imports included), checks table imports and
+explicit SQL/relational access for every production location (ownerless code such as
+transport, utils, `apps/server` and `apps/web` may not touch tables at all), and
+traverses browser runtime dependencies. The single sanctioned read-only cross-owner
+access, authentication resolving an active DT actor, is listed in ADR 0006.
 Production code cannot import test suites or fixtures. Tests and test-support folders
 are outside the production ownership graph; this is not an exception for application code.
 Dynamic SQL assembled at runtime still requires review and integration tests; static
@@ -639,19 +655,24 @@ bucket, and form a public URL. Use the S3-compatible endpoint and region `auto` 
 Do not install a separate SDK per domain or add a provider adapter framework,
 generic CRUD router, standalone file service deployment, or media-library UI.
 
-Proposed responsibilities:
+Responsibilities as implemented (decision 2026-12-02; this supersedes the earlier
+proposal of one shared `modules/files` owner for every upload intent, which was
+never built):
 
 - `packages/storage`: configuration passed from the server; narrowly named
   signing, read/write, metadata, copy and delete operations as actually needed.
   It has no DB access, user permission logic or browser export.
-- `packages/api/src/modules/files`: one shared backend owner for upload intents,
-  technical file metadata and retryable cleanup/publication work. It uses the
-  storage package and exposes narrow internal `files.public.ts` operations.
-  This is shared file lifecycle ownership, not an authority to access all files.
-- Consuming domains (`cms`, `violations`, `evaluation`, names subject to module
-  implementation review): own their business records, explicit file references,
-  purpose-specific limits, authorization and business audits. Their protected
-  procedures authorize a concrete purpose/resource before invoking Files.
+- `packages/api/src/utils/uploaded-image.ts`: the one stateless verification
+  pipeline (`promoteUploadedImage`: bounded read-back, signature/format/dimension
+  checks, full decode, internal copy to the canonical key, post-copy check). It owns
+  no tables and makes no authorization decision.
+- Consuming modules (`violations`, `cms`, `daily-log`): each owns its upload-intent,
+  media and audit tables, purpose-specific limits, authorization and error codes,
+  and calls the shared pipeline. Keeping intents per owner preserves table
+  isolation without duplicating logic; merging them would need a reviewed
+  migration and gains no behavior.
+- `apps/web/src/utils/image-upload.ts`: the one browser helper for local
+  compression and the direct presigned PUT, used by every upload screen.
 - `packages/db`: central Drizzle schema/migration composition as today. A consumer
   must not query Files' private tables. Compose record creation/attachment and
   audit atomically through owner operations sharing the DB transaction.
@@ -662,9 +683,16 @@ Proposed responsibilities:
   appropriate; extract shared upload UI only for demonstrated common behavior.
 
 The storage package is included in the architecture source graph and browser
-runtime-import ban. Add Files module exports, table ownership and negative boundary
-fixtures when the first consumer's schema/API is reviewed. Keep modules shallow;
-no mandatory service/repository layers or empty future consumers.
+runtime-import ban. Upload tables are declared under their owning module in the
+boundary checker. Keep modules shallow; no mandatory service/repository layers or
+empty future consumers.
+
+**Data flow guarantee.** The API never receives file bytes from a client: tRPC
+carries only `{ contentType }` (intent) and `{ uploadIntentId }` (completion), and
+PostgreSQL stores only object keys and metadata (size, type, dimensions). The server
+reads at most the purpose limit back from private storage once, solely to verify the
+content before binding it, because a declared MIME type or HEAD metadata is not
+evidence of a safe image.
 
 #### Buckets, identity and access
 

@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
 import type { ActiveIdentity } from "@resora/auth/sr-access";
+import { jakartaDate as wibDate } from "../../utils/time";
 import {
 	canManageAspiration,
 	canSubmitAspiration,
@@ -11,7 +12,7 @@ import {
 	aspirationStatusSchema,
 	aspirationSubmitSchema,
 } from "./aspiration.contracts";
-import { aspirationSubjectKey, wibDate } from "./aspiration.service";
+import { aspirationSubjectKey } from "./aspiration.service";
 
 function sr(
 	departmentCode: string,

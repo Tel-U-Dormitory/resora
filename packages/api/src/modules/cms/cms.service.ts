@@ -10,18 +10,16 @@ import {
 } from "@resora/db/schema/cms";
 import type { ObjectStorage } from "@resora/storage";
 import { TRPCError } from "@trpc/server";
-import {
-	and,
-	asc,
-	count,
-	desc,
-	eq,
-	ilike,
-	inArray,
-	or,
-	sql,
-} from "drizzle-orm";
+import { and, asc, count, desc, eq, ilike, inArray, or } from "drizzle-orm";
 import type { z } from "zod";
+import { databaseNow, escapeLike } from "../../utils/database";
+import {
+	privateDownloadUrl,
+	promoteUploadedImage,
+	requireStorage,
+	reserveUploadTarget,
+	UploadedImageInvalidError,
+} from "../../utils/uploaded-image";
 import {
 	canManageCms,
 	getLiveOperationalIdentity,
@@ -39,7 +37,6 @@ import type {
 	cmsUploadIntentSchema,
 } from "./cms.contracts";
 import { CMS_MAX_IMAGE_BYTES } from "./cms.contracts";
-import { validateCmsImage } from "./cms-image";
 import { pendingMediaSyncCount, syncPublicMedia } from "./cms-media-sync";
 
 type Tx = DatabaseTransaction;
@@ -54,20 +51,6 @@ function fail(
 		| "PRECONDITION_FAILED",
 ): never {
 	throw new TRPCError({ code, message });
-}
-
-function requireStorage(storage: ObjectStorage | undefined): ObjectStorage {
-	if (!storage) fail("CMS_STORAGE_UNAVAILABLE", "PRECONDITION_FAILED");
-	return storage;
-}
-
-async function dbNow(tx: Tx) {
-	const result = await tx.execute<{ now: Date }>(
-		sql`SELECT clock_timestamp() AS now`,
-	);
-	const now = new Date(result.rows[0]?.now ?? Number.NaN);
-	if (!Number.isFinite(now.getTime())) throw Error("Database time unavailable");
-	return now;
 }
 
 // Session identity is a hint only; every operation rechecks live access in its tx.
@@ -214,18 +197,17 @@ export async function createCmsUploadIntent(
 	identity: ActiveIdentity,
 	input: z.infer<typeof cmsUploadIntentSchema>,
 ) {
-	const objectStorage = requireStorage(storage);
+	const objectStorage = requireStorage(storage, "CMS_STORAGE_UNAVAILABLE");
 	precheck(identity);
 	return db.transaction(async (tx) => {
 		const live = await requireEditor(tx, identity);
-		const now = await dbNow(tx);
-		const id = randomUUID();
-		const temporaryObjectKey = `cms/tmp/${randomUUID()}`;
-		const expiresAt = new Date(now.getTime() + 5 * 60 * 1000);
-		const upload = await objectStorage.createPrivateUploadUrl(
-			temporaryObjectKey,
-			input.contentType,
-		);
+		const now = await databaseNow(tx);
+		const { id, temporaryObjectKey, expiresAt, upload } =
+			await reserveUploadTarget(objectStorage, {
+				keyPrefix: "cms",
+				contentType: input.contentType,
+				now,
+			});
 		await tx.insert(cmsUploadIntents).values({
 			id,
 			uploaderUserId: live.userId,
@@ -237,20 +219,13 @@ export async function createCmsUploadIntent(
 	});
 }
 
-async function previewUrl(storage: ObjectStorage | undefined, key: string) {
-	if (!storage) return null;
-	return (
-		(await storage.createPrivateDownloadUrl(key).catch(() => null))?.url ?? null
-	);
-}
-
 export async function completeCmsUpload(
 	db: Database,
 	storage: ObjectStorage | undefined,
 	identity: ActiveIdentity,
 	input: z.infer<typeof cmsCompleteUploadSchema>,
 ) {
-	const objectStorage = requireStorage(storage);
+	const objectStorage = requireStorage(storage, "CMS_STORAGE_UNAVAILABLE");
 	precheck(identity);
 	type Preflight =
 		| { kind: "replay"; mediaId: string }
@@ -269,7 +244,7 @@ export async function completeCmsUpload(
 		if (!intent) fail("CMS_UPLOAD_INTENT_INVALID", "BAD_REQUEST");
 		if (intent.consumedAt && intent.resultMediaId)
 			return { kind: "replay", mediaId: intent.resultMediaId };
-		if (intent.expiresAt <= (await dbNow(tx)))
+		if (intent.expiresAt <= (await databaseNow(tx)))
 			fail("CMS_UPLOAD_INTENT_INVALID", "BAD_REQUEST");
 		return {
 			kind: "upload",
@@ -287,48 +262,26 @@ export async function completeCmsUpload(
 			mediaId: media.id,
 			width: media.width,
 			height: media.height,
-			previewUrl: await previewUrl(objectStorage, media.privateObjectKey),
+			previewUrl: await privateDownloadUrl(
+				objectStorage,
+				media.privateObjectKey,
+			),
 			replayed: true,
 		};
 	}
 
-	const source = await objectStorage.getPrivateObjectMetadata(
-		preflight.temporaryObjectKey,
-	);
-	if (
-		!source?.size ||
-		source.size > CMS_MAX_IMAGE_BYTES ||
-		source.contentType !== preflight.contentType
-	)
-		fail("CMS_IMAGE_INVALID", "BAD_REQUEST");
-	const original = await objectStorage.getPrivateObjectBytes(
-		preflight.temporaryObjectKey,
-		CMS_MAX_IMAGE_BYTES,
-	);
-	if (
-		original.contentType !== preflight.contentType ||
-		original.bytes.byteLength !== source.size
-	)
-		fail("CMS_IMAGE_INVALID", "BAD_REQUEST");
-	const validated = await validateCmsImage(
-		original.bytes,
-		preflight.contentType,
-	).catch(() => fail("CMS_IMAGE_INVALID", "BAD_REQUEST"));
-	// Canonical key was never signed for a browser write.
 	const finalKey = `cms/media/${randomUUID()}`;
-	await objectStorage.copyPrivateObject(
-		preflight.temporaryObjectKey,
-		finalKey,
-		validated.contentType,
-	);
-	try {
-		const stored = await objectStorage.getPrivateObjectMetadata(finalKey);
-		if (
-			!stored ||
-			stored.size !== validated.sizeBytes ||
-			stored.contentType !== validated.contentType
-		)
+	const validated = await promoteUploadedImage(objectStorage, {
+		sourceKey: preflight.temporaryObjectKey,
+		targetKey: finalKey,
+		contentType: preflight.contentType,
+		maxBytes: CMS_MAX_IMAGE_BYTES,
+	}).catch((error) => {
+		if (error instanceof UploadedImageInvalidError)
 			fail("CMS_IMAGE_INVALID", "BAD_REQUEST");
+		throw error;
+	});
+	try {
 		const result = await db.transaction(async (tx) => {
 			const live = await requireEditor(tx, identity);
 			const [intent] = await tx
@@ -341,7 +294,7 @@ export async function completeCmsUpload(
 					),
 				)
 				.for("update");
-			const now = await dbNow(tx);
+			const now = await databaseNow(tx);
 			if (!intent || intent.consumedAt || intent.expiresAt <= now)
 				fail("CMS_UPLOAD_INTENT_INVALID", "BAD_REQUEST");
 			const [media] = await tx
@@ -370,7 +323,7 @@ export async function completeCmsUpload(
 			mediaId: result,
 			width: validated.width,
 			height: validated.height,
-			previewUrl: await previewUrl(objectStorage, finalKey),
+			previewUrl: await privateDownloadUrl(objectStorage, finalKey),
 			replayed: false,
 		};
 	} catch (error) {
@@ -388,7 +341,7 @@ export async function createCmsContent(
 	return db.transaction(async (tx) => {
 		const live = await requireEditor(tx, identity);
 		await assertMediaAttachable(tx, live.userId, input.media);
-		const now = await dbNow(tx);
+		const now = await databaseNow(tx);
 		const [content] = await tx
 			.insert(cmsContents)
 			.values({
@@ -444,7 +397,7 @@ export async function updateCmsContent(
 		if (content.status === "PUBLISHED" && input.media.length && !storage)
 			fail("CMS_STORAGE_UNAVAILABLE", "PRECONDITION_FAILED");
 		const before = await contentMedia(tx, content.id);
-		const now = await dbNow(tx);
+		const now = await databaseNow(tx);
 		await tx
 			.update(cmsContents)
 			.set({
@@ -500,7 +453,7 @@ export async function publishCmsContent(
 		const media = await contentMedia(tx, content.id);
 		if (media.length && !storage)
 			fail("CMS_STORAGE_UNAVAILABLE", "PRECONDITION_FAILED");
-		const now = await dbNow(tx);
+		const now = await databaseNow(tx);
 		await tx
 			.update(cmsContents)
 			.set({
@@ -544,7 +497,7 @@ export async function unpublishCmsContent(
 		);
 		if (content.status !== "PUBLISHED")
 			fail("CMS_TRANSITION_INVALID", "BAD_REQUEST");
-		const now = await dbNow(tx);
+		const now = await databaseNow(tx);
 		await tx
 			.update(cmsContents)
 			.set({
@@ -636,8 +589,8 @@ export async function listCmsContents(
 			input.status ? eq(cmsContents.status, input.status) : undefined,
 			input.query
 				? or(
-						ilike(cmsContents.title, `%${input.query}%`),
-						ilike(cmsContents.summary, `%${input.query}%`),
+						ilike(cmsContents.title, `%${escapeLike(input.query)}%`),
+						ilike(cmsContents.summary, `%${escapeLike(input.query)}%`),
 					)
 				: undefined,
 		);
@@ -720,7 +673,7 @@ export async function cmsContentDetail(
 	const media = await Promise.all(
 		detail.media.map(async ({ privateObjectKey, ...item }) => ({
 			...item,
-			previewUrl: await previewUrl(storage, privateObjectKey),
+			previewUrl: await privateDownloadUrl(storage, privateObjectKey),
 		})),
 	);
 	return {

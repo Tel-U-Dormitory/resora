@@ -30,6 +30,11 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { IconAction } from "@/components/ui/icon-action";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import {
+	ImageUploadError,
+	prepareImageForUpload,
+	putToPresignedUrl,
+} from "@/utils/image-upload";
 import { trpc, trpcClient } from "@/utils/trpc";
 import { StatusPill } from "./cms-list";
 import {
@@ -42,7 +47,6 @@ import {
 	cmsErrorMessage,
 	contentTypeLabel,
 	formatWib,
-	prepareCmsImage,
 	toParagraphs,
 } from "./cms-ui";
 
@@ -97,17 +101,14 @@ function validate(draft: Draft) {
 }
 
 async function uploadImage(file: File) {
-	const blob = await prepareCmsImage(file);
+	const blob = await prepareImageForUpload(file, "Gambar");
 	const intent = await trpcClient.cms.createUploadIntent.mutate({
 		contentType: "image/jpeg",
 	});
-	const response = await fetch(intent.upload.url, {
-		method: intent.upload.method,
-		headers: intent.upload.headers,
-		body: blob,
-	}).catch(() => null);
-	if (!response?.ok)
-		throw new Error("Gambar gagal diunggah. Periksa koneksi lalu coba lagi.");
+	if (!(await putToPresignedUrl(intent.upload, blob)))
+		throw new ImageUploadError(
+			"Gambar gagal diunggah. Periksa koneksi lalu coba lagi.",
+		);
 	return trpcClient.cms.completeUpload.mutate({
 		uploadIntentId: intent.uploadIntentId,
 	});

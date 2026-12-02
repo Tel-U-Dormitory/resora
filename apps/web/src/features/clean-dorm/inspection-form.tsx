@@ -33,6 +33,7 @@ import { formatEventSchedule } from "@/components/event-feedback";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
+import { prepareImageForUpload, putToPresignedUrl } from "@/utils/image-upload";
 import { queryErrorMessage } from "@/utils/request-error";
 import { getPersonalTrpc } from "@/utils/trpc";
 import { CleanDormError, CleanDormLoading, PeriodBadge } from "./presentation";
@@ -60,7 +61,6 @@ const scoreFormat = new Intl.NumberFormat("id-ID", {
 	maximumFractionDigits: 2,
 });
 const acceptMediaAttr = cleanDormMediaTypes.join(",");
-const maxEdge = 1600;
 
 function formatBytes(bytes: number) {
 	if (bytes >= 1024 * 1024) {
@@ -78,29 +78,6 @@ function toLocalMediaItems(items: PresentedMedia[]): LocalMediaItem[] {
 		sizeBytes: item.sizeBytes,
 		status: "ready",
 	}));
-}
-
-async function prepareImageBlob(file: File): Promise<Blob> {
-	try {
-		const bitmap = await createImageBitmap(file, {
-			imageOrientation: "from-image",
-		});
-		const scale = Math.min(1, maxEdge / Math.max(bitmap.width, bitmap.height));
-		const canvas = document.createElement("canvas");
-		canvas.width = Math.round(bitmap.width * scale);
-		canvas.height = Math.round(bitmap.height * scale);
-		canvas
-			.getContext("2d")
-			?.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-		bitmap.close();
-		const blob = await new Promise<Blob | null>((resolve) =>
-			canvas.toBlob(resolve, "image/jpeg", 0.85),
-		);
-		if (blob && blob.size <= cleanDormMaxMediaBytes) return blob;
-	} catch {
-		/* Fall back to original file below. */
-	}
-	return file;
 }
 
 function inferMediaContentType(file: File): CleanDormMediaContentType | null {
@@ -500,7 +477,14 @@ function InspectionDraftForm({
 		}));
 
 		try {
-			const payload: Blob = isImage ? await prepareImageBlob(file) : file;
+			const payload: Blob = isImage
+				? await prepareImageForUpload(
+						file.type
+							? file
+							: new File([file], file.name, { type: detectedType }),
+						"Foto",
+					)
+				: file;
 			if (payload.size < 1 || payload.size > cleanDormMaxMediaBytes) {
 				throw new Error("Ukuran file maksimal 10 MB per file.");
 			}
@@ -508,12 +492,8 @@ function InspectionDraftForm({
 				isImage && payload.type ? payload.type : detectedType
 			) as CleanDormMediaContentType;
 			const intent = await uploadIntent.mutateAsync({ contentType });
-			const response = await fetch(intent.upload.url, {
-				method: intent.upload.method,
-				headers: intent.upload.headers,
-				body: payload,
-			});
-			if (!response.ok) {
+			const uploaded = await putToPresignedUrl(intent.upload, payload);
+			if (!uploaded) {
 				throw new Error("Gagal mengunggah file ke penyimpanan.");
 			}
 			const completed = await completeUpload.mutateAsync({

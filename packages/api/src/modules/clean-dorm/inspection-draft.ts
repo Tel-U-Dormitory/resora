@@ -11,6 +11,12 @@ import type { ObjectStorage } from "@resora/storage";
 import { TRPCError } from "@trpc/server";
 import { and, asc, eq, inArray, isNull, sql } from "drizzle-orm";
 import type { z } from "zod";
+import { databaseNow } from "../../utils/database";
+import {
+	privateDownloadUrl,
+	requireStorage,
+	reserveUploadTarget,
+} from "../../utils/uploaded-image";
 import {
 	getLiveOperationalIdentity,
 	getUserDisplayNames,
@@ -44,33 +50,7 @@ export type PresentedInspectionMedia = {
 	url: string | null;
 };
 
-function requireStorage(storage: ObjectStorage | undefined): ObjectStorage {
-	if (!storage) {
-		throw new TRPCError({
-			code: "PRECONDITION_FAILED",
-			message: "Penyimpanan media R2 belum dikonfigurasi.",
-		});
-	}
-	return storage;
-}
-
-async function dbNow(tx: DatabaseTransaction) {
-	const result = await tx.execute<{ now: Date }>(
-		sql`SELECT clock_timestamp() AS now`,
-	);
-	const now = new Date(result.rows[0]?.now ?? Number.NaN);
-	if (!Number.isFinite(now.getTime())) {
-		throw new Error("Database time unavailable");
-	}
-	return now;
-}
-
-async function signedUrl(storage: ObjectStorage | undefined, key: string) {
-	if (!storage) return null;
-	return (
-		(await storage.createPrivateDownloadUrl(key).catch(() => null))?.url ?? null
-	);
-}
+const storageUnavailableMessage = "Penyimpanan media R2 belum dikonfigurasi.";
 
 function ownedDraft({ periodId, roomId }: Target, userId: string) {
 	return and(
@@ -161,7 +141,7 @@ async function presentDraft(
 			sizeBytes: row.sizeBytes,
 			width: row.width,
 			height: row.height,
-			url: await signedUrl(storage, row.privateObjectKey),
+			url: await privateDownloadUrl(storage, row.privateObjectKey),
 		};
 		if (row.section === "BATHROOM") grouped.bathroom.push(item);
 		else if (row.section === "BEDROOM") grouped.bedroom.push(item);
@@ -315,17 +295,16 @@ export function createCleanDormUploadIntent(
 	userId: string,
 	input: z.infer<typeof cleanDormUploadIntentInput>,
 ) {
-	const objectStorage = requireStorage(storage);
+	const objectStorage = requireStorage(storage, storageUnavailableMessage);
 	return db.transaction(async (tx) => {
 		requireInspector(await getLiveOperationalIdentity(tx, userId));
-		const now = await dbNow(tx);
-		const id = randomUUID();
-		const temporaryObjectKey = `clean-dorm/tmp/${randomUUID()}`;
-		const expiresAt = new Date(now.getTime() + 5 * 60 * 1000);
-		const upload = await objectStorage.createPrivateUploadUrl(
-			temporaryObjectKey,
-			input.contentType,
-		);
+		const now = await databaseNow(tx);
+		const { id, temporaryObjectKey, expiresAt, upload } =
+			await reserveUploadTarget(objectStorage, {
+				keyPrefix: "clean-dorm",
+				contentType: input.contentType,
+				now,
+			});
 		await tx.insert(cleanDormUploadIntents).values({
 			id,
 			uploaderUserId: userId,
@@ -344,7 +323,7 @@ export async function completeCleanDormUpload(
 	userId: string,
 	input: z.infer<typeof cleanDormCompleteUploadInput>,
 ) {
-	const objectStorage = requireStorage(storage);
+	const objectStorage = requireStorage(storage, storageUnavailableMessage);
 	const intent = await db.transaction(async (tx) => {
 		requireInspector(await getLiveOperationalIdentity(tx, userId));
 		const [row] = await tx
@@ -362,7 +341,7 @@ export async function completeCleanDormUpload(
 				message: "Sesi unggah tidak ditemukan.",
 			});
 		}
-		if (!row.consumedAt && row.expiresAt <= (await dbNow(tx))) {
+		if (!row.consumedAt && row.expiresAt <= (await databaseNow(tx))) {
 			throw new TRPCError({
 				code: "BAD_REQUEST",
 				message: "Sesi unggah telah kedaluwarsa. Unggah ulang file Anda.",
@@ -389,7 +368,7 @@ export async function completeCleanDormUpload(
 			sizeBytes: media.sizeBytes,
 			width: media.width,
 			height: media.height,
-			url: await signedUrl(objectStorage, media.privateObjectKey),
+			url: await privateDownloadUrl(objectStorage, media.privateObjectKey),
 		};
 	}
 
@@ -446,7 +425,7 @@ export async function completeCleanDormUpload(
 					),
 				)
 				.for("update");
-			const now = await dbNow(tx);
+			const now = await databaseNow(tx);
 			if (!locked || locked.consumedAt || locked.expiresAt <= now) {
 				throw new TRPCError({
 					code: "BAD_REQUEST",
@@ -485,7 +464,7 @@ export async function completeCleanDormUpload(
 			sizeBytes: validated.sizeBytes,
 			width: validated.width,
 			height: validated.height,
-			url: await signedUrl(objectStorage, finalKey),
+			url: await privateDownloadUrl(objectStorage, finalKey),
 		};
 	} catch (error) {
 		await objectStorage.deletePrivateObject(finalKey).catch(() => undefined);

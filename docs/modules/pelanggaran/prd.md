@@ -53,10 +53,10 @@ Kolom Keputusan PM menjadi acuan, termasuk ketika kolom Status Sumber masih meny
 
 **Di luar scope implementasi:**
 
-- FR-VIOL-006 Pending: kategori resmi belum tersedia; [RSA-31](https://telkomdormitory.atlassian.net/browse/RSA-31) adalah keputusan backlog dan tidak memblokir P1. Jangan menambah field kategori, termasuk opsional, sebelum persetujuan baru.
+- FR-VIOL-006 (kategori): **disetujui 2026-12-02** untuk keperluan analitik dan supervisi, dengan enam jenis tetap — Merokok, Mabuk, Mencuri, Pulang malam, Gaduh, Lainnya ([RSA-31](https://telkomdormitory.atlassian.net/browse/RSA-31)). Jenis wajib saat membuat laporan; nilai lain atau jenis tambahan tetap memerlukan persetujuan baru.
 - FR-VIOL-007/008/009 Rejected: status dan workflow verifikasi/validator beserta riwayat status. Audit koreksi yang disetujui FR-014/027 tetap wajib; penolakan FR-009 tidak menghapus kewajiban tersebut.
 - FR-VIOL-015/016/020 Rejected: pembatalan laporan final oleh validator, validasi eligibility penghuni terhadap master, dan metrik menunggu verifikasi.
-- Tidak ada master mahasiswa, sanksi/poin pelanggaran, notifikasi, ekspor, restore laporan terhapus, atau portal mahasiswa yang disetujui pada baseline ini.
+- Tidak ada master mahasiswa, sanksi/poin pelanggaran, ekspor, restore laporan terhapus, atau portal mahasiswa yang disetujui pada baseline ini. **Notifikasi: pending (ditunda 2026-12-02), jangan diimplementasikan.** Persentase terhadap jumlah penghuni: UI tersedia tetapi angka tidak ditampilkan sampai data penghuni per periode kepengurusan SR dari sistem data warehouse asrama/SR (input SUPERADMIN, dikonsumsi lewat API) tersedia.
 
 ## 4. Aktor dan akses
 
@@ -87,11 +87,11 @@ Gedung berarti **gedung pencatat yang dikonfirmasi**, bukan bukti terverifikasi 
 
 ### 5.2 Daftar, pencarian dan detail — RSA-23
 
-Semua SR aktif dapat melihat lintas gedung, termasuk nama/NIM, pencatat dan kode laporan. Pencarian/filter mencakup nama/NIM, gedung pencatat serta tanggal; hasil kosong ditampilkan dengan benar. Detail dan akses foto memerlukan otorisasi backend yang sama. Jangan menambahkan filter kategori atau status verifikasi.
+Semua SR aktif dapat melihat lintas gedung, termasuk nama/NIM, pencatat dan kode laporan. Pencarian/filter mencakup nama/NIM, gedung pencatat serta tanggal; hasil kosong ditampilkan dengan benar. Detail dan akses foto memerlukan otorisasi backend yang sama. Filter jenis pelanggaran tersedia; jangan menambahkan filter status verifikasi. Setiap laporan menampilkan jenis, ID pelanggar (`PLR-…`) dan jumlah laporan aktif atas mahasiswa yang sama.
 
 ### 5.3 Edit — RSA-24
 
-Pelapor hanya mengedit miliknya; SUPERADMIN dapat mengedit semua sesuai gate existing. Alasan wajib. Nama, NIM, tanggal kejadian dan keterangan dapat diedit; KTM dapat diganti. Kode, aktor pencatat dan snapshot gedung tidak dapat diubah. Laporan terhapus tidak dapat diedit atau dipulihkan. Simpan aktor, waktu, alasan serta nilai sebelum/sesudah agar koreksi dapat ditelusuri. Koreksi dan audit tidak boleh terpisah sehingga salah satunya berhasil sendiri.
+Pelapor hanya mengedit miliknya; SUPERADMIN dapat mengedit semua sesuai gate existing. Alasan wajib. Nama, NIM, jenis pelanggaran, tanggal kejadian dan keterangan dapat diedit; KTM dapat diganti. Kode, aktor pencatat dan snapshot gedung tidak dapat diubah. Laporan terhapus tidak dapat diedit atau dipulihkan. Simpan aktor, waktu, alasan serta nilai sebelum/sesudah agar koreksi dapat ditelusuri. Koreksi dan audit tidak boleh terpisah sehingga salah satunya berhasil sendiri.
 
 ### 5.4 Hapus dan histori — RSA-25
 
@@ -146,6 +146,8 @@ Konsep minimum: laporan (identitas manual, tanggal, keterangan, pencatat, gedung
 ### 7.1 Arahan PM terbaru — 25 November 2026
 
 PM mendelegasikan solusi best practice untuk keputusan teknis yang tidak mengubah proses bisnis. Koordinasi melalui WA, backlog/status melalui spreadsheet, dan Jira hanya referensi item. Tidak perlu komentar Jira untuk memberlakukan arahan PM yang disampaikan user.
+
+**Jenis dan identitas pelanggar (2026-12-02):** `violation_type` wajib (enum tetap, data lama diberi `LAINNYA`). Satu mahasiswa memiliki satu identitas pelanggar `violations_offenders` yang dikunci oleh NIM ternormalisasi (NFKC, tanpa spasi, huruf besar) dan memiliki kode `PLR-` + 10 karakter Crockford Base32, sehingga laporan berulang memakai identitas yang sama dan "N kali tercatat" dihitung dari laporan aktif (terhapus dikecualikan; tombstone tidak menampilkan identitas). Ini bukan master mahasiswa: tidak ada validasi terhadap data kampus, hanya kunci identitas turunan. Mengubah NIM saat edit memindahkan laporan ke identitas yang sesuai; nama pada laporan tetap snapshot yang diketik. Statistik menambah rincian per jenis.
 
 Keputusan teknis yang diterapkan: tabel domain `violations_*`, kode unik `PLG-` + 10 karakter Crockford Base32, snapshot gedung/nama SR, batas upload JPEG/PNG/WebP 10 MiB, kompresi klien memakai `createImageBitmap` + canvas browser (orientasi dari metadata, maksimum 1600x1600, JPEG quality 0.82), lalu pemeriksaan signature, format, ukuran, resolusi dan decode penuh oleh backend memakai Sharp. Backend tidak mengompresi atau mengunggah ulang byte; setelah validasi, R2 menyalin objek secara internal ke key final yang tidak pernah diberikan ke browser. Presigned PUT 300 detik mensyaratkan `If-None-Match: *`; browser CORS harus mengizinkan header ini. Tidak ditemukan library kompresi gambar React yang sudah terpasang, jadi tidak perlu dependency baru. Presigned download berlaku 60 detik; create tetap idempotent dan audit atomik. Lihat [Architecture](../../architecture.md).
 
@@ -204,7 +206,8 @@ TBD hanya menahan pekerjaan yang bergantung padanya. Inspeksi, rancangan, kontra
 | AC07 | Akses audit membedakan pelapor, SR lain dan SUPERADMIN; tidak membocorkan audit penuh melalui list/detail | 014, 026–027 / RSA-24–25 |
 | AC08 | Dashboard/tren/perbandingan gedung sesuai fixture; deleted dikecualikan; klik statistik dan daftar konsisten untuk filter sama | 017–019, 021–023 / RSA-26 |
 | AC09 | Kegagalan transaksi tidak meninggalkan koreksi/hapus tanpa audit; retry dan edit–hapus bersamaan mengikuti kontrak yang telah disetujui | RSA-22, RSA-24–26 |
-| AC10 | Tidak ada kategori, workflow/status verifikasi, validator atau validasi master mahasiswa yang tersisip | Seluruh scope |
+| AC10 | Tidak ada workflow/status verifikasi, validator, validasi master mahasiswa atau notifikasi yang tersisip; kategori hanya enam jenis yang disetujui | Seluruh scope |
+| AC11 | Jenis wajib saat create dan nilai di luar enam jenis ditolak; filter/statistik per jenis konsisten dengan daftar; NIM sama (spasi/lebar karakter berbeda) berbagi satu ID pelanggar dan hitungan; laporan terhapus dikecualikan dan tidak membocorkan identitas | 2026-12-02 |
 
 CLI unit/integration, typecheck, lint dan build sesuai perubahan adalah bukti engineering. Tes integrasi menggunakan database lokal terisolasi dan data sintetis; tes offline memakai fake storage. Uji live DB/R2, staging, browser/manual UAT dan release memiliki izin/bukti terpisah. Tes yang dilewati atau gate belum terpenuhi dilaporkan, bukan dihitung lulus.
 

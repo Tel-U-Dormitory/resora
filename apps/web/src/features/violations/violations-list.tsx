@@ -10,7 +10,14 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { trpc } from "@/utils/trpc";
-import { formatViolationDate, violationError } from "./violations-ui";
+import {
+	formatViolationDate,
+	VIOLATION_TYPE_LABELS,
+	VIOLATION_TYPES,
+	type ViolationType,
+	violationError,
+	violationTypeLabel,
+} from "./violations-ui";
 
 export function ViolationsList({
 	view = "ACTIVE",
@@ -23,6 +30,7 @@ export function ViolationsList({
 }) {
 	const [query, setQuery] = useState("");
 	const [buildingId, setBuildingId] = useState("");
+	const [violationType, setViolationType] = useState<ViolationType | "">("");
 	const [dateFrom, setDateFrom] = useState("");
 	const [dateTo, setDateTo] = useState("");
 	const [offset, setOffset] = useState(0);
@@ -38,6 +46,7 @@ export function ViolationsList({
 			offset,
 			...(view === "ACTIVE" && query.trim() ? { query: query.trim() } : {}),
 			...(view === "ACTIVE" && buildingId ? { buildingId } : {}),
+			...(view === "ACTIVE" && violationType ? { violationType } : {}),
 			...(view === "ACTIVE" && dateFrom ? { dateFrom } : {}),
 			...(view === "ACTIVE" && dateTo ? { dateTo } : {}),
 		}),
@@ -139,6 +148,24 @@ export function ViolationsList({
 									</Select>
 								</div>
 							)}
+							<div className="space-y-2">
+								<Label htmlFor="violation-type-filter">Jenis pelanggaran</Label>
+								<Select
+									id="violation-type-filter"
+									value={violationType}
+									onChange={(event) => {
+										setViolationType(event.target.value as ViolationType | "");
+										setOffset(0);
+									}}
+								>
+									<option value="">Semua jenis</option>
+									{VIOLATION_TYPES.map((type) => (
+										<option key={type} value={type}>
+											{VIOLATION_TYPE_LABELS[type]}
+										</option>
+									))}
+								</Select>
+							</div>
 							<div className="grid grid-cols-2 gap-3">
 								<div className="space-y-2">
 									<Label htmlFor="violation-from">Dari tanggal</Label>
@@ -239,6 +266,19 @@ export function ViolationsList({
 												</span>
 											) : null}
 										</p>
+										{row.violationType && (
+											<p className="flex flex-wrap items-center gap-2 text-sm">
+												<span className="rounded-md bg-surface-subtle px-2 py-0.5 font-semibold text-foreground text-xs">
+													{violationTypeLabel(row.violationType)}
+												</span>
+												{row.offenderCode && (
+													<span className="text-muted-foreground text-xs">
+														{row.offenderCode} · {row.offenderReportCount ?? 1}{" "}
+														kali tercatat
+													</span>
+												)}
+											</p>
+										)}
 										<p className="text-muted-foreground text-sm">
 											{row.recordedBuildingName} ·{" "}
 											{row.incidentDate

@@ -1,4 +1,4 @@
-import { validateUploadedImage } from "../cms/cms.public";
+import { validateImageBytes } from "../../utils/uploaded-image";
 import {
 	type CleanDormMediaContentType,
 	cleanDormImageTypes,
@@ -230,9 +230,10 @@ export async function validateCleanDormMedia(
 	if (
 		(cleanDormImageTypes as readonly string[]).includes(declaredContentType)
 	) {
-		const validated = await validateUploadedImage(
+		const validated = await validateImageBytes(
 			bytes,
 			declaredContentType,
+			cleanDormMaxMediaBytes,
 		).catch(() => {
 			throw new Error("CLEAN_DORM_MEDIA_INVALID");
 		});

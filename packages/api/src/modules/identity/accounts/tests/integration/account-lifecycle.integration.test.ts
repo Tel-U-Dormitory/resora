@@ -6,8 +6,8 @@ import { handlePasswordChangeRequest } from "@resora/auth/password-change-reques
 import { getActiveIdentity } from "@resora/auth/sr-access";
 import { createDb, type Database } from "@resora/db";
 import { seedOrganization } from "@resora/db/organization";
-import { eventParticipants } from "@resora/db/schema/attendance";
 import { account, rateLimit, session, user } from "@resora/db/schema/auth";
+import { eventParticipants } from "@resora/db/schema/events";
 import {
 	accountAuditLogs,
 	srPeriodMemberships,

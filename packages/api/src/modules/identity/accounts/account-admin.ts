@@ -19,6 +19,7 @@ import { srTenurePeriods, srTenureStatus } from "@resora/db/sr-tenure";
 import { TRPCError } from "@trpc/server";
 import { and, asc, eq, ilike, or, sql } from "drizzle-orm";
 import type { z } from "zod";
+import { escapeLike } from "../../../utils/database";
 import {
 	getActiveBuildings,
 	getLiveOperationalIdentity,
@@ -76,7 +77,7 @@ export async function listAccounts(
 ) {
 	requireAdmin(identity);
 	const data = listAccountsSchema.parse(input);
-	const search = `%${data.search.replace(/[\\%_]/g, "\\$&")}%`;
+	const search = `%${escapeLike(data.search)}%`;
 	const filter = and(
 		eq(userProfiles.actor, "SR"),
 		data.search

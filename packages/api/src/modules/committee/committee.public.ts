@@ -67,5 +67,3 @@ export async function listCommitteesForUsers(
 		.where(inArray(committeeMembers.userId, [...new Set(userIds)]))
 		.orderBy(asc(committees.name), asc(committeeDivisions.name));
 }
-
-export { committeeRouter } from "./committee.router";

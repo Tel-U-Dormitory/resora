@@ -1,8 +1,9 @@
 import { randomBytes, randomUUID } from "node:crypto";
 import type { ActiveIdentity } from "@resora/auth/sr-access";
-import type { Database } from "@resora/db";
+import type { Database, DatabaseTransaction } from "@resora/db";
 import {
 	violationsAudits,
+	violationsOffenders,
 	violationsReports,
 	violationsUploadIntents,
 } from "@resora/db/schema/violations";
@@ -15,6 +16,7 @@ import {
 	eq,
 	gte,
 	ilike,
+	inArray,
 	isNotNull,
 	isNull,
 	lte,
@@ -22,6 +24,13 @@ import {
 	sql,
 } from "drizzle-orm";
 import type { z } from "zod";
+import { databaseNow, escapeLike } from "../../utils/database";
+import {
+	promoteUploadedImage,
+	requireStorage,
+	reserveUploadTarget,
+	UploadedImageInvalidError,
+} from "../../utils/uploaded-image";
 import {
 	getActiveBuilding,
 	getActiveBuildings,
@@ -29,8 +38,6 @@ import {
 	getUserDisplayNames,
 	hasSuperadminPrivilege,
 } from "../identity/identity.public";
-import { validateKtmImage } from "./ktm-image";
-import { matchesKtmImageSignature } from "./ktm-validation";
 import type {
 	createViolationSchema,
 	updateViolationSchema,
@@ -40,18 +47,21 @@ import type {
 	violationsStatisticsSchema,
 	violationUploadIntentSchema,
 } from "./violations.contracts";
+import { normalizeStudentNim } from "./violations.contracts";
 import {
 	canCreateViolation,
 	canMutateViolation,
 	canReadViolations,
 } from "./violations-policy";
-import { publicReport } from "./violations-presenter";
+import { type OffenderSummary, publicReport } from "./violations-presenter";
 
 const reportFields = {
 	id: violationsReports.id,
 	publicCode: violationsReports.publicCode,
 	studentName: violationsReports.studentName,
 	studentNim: violationsReports.studentNim,
+	offenderId: violationsReports.offenderId,
+	violationType: violationsReports.violationType,
 	incidentDate: violationsReports.incidentDate,
 	description: violationsReports.description,
 	reporterUserId: violationsReports.reporterUserId,
@@ -80,51 +90,72 @@ function authorize(identity: ActiveIdentity | null, write = false) {
 
 const maxKtmBytes = 10 * 1024 * 1024;
 const codeAlphabet = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
-function newPublicCode() {
-	return `PLG-${Array.from(randomBytes(10), (byte) => codeAlphabet[byte & 31]).join("")}`;
+function newCode(prefix: "PLG" | "PLR") {
+	return `${prefix}-${Array.from(randomBytes(10), (byte) => codeAlphabet[byte & 31]).join("")}`;
+}
+const newPublicCode = () => newCode("PLG");
+
+type Tx = DatabaseTransaction;
+
+/** One offender per normalized NIM: repeat reports about a student share an identity. */
+async function resolveOffenderId(tx: Tx, studentNim: string) {
+	const nimKey = normalizeStudentNim(studentNim);
+	await tx
+		.insert(violationsOffenders)
+		.values({ code: newCode("PLR"), nimKey })
+		.onConflictDoNothing({ target: violationsOffenders.nimKey });
+	const [offender] = await tx
+		.select({ id: violationsOffenders.id })
+		.from(violationsOffenders)
+		.where(eq(violationsOffenders.nimKey, nimKey));
+	if (!offender) throw Error("Violation offender resolution failed");
+	return offender.id;
 }
 
+/** Offender code and the number of active reports, for rows the viewer may see. */
+async function loadOffenderSummaries(tx: Tx, offenderIds: string[]) {
+	const ids = [...new Set(offenderIds)];
+	const summaries = new Map<string, OffenderSummary>();
+	if (ids.length === 0) return summaries;
+	const rows = await tx
+		.select({
+			id: violationsOffenders.id,
+			code: violationsOffenders.code,
+			reportCount: count(violationsReports.id),
+		})
+		.from(violationsOffenders)
+		.leftJoin(
+			violationsReports,
+			and(
+				eq(violationsReports.offenderId, violationsOffenders.id),
+				isNull(violationsReports.deletedAt),
+			),
+		)
+		.where(inArray(violationsOffenders.id, ids))
+		.groupBy(violationsOffenders.id, violationsOffenders.code);
+	for (const row of rows)
+		summaries.set(row.id, { code: row.code, reportCount: row.reportCount });
+	return summaries;
+}
+
+// KTM-specific wrapper: the shared pipeline verifies bytes read back from storage.
 async function copyValidatedKtm(
 	storage: ObjectStorage,
 	temporaryObjectKey: string,
 	finalObjectKey: string,
 	contentType: string,
 ) {
-	const source = await storage.getPrivateObjectMetadata(temporaryObjectKey);
-	if (
-		!source?.size ||
-		source.size > maxKtmBytes ||
-		source.contentType !== contentType
-	)
-		fail("VIOLATION_KTM_INVALID", "BAD_REQUEST");
-	const original = await storage.getPrivateObjectBytes(
-		temporaryObjectKey,
-		maxKtmBytes,
-	);
-	if (
-		original.contentType !== contentType ||
-		original.bytes.byteLength !== source.size ||
-		!matchesKtmImageSignature(contentType, original.bytes)
-	)
-		fail("VIOLATION_KTM_INVALID", "BAD_REQUEST");
-	const validated = await validateKtmImage(original.bytes, contentType).catch(
-		() => fail("VIOLATION_KTM_INVALID", "BAD_REQUEST"),
-	);
-	await storage.copyPrivateObject(
-		temporaryObjectKey,
-		finalObjectKey,
-		validated.contentType,
-	);
-	const stored = await storage.getPrivateObjectMetadata(finalObjectKey);
-	if (
-		!stored ||
-		stored.size !== validated.sizeBytes ||
-		stored.contentType !== validated.contentType
-	)
-		fail("VIOLATION_KTM_INVALID", "BAD_REQUEST");
-	if (!matchesKtmImageSignature(validated.contentType, original.bytes))
-		fail("VIOLATION_KTM_INVALID", "BAD_REQUEST");
-	return { sizeBytes: stored.size, contentType: stored.contentType };
+	const validated = await promoteUploadedImage(storage, {
+		sourceKey: temporaryObjectKey,
+		targetKey: finalObjectKey,
+		contentType,
+		maxBytes: maxKtmBytes,
+	}).catch((error) => {
+		if (error instanceof UploadedImageInvalidError)
+			fail("VIOLATION_KTM_INVALID", "BAD_REQUEST");
+		throw error;
+	});
+	return { sizeBytes: validated.sizeBytes, contentType: validated.contentType };
 }
 export async function createViolationUploadIntent(
 	db: Database,
@@ -132,30 +163,23 @@ export async function createViolationUploadIntent(
 	identity: ActiveIdentity,
 	input: z.infer<typeof violationUploadIntentSchema>,
 ) {
-	if (!storage)
-		throw new TRPCError({
-			code: "PRECONDITION_FAILED",
-			message: "VIOLATIONS_STORAGE_UNAVAILABLE",
-		});
+	const objectStorage = requireStorage(
+		storage,
+		"VIOLATIONS_STORAGE_UNAVAILABLE",
+	);
 	if (!canCreateViolation(identity))
 		fail("VIOLATION_SR_REPORTER_REQUIRED", "FORBIDDEN");
 	return db.transaction(async (tx) => {
 		const live = await getLiveOperationalIdentity(tx, identity.userId);
 		if (!live || !canCreateViolation(live))
 			fail("VIOLATION_SR_REPORTER_REQUIRED", "FORBIDDEN");
-		const id = randomUUID();
-		const temporaryObjectKey = `violations/tmp/${randomUUID()}`;
-		const result = await tx.execute<{ now: Date }>(
-			sql`SELECT clock_timestamp() AS now`,
-		);
-		const now = new Date(result.rows[0]?.now ?? Number.NaN);
-		if (!Number.isFinite(now.getTime()))
-			throw Error("Database time unavailable");
-		const expiresAt = new Date(now.getTime() + 5 * 60 * 1000);
-		const upload = await storage.createPrivateUploadUrl(
-			temporaryObjectKey,
-			input.contentType,
-		);
+		const now = await databaseNow(tx);
+		const { id, temporaryObjectKey, expiresAt, upload } =
+			await reserveUploadTarget(objectStorage, {
+				keyPrefix: "violations",
+				contentType: input.contentType,
+				now,
+			});
 		await tx.insert(violationsUploadIntents).values({
 			id,
 			reporterUserId: live.userId,
@@ -185,11 +209,10 @@ export async function createViolation(
 	identity: ActiveIdentity,
 	input: z.infer<typeof createViolationSchema>,
 ) {
-	if (!storage)
-		throw new TRPCError({
-			code: "PRECONDITION_FAILED",
-			message: "VIOLATIONS_STORAGE_UNAVAILABLE",
-		});
+	const objectStorage = requireStorage(
+		storage,
+		"VIOLATIONS_STORAGE_UNAVAILABLE",
+	);
 	if (!canCreateViolation(identity))
 		fail("VIOLATION_SR_REPORTER_REQUIRED", "FORBIDDEN");
 	let copiedKey: string | undefined;
@@ -221,6 +244,7 @@ export async function createViolation(
 					intent?.resultObjectKey === existing.ktmObjectKey &&
 					existing.studentName === input.studentName &&
 					existing.studentNim === input.studentNim &&
+					existing.violationType === input.violationType &&
 					existing.incidentDate === input.incidentDate &&
 					existing.description === input.description
 				)
@@ -234,12 +258,7 @@ export async function createViolation(
 					};
 				fail("VIOLATION_IDEMPOTENCY_CONFLICT", "BAD_REQUEST");
 			}
-			const nowResult = await tx.execute<{ now: Date }>(
-				sql`SELECT clock_timestamp() AS now`,
-			);
-			const now = new Date(nowResult.rows[0]?.now ?? Number.NaN);
-			if (!Number.isFinite(now.getTime()))
-				throw Error("Database time unavailable");
+			const now = await databaseNow(tx);
 			if (!intent || intent.consumedAt || intent.expiresAt <= now)
 				fail("VIOLATION_UPLOAD_INTENT_INVALID", "BAD_REQUEST");
 			return {
@@ -251,7 +270,7 @@ export async function createViolation(
 		const finalKey = `violations/ktm/${randomUUID()}`;
 		copiedKey = finalKey;
 		const storedKtm = await copyValidatedKtm(
-			storage,
+			objectStorage,
 			preflight.temporaryObjectKey,
 			finalKey,
 			preflight.contentType,
@@ -293,6 +312,7 @@ export async function createViolation(
 					intent?.resultObjectKey === existing.ktmObjectKey &&
 					existing.studentName === input.studentName &&
 					existing.studentNim === input.studentNim &&
+					existing.violationType === input.violationType &&
 					existing.incidentDate === input.incidentDate &&
 					existing.description === input.description
 				)
@@ -304,27 +324,20 @@ export async function createViolation(
 					};
 				fail("VIOLATION_IDEMPOTENCY_CONFLICT", "BAD_REQUEST");
 			}
-			const intentClock = await tx.execute<{ now: Date }>(
-				sql`SELECT clock_timestamp() AS now`,
-			);
-			const intentNow = new Date(intentClock.rows[0]?.now ?? Number.NaN);
-			if (!Number.isFinite(intentNow.getTime()))
-				throw Error("Database time unavailable");
+			const intentNow = await databaseNow(tx);
 			if (!intent || intent.consumedAt || intent.expiresAt <= intentNow)
 				fail("VIOLATION_UPLOAD_INTENT_INVALID", "BAD_REQUEST");
-			const nowResult = await tx.execute<{ now: Date }>(
-				sql`SELECT clock_timestamp() AS now`,
-			);
-			const recordedAt = new Date(nowResult.rows[0]?.now ?? Number.NaN);
-			if (!Number.isFinite(recordedAt.getTime()))
-				throw Error("Database time unavailable");
+			const recordedAt = await databaseNow(tx);
 			const publicCode = newPublicCode();
+			const offenderId = await resolveOffenderId(tx, input.studentNim);
 			const [report] = await tx
 				.insert(violationsReports)
 				.values({
 					publicCode,
 					studentName: input.studentName,
 					studentNim: input.studentNim,
+					offenderId,
+					violationType: input.violationType,
 					incidentDate: input.incidentDate,
 					description: input.description,
 					reporterUserId: live.userId,
@@ -347,6 +360,8 @@ export async function createViolation(
 					publicCode,
 					studentName: input.studentName,
 					studentNim: input.studentNim,
+					violationType: input.violationType,
+					offenderId,
 					incidentDate: input.incidentDate,
 					description: input.description,
 					recordedBuildingId: building.id,
@@ -361,16 +376,16 @@ export async function createViolation(
 			return { reportId: report.id, publicCode, recordedAt, replayed: false };
 		});
 		if (response.replayed)
-			await storage.deletePrivateObject(finalKey).catch(() => undefined);
+			await objectStorage.deletePrivateObject(finalKey).catch(() => undefined);
 		else
-			await storage
+			await objectStorage
 				.deletePrivateObject(preflight.temporaryObjectKey)
 				.catch(() => undefined);
 		copiedKey = undefined;
 		return response;
 	} catch (error) {
 		if (copiedKey)
-			await storage.deletePrivateObject(copiedKey).catch(() => undefined);
+			await objectStorage.deletePrivateObject(copiedKey).catch(() => undefined);
 		if (error instanceof TRPCError) throw error;
 		throw new TRPCError({
 			code: "INTERNAL_SERVER_ERROR",
@@ -397,6 +412,9 @@ export async function listViolations(
 				input.buildingId
 					? eq(violationsReports.recordedBuildingId, input.buildingId)
 					: undefined,
+				input.violationType
+					? eq(violationsReports.violationType, input.violationType)
+					: undefined,
 				input.dateFrom
 					? gte(violationsReports.incidentDate, input.dateFrom)
 					: undefined,
@@ -405,8 +423,14 @@ export async function listViolations(
 					: undefined,
 				input.query && input.view === "ACTIVE"
 					? or(
-							ilike(violationsReports.studentName, `%${input.query}%`),
-							ilike(violationsReports.studentNim, `%${input.query}%`),
+							ilike(
+								violationsReports.studentName,
+								`%${escapeLike(input.query)}%`,
+							),
+							ilike(
+								violationsReports.studentNim,
+								`%${escapeLike(input.query)}%`,
+							),
 						)
 					: undefined,
 			);
@@ -437,12 +461,19 @@ export async function listViolations(
 				...(row.deletedByUserId ? [row.deletedByUserId] : []),
 			]);
 			const names = await getUserDisplayNames(tx, userIds);
+			const offenders = await loadOffenderSummaries(
+				tx,
+				rows
+					.filter((row) => row.deletedAt === null || includeDeletedDetails)
+					.map((row) => row.offenderId),
+			);
 			return {
 				items: rows.map((row) => {
 					const report = publicReport(
 						row,
 						names.get(row.reporterUserId) ?? null,
 						includeDeletedDetails,
+						offenders.get(row.offenderId) ?? null,
 					);
 					return {
 						...report,
@@ -485,7 +516,18 @@ export async function violationDetail(
 					: ((await getUserDisplayNames(tx, [row.reporterUserId])).get(
 							row.reporterUserId,
 						) ?? null);
-			const base = publicReport(row, reporterName, includeDeletedDetails);
+			const offender =
+				row.deletedAt === null || includeDeletedDetails
+					? ((await loadOffenderSummaries(tx, [row.offenderId])).get(
+							row.offenderId,
+						) ?? null)
+					: null;
+			const base = publicReport(
+				row,
+				reporterName,
+				includeDeletedDetails,
+				offender,
+			);
 			if (row.deletedAt) {
 				const deletedByName = row.deletedByUserId
 					? ((await getUserDisplayNames(tx, [row.deletedByUserId])).get(
@@ -497,12 +539,13 @@ export async function violationDetail(
 					: null;
 				return { ...base, deletedByName, ktm: ktm ?? null };
 			}
-			if (!storage)
-				throw new TRPCError({
-					code: "PRECONDITION_FAILED",
-					message: "VIOLATIONS_STORAGE_UNAVAILABLE",
-				});
-			const ktm = await storage.createPrivateDownloadUrl(row.ktmObjectKey);
+			const objectStorage = requireStorage(
+				storage,
+				"VIOLATIONS_STORAGE_UNAVAILABLE",
+			);
+			const ktm = await objectStorage.createPrivateDownloadUrl(
+				row.ktmObjectKey,
+			);
 			return { ...base, deletedByName: null, ktm };
 		},
 		{ isolationLevel: "repeatable read" },
@@ -580,12 +623,7 @@ export async function deleteViolation(
 			if (!canMutateViolation(live, row.reporterUserId))
 				fail("VIOLATION_NOT_OWNER", "FORBIDDEN");
 			if (row.deletedAt) fail("VIOLATION_ALREADY_DELETED", "BAD_REQUEST");
-			const deletedAtResult = await tx.execute<{ now: Date }>(
-				sql`SELECT clock_timestamp() AS now`,
-			);
-			const deletedAt = new Date(deletedAtResult.rows[0]?.now ?? Number.NaN);
-			if (!Number.isFinite(deletedAt.getTime()))
-				throw Error("Database time unavailable");
+			const deletedAt = await databaseNow(tx);
 			await tx
 				.update(violationsReports)
 				.set({
@@ -646,11 +684,10 @@ export async function updateViolation(
 			| { objectKey: string; contentType: string; sizeBytes: number }
 			| undefined;
 		if (input.uploadIntentId) {
-			if (!storage)
-				throw new TRPCError({
-					code: "PRECONDITION_FAILED",
-					message: "VIOLATIONS_STORAGE_UNAVAILABLE",
-				});
+			const objectStorage = requireStorage(
+				storage,
+				"VIOLATIONS_STORAGE_UNAVAILABLE",
+			);
 			const preflight = await db.transaction(async (tx) => {
 				const [row] = await tx
 					.select()
@@ -674,12 +711,7 @@ export async function updateViolation(
 							eq(violationsUploadIntents.reporterUserId, live.userId),
 						),
 					);
-				const time = await tx.execute<{ now: Date }>(
-					sql`SELECT clock_timestamp() AS now`,
-				);
-				const now = new Date(time.rows[0]?.now ?? Number.NaN);
-				if (!Number.isFinite(now.getTime()))
-					throw Error("Database time unavailable");
+				const now = await databaseNow(tx);
 				if (!intent || intent.consumedAt || intent.expiresAt <= now)
 					fail("VIOLATION_UPLOAD_INTENT_INVALID", "BAD_REQUEST");
 				return intent;
@@ -688,7 +720,7 @@ export async function updateViolation(
 			const objectKey = `violations/ktm/${randomUUID()}`;
 			copiedKey = objectKey;
 			const stored = await copyValidatedKtm(
-				storage,
+				objectStorage,
 				preflight.temporaryObjectKey,
 				objectKey,
 				preflight.contentType,
@@ -722,12 +754,7 @@ export async function updateViolation(
 						),
 					)
 					.for("update");
-				const nowResult = await tx.execute<{ now: Date }>(
-					sql`SELECT clock_timestamp() AS now`,
-				);
-				const now = new Date(nowResult.rows[0]?.now ?? Number.NaN);
-				if (!Number.isFinite(now.getTime()))
-					throw Error("Database time unavailable");
+				const now = await databaseNow(tx);
 				if (!intent || intent.consumedAt || intent.expiresAt <= now)
 					fail("VIOLATION_UPLOAD_INTENT_INVALID", "BAD_REQUEST");
 				if (!nextKtm) throw Error("Prepared KTM object is missing");
@@ -737,15 +764,15 @@ export async function updateViolation(
 					.where(eq(violationsUploadIntents.id, intent.id));
 			}
 
-			const timeResult = await tx.execute<{ now: Date }>(
-				sql`SELECT clock_timestamp() AS now`,
-			);
-			const updatedAt = new Date(timeResult.rows[0]?.now ?? Number.NaN);
-			if (!Number.isFinite(updatedAt.getTime()))
-				throw Error("Database time unavailable");
+			const updatedAt = await databaseNow(tx);
 			const next = {
 				studentName: input.studentName ?? row.studentName,
 				studentNim: input.studentNim ?? row.studentNim,
+				violationType: input.violationType ?? row.violationType,
+				offenderId:
+					input.studentNim !== undefined
+						? await resolveOffenderId(tx, input.studentNim)
+						: row.offenderId,
 				incidentDate: input.incidentDate ?? row.incidentDate,
 				description: input.description ?? row.description,
 				ktmObjectKey: nextKtm?.objectKey ?? row.ktmObjectKey,
@@ -764,6 +791,8 @@ export async function updateViolation(
 				beforeState: {
 					studentName: row.studentName,
 					studentNim: row.studentNim,
+					violationType: row.violationType,
+					offenderId: row.offenderId,
 					incidentDate: row.incidentDate,
 					description: row.description,
 					ktmChanged: nextKtm !== undefined,
@@ -771,6 +800,8 @@ export async function updateViolation(
 				afterState: {
 					studentName: next.studentName,
 					studentNim: next.studentNim,
+					violationType: next.violationType,
+					offenderId: next.offenderId,
 					incidentDate: next.incidentDate,
 					description: next.description,
 					ktmChanged: nextKtm !== undefined,
@@ -814,6 +845,9 @@ export async function violationsStatistics(
 				input.buildingId
 					? eq(violationsReports.recordedBuildingId, input.buildingId)
 					: undefined,
+				input.violationType
+					? eq(violationsReports.violationType, input.violationType)
+					: undefined,
 			);
 			const [total] = await tx
 				.select({ total: count() })
@@ -832,6 +866,15 @@ export async function violationsStatistics(
 					violationsReports.recordedBuildingName,
 				)
 				.orderBy(desc(count()), violationsReports.recordedBuildingName);
+			const byType = await tx
+				.select({
+					violationType: violationsReports.violationType,
+					count: count(),
+				})
+				.from(violationsReports)
+				.where(filter)
+				.groupBy(violationsReports.violationType)
+				.orderBy(desc(count()), violationsReports.violationType);
 			const trend = await tx
 				.select({
 					date: violationsReports.incidentDate,
@@ -853,11 +896,13 @@ export async function violationsStatistics(
 			return {
 				totalActive: total?.total ?? 0,
 				byBuilding,
+				byType,
 				trend,
 				appliedFilters: {
 					dateFrom: input.dateFrom,
 					dateTo: input.dateTo,
 					buildingId: input.buildingId ?? null,
+					violationType: input.violationType ?? null,
 					dateField: "incidentDate" as const,
 					bucket: "day" as const,
 					dateSemantics: "calendar-date-inclusive" as const,

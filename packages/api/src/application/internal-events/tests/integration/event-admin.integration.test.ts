@@ -4,13 +4,13 @@ import { resolve } from "node:path";
 import { getActiveIdentity } from "@resora/auth/sr-access";
 import { createDb, type Database } from "@resora/db";
 import { seedOrganization } from "@resora/db/organization";
+import { attendanceSessions } from "@resora/db/schema/attendance";
+import { user } from "@resora/db/schema/auth";
 import {
-	attendanceSessions,
 	eventAuditLogs,
 	eventDeletionAudits,
 	events,
-} from "@resora/db/schema/attendance";
-import { user } from "@resora/db/schema/auth";
+} from "@resora/db/schema/events";
 import {
 	buildings,
 	srProfiles,

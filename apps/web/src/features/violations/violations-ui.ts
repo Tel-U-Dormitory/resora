@@ -1,3 +1,17 @@
+import {
+	VIOLATION_TYPE_LABELS,
+	VIOLATION_TYPES,
+	type ViolationType,
+} from "@resora/api/modules/violations/violations.contracts";
+
+export { VIOLATION_TYPE_LABELS, VIOLATION_TYPES, type ViolationType };
+
+export function violationTypeLabel(value: string | null | undefined) {
+	return value && value in VIOLATION_TYPE_LABELS
+		? VIOLATION_TYPE_LABELS[value as ViolationType]
+		: null;
+}
+
 export function violationError(error: unknown) {
 	const message = error instanceof Error ? error.message : "";
 	const code = (error as { data?: { code?: string } } | null)?.data?.code;

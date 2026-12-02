@@ -1,6 +1,32 @@
 // Server-only domain operations; writes share the caller transaction and resource authorization.
 
 export {
+	administrativeHistorySchema,
+	attendanceScoringModeSchema,
+	type DeleteDraftInput,
+	deleteDraftSchema,
+	EVENT_ORGANIZATION_RULE_MESSAGE,
+	EVENT_SCHEDULE_RULE_MESSAGE,
+	type EventDetails,
+	type EventListInput,
+	type EventVisibilityInput,
+	eventAuditHistorySchema,
+	eventDetailsShape,
+	eventIdSchema,
+	eventListSchema,
+	eventMetadataSchema,
+	eventOrganizationRule,
+	eventScheduleRule,
+	eventVisibilitySchema,
+	reasonSchema,
+	rosterSchema,
+	type SetScoringModeInput,
+	setScoringModeSchema,
+	type VisibilityAction,
+	visibilitySchema,
+} from "./event.inputs";
+
+export {
 	isDtScopedCriteria,
 	sameRoster,
 	visibilityActions,

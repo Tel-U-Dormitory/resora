@@ -12,15 +12,21 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import { ImageUploadError } from "@/utils/image-upload";
 import { queryClient, trpc, trpcClient } from "@/utils/trpc";
-import { todayInJakarta, violationError } from "./violations-ui";
-
-const maxImageBytes = 10 * 1024 * 1024;
-const imageTypes = ["image/jpeg", "image/png", "image/webp"] as const;
+import { checkKtmFile, uploadKtm } from "./ktm-upload";
+import {
+	todayInJakarta,
+	VIOLATION_TYPE_LABELS,
+	VIOLATION_TYPES,
+	type ViolationType,
+	violationError,
+} from "./violations-ui";
 
 type DraftPayload = {
 	studentName: string;
 	studentNim: string;
+	violationType: ViolationType;
 	incidentDate: string;
 	description: string;
 	buildingId: string;
@@ -92,32 +98,6 @@ function EvidenceField({
 			)}
 		</div>
 	);
-}
-
-function checkFile(file: File | null, required: boolean) {
-	if (!file && required) throw new Error("Pilih file KTM terlebih dahulu.");
-	if (!file) return;
-	if (!(imageTypes as readonly string[]).includes(file.type))
-		throw new Error("Gunakan file JPG, PNG, atau WEBP.");
-	if (file.size <= 0 || file.size > maxImageBytes)
-		throw new Error("Ukuran foto KTM harus lebih dari 0 dan maksimal 10 MiB.");
-}
-
-async function uploadKtm(file: File) {
-	const contentType = file.type as (typeof imageTypes)[number];
-	const intent = await trpcClient.violations.createUploadIntent.mutate({
-		contentType,
-	});
-	const response = await fetch(intent.upload.url, {
-		method: intent.upload.method,
-		headers: intent.upload.headers,
-		body: file,
-	});
-	if (!response.ok)
-		throw new Error(
-			"Unggah foto KTM gagal. Periksa koneksi atau konfigurasi penyimpanan.",
-		);
-	return intent.uploadIntentId;
 }
 
 function Fields({
@@ -199,6 +179,24 @@ function Fields({
 						minLength={1}
 						maxLength={40}
 					/>
+				</div>
+				<div className="space-y-2">
+					<Label htmlFor="violation-type">Jenis pelanggaran</Label>
+					<Select
+						id="violation-type"
+						name="violationType"
+						required
+						defaultValue=""
+					>
+						<option value="" disabled>
+							Pilih jenis pelanggaran
+						</option>
+						{VIOLATION_TYPES.map((type) => (
+							<option key={type} value={type}>
+								{VIOLATION_TYPE_LABELS[type]}
+							</option>
+						))}
+					</Select>
 				</div>
 				<div className="space-y-2">
 					<Label htmlFor="incident-date">Tanggal kejadian</Label>
@@ -291,10 +289,11 @@ export function ViolationCreateForm({
 		setBusy(true);
 		setError("");
 		try {
-			checkFile(file, true);
+			checkKtmFile(file, true);
 			const payload = JSON.stringify({
 				studentName: draft.studentName,
 				studentNim: draft.studentNim,
+				violationType: draft.violationType,
 				incidentDate: draft.incidentDate,
 				description: draft.description,
 				buildingId: draft.buildingId,
@@ -318,6 +317,7 @@ export function ViolationCreateForm({
 			const result = await trpcClient.violations.create.mutate({
 				studentName: draft.studentName,
 				studentNim: draft.studentNim,
+				violationType: draft.violationType,
 				incidentDate: draft.incidentDate,
 				description: draft.description,
 				uploadIntentId: pendingSubmission.current.uploadIntentId,
@@ -337,14 +337,9 @@ export function ViolationCreateForm({
 		} catch (failure) {
 			setConfirmDraft(null);
 			setError(
-				failure instanceof Error &&
-					[
-						"Pilih file KTM terlebih dahulu.",
-						"Gunakan file JPG, PNG, atau WEBP.",
-						"Ukuran foto KTM harus lebih dari 0 dan maksimal 10 MiB.",
-						"Pilih gedung asrama.",
-						"Unggah foto KTM gagal. Periksa koneksi atau konfigurasi penyimpanan.",
-					].includes(failure.message)
+				failure instanceof ImageUploadError ||
+					(failure instanceof Error &&
+						failure.message === "Pilih gedung asrama.")
 					? failure.message
 					: violationError(failure),
 			);
@@ -399,7 +394,7 @@ export function ViolationCreateForm({
 								setError("");
 								const data = new FormData(event.currentTarget);
 								try {
-									checkFile(file, true);
+									checkKtmFile(file, true);
 									if (!effectiveBuildingId) {
 										throw new Error("Pilih gedung asrama.");
 									}
@@ -412,6 +407,9 @@ export function ViolationCreateForm({
 									setConfirmDraft({
 										studentName: String(data.get("studentName") ?? "").trim(),
 										studentNim: String(data.get("studentNim") ?? "").trim(),
+										violationType: String(
+											data.get("violationType") ?? "",
+										) as ViolationType,
 										incidentDate,
 										description: String(data.get("description") ?? "").trim(),
 										buildingId: effectiveBuildingId,

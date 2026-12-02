@@ -2,6 +2,7 @@
 
 import { Input } from "@resora/ui/components/input";
 import { Label } from "@resora/ui/components/label";
+import { Select } from "@resora/ui/components/select";
 import { Textarea } from "@resora/ui/components/textarea";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowLeft, Clock3, FileText, Pencil, Trash2 } from "lucide-react";
@@ -10,39 +11,18 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import { ImageUploadError } from "@/utils/image-upload";
 import { queryClient, trpc, trpcClient } from "@/utils/trpc";
+import { uploadKtm } from "./ktm-upload";
 import {
 	formatViolationDate,
 	todayInJakarta,
+	VIOLATION_TYPE_LABELS,
+	VIOLATION_TYPES,
+	type ViolationType,
 	violationError,
+	violationTypeLabel,
 } from "./violations-ui";
-
-const maxImageBytes = 10 * 1024 * 1024;
-const imageTypes = ["image/jpeg", "image/png", "image/webp"] as const;
-
-async function uploadReplacementKtm(file: File) {
-	if (!(imageTypes as readonly string[]).includes(file.type)) {
-		throw new Error("Gunakan file JPG, PNG, atau WEBP.");
-	}
-	if (file.size <= 0 || file.size > maxImageBytes) {
-		throw new Error("Ukuran foto KTM harus lebih dari 0 dan maksimal 10 MiB.");
-	}
-	const contentType = file.type as (typeof imageTypes)[number];
-	const intent = await trpcClient.violations.createUploadIntent.mutate({
-		contentType,
-	});
-	const response = await fetch(intent.upload.url, {
-		method: intent.upload.method,
-		headers: intent.upload.headers,
-		body: file,
-	});
-	if (!response.ok) {
-		throw new Error(
-			"Unggah foto KTM gagal. Periksa koneksi atau konfigurasi penyimpanan.",
-		);
-	}
-	return intent.uploadIntentId;
-}
 
 export function ViolationDetail({
 	reportId,
@@ -59,6 +39,7 @@ export function ViolationDetail({
 	const [editStudentNim, setEditStudentNim] = useState("");
 	const [editIncidentDate, setEditIncidentDate] = useState("");
 	const [editDescription, setEditDescription] = useState("");
+	const [editViolationType, setEditViolationType] = useState("");
 	const [editReason, setEditReason] = useState("");
 	const [editFile, setEditFile] = useState<File | null>(null);
 	const [maxDate, setMaxDate] = useState("");
@@ -93,6 +74,7 @@ export function ViolationDetail({
 		setEditStudentNim(detail.data.studentNim ?? "");
 		setEditIncidentDate(detail.data.incidentDate?.slice(0, 10) ?? "");
 		setEditDescription(detail.data.description ?? "");
+		setEditViolationType(detail.data.violationType ?? "");
 		setEditReason("");
 		setEditFile(null);
 		setActionError("");
@@ -115,6 +97,7 @@ export function ViolationDetail({
 			reason: string;
 			studentName?: string;
 			studentNim?: string;
+			violationType?: ViolationType;
 			incidentDate?: string;
 			description?: string;
 			uploadIntentId?: string;
@@ -131,6 +114,12 @@ export function ViolationDetail({
 			payload.studentNim = trimmedNim;
 		}
 		if (
+			editViolationType &&
+			editViolationType !== (detail.data.violationType ?? "")
+		) {
+			payload.violationType = editViolationType as ViolationType;
+		}
+		if (
 			editIncidentDate &&
 			editIncidentDate !== (detail.data.incidentDate?.slice(0, 10) ?? "")
 		) {
@@ -143,6 +132,7 @@ export function ViolationDetail({
 		const hasFieldChange =
 			payload.studentName !== undefined ||
 			payload.studentNim !== undefined ||
+			payload.violationType !== undefined ||
 			payload.incidentDate !== undefined ||
 			payload.description !== undefined ||
 			editFile !== null;
@@ -156,7 +146,7 @@ export function ViolationDetail({
 		setActionError("");
 		try {
 			if (editFile) {
-				payload.uploadIntentId = await uploadReplacementKtm(editFile);
+				payload.uploadIntentId = await uploadKtm(editFile);
 			}
 			await trpcClient.violations.update.mutate(payload);
 			await queryClient
@@ -169,12 +159,7 @@ export function ViolationDetail({
 			await audit.refetch();
 		} catch (error) {
 			setActionError(
-				error instanceof Error &&
-					[
-						"Gunakan file JPG, PNG, atau WEBP.",
-						"Ukuran foto KTM harus lebih dari 0 dan maksimal 10 MiB.",
-						"Unggah foto KTM gagal. Periksa koneksi atau konfigurasi penyimpanan.",
-					].includes(error.message)
+				error instanceof ImageUploadError
 					? error.message
 					: violationError(error),
 			);
@@ -261,6 +246,18 @@ export function ViolationDetail({
 											value={detail.data.studentName}
 										/>
 										<Info label="NIM" value={detail.data.studentNim} />
+										<Info
+											label="Jenis pelanggaran"
+											value={violationTypeLabel(detail.data.violationType)}
+										/>
+										<Info
+											label="ID pelanggar"
+											value={
+												detail.data.offenderCode
+													? `${detail.data.offenderCode} · ${detail.data.offenderReportCount ?? 1} kali tercatat`
+													: null
+											}
+										/>
 										<Info
 											label="Gedung asrama"
 											value={detail.data.recordedBuildingName}
@@ -404,6 +401,24 @@ export function ViolationDetail({
 															setEditStudentNim(event.target.value)
 														}
 													/>
+												</div>
+												<div className="space-y-2">
+													<Label htmlFor="edit-violation-type">
+														Jenis pelanggaran
+													</Label>
+													<Select
+														id="edit-violation-type"
+														value={editViolationType}
+														onChange={(event) =>
+															setEditViolationType(event.target.value)
+														}
+													>
+														{VIOLATION_TYPES.map((type) => (
+															<option key={type} value={type}>
+																{VIOLATION_TYPE_LABELS[type]}
+															</option>
+														))}
+													</Select>
 												</div>
 												<div className="space-y-2">
 													<Label htmlFor="edit-incident-date">
