@@ -4,13 +4,7 @@ import { Input } from "@resora/ui/components/input";
 import { Label } from "@resora/ui/components/label";
 import { Select } from "@resora/ui/components/select";
 import { useQuery } from "@tanstack/react-query";
-import {
-	AlertTriangle,
-	Building2,
-	CalendarRange,
-	TrendingUp,
-	UserRound,
-} from "lucide-react";
+import { AlertTriangle, Building2, TrendingUp, UserRound } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { ListSkeleton } from "@/components/native/list";
@@ -196,9 +190,20 @@ export function ViolationsDashboard({
 								}}
 							/>
 						</div>
-						<div className="col-span-2 flex items-center gap-2 text-muted-foreground text-xs lg:col-span-1 lg:justify-end">
-							<CalendarRange aria-hidden="true" className="size-4 shrink-0" />
-							<span>{periodLabel || "Pilih rentang tanggal"}</span>
+						<div className="col-span-2 space-y-1.5 lg:col-span-1">
+							<Label htmlFor="dashboard-building-select">Gedung asrama</Label>
+							<Select
+								id="dashboard-building-select"
+								value={selectedBuildingId}
+								onChange={(event) => setSelectedBuildingId(event.target.value)}
+							>
+								<option value="">Semua gedung</option>
+								{buildingTabs.map((building) => (
+									<option key={building.key} value={building.id}>
+										{building.name}
+									</option>
+								))}
+							</Select>
 						</div>
 					</div>
 
@@ -207,29 +212,6 @@ export function ViolationsDashboard({
 							Tanggal mulai tidak boleh melebihi tanggal akhir.
 						</p>
 					)}
-
-					<fieldset className="n-chip-row border-0 p-0 lg:flex-wrap">
-						<legend className="sr-only">Filter gedung asrama</legend>
-						<button
-							type="button"
-							className="n-chip"
-							aria-pressed={selectedBuildingId === ""}
-							onClick={() => setSelectedBuildingId("")}
-						>
-							Semua gedung
-						</button>
-						{buildingTabs.map((building) => (
-							<button
-								key={building.key}
-								type="button"
-								className="n-chip"
-								aria-pressed={selectedBuildingId === building.id}
-								onClick={() => setSelectedBuildingId(building.id)}
-							>
-								{building.name}
-							</button>
-						))}
-					</fieldset>
 				</CardContent>
 			</Card>
 

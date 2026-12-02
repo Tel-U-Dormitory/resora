@@ -963,23 +963,25 @@
 	[data-compact-only] {
 		display: none;
 	}
-	.n-appbar {
+	/* MaterialM page title card (DS v1.3): every page opens with a white card. */
+	.n-appbar,
+	.n-appbar[data-scrolled] {
 		position: static;
 		margin: 0 0 0.5rem;
-		padding: 0;
-		background: transparent;
-		box-shadow: none;
-	}
-	.n-appbar[data-scrolled] {
-		background: transparent;
-		box-shadow: none;
+		border-radius: var(--workspace-radius-card, 0.75rem);
+		background: var(--surface);
+		padding: 1.25rem 1.5rem;
+		box-shadow: var(--elevation-card);
 		backdrop-filter: none;
+	}
+	.n-appbar-toolbar {
+		margin-top: 1rem;
 	}
 	.n-appbar-title,
 	.n-page[data-child] .n-appbar-title {
-		font-size: 1.375rem;
-		font-weight: 700;
-		line-height: 1.75rem;
+		font-size: 1.125rem;
+		font-weight: 600;
+		line-height: 1.5rem;
 	}
 	.n-appbar-subtitle {
 		font-size: 0.8125rem;
@@ -1002,7 +1004,7 @@
 	}
 	.n-appbar-toolbar {
 		max-width: 28rem;
-		padding-inline: 0;
+		padding: 0;
 	}
 	.n-chip-row {
 		flex-wrap: wrap;

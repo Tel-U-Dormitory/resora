@@ -1,20 +1,21 @@
 "use client";
 
-import { buttonVariants } from "@resora/ui/components/button";
 import { Select } from "@resora/ui/components/select";
 import { skipToken, useQuery } from "@tanstack/react-query";
 import {
-	ArrowRight,
-	Building2,
-	CalendarDays,
+	CircleCheck,
+	CircleDashed,
+	ClipboardPen,
+	DoorClosed,
+	PencilLine,
 	Settings2,
-	UserCheck,
 } from "lucide-react";
+import type { Route } from "next";
 import Link from "next/link";
 import { useState } from "react";
 import { EmptyState } from "@/components/empty-state";
 import { formatEventSchedule } from "@/components/event-feedback";
-import { Card, CardContent, CardHeader } from "@/components/ui/card";
+import { AppBarAction, Fab, Page } from "@/components/native/page";
 import { cn } from "@/lib/utils";
 import { queryErrorMessage } from "@/utils/request-error";
 import { getPersonalTrpc } from "@/utils/trpc";
@@ -33,73 +34,111 @@ type RoomRow = {
 	inspectionStatus?: "NONE" | "DRAFT" | "FINALIZED";
 };
 
-function RoomFloors({
-	rows,
-	periodId,
-}: {
-	rows: RoomRow[];
-	periodId?: string;
-}) {
-	const floors = new Map<string, RoomRow[]>();
+const roomStatus = {
+	NONE: {
+		label: "Belum diperiksa",
+		icon: CircleDashed,
+		tile: "bg-surface hover:bg-[var(--primary-tint)]",
+		badge: "text-muted-foreground",
+	},
+	DRAFT: {
+		label: "Draf",
+		icon: PencilLine,
+		tile: "bg-[var(--warning-tint)]",
+		badge: "text-warning",
+	},
+	FINALIZED: {
+		label: "Terkirim",
+		icon: CircleCheck,
+		tile: "bg-[var(--success-tint)]",
+		badge: "text-success",
+	},
+} as const;
+
+function groupByFloor(rows: RoomRow[]) {
+	const floors = new Map<string, { label: string; rooms: RoomRow[] }>();
 	for (const row of rows) {
 		const floor = floors.get(row.floorId);
-		if (floor) floor.push(row);
-		else floors.set(row.floorId, [row]);
+		if (floor) floor.rooms.push(row);
+		else floors.set(row.floorId, { label: row.floorLabel, rooms: [row] });
 	}
+	return Array.from(floors, ([id, floor]) => ({ id, ...floor }));
+}
 
+/** Rooms as tappable tiles; each opens the inspection for the selected period. */
+function RoomTiles({ rows, periodId }: { rows: RoomRow[]; periodId?: string }) {
 	return (
-		<ul className="divide-y divide-border">
-			{Array.from(floors, ([id, [first, ...rest]]) => (
-				<li key={id} className="space-y-2 py-3 first:pt-0 last:pb-0">
-					<h3 className="wrap-break-word font-semibold text-sm">
-						{first?.floorLabel}
-					</h3>
-					{first?.roomId ? (
-						<ul className="flex flex-wrap gap-2">
-							{[first, ...rest].map((room) => (
-								<li
-									key={room.roomId}
-									className={cn(
-										"wrap-break-word min-w-0 max-w-full rounded-lg border px-2.5 py-1 text-sm",
-										room.inspectionStatus === "FINALIZED"
-											? "border-success/30 bg-success-tint"
-											: room.inspectionStatus === "DRAFT"
-												? "border-warning/30 bg-warning-tint"
-												: "border-border bg-surface-subtle",
-									)}
-								>
-									{periodId && room.roomId ? (
-										<Link
-											href={`/kebersihan-kamar/inspeksi/${periodId}/${room.roomId}`}
-											className="focus-ring inline-flex min-h-11 max-w-full items-center gap-1.5 rounded-md px-2 font-semibold text-link underline-offset-4 hover:underline"
-											aria-label={`Buka inspeksi ${room.roomLabel}`}
-										>
-											<span>{room.roomLabel}</span>
-											{room.inspectionStatus === "FINALIZED" && (
-												<span className="rounded bg-success/15 px-1.5 py-0.5 font-semibold text-[10px] text-success">
-													Terkirim
+		<div className="space-y-5">
+			{groupByFloor(rows).map((floor) => {
+				const rooms = floor.rooms.filter((room) => room.roomId);
+				return (
+					<section key={floor.id} aria-labelledby={`floor-${floor.id}`}>
+						<h3
+							id={`floor-${floor.id}`}
+							className="mb-2 font-semibold text-muted-foreground text-xs uppercase tracking-wide"
+						>
+							{floor.label}
+						</h3>
+						{rooms.length ? (
+							<ul className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
+								{rooms.map((room) => {
+									const status = roomStatus[room.inspectionStatus ?? "NONE"];
+									const Icon = status.icon;
+									const body = (
+										<>
+											<span className="flex items-center gap-2 font-semibold text-foreground text-sm">
+												<DoorClosed
+													aria-hidden="true"
+													className="size-4 shrink-0 text-[var(--primary-text)]"
+												/>
+												<span className="truncate">{room.roomLabel}</span>
+											</span>
+											{periodId && (
+												<span
+													className={cn(
+														"flex items-center gap-1 font-medium text-xs",
+														status.badge,
+													)}
+												>
+													<Icon aria-hidden="true" className="size-3.5" />
+													{status.label}
 												</span>
 											)}
-											{room.inspectionStatus === "DRAFT" && (
-												<span className="rounded bg-warning/15 px-1.5 py-0.5 font-semibold text-[10px] text-warning">
-													Draf
-												</span>
+										</>
+									);
+									return (
+										<li key={room.roomId}>
+											{periodId ? (
+												<Link
+													href={
+														`/kebersihan-kamar/inspeksi/${periodId}/${room.roomId}` as Route
+													}
+													aria-label={`Buka inspeksi ${room.roomLabel}, ${status.label}`}
+													className={cn(
+														"focus-ring flex min-h-16 flex-col justify-center gap-1 rounded-xl border border-border px-3 py-2.5 transition-colors active:scale-[0.98]",
+														status.tile,
+													)}
+												>
+													{body}
+												</Link>
+											) : (
+												<div className="flex min-h-12 flex-col justify-center gap-1 rounded-xl border border-border bg-surface-subtle px-3 py-2">
+													{body}
+												</div>
 											)}
-										</Link>
-									) : (
-										room.roomLabel
-									)}
-								</li>
-							))}
-						</ul>
-					) : (
-						<p className="text-muted-foreground text-sm">
-							Belum ada kamar di lantai ini.
-						</p>
-					)}
-				</li>
-			))}
-		</ul>
+										</li>
+									);
+								})}
+							</ul>
+						) : (
+							<p className="text-muted-foreground text-sm">
+								Belum ada kamar di lantai ini.
+							</p>
+						)}
+					</section>
+				);
+			})}
+		</div>
 	);
 }
 
@@ -114,7 +153,6 @@ export function CleanDormWorkspace({
 	const options = { meta: { errorHandledLocally: true } };
 	const workspace = useQuery({ ...api.workspace.queryOptions(), ...options });
 	const [periodId, setPeriodId] = useState(initialPeriodId);
-	const [selectedRoomId, setSelectedRoomId] = useState("");
 	const buildingId = workspace.data?.building?.id ?? "";
 	const defaultPeriodId =
 		workspace.data?.periods.find((period) => period.status === "OPEN")?.id ??
@@ -132,119 +170,97 @@ export function CleanDormWorkspace({
 		...options,
 	});
 	const targetRooms = targets.data?.targets ?? [];
-	const quickRoomId = targetRooms.some((t) => t.roomId === selectedRoomId)
-		? selectedRoomId
-		: (targetRooms[0]?.roomId ?? "");
+	// Primary action: continue a draft first, otherwise the next unchecked room.
+	const nextRoom =
+		targetRooms.find((t) => t.inspectionStatus === "DRAFT") ??
+		targetRooms.find((t) => t.inspectionStatus !== "FINALIZED");
+	const progress =
+		targets.data && targets.data.targetCount > 0
+			? Math.round(
+					(targets.data.inspectedCount / targets.data.targetCount) * 100,
+				)
+			: 0;
+
+	const subtitle = workspace.data
+		? `${workspace.data.building?.name ?? "Gedung"} · ${workspace.data.inspector.name}`
+		: "Laporan mingguan kebersihan kamar gedung penempatan Anda";
 
 	return (
-		<section className="resora-page min-w-0 space-y-6">
-			<header className="flex flex-wrap items-center justify-between gap-4">
-				<div className="space-y-1">
-					<h1 className="font-bold text-2xl tracking-tight">
-						Kebersihan Kamar
-					</h1>
-					<p className="text-muted-foreground text-sm">
-						Catat laporan mingguan kebersihan kamar untuk gedung penempatan
-						Anda.
-					</p>
-				</div>
-				{!workspace.isError && workspace.data?.canManage && (
-					<Link
+		<Page
+			title="Kebersihan Kamar"
+			subtitle={subtitle}
+			actions={
+				!workspace.isError && workspace.data?.canManage ? (
+					<AppBarAction
+						label="Kelola periode"
 						href="/kebersihan-kamar/periode"
-						data-slot="button"
-						className={cn(
-							buttonVariants(),
-							"focus-ring min-h-11 w-full px-4 font-semibold sm:w-auto",
-						)}
-					>
-						<Settings2 aria-hidden="true" className="size-4" />
-						Kelola periode
-					</Link>
+						icon={<Settings2 aria-hidden="true" />}
+					/>
+				) : undefined
+			}
+			fab={
+				selectedPeriod && nextRoom ? (
+					<Fab
+						href={
+							`/kebersihan-kamar/inspeksi/${selectedPeriod.id}/${nextRoom.roomId}` as Route
+						}
+						icon={<ClipboardPen aria-hidden="true" />}
+						label={
+							nextRoom.inspectionStatus === "DRAFT"
+								? "Lanjutkan inspeksi"
+								: "Catat inspeksi"
+						}
+					/>
+				) : undefined
+			}
+		>
+			<div className="grid w-full min-w-0 gap-4">
+				{workspace.isPending && (
+					<CleanDormLoading label="Memuat data gedung…" />
 				)}
-			</header>
-			{workspace.isPending && <CleanDormLoading label="Memuat data gedung…" />}
-			{workspace.isError && (
-				<CleanDormError
-					message={queryErrorMessage(workspace.error)}
-					busy={workspace.isFetching}
-					retry={() => workspace.refetch()}
-				/>
-			)}
-			{!workspace.isError && workspace.data && (
-				<>
-					<div className="flex flex-wrap items-center gap-x-6 gap-y-2 rounded-xl border border-border bg-surface px-4 py-3 text-sm shadow-2xs">
-						<div className="flex items-center gap-2">
-							<UserCheck
-								aria-hidden="true"
-								className="size-4 shrink-0 text-link"
-							/>
-							<span className="text-muted-foreground">Senior Resident:</span>
-							<span className="font-semibold text-foreground">
-								{workspace.data.inspector.name}
-							</span>
-						</div>
-						<div className="flex items-center gap-2">
-							<Building2
-								aria-hidden="true"
-								className="size-4 shrink-0 text-link"
-							/>
-							<span className="text-muted-foreground">Asal Gedung:</span>
-							<span className="font-semibold text-foreground">
-								{workspace.data.building?.name ?? "Gedung"}
-							</span>
-						</div>
-					</div>
-					<div className="grid min-w-0 items-start gap-6 xl:grid-cols-2">
-						<Card className="resora-panel min-w-0">
-							<CardHeader className="flex items-center gap-3 border-border border-b pb-5">
-								<Building2
-									aria-hidden="true"
-									className="size-5 shrink-0 text-link"
-								/>
-								<h2 className="wrap-break-word min-w-0">
-									{workspace.data.building?.name ?? "Gedung"}
-								</h2>
-							</CardHeader>
-							<CardContent>
-								{workspace.data.inventory.length ? (
-									<RoomFloors rows={workspace.data.inventory} />
-								) : (
-									<EmptyState
-										compact
-										title="Daftar lantai dan kamar belum tersedia."
-									/>
-								)}
-							</CardContent>
-						</Card>
-						<Card className="resora-panel min-w-0">
-							<CardHeader className="flex items-center gap-3 border-border border-b pb-5">
-								<CalendarDays
-									aria-hidden="true"
-									className="size-5 shrink-0 text-link"
-								/>
-								<h2>Pencatatan periode inspeksi</h2>
-							</CardHeader>
-							<CardContent className="space-y-4">
-								{workspace.data.periods.length === 0 ? (
-									<EmptyState
-										compact
-										variant="calendar"
-										title="Belum ada periode untuk gedung ini."
-									/>
-								) : (
-									<label
-										htmlFor="clean-dorm-period"
-										className="grid gap-2 font-medium text-sm"
+				{workspace.isError && (
+					<CleanDormError
+						message={queryErrorMessage(workspace.error)}
+						busy={workspace.isFetching}
+						retry={() => workspace.refetch()}
+					/>
+				)}
+				{!workspace.isError && workspace.data && (
+					<>
+						<section
+							aria-labelledby="clean-dorm-period-title"
+							className="grid gap-4 rounded-xl bg-surface p-4 shadow-[var(--elevation-card)] sm:p-5"
+						>
+							<div className="flex flex-wrap items-start justify-between gap-3">
+								<div className="min-w-0 space-y-1">
+									<h2
+										id="clean-dorm-period-title"
+										className="font-semibold text-base text-foreground"
 									>
-										Pilih periode
+										Periode inspeksi
+									</h2>
+									{selectedPeriod && (
+										<div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+											<PeriodBadge status={selectedPeriod.status} />
+											<span className="text-muted-foreground text-xs">
+												{formatEventSchedule(
+													selectedPeriod.startsAt,
+													selectedPeriod.endsAt,
+												)}
+											</span>
+										</div>
+									)}
+								</div>
+								{workspace.data.periods.length > 0 && (
+									<div className="w-full sm:w-72">
+										<label htmlFor="clean-dorm-period" className="sr-only">
+											Pilih periode
+										</label>
 										<Select
 											id="clean-dorm-period"
 											className="min-w-0 truncate"
 											value={selectedPeriod?.id ?? ""}
-											onChange={(event) => {
-												setPeriodId(event.target.value);
-												setSelectedRoomId("");
-											}}
+											onChange={(event) => setPeriodId(event.target.value)}
 										>
 											<option value="">Pilih periode</option>
 											{workspace.data.periods.map((period) => (
@@ -253,121 +269,109 @@ export function CleanDormWorkspace({
 												</option>
 											))}
 										</Select>
-									</label>
+									</div>
 								)}
-								{selectedPeriod && (
-									<>
-										<div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-											<PeriodBadge status={selectedPeriod.status} />
-											<p className="text-muted-foreground text-sm">
-												{formatEventSchedule(
-													selectedPeriod.startsAt,
-													selectedPeriod.endsAt,
-												)}
-											</p>
-										</div>
-										{targets.isPending && (
-											<CleanDormLoading label="Memuat cakupan kamar…" />
-										)}
-										{targets.isError && (
-											<CleanDormError
-												message={queryErrorMessage(targets.error)}
-												busy={targets.isFetching}
-												retry={() => targets.refetch()}
-											/>
-										)}
-										{!targets.isError && targets.data && (
-											<div className="space-y-4 border-border border-t pt-4">
-												{targetRooms.length > 0 && (
-													<div className="grid gap-2 rounded-xl border border-border bg-surface-subtle p-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end">
-														<label
-															htmlFor="clean-dorm-quick-room"
-															className="grid min-w-0 gap-1.5 font-medium text-sm"
-														>
-															Nomor kamar penghuni
-															<Select
-																id="clean-dorm-quick-room"
-																value={quickRoomId}
-																onChange={(event) =>
-																	setSelectedRoomId(event.target.value)
-																}
-															>
-																{targetRooms.map((target) => (
-																	<option
-																		key={target.roomId}
-																		value={target.roomId}
-																	>
-																		{target.floorLabel} · {target.roomLabel}
-																		{target.inspectionStatus === "FINALIZED"
-																			? " (Terkirim)"
-																			: target.inspectionStatus === "DRAFT"
-																				? " (Draf)"
-																				: ""}
-																	</option>
-																))}
-															</Select>
-														</label>
-														{quickRoomId && (
-															<Link
-																href={`/kebersihan-kamar/inspeksi/${selectedPeriod.id}/${quickRoomId}`}
-																data-slot="button"
-																className={cn(
-																	buttonVariants(),
-																	"focus-ring min-h-11 gap-2 px-4 font-semibold",
-																)}
-															>
-																<span>Catat inspeksi</span>
-																<ArrowRight
-																	aria-hidden="true"
-																	className="size-4"
-																/>
-															</Link>
-														)}
-													</div>
-												)}
-												<div className="space-y-2">
-													<div className="flex flex-wrap items-center justify-between gap-2">
-														<p role="status" className="font-semibold text-sm">
-															{targets.data.inspectedCount} /{" "}
-															{targets.data.targetCount} kamar diperiksa
-														</p>
-														<div className="flex flex-wrap items-center gap-1.5 text-xs">
-															<span className="rounded-md bg-success-tint px-2 py-0.5 font-semibold text-success">
-																{targets.data.finalizedCount} terkirim
-															</span>
-															<span className="rounded-md bg-warning-tint px-2 py-0.5 font-semibold text-warning">
-																{targets.data.draftCount} draf
-															</span>
-															<span className="rounded-md bg-surface-subtle px-2 py-0.5 font-medium text-muted-foreground">
-																{targets.data.remainingCount} tersisa
-															</span>
-														</div>
-													</div>
-													<div
-														className="h-2 overflow-hidden rounded-full bg-surface-subtle"
-														aria-hidden="true"
-													>
-														<div
-															className="h-full rounded-full bg-primary transition-all"
-															style={{
-																width: `${targets.data.targetCount > 0 ? Math.round((targets.data.inspectedCount / targets.data.targetCount) * 100) : 0}%`,
-															}}
-														/>
-													</div>
-												</div>
-												<RoomFloors
-													rows={targets.data.targets}
-													periodId={selectedPeriod.id}
-												/>
-											</div>
-										)}
-									</>
+							</div>
+
+							{workspace.data.periods.length === 0 && (
+								<EmptyState
+									compact
+									variant="calendar"
+									title="Belum ada periode untuk gedung ini."
+									description="Pengelola kebersihan akan membuka periode inspeksi."
+								/>
+							)}
+
+							{selectedPeriod && targets.isPending && (
+								<CleanDormLoading label="Memuat cakupan kamar…" />
+							)}
+							{selectedPeriod && targets.isError && (
+								<CleanDormError
+									message={queryErrorMessage(targets.error)}
+									busy={targets.isFetching}
+									retry={() => targets.refetch()}
+								/>
+							)}
+							{selectedPeriod && !targets.isError && targets.data && (
+								<div className="grid gap-2 rounded-xl bg-[var(--primary-tint)] p-3.5">
+									<div className="flex items-end justify-between gap-3">
+										<p role="status" className="text-foreground text-sm">
+											<span className="font-bold text-2xl tabular-nums">
+												{targets.data.inspectedCount}
+											</span>
+											<span className="text-muted-foreground">
+												{" "}
+												/ {targets.data.targetCount} kamar diperiksa
+											</span>
+										</p>
+										<span className="font-semibold text-[var(--primary-text)] text-sm tabular-nums">
+											{progress}%
+										</span>
+									</div>
+									<div
+										className="h-2 overflow-hidden rounded-full bg-surface"
+										aria-hidden="true"
+									>
+										<div
+											className="h-full rounded-full bg-primary transition-[width]"
+											style={{ width: `${progress}%` }}
+										/>
+									</div>
+									<p className="flex flex-wrap gap-x-3 gap-y-1 text-xs">
+										<span className="font-semibold text-success">
+											{targets.data.finalizedCount} terkirim
+										</span>
+										<span className="font-semibold text-warning">
+											{targets.data.draftCount} draf
+										</span>
+										<span className="text-muted-foreground">
+											{targets.data.remainingCount} tersisa
+										</span>
+									</p>
+								</div>
+							)}
+						</section>
+
+						<section
+							aria-labelledby="clean-dorm-rooms-title"
+							className="grid gap-4 rounded-xl bg-surface p-4 shadow-[var(--elevation-card)] sm:p-5"
+						>
+							<div className="flex items-baseline justify-between gap-3">
+								<h2
+									id="clean-dorm-rooms-title"
+									className="font-semibold text-base text-foreground"
+								>
+									{selectedPeriod && targets.data
+										? "Kamar periode ini"
+										: `Kamar ${workspace.data.building?.name ?? "gedung"}`}
+								</h2>
+								{selectedPeriod && targets.data && (
+									<span className="text-muted-foreground text-xs">
+										Ketuk kamar untuk mencatat
+									</span>
 								)}
-							</CardContent>
-						</Card>
-					</div>
-				</>
-			)}
-		</section>
+							</div>
+							{selectedPeriod && targets.data ? (
+								targetRooms.length ? (
+									<RoomTiles rows={targetRooms} periodId={selectedPeriod.id} />
+								) : (
+									<EmptyState
+										compact
+										title="Belum ada kamar dalam cakupan periode ini."
+									/>
+								)
+							) : workspace.data.inventory.length ? (
+								<RoomTiles rows={workspace.data.inventory} />
+							) : (
+								<EmptyState
+									compact
+									title="Daftar lantai dan kamar belum tersedia."
+								/>
+							)}
+						</section>
+					</>
+				)}
+			</div>
+		</Page>
 	);
 }
