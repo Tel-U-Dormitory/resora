@@ -106,7 +106,8 @@ Desktop memakai komponen yang sama (`Page`, `ListGroup`, `StatusDot`, dst.) sehi
 | Inbox (`/broadcasts`, riwayat), daftar Events, daftar Kepanitiaan | Diimplementasikan 2 Des 2026 (`fix/ui-ux-sr-dt`): `Page` + ikon aksi app bar + FAB (Buat pengumuman/event, Tambah kepanitiaan); daftar Events → `ListRow` (badge status hanya di mode kelola). Kartu pengumuman di Beranda tetap |
 | Detail Events (`features/events/detail/event-detail.tsx`) | Diimplementasikan 2 Des 2026 (`fix/ui-ux-sr-dt`): `Page` dengan kembali + ikon Edit, kartu ringkasan (status, kepengurusan, ajakan Scan QR untuk undangan), "Jadwal & lokasi" via `DetailList`; statistik rekap 2×2 di mobile (`data-keep-cols`). Panel kelola di bawahnya belum ditata ulang |
 | Portal DT (`features/dt/dt-portal-workspace.tsx`) | Diimplementasikan 2 Des 2026 (`fix/ui-ux-sr-dt`): `Page` + ikon Riwayat kehadiran & Scan QR, tab → `Segmented` (tersembunyi bila menu desktop terbuka), keanggotaan via `DetailList`, empat statistik dalam satu kartu |
-| Formulir Events, detail Kepanitiaan, sisa Penilaian, Kelola DT, Admin/CMS | Belum — migrasi ke `Page` berikutnya |
+| Detail Kepanitiaan, formulir Events (header) | Diimplementasikan 2 Des 2026 (`fix/ui-ux-sr-dt`): `Page` dengan kembali; detail kepanitiaan: subjudul jumlah divisi/anggota + ikon Edit; formulir event: breadcrumb diganti app bar, isi form tidak berubah |
+| Sisa Penilaian (input/formulir), Kelola DT, Admin/CMS | Belum — migrasi ke `Page` berikutnya |
 
 Aturan migrasi untuk modul berikutnya:
 
