@@ -48,8 +48,8 @@ bagian Architecture/ADR/setup yang terkait, lalu inspeksi kode dan git diff.
 Jika menyentuh apps/web, baca juga apps/web/AGENTS.md. Pertahankan perubahan user.
 
 PRD modul diturunkan dari spreadsheet PM: 20 Approved, 1 Pending, 6 Rejected.
-Hanya implementasikan scope fase yang diminta. Jangan tambahkan kategori RSA-31,
-status/workflow verifikasi, validator, master mahasiswa, restore atau fitur lain.
+Hanya implementasikan scope fase yang diminta. Kategori RSA-31 kini disetujui (enam jenis tetap, 2026-12-02);
+notifikasi tetap pending. Jangan tambahkan status/workflow verifikasi, validator, master mahasiswa, restore atau fitur lain.
 Jangan invent permission, aturan periode/gedung, retensi, batas input/file atau
 field editable yang masih TBD. Temukan bukti ACC terbaru untuk keputusan yang
 dibutuhkan; jika belum ada, siapkan usulan konkret dan lanjutkan bagian independen.
@@ -219,7 +219,7 @@ Fariza, modal hapus ke Ardhian dan histori/QA ke Imba; jangan ubah assignment Ji
 Jalankan F5 saja. Pastikan D04/D07 menetapkan makna periode/tanggal/zona waktu,
 gedung historis dan granularitas tren. Implementasikan jumlah laporan aktif,
 tren waktu dan perbandingan gedung pencatat dengan filter yang sama seperti list.
-Hitung laporan, bukan mahasiswa unik, kategori atau status verifikasi. Deleted
+Hitung laporan (bukan status verifikasi); rincian per jenis pelanggaran tersedia. Deleted
 selalu dikecualikan. Berikan kontrak drilldown yang mempertahankan filter sehingga
 klik angka/grafik membuka daftar terkait; jangan invent filter periode baru.
 
