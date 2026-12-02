@@ -10,14 +10,7 @@ import { Checkbox } from "@resora/ui/components/checkbox";
 import { Input } from "@resora/ui/components/input";
 import { Select } from "@resora/ui/components/select";
 import { useQuery } from "@tanstack/react-query";
-import {
-	ArrowLeft,
-	ChevronLeft,
-	ChevronRight,
-	Download,
-	RefreshCw,
-} from "lucide-react";
-import Link from "next/link";
+import { ChevronLeft, ChevronRight, Download, RefreshCw } from "lucide-react";
 import { useRef, useState } from "react";
 import { eventErrorMessage } from "@/components/event-feedback";
 import { Button } from "@/components/ui/button";
@@ -96,21 +89,19 @@ export default function PointsRecap() {
 		(row) => row.scoringStatus === "PARTIAL",
 	);
 	return (
-		<section className="resora-page resora-events resora-points min-w-0 space-y-6">
-			<div className="space-y-2">
-				<Link
-					href="/events?view=manage"
-					className="focus-ring inline-flex items-center gap-1.5 rounded-md font-medium text-link text-xs hover:underline"
+		<section
+			aria-labelledby="points-recap-title"
+			className="resora-events resora-points min-w-0 space-y-6"
+		>
+			<div className="space-y-1">
+				<h2
+					id="points-recap-title"
+					className="font-semibold text-base text-foreground"
 				>
-					<ArrowLeft size={14} aria-hidden="true" />
-					Kembali ke kelola event
-				</Link>
-				<h1 className="font-bold text-2xl tracking-tight">
-					Rekap Poin Kehadiran SR
-				</h1>
-				<p className="hidden text-muted-foreground text-sm sm:block">
-					Rekap akumulasi poin kehadiran berdasarkan kegiatan yang telah
-					selesai.
+					Matriks poin kehadiran per event
+				</h2>
+				<p className="text-muted-foreground text-sm">
+					Akumulasi poin kehadiran berdasarkan kegiatan yang telah selesai.
 				</p>
 			</div>
 			{periods.isPending && <p role="status">Memuat periode SR…</p>}
