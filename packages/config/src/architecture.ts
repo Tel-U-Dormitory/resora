@@ -174,6 +174,7 @@ const tableOwners: Record<string, string> = {
 	violations_reports: "violations",
 	violations_audits: "violations",
 	violations_upload_intents: "violations",
+	violations_offenders: "violations",
 	evaluation_periods: "penilaian",
 	evaluation_period_events: "penilaian",
 	evaluation_event_scores: "penilaian",

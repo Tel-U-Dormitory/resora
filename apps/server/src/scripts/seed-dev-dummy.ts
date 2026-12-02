@@ -55,6 +55,7 @@ import {
 } from "@resora/db/schema/penilaian";
 import {
 	violationsAudits,
+	violationsOffenders,
 	violationsReports,
 } from "@resora/db/schema/violations";
 import { ENV } from "../env.server";
@@ -871,11 +872,32 @@ async function main() {
 						violationDescriptions[i - 1] ?? "Pelanggaran tata tertib asrama.";
 					const ktmObjectKey = `dev-seed/ktm-demo-0${i}.jpg`;
 
+					const offenderId = uuidFromIndex("d0000000-0000-4000-8000", 800 + i);
+					await tx
+						.insert(violationsOffenders)
+						.values({
+							id: offenderId,
+							code: `PLR-DEV000000${i}`,
+							nimKey: studentNim,
+						})
+						.onConflictDoNothing();
+					const violationType = (
+						[
+							"MEROKOK",
+							"MABUK",
+							"MENCURI",
+							"PULANG_MALAM",
+							"GADUH",
+							"LAINNYA",
+						] as const
+					)[(i - 1) % 6];
 					await tx.insert(violationsReports).values({
 						id: reportId,
 						publicCode,
 						studentName,
 						studentNim,
+						offenderId,
+						violationType: violationType ?? "LAINNYA",
 						incidentDate,
 						description,
 						reporterUserId,
@@ -2440,6 +2462,7 @@ async function main() {
 			"daily_log_notes",
 			"daily_log_audits",
 			"violations_reports",
+			"violations_offenders",
 			"violations_audits",
 			"evaluation_periods",
 			"evaluation_period_events",

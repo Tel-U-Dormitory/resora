@@ -15,11 +15,18 @@ import { Card, CardContent } from "@/components/ui/card";
 import { ImageUploadError } from "@/utils/image-upload";
 import { queryClient, trpc, trpcClient } from "@/utils/trpc";
 import { checkKtmFile, uploadKtm } from "./ktm-upload";
-import { todayInJakarta, violationError } from "./violations-ui";
+import {
+	todayInJakarta,
+	VIOLATION_TYPE_LABELS,
+	VIOLATION_TYPES,
+	type ViolationType,
+	violationError,
+} from "./violations-ui";
 
 type DraftPayload = {
 	studentName: string;
 	studentNim: string;
+	violationType: ViolationType;
 	incidentDate: string;
 	description: string;
 	buildingId: string;
@@ -174,6 +181,24 @@ function Fields({
 					/>
 				</div>
 				<div className="space-y-2">
+					<Label htmlFor="violation-type">Jenis pelanggaran</Label>
+					<Select
+						id="violation-type"
+						name="violationType"
+						required
+						defaultValue=""
+					>
+						<option value="" disabled>
+							Pilih jenis pelanggaran
+						</option>
+						{VIOLATION_TYPES.map((type) => (
+							<option key={type} value={type}>
+								{VIOLATION_TYPE_LABELS[type]}
+							</option>
+						))}
+					</Select>
+				</div>
+				<div className="space-y-2">
 					<Label htmlFor="incident-date">Tanggal kejadian</Label>
 					<Input
 						id="incident-date"
@@ -268,6 +293,7 @@ export function ViolationCreateForm({
 			const payload = JSON.stringify({
 				studentName: draft.studentName,
 				studentNim: draft.studentNim,
+				violationType: draft.violationType,
 				incidentDate: draft.incidentDate,
 				description: draft.description,
 				buildingId: draft.buildingId,
@@ -291,6 +317,7 @@ export function ViolationCreateForm({
 			const result = await trpcClient.violations.create.mutate({
 				studentName: draft.studentName,
 				studentNim: draft.studentNim,
+				violationType: draft.violationType,
 				incidentDate: draft.incidentDate,
 				description: draft.description,
 				uploadIntentId: pendingSubmission.current.uploadIntentId,
@@ -380,6 +407,9 @@ export function ViolationCreateForm({
 									setConfirmDraft({
 										studentName: String(data.get("studentName") ?? "").trim(),
 										studentNim: String(data.get("studentNim") ?? "").trim(),
+										violationType: String(
+											data.get("violationType") ?? "",
+										) as ViolationType,
 										incidentDate,
 										description: String(data.get("description") ?? "").trim(),
 										buildingId: effectiveBuildingId,

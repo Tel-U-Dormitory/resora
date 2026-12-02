@@ -29,6 +29,7 @@ import {
 	formatViolationDate,
 	todayInJakarta,
 	violationError,
+	violationTypeLabel,
 } from "./violations-ui";
 
 export function ViolationsDashboard({
@@ -115,6 +116,10 @@ export function ViolationsDashboard({
 		(item) => item.count > 0,
 	).length;
 	const totalActiveBuildings = buildingTabs.length;
+	const typeStats = stats.data?.byType ?? [];
+	const topType = typeStats[0] ?? null;
+	const top3Types = typeStats.slice(0, 3);
+	const maxTypeCount = Math.max(1, ...top3Types.map((item) => item.count));
 	const top5Buildings = allBuildingsStats.slice(0, 5);
 	const maxTopBuildingCount = Math.max(
 		1,
@@ -393,6 +398,80 @@ export function ViolationsDashboard({
 									<p className="text-[11px] text-muted-foreground">
 										Berdasarkan laporan aktif tercatat
 									</p>
+								</CardContent>
+							</Card>
+						</div>
+
+						<div className="grid grid-cols-1 gap-3 lg:grid-cols-3 lg:gap-4">
+							<Card className="resora-panel">
+								<CardContent className="flex h-full flex-col justify-between p-4">
+									<p className="font-semibold text-foreground text-xs">
+										Jenis Terbanyak
+									</p>
+									<div className="my-2">
+										<p className="truncate font-bold text-base lg:text-lg">
+											{topType
+												? violationTypeLabel(topType.violationType)
+												: "-"}
+										</p>
+										<p className="mt-0.5 font-semibold text-primary text-xs">
+											{topType ? `${topType.count} Laporan` : "0 Laporan"}
+										</p>
+									</div>
+									<span className="inline-flex w-fit rounded-md bg-primary-tint px-2.5 py-0.5 font-semibold text-[11px] text-link">
+										{periodLabel}
+									</span>
+								</CardContent>
+							</Card>
+
+							<Card className="resora-panel">
+								<CardContent className="flex h-full flex-col justify-between p-4">
+									<p className="font-semibold text-foreground text-xs">
+										Persentase dari Penghuni
+									</p>
+									<div className="my-2">
+										<p className="font-bold text-2xl text-muted-foreground lg:text-3xl">
+											—
+										</p>
+									</div>
+									<p className="text-[11px] text-muted-foreground">
+										Data penghuni belum tersedia. Akan terisi setelah data
+										penghuni per periode kepengurusan diinput.
+									</p>
+								</CardContent>
+							</Card>
+
+							<Card className="resora-panel">
+								<CardContent className="space-y-3 p-4">
+									<p className="font-semibold text-foreground text-xs">
+										Jenis Pelanggaran Teratas
+									</p>
+									{top3Types.length === 0 ? (
+										<p className="text-muted-foreground text-xs">
+											Belum ada laporan pada periode ini.
+										</p>
+									) : (
+										top3Types.map((item) => (
+											<div key={item.violationType} className="space-y-1">
+												<div className="flex items-center justify-between gap-2 text-xs">
+													<span className="font-medium">
+														{violationTypeLabel(item.violationType)}
+													</span>
+													<span className="font-semibold tabular-nums">
+														{item.count}
+													</span>
+												</div>
+												<div className="h-1.5 overflow-hidden rounded-full bg-surface-subtle">
+													<div
+														className="h-full rounded-full bg-primary"
+														style={{
+															width: `${Math.round((item.count / maxTypeCount) * 100)}%`,
+														}}
+													/>
+												</div>
+											</div>
+										))
+									)}
 								</CardContent>
 							</Card>
 						</div>

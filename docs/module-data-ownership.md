@@ -15,7 +15,7 @@ public data API for domain consumers.
 | Committee | committees, committee_divisions, committee_members |
 | Broadcast | broadcasts |
 | Clean-Dorm | clean_dorm_floors, clean_dorm_rooms, clean_dorm_periods, clean_dorm_room_targets, clean_dorm_inspections |
-| Pelanggaran | violations_reports, violations_audits, violations_upload_intents |
+| Pelanggaran | violations_reports, violations_audits, violations_upload_intents, violations_offenders (identitas pelanggar turunan per NIM ternormalisasi, bukan master mahasiswa) |
 | CMS | cms_contents, cms_media, cms_upload_intents, cms_content_media, cms_public_renditions, cms_audits |
 | Aspiration | aspirations, aspiration_notes, aspiration_audits, aspiration_submission_counters |
 | Daily log (`daily-log`) | daily_logs, daily_log_media, daily_log_upload_intents, daily_log_notes, daily_log_audits |

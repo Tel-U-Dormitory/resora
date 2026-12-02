@@ -34,6 +34,8 @@ const report = {
 	publicCode: "PLG-0123456789",
 	studentName: "Synthetic Resident",
 	studentNim: "0000000002",
+	offenderId: "synthetic-offender",
+	violationType: "LAINNYA",
 	incidentDate: "2026-11-20",
 	description: "Synthetic incident",
 	reporterUserId: reporter.userId,
@@ -79,6 +81,13 @@ function database(row = report) {
 	const tx = {
 		select: (fields: Record<string, unknown>) => ({
 			from: (table: unknown) => ({
+				leftJoin: () => ({
+					where: () => ({
+						groupBy: async () => [
+							{ id: row.offenderId, code: "PLR-0123456789", reportCount: 2 },
+						],
+					}),
+				}),
 				where: () => {
 					if (table === violationsAudits) {
 						auditReads++;
@@ -112,7 +121,13 @@ test("detail returns the current persisted version for optimistic edits", async 
 		}),
 	} as unknown as ObjectStorage;
 	const detail = await violationDetail(db, storage, reporter, report.id);
-	expect(detail).toMatchObject({ id: report.id, version: 4 });
+	expect(detail).toMatchObject({
+		id: report.id,
+		version: 4,
+		violationType: "LAINNYA",
+		offenderCode: "PLR-0123456789",
+		offenderReportCount: 2,
+	});
 });
 
 test("reporter can read corrections while their report is active", async () => {

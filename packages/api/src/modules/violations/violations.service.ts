@@ -1,8 +1,9 @@
 import { randomBytes, randomUUID } from "node:crypto";
 import type { ActiveIdentity } from "@resora/auth/sr-access";
-import type { Database } from "@resora/db";
+import type { Database, DatabaseTransaction } from "@resora/db";
 import {
 	violationsAudits,
+	violationsOffenders,
 	violationsReports,
 	violationsUploadIntents,
 } from "@resora/db/schema/violations";
@@ -15,6 +16,7 @@ import {
 	eq,
 	gte,
 	ilike,
+	inArray,
 	isNotNull,
 	isNull,
 	lte,
@@ -45,18 +47,21 @@ import type {
 	violationsStatisticsSchema,
 	violationUploadIntentSchema,
 } from "./violations.contracts";
+import { normalizeStudentNim } from "./violations.contracts";
 import {
 	canCreateViolation,
 	canMutateViolation,
 	canReadViolations,
 } from "./violations-policy";
-import { publicReport } from "./violations-presenter";
+import { type OffenderSummary, publicReport } from "./violations-presenter";
 
 const reportFields = {
 	id: violationsReports.id,
 	publicCode: violationsReports.publicCode,
 	studentName: violationsReports.studentName,
 	studentNim: violationsReports.studentNim,
+	offenderId: violationsReports.offenderId,
+	violationType: violationsReports.violationType,
 	incidentDate: violationsReports.incidentDate,
 	description: violationsReports.description,
 	reporterUserId: violationsReports.reporterUserId,
@@ -85,8 +90,52 @@ function authorize(identity: ActiveIdentity | null, write = false) {
 
 const maxKtmBytes = 10 * 1024 * 1024;
 const codeAlphabet = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
-function newPublicCode() {
-	return `PLG-${Array.from(randomBytes(10), (byte) => codeAlphabet[byte & 31]).join("")}`;
+function newCode(prefix: "PLG" | "PLR") {
+	return `${prefix}-${Array.from(randomBytes(10), (byte) => codeAlphabet[byte & 31]).join("")}`;
+}
+const newPublicCode = () => newCode("PLG");
+
+type Tx = DatabaseTransaction;
+
+/** One offender per normalized NIM: repeat reports about a student share an identity. */
+async function resolveOffenderId(tx: Tx, studentNim: string) {
+	const nimKey = normalizeStudentNim(studentNim);
+	await tx
+		.insert(violationsOffenders)
+		.values({ code: newCode("PLR"), nimKey })
+		.onConflictDoNothing({ target: violationsOffenders.nimKey });
+	const [offender] = await tx
+		.select({ id: violationsOffenders.id })
+		.from(violationsOffenders)
+		.where(eq(violationsOffenders.nimKey, nimKey));
+	if (!offender) throw Error("Violation offender resolution failed");
+	return offender.id;
+}
+
+/** Offender code and the number of active reports, for rows the viewer may see. */
+async function loadOffenderSummaries(tx: Tx, offenderIds: string[]) {
+	const ids = [...new Set(offenderIds)];
+	const summaries = new Map<string, OffenderSummary>();
+	if (ids.length === 0) return summaries;
+	const rows = await tx
+		.select({
+			id: violationsOffenders.id,
+			code: violationsOffenders.code,
+			reportCount: count(violationsReports.id),
+		})
+		.from(violationsOffenders)
+		.leftJoin(
+			violationsReports,
+			and(
+				eq(violationsReports.offenderId, violationsOffenders.id),
+				isNull(violationsReports.deletedAt),
+			),
+		)
+		.where(inArray(violationsOffenders.id, ids))
+		.groupBy(violationsOffenders.id, violationsOffenders.code);
+	for (const row of rows)
+		summaries.set(row.id, { code: row.code, reportCount: row.reportCount });
+	return summaries;
 }
 
 // KTM-specific wrapper: the shared pipeline verifies bytes read back from storage.
@@ -195,6 +244,7 @@ export async function createViolation(
 					intent?.resultObjectKey === existing.ktmObjectKey &&
 					existing.studentName === input.studentName &&
 					existing.studentNim === input.studentNim &&
+					existing.violationType === input.violationType &&
 					existing.incidentDate === input.incidentDate &&
 					existing.description === input.description
 				)
@@ -262,6 +312,7 @@ export async function createViolation(
 					intent?.resultObjectKey === existing.ktmObjectKey &&
 					existing.studentName === input.studentName &&
 					existing.studentNim === input.studentNim &&
+					existing.violationType === input.violationType &&
 					existing.incidentDate === input.incidentDate &&
 					existing.description === input.description
 				)
@@ -278,12 +329,15 @@ export async function createViolation(
 				fail("VIOLATION_UPLOAD_INTENT_INVALID", "BAD_REQUEST");
 			const recordedAt = await databaseNow(tx);
 			const publicCode = newPublicCode();
+			const offenderId = await resolveOffenderId(tx, input.studentNim);
 			const [report] = await tx
 				.insert(violationsReports)
 				.values({
 					publicCode,
 					studentName: input.studentName,
 					studentNim: input.studentNim,
+					offenderId,
+					violationType: input.violationType,
 					incidentDate: input.incidentDate,
 					description: input.description,
 					reporterUserId: live.userId,
@@ -306,6 +360,8 @@ export async function createViolation(
 					publicCode,
 					studentName: input.studentName,
 					studentNim: input.studentNim,
+					violationType: input.violationType,
+					offenderId,
 					incidentDate: input.incidentDate,
 					description: input.description,
 					recordedBuildingId: building.id,
@@ -356,6 +412,9 @@ export async function listViolations(
 				input.buildingId
 					? eq(violationsReports.recordedBuildingId, input.buildingId)
 					: undefined,
+				input.violationType
+					? eq(violationsReports.violationType, input.violationType)
+					: undefined,
 				input.dateFrom
 					? gte(violationsReports.incidentDate, input.dateFrom)
 					: undefined,
@@ -402,12 +461,19 @@ export async function listViolations(
 				...(row.deletedByUserId ? [row.deletedByUserId] : []),
 			]);
 			const names = await getUserDisplayNames(tx, userIds);
+			const offenders = await loadOffenderSummaries(
+				tx,
+				rows
+					.filter((row) => row.deletedAt === null || includeDeletedDetails)
+					.map((row) => row.offenderId),
+			);
 			return {
 				items: rows.map((row) => {
 					const report = publicReport(
 						row,
 						names.get(row.reporterUserId) ?? null,
 						includeDeletedDetails,
+						offenders.get(row.offenderId) ?? null,
 					);
 					return {
 						...report,
@@ -450,7 +516,18 @@ export async function violationDetail(
 					: ((await getUserDisplayNames(tx, [row.reporterUserId])).get(
 							row.reporterUserId,
 						) ?? null);
-			const base = publicReport(row, reporterName, includeDeletedDetails);
+			const offender =
+				row.deletedAt === null || includeDeletedDetails
+					? ((await loadOffenderSummaries(tx, [row.offenderId])).get(
+							row.offenderId,
+						) ?? null)
+					: null;
+			const base = publicReport(
+				row,
+				reporterName,
+				includeDeletedDetails,
+				offender,
+			);
 			if (row.deletedAt) {
 				const deletedByName = row.deletedByUserId
 					? ((await getUserDisplayNames(tx, [row.deletedByUserId])).get(
@@ -691,6 +768,11 @@ export async function updateViolation(
 			const next = {
 				studentName: input.studentName ?? row.studentName,
 				studentNim: input.studentNim ?? row.studentNim,
+				violationType: input.violationType ?? row.violationType,
+				offenderId:
+					input.studentNim !== undefined
+						? await resolveOffenderId(tx, input.studentNim)
+						: row.offenderId,
 				incidentDate: input.incidentDate ?? row.incidentDate,
 				description: input.description ?? row.description,
 				ktmObjectKey: nextKtm?.objectKey ?? row.ktmObjectKey,
@@ -709,6 +791,8 @@ export async function updateViolation(
 				beforeState: {
 					studentName: row.studentName,
 					studentNim: row.studentNim,
+					violationType: row.violationType,
+					offenderId: row.offenderId,
 					incidentDate: row.incidentDate,
 					description: row.description,
 					ktmChanged: nextKtm !== undefined,
@@ -716,6 +800,8 @@ export async function updateViolation(
 				afterState: {
 					studentName: next.studentName,
 					studentNim: next.studentNim,
+					violationType: next.violationType,
+					offenderId: next.offenderId,
 					incidentDate: next.incidentDate,
 					description: next.description,
 					ktmChanged: nextKtm !== undefined,
@@ -759,6 +845,9 @@ export async function violationsStatistics(
 				input.buildingId
 					? eq(violationsReports.recordedBuildingId, input.buildingId)
 					: undefined,
+				input.violationType
+					? eq(violationsReports.violationType, input.violationType)
+					: undefined,
 			);
 			const [total] = await tx
 				.select({ total: count() })
@@ -777,6 +866,15 @@ export async function violationsStatistics(
 					violationsReports.recordedBuildingName,
 				)
 				.orderBy(desc(count()), violationsReports.recordedBuildingName);
+			const byType = await tx
+				.select({
+					violationType: violationsReports.violationType,
+					count: count(),
+				})
+				.from(violationsReports)
+				.where(filter)
+				.groupBy(violationsReports.violationType)
+				.orderBy(desc(count()), violationsReports.violationType);
 			const trend = await tx
 				.select({
 					date: violationsReports.incidentDate,
@@ -798,11 +896,13 @@ export async function violationsStatistics(
 			return {
 				totalActive: total?.total ?? 0,
 				byBuilding,
+				byType,
 				trend,
 				appliedFilters: {
 					dateFrom: input.dateFrom,
 					dateTo: input.dateTo,
 					buildingId: input.buildingId ?? null,
+					violationType: input.violationType ?? null,
 					dateField: "incidentDate" as const,
 					bucket: "day" as const,
 					dateSemantics: "calendar-date-inclusive" as const,

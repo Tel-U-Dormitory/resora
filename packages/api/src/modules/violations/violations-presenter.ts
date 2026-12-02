@@ -3,6 +3,7 @@ export type PublicReportRow = {
 	publicCode: string;
 	studentName: string;
 	studentNim: string;
+	violationType: string;
 	incidentDate: string;
 	description: string;
 	reporterUserId: string;
@@ -17,10 +18,13 @@ export type PublicReportRow = {
 	deleteReason: string | null;
 };
 
+export type OffenderSummary = { code: string; reportCount: number };
+
 export function publicReport(
 	row: PublicReportRow,
 	reporterName: string | null,
 	includeDeletedDetails = false,
+	offender: OffenderSummary | null = null,
 ) {
 	const redact = row.deletedAt !== null && !includeDeletedDetails;
 	return {
@@ -29,6 +33,10 @@ export function publicReport(
 		version: row.version,
 		studentName: redact ? null : row.studentName,
 		studentNim: redact ? null : row.studentNim,
+		violationType: redact ? null : row.violationType,
+		offenderCode: redact ? null : (offender?.code ?? null),
+		// Active (non-deleted) reports of the same student, this one included.
+		offenderReportCount: redact ? null : (offender?.reportCount ?? null),
 		incidentDate: redact ? null : row.incidentDate,
 		description: redact ? null : row.description,
 		reporterUserId: redact ? null : row.reporterUserId,

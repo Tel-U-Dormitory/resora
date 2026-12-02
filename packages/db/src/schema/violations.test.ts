@@ -2,6 +2,7 @@ import { expect, test } from "bun:test";
 import { getTableConfig } from "drizzle-orm/pg-core";
 import {
 	violationsAudits,
+	violationsOffenders,
 	violationsReports,
 	violationsUploadIntents,
 } from "./violations";
@@ -22,6 +23,8 @@ test("Pelanggaran owns two isolated, private tables with stable history fields",
 		"public_code",
 		"student_name",
 		"student_nim",
+		"offender_id",
+		"violation_type",
 		"incident_date",
 		"description",
 		"reporter_user_id",
@@ -62,4 +65,24 @@ test("Pelanggaran owns two isolated, private tables with stable history fields",
 		"violations_audits_report_time_idx",
 		"violations_audits_actor_time_idx",
 	]);
+});
+
+test("offenders are one private row per normalized NIM with a unique public code", () => {
+	const offenders = getTableConfig(violationsOffenders);
+	expect(offenders.name).toBe("violations_offenders");
+	expect(offenders.enableRLS).toBe(true);
+	expect(offenders.columns.map((column) => column.name)).toEqual([
+		"id",
+		"code",
+		"nim_key",
+		"created_at",
+	]);
+	expect(offenders.indexes.map((index) => index.config.name).sort()).toEqual([
+		"violations_offenders_code_idx",
+		"violations_offenders_nim_key_idx",
+	]);
+	const reports = getTableConfig(violationsReports);
+	expect(
+		reports.foreignKeys.map((fk) => fk.reference().foreignTable),
+	).toContain(violationsOffenders);
 });
