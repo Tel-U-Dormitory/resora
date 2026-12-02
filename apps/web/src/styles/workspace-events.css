@@ -60,10 +60,10 @@
 	word-break: normal;
 }
 @media (max-width: 767px) {
-	.resora-events .grid:not(.resora-points-cards) {
+	.resora-events .grid:not(.resora-points-cards):not([data-keep-cols]) {
 		grid-template-columns: minmax(0, 1fr);
 	}
-	.resora-events .grid > * {
+	.resora-events .grid:not([data-keep-cols]) > * {
 		grid-column: auto;
 	}
 }

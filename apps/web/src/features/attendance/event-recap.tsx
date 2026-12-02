@@ -410,7 +410,7 @@ export default function EventRecap({ eventId }: { eventId: string }) {
 						</p>
 					)}
 				</div>
-				<div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+				<div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4" data-keep-cols="">
 					<div className="rounded-xl border border-border bg-surface-subtle/60 px-3 py-2.5">
 						<p className="text-muted-foreground text-xs">Undangan</p>
 						<p className="mt-0.5 font-bold text-foreground text-lg tabular-nums">
