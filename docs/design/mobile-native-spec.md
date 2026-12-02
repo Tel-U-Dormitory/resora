@@ -107,7 +107,8 @@ Desktop memakai komponen yang sama (`Page`, `ListGroup`, `StatusDot`, dst.) sehi
 | Detail Events (`features/events/detail/event-detail.tsx`) | Diimplementasikan 2 Des 2026 (`fix/ui-ux-sr-dt`): `Page` dengan kembali + ikon Edit, kartu ringkasan (status, kepengurusan, ajakan Scan QR untuk undangan), "Jadwal & lokasi" via `DetailList`; statistik rekap 2×2 di mobile (`data-keep-cols`). Panel kelola di bawahnya belum ditata ulang |
 | Portal DT (`features/dt/dt-portal-workspace.tsx`) | Diimplementasikan 2 Des 2026 (`fix/ui-ux-sr-dt`): `Page` + ikon Riwayat kehadiran & Scan QR, tab → `Segmented` (tersembunyi bila menu desktop terbuka), keanggotaan via `DetailList`, empat statistik dalam satu kartu |
 | Detail Kepanitiaan, formulir Events (header) | Diimplementasikan 2 Des 2026 (`fix/ui-ux-sr-dt`): `Page` dengan kembali; detail kepanitiaan: subjudul jumlah divisi/anggota + ikon Edit; formulir event: breadcrumb diganti app bar, isi form tidak berubah |
-| Sisa Penilaian (input/formulir), Kelola DT, Admin/CMS | Belum — migrasi ke `Page` berikutnya |
+| Kelola DT (`features/dt/dt-manager-workspace.tsx`) | Diimplementasikan 2 Des 2026 (`fix/ui-ux-sr-dt`): `Page` + ikon Perbarui, tab → chip row, FAB "Daftarkan calon DT" hanya di tab Daftar, statistik dalam satu kartu. Filter anggota di mobile masih bertumpuk (kandidat bottom sheet) |
+| Sisa Penilaian (input/formulir), Admin/CMS | Belum — migrasi ke `Page` berikutnya |
 
 Aturan migrasi untuk modul berikutnya:
 

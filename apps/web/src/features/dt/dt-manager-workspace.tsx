@@ -41,11 +41,11 @@ import {
 	formatEventSchedule,
 	StatusBadge,
 } from "@/components/event-feedback";
+import { AppBarAction, Fab, Page } from "@/components/native/page";
 import { usePageSubnav, useUrlTab } from "@/components/page-subnav";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { IconAction } from "@/components/ui/icon-action";
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { trpc, trpcClient } from "@/utils/trpc";
 import {
 	ActivateMembershipDialog,
@@ -305,748 +305,760 @@ export function DtManagerWorkspace() {
 		);
 	}
 
+	const tabs = [
+		{ id: "members", label: "Daftar & Kelola DT" },
+		{ id: "events", label: "Absensi & Event DT" },
+		{ id: "recap", label: "Rekap Partisipasi" },
+	] as const;
 	return (
-		<section className="resora-page space-y-5">
-			<header className="flex flex-wrap items-start justify-between gap-3">
-				<div className="space-y-1">
-					<h1 className="font-extrabold text-foreground text-xl sm:text-2xl">
-						Manajemen Dorm Team (DT)
-					</h1>
-					<p className="text-muted-foreground text-xs sm:text-sm">
-						Kelola calon, keanggotaan aktif, periode, penugasan, dan rekap
-						partisipasi Dorm Team di bawah Departemen Adaptif.
-					</p>
-				</div>
-				<div className="flex w-full items-center justify-end gap-2 sm:w-auto">
-					<IconAction
-						label="Perbarui data DT"
-						tooltip="Perbarui data"
-						loading={listQuery.isFetching || eventsQuery.isFetching}
-						icon={<RefreshCw size={16} aria-hidden="true" />}
-						onClick={() => void invalidateDt()}
-					/>
-					<Button
-						className="flex-1 sm:flex-initial"
-						leftIcon={<Plus size={16} aria-hidden="true" />}
+		<Page
+			title="Manajemen Dorm Team"
+			subtitle="Calon, keanggotaan, penugasan, dan rekap partisipasi DT"
+			actions={
+				<AppBarAction
+					label="Perbarui data DT"
+					icon={
+						<RefreshCw
+							aria-hidden="true"
+							className={
+								listQuery.isFetching || eventsQuery.isFetching
+									? "animate-spin"
+									: undefined
+							}
+						/>
+					}
+					onClick={() => void invalidateDt()}
+				/>
+			}
+			toolbar={
+				<fieldset className="n-chip-row resora-subnav-tabs border-0 p-0">
+					<legend className="sr-only">Navigasi manajemen Dorm Team</legend>
+					{tabs.map((tab) => (
+						<button
+							key={tab.id}
+							type="button"
+							className="n-chip"
+							aria-pressed={activeTab === tab.id}
+							onClick={() => setActiveTab(tab.id)}
+						>
+							{tab.label}
+						</button>
+					))}
+				</fieldset>
+			}
+			fab={
+				activeTab === "members" ? (
+					<Fab
+						icon={<Plus aria-hidden="true" />}
+						label="Daftarkan calon DT"
 						onClick={() => setModal({ kind: "register" })}
+					/>
+				) : undefined
+			}
+		>
+			<div className="grid w-full min-w-0 grid-cols-[minmax(0,1fr)] gap-4">
+				{counts && (
+					<dl
+						aria-label="Ringkasan keanggotaan Dorm Team"
+						className="grid grid-cols-2 gap-y-3 rounded-xl bg-surface py-3 shadow-[var(--elevation-card)] sm:grid-cols-4 sm:divide-x sm:divide-border"
 					>
-						Daftarkan calon DT
-					</Button>
-				</div>
-			</header>
+						{[
+							{ label: "Total tercatat", value: counts.total, tone: "" },
+							{ label: "Aktif", value: counts.active, tone: "text-success" },
+							{
+								label: "Menunggu review",
+								value: counts.candidate,
+								tone: "text-warning",
+							},
+							{
+								label: "Berakhir / Arsip",
+								value: counts.expired + counts.ended + counts.archived,
+								tone: "text-text-secondary",
+							},
+						].map((stat) => (
+							<div key={stat.label} className="min-w-0 px-4 text-center">
+								<dt className="truncate text-muted-foreground text-xs">
+									{stat.label}
+								</dt>
+								<dd
+									className={`mt-0.5 font-bold text-2xl text-foreground tabular-nums ${stat.tone}`}
+								>
+									{stat.value}
+								</dd>
+							</div>
+						))}
+					</dl>
+				)}
 
-			{counts && (
-				<div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+				{activeTab !== "events" && (
 					<Card>
-						<CardContent className="p-4">
-							<p className="text-muted-foreground text-xs">Total tercatat</p>
-							<p className="mt-1 font-bold text-2xl tabular-nums">
-								{counts.total}
-							</p>
-						</CardContent>
-					</Card>
-					<Card>
-						<CardContent className="p-4">
-							<p className="text-muted-foreground text-xs">Aktif</p>
-							<p className="mt-1 font-bold text-2xl text-success tabular-nums">
-								{counts.active}
-							</p>
-						</CardContent>
-					</Card>
-					<Card>
-						<CardContent className="p-4">
-							<p className="text-muted-foreground text-xs">Menunggu review</p>
-							<p className="mt-1 font-bold text-2xl text-warning tabular-nums">
-								{counts.candidate}
-							</p>
-						</CardContent>
-					</Card>
-					<Card>
-						<CardContent className="p-4">
-							<p className="text-muted-foreground text-xs">Berakhir / Arsip</p>
-							<p className="mt-1 font-bold text-2xl text-text-secondary tabular-nums">
-								{counts.expired + counts.ended + counts.archived}
-							</p>
-						</CardContent>
-					</Card>
-				</div>
-			)}
-
-			<Tabs
-				value={activeTab}
-				onValueChange={(next) => setActiveTab(next as TabId)}
-				className="resora-subnav-tabs"
-			>
-				<TabsList aria-label="Navigasi manajemen Dorm Team">
-					<TabsTrigger value="members">Daftar & Kelola DT</TabsTrigger>
-					<TabsTrigger value="events">Absensi & Event DT</TabsTrigger>
-					<TabsTrigger value="recap">Rekap Partisipasi</TabsTrigger>
-				</TabsList>
-			</Tabs>
-
-			{activeTab !== "events" && (
-				<Card>
-					<CardContent className="p-3.5 sm:p-4">
-						<div className="flex flex-wrap items-end gap-3">
-							<div className="min-w-52 flex-1 space-y-1.5">
-								<Label htmlFor="dt-search" className="text-xs">
-									Cari nama / NIM / proker
-								</Label>
-								<div className="relative">
-									<Search
-										size={15}
-										aria-hidden="true"
-										className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-muted-foreground"
-									/>
-									<Input
-										id="dt-search"
-										type="search"
-										maxLength={100}
-										placeholder="Cari anggota DT…"
-										value={search}
-										className="pl-9"
+						<CardContent className="p-3.5 sm:p-4">
+							<div className="flex flex-wrap items-end gap-3">
+								<div className="min-w-52 flex-1 space-y-1.5">
+									<Label htmlFor="dt-search" className="text-xs">
+										Cari nama / NIM / proker
+									</Label>
+									<div className="relative">
+										<Search
+											size={15}
+											aria-hidden="true"
+											className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-muted-foreground"
+										/>
+										<Input
+											id="dt-search"
+											type="search"
+											maxLength={100}
+											placeholder="Cari anggota DT…"
+											value={search}
+											className="pl-9"
+											onChange={(e) => {
+												setSearch(e.target.value);
+												setPage(0);
+											}}
+										/>
+									</div>
+								</div>
+								<div className="w-full space-y-1.5 sm:w-40">
+									<Label htmlFor="dt-filter-period" className="text-xs">
+										Periode
+									</Label>
+									<Select
+										id="dt-filter-period"
+										value={periodName}
 										onChange={(e) => {
-											setSearch(e.target.value);
+											setPeriodName(e.target.value);
+											setPage(0);
+										}}
+									>
+										<option value="">Semua periode</option>
+										{(listQuery.data?.periodOptions ?? []).map((p) => (
+											<option key={p} value={p}>
+												{p}
+											</option>
+										))}
+									</Select>
+								</div>
+								<div className="w-full space-y-1.5 sm:w-40">
+									<Label htmlFor="dt-filter-bldg" className="text-xs">
+										Gedung
+									</Label>
+									<Select
+										id="dt-filter-bldg"
+										value={buildingId}
+										onChange={(e) => {
+											setBuildingId(e.target.value);
+											setPage(0);
+										}}
+									>
+										<option value="">Semua gedung</option>
+										{references.buildings.map((b) => (
+											<option key={b.id} value={b.id}>
+												{b.name}
+											</option>
+										))}
+									</Select>
+								</div>
+								<div className="w-full space-y-1.5 sm:w-40">
+									<Label htmlFor="dt-filter-status" className="text-xs">
+										Status
+									</Label>
+									<Select
+										id="dt-filter-status"
+										value={status}
+										onChange={(e) => {
+											setStatus(e.target.value as DtEffectiveStatus | "");
+											setPage(0);
+										}}
+									>
+										<option value="">Semua status</option>
+										{Object.entries(DT_STATUS_LABELS).map(([code, label]) => (
+											<option key={code} value={code}>
+												{String(label)}
+											</option>
+										))}
+									</Select>
+								</div>
+								{hasFilters && (
+									<IconAction
+										label="Reset filter DT"
+										tooltip="Reset filter"
+										icon={<RotateCcw size={15} aria-hidden="true" />}
+										onClick={() => {
+											setSearch("");
+											setPeriodName("");
+											setBuildingId("");
+											setStatus("");
 											setPage(0);
 										}}
 									/>
+								)}
+							</div>
+						</CardContent>
+					</Card>
+				)}
+
+				{activeTab === "events" && (
+					<Card>
+						<CardContent className="space-y-4 p-4">
+							<div className="flex flex-wrap items-start justify-between gap-3">
+								<div className="space-y-1">
+									<h2 className="font-semibold text-base">
+										Absensi & Event Dorm Team
+									</h2>
+									<p className="text-muted-foreground text-xs sm:text-sm">
+										Buat kegiatan khusus DT, kelola sesi QR kehadiran, dan cek
+										status hadir anggota DT per kegiatan.
+									</p>
 								</div>
-							</div>
-							<div className="w-full space-y-1.5 sm:w-40">
-								<Label htmlFor="dt-filter-period" className="text-xs">
-									Periode
-								</Label>
-								<Select
-									id="dt-filter-period"
-									value={periodName}
-									onChange={(e) => {
-										setPeriodName(e.target.value);
-										setPage(0);
-									}}
+								<Link
+									href="/events/new?scope=dt"
+									className="focus-ring inline-flex min-h-11 items-center gap-2 rounded-xl bg-primary px-4 py-2 font-semibold text-sm text-white hover:bg-primary-hover hover:text-white"
 								>
-									<option value="">Semua periode</option>
-									{(listQuery.data?.periodOptions ?? []).map((p) => (
-										<option key={p} value={p}>
-											{p}
-										</option>
-									))}
-								</Select>
+									<Plus size={16} aria-hidden="true" /> Buat absensi DT
+								</Link>
 							</div>
-							<div className="w-full space-y-1.5 sm:w-40">
-								<Label htmlFor="dt-filter-bldg" className="text-xs">
-									Gedung
-								</Label>
-								<Select
-									id="dt-filter-bldg"
-									value={buildingId}
-									onChange={(e) => {
-										setBuildingId(e.target.value);
-										setPage(0);
-									}}
-								>
-									<option value="">Semua gedung</option>
-									{references.buildings.map((b) => (
-										<option key={b.id} value={b.id}>
-											{b.name}
-										</option>
-									))}
-								</Select>
-							</div>
-							<div className="w-full space-y-1.5 sm:w-40">
-								<Label htmlFor="dt-filter-status" className="text-xs">
-									Status
-								</Label>
-								<Select
-									id="dt-filter-status"
-									value={status}
-									onChange={(e) => {
-										setStatus(e.target.value as DtEffectiveStatus | "");
-										setPage(0);
-									}}
-								>
-									<option value="">Semua status</option>
-									{Object.entries(DT_STATUS_LABELS).map(([code, label]) => (
-										<option key={code} value={code}>
-											{String(label)}
-										</option>
-									))}
-								</Select>
-							</div>
-							{hasFilters && (
-								<IconAction
-									label="Reset filter DT"
-									tooltip="Reset filter"
-									icon={<RotateCcw size={15} aria-hidden="true" />}
-									onClick={() => {
-										setSearch("");
-										setPeriodName("");
-										setBuildingId("");
-										setStatus("");
-										setPage(0);
-									}}
+
+							{eventsQuery.isPending ? (
+								<p role="status" className="text-muted-foreground text-sm">
+									Memuat daftar event & absensi DT…
+								</p>
+							) : eventsQuery.isError ? (
+								<div role="alert" className="space-y-3">
+									<p className="text-danger text-sm">
+										{eventErrorMessage(eventsQuery.error)}
+									</p>
+									<Button
+										variant="outline"
+										onClick={() => void eventsQuery.refetch()}
+									>
+										Coba kembali
+									</Button>
+								</div>
+							) : !dtScopedEvents.length ? (
+								<EmptyState
+									variant="folder"
+									title="Belum ada kegiatan atau absensi DT"
+									description="Buat kegiatan absensi pertama untuk anggota Dorm Team."
+									action={
+										<Link
+											href="/events/new?scope=dt"
+											className="focus-ring inline-flex min-h-11 items-center gap-2 rounded-xl bg-primary px-4 py-2 font-semibold text-sm text-white hover:bg-primary-hover hover:text-white"
+										>
+											<Plus size={16} aria-hidden="true" /> Buat absensi DT
+										</Link>
+									}
 								/>
-							)}
-						</div>
-					</CardContent>
-				</Card>
-			)}
-
-			{activeTab === "events" && (
-				<Card>
-					<CardContent className="space-y-4 p-4">
-						<div className="flex flex-wrap items-start justify-between gap-3">
-							<div className="space-y-1">
-								<h2 className="font-semibold text-base">
-									Absensi & Event Dorm Team
-								</h2>
-								<p className="text-muted-foreground text-xs sm:text-sm">
-									Buat kegiatan khusus DT, kelola sesi QR kehadiran, dan cek
-									status hadir anggota DT per kegiatan.
-								</p>
-							</div>
-							<Link
-								href="/events/new?scope=dt"
-								className="focus-ring inline-flex min-h-11 items-center gap-2 rounded-xl bg-primary px-4 py-2 font-semibold text-sm text-white hover:bg-primary-hover hover:text-white"
-							>
-								<Plus size={16} aria-hidden="true" /> Buat absensi DT
-							</Link>
-						</div>
-
-						{eventsQuery.isPending ? (
-							<p role="status" className="text-muted-foreground text-sm">
-								Memuat daftar event & absensi DT…
-							</p>
-						) : eventsQuery.isError ? (
-							<div role="alert" className="space-y-3">
-								<p className="text-danger text-sm">
-									{eventErrorMessage(eventsQuery.error)}
-								</p>
-								<Button
-									variant="outline"
-									onClick={() => void eventsQuery.refetch()}
-								>
-									Coba kembali
-								</Button>
-							</div>
-						) : !dtScopedEvents.length ? (
-							<EmptyState
-								variant="folder"
-								title="Belum ada kegiatan atau absensi DT"
-								description="Buat kegiatan absensi pertama untuk anggota Dorm Team."
-								action={
-									<Link
-										href="/events/new?scope=dt"
-										className="focus-ring inline-flex min-h-11 items-center gap-2 rounded-xl bg-primary px-4 py-2 font-semibold text-sm text-white hover:bg-primary-hover hover:text-white"
-									>
-										<Plus size={16} aria-hidden="true" /> Buat absensi DT
-									</Link>
-								}
-							/>
-						) : (
-							<div className="grid gap-3 md:grid-cols-2">
-								{dtScopedEvents.map((ev) => (
-									<article
-										key={ev.id}
-										className="flex flex-col justify-between gap-3 rounded-xl border border-border bg-surface p-4"
-									>
-										<div className="space-y-2">
-											<div className="flex flex-wrap items-center justify-between gap-2">
-												<div className="flex flex-wrap items-center gap-1.5">
-													<StatusBadge status={ev.status} />
-													{(ev as { isExternalCommitteeQr?: boolean })
-														.isExternalCommitteeQr && (
-														<span className="inline-flex rounded-full border border-border bg-surface-subtle px-2 py-0.5 font-semibold text-[11px] text-primary">
-															Kepanitiaan HCO · QR DT
-														</span>
-													)}
-												</div>
-												<span className="inline-flex items-center gap-1 text-muted-foreground text-xs">
-													<CalendarDays size={13} aria-hidden="true" />{" "}
-													{formatEventSchedule(ev.startsAt, ev.endsAt)}
-												</span>
-											</div>
-											<h3 className="font-bold text-base leading-snug">
-												{ev.title}
-											</h3>
-											{ev.description && (
-												<p className="line-clamp-2 text-muted-foreground text-xs">
-													{ev.description}
-												</p>
-											)}
-										</div>
-										<div className="flex items-center justify-between gap-2 border-border border-t pt-2">
-											<Link
-												href={`/events/${ev.id}`}
-												className="focus-ring inline-flex items-center gap-1 rounded-md px-1 py-1 font-semibold text-link text-xs hover:underline"
-											>
-												{(ev as { isExternalCommitteeQr?: boolean })
-													.isExternalCommitteeQr
-													? "Lihat QR DT"
-													: "Detail & Cek Absensi"}
-												<ArrowUpRight size={14} aria-hidden="true" />
-											</Link>
-											{ev.status === "DRAFT" &&
-												(ev as { canControlSession?: boolean })
-													.canControlSession !== false && (
-													<IconAction
-														size="sm"
-														href={`/events/${ev.id}/edit`}
-														label={`Edit draft ${ev.title}`}
-														tooltip="Edit draft"
-														icon={<Pencil size={15} aria-hidden="true" />}
-													/>
-												)}
-										</div>
-									</article>
-								))}
-							</div>
-						)}
-					</CardContent>
-				</Card>
-			)}
-
-			{activeTab === "members" && (
-				<Card>
-					<CardContent className="space-y-4 p-4">
-						{listQuery.isPending ? (
-							<p role="status" className="text-muted-foreground text-sm">
-								Memuat daftar Dorm Team…
-							</p>
-						) : listQuery.isError ? (
-							<div role="alert" className="space-y-3">
-								<p className="text-danger text-sm">
-									{dtErrorMessage(listQuery.error)}
-								</p>
-								<Button
-									variant="outline"
-									onClick={() => void listQuery.refetch()}
-								>
-									Coba kembali
-								</Button>
-							</div>
-						) : !listQuery.data?.items.length ? (
-							<EmptyState
-								variant="folder"
-								title="Belum ada anggota Dorm Team"
-								description={
-									search || periodName || buildingId || status
-										? "Tidak ada anggota DT yang sesuai dengan filter pencarian."
-										: "Daftarkan mahasiswa sebagai calon DT untuk memulai pengelolaan."
-								}
-								action={
-									search || periodName || buildingId || status ? (
-										<Button
-											variant="outline"
-											onClick={() => {
-												setSearch("");
-												setPeriodName("");
-												setBuildingId("");
-												setStatus("");
-												setPage(0);
-											}}
-										>
-											Reset filter
-										</Button>
-									) : (
-										<Button onClick={() => setModal({ kind: "register" })}>
-											+ Daftarkan calon DT
-										</Button>
-									)
-								}
-							/>
-						) : (
-							<>
-								<div className="space-y-3 md:hidden">
-									{listQuery.data.items.map((member) => (
+							) : (
+								<div className="grid gap-3 md:grid-cols-2">
+									{dtScopedEvents.map((ev) => (
 										<article
-											key={member.id}
-											className="space-y-2.5 rounded-xl border border-border bg-surface p-3.5"
+											key={ev.id}
+											className="flex flex-col justify-between gap-3 rounded-xl border border-border bg-surface p-4"
 										>
-											<div className="flex items-start justify-between gap-2">
-												<div className="min-w-0">
-													<p className="truncate font-bold text-sm">
-														{member.name}
-													</p>
-													<p className="text-muted-foreground text-xs">
-														NIM {member.nim} · {member.periodName}
-													</p>
+											<div className="space-y-2">
+												<div className="flex flex-wrap items-center justify-between gap-2">
+													<div className="flex flex-wrap items-center gap-1.5">
+														<StatusBadge status={ev.status} />
+														{(ev as { isExternalCommitteeQr?: boolean })
+															.isExternalCommitteeQr && (
+															<span className="inline-flex rounded-full border border-border bg-surface-subtle px-2 py-0.5 font-semibold text-[11px] text-primary">
+																Kepanitiaan HCO · QR DT
+															</span>
+														)}
+													</div>
+													<span className="inline-flex items-center gap-1 text-muted-foreground text-xs">
+														<CalendarDays size={13} aria-hidden="true" />{" "}
+														{formatEventSchedule(ev.startsAt, ev.endsAt)}
+													</span>
 												</div>
-												<span
-													className={`shrink-0 rounded-full border px-2.5 py-0.5 font-semibold text-[11px] ${dtStatusBadgeClass(member.effectiveStatus)}`}
-												>
-													{dtStatusLabel(member.effectiveStatus)}
-												</span>
+												<h3 className="font-bold text-base leading-snug">
+													{ev.title}
+												</h3>
+												{ev.description && (
+													<p className="line-clamp-2 text-muted-foreground text-xs">
+														{ev.description}
+													</p>
+												)}
 											</div>
-											<p className="text-muted-foreground text-xs">
-												{member.buildingName ?? "Tanpa gedung"}
-												{member.workProgram ? ` · ${member.workProgram}` : ""}
-											</p>
 											<div className="flex items-center justify-between gap-2 border-border border-t pt-2">
-												<span className="text-muted-foreground text-xs">
-													{formatDtPeriodRange(member.startsOn, member.endsOn)}
-												</span>
-												<div className="flex items-center gap-1">
-													<IconAction
-														size="sm"
-														label={`Lihat detail ${member.name}`}
-														tooltip="Lihat detail"
-														icon={<Eye size={16} aria-hidden="true" />}
-														onClick={() =>
-															setModal({
-																kind: "detail",
-																membershipId: member.id,
-															})
-														}
-													/>
-													{renderMemberMenu(member)}
-												</div>
+												<Link
+													href={`/events/${ev.id}`}
+													className="focus-ring inline-flex items-center gap-1 rounded-md px-1 py-1 font-semibold text-link text-xs hover:underline"
+												>
+													{(ev as { isExternalCommitteeQr?: boolean })
+														.isExternalCommitteeQr
+														? "Lihat QR DT"
+														: "Detail & Cek Absensi"}
+													<ArrowUpRight size={14} aria-hidden="true" />
+												</Link>
+												{ev.status === "DRAFT" &&
+													(ev as { canControlSession?: boolean })
+														.canControlSession !== false && (
+														<IconAction
+															size="sm"
+															href={`/events/${ev.id}/edit`}
+															label={`Edit draft ${ev.title}`}
+															tooltip="Edit draft"
+															icon={<Pencil size={15} aria-hidden="true" />}
+														/>
+													)}
 											</div>
 										</article>
 									))}
 								</div>
+							)}
+						</CardContent>
+					</Card>
+				)}
 
-								<div className="hidden overflow-x-auto md:block">
-									<table className="w-full border-collapse text-left text-sm">
-										<thead>
-											<tr className="border-border border-b text-muted-foreground text-xs">
-												<th className="px-3 py-2.5 font-semibold">Anggota</th>
-												<th className="px-3 py-2.5 font-semibold">Periode</th>
-												<th className="px-3 py-2.5 font-semibold">Penugasan</th>
-												<th className="px-3 py-2.5 font-semibold">Status</th>
-												<th className="px-3 py-2.5 text-right font-semibold">
-													Aksi
-												</th>
-											</tr>
-										</thead>
-										<tbody className="divide-y divide-border">
-											{listQuery.data.items.map((member) => (
-												<tr key={member.id} className="align-middle">
-													<td className="px-3 py-3">
-														<p className="font-semibold text-foreground">
+				{activeTab === "members" && (
+					<Card>
+						<CardContent className="space-y-4 p-4">
+							{listQuery.isPending ? (
+								<p role="status" className="text-muted-foreground text-sm">
+									Memuat daftar Dorm Team…
+								</p>
+							) : listQuery.isError ? (
+								<div role="alert" className="space-y-3">
+									<p className="text-danger text-sm">
+										{dtErrorMessage(listQuery.error)}
+									</p>
+									<Button
+										variant="outline"
+										onClick={() => void listQuery.refetch()}
+									>
+										Coba kembali
+									</Button>
+								</div>
+							) : !listQuery.data?.items.length ? (
+								<EmptyState
+									variant="folder"
+									title="Belum ada anggota Dorm Team"
+									description={
+										search || periodName || buildingId || status
+											? "Tidak ada anggota DT yang sesuai dengan filter pencarian."
+											: "Daftarkan mahasiswa sebagai calon DT untuk memulai pengelolaan."
+									}
+									action={
+										search || periodName || buildingId || status ? (
+											<Button
+												variant="outline"
+												onClick={() => {
+													setSearch("");
+													setPeriodName("");
+													setBuildingId("");
+													setStatus("");
+													setPage(0);
+												}}
+											>
+												Reset filter
+											</Button>
+										) : (
+											<Button onClick={() => setModal({ kind: "register" })}>
+												+ Daftarkan calon DT
+											</Button>
+										)
+									}
+								/>
+							) : (
+								<>
+									<div className="space-y-3 md:hidden">
+										{listQuery.data.items.map((member) => (
+											<article
+												key={member.id}
+												className="space-y-2.5 rounded-xl border border-border bg-surface p-3.5"
+											>
+												<div className="flex items-start justify-between gap-2">
+													<div className="min-w-0">
+														<p className="truncate font-bold text-sm">
 															{member.name}
 														</p>
 														<p className="text-muted-foreground text-xs">
-															{member.nim} · {member.email}
+															NIM {member.nim} · {member.periodName}
 														</p>
-													</td>
-													<td className="px-3 py-3">
-														<p className="font-medium">{member.periodName}</p>
-														<p className="text-muted-foreground text-xs">
-															{formatDtPeriodRange(
-																member.startsOn,
-																member.endsOn,
-															)}
-														</p>
-													</td>
-													<td className="px-3 py-3">
-														<p className="font-medium">
-															{member.buildingName ?? "—"}
-														</p>
-														{member.workProgram && (
-															<p className="text-muted-foreground text-xs">
-																{member.workProgram}
-															</p>
+													</div>
+													<span
+														className={`shrink-0 rounded-full border px-2.5 py-0.5 font-semibold text-[11px] ${dtStatusBadgeClass(member.effectiveStatus)}`}
+													>
+														{dtStatusLabel(member.effectiveStatus)}
+													</span>
+												</div>
+												<p className="text-muted-foreground text-xs">
+													{member.buildingName ?? "Tanpa gedung"}
+													{member.workProgram ? ` · ${member.workProgram}` : ""}
+												</p>
+												<div className="flex items-center justify-between gap-2 border-border border-t pt-2">
+													<span className="text-muted-foreground text-xs">
+														{formatDtPeriodRange(
+															member.startsOn,
+															member.endsOn,
 														)}
+													</span>
+													<div className="flex items-center gap-1">
+														<IconAction
+															size="sm"
+															label={`Lihat detail ${member.name}`}
+															tooltip="Lihat detail"
+															icon={<Eye size={16} aria-hidden="true" />}
+															onClick={() =>
+																setModal({
+																	kind: "detail",
+																	membershipId: member.id,
+																})
+															}
+														/>
+														{renderMemberMenu(member)}
+													</div>
+												</div>
+											</article>
+										))}
+									</div>
+
+									<div className="hidden overflow-x-auto md:block">
+										<table className="w-full border-collapse text-left text-sm">
+											<thead>
+												<tr className="border-border border-b text-muted-foreground text-xs">
+													<th className="px-3 py-2.5 font-semibold">Anggota</th>
+													<th className="px-3 py-2.5 font-semibold">Periode</th>
+													<th className="px-3 py-2.5 font-semibold">
+														Penugasan
+													</th>
+													<th className="px-3 py-2.5 font-semibold">Status</th>
+													<th className="px-3 py-2.5 text-right font-semibold">
+														Aksi
+													</th>
+												</tr>
+											</thead>
+											<tbody className="divide-y divide-border">
+												{listQuery.data.items.map((member) => (
+													<tr key={member.id} className="align-middle">
+														<td className="px-3 py-3">
+															<p className="font-semibold text-foreground">
+																{member.name}
+															</p>
+															<p className="text-muted-foreground text-xs">
+																{member.nim} · {member.email}
+															</p>
+														</td>
+														<td className="px-3 py-3">
+															<p className="font-medium">{member.periodName}</p>
+															<p className="text-muted-foreground text-xs">
+																{formatDtPeriodRange(
+																	member.startsOn,
+																	member.endsOn,
+																)}
+															</p>
+														</td>
+														<td className="px-3 py-3">
+															<p className="font-medium">
+																{member.buildingName ?? "—"}
+															</p>
+															{member.workProgram && (
+																<p className="text-muted-foreground text-xs">
+																	{member.workProgram}
+																</p>
+															)}
+														</td>
+														<td className="px-3 py-3">
+															<span
+																className={`inline-flex rounded-full border px-2.5 py-0.5 font-semibold text-xs ${dtStatusBadgeClass(member.effectiveStatus)}`}
+															>
+																{dtStatusLabel(member.effectiveStatus)}
+															</span>
+														</td>
+														<td className="px-3 py-3">
+															<div className="flex items-center justify-end gap-1">
+																<IconAction
+																	size="sm"
+																	label={`Lihat detail ${member.name}`}
+																	tooltip="Lihat detail"
+																	icon={<Eye size={16} aria-hidden="true" />}
+																	onClick={() =>
+																		setModal({
+																			kind: "detail",
+																			membershipId: member.id,
+																		})
+																	}
+																/>
+																{renderMemberMenu(member)}
+															</div>
+														</td>
+													</tr>
+												))}
+											</tbody>
+										</table>
+									</div>
+
+									<nav
+										aria-label="Halaman daftar DT"
+										className="flex items-center justify-between gap-3 border-border border-t pt-3"
+									>
+										<span className="text-muted-foreground text-xs tabular-nums">
+											{listQuery.data.total} anggota · Halaman {page + 1} dari{" "}
+											{totalPages}
+										</span>
+										<div className="flex items-center gap-1">
+											<IconAction
+												size="sm"
+												label="Halaman sebelumnya"
+												tooltip="Sebelumnya"
+												disabled={page === 0 || listQuery.isFetching}
+												icon={<ChevronLeft size={16} aria-hidden="true" />}
+												onClick={() => setPage(page - 1)}
+											/>
+											<IconAction
+												size="sm"
+												label="Halaman berikutnya"
+												tooltip="Berikutnya"
+												disabled={
+													(page + 1) * 20 >= listQuery.data.total ||
+													listQuery.isFetching
+												}
+												icon={<ChevronRight size={16} aria-hidden="true" />}
+												onClick={() => setPage(page + 1)}
+											/>
+										</div>
+									</nav>
+								</>
+							)}
+						</CardContent>
+					</Card>
+				)}
+
+				{activeTab === "recap" && (
+					<Card>
+						<CardContent className="space-y-4 p-4">
+							<div className="flex flex-wrap items-center justify-between gap-2">
+								<div>
+									<h2 className="font-semibold text-base">
+										Rekap Kehadiran & Partisipasi DT
+									</h2>
+									<p className="text-muted-foreground text-xs">
+										Menampilkan akumulasi undangan event, kehadiran QR/manual,
+										dan keterlibatan kepanitiaan. Skor poin partisipasi belum
+										ditetapkan.
+									</p>
+								</div>
+								{recapQuery.data && (
+									<div className="flex flex-wrap gap-2 text-xs">
+										<span className="rounded-lg border border-border bg-surface-subtle px-2.5 py-1 font-medium">
+											Anggota: {recapQuery.data.totals.members}
+										</span>
+										<span className="rounded-lg border border-border bg-surface-subtle px-2.5 py-1 font-medium">
+											Total Hadir: {recapQuery.data.totals.present} /{" "}
+											{recapQuery.data.totals.invited}
+										</span>
+										<span className="rounded-lg border border-border bg-surface-subtle px-2.5 py-1 font-medium">
+											Penugasan Panitia:{" "}
+											{recapQuery.data.totals.committeeAssignments}
+										</span>
+									</div>
+								)}
+							</div>
+
+							{recapQuery.isPending ? (
+								<p role="status" className="text-muted-foreground text-sm">
+									Memuat rekap partisipasi DT…
+								</p>
+							) : recapQuery.isError ? (
+								<p role="alert" className="text-danger text-sm">
+									{dtErrorMessage(recapQuery.error)}
+								</p>
+							) : !recapQuery.data?.items.length ? (
+								<EmptyState
+									variant="folder"
+									title="Belum ada data rekap partisipasi"
+									description="Tidak ada anggota DT yang sesuai filter untuk direkap."
+								/>
+							) : (
+								<div className="overflow-x-auto">
+									<table className="w-full border-collapse text-left text-sm">
+										<thead>
+											<tr className="border-border border-b text-muted-foreground text-xs">
+												<th className="px-3 py-2 font-semibold">Anggota DT</th>
+												<th className="px-3 py-2 font-semibold">Status</th>
+												<th className="px-3 py-2 text-right font-semibold">
+													Diundang
+												</th>
+												<th className="px-3 py-2 text-right font-semibold">
+													Hadir
+												</th>
+												<th className="px-3 py-2 text-right font-semibold">
+													Pending
+												</th>
+												<th className="px-3 py-2 text-right font-semibold">
+													Tidak Hadir
+												</th>
+												<th className="px-3 py-2 text-right font-semibold">
+													Panitia
+												</th>
+											</tr>
+										</thead>
+										<tbody className="divide-y divide-border tabular-nums">
+											{recapQuery.data.items.map((row) => (
+												<tr key={row.membershipId}>
+													<td className="px-3 py-2.5">
+														<p className="font-semibold">{row.name}</p>
+														<p className="text-muted-foreground text-xs">
+															{row.nim} · {row.periodName}
+														</p>
 													</td>
-													<td className="px-3 py-3">
+													<td className="px-3 py-2.5">
 														<span
-															className={`inline-flex rounded-full border px-2.5 py-0.5 font-semibold text-xs ${dtStatusBadgeClass(member.effectiveStatus)}`}
+															className={`inline-flex rounded-full border px-2 py-0.5 font-semibold text-xs ${dtStatusBadgeClass(row.effectiveStatus)}`}
 														>
-															{dtStatusLabel(member.effectiveStatus)}
+															{dtStatusLabel(row.effectiveStatus)}
 														</span>
 													</td>
-													<td className="px-3 py-3">
-														<div className="flex items-center justify-end gap-1">
-															<IconAction
-																size="sm"
-																label={`Lihat detail ${member.name}`}
-																tooltip="Lihat detail"
-																icon={<Eye size={16} aria-hidden="true" />}
-																onClick={() =>
-																	setModal({
-																		kind: "detail",
-																		membershipId: member.id,
-																	})
-																}
-															/>
-															{renderMemberMenu(member)}
-														</div>
+													<td className="px-3 py-2.5 text-right">
+														{row.attendance.invited}
+													</td>
+													<td className="px-3 py-2.5 text-right font-semibold text-success">
+														{row.attendance.present}
+													</td>
+													<td className="px-3 py-2.5 text-right text-warning">
+														{row.attendance.pending}
+													</td>
+													<td className="px-3 py-2.5 text-right text-danger">
+														{row.attendance.absent}
+													</td>
+													<td className="px-3 py-2.5 text-right">
+														{row.committeeCount}
 													</td>
 												</tr>
 											))}
 										</tbody>
 									</table>
 								</div>
-
-								<nav
-									aria-label="Halaman daftar DT"
-									className="flex items-center justify-between gap-3 border-border border-t pt-3"
-								>
-									<span className="text-muted-foreground text-xs tabular-nums">
-										{listQuery.data.total} anggota · Halaman {page + 1} dari{" "}
-										{totalPages}
-									</span>
-									<div className="flex items-center gap-1">
-										<IconAction
-											size="sm"
-											label="Halaman sebelumnya"
-											tooltip="Sebelumnya"
-											disabled={page === 0 || listQuery.isFetching}
-											icon={<ChevronLeft size={16} aria-hidden="true" />}
-											onClick={() => setPage(page - 1)}
-										/>
-										<IconAction
-											size="sm"
-											label="Halaman berikutnya"
-											tooltip="Berikutnya"
-											disabled={
-												(page + 1) * 20 >= listQuery.data.total ||
-												listQuery.isFetching
-											}
-											icon={<ChevronRight size={16} aria-hidden="true" />}
-											onClick={() => setPage(page + 1)}
-										/>
-									</div>
-								</nav>
-							</>
-						)}
-					</CardContent>
-				</Card>
-			)}
-
-			{activeTab === "recap" && (
-				<Card>
-					<CardContent className="space-y-4 p-4">
-						<div className="flex flex-wrap items-center justify-between gap-2">
-							<div>
-								<h2 className="font-semibold text-base">
-									Rekap Kehadiran & Partisipasi DT
-								</h2>
-								<p className="text-muted-foreground text-xs">
-									Menampilkan akumulasi undangan event, kehadiran QR/manual, dan
-									keterlibatan kepanitiaan. Skor poin partisipasi belum
-									ditetapkan.
-								</p>
-							</div>
-							{recapQuery.data && (
-								<div className="flex flex-wrap gap-2 text-xs">
-									<span className="rounded-lg border border-border bg-surface-subtle px-2.5 py-1 font-medium">
-										Anggota: {recapQuery.data.totals.members}
-									</span>
-									<span className="rounded-lg border border-border bg-surface-subtle px-2.5 py-1 font-medium">
-										Total Hadir: {recapQuery.data.totals.present} /{" "}
-										{recapQuery.data.totals.invited}
-									</span>
-									<span className="rounded-lg border border-border bg-surface-subtle px-2.5 py-1 font-medium">
-										Penugasan Panitia:{" "}
-										{recapQuery.data.totals.committeeAssignments}
-									</span>
-								</div>
 							)}
-						</div>
+						</CardContent>
+					</Card>
+				)}
 
-						{recapQuery.isPending ? (
-							<p role="status" className="text-muted-foreground text-sm">
-								Memuat rekap partisipasi DT…
-							</p>
-						) : recapQuery.isError ? (
-							<p role="alert" className="text-danger text-sm">
-								{dtErrorMessage(recapQuery.error)}
-							</p>
-						) : !recapQuery.data?.items.length ? (
-							<EmptyState
-								variant="folder"
-								title="Belum ada data rekap partisipasi"
-								description="Tidak ada anggota DT yang sesuai filter untuk direkap."
-							/>
-						) : (
-							<div className="overflow-x-auto">
-								<table className="w-full border-collapse text-left text-sm">
-									<thead>
-										<tr className="border-border border-b text-muted-foreground text-xs">
-											<th className="px-3 py-2 font-semibold">Anggota DT</th>
-											<th className="px-3 py-2 font-semibold">Status</th>
-											<th className="px-3 py-2 text-right font-semibold">
-												Diundang
-											</th>
-											<th className="px-3 py-2 text-right font-semibold">
-												Hadir
-											</th>
-											<th className="px-3 py-2 text-right font-semibold">
-												Pending
-											</th>
-											<th className="px-3 py-2 text-right font-semibold">
-												Tidak Hadir
-											</th>
-											<th className="px-3 py-2 text-right font-semibold">
-												Panitia
-											</th>
-										</tr>
-									</thead>
-									<tbody className="divide-y divide-border tabular-nums">
-										{recapQuery.data.items.map((row) => (
-											<tr key={row.membershipId}>
-												<td className="px-3 py-2.5">
-													<p className="font-semibold">{row.name}</p>
-													<p className="text-muted-foreground text-xs">
-														{row.nim} · {row.periodName}
-													</p>
-												</td>
-												<td className="px-3 py-2.5">
-													<span
-														className={`inline-flex rounded-full border px-2 py-0.5 font-semibold text-xs ${dtStatusBadgeClass(row.effectiveStatus)}`}
-													>
-														{dtStatusLabel(row.effectiveStatus)}
-													</span>
-												</td>
-												<td className="px-3 py-2.5 text-right">
-													{row.attendance.invited}
-												</td>
-												<td className="px-3 py-2.5 text-right font-semibold text-success">
-													{row.attendance.present}
-												</td>
-												<td className="px-3 py-2.5 text-right text-warning">
-													{row.attendance.pending}
-												</td>
-												<td className="px-3 py-2.5 text-right text-danger">
-													{row.attendance.absent}
-												</td>
-												<td className="px-3 py-2.5 text-right">
-													{row.committeeCount}
-												</td>
-											</tr>
-										))}
-									</tbody>
-								</table>
-							</div>
-						)}
-					</CardContent>
-				</Card>
-			)}
-
-			{modal?.kind === "register" && (
-				<RegisterCandidateDialog
-					references={references}
-					onClose={() => setModal(null)}
-					onSubmit={(values) => registerMutation.mutateAsync(values)}
-				/>
-			)}
-			{modal?.kind === "detail" && (
-				<DtMemberDetailDialog
-					membershipId={modal.membershipId}
-					onClose={() => setModal(null)}
-				/>
-			)}
-			{modal?.kind === "activate" && (
-				<ActivateMembershipDialog
-					member={modal.member}
-					references={references}
-					onClose={() => setModal(null)}
-					onActivate={async (values) => {
-						const issued = await trpcClient.dt.activate.mutate(values);
-						setModal(null);
-						setCredentialsBanner({
-							title: "Anggota DT berhasil diaktifkan",
-							subtitle:
-								"Bagikan password sementara ini secara privat kepada anggota DT untuk login pertama.",
-							credentials: issued,
-						});
-						await invalidateDt();
-						return issued;
-					}}
-				/>
-			)}
-			{modal?.kind === "reject" && (
-				<ReasonConfirmDialog
-					title="Tolak calon anggota DT"
-					description={`Tolak pendaftaran ${modal.member.name} (${modal.member.nim})? Akun tidak akan diaktifkan untuk login.`}
-					submitLabel="Tolak calon"
-					variant="danger"
-					onClose={() => setModal(null)}
-					onSubmit={(reason) =>
-						rejectMutation.mutateAsync({
-							membershipId: modal.member.id,
-							reason,
-						})
-					}
-				/>
-			)}
-			{modal?.kind === "assign" && (
-				<UpdateAssignmentDialog
-					member={modal.member}
-					references={references}
-					onClose={() => setModal(null)}
-					onSubmit={(values) => assignMutation.mutateAsync(values)}
-				/>
-			)}
-			{modal?.kind === "extend" && (
-				<ExtendPeriodDialog
-					member={modal.member}
-					onClose={() => setModal(null)}
-					onSubmit={(values) => extendMutation.mutateAsync(values)}
-				/>
-			)}
-			{modal?.kind === "end" && (
-				<ReasonConfirmDialog
-					title="Akhiri keanggotaan DT"
-					description={`Akhiri keanggotaan ${modal.member.name} (${modal.member.nim}) sekarang? Akses login dan sesi aktif DT akan segera dicabut tanpa menghapus riwayat.`}
-					submitLabel="Akhiri keanggotaan"
-					variant="danger"
-					onClose={() => setModal(null)}
-					onSubmit={(reason) =>
-						endMutation.mutateAsync({
-							membershipId: modal.member.id,
-							reason,
-						})
-					}
-				/>
-			)}
-			{modal?.kind === "archive" && (
-				<ReasonConfirmDialog
-					title="Arsipkan riwayat DT"
-					description={`Arsipkan keanggotaan ${modal.member.name} (${modal.member.nim})? Seluruh riwayat periode, penugasan, dan absensi tetap dipertahankan.`}
-					submitLabel="Arsipkan riwayat"
-					defaultReason="Pengarsipan riwayat keanggotaan DT"
-					requireReason={false}
-					onClose={() => setModal(null)}
-					onSubmit={(reason) =>
-						archiveMutation.mutateAsync({
-							membershipId: modal.member.id,
-							reason: reason || "Pengarsipan riwayat keanggotaan DT",
-						})
-					}
-				/>
-			)}
-			{modal?.kind === "resetPassword" && (
-				<ReasonConfirmDialog
-					title="Reset password akun DT"
-					description={`Reset password untuk ${modal.member.name} (${modal.member.nim})? Sesi aktif DT akan dicabut dan pemilik akun wajib mengganti password saat login.`}
-					submitLabel="Reset password"
-					defaultReason="Reset password oleh Departemen Adaptif"
-					requireReason={false}
-					onClose={() => setModal(null)}
-					onSubmit={async () => {
-						const issued = await trpcClient.dt.resetPassword.mutate({
-							membershipId: modal.member.id,
-						});
-						setCredentialsBanner({
-							title: "Password akun DT direset",
-							subtitle:
-								"Bagikan password sementara baru ini secara privat. Pemilik akun wajib mengganti password setelah masuk.",
-							credentials: issued,
-						});
-						await invalidateDt();
-					}}
-				/>
-			)}
-			{credentialsBanner && (
-				<DtCredentialsDialog
-					title={credentialsBanner.title}
-					subtitle={credentialsBanner.subtitle}
-					credentials={credentialsBanner.credentials}
-					onClose={() => setCredentialsBanner(null)}
-				/>
-			)}
-		</section>
+				{modal?.kind === "register" && (
+					<RegisterCandidateDialog
+						references={references}
+						onClose={() => setModal(null)}
+						onSubmit={(values) => registerMutation.mutateAsync(values)}
+					/>
+				)}
+				{modal?.kind === "detail" && (
+					<DtMemberDetailDialog
+						membershipId={modal.membershipId}
+						onClose={() => setModal(null)}
+					/>
+				)}
+				{modal?.kind === "activate" && (
+					<ActivateMembershipDialog
+						member={modal.member}
+						references={references}
+						onClose={() => setModal(null)}
+						onActivate={async (values) => {
+							const issued = await trpcClient.dt.activate.mutate(values);
+							setModal(null);
+							setCredentialsBanner({
+								title: "Anggota DT berhasil diaktifkan",
+								subtitle:
+									"Bagikan password sementara ini secara privat kepada anggota DT untuk login pertama.",
+								credentials: issued,
+							});
+							await invalidateDt();
+							return issued;
+						}}
+					/>
+				)}
+				{modal?.kind === "reject" && (
+					<ReasonConfirmDialog
+						title="Tolak calon anggota DT"
+						description={`Tolak pendaftaran ${modal.member.name} (${modal.member.nim})? Akun tidak akan diaktifkan untuk login.`}
+						submitLabel="Tolak calon"
+						variant="danger"
+						onClose={() => setModal(null)}
+						onSubmit={(reason) =>
+							rejectMutation.mutateAsync({
+								membershipId: modal.member.id,
+								reason,
+							})
+						}
+					/>
+				)}
+				{modal?.kind === "assign" && (
+					<UpdateAssignmentDialog
+						member={modal.member}
+						references={references}
+						onClose={() => setModal(null)}
+						onSubmit={(values) => assignMutation.mutateAsync(values)}
+					/>
+				)}
+				{modal?.kind === "extend" && (
+					<ExtendPeriodDialog
+						member={modal.member}
+						onClose={() => setModal(null)}
+						onSubmit={(values) => extendMutation.mutateAsync(values)}
+					/>
+				)}
+				{modal?.kind === "end" && (
+					<ReasonConfirmDialog
+						title="Akhiri keanggotaan DT"
+						description={`Akhiri keanggotaan ${modal.member.name} (${modal.member.nim}) sekarang? Akses login dan sesi aktif DT akan segera dicabut tanpa menghapus riwayat.`}
+						submitLabel="Akhiri keanggotaan"
+						variant="danger"
+						onClose={() => setModal(null)}
+						onSubmit={(reason) =>
+							endMutation.mutateAsync({
+								membershipId: modal.member.id,
+								reason,
+							})
+						}
+					/>
+				)}
+				{modal?.kind === "archive" && (
+					<ReasonConfirmDialog
+						title="Arsipkan riwayat DT"
+						description={`Arsipkan keanggotaan ${modal.member.name} (${modal.member.nim})? Seluruh riwayat periode, penugasan, dan absensi tetap dipertahankan.`}
+						submitLabel="Arsipkan riwayat"
+						defaultReason="Pengarsipan riwayat keanggotaan DT"
+						requireReason={false}
+						onClose={() => setModal(null)}
+						onSubmit={(reason) =>
+							archiveMutation.mutateAsync({
+								membershipId: modal.member.id,
+								reason: reason || "Pengarsipan riwayat keanggotaan DT",
+							})
+						}
+					/>
+				)}
+				{modal?.kind === "resetPassword" && (
+					<ReasonConfirmDialog
+						title="Reset password akun DT"
+						description={`Reset password untuk ${modal.member.name} (${modal.member.nim})? Sesi aktif DT akan dicabut dan pemilik akun wajib mengganti password saat login.`}
+						submitLabel="Reset password"
+						defaultReason="Reset password oleh Departemen Adaptif"
+						requireReason={false}
+						onClose={() => setModal(null)}
+						onSubmit={async () => {
+							const issued = await trpcClient.dt.resetPassword.mutate({
+								membershipId: modal.member.id,
+							});
+							setCredentialsBanner({
+								title: "Password akun DT direset",
+								subtitle:
+									"Bagikan password sementara baru ini secara privat. Pemilik akun wajib mengganti password setelah masuk.",
+								credentials: issued,
+							});
+							await invalidateDt();
+						}}
+					/>
+				)}
+				{credentialsBanner && (
+					<DtCredentialsDialog
+						title={credentialsBanner.title}
+						subtitle={credentialsBanner.subtitle}
+						credentials={credentialsBanner.credentials}
+						onClose={() => setCredentialsBanner(null)}
+					/>
+				)}
+			</div>
+		</Page>
 	);
 }

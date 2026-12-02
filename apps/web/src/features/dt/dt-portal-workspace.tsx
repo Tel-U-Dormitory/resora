@@ -3,7 +3,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { CalendarDays, History, QrCode } from "lucide-react";
 import Link from "next/link";
-import { useState } from "react";
 import { EmptyState } from "@/components/empty-state";
 import {
 	DetailList,
