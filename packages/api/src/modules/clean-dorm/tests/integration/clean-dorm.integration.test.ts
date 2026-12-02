@@ -3,17 +3,80 @@ import { randomUUID } from "node:crypto";
 import { resolve } from "node:path";
 import { createDb, type Database } from "@resora/db";
 import { seedOrganization } from "@resora/db/organization";
+import type { ObjectStorage } from "@resora/storage";
 import { sql } from "drizzle-orm";
 import { migrate } from "drizzle-orm/node-postgres/migrator";
+import sharp from "sharp";
 import { appRouter } from "../../../../routers";
 
 const target = process.env.RESORA_CLEAN_DORM_TEST_DB_URL;
 const databaseName = "resora_test_clean_dorm";
 
+function createInMemoryStorage(): ObjectStorage {
+	const privateObjects = new Map<
+		string,
+		{ bytes: Uint8Array; contentType: string }
+	>();
+	return {
+		createPrivateUploadUrl: async (key, contentType) => ({
+			url: `https://storage.invalid/upload/${key}`,
+			method: "PUT",
+			headers: { "content-type": contentType, "if-none-match": "*" },
+			expiresInSeconds: 300,
+		}),
+		createPrivateDownloadUrl: async (key) => ({
+			url: `https://storage.invalid/download/${key}`,
+			expiresInSeconds: 60,
+		}),
+		getPrivateObjectMetadata: async (key) => {
+			const entry = privateObjects.get(key);
+			return entry
+				? {
+						size: entry.bytes.byteLength,
+						contentType: entry.contentType,
+						etag: '"test"',
+					}
+				: undefined;
+		},
+		getPrivateObjectBytes: async (key) => {
+			const entry = privateObjects.get(key);
+			if (!entry) throw new Error("Missing object");
+			return entry;
+		},
+		copyPrivateObject: async (sourceKey, targetKey, contentType) => {
+			const entry = privateObjects.get(sourceKey);
+			if (!entry) throw new Error("Missing source object");
+			privateObjects.set(targetKey, { bytes: entry.bytes, contentType });
+		},
+		copyPrivateObjectToPublic: async () => undefined,
+		deletePrivateObject: async (key) => {
+			privateObjects.delete(key);
+		},
+		deletePublicObject: async () => undefined,
+		getPublicObjectUrl: (key) => `https://public.invalid/${key}`,
+		putRawForTest(key: string, bytes: Uint8Array, contentType: string) {
+			privateObjects.set(key, { bytes, contentType });
+		},
+	} as ObjectStorage & {
+		putRawForTest: (
+			key: string,
+			bytes: Uint8Array,
+			contentType: string,
+		) => void;
+	};
+}
+
 (target ? describe : describe.skip)(
 	"Clean-Dorm on disposable PostgreSQL",
 	() => {
 		let db: Database;
+		let storage: ReturnType<typeof createInMemoryStorage> & {
+			putRawForTest?: (
+				key: string,
+				bytes: Uint8Array,
+				contentType: string,
+			) => void;
+		};
 		let buildings: { A: string; B: string; C: string };
 		const window = {
 			name: "Periode sintetis",
@@ -24,11 +87,13 @@ const databaseName = "resora_test_clean_dorm";
 		function caller(id: string | null) {
 			return appRouter.createCaller({
 				db,
+				storage,
 				session: id ? ({ user: { id } } as never) : null,
 			}).cleanDorm;
 		}
 
 		beforeAll(async () => {
+			storage = createInMemoryStorage();
 			const url = new URL(target ?? "");
 			if (
 				!["postgres:", "postgresql:"].includes(url.protocol) ||
@@ -123,7 +188,7 @@ const databaseName = "resora_test_clean_dorm";
 			from pg_tables
 			where schemaname = 'public' and tablename like 'clean_dorm_%'
 		`);
-			expect(rows).toHaveLength(5);
+			expect(rows).toHaveLength(7);
 			expect(rows.every((row) => row.rowsecurity && row.api_denied)).toBe(true);
 		});
 
@@ -221,15 +286,25 @@ const databaseName = "resora_test_clean_dorm";
 			const [targetRoom] = coverage.targets;
 			if (!targetRoom) throw new Error("Missing inspection room fixture");
 			const input = { periodId, roomId: targetRoom.roomId };
-			const ratings = { bathroom: 5, room: null, mattress: null, odor: 2 };
+			const ratings = { bathroom: 5, room: null, odor: 2 };
+			const emptyMedia = { bathroom: [], bedroom: [], odor: [] };
 			const initial = {
 				...input,
 				version: null,
 				ratings,
-				description: " Catatan A ",
+				descriptions: {
+					bathroom: " Catatan toilet ",
+					room: null,
+					odor: null,
+				},
+				hasResidentConflict: null,
+				conflictDescription: null,
+				media: emptyMedia,
 			};
 			expect(await caller("a").inspectionDraft(input)).toMatchObject({
 				draft: null,
+				inspectorName: "a",
+				attachmentsAvailable: true,
 				period: { status: "OPEN" },
 			});
 			await expect(
@@ -264,7 +339,11 @@ const databaseName = "resora_test_clean_dorm";
 			expect(restored).toMatchObject({
 				version: 1,
 				ratings,
-				description: "Catatan A",
+				descriptions: {
+					bathroom: "Catatan toilet",
+					room: null,
+					odor: null,
+				},
 				score: null,
 				finalizedAt: null,
 			});
@@ -274,20 +353,57 @@ const databaseName = "resora_test_clean_dorm";
 			).rejects.toMatchObject({ code: "CONFLICT" });
 			const ownDraft = await caller("kadep").saveInspectionDraft({
 				...initial,
-				description: null,
+				descriptions: { bathroom: null, room: null, odor: null },
 			});
 			expect(ownDraft.id).not.toBe(restored?.id);
+
+			const sampleJpeg = new Uint8Array(
+				await sharp({
+					create: {
+						width: 8,
+						height: 8,
+						channels: 3,
+						background: { r: 255, g: 111, b: 111 },
+					},
+				})
+					.jpeg()
+					.toBuffer(),
+			);
+			const uploadSectionMedia = async () => {
+				const intent = await caller("a").uploadIntent({
+					contentType: "image/jpeg",
+				});
+				const key = new URL(intent.upload.url).pathname.replace(
+					/^\/upload\//,
+					"",
+				);
+				storage.putRawForTest?.(key, sampleJpeg, "image/jpeg");
+				return caller("a").completeUpload({
+					uploadIntentId: intent.uploadIntentId,
+				});
+			};
+			const bathroomMedia = await uploadSectionMedia();
+			const bedroomMedia = await uploadSectionMedia();
+
 			const updated = {
 				...initial,
 				version: 1,
-				ratings: { ...ratings, room: 3, mattress: 3 },
-				description: null,
+				ratings: { ...ratings, room: 5 },
+				descriptions: { bathroom: null, room: "Rapi", odor: null },
+				hasResidentConflict: true,
+				conflictDescription: "Perlu mediasi piket",
+				media: {
+					bathroom: [bathroomMedia.mediaId],
+					bedroom: [bedroomMedia.mediaId],
+					odor: [],
+				},
 			};
 			expect(await caller("a").saveInspectionDraft(updated)).toMatchObject({
 				id: restored?.id,
 				version: 2,
-				score: 3.25,
-				description: null,
+				score: 4,
+				hasResidentConflict: true,
+				conflictDescription: "Perlu mediasi piket",
 			});
 			await expect(
 				caller("a").saveInspectionDraft(updated),
@@ -295,11 +411,18 @@ const databaseName = "resora_test_clean_dorm";
 			expect(
 				await caller("a").periodTargets({ periodId, buildingId: buildings.A }),
 			).toEqual(coverage);
+			expect(
+				await caller("a").finalizeInspection({ ...input, version: 2 }),
+			).toMatchObject({
+				id: restored?.id,
+				version: 3,
+				score: 4,
+			});
 			const { rows } = await db.$client.query(
 				"select count(*)::int as drafts, count(finalized_at)::int as completed from clean_dorm_inspections where period_id = $1 and room_id = $2",
 				[periodId, input.roomId],
 			);
-			expect(rows).toEqual([{ drafts: 2, completed: 0 }]);
+			expect(rows).toEqual([{ drafts: 2, completed: 1 }]);
 			await expect(
 				db.$client.query(
 					"update clean_dorm_inspections set bathroom = 0 where id = $1",
@@ -323,10 +446,13 @@ const databaseName = "resora_test_clean_dorm";
 				version: 1,
 			});
 			await expect(
-				caller("a").saveInspectionDraft({ ...updated, version: 2 }),
+				caller("kadep").saveInspectionDraft({
+					...initial,
+					version: ownDraft.version,
+				}),
 			).rejects.toMatchObject({ code: "PRECONDITION_FAILED" });
 			expect(await caller("a").inspectionDraft(input)).toMatchObject({
-				draft: { id: restored?.id, version: 2 },
+				draft: { id: restored?.id, version: 3 },
 				period: { status: "ENDED" },
 			});
 		});

@@ -15,6 +15,7 @@ import {
 	getActiveBuildings,
 	getDormitoryClassification,
 	getLiveOperationalIdentity,
+	getUserDisplayNames,
 	hasCleanDormPeriodGrant,
 	readOperationalIdentity,
 } from "../identity/identity.public";
@@ -97,7 +98,12 @@ export function workspace(db: Database, userId: string) {
 				)
 				.orderBy(desc(cleanDormPeriods.startsAt), asc(cleanDormPeriods.id));
 			const canManage = await canManagePeriods(tx, identity);
+			const names = await getUserDisplayNames(tx, [userId]);
 			return {
+				inspector: {
+					userId,
+					name: names.get(userId) ?? "Senior Resident",
+				},
 				building,
 				inventory: inventory.sort(compareRoomPlacement),
 				periods,

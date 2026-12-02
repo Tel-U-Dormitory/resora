@@ -2,10 +2,11 @@
 
 | Requirement | Implementation |
 | --- | --- |
-| FR-CLEAN-005 | Save an inspection draft for an applicable room target. |
-| FR-CLEAN-006 | Rate bathroom cleanliness, room cleanliness, mattress cleanliness, and room odor on the fixed integer scale from 1 to 5. All four ratings start empty. The server returns the arithmetic mean once all four are present. |
-| FR-CLEAN-007 | Save an optional description. Blank text is stored as null. The form and API accept up to 2,000 characters. |
-| FR-CLEAN-010 | Reopen and edit a saved draft as its active creator, in the currently assigned building, during the period window. A creator can still view an expired draft while eligible for that building. |
+| FR-CLEAN-005 | Save an inspection draft for an applicable room target within the active SR's assigned building. |
+| FR-CLEAN-006 | Rate toilet cleanliness, bedroom cleanliness, and room odor on the fixed integer scale from 1 to 5 (star selector). All three ratings start empty. The server returns the arithmetic mean once all three are present. |
+| FR-CLEAN-007 | Save optional per-criterion descriptions (toilet, bedroom, odor) up to 2,000 characters each, plus resident conflict status (`Tidak` / `Iya`) and conflict description (required when `Iya` on finalization). |
+| FR-CLEAN-008 | Upload private photo/video evidence (`image/jpeg`, `image/png`, `image/webp`, `video/mp4`, `video/webm`, `video/quicktime`, max 10 MB/file, max 2 files per section) via presigned object storage with server-side byte validation. Toilet and bedroom require at least 1 attachment on finalization; odor is optional. |
+| FR-CLEAN-010 | Reopen and edit a saved draft as its active creator, in the currently assigned building, during the period window. A creator can still view a saved or finalized report after the period ends while eligible for that building. |
 
 The report identity is a UUID. The composite `(period_id, room_id)` foreign key points to the existing room-target snapshot. The composite unique key adds `inspector_user_id`, so two inspectors in the same building can work independently. Four nullable integer columns have a 1–5 database check. The database stores creation time, update time and the edit version. A nullable `finalized_at` reserves the lifecycle marker for later work. Coverage counts still represent room targets and drafts do not count as completed inspections.
 

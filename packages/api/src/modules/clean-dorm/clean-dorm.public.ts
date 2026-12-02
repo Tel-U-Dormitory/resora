@@ -1,5 +1,7 @@
 import { protectedProcedure, router } from "../../index";
 import {
+	cleanDormCompleteUploadInput,
+	cleanDormUploadIntentInput,
 	createPeriodInput,
 	finalizeInspectionInput,
 	inspectionTargetInput,
@@ -15,6 +17,8 @@ import {
 	workspace,
 } from "./clean-dorm.service";
 import {
+	completeCleanDormUpload,
+	createCleanDormUploadIntent,
 	finalizeInspection,
 	readInspectionDraft,
 	saveInspectionDraft,
@@ -24,17 +28,32 @@ export const cleanDormRouter = router({
 	inspectionDraft: protectedProcedure
 		.input(inspectionTargetInput)
 		.query(({ ctx, input }) =>
-			readInspectionDraft(ctx.db, ctx.identity.userId, input),
+			readInspectionDraft(ctx.db, ctx.storage, ctx.identity.userId, input),
+		),
+	uploadIntent: protectedProcedure
+		.input(cleanDormUploadIntentInput)
+		.mutation(({ ctx, input }) =>
+			createCleanDormUploadIntent(
+				ctx.db,
+				ctx.storage,
+				ctx.identity.userId,
+				input,
+			),
+		),
+	completeUpload: protectedProcedure
+		.input(cleanDormCompleteUploadInput)
+		.mutation(({ ctx, input }) =>
+			completeCleanDormUpload(ctx.db, ctx.storage, ctx.identity.userId, input),
 		),
 	saveInspectionDraft: protectedProcedure
 		.input(saveInspectionDraftInput)
 		.mutation(({ ctx, input }) =>
-			saveInspectionDraft(ctx.db, ctx.identity.userId, input),
+			saveInspectionDraft(ctx.db, ctx.storage, ctx.identity.userId, input),
 		),
 	finalizeInspection: protectedProcedure
 		.input(finalizeInspectionInput)
 		.mutation(({ ctx, input }) =>
-			finalizeInspection(ctx.db, ctx.identity.userId, input),
+			finalizeInspection(ctx.db, ctx.storage, ctx.identity.userId, input),
 		),
 	workspace: protectedProcedure.query(({ ctx }) =>
 		workspace(ctx.db, ctx.identity.userId),
