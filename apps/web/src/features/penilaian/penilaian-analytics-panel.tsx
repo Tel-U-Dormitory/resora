@@ -24,6 +24,7 @@ import {
 	Printer,
 } from "lucide-react";
 import { useState } from "react";
+import { ListGroup, ListRow, StatusDot } from "@/components/native/list";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { IconAction } from "@/components/ui/icon-action";
@@ -132,6 +133,16 @@ export function PenilaianAnalyticsPanel({
 	const analytics = analyticsQuery.data;
 	const recap = recapQuery.data;
 	if (!analytics || !recap) return null;
+
+	const pageSize = 15;
+	const safePage = Math.min(
+		page,
+		Math.max(1, Math.ceil(recap.rows.length / pageSize)),
+	);
+	const pageRows = recap.rows.slice(
+		(safePage - 1) * pageSize,
+		safePage * pageSize,
+	);
 
 	const maxBucket = Math.max(
 		1,
@@ -286,10 +297,13 @@ export function PenilaianAnalyticsPanel({
 
 			<Card>
 				<CardContent className="space-y-4 p-5">
-					<div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+					<div
+						data-keep-cols=""
+						className="grid grid-cols-2 gap-3 sm:grid-cols-3"
+					>
 						<Input
 							aria-label="Cari NIM atau nama SR"
-							className="min-h-11"
+							className="col-span-2 min-h-11 sm:col-span-1"
 							placeholder="Cari NIM atau nama SR…"
 							value={search}
 							onChange={(event) => {
@@ -300,7 +314,7 @@ export function PenilaianAnalyticsPanel({
 						<Input
 							aria-label="Filter departemen"
 							className="min-h-11"
-							placeholder="Filter departemen (contoh: HCO)"
+							placeholder="Departemen"
 							value={departmentCode}
 							onChange={(event) => {
 								setDepartmentCode(event.target.value);
@@ -310,7 +324,7 @@ export function PenilaianAnalyticsPanel({
 						<Input
 							aria-label="Filter gedung"
 							className="min-h-11"
-							placeholder="Filter kode gedung (contoh: A1)"
+							placeholder="Kode gedung"
 							value={buildingCode}
 							onChange={(event) => {
 								setBuildingCode(event.target.value);
@@ -319,7 +333,30 @@ export function PenilaianAnalyticsPanel({
 						/>
 					</div>
 
-					<div className="overflow-x-auto">
+					{pageRows.length > 0 && (
+						<ListGroup label="Rekap nilai SR" className="md:hidden">
+							{pageRows.map((row) => (
+								<ListRow
+									key={row.userId}
+									title={row.name}
+									supporting={`${row.nim} · ${row.departmentCode} · ${row.buildingCode}`}
+									trailing={
+										<span className="flex flex-col items-end gap-0.5">
+											<span className="font-bold text-base text-foreground tabular-nums">
+												{formatPenilaianScore(row.totalWeightedScore)}
+											</span>
+											<StatusDot tone={row.isComplete ? "success" : "warning"}>
+												{row.isComplete ? "Lengkap" : "Belum lengkap"}
+											</StatusDot>
+										</span>
+									}
+									chevron
+									onClick={() => setSelectedTargetUserId(row.userId)}
+								/>
+							))}
+						</ListGroup>
+					)}
+					<div className="hidden overflow-x-auto md:block">
 						<table className="w-full text-left text-sm">
 							<thead>
 								<tr className="border-border border-b text-muted-foreground text-xs">
@@ -342,59 +379,49 @@ export function PenilaianAnalyticsPanel({
 								</tr>
 							</thead>
 							<tbody className="divide-y divide-border">
-								{(() => {
-									const pageSize = 15;
-									const totalPages = Math.max(
-										1,
-										Math.ceil(recap.rows.length / pageSize),
-									);
-									const safePage = Math.min(page, totalPages);
-									return recap.rows
-										.slice((safePage - 1) * pageSize, safePage * pageSize)
-										.map((row) => (
-											<tr key={row.userId}>
-												<td className="px-3 py-2.5">
-													<p className="font-semibold text-foreground">
-														{row.name}
-													</p>
-													<p className="text-muted-foreground text-xs tabular-nums">
-														{row.nim}
-													</p>
-												</td>
-												<td className="px-3 py-2.5 text-xs">
-													{row.departmentCode} · {row.buildingCode}
-												</td>
-												<td className="px-3 py-2.5">
-													<span
-														className={`rounded-full border px-2 py-0.5 font-bold text-[11px] ${penilaianStatusBadgeClass(row.isComplete ? "APPROVED" : "BELUM_LENGKAP")}`}
-													>
-														{row.isComplete ? "Lengkap" : "Belum Lengkap"}
-													</span>
-												</td>
-												<td className="px-3 py-2.5 text-right font-bold tabular-nums">
-													{formatPenilaianScore(row.totalWeightedScore)}
-												</td>
-												<td className="px-3 py-2.5 text-right tabular-nums">
-													{formatPenilaianScore(row.attendancePointsTotal)}
-												</td>
-												<td className="px-3 py-2.5 text-right tabular-nums">
-													{formatPenilaianScore(row.netAdjustmentPoints)}
-												</td>
-												<td className="px-3 py-2.5 text-right tabular-nums">
-													{formatPenilaianScore(row.externalScoreAverage)}
-												</td>
-												<td className="px-3 py-2.5 text-right">
-													<IconAction
-														icon={Eye}
-														label={`Lihat detail ${row.name ?? "SR"}`}
-														tooltip="Lihat detail"
-														size="sm"
-														onClick={() => setSelectedTargetUserId(row.userId)}
-													/>
-												</td>
-											</tr>
-										));
-								})()}
+								{pageRows.map((row) => (
+									<tr key={row.userId}>
+										<td className="px-3 py-2.5">
+											<p className="font-semibold text-foreground">
+												{row.name}
+											</p>
+											<p className="text-muted-foreground text-xs tabular-nums">
+												{row.nim}
+											</p>
+										</td>
+										<td className="px-3 py-2.5 text-xs">
+											{row.departmentCode} · {row.buildingCode}
+										</td>
+										<td className="px-3 py-2.5">
+											<span
+												className={`rounded-full border px-2 py-0.5 font-bold text-[11px] ${penilaianStatusBadgeClass(row.isComplete ? "APPROVED" : "BELUM_LENGKAP")}`}
+											>
+												{row.isComplete ? "Lengkap" : "Belum Lengkap"}
+											</span>
+										</td>
+										<td className="px-3 py-2.5 text-right font-bold tabular-nums">
+											{formatPenilaianScore(row.totalWeightedScore)}
+										</td>
+										<td className="px-3 py-2.5 text-right tabular-nums">
+											{formatPenilaianScore(row.attendancePointsTotal)}
+										</td>
+										<td className="px-3 py-2.5 text-right tabular-nums">
+											{formatPenilaianScore(row.netAdjustmentPoints)}
+										</td>
+										<td className="px-3 py-2.5 text-right tabular-nums">
+											{formatPenilaianScore(row.externalScoreAverage)}
+										</td>
+										<td className="px-3 py-2.5 text-right">
+											<IconAction
+												icon={Eye}
+												label={`Lihat detail ${row.name ?? "SR"}`}
+												tooltip="Lihat detail"
+												size="sm"
+												onClick={() => setSelectedTargetUserId(row.userId)}
+											/>
+										</td>
+									</tr>
+								))}
 							</tbody>
 						</table>
 					</div>

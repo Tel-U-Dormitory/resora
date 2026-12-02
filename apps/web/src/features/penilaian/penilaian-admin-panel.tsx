@@ -8,6 +8,7 @@ import { Textarea } from "@resora/ui/components/textarea";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import type { z } from "zod";
+import { statusMeta } from "@/components/event-feedback";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { trpc } from "@/utils/trpc";
@@ -94,6 +95,12 @@ type PeriodSummary = {
 };
 
 type ParsedPreviewRow = ReturnType<typeof buildGformCsvPreviewRows>[number];
+
+const EVENT_CATEGORY_LABELS = {
+	ANNUAL: "Tahunan (25%)",
+	MONTHLY: "Bulanan (10%)",
+	WEEKLY: "Mingguan (10%)",
+} as const;
 
 export function PenilaianAdminPanel({
 	selectedPeriod,
@@ -975,14 +982,14 @@ export function PenilaianAdminPanel({
 																{evt.title}
 															</p>
 															<p className="text-muted-foreground text-xs">
-																Status event: {evt.status}
+																{statusMeta(evt.status).label}
 																{evt.configured
-																	? ` · Terpasang: ${evt.configured.category}`
+																	? ` · Terpasang: ${EVENT_CATEGORY_LABELS[evt.configured.category as keyof typeof EVENT_CATEGORY_LABELS] ?? evt.configured.category}`
 																	: " · Belum dikategorikan"}
 															</p>
 														</div>
-														<div className="flex flex-wrap items-center gap-2">
-															<div className="w-40">
+														<div className="grid w-full grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-2 sm:flex sm:w-auto">
+															<div className="min-w-0 sm:w-40">
 																<Select
 																	aria-label={`Kategori ${evt.title}`}
 																	value={draft.category}
@@ -1042,8 +1049,9 @@ export function PenilaianAdminPanel({
 																		isMandatory: draft.isMandatory,
 																	})
 																}
+																aria-label={`Simpan kategori ${evt.title}`}
 															>
-																Simpan Event
+																Simpan
 															</Button>
 														</div>
 													</div>
