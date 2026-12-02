@@ -125,6 +125,17 @@ function fixture(file: string) {
 		"./broadcast-dialog": { BroadcastDialog: "BroadcastDialog" },
 		"next/link": { __esModule: true, default: "Link" },
 		"lucide-react": new Proxy({}, { get: (_, prop) => String(prop) }),
+		"@/components/native/list": {
+			ListGroup: "ListGroup",
+			ListMessage: "ListMessage",
+			ListRow: "ListRow",
+			ListSkeleton: "ListSkeleton",
+		},
+		"@/components/native/page": {
+			AppBarAction: "AppBarAction",
+			Fab: "Fab",
+			Page: "Page",
+		},
 		"@/components/empty-state": { EmptyState: "EmptyState" },
 		sonner: {
 			toast: { success: (message: string) => successes.push(message) },
@@ -199,6 +210,9 @@ function nodes(value: unknown): Element[] {
 	return [
 		element,
 		...nodes(element.props.action),
+		...nodes(element.props.actions),
+		...nodes(element.props.toolbar),
+		...nodes(element.props.fab),
 		...nodes(element.props.children),
 	];
 }
@@ -206,6 +220,17 @@ function text(value: unknown): string {
 	if (Array.isArray(value)) return value.map(text).join(" ");
 	if (value && typeof value === "object" && "props" in value) {
 		const element = value as Element;
+		// Native shell components render these props as visible/accessible text.
+		const textProps: Record<string, string[]> = {
+			Page: ["title", "subtitle", "actions", "toolbar", "fab", "children"],
+			ListSkeleton: ["label"],
+			ListMessage: ["title", "description", "action"],
+			ListRow: ["overline", "title", "supporting", "meta", "trailing"],
+			Fab: ["label"],
+			AppBarAction: ["label"],
+		};
+		const keys = textProps[String(element.type)];
+		if (keys) return keys.map((key) => text(element.props[key])).join(" ");
 		if (element.type === "EmptyState") {
 			return [
 				element.props.title,
@@ -226,6 +251,8 @@ function button(tree: Element, label: string) {
 	const node = nodes(tree).find(
 		(node) =>
 			(node.type === "Button" && text(node).trim() === label) ||
+			((node.type === "Fab" || node.type === "AppBarAction") &&
+				node.props.label === label) ||
 			(node.type === "IconAction" &&
 				(node.props.tooltip === label ||
 					node.props.label === label ||

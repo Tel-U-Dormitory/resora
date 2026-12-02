@@ -38,6 +38,13 @@ function load(file: string, modules: Record<string, unknown>) {
 				Select: "Select",
 				Checkbox: "Checkbox",
 				Input: "Input",
+				Page: "Page",
+				AppBarAction: "AppBarAction",
+				Fab: "Fab",
+				ListGroup: "ListGroup",
+				ListRow: "ListRow",
+				ListSkeleton: "ListSkeleton",
+				ListMessage: "ListMessage",
 				default: "Link",
 			},
 		exports,
@@ -49,15 +56,23 @@ function nodes(value: unknown): Node[] {
 	if (Array.isArray(value)) return value.flatMap(nodes);
 	if (!value || typeof value !== "object" || !("children" in value)) return [];
 	const node = value as Node;
-	return [node, ...node.children.flatMap(nodes)];
+	// Native shell components take actions/FAB/trailing content as props.
+	const slots = ["actions", "toolbar", "fab", "trailing", "action"].flatMap(
+		(key) => nodes(node.props[key]),
+	);
+	return [node, ...slots, ...node.children.flatMap(nodes)];
 }
 function text(value: unknown): string {
 	if (typeof value === "string" || typeof value === "number")
 		return String(value);
 	if (Array.isArray(value)) return value.map(text).join(" ");
-	return value && typeof value === "object" && "children" in value
-		? text((value as Node).children)
-		: "";
+	if (!value || typeof value !== "object" || !("children" in value)) return "";
+	const node = value as Node;
+	// Native components render these props as visible or accessible text.
+	const slots = ["title", "supporting", "label", "actions", "fab"].map((key) =>
+		text(node.props[key]),
+	);
+	return [...slots, text(node.children)].join(" ");
 }
 function report(periodId = "period-a", count = 16) {
 	return {
@@ -709,7 +724,7 @@ test("event list searches its authorized response and paginates without changing
 		return (module.default as (props: object) => Node)({ canReadPoints: true });
 	};
 	let tree = render();
-	expect(nodes(tree).filter((node) => node.type === "article")).toHaveLength(
+	expect(nodes(tree).filter((node) => node.type === "ListRow")).toHaveLength(
 		25,
 	);
 	const next = nodes(tree).find(
@@ -722,14 +737,14 @@ test("event list searches its authorized response and paginates without changing
 	if (!next) throw Error("Missing next");
 	(next.props.onClick as () => void)();
 	tree = render();
-	expect(nodes(tree).filter((node) => node.type === "article")).toHaveLength(2);
+	expect(nodes(tree).filter((node) => node.type === "ListRow")).toHaveLength(2);
 	const search = nodes(tree).find((node) => node.props.id === "event-search");
 	if (!search) throw Error("Missing search");
 	(search.props.onChange as (event: unknown) => void)({
 		target: { value: "KHUSUS" },
 	});
 	tree = render();
-	expect(nodes(tree).filter((node) => node.type === "article")).toHaveLength(1);
+	expect(nodes(tree).filter((node) => node.type === "ListRow")).toHaveLength(1);
 	expect(text(tree)).toContain("Kegiatan 26");
 	expect(
 		inputs.every(

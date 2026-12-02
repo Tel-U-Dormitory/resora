@@ -45,6 +45,17 @@ function fixture(file: string, extraExports = "") {
 		"next/link": { default: "Link" },
 		"next/navigation": { useRouter: () => ({ replace: () => {} }) },
 		"lucide-react": new Proxy({}, { get: (_, prop) => String(prop) }),
+		"@/components/native/list": {
+			ListGroup: "ListGroup",
+			ListMessage: "ListMessage",
+			ListRow: "ListRow",
+			ListSkeleton: "ListSkeleton",
+		},
+		"@/components/native/page": {
+			AppBarAction: "AppBarAction",
+			Fab: "Fab",
+			Page: "Page",
+		},
 		"@/components/empty-state": { EmptyState: "EmptyState" },
 		"@/components/ui/button": { Button: "Button" },
 		"@/components/ui/icon-action": { IconAction: "IconAction" },
@@ -140,6 +151,9 @@ function elements(value: unknown): Element[] {
 	return [
 		element,
 		...elements(element.props.action),
+		...elements(element.props.actions),
+		...elements(element.props.toolbar),
+		...elements(element.props.fab),
 		...elements(element.props.children),
 	];
 }
@@ -148,6 +162,17 @@ function text(value: unknown): string {
 	if (Array.isArray(value)) return value.map(text).join(" ");
 	if (value && typeof value === "object" && "props" in value) {
 		const element = value as Element;
+		// Native shell components render these props as visible/accessible text.
+		const textProps: Record<string, string[]> = {
+			Page: ["title", "subtitle", "actions", "toolbar", "fab", "children"],
+			ListSkeleton: ["label"],
+			ListMessage: ["title", "description", "action"],
+			ListRow: ["overline", "title", "supporting", "meta", "trailing"],
+			Fab: ["label"],
+			AppBarAction: ["label"],
+		};
+		const keys = textProps[String(element.type)];
+		if (keys) return keys.map((key) => text(element.props[key])).join(" ");
 		if (element.type === "EmptyState") {
 			return [
 				element.props.title,
@@ -168,6 +193,8 @@ function byText(tree: Element, label: string) {
 	const found = elements(tree).find(
 		(row) =>
 			(row.type === "Button" && text(row) === label) ||
+			((row.type === "Fab" || row.type === "AppBarAction") &&
+				row.props.label === label) ||
 			(row.type === "IconAction" &&
 				(row.props.label === label || row.props.tooltip === label)),
 	);

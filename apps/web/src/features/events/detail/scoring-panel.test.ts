@@ -86,6 +86,13 @@ test("event detail gives scoring and recap distinct sibling identities across re
 					"EventAuditHistory",
 					"CalendarDays",
 					"MapPin",
+					"Pencil",
+					"ScanLine",
+					"Page",
+					"AppBarAction",
+					"DetailList",
+					"ListMessage",
+					"ListSkeleton",
 				].map((name) => [name, name]),
 			),
 			default: "a",
@@ -96,6 +103,7 @@ test("event detail gives scoring and recap distinct sibling identities across re
 			}),
 			createDetailView: () => view,
 			formatEventTime: () => "WIB",
+			formatEventSchedule: () => "WIB",
 		}),
 		module,
 		{
@@ -117,7 +125,19 @@ test("event detail gives scoring and recap distinct sibling identities across re
 					canManage: true,
 					activeAction: null,
 				};
-				const tree = module.default({ eventId });
+				const page = module.default({ eventId });
+				// Panels live inside the Page content wrapper; check siblings there.
+				const tree =
+					page.type === "Page"
+						? page.children
+								.flat(Number.POSITIVE_INFINITY)
+								.find((child): child is Node =>
+									Boolean(
+										child && typeof child === "object" && "props" in child,
+									),
+								)
+						: page;
+				if (!tree) throw new Error("Page content wrapper not found");
 				const siblings = tree.children
 					.flat(Number.POSITIVE_INFINITY)
 					.filter((child): child is Node =>

@@ -112,7 +112,7 @@ export default function EventList({
 				<>
 					{management && canReadPoints && (
 						<AppBarAction
-							label="Rekap poin kehadiran"
+							label="Rekap Poin Kehadiran"
 							href="/penilaian?tab=points"
 							icon={<BarChart3 aria-hidden="true" />}
 						/>
