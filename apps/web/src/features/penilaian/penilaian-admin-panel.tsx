@@ -9,6 +9,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import type { z } from "zod";
 import { statusMeta } from "@/components/event-feedback";
+import { Segmented } from "@/components/native/list";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { trpc } from "@/utils/trpc";
@@ -118,6 +119,26 @@ export function PenilaianAdminPanel({
 	const queryClient = useQueryClient();
 	const [feedback, setFeedback] = useState("");
 	const [error, setError] = useState("");
+	const sectionOptions = [
+		...(canManageGovernance
+			? [{ value: "periode" as const, label: "Periode" }]
+			: []),
+		...(canManageRoutine && selectedPeriod
+			? [
+					{ value: "kategori" as const, label: "Kategori event" },
+					{ value: "impor" as const, label: "Impor" },
+				]
+			: []),
+	];
+	const [categoryFilter, setCategoryFilter] = useState<"todo" | "all">("todo");
+	const [sectionChoice, setSection] = useState<
+		"periode" | "kategori" | "impor"
+	>(canManageGovernance ? "periode" : "kategori");
+	const section = sectionOptions.some(
+		(option) => option.value === sectionChoice,
+	)
+		? sectionChoice
+		: (sectionOptions[0]?.value ?? "periode");
 
 	const [newSrPeriodId, setNewSrPeriodId] = useState("");
 	const [newName, setNewName] = useState("");
@@ -406,7 +427,16 @@ export function PenilaianAdminPanel({
 				</p>
 			)}
 
-			{canManageGovernance && (
+			{sectionOptions.length > 1 && (
+				<Segmented
+					label="Bagian kelola penilaian"
+					value={section}
+					onChange={setSection}
+					options={sectionOptions}
+				/>
+			)}
+
+			{canManageGovernance && section === "periode" && (
 				<Card>
 					<CardContent className="space-y-4 p-5">
 						<div>
@@ -538,7 +568,7 @@ export function PenilaianAdminPanel({
 
 			{selectedPeriod && (
 				<>
-					{canManageGovernance && (
+					{canManageGovernance && section === "periode" && (
 						<Card>
 							<CardContent className="space-y-4 p-5">
 								<div className="flex flex-wrap items-center justify-between gap-2">
@@ -744,16 +774,26 @@ export function PenilaianAdminPanel({
 										</div>
 
 										{completenessQuery.data.incompleteMembers.length > 0 && (
-											<ul className="space-y-1 text-muted-foreground text-xs">
-												{completenessQuery.data.incompleteMembers
-													.slice(0, 8)
-													.map((m) => (
-														<li key={m.userId}>
-															• {m.name} ({m.nim}, {m.departmentCode}) — kurang:{" "}
-															{m.missingComponents.join(", ")}
-														</li>
-													))}
-											</ul>
+											<details className="group text-xs">
+												<summary className="cursor-pointer font-semibold text-link">
+													Lihat SR belum lengkap (
+													{Math.min(
+														8,
+														completenessQuery.data.incompleteMembers.length,
+													)}{" "}
+													teratas)
+												</summary>
+												<ul className="mt-2 space-y-1 text-muted-foreground">
+													{completenessQuery.data.incompleteMembers
+														.slice(0, 8)
+														.map((m) => (
+															<li key={m.userId}>
+																• {m.name} ({m.nim}, {m.departmentCode}) —
+																kurang: {m.missingComponents.join(", ")}
+															</li>
+														))}
+												</ul>
+											</details>
 										)}
 
 										<div className="space-y-2">
@@ -941,369 +981,424 @@ export function PenilaianAdminPanel({
 
 					{canManageRoutine && (
 						<>
-							<Card>
-								<CardContent className="space-y-4 p-5">
-									<div>
-										<h2 className="font-bold text-base text-foreground">
-											Kategorisasi Event Penilaian (HCO)
-										</h2>
-										<p className="text-muted-foreground text-xs">
-											Tetapkan event PUBLISHED/CLOSED ke bobot Tahunan (25%),
-											Bulanan (10%), atau Mingguan (10%).
-										</p>
-									</div>
-
-									{candidateEventsQuery.isLoading ? (
-										<p className="text-muted-foreground text-sm">
-											Memuat daftar event…
-										</p>
-									) : !candidateEventsQuery.data?.length ? (
-										<p role="status" className="text-muted-foreground text-sm">
-											Belum ada event PUBLISHED atau CLOSED dalam rentang
-											periode ini.
-										</p>
-									) : (
-										<div className="space-y-2.5">
-											{candidateEventsQuery.data.map((evt) => {
-												const draft = eventCategories[evt.eventId] ?? {
-													category: (evt.configured?.category ?? "MONTHLY") as
-														| "ANNUAL"
-														| "MONTHLY"
-														| "WEEKLY",
-													isMandatory: evt.configured?.isMandatory ?? true,
-												};
-												return (
-													<div
-														key={evt.eventId}
-														className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-surface-subtle p-3.5"
-													>
-														<div className="min-w-0 space-y-0.5">
-															<p className="font-semibold text-foreground text-sm">
-																{evt.title}
-															</p>
-															<p className="text-muted-foreground text-xs">
-																{statusMeta(evt.status).label}
-																{evt.configured
-																	? ` · Terpasang: ${EVENT_CATEGORY_LABELS[evt.configured.category as keyof typeof EVENT_CATEGORY_LABELS] ?? evt.configured.category}`
-																	: " · Belum dikategorikan"}
-															</p>
-														</div>
-														<div className="grid w-full grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-2 sm:flex sm:w-auto">
-															<div className="min-w-0 sm:w-40">
-																<Select
-																	aria-label={`Kategori ${evt.title}`}
-																	value={draft.category}
-																	disabled={selectedPeriod.status === "FINAL"}
-																	onChange={(event) =>
-																		setEventCategories((prev) => ({
-																			...prev,
-																			[evt.eventId]: {
-																				...draft,
-																				category: event.target.value as
-																					| "ANNUAL"
-																					| "MONTHLY"
-																					| "WEEKLY",
-																			},
-																		}))
-																	}
-																>
-																	<option value="ANNUAL">Tahunan (25%)</option>
-																	<option value="MONTHLY">Bulanan (10%)</option>
-																	<option value="WEEKLY">Mingguan (10%)</option>
-																</Select>
-															</div>
-															<div className="inline-flex h-9 items-center gap-1.5 text-xs">
-																<Checkbox
-																	id={`evt-mandatory-${evt.eventId}`}
-																	checked={draft.isMandatory}
-																	disabled={selectedPeriod.status === "FINAL"}
-																	onCheckedChange={(checked) =>
-																		setEventCategories((prev) => ({
-																			...prev,
-																			[evt.eventId]: {
-																				...draft,
-																				isMandatory: Boolean(checked),
-																			},
-																		}))
-																	}
-																/>
-																<label
-																	htmlFor={`evt-mandatory-${evt.eventId}`}
-																	className="cursor-pointer"
-																>
-																	Wajib
-																</label>
-															</div>
-															<Button
-																type="button"
-																size="sm"
-																disabled={
-																	selectedPeriod.status === "FINAL" ||
-																	configureEventMutation.isPending
-																}
-																onClick={() =>
-																	configureEventMutation.mutate({
-																		evaluationPeriodId: selectedPeriod.id,
-																		eventId: evt.eventId,
-																		category: draft.category,
-																		isMandatory: draft.isMandatory,
-																	})
-																}
-																aria-label={`Simpan kategori ${evt.title}`}
-															>
-																Simpan
-															</Button>
-														</div>
-													</div>
-												);
-											})}
-										</div>
-									)}
-								</CardContent>
-							</Card>
-
-							<Card>
-								<CardContent className="space-y-4 p-5">
-									<div className="flex flex-wrap items-center justify-between gap-2">
+							{section === "kategori" && (
+								<Card>
+									<CardContent className="space-y-4 p-5">
 										<div>
 											<h2 className="font-bold text-base text-foreground">
-												Impor GForm SR/Maba (50%) & Eksternal ASUS/Ditmawa
+												Kategorisasi Event Penilaian (HCO)
 											</h2>
 											<p className="text-muted-foreground text-xs">
-												Unggah CSV dari GForm untuk preview validasi sebelum
-												commit ke database.
+												Tetapkan event PUBLISHED/CLOSED ke bobot Tahunan (25%),
+												Bulanan (10%), atau Mingguan (10%).
 											</p>
 										</div>
-										<Button
-											type="button"
-											variant="outline"
-											size="sm"
-											onClick={() =>
-												triggerCsvDownload(
-													`template-${sourceType.toLowerCase()}.csv`,
-													sampleGformCsvTemplate(sourceType),
-												)
-											}
-										>
-											Unduh Template CSV
-										</Button>
-									</div>
 
-									<div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-										<div className="space-y-1">
-											<label
-												htmlFor="gf-source"
-												className="block font-medium text-text-secondary text-xs"
+										{candidateEventsQuery.isLoading ? (
+											<p className="text-muted-foreground text-sm">
+												Memuat daftar event…
+											</p>
+										) : !candidateEventsQuery.data?.length ? (
+											<p
+												role="status"
+												className="text-muted-foreground text-sm"
 											>
-												Jenis Sumber GForm
-											</label>
-											<Select
-												id="gf-source"
-												value={sourceType}
-												onChange={(event) => {
-													setSourceType(
-														event.target.value as z.infer<
-															typeof gformSourceTypeSchema
-														>,
+												Belum ada event PUBLISHED atau CLOSED dalam rentang
+												periode ini.
+											</p>
+										) : (
+											<div className="space-y-2.5">
+												{(() => {
+													const todoCount = candidateEventsQuery.data.filter(
+														(evt) => !evt.configured,
+													).length;
+													return (
+														<Segmented
+															label="Saring event"
+															value={categoryFilter}
+															onChange={setCategoryFilter}
+															options={[
+																{
+																	value: "todo",
+																	label: `Belum (${todoCount})`,
+																},
+																{
+																	value: "all",
+																	label: `Semua (${candidateEventsQuery.data.length})`,
+																},
+															]}
+														/>
 													);
-													setPreviewData(null);
-												}}
-											>
-												<option value="SR_MABA">
-													GForm SR & Maba (20 soal, bobot 50%)
-												</option>
-												<option value="EXTERNAL_ASUS_DITMAWA">
-													Eksternal ASUS / Ditmawa (10 soal, terpisah)
-												</option>
-											</Select>
-										</div>
-										<div className="space-y-1">
-											<label
-												htmlFor="gf-cycle"
-												className="block font-medium text-text-secondary text-xs"
-											>
-												Siklus / Kuartal
-											</label>
-											<Input
-												id="gf-cycle"
-												type="number"
-												min={1}
-												max={12}
-												className="min-h-11"
-												value={cycleNumber}
-												onChange={(event) => setCycleNumber(event.target.value)}
-											/>
-										</div>
-										<div className="space-y-1">
-											<label
-												htmlFor="gf-ref"
-												className="block font-medium text-text-secondary text-xs"
-											>
-												Referensi Sumber
-											</label>
-											<Input
-												id="gf-ref"
-												className="min-h-11"
-												value={sourceRef}
-												onChange={(event) => setSourceRef(event.target.value)}
-											/>
-										</div>
-									</div>
+												})()}
+												{categoryFilter === "todo" &&
+													candidateEventsQuery.data.every(
+														(evt) => evt.configured,
+													) && (
+														<p
+															role="status"
+															className="rounded-xl border border-border border-dashed p-4 text-center text-muted-foreground text-sm"
+														>
+															Semua event sudah dikategorikan.
+														</p>
+													)}
+												{candidateEventsQuery.data
+													.filter(
+														(evt) =>
+															categoryFilter === "all" || !evt.configured,
+													)
+													.map((evt) => {
+														const draft = eventCategories[evt.eventId] ?? {
+															category: (evt.configured?.category ??
+																"MONTHLY") as "ANNUAL" | "MONTHLY" | "WEEKLY",
+															isMandatory: evt.configured?.isMandatory ?? true,
+														};
+														return (
+															<div
+																key={evt.eventId}
+																className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-surface-subtle p-3.5"
+															>
+																<div className="min-w-0 space-y-0.5">
+																	<p className="font-semibold text-foreground text-sm">
+																		{evt.title}
+																	</p>
+																	<p className="text-muted-foreground text-xs">
+																		{statusMeta(evt.status).label}
+																		{evt.configured
+																			? ` · Terpasang: ${EVENT_CATEGORY_LABELS[evt.configured.category as keyof typeof EVENT_CATEGORY_LABELS] ?? evt.configured.category}`
+																			: " · Belum dikategorikan"}
+																	</p>
+																</div>
+																<div className="grid w-full grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-2 sm:flex sm:w-auto">
+																	<div className="min-w-0 sm:w-40">
+																		<Select
+																			aria-label={`Kategori ${evt.title}`}
+																			value={draft.category}
+																			disabled={
+																				selectedPeriod.status === "FINAL"
+																			}
+																			onChange={(event) =>
+																				setEventCategories((prev) => ({
+																					...prev,
+																					[evt.eventId]: {
+																						...draft,
+																						category: event.target.value as
+																							| "ANNUAL"
+																							| "MONTHLY"
+																							| "WEEKLY",
+																					},
+																				}))
+																			}
+																		>
+																			<option value="ANNUAL">
+																				Tahunan (25%)
+																			</option>
+																			<option value="MONTHLY">
+																				Bulanan (10%)
+																			</option>
+																			<option value="WEEKLY">
+																				Mingguan (10%)
+																			</option>
+																		</Select>
+																	</div>
+																	<div className="inline-flex h-9 items-center gap-1.5 text-xs">
+																		<Checkbox
+																			id={`evt-mandatory-${evt.eventId}`}
+																			checked={draft.isMandatory}
+																			disabled={
+																				selectedPeriod.status === "FINAL"
+																			}
+																			onCheckedChange={(checked) =>
+																				setEventCategories((prev) => ({
+																					...prev,
+																					[evt.eventId]: {
+																						...draft,
+																						isMandatory: Boolean(checked),
+																					},
+																				}))
+																			}
+																		/>
+																		<label
+																			htmlFor={`evt-mandatory-${evt.eventId}`}
+																			className="cursor-pointer"
+																		>
+																			Wajib
+																		</label>
+																	</div>
+																	<Button
+																		type="button"
+																		size="sm"
+																		disabled={
+																			selectedPeriod.status === "FINAL" ||
+																			configureEventMutation.isPending
+																		}
+																		onClick={() =>
+																			configureEventMutation.mutate({
+																				evaluationPeriodId: selectedPeriod.id,
+																				eventId: evt.eventId,
+																				category: draft.category,
+																				isMandatory: draft.isMandatory,
+																			})
+																		}
+																		aria-label={`Simpan kategori ${evt.title}`}
+																	>
+																		Simpan
+																	</Button>
+																</div>
+															</div>
+														);
+													})}
+											</div>
+										)}
+									</CardContent>
+								</Card>
+							)}
 
-									<div className="space-y-2">
-										<label
-											htmlFor="gf-file"
-											className="block font-medium text-text-secondary text-xs"
-										>
-											Pilih File CSV atau Tempel Isi CSV
-										</label>
-										<Input
-											id="gf-file"
-											type="file"
-											accept=".csv,text/csv"
-											className="min-h-11 py-2"
-											onChange={(event) => {
-												const file = event.target.files?.[0];
-												if (!file) return;
-												void file.text().then((content) => {
-													setCsvText(content);
-													setPreviewData(null);
-												});
-											}}
-										/>
-										<Textarea
-											aria-label="Konten CSV GForm"
-											rows={5}
-											placeholder="Tempel isi CSV di sini atau pilih file .csv di atas"
-											value={csvText}
-											onChange={(event) => {
-												setCsvText(event.target.value);
-												setPreviewData(null);
-											}}
-										/>
-									</div>
-
-									<div className="flex flex-wrap items-center justify-between gap-3">
-										<div className="inline-flex min-h-11 items-center gap-2 text-xs">
-											<Checkbox
-												id="gf-skip-duplicates"
-												checked={skipDuplicates}
-												onCheckedChange={(checked) =>
-													setSkipDuplicates(Boolean(checked))
-												}
-											/>
-											<label
-												htmlFor="gf-skip-duplicates"
-												className="cursor-pointer"
-											>
-												Lewati baris duplikat saat impor
-											</label>
-										</div>
-										<div className="flex flex-wrap gap-2">
+							{section === "impor" && (
+								<Card>
+									<CardContent className="space-y-4 p-5">
+										<div className="flex flex-wrap items-center justify-between gap-2">
+											<div>
+												<h2 className="font-bold text-base text-foreground">
+													Impor GForm SR/Maba (50%) & Eksternal ASUS/Ditmawa
+												</h2>
+												<p className="text-muted-foreground text-xs">
+													Unggah CSV dari GForm untuk preview validasi sebelum
+													commit ke database.
+												</p>
+											</div>
 											<Button
 												type="button"
 												variant="outline"
-												className="min-h-11"
-												disabled={
-													!csvText.trim() || previewImportMutation.isPending
+												size="sm"
+												onClick={() =>
+													triggerCsvDownload(
+														`template-${sourceType.toLowerCase()}.csv`,
+														sampleGformCsvTemplate(sourceType),
+													)
 												}
-												onClick={handleRunPreview}
 											>
-												Preview Validasi CSV
+												Unduh Template CSV
 											</Button>
-											{previewData && (
-												<Button
-													type="button"
-													className="min-h-11"
-													disabled={
-														selectedPeriod.status === "FINAL" ||
-														previewData.invalidCount > 0 ||
-														(!skipDuplicates &&
-															previewData.duplicateCount > 0) ||
-														confirmImportMutation.isPending
-													}
-													onClick={() =>
-														confirmImportMutation.mutate({
-															evaluationPeriodId: selectedPeriod.id,
-															sourceType,
-															cycleNumber: Number(cycleNumber) || 1,
-															sourceReference:
-																sourceRef.trim() || "GForm CSV Import",
-															rows: parsedRows,
-															skipDuplicates,
-														})
-													}
-												>
-													Konfirmasi & Simpan Impor
-												</Button>
-											)}
 										</div>
-									</div>
 
-									{previewData && (
-										<div className="space-y-2 rounded-xl border border-border bg-surface-subtle p-3.5">
-											<p className="font-semibold text-foreground text-xs">
-												Hasil Preview: {previewData.validCount} valid ·{" "}
-												{previewData.invalidCount} tidak valid ·{" "}
-												{previewData.duplicateCount} duplikat
-											</p>
-											<div className="max-h-56 overflow-auto">
-												<table className="w-full text-left text-xs">
-													<thead>
-														<tr className="border-border border-b text-muted-foreground">
-															<th className="px-2 py-1.5">Baris</th>
-															<th className="px-2 py-1.5">Target NIM</th>
-															<th className="px-2 py-1.5">Nama</th>
-															<th className="px-2 py-1.5">Skor</th>
-															<th className="px-2 py-1.5">Status</th>
-															<th className="px-2 py-1.5">Keterangan</th>
-														</tr>
-													</thead>
-													<tbody className="divide-y divide-border">
-														{previewData.rows.slice(0, 50).map((row) => (
-															<tr key={`${row.rowNumber}-${row.targetNim}`}>
-																<td className="px-2 py-1.5 tabular-nums">
-																	{row.rowNumber}
-																</td>
-																<td className="px-2 py-1.5 tabular-nums">
-																	{row.targetNim}
-																</td>
-																<td className="px-2 py-1.5">
-																	{row.targetName ?? "—"}
-																</td>
-																<td className="px-2 py-1.5 tabular-nums">
-																	{formatPenilaianScore(row.totalScore)}
-																</td>
-																<td className="px-2 py-1.5">
-																	<span
-																		className={`rounded-full border px-2 py-0.5 font-bold ${penilaianStatusBadgeClass(row.status)}`}
-																	>
-																		{row.status}
-																	</span>
-																</td>
-																<td className="px-2 py-1.5 text-muted-foreground">
-																	{row.errors.join(", ") || "Siap disimpan"}
-																</td>
-															</tr>
-														))}
-													</tbody>
-												</table>
+										<div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+											<div className="space-y-1">
+												<label
+													htmlFor="gf-source"
+													className="block font-medium text-text-secondary text-xs"
+												>
+													Jenis Sumber GForm
+												</label>
+												<Select
+													id="gf-source"
+													value={sourceType}
+													onChange={(event) => {
+														setSourceType(
+															event.target.value as z.infer<
+																typeof gformSourceTypeSchema
+															>,
+														);
+														setPreviewData(null);
+													}}
+												>
+													<option value="SR_MABA">
+														GForm SR & Maba (20 soal, bobot 50%)
+													</option>
+													<option value="EXTERNAL_ASUS_DITMAWA">
+														Eksternal ASUS / Ditmawa (10 soal, terpisah)
+													</option>
+												</Select>
+											</div>
+											<div className="space-y-1">
+												<label
+													htmlFor="gf-cycle"
+													className="block font-medium text-text-secondary text-xs"
+												>
+													Siklus / Kuartal
+												</label>
+												<Input
+													id="gf-cycle"
+													type="number"
+													min={1}
+													max={12}
+													className="min-h-11"
+													value={cycleNumber}
+													onChange={(event) =>
+														setCycleNumber(event.target.value)
+													}
+												/>
+											</div>
+											<div className="space-y-1">
+												<label
+													htmlFor="gf-ref"
+													className="block font-medium text-text-secondary text-xs"
+												>
+													Referensi Sumber
+												</label>
+												<Input
+													id="gf-ref"
+													className="min-h-11"
+													value={sourceRef}
+													onChange={(event) => setSourceRef(event.target.value)}
+												/>
 											</div>
 										</div>
-									)}
 
-									{gformImportsQuery.data &&
-										gformImportsQuery.data.length > 0 && (
-											<p className="text-muted-foreground text-xs">
-												Total baris GForm tersimpan pada periode ini:{" "}
-												<strong className="text-foreground">
-													{gformImportsQuery.data.length}
-												</strong>{" "}
-												respons.
-											</p>
+										<div className="space-y-2">
+											<label
+												htmlFor="gf-file"
+												className="block font-medium text-text-secondary text-xs"
+											>
+												Pilih File CSV atau Tempel Isi CSV
+											</label>
+											<Input
+												id="gf-file"
+												type="file"
+												accept=".csv,text/csv"
+												className="min-h-11 py-2"
+												onChange={(event) => {
+													const file = event.target.files?.[0];
+													if (!file) return;
+													void file.text().then((content) => {
+														setCsvText(content);
+														setPreviewData(null);
+													});
+												}}
+											/>
+											<Textarea
+												aria-label="Konten CSV GForm"
+												rows={5}
+												placeholder="Tempel isi CSV di sini atau pilih file .csv di atas"
+												value={csvText}
+												onChange={(event) => {
+													setCsvText(event.target.value);
+													setPreviewData(null);
+												}}
+											/>
+										</div>
+
+										<div className="flex flex-wrap items-center justify-between gap-3">
+											<div className="inline-flex min-h-11 items-center gap-2 text-xs">
+												<Checkbox
+													id="gf-skip-duplicates"
+													checked={skipDuplicates}
+													onCheckedChange={(checked) =>
+														setSkipDuplicates(Boolean(checked))
+													}
+												/>
+												<label
+													htmlFor="gf-skip-duplicates"
+													className="cursor-pointer"
+												>
+													Lewati baris duplikat saat impor
+												</label>
+											</div>
+											<div className="flex flex-wrap gap-2">
+												<Button
+													type="button"
+													variant="outline"
+													className="min-h-11"
+													disabled={
+														!csvText.trim() || previewImportMutation.isPending
+													}
+													onClick={handleRunPreview}
+												>
+													Preview Validasi CSV
+												</Button>
+												{previewData && (
+													<Button
+														type="button"
+														className="min-h-11"
+														disabled={
+															selectedPeriod.status === "FINAL" ||
+															previewData.invalidCount > 0 ||
+															(!skipDuplicates &&
+																previewData.duplicateCount > 0) ||
+															confirmImportMutation.isPending
+														}
+														onClick={() =>
+															confirmImportMutation.mutate({
+																evaluationPeriodId: selectedPeriod.id,
+																sourceType,
+																cycleNumber: Number(cycleNumber) || 1,
+																sourceReference:
+																	sourceRef.trim() || "GForm CSV Import",
+																rows: parsedRows,
+																skipDuplicates,
+															})
+														}
+													>
+														Konfirmasi & Simpan Impor
+													</Button>
+												)}
+											</div>
+										</div>
+
+										{previewData && (
+											<div className="space-y-2 rounded-xl border border-border bg-surface-subtle p-3.5">
+												<p className="font-semibold text-foreground text-xs">
+													Hasil Preview: {previewData.validCount} valid ·{" "}
+													{previewData.invalidCount} tidak valid ·{" "}
+													{previewData.duplicateCount} duplikat
+												</p>
+												<div className="max-h-56 overflow-auto">
+													<table className="w-full text-left text-xs">
+														<thead>
+															<tr className="border-border border-b text-muted-foreground">
+																<th className="px-2 py-1.5">Baris</th>
+																<th className="px-2 py-1.5">Target NIM</th>
+																<th className="px-2 py-1.5">Nama</th>
+																<th className="px-2 py-1.5">Skor</th>
+																<th className="px-2 py-1.5">Status</th>
+																<th className="px-2 py-1.5">Keterangan</th>
+															</tr>
+														</thead>
+														<tbody className="divide-y divide-border">
+															{previewData.rows.slice(0, 50).map((row) => (
+																<tr key={`${row.rowNumber}-${row.targetNim}`}>
+																	<td className="px-2 py-1.5 tabular-nums">
+																		{row.rowNumber}
+																	</td>
+																	<td className="px-2 py-1.5 tabular-nums">
+																		{row.targetNim}
+																	</td>
+																	<td className="px-2 py-1.5">
+																		{row.targetName ?? "—"}
+																	</td>
+																	<td className="px-2 py-1.5 tabular-nums">
+																		{formatPenilaianScore(row.totalScore)}
+																	</td>
+																	<td className="px-2 py-1.5">
+																		<span
+																			className={`rounded-full border px-2 py-0.5 font-bold ${penilaianStatusBadgeClass(row.status)}`}
+																		>
+																			{row.status}
+																		</span>
+																	</td>
+																	<td className="px-2 py-1.5 text-muted-foreground">
+																		{row.errors.join(", ") || "Siap disimpan"}
+																	</td>
+																</tr>
+															))}
+														</tbody>
+													</table>
+												</div>
+											</div>
 										)}
-								</CardContent>
-							</Card>
+
+										{gformImportsQuery.data &&
+											gformImportsQuery.data.length > 0 && (
+												<p className="text-muted-foreground text-xs">
+													Total baris GForm tersimpan pada periode ini:{" "}
+													<strong className="text-foreground">
+														{gformImportsQuery.data.length}
+													</strong>{" "}
+													respons.
+												</p>
+											)}
+									</CardContent>
+								</Card>
+							)}
 						</>
 					)}
 				</>
