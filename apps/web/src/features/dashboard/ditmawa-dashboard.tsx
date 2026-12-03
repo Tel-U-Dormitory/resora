@@ -15,6 +15,7 @@ import {
 	Users,
 } from "lucide-react";
 import { DITMAWA_PAGES } from "@/config/navigation";
+import { violationTypeChartToken } from "@/features/violations/public";
 import { trpc } from "@/utils/trpc";
 import { DashboardHero } from "./dashboard-hero";
 import {
@@ -176,6 +177,7 @@ export function DitmawaDashboard({ name }: { name: string }) {
 									VIOLATION_TYPE_LABELS[row.violationType as ViolationType] ??
 									row.violationType,
 								value: row.count,
+								token: violationTypeChartToken(row.violationType),
 							}))}
 						/>
 					) : (

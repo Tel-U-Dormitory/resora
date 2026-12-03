@@ -10,6 +10,7 @@ import { type ReactNode, useEffect, useSyncExternalStore } from "react";
 import {
 	ApexChart,
 	baseOptions,
+	type ChartTokens,
 	useChartTokens,
 } from "@/components/charts/apex-chart";
 import { Button } from "@/components/ui/button";
@@ -461,7 +462,8 @@ export function DonutChart({
 	segments,
 }: {
 	label: string;
-	segments: { name: string; value: number }[];
+	/** `token` pins a segment's colour to its entity (e.g. violation type). */
+	segments: { name: string; value: number; token?: keyof ChartTokens }[];
 }) {
 	const tokens = useChartTokens();
 	if (!tokens) return <div className="resora-chart-placeholder" />;
@@ -483,7 +485,10 @@ export function DonutChart({
 			options={{
 				...base,
 				labels: segments.map((s) => s.name),
-				colors: segments.map((_, i) => palette[i % palette.length] ?? "#888"),
+				colors: segments.map(
+					(s, i) =>
+						(s.token ? tokens[s.token] : palette[i]) ?? tokens["--chart-other"],
+				),
 				legend: { ...base.legend, show: true, position: "bottom" },
 				stroke: { width: 3, colors: [tokens["--surface"]] },
 				plotOptions: { pie: { donut: { size: "72%" } } },

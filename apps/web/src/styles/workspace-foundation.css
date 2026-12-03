@@ -74,11 +74,17 @@
 	--dock-shadow:
 		0 12px 32px rgb(17 28 45 / 0.12), 0 2px 8px rgb(17 28 45 / 0.06);
 	/* Charts */
-	--chart-1: #ff6f6f;
-	--chart-2: #7c5ce0;
-	--chart-3: #00ceb6;
-	--chart-4: #ffb900;
-	--chart-5: #46caeb;
+	/* Categorical series, fixed order (coral, violet, teal, amber, cyan).
+	   Brand hues stepped per mode and checked with the dataviz palette
+	   validator: lightness band, CVD/normal separation, contrast vs surface.
+	   Amber stays < 3:1 on white, so charts keep text legends/labels.
+	   --chart-other is the neutral for an "Other/Lainnya" bucket. */
+	--chart-1: #e35658;
+	--chart-2: #7554d7;
+	--chart-3: #05a491;
+	--chart-4: #e3a50b;
+	--chart-5: #06a1c0;
+	--chart-other: #8492a7;
 	--chart-track: #eff4fa;
 	--chart-grid: #e0e6eb;
 	/* Compatibility aliases: reuse the existing shadcn and app primitives. */
@@ -133,6 +139,12 @@
 		#919eab4d 0px 0px 2px 0px, #00000040 0px 12px 24px -4px;
 	--nav-shadow: none;
 	--dock-shadow: 0 14px 36px rgb(0 0 0 / 0.55), 0 2px 10px rgb(0 0 0 / 0.4);
+	--chart-1: #f26364;
+	--chart-2: #8364e8;
+	--chart-3: #05b7a2;
+	--chart-4: #cb9307;
+	--chart-5: #0da3c2;
+	--chart-other: #6f7f99;
 	--chart-track: #2a3851;
 	--chart-grid: #333f55;
 }
