@@ -75,6 +75,7 @@ import {
 	dtErrorMessage,
 	dtStatusBadgeClass,
 	dtStatusLabel,
+	dtStatusTone,
 	formatDtPeriodRange,
 } from "./dt-ui";
 
@@ -89,6 +90,14 @@ type ActiveModal =
 	| { kind: "end"; member: DtMemberItem }
 	| { kind: "archive"; member: DtMemberItem }
 	| { kind: "resetPassword"; member: DtMemberItem };
+
+const memberInitials = (name: string) =>
+	name
+		.split(" ")
+		.filter(Boolean)
+		.slice(0, 2)
+		.map((part) => part[0]?.toUpperCase())
+		.join("");
 
 export function DtManagerWorkspace() {
 	const queryClient = useQueryClient();
@@ -693,57 +702,66 @@ export function DtManagerWorkspace() {
 								/>
 							) : (
 								<>
-									<div className="space-y-3 md:hidden">
+									<ul
+										aria-label="Daftar anggota Dorm Team"
+										className="n-list md:hidden"
+									>
 										{listQuery.data.items.map((member) => (
-											<article
-												key={member.id}
-												className="space-y-2.5 rounded-xl border border-border bg-surface p-3.5"
-											>
-												<div className="flex items-start justify-between gap-2">
-													<div className="min-w-0">
-														<p className="truncate font-bold text-sm">
-															{member.name}
-														</p>
-														<p className="text-muted-foreground text-xs">
-															NIM {member.nim} · {member.periodName}
-														</p>
-													</div>
-													<span
-														className={`shrink-0 rounded-full border px-2.5 py-0.5 font-semibold text-[11px] ${dtStatusBadgeClass(member.effectiveStatus)}`}
+											<li key={member.id} className="n-row-item">
+												<div className="flex items-center">
+													<button
+														type="button"
+														className="n-row min-w-0 flex-1"
+														data-interactive=""
+														onClick={() =>
+															setModal({
+																kind: "detail",
+																membershipId: member.id,
+															})
+														}
 													>
-														{dtStatusLabel(member.effectiveStatus)}
-													</span>
-												</div>
-												<p className="text-muted-foreground text-xs">
-													{member.buildingName ?? "Tanpa gedung"}
-													{member.workProgram ? ` · ${member.workProgram}` : ""}
-												</p>
-												<div className="flex items-center justify-between gap-2 border-border border-t pt-2">
-													<span className="text-muted-foreground text-xs">
-														{formatDtPeriodRange(
-															member.startsOn,
-															member.endsOn,
-														)}
-													</span>
-													<div className="flex items-center gap-1">
-														<IconAction
-															size="sm"
-															label={`Lihat detail ${member.name}`}
-															tooltip="Lihat detail"
-															icon={<Eye size={16} aria-hidden="true" />}
-															onClick={() =>
-																setModal({
-																	kind: "detail",
-																	membershipId: member.id,
-																})
-															}
-														/>
+														<span
+															className="n-row-leading"
+															data-tone={dtStatusTone(member.effectiveStatus)}
+															aria-hidden="true"
+														>
+															<span className="font-semibold text-sm">
+																{memberInitials(member.name)}
+															</span>
+														</span>
+														<span className="n-row-text">
+															<span className="n-row-title">{member.name}</span>
+															<span className="n-row-supporting">
+																{[
+																	member.nim,
+																	member.buildingName ?? "Tanpa gedung",
+																	member.workProgram,
+																]
+																	.filter(Boolean)
+																	.join(" · ")}
+															</span>
+															<span className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-muted-foreground text-xs">
+																<StatusDot
+																	tone={dtStatusTone(member.effectiveStatus)}
+																>
+																	{dtStatusLabel(member.effectiveStatus)}
+																</StatusDot>
+																<span>
+																	{formatDtPeriodRange(
+																		member.startsOn,
+																		member.endsOn,
+																	)}
+																</span>
+															</span>
+														</span>
+													</button>
+													<div className="shrink-0 pr-2">
 														{renderMemberMenu(member)}
 													</div>
 												</div>
-											</article>
+											</li>
 										))}
-									</div>
+									</ul>
 
 									<div className="hidden overflow-x-auto md:block">
 										<table className="w-full border-collapse text-left text-sm">
