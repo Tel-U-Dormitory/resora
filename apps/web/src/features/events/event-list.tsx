@@ -24,6 +24,8 @@ import {
 	ListMessage,
 	ListRow,
 	ListSkeleton,
+	SectionLabel,
+	StatusDot,
 } from "@/components/native/list";
 import { AppBarAction, Fab, Page } from "@/components/native/page";
 import { Button } from "@/components/ui/button";
@@ -88,9 +90,13 @@ export default function EventList({
 				.toLocaleLowerCase("id-ID")
 				.includes(keyword),
 	);
-	const lastPage = Math.max(0, Math.ceil(matching.length / 25) - 1);
+	// Invitees read the list as an agenda: running, then nearest upcoming,
+	// then most recent past. Managers keep the server order.
+	const now = Date.now();
+	const ordered = management ? matching : orderAsAgenda(matching, now);
+	const lastPage = Math.max(0, Math.ceil(ordered.length / 25) - 1);
 	const currentPage = Math.min(page, lastPage);
-	const events = matching.slice(currentPage * 25, (currentPage + 1) * 25);
+	const events = ordered.slice(currentPage * 25, (currentPage + 1) * 25);
 	const title = dtManageView
 		? "Absensi & kegiatan DT"
 		: management
@@ -265,31 +271,67 @@ export default function EventList({
 							/>
 						</div>
 					)}
-				{!query.error && !query.isPlaceholderData && events.length > 0 && (
-					<ListGroup label="Daftar kegiatan" busy={query.isFetching}>
-						{events.map((event) => (
-							<ListRow
-								key={event.id}
-								href={`/events/${event.id}` as Route}
-								leading={<CalendarDays />}
-								tone="accent"
-								title={event.title}
-								supporting={formatEventSchedule(event.startsAt, event.endsAt)}
-								trailing={
-									management && (
-										<span className="flex flex-col items-end gap-1">
-											<StatusBadge status={event.status} />
-											{event.visibility !== "VISIBLE" && (
-												<StatusBadge status={event.visibility} />
-											)}
-										</span>
-									)
-								}
-								chevron
-							/>
-						))}
-					</ListGroup>
-				)}
+				{!query.error &&
+					!query.isPlaceholderData &&
+					events.length > 0 &&
+					!management &&
+					agendaSections(events, now).map((section) => (
+						<div key={section.key} className="space-y-2">
+							<SectionLabel>{section.label}</SectionLabel>
+							<ListGroup
+								label={`Kegiatan ${section.label.toLowerCase()}`}
+								busy={query.isFetching}
+							>
+								{section.events.map((event) => (
+									<ListRow
+										key={event.id}
+										href={`/events/${event.id}` as Route}
+										leading={<CalendarDays />}
+										tone={section.key === "past" ? "neutral" : "accent"}
+										title={event.title}
+										supporting={formatEventSchedule(
+											event.startsAt,
+											event.endsAt,
+										)}
+										trailing={
+											section.key === "live" ? (
+												<StatusDot tone="success">Berlangsung</StatusDot>
+											) : undefined
+										}
+										chevron
+									/>
+								))}
+							</ListGroup>
+						</div>
+					))}
+				{!query.error &&
+					!query.isPlaceholderData &&
+					events.length > 0 &&
+					management && (
+						<ListGroup label="Daftar kegiatan" busy={query.isFetching}>
+							{events.map((event) => (
+								<ListRow
+									key={event.id}
+									href={`/events/${event.id}` as Route}
+									leading={<CalendarDays />}
+									tone="accent"
+									title={event.title}
+									supporting={formatEventSchedule(event.startsAt, event.endsAt)}
+									trailing={
+										management && (
+											<span className="flex flex-col items-end gap-1">
+												<StatusBadge status={event.status} />
+												{event.visibility !== "VISIBLE" && (
+													<StatusBadge status={event.visibility} />
+												)}
+											</span>
+										)
+									}
+									chevron
+								/>
+							))}
+						</ListGroup>
+					)}
 
 				{management && query.data?.isSuperadmin && <DeletedDraftHistory />}
 				{!query.error &&
@@ -327,4 +369,45 @@ export default function EventList({
 			</div>
 		</Page>
 	);
+}
+
+type AgendaEvent = { startsAt: string | Date; endsAt: string | Date };
+
+function agendaKey(event: AgendaEvent, now: number) {
+	const start = new Date(event.startsAt).getTime();
+	const end = new Date(event.endsAt).getTime();
+	if (start <= now && now <= end) return "live" as const;
+	return start > now ? ("upcoming" as const) : ("past" as const);
+}
+
+function orderAsAgenda<T extends AgendaEvent>(events: T[], now: number) {
+	const rank = { live: 0, upcoming: 1, past: 2 };
+	return [...events].sort((a, b) => {
+		const ka = agendaKey(a, now);
+		const kb = agendaKey(b, now);
+		if (ka !== kb) return rank[ka] - rank[kb];
+		const sa = new Date(a.startsAt).getTime();
+		const sb = new Date(b.startsAt).getTime();
+		return ka === "past" ? sb - sa : sa - sb;
+	});
+}
+
+function agendaSections<T extends AgendaEvent>(events: T[], now: number) {
+	const labels = {
+		live: "Sedang berlangsung",
+		upcoming: "Akan datang",
+		past: "Sudah lewat",
+	};
+	const sections: { key: keyof typeof labels; label: string; events: T[] }[] =
+		[];
+	for (const event of events) {
+		const key = agendaKey(event, now);
+		let section = sections.find((item) => item.key === key);
+		if (!section) {
+			section = { key, label: labels[key], events: [] };
+			sections.push(section);
+		}
+		section.events.push(event);
+	}
+	return sections;
 }
