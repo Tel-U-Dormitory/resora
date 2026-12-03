@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { TRPCClientError } from "@trpc/client";
 import {
 	buildGformCsvPreviewRows,
+	formatAuditActionLabel,
 	formatDateRange,
 	formatPenilaianScore,
 	formatPeriodStatusLabel,
@@ -118,4 +119,11 @@ test("formatDateRange shortens ISO dates and keeps unparseable input", () => {
 	);
 	expect(formatDateRange(null, "2026-11-25")).toBe("— – 25 Nov 2026");
 	expect(formatDateRange("TBD", undefined)).toBe("TBD – —");
+});
+
+test("formatAuditActionLabel maps known codes and humanizes unknown ones", () => {
+	expect(formatAuditActionLabel("PERIOD_FINALIZED")).toBe(
+		"Periode difinalisasi",
+	);
+	expect(formatAuditActionLabel("SOME_NEW_ACTION")).toBe("Some new action");
 });

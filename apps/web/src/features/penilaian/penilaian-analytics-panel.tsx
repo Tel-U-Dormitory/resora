@@ -14,6 +14,7 @@ import {
 	DropdownMenuTrigger,
 } from "@resora/ui/components/dropdown-menu";
 import { Input } from "@resora/ui/components/input";
+import { Select } from "@resora/ui/components/select";
 import { useQuery } from "@tanstack/react-query";
 import {
 	ChevronDown,
@@ -35,12 +36,22 @@ import { Card, CardContent } from "@/components/ui/card";
 import { IconAction } from "@/components/ui/icon-action";
 import { trpc, trpcClient } from "@/utils/trpc";
 import {
+	formatAuditActionLabel,
 	formatPenilaianScore,
 	formatPeriodStatusLabel,
 	penilaianErrorMessage,
 	penilaianStatusBadgeClass,
 	triggerCsvDownload,
 } from "./penilaian-ui";
+
+const auditTimeFormatter = new Intl.DateTimeFormat("id-ID", {
+	day: "numeric",
+	month: "short",
+	year: "numeric",
+	hour: "2-digit",
+	minute: "2-digit",
+	timeZone: "Asia/Jakarta",
+});
 
 export function PenilaianAnalyticsPanel({
 	evaluationPeriodId,
@@ -73,6 +84,21 @@ export function PenilaianAnalyticsPanel({
 		retry: false,
 		meta: { errorHandledLocally: true },
 	});
+
+	// Unfiltered aggregates supply the department/building choices, so the
+	// options do not shrink while a filter is applied.
+	const filterOptionsQuery = useQuery({
+		...trpc.penilaian.analytics.queryOptions({ evaluationPeriodId }),
+		enabled: Boolean(evaluationPeriodId) && canViewAllFinal,
+		retry: false,
+		meta: { errorHandledLocally: true },
+	});
+	const departmentOptions = [...(filterOptionsQuery.data?.byDepartment ?? [])]
+		.map((item) => item.departmentCode)
+		.sort((a, b) => a.localeCompare(b));
+	const buildingOptions = [...(filterOptionsQuery.data?.byBuilding ?? [])].sort(
+		(a, b) => a.buildingCode.localeCompare(b.buildingCode),
+	);
 
 	const recapQuery = useQuery({
 		...trpc.penilaian.recapList.queryOptions(filterInput),
@@ -371,26 +397,41 @@ export function PenilaianAnalyticsPanel({
 								setPage(1);
 							}}
 						/>
-						<Input
+						<Select
 							aria-label="Filter departemen"
-							className="min-h-11"
-							placeholder="Departemen"
+							className="min-h-11 truncate"
 							value={departmentCode}
 							onChange={(event) => {
 								setDepartmentCode(event.target.value);
 								setPage(1);
 							}}
-						/>
-						<Input
+						>
+							<option value="">Semua departemen</option>
+							{departmentOptions.map((code) => (
+								<option key={code} value={code}>
+									{code}
+								</option>
+							))}
+						</Select>
+						<Select
 							aria-label="Filter gedung"
-							className="min-h-11"
-							placeholder="Kode gedung"
+							className="min-h-11 truncate"
 							value={buildingCode}
 							onChange={(event) => {
 								setBuildingCode(event.target.value);
 								setPage(1);
 							}}
-						/>
+						>
+							<option value="">Semua gedung</option>
+							{buildingOptions.map((building) => (
+								<option
+									key={building.buildingCode}
+									value={building.buildingCode}
+								>
+									{building.buildingName || `Gedung ${building.buildingCode}`}
+								</option>
+							))}
+						</Select>
 					</div>
 
 					{pageRows.length > 0 && (
@@ -524,20 +565,32 @@ export function PenilaianAnalyticsPanel({
 						<h3 className="font-bold text-base text-foreground">
 							Riwayat Audit Penilaian (Terbaru)
 						</h3>
-						<ul className="space-y-2 text-xs">
+						<ul className="divide-y divide-border text-sm">
 							{auditsQuery.data.slice(0, 15).map((entry) => (
-								<li
-									key={entry.id}
-									className="rounded-lg border border-border bg-surface-subtle px-3 py-2"
-								>
-									<span className="font-bold text-foreground">
-										{entry.action}
-									</span>
-									{" · "}
-									<span>{entry.actorName ?? entry.actorUserId}</span>
-									{entry.targetName ? ` -> ${entry.targetName}` : ""}
-									{" · "}
-									<span className="text-muted-foreground">{entry.reason}</span>
+								<li key={entry.id} className="grid gap-0.5 py-2.5">
+									<div className="flex flex-wrap items-baseline justify-between gap-x-3">
+										<span className="font-semibold text-foreground">
+											{formatAuditActionLabel(entry.action)}
+										</span>
+										<time
+											dateTime={new Date(entry.createdAt).toISOString()}
+											className="text-muted-foreground text-xs tabular-nums"
+										>
+											{auditTimeFormatter.format(new Date(entry.createdAt))}
+										</time>
+									</div>
+									<p className="text-muted-foreground text-xs">
+										{entry.actorName ?? "Sistem"}
+										{entry.targetName ? ` → ${entry.targetName}` : ""}
+									</p>
+									{entry.reason && (
+										<p
+											className="line-clamp-2 text-text-secondary text-xs"
+											title={entry.reason}
+										>
+											{entry.reason}
+										</p>
+									)}
 								</li>
 							))}
 						</ul>

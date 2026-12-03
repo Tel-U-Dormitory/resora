@@ -258,3 +258,34 @@ export function formatDateRange(
 		return `${start.day} ${start.month} – ${end.day} ${end.month} ${end.year}`;
 	return `${full(start, startsOn)} – ${full(end, endsOn)}`;
 }
+
+const AUDIT_ACTION_LABELS: Record<string, string> = {
+	PERIOD_CREATED: "Periode dibuat",
+	PERIOD_CONFIG_UPDATED: "Konfigurasi periode diubah",
+	PERIOD_ACTIVATED: "Periode diaktifkan",
+	PERIOD_FINALIZED: "Periode difinalisasi",
+	REVISION_OPENED: "Revisi dibuka",
+	SCORE_CORRECTED: "Nilai dikoreksi",
+	PERIOD_EVENT_ADDED: "Event masuk penilaian",
+	PERIOD_EVENT_UPDATED: "Kategori event diubah",
+	EVENT_SCORE_SUBMITTED: "Nilai event dikirim",
+	DEPARTMENT_SCORE_SUBMITTED: "Nilai departemen dikirim",
+	GFORM_IMPORTED: "Data GForm diimpor",
+	ATTENDANCE_FALLBACK_RECORDED: "Kehadiran cadangan dicatat",
+	POINT_TRANSACTION_PROPOSED: "Transaksi poin diajukan",
+	POINT_TRANSACTION_APPROVED: "Transaksi poin disetujui",
+	POINT_TRANSACTION_REJECTED: "Transaksi poin ditolak",
+	FORM_CREATED: "Formulir dibuat",
+	FORM_PUBLISHED: "Formulir diterbitkan",
+	FORM_CLOSED: "Formulir ditutup",
+	FORM_RESPONSE_EXCLUDED: "Jawaban formulir dikecualikan",
+	FORM_RESPONSE_RESTORED: "Jawaban formulir dipulihkan",
+};
+
+/** Human label for an evaluation audit action; unknown codes are humanized. */
+export function formatAuditActionLabel(action: string) {
+	const known = AUDIT_ACTION_LABELS[action];
+	if (known) return known;
+	const words = action.toLowerCase().split("_").filter(Boolean).join(" ");
+	return words ? words[0].toUpperCase() + words.slice(1) : action;
+}
