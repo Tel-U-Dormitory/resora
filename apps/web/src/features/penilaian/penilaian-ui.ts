@@ -214,3 +214,47 @@ export function penilaianErrorMessage(error: unknown): string {
 	}
 	return "Layanan penilaian belum dapat memproses permintaan. Silakan coba kembali.";
 }
+
+const MONTHS_ID = [
+	"Jan",
+	"Feb",
+	"Mar",
+	"Apr",
+	"Mei",
+	"Jun",
+	"Jul",
+	"Agu",
+	"Sep",
+	"Okt",
+	"Nov",
+	"Des",
+] as const;
+
+function parseIsoDate(value: string | null | undefined) {
+	const match = value ? /^(\d{4})-(\d{2})-(\d{2})/.exec(value) : null;
+	if (!match) return null;
+	const [, year, month, day] = match;
+	const monthIndex = Number(month) - 1;
+	if (monthIndex < 0 || monthIndex > 11) return null;
+	return { year, month: MONTHS_ID[monthIndex], day: String(Number(day)) };
+}
+
+/**
+ * Formats a pair of `YYYY-MM-DD` dates as a short Indonesian range, e.g.
+ * "1 Sep – 25 Nov 2026"; the year is shown once when both ends share it.
+ * Unparseable values fall back to the raw text (or "—").
+ */
+export function formatDateRange(
+	startsOn: string | null | undefined,
+	endsOn: string | null | undefined,
+) {
+	const start = parseIsoDate(startsOn);
+	const end = parseIsoDate(endsOn);
+	const full = (
+		date: ReturnType<typeof parseIsoDate>,
+		raw: string | null | undefined,
+	) => (date ? `${date.day} ${date.month} ${date.year}` : raw || "—");
+	if (start && end && start.year === end.year)
+		return `${start.day} ${start.month} – ${end.day} ${end.month} ${end.year}`;
+	return `${full(start, startsOn)} – ${full(end, endsOn)}`;
+}

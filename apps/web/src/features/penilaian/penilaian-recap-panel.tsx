@@ -1,6 +1,7 @@
 "use client";
 
 import { Printer } from "lucide-react";
+import { ListMessage } from "@/components/native/list";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { IconAction } from "@/components/ui/icon-action";
@@ -196,16 +197,10 @@ export function PenilaianRecapPanel({
 	const recap = data.recap;
 	if (!recap) {
 		return (
-			<Card>
-				<CardContent className="space-y-2 p-5">
-					<h2 className="font-bold text-base text-foreground">
-						{data.period.name}
-					</h2>
-					<p role="status" className="text-muted-foreground text-sm">
-						Data penilaianmu belum tercatat pada snapshot periode final ini.
-					</p>
-				</CardContent>
-			</Card>
+			<ListMessage
+				title="Belum ada rekap untukmu"
+				description={`Data penilaianmu belum tercatat pada snapshot final ${data.period.name}. Pilih periode lain di atas, atau hubungi HCO bila kamu seharusnya sudah dinilai.`}
+			/>
 		);
 	}
 

@@ -15,6 +15,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { trpc } from "@/utils/trpc";
 import {
 	buildGformCsvPreviewRows,
+	formatDateRange,
 	formatPenilaianScore,
 	formatPeriodStatusLabel,
 	penilaianErrorMessage,
@@ -465,7 +466,7 @@ export function PenilaianAdminPanel({
 									<option value="">Pilih periode menjabat…</option>
 									{(tenureQuery.data ?? []).map((opt) => (
 										<option key={opt.periodId} value={opt.periodId}>
-											{opt.name} ({opt.startsOn} s/d {opt.endsOn})
+											{opt.name} ({formatDateRange(opt.startsOn, opt.endsOn)})
 										</option>
 									))}
 								</Select>

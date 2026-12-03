@@ -3,6 +3,7 @@
 import { Select } from "@resora/ui/components/select";
 import { useQuery } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
+import { ListMessage, ListSkeleton } from "@/components/native/list";
 import { Page } from "@/components/native/page";
 import { usePageSubnav, useUrlTab } from "@/components/page-subnav";
 import { Card, CardContent } from "@/components/ui/card";
@@ -14,6 +15,7 @@ import { PenilaianInputPanel } from "./penilaian-input-panel";
 import { PenilaianPointsPanel } from "./penilaian-points-panel";
 import { PenilaianRecapPanel } from "./penilaian-recap-panel";
 import {
+	formatDateRange,
 	formatPeriodStatusLabel,
 	penilaianErrorMessage,
 	penilaianStatusBadgeClass,
@@ -92,44 +94,36 @@ export function PenilaianWorkspace() {
 	);
 	usePageSubnav("penilaian", availableTabs, activeTab);
 
+	const pageTitle = "Penilaian Kinerja SR";
+	const pageSubtitle = "KPI berbobot, poin kehadiran, dan analitik performa SR";
+
 	if (capsQuery.isLoading || periodsQuery.isLoading) {
 		return (
-			<section className="resora-page space-y-4">
-				<h1 className="font-bold text-foreground text-xl tracking-tight sm:text-2xl">
-					Penilaian Kinerja SR
-				</h1>
-				<Card>
-					<CardContent className="p-5">
-						<p className="text-muted-foreground text-sm">
-							Memuat modul penilaian…
-						</p>
-					</CardContent>
-				</Card>
-			</section>
+			<Page title={pageTitle} subtitle={pageSubtitle}>
+				<ListSkeleton rows={4} label="Memuat modul penilaian…" />
+			</Page>
 		);
 	}
 
 	if (capsQuery.error || periodsQuery.error) {
 		return (
-			<section className="resora-page space-y-4">
-				<h1 className="font-bold text-foreground text-xl tracking-tight sm:text-2xl">
-					Penilaian Kinerja SR
-				</h1>
-				<Card>
-					<CardContent className="p-5">
-						<p role="alert" className="text-danger text-sm">
-							{penilaianErrorMessage(capsQuery.error ?? periodsQuery.error)}
-						</p>
-					</CardContent>
-				</Card>
-			</section>
+			<Page title={pageTitle} subtitle={pageSubtitle}>
+				<ListMessage
+					alert
+					tone="danger"
+					title="Modul penilaian gagal dimuat"
+					description={penilaianErrorMessage(
+						capsQuery.error ?? periodsQuery.error,
+					)}
+				/>
+			</Page>
 		);
 	}
 
 	return (
 		<Page
-			title="Penilaian Kinerja SR"
-			subtitle="KPI berbobot, poin kehadiran, dan analitik performa SR"
+			title={pageTitle}
+			subtitle={pageSubtitle}
 			toolbar={
 				availableTabs.length > 1 ? (
 					<fieldset className="n-chip-row resora-subnav-tabs border-0 p-0 print:hidden">
@@ -182,36 +176,45 @@ export function PenilaianWorkspace() {
 				</div>
 
 				{activePeriod?.schedules && (
-					<Card className="print:hidden">
-						<CardContent className="flex items-center gap-2 overflow-x-auto p-3.5 text-xs [scrollbar-width:none] md:flex-wrap [&::-webkit-scrollbar]:hidden">
-							<span className="shrink-0 font-semibold text-foreground">
-								Jadwal Penilaian:
-							</span>
+					<section
+						aria-labelledby="penilaian-schedule-title"
+						className="rounded-xl bg-surface p-3.5 shadow-[var(--elevation-card)] print:hidden"
+					>
+						<h2
+							id="penilaian-schedule-title"
+							className="mb-2 font-semibold text-foreground text-xs"
+						>
+							Jadwal penilaian
+						</h2>
+						<dl className="grid gap-x-4 gap-y-1.5 text-xs sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
 							{(
 								[
-									["Tahunan (25%)", activePeriod.schedules.annualEvent],
-									["Bulanan (10%)", activePeriod.schedules.monthlyEvent],
-									["Mingguan (10%)", activePeriod.schedules.weeklyEvent],
-									["Departemen (25%)", activePeriod.schedules.department],
-									["GForm (50%)", activePeriod.schedules.gform],
+									["Tahunan", "25%", activePeriod.schedules.annualEvent],
+									["Bulanan", "10%", activePeriod.schedules.monthlyEvent],
+									["Mingguan", "10%", activePeriod.schedules.weeklyEvent],
+									["Departemen", "25%", activePeriod.schedules.department],
+									["GForm", "50%", activePeriod.schedules.gform],
 								] as const
-							).map(([label, win]) => {
-								const range =
-									win?.startsOn || win?.endsOn
-										? `${win.startsOn ?? "—"} s/d ${win.endsOn ?? "—"}`
-										: win?.cadenceNote || "Sesuai jadwal periode";
-								return (
-									<span
-										key={label}
-										className="shrink-0 whitespace-nowrap rounded-lg border border-border bg-surface-subtle px-2.5 py-1 text-text-secondary"
-									>
-										<strong className="text-foreground">{label}:</strong>{" "}
-										{range}
-									</span>
-								);
-							})}
-						</CardContent>
-					</Card>
+							).map(([label, weight, win]) => (
+								<div
+									key={label}
+									className="flex min-w-0 items-baseline justify-between gap-3 xl:flex-col xl:items-start xl:gap-0.5"
+								>
+									<dt className="shrink-0 text-text-secondary">
+										<span className="font-semibold text-foreground">
+											{label}
+										</span>{" "}
+										· {weight}
+									</dt>
+									<dd className="min-w-0 truncate text-right text-foreground tabular-nums xl:text-left">
+										{win?.startsOn || win?.endsOn
+											? formatDateRange(win.startsOn, win.endsOn)
+											: win?.cadenceNote || "Sesuai jadwal periode"}
+									</dd>
+								</div>
+							))}
+						</dl>
+					</section>
 				)}
 
 				{!activePeriod && activeTab !== "manage" ? (
