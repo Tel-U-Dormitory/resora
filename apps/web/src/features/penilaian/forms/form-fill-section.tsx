@@ -322,6 +322,17 @@ export function FormFillSection({
 						{isSubmitting ? "Mengirim…" : submitLabel}
 					</Button>
 				</div>
+				<div
+					aria-hidden="true"
+					className="mt-2.5 h-1 overflow-hidden rounded-full bg-[var(--chart-track)]"
+				>
+					<div
+						className="h-full rounded-full bg-primary transition-[width]"
+						style={{
+							width: `${questions.length ? Math.round((answeredCount / questions.length) * 100) : 0}%`,
+						}}
+					/>
+				</div>
 			</div>
 		</form>
 	);
