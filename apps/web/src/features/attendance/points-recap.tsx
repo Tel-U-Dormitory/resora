@@ -126,9 +126,9 @@ export default function PointsRecap() {
 						<CardContent className="flex flex-wrap items-end gap-4">
 							<label
 								htmlFor="points-period"
-								className="min-w-0 flex-1 space-y-2 text-sm"
+								className="w-full min-w-0 space-y-2 text-sm sm:w-auto sm:min-w-64 sm:flex-1"
 							>
-								Periode SR
+								<span className="block font-medium">Periode SR</span>
 								<Select
 									id="points-period"
 									value={periodId}
