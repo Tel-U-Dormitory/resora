@@ -389,7 +389,11 @@ test("matrix uses F2 summaries, locale numbers, distinct headers and explicit nu
 		nodes(tree).filter((n) => n.type === "th" && n.props.scope === "row"),
 	).toHaveLength(15);
 	for (const event of f.recap.data.events)
-		expect(text(tree)).toContain(presentation.pointsEventHeading(event));
+		expect(text(tree)).toContain(
+			presentation
+				.pointsEventDisplayHeadings(f.recap.data.events)
+				.get(event.eventId) ?? "missing",
+		);
 	expect(
 		nodes(tree).find(
 			(n) => n.props["aria-label"] === "Matriks poin kehadiran SR",

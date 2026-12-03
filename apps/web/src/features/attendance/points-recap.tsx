@@ -2,7 +2,7 @@
 
 import {
 	pointsCellValue,
-	pointsEventHeading,
+	pointsEventDisplayHeadings,
 	pointsSummaryLabels,
 	pointsSummaryValues,
 } from "@resora/api/modules/attendance/points.contracts";
@@ -69,6 +69,8 @@ export default function PointsRecap() {
 			: undefined;
 	const availableEvents =
 		recap.data?.period.id === periodId ? recap.data.availableEvents : [];
+	const filterHeadings = pointsEventDisplayHeadings(availableEvents);
+	const matrixHeadings = pointsEventDisplayHeadings(report?.events ?? []);
 	const draftIds =
 		draftEventIds ??
 		availableEvents
@@ -256,7 +258,7 @@ export default function PointsRecap() {
 													/>
 													<span className="min-w-0 break-words">
 														<span className="block">
-															{pointsEventHeading(event)}
+															{filterHeadings.get(event.eventId)}
 														</span>
 														<span className="text-muted-foreground text-xs">
 															{event.scoringMode === null
@@ -480,7 +482,7 @@ export default function PointsRecap() {
 															scope="col"
 															className="min-w-52 max-w-60 whitespace-normal break-words border-border border-b p-3 align-top"
 														>
-															{pointsEventHeading(event)}
+															{matrixHeadings.get(event.eventId)}
 														</th>
 													))}
 													{pointsSummaryLabels.map((label) => (

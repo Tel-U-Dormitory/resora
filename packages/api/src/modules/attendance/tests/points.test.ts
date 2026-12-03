@@ -9,6 +9,7 @@ import { appRouter } from "../../../routers";
 import { listPeriods } from "../../identity/accounts/account-period";
 import {
 	pointsCellValue,
+	pointsEventDisplayHeadings,
 	pointsEventHeading,
 	pointsSummaryValues,
 } from "../points.contracts";
@@ -859,4 +860,29 @@ test("one selection step controls columns, every summary and CSV; defaults inclu
 		),
 	).toEqual([a.eventId, b.eventId, c.eventId]);
 	expect(c.scoringMode).toBe("INCLUDED");
+});
+
+test("screen headings hide UUIDs unless title and time collide; CSV keeps them", () => {
+	const at = "2026-12-03T02:00:00.000Z";
+	const a = {
+		eventId: "aaaaaaaa-0000-4000-8000-000000000001",
+		title: "Rapat",
+		startsAt: at,
+	};
+	const b = {
+		eventId: "bbbbbbbb-0000-4000-8000-000000000002",
+		title: "Rapat",
+		startsAt: at,
+	};
+	const c = {
+		eventId: "cccccccc-0000-4000-8000-000000000003",
+		title: "Senam",
+		startsAt: at,
+	};
+	const headings = pointsEventDisplayHeadings([a, b, c]);
+	expect(headings.get(c.eventId)).not.toContain(c.eventId.slice(0, 8));
+	expect(headings.get(c.eventId)).toEndWith("WIB");
+	expect(headings.get(a.eventId)).toEndWith("· #aaaaaaaa");
+	expect(headings.get(b.eventId)).toEndWith("· #bbbbbbbb");
+	expect(pointsEventHeading(c)).toEndWith(`[${c.eventId}]`);
 });
