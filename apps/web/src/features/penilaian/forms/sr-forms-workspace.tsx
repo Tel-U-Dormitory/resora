@@ -89,6 +89,7 @@ export function SrFormsWorkspace() {
 
 		return (
 			<Page
+				task
 				title="Isi Penilaian"
 				subtitle={taskQuery.data.title}
 				onBack={() => {
