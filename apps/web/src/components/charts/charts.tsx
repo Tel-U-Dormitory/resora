@@ -333,3 +333,61 @@ export function BarChart({
 		/>
 	);
 }
+
+/**
+ * Donut beside its legend (stacked on phones). The legend lists every
+ * segment's value and share as text, so status fills never carry meaning alone.
+ */
+export function DonutWithLegend({
+	segments,
+	centerValue,
+	centerLabel,
+	caption,
+}: {
+	segments: ChartSegment[];
+	centerValue: string;
+	centerLabel: string;
+	caption?: string;
+}) {
+	const total = segments.reduce((sum, s) => sum + s.value, 0);
+	if (total === 0)
+		return <ChartEmpty message="Belum ada data untuk dirangkum." />;
+	return (
+		<div className="grid items-center gap-2 sm:grid-cols-[minmax(0,15rem)_minmax(0,1fr)] sm:gap-6">
+			<DonutChart
+				segments={segments}
+				centerValue={centerValue}
+				centerLabel={centerLabel}
+				height={220}
+			/>
+			<div className="space-y-3">
+				<ul className="grid gap-2">
+					{segments.map((segment) => (
+						<li
+							key={segment.name}
+							className="flex items-center justify-between gap-3 rounded-lg bg-surface-subtle px-3 py-2 text-sm"
+						>
+							<span className="flex min-w-0 items-center gap-2">
+								<span
+									aria-hidden="true"
+									className="size-2.5 shrink-0 rounded-full"
+									style={{ background: `var(${segment.token})` }}
+								/>
+								<span className="truncate text-foreground">{segment.name}</span>
+							</span>
+							<span className="shrink-0 tabular-nums">
+								<strong className="font-semibold text-foreground">
+									{formatChartNumber(segment.value)}
+								</strong>{" "}
+								<span className="text-muted-foreground text-xs">
+									({formatChartNumber(percentOf(segment.value, total))}%)
+								</span>
+							</span>
+						</li>
+					))}
+				</ul>
+				{caption && <p className="text-muted-foreground text-xs">{caption}</p>}
+			</div>
+		</div>
+	);
+}

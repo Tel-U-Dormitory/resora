@@ -37,6 +37,7 @@ import type { Route } from "next";
 import { useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { toast } from "sonner";
+import { DonutWithLegend } from "@/components/charts/charts";
 import { EmptyState } from "@/components/empty-state";
 import {
 	eventErrorMessage,
@@ -900,6 +901,41 @@ export function DtManagerWorkspace() {
 									</div>
 								))}
 							</dl>
+						)}
+
+						{recapQuery.data && recapQuery.data.totals.invited > 0 && (
+							<DonutWithLegend
+								centerValue={`${Math.round(
+									(recapQuery.data.totals.present /
+										recapQuery.data.totals.invited) *
+										100,
+								)}%`}
+								centerLabel="Hadir"
+								caption={`Dari ${recapQuery.data.totals.invited} undangan event untuk anggota DT yang sesuai filter.`}
+								segments={[
+									{
+										name: "Hadir",
+										value: recapQuery.data.totals.present,
+										token: "--success-fill",
+									},
+									{
+										name: "Pending",
+										value: recapQuery.data.items.reduce(
+											(sum, row) => sum + row.attendance.pending,
+											0,
+										),
+										token: "--warning-fill",
+									},
+									{
+										name: "Tidak hadir",
+										value: recapQuery.data.items.reduce(
+											(sum, row) => sum + row.attendance.absent,
+											0,
+										),
+										token: "--danger-fill",
+									},
+								]}
+							/>
 						)}
 
 						{recapQuery.isPending ? (

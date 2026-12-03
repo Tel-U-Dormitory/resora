@@ -27,6 +27,7 @@ import {
 } from "lucide-react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
+import { DonutWithLegend } from "@/components/charts/charts";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { IconAction } from "@/components/ui/icon-action";
@@ -503,35 +504,28 @@ export default function EventRecap({ eventId }: { eventId: string }) {
 						</p>
 					)}
 				</div>
-				<div
-					className="grid grid-cols-2 gap-2.5 sm:grid-cols-4"
-					data-keep-cols=""
-				>
-					<div className="rounded-xl border border-border bg-surface-subtle/60 px-3 py-2.5">
-						<p className="text-muted-foreground text-xs">Undangan</p>
-						<p className="mt-0.5 font-bold text-foreground text-lg tabular-nums">
-							{counts.invited}
-						</p>
-					</div>
-					<div className="rounded-xl border border-border bg-[var(--success-tint)]/50 px-3 py-2.5">
-						<p className="text-success text-xs">Hadir</p>
-						<p className="mt-0.5 font-bold text-lg text-success tabular-nums">
-							{counts.present}
-						</p>
-					</div>
-					<div className="rounded-xl border border-border bg-[var(--warning-tint)]/50 px-3 py-2.5">
-						<p className="text-warning text-xs">Belum hadir</p>
-						<p className="mt-0.5 font-bold text-lg text-warning tabular-nums">
-							{counts.pending}
-						</p>
-					</div>
-					<div className="rounded-xl border border-border bg-[var(--danger-tint)]/50 px-3 py-2.5">
-						<p className="text-danger text-xs">Tidak hadir</p>
-						<p className="mt-0.5 font-bold text-danger text-lg tabular-nums">
-							{counts.absent}
-						</p>
-					</div>
-				</div>
+				<DonutWithLegend
+					centerValue={`${
+						counts.invited > 0
+							? Math.round((counts.present / counts.invited) * 100)
+							: 0
+					}%`}
+					centerLabel="Hadir"
+					caption={`Dari ${counts.invited} undangan. Persentase dihitung terhadap seluruh undangan event.`}
+					segments={[
+						{ name: "Hadir", value: counts.present, token: "--success-fill" },
+						{
+							name: "Belum hadir",
+							value: counts.pending,
+							token: "--warning-fill",
+						},
+						{
+							name: "Tidak hadir",
+							value: counts.absent,
+							token: "--danger-fill",
+						},
+					]}
+				/>
 				<div className="flex items-end gap-3 sm:flex-wrap">
 					<div className="min-w-0 flex-1 space-y-1 sm:min-w-56">
 						<label
