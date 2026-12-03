@@ -99,6 +99,8 @@ test("event detail gives scoring and recap distinct sibling identities across re
 			),
 			default: "a",
 			useState: () => [section, () => {}],
+			useEffect: () => {},
+			toast: { success: () => {}, error: () => {} },
 			useEventDetail: () => ({ detail: { data: {}, isPending: false } }),
 			useEventConfirmation: () => ({
 				confirm: async () => false,

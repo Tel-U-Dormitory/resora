@@ -3,7 +3,8 @@
 import { CalendarDays, MapPin, Pencil, ScanLine } from "lucide-react";
 import type { Route } from "next";
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { toast } from "sonner";
 import {
 	DetailList,
 	ListMessage,
@@ -58,7 +59,15 @@ export default function EventDetail({
 	const { confirm, confirmation } = useEventConfirmation();
 	const state = useEventDetail(eventId);
 	const [sectionChoice, setSection] = useState<DetailSection>("summary");
-	const { detail } = state;
+	const { detail, feedback: actionFeedback, error: actionError } = state;
+	// Action buttons sit far below the page top on phones; a toast keeps the
+	// result next to the user's focus. Errors also stay inline below.
+	useEffect(() => {
+		if (actionFeedback) toast.success(actionFeedback);
+	}, [actionFeedback]);
+	useEffect(() => {
+		if (actionError) toast.error(actionError);
+	}, [actionError]);
 	if (detail.isPending)
 		return (
 			<Page title="Detail kegiatan" back="/events">
@@ -84,7 +93,6 @@ export default function EventDetail({
 	const view = createDetailView(state, detail.data);
 	const {
 		activeAction,
-		feedback,
 		publish,
 		close,
 		canManage,
@@ -205,14 +213,6 @@ export default function EventDetail({
 						className="rounded-xl bg-[var(--danger-tint)] p-4 text-danger text-sm"
 					>
 						{error}
-					</p>
-				)}
-				{feedback && (
-					<p
-						role="status"
-						className="rounded-xl bg-[var(--success-tint)] p-4 text-foreground text-sm"
-					>
-						{feedback}
 					</p>
 				)}
 				{detail.isRefetchError && (

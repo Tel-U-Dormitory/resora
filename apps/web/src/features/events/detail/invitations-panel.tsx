@@ -126,7 +126,30 @@ export function InvitationsPanel({ view }: { view: EventDetailView }) {
 					</p>
 				)}
 				{Boolean(invited?.length) && (
-					<div className="overflow-x-auto rounded-lg border border-border">
+					<ul
+						aria-label="Peserta yang diundang"
+						className="divide-y divide-border rounded-lg border border-border md:hidden"
+					>
+						{visibleInvitations.rows.map((sr) => (
+							<li key={sr.userId} className="min-w-0 px-3 py-2.5 text-sm">
+								<p className="truncate font-medium">{sr.name}</p>
+								<p className="text-muted-foreground text-xs">
+									<span className="tabular-nums">{sr.nim}</span> ·{" "}
+									{sr.departmentCode} / {sr.positionCode} · {sr.buildingName}
+								</p>
+								{event.organizationContext === "COMMITTEE" && (
+									<p className="text-muted-foreground text-xs">
+										{sr.committeeDivision
+											? `${sr.committeeDivision} / ${committeePositionLabels[sr.committeePosition ?? ""] ?? sr.committeePosition}`
+											: "Non-Panitia / Undangan"}
+									</p>
+								)}
+							</li>
+						))}
+					</ul>
+				)}
+				{Boolean(invited?.length) && (
+					<div className="hidden overflow-x-auto rounded-lg border border-border md:block">
 						<table className="w-full text-left text-sm">
 							<caption className="sr-only">Peserta yang diundang</caption>
 							<thead>
