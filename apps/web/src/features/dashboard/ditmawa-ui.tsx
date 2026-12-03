@@ -7,10 +7,14 @@ import { ArrowRight, ChevronLeft, ChevronRight, Lock } from "lucide-react";
 import type { Route } from "next";
 import Link from "next/link";
 import { type ReactNode, useEffect, useSyncExternalStore } from "react";
+import {
+	ApexChart,
+	baseOptions,
+	useChartTokens,
+} from "@/components/charts/apex-chart";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { trpc } from "@/utils/trpc";
-import { ApexChart, baseOptions, useChartTokens } from "./apex-chart";
 
 export const number = new Intl.NumberFormat("id-ID", {
 	maximumFractionDigits: 2,

@@ -24,6 +24,11 @@ import {
 	Printer,
 } from "lucide-react";
 import { useState } from "react";
+import {
+	BarChart,
+	ChartEmpty,
+	RadialProgress,
+} from "@/components/charts/charts";
 import { ListGroup, ListRow, StatusDot } from "@/components/native/list";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -144,10 +149,16 @@ export function PenilaianAnalyticsPanel({
 		safePage * pageSize,
 	);
 
-	const maxBucket = Math.max(
-		1,
-		...analytics.distribution.map((bucket) => bucket.count),
-	);
+	const rankedDepartments = analytics.byDepartment
+		.filter((dept) => dept.averageTotalScore !== null)
+		.sort((a, b) => (b.averageTotalScore ?? 0) - (a.averageTotalScore ?? 0));
+	const departmentExtremes =
+		rankedDepartments.length > 1
+			? {
+					top: rankedDepartments[0],
+					bottom: rankedDepartments[rankedDepartments.length - 1],
+				}
+			: null;
 
 	return (
 		<div className="space-y-4">
@@ -203,19 +214,7 @@ export function PenilaianAnalyticsPanel({
 						</p>
 					)}
 
-					<div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-						<div className="rounded-xl border border-border bg-surface-subtle p-3.5">
-							<p className="text-muted-foreground text-xs">
-								Kelengkapan Penilaian
-							</p>
-							<p className="mt-1 font-bold text-foreground text-xl tabular-nums">
-								{formatPenilaianScore(analytics.summary.completionPercentage)}%
-							</p>
-							<p className="text-[11px] text-muted-foreground">
-								{analytics.summary.assessedCount} / {analytics.summary.totalSr}{" "}
-								SR lengkap
-							</p>
-						</div>
+					<div data-keep-cols="" className="grid grid-cols-3 gap-2 sm:gap-3">
 						<div className="rounded-xl border border-border bg-surface-subtle p-3.5">
 							<p className="text-muted-foreground text-xs">
 								Rata-rata Nilai Total
@@ -241,57 +240,118 @@ export function PenilaianAnalyticsPanel({
 						</div>
 					</div>
 
-					<div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-						<div className="space-y-2.5 rounded-xl border border-border bg-surface-subtle p-4">
-							<h3 className="font-bold text-foreground text-sm">
+					<div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+						<section
+							aria-labelledby="analytics-completion"
+							className="flex flex-col rounded-xl border border-border bg-surface p-4"
+						>
+							<h3
+								id="analytics-completion"
+								className="font-semibold text-foreground text-sm"
+							>
+								Kelengkapan Penilaian
+							</h3>
+							<p className="text-muted-foreground text-xs">
+								SR dengan seluruh komponen nilai terisi
+							</p>
+							<div className="flex flex-1 items-center justify-center">
+								<RadialProgress
+									percent={analytics.summary.completionPercentage}
+									label="Lengkap"
+									height={240}
+								/>
+							</div>
+							<p className="text-center text-muted-foreground text-xs tabular-nums">
+								{analytics.summary.assessedCount} dari{" "}
+								{analytics.summary.totalSr} SR lengkap
+							</p>
+						</section>
+						<section
+							aria-labelledby="analytics-distribution"
+							className="rounded-xl border border-border bg-surface p-4 lg:col-span-2"
+						>
+							<h3
+								id="analytics-distribution"
+								className="font-semibold text-foreground text-sm"
+							>
 								Distribusi Nilai SR
 							</h3>
-							<div className="space-y-2">
-								{analytics.distribution.map((bucket) => (
-									<div key={bucket.label} className="space-y-1">
-										<div className="flex justify-between text-xs">
-											<span className="font-medium text-foreground">
-												{bucket.label}
-											</span>
-											<span className="text-muted-foreground tabular-nums">
-												{bucket.count} SR
-											</span>
-										</div>
-										<div className="h-2.5 overflow-hidden rounded-full border border-border bg-surface">
-											<div
-												className="h-full rounded-full bg-primary"
-												style={{
-													width: `${Math.round((bucket.count / maxBucket) * 100)}%`,
-												}}
-											/>
-										</div>
-									</div>
-								))}
-							</div>
-						</div>
-
-						<div className="space-y-2.5 rounded-xl border border-border bg-surface-subtle p-4">
-							<h3 className="font-bold text-foreground text-sm">
-								Rata-rata per Departemen
-							</h3>
-							<div className="divide-y divide-border rounded-xl border border-border bg-surface">
-								{analytics.byDepartment.map((dept) => (
-									<div
-										key={dept.departmentCode}
-										className="flex items-center justify-between px-3 py-2 text-xs"
-									>
-										<span className="font-semibold text-foreground">
-											{dept.departmentCode} ({dept.assessedCount}/{dept.totalSr}
-											)
-										</span>
-										<span className="font-bold text-foreground tabular-nums">
-											{formatPenilaianScore(dept.averageTotalScore)}
-										</span>
-									</div>
-								))}
-							</div>
-						</div>
+							<p className="text-muted-foreground text-xs">
+								Jumlah SR per rentang nilai total
+							</p>
+							{analytics.distribution.some((bucket) => bucket.count > 0) ? (
+								<BarChart
+									categories={analytics.distribution.map((b) => b.label)}
+									values={analytics.distribution.map((b) => b.count)}
+									seriesName="Jumlah SR"
+									label="Distribusi nilai SR"
+									token="--chart-2"
+									valueSuffix=" SR"
+									showValues
+									height={260}
+								/>
+							) : (
+								<ChartEmpty message="Belum ada SR dengan nilai lengkap." />
+							)}
+						</section>
 					</div>
+
+					<section
+						aria-labelledby="analytics-department"
+						className="rounded-xl border border-border bg-surface p-4"
+					>
+						<div className="flex flex-wrap items-start justify-between gap-2">
+							<div>
+								<h3
+									id="analytics-department"
+									className="font-semibold text-foreground text-sm"
+								>
+									Rata-rata Nilai per Departemen
+								</h3>
+								<p className="text-muted-foreground text-xs">
+									Angka dalam kurung: SR lengkap / total SR departemen
+								</p>
+							</div>
+							{departmentExtremes && (
+								<p className="text-muted-foreground text-xs tabular-nums">
+									Tertinggi{" "}
+									<strong className="text-foreground">
+										{departmentExtremes.top.departmentCode}
+									</strong>{" "}
+									(
+									{formatPenilaianScore(
+										departmentExtremes.top.averageTotalScore,
+									)}
+									) · terendah{" "}
+									<strong className="text-foreground">
+										{departmentExtremes.bottom.departmentCode}
+									</strong>{" "}
+									(
+									{formatPenilaianScore(
+										departmentExtremes.bottom.averageTotalScore,
+									)}
+									)
+								</p>
+							)}
+						</div>
+						{rankedDepartments.length ? (
+							<BarChart
+								horizontal
+								categories={rankedDepartments.map(
+									(dept) =>
+										`${dept.departmentCode} (${dept.assessedCount}/${dept.totalSr})`,
+								)}
+								values={rankedDepartments.map(
+									(dept) => dept.averageTotalScore ?? 0,
+								)}
+								seriesName="Rata-rata nilai"
+								label="Rata-rata nilai per departemen"
+								showValues
+							/>
+						) : (
+							<ChartEmpty message="Belum ada departemen dengan nilai lengkap." />
+						)}
+					</section>
 				</CardContent>
 			</Card>
 

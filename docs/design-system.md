@@ -117,7 +117,7 @@ Shell menggunakan `min-height:100dvh`, safe-area-inset dan konten dapat scroll. 
 
 Iconsax adalah **preferensi visual**, dengan Lucide sebagai alternatif yang disetujui. Gunakan satu keluarga konsisten per shell: outline rounded saat biasa, selected memakai fill bila tersedia atau penanda bentuk/warna + label. Hindari campur stroke/fill secara acak. Ikon QR menggantikan tanda plus pada tombol terpisah. Label terlihat direkomendasikan untuk empat tujuan navbar; accessible name wajib untuk setiap ikon interaktif.
 
-Chart memakai ApexCharts **4.7.0** (MIT, dikunci versi persis; rilis ≥5.1 memakai lisensi dual/komersial) melalui `react-apexcharts` 1.7.0, dimuat lazy hanya pada halaman yang merender chart (`features/dashboard/apex-chart.tsx`), warna diambil dari token CSS.
+Chart memakai ApexCharts **4.7.0** (MIT, dikunci versi persis; rilis ≥5.1 memakai lisensi dual/komersial) melalui `react-apexcharts` 1.7.0, dimuat lazy hanya pada halaman yang merender chart (`components/charts/apex-chart.tsx`; blok chart bersama MaterialM — `SemiDonut`, `DonutChart`, `RadialProgress`, `BarChart`, `ChartLegend` — di `components/charts/charts.tsx`), warna diambil dari token CSS.
 
 Paket Iconsax React tertentu **belum dipilih atau terverifikasi lisensinya**; repositori aset bukan jaminan lisensi wrapper. Verifikasi paket/versi/aset gratis, lisensi dan kompatibilitas sebelum adopsi; fallback Lucide yang sudah terpasang bila tidak memenuhi. Tidak ada pemasangan dependency dalam pekerjaan dokumentasi ini.
 

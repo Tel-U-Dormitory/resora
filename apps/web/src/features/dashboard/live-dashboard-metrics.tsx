@@ -5,7 +5,6 @@ import { useQuery } from "@tanstack/react-query";
 import { TRPCClientError } from "@trpc/client";
 import {
 	Award,
-	ChartNoAxesColumn,
 	ClipboardCheck,
 	Download,
 	Hourglass,
@@ -16,16 +15,21 @@ import {
 	Users,
 } from "lucide-react";
 import { useEffect, useState } from "react";
+import {
+	ApexChart,
+	baseOptions,
+	useChartTokens,
+} from "@/components/charts/apex-chart";
+import {
+	BarChart,
+	ChartEmpty,
+	RadialProgress,
+	SemiDonut,
+} from "@/components/charts/charts";
 import { IconAction } from "@/components/ui/icon-action";
 import { Skeleton } from "@/components/ui/skeleton";
 import { triggerCsvDownload } from "@/features/penilaian/public";
 import { trpc, trpcClient } from "@/utils/trpc";
-import {
-	ApexChart,
-	baseOptions,
-	type ChartTokens,
-	useChartTokens,
-} from "./apex-chart";
 import type { DashboardMetric } from "./dashboard.contracts";
 import { DashboardHero, type DashboardHeroStat } from "./dashboard-hero";
 import { DashboardMetrics } from "./dashboard-metrics";
@@ -93,6 +97,25 @@ export function LiveDashboardMetrics({
 		retry: false,
 		meta: { errorHandledLocally: true },
 	});
+	// Per-department averages come from the Penilaian analytics source; when
+	// the viewer may not read it, the card falls back to the completion ring.
+	const managementPeriodId =
+		previewMode === "management" &&
+		liveAssessment.data?.mode === "management" &&
+		liveAssessment.data.state === "ready_summary"
+			? liveAssessment.data.periodId
+			: null;
+	const departmentAnalytics = useQuery({
+		...trpc.penilaian.analytics.queryOptions({
+			evaluationPeriodId: managementPeriodId ?? "",
+		}),
+		enabled: fixture === null && managementPeriodId !== null,
+		retry: false,
+		meta: { errorHandledLocally: true },
+	});
+	const rankedDepartments = (departmentAnalytics.data?.byDepartment ?? [])
+		.filter((dept) => dept.averageTotalScore !== null)
+		.sort((a, b) => (b.averageTotalScore ?? 0) - (a.averageTotalScore ?? 0));
 
 	const liveViolations = useQuery({
 		...trpc.violations.statistics.queryOptions({
@@ -999,19 +1022,38 @@ export function LiveDashboardMetrics({
 							<div className="resora-mm-card-head">
 								<div className="min-w-0">
 									<h2 className="resora-mm-card-title">
-										Kelengkapan Penilaian
+										{rankedDepartments.length
+											? "Rata-rata per Departemen"
+											: "Kelengkapan Penilaian"}
 									</h2>
 									<p className="resora-mm-card-subtitle">
-										Persentase SR yang sudah dinilai lengkap
+										{rankedDepartments.length
+											? "Nilai total rata-rata SR yang sudah lengkap"
+											: "Persentase SR yang sudah dinilai lengkap"}
 									</p>
 								</div>
 							</div>
 							{managementSummary ? (
 								<>
-									<RadialProgress
-										percent={managementSummary.completionPercentage}
-										label="Kelengkapan"
-									/>
+									{rankedDepartments.length ? (
+										<BarChart
+											horizontal
+											categories={rankedDepartments.map(
+												(dept) => dept.departmentCode,
+											)}
+											values={rankedDepartments.map(
+												(dept) => dept.averageTotalScore ?? 0,
+											)}
+											seriesName="Rata-rata nilai"
+											label="Rata-rata nilai per departemen"
+											showValues
+										/>
+									) : (
+										<RadialProgress
+											percent={managementSummary.completionPercentage}
+											label="Kelengkapan"
+										/>
+									)}
 									{managementSummary.averageScore !== null && (
 										<div className="resora-mm-footer-stats">
 											<FooterStat
@@ -1166,100 +1208,5 @@ function ComponentBarChart({ components }: { components: [string, number][] }) {
 				},
 			}}
 		/>
-	);
-}
-
-function SemiDonut({
-	segments,
-	total,
-	label,
-}: {
-	segments: { name: string; value: number; token: keyof ChartTokens }[];
-	total: number;
-	label: string;
-}) {
-	const tokens = useChartTokens();
-	if (!tokens) return <div className="resora-chart-placeholder" />;
-	const base = baseOptions(tokens);
-	return (
-		<div className="resora-mm-semidonut">
-			<ApexChart
-				themeKey={tokens["--heading"]}
-				type="donut"
-				height={240}
-				label={segments.map((s) => `${s.name} ${s.value}`).join(", ")}
-				series={segments.map((s) => s.value)}
-				options={{
-					...base,
-					labels: segments.map((s) => s.name),
-					colors: segments.map((s) => tokens[s.token]),
-					stroke: { width: 3, colors: [tokens["--surface"]] },
-					plotOptions: {
-						pie: {
-							startAngle: -90,
-							endAngle: 90,
-							offsetY: 10,
-							donut: { size: "80%" },
-						},
-					},
-					grid: { padding: { bottom: -90 } },
-				}}
-			/>
-			<div className="resora-mm-semidonut-center">
-				<strong>{total}</strong>
-				<span>{label}</span>
-			</div>
-		</div>
-	);
-}
-
-function RadialProgress({
-	percent,
-	label,
-}: {
-	percent: number;
-	label: string;
-}) {
-	const tokens = useChartTokens();
-	if (!tokens) return <div className="resora-chart-placeholder" />;
-	const base = baseOptions(tokens);
-	return (
-		<ApexChart
-			themeKey={tokens["--heading"]}
-			type="radialBar"
-			height={260}
-			label={`${label} ${scoreNumberFormat.format(percent)}%`}
-			series={[Math.round(percent * 10) / 10]}
-			options={{
-				...base,
-				colors: [tokens["--chart-1"]],
-				labels: [label],
-				plotOptions: {
-					radialBar: {
-						hollow: { size: "62%" },
-						track: { background: tokens["--chart-track"] },
-						dataLabels: {
-							name: { color: tokens["--text-secondary"], fontSize: "13px" },
-							value: {
-								color: tokens["--heading"],
-								fontSize: "26px",
-								fontWeight: 600,
-								formatter: (value) => `${scoreNumberFormat.format(value)}%`,
-							},
-						},
-					},
-				},
-				stroke: { lineCap: "round" },
-			}}
-		/>
-	);
-}
-
-function ChartEmpty({ message }: { message: string }) {
-	return (
-		<div className="resora-chart-empty">
-			<ChartNoAxesColumn size={20} aria-hidden="true" />
-			<p>{message}</p>
-		</div>
 	);
 }
