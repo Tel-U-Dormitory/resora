@@ -421,7 +421,7 @@ export default function LoginForm({ expired = false }: { expired?: boolean }) {
 									href="/"
 									className="font-medium text-muted-foreground text-xs transition-colors hover:text-foreground hover:underline"
 								>
-									&larr; Kembali ke Welcome Page
+									&larr; Kembali ke halaman awal
 								</Link>
 							</div>
 

@@ -217,7 +217,7 @@ export function DashboardActivities({
 						</h2>
 						{!fixture && (
 							<Link
-								className="focus-ring inline-flex shrink-0 items-center rounded-lg px-2 py-1 font-semibold text-primary text-xs hover:underline"
+								className="focus-ring -my-2.5 inline-flex min-h-11 shrink-0 items-center rounded-lg px-2 font-semibold text-primary text-xs hover:underline"
 								href="/events"
 							>
 								Lihat jadwal
@@ -345,7 +345,7 @@ export function DashboardActivities({
 						<h2 className="resora-mm-card-title">Riwayat Kehadiran</h2>
 						{!fixture && (
 							<Link
-								className="focus-ring inline-flex shrink-0 items-center rounded-lg px-2 py-1 font-semibold text-primary text-xs hover:underline"
+								className="focus-ring -my-2.5 inline-flex min-h-11 shrink-0 items-center rounded-lg px-2 font-semibold text-primary text-xs hover:underline"
 								href="/attendance/history"
 							>
 								Lihat semua

@@ -784,7 +784,7 @@ export default function BroadcastFeed({
 					)}
 					{!synthetic && (
 						<Link
-							className="focus-ring inline-flex h-8 items-center gap-1 whitespace-nowrap rounded-lg px-2 font-semibold text-link text-xs hover:bg-surface-subtle hover:underline"
+							className="focus-ring -my-1.5 inline-flex h-11 items-center gap-1 whitespace-nowrap rounded-lg px-2 font-semibold text-link text-xs hover:bg-surface-subtle hover:underline"
 							href="/broadcasts"
 						>
 							Lihat Semua

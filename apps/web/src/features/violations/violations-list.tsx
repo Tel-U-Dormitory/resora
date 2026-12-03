@@ -303,21 +303,17 @@ export function ViolationsList({
 												overline={[row.publicCode, type]
 													.filter(Boolean)
 													.join(" · ")}
-												title={
-													<>
-														{row.studentName ?? "Data laporan disamarkan"}
-														{row.studentNim && (
-															<span className="font-normal text-text-secondary">
-																{" "}
-																· {row.studentNim}
-															</span>
-														)}
-													</>
-												}
+												title={row.studentName ?? "Data laporan disamarkan"}
 												supporting={
 													<span className="grid gap-0.5">
 														<span>
-															{row.recordedBuildingName} · {date}
+															{row.studentNim && (
+																<span className="tabular-nums">
+																	{row.studentNim} ·{" "}
+																</span>
+															)}
+															{row.recordedBuildingName} ·{" "}
+															<span className="whitespace-nowrap">{date}</span>
 															{row.offenderCode &&
 															(row.offenderReportCount ?? 1) > 1
 																? ` · ${row.offenderReportCount}× tercatat`
