@@ -92,6 +92,7 @@ export function DraftEditor(props: DraftEditorProps) {
 			: "/events?view=manage";
 	return (
 		<Page
+			task
 			title={editorTitle}
 			subtitle={
 				advancedMode
@@ -443,7 +444,7 @@ export function DraftEditor(props: DraftEditorProps) {
 							</label>
 						)}
 					</fieldset>
-					<div className="resora-event-form-actions z-10 flex flex-col gap-3 rounded-2xl border border-border bg-surface p-4 shadow-md sm:flex-row sm:items-center sm:justify-between">
+					<div className="resora-event-form-actions z-10 flex items-center justify-between gap-3 rounded-2xl border border-border bg-surface p-4 shadow-md">
 						<div className="min-w-0 text-sm">
 							<p className="font-semibold">
 								{registrationMode
@@ -452,7 +453,7 @@ export function DraftEditor(props: DraftEditorProps) {
 										? `${invitedCount} ${advancedMode ? "calon peserta" : "peserta dipilih"}`
 										: "Perubahan event"}
 							</p>
-							<p className="mt-1 text-muted-foreground text-xs">
+							<p className="mt-1 hidden text-muted-foreground text-xs sm:block">
 								{advancedMode
 									? "Perubahan dicatat dalam audit."
 									: "Disimpan sebagai draft. Belum dipublikasikan."}
@@ -460,7 +461,7 @@ export function DraftEditor(props: DraftEditorProps) {
 						</div>
 						<Button
 							type="submit"
-							className="w-full sm:w-auto"
+							className="shrink-0"
 							disabled={saving}
 							loading={saving}
 						>
