@@ -7,6 +7,7 @@ import { useQuery } from "@tanstack/react-query";
 import { AlertTriangle, Building2, TrendingUp, UserRound } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { AreaChart, BarChart, ChartEmpty } from "@/components/charts/charts";
 import { ListSkeleton } from "@/components/native/list";
 import { Page } from "@/components/native/page";
 import { Button } from "@/components/ui/button";
@@ -15,6 +16,7 @@ import { trpc } from "@/utils/trpc";
 import {
 	buildBuildingTabOptions,
 	buildPeriodOptions,
+	dailyTrend,
 	formatDateRangeLabel,
 	formatMonthLabel,
 	groupTrendByWeek,
@@ -117,21 +119,17 @@ export function ViolationsDashboard({
 	const top3Types = typeStats.slice(0, 3);
 	const maxTypeCount = Math.max(1, ...top3Types.map((item) => item.count));
 	const top5Buildings = allBuildingsStats.slice(0, 5);
-	const maxTopBuildingCount = Math.max(
-		1,
-		...top5Buildings.map((item) => item.count),
-	);
 
 	const weeklyTrend = groupTrendByWeek(stats.data?.trend ?? []);
-	const maxWeeklyCount = Math.max(1, ...weeklyTrend.map((item) => item.count));
+	const days = dailyTrend(stats.data?.trend ?? [], dateFrom, dateTo);
+	const peakDay = days.reduce<(typeof days)[number] | null>(
+		(peak, day) => (!peak || day.count > peak.count ? day : peak),
+		null,
+	);
 	const avgPerWeek =
 		weeklyTrend.length > 0
 			? (totalActive / weeklyTrend.length).toFixed(1)
 			: "0";
-	const maxComparisonCount = Math.max(
-		1,
-		...allBuildingsStats.map((item) => item.count),
-	);
 	const recentItems = recentReports.data?.items ?? [];
 
 	return (
@@ -408,48 +406,42 @@ export function ViolationsDashboard({
 								<CardContent className="space-y-4 p-5">
 									<div className="flex items-center justify-between gap-2">
 										<h2 className="font-semibold text-base lg:text-lg">
-											Tren Pelanggaran Mingguan
+											Tren Laporan Harian
 										</h2>
 										<span className="font-medium text-muted-foreground text-xs">
 											{periodLabel}
 										</span>
 									</div>
-									<div className="grid h-48 grid-cols-4 items-end gap-3 rounded-xl border border-border bg-background px-4 pt-6 pb-3">
-										{weeklyTrend.map((week, idx) => {
-											const heightPct =
-												week.count === 0
-													? 4
-													: Math.max(
-															12,
-															Math.round((week.count / maxWeeklyCount) * 100),
-														);
-											return (
-												<div
-													key={week.label}
-													className="flex h-full flex-col items-center justify-end gap-2"
-												>
-													<span className="font-semibold text-xs tabular-nums">
-														{week.count}
-													</span>
-													<div className="flex h-28 w-full items-end justify-center">
-														<div
-															className={`w-8 rounded-t-md transition-all sm:w-10 ${
-																idx === 0 ? "bg-primary" : "bg-primary/70"
-															}`}
-															style={{ height: `${heightPct}%` }}
-														/>
-													</div>
-													<span className="text-[11px] text-muted-foreground">
-														{week.label}
-													</span>
-												</div>
-											);
-										})}
-									</div>
-									<div className="flex items-center justify-center gap-2 text-muted-foreground text-xs">
-										<span className="inline-block size-2.5 rounded-xs bg-primary" />
-										<span>Jumlah Pelanggaran per Pekan</span>
-									</div>
+									{totalActive > 0 && days.length > 1 ? (
+										<>
+											<AreaChart
+												categories={days.map((day) => day.label)}
+												values={days.map((day) => day.count)}
+												seriesName="Laporan aktif"
+												label="Tren laporan pelanggaran harian"
+												height={220}
+											/>
+											<p className="text-muted-foreground text-xs">
+												Rata-rata{" "}
+												<strong className="text-foreground">
+													{avgPerWeek} kasus/pekan
+												</strong>
+												{peakDay && peakDay.count > 0 && (
+													<>
+														{" "}
+														· tertinggi{" "}
+														<strong className="text-foreground">
+															{peakDay.label} ({peakDay.count} kasus)
+														</strong>
+													</>
+												)}
+											</p>
+										</>
+									) : (
+										<ChartEmpty
+											message={`Belum ada laporan aktif pada periode ${periodLabel}.`}
+										/>
+									)}
 								</CardContent>
 							</Card>
 
@@ -470,28 +462,17 @@ export function ViolationsDashboard({
 										</span>
 									</div>
 									{top5Buildings.length ? (
-										<ul className="space-y-4 py-2">
-											{top5Buildings.map((item) => (
-												<li key={item.buildingId} className="space-y-1.5">
-													<div className="flex items-center justify-between gap-3 text-sm">
-														<span className="truncate font-medium">
-															{item.buildingName}
-														</span>
-														<span className="shrink-0 font-semibold text-muted-foreground text-xs tabular-nums">
-															{item.count} kasus
-														</span>
-													</div>
-													<div className="h-3 overflow-hidden rounded-md bg-muted">
-														<div
-															className="h-full rounded-md bg-primary"
-															style={{
-																width: `${Math.max(6, (item.count / maxTopBuildingCount) * 100)}%`,
-															}}
-														/>
-													</div>
-												</li>
-											))}
-										</ul>
+										<BarChart
+											horizontal
+											showValues
+											categories={top5Buildings.map(
+												(item) => item.buildingName,
+											)}
+											values={top5Buildings.map((item) => item.count)}
+											seriesName="Laporan aktif"
+											label="Lima gedung dengan laporan terbanyak"
+											valueSuffix=" kasus"
+										/>
 									) : (
 										<p className="rounded-xl border border-border border-dashed p-6 text-center text-muted-foreground text-sm">
 											Belum ada laporan aktif pada periode {periodLabel}.
@@ -518,31 +499,17 @@ export function ViolationsDashboard({
 								</div>
 
 								{allBuildingsStats.length ? (
-									<ul className="space-y-3">
-										{allBuildingsStats.map((item, idx) => (
-											<li
-												key={item.buildingId}
-												className="grid grid-cols-[8rem_minmax(0,1fr)_3rem] items-center gap-3 text-sm sm:grid-cols-[11rem_minmax(0,1fr)_3.5rem]"
-											>
-												<span className="truncate font-medium">
-													{item.buildingName}
-												</span>
-												<div className="h-3 overflow-hidden rounded-md bg-muted">
-													<div
-														className={`h-full rounded-md ${
-															idx === 0 ? "bg-danger" : "bg-primary/65"
-														}`}
-														style={{
-															width: `${Math.max(4, (item.count / maxComparisonCount) * 100)}%`,
-														}}
-													/>
-												</div>
-												<span className="text-right font-semibold tabular-nums">
-													{item.count}
-												</span>
-											</li>
-										))}
-									</ul>
+									<BarChart
+										horizontal
+										showValues
+										token="--chart-2"
+										categories={allBuildingsStats.map(
+											(item) => item.buildingName,
+										)}
+										values={allBuildingsStats.map((item) => item.count)}
+										seriesName="Laporan aktif"
+										label="Perbandingan laporan aktif antar-gedung"
+									/>
 								) : (
 									<p className="rounded-xl border border-border border-dashed p-6 text-center text-muted-foreground text-sm">
 										Belum ada laporan aktif pada periode {periodLabel}.

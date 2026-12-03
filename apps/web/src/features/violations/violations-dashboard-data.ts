@@ -108,3 +108,37 @@ export function groupTrendByWeek(
 	}
 	return weeks;
 }
+
+const dayLabelFormatter = new Intl.DateTimeFormat("id-ID", {
+	day: "numeric",
+	month: "short",
+	timeZone: "UTC",
+});
+
+/**
+ * Daily totals across buildings for every day of the range. The source only
+ * returns days that have reports, so a missing day is a real zero.
+ */
+export function dailyTrend(
+	trend: ReadonlyArray<{ date: string; count: number }>,
+	dateFrom: string,
+	dateTo: string,
+) {
+	const totals = new Map<string, number>();
+	for (const item of trend)
+		totals.set(item.date, (totals.get(item.date) ?? 0) + item.count);
+	const days: { date: string; label: string; count: number }[] = [];
+	const start = Date.parse(`${dateFrom}T00:00:00Z`);
+	const end = Date.parse(`${dateTo}T00:00:00Z`);
+	if (!Number.isFinite(start) || !Number.isFinite(end) || start > end)
+		return days;
+	for (let time = start; time <= end; time += 86_400_000) {
+		const date = new Date(time).toISOString().slice(0, 10);
+		days.push({
+			date,
+			label: dayLabelFormatter.format(new Date(time)),
+			count: totals.get(date) ?? 0,
+		});
+	}
+	return days;
+}

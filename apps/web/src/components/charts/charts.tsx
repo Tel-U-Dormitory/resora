@@ -391,3 +391,80 @@ export function DonutWithLegend({
 		</div>
 	);
 }
+
+/** Single-series smooth area with gradient fill (MaterialM time series). */
+export function AreaChart({
+	categories,
+	values,
+	seriesName,
+	label,
+	token = "--chart-1",
+	height = 260,
+}: {
+	categories: string[];
+	values: number[];
+	seriesName: string;
+	label: string;
+	token?: ChartToken;
+	height?: number;
+}) {
+	const tokens = useChartTokens();
+	if (!tokens) return <div className="resora-chart-placeholder" />;
+	const base = baseOptions(tokens);
+	return (
+		<ApexChart
+			themeKey={tokens["--heading"]}
+			type="area"
+			height={height}
+			label={`${label}: total ${formatChartNumber(
+				values.reduce((sum, value) => sum + value, 0),
+			)} dalam ${categories.length} hari`}
+			series={[{ name: seriesName, data: values }]}
+			options={{
+				...base,
+				colors: [tokens[token]],
+				stroke: { curve: "smooth", width: 2 },
+				fill: {
+					type: "gradient",
+					gradient: {
+						shadeIntensity: 0,
+						opacityFrom: 0.3,
+						opacityTo: 0,
+						stops: [0, 95],
+					},
+				},
+				markers: { size: 0, hover: { size: 6 } },
+				responsive: [
+					{
+						breakpoint: 640,
+						options: {
+							xaxis: {
+								tickAmount: Math.min(3, Math.max(1, categories.length - 1)),
+							},
+						},
+					},
+				],
+				xaxis: {
+					categories,
+					tickAmount: Math.min(6, Math.max(1, categories.length - 1)),
+					axisBorder: { show: false },
+					axisTicks: { show: false },
+					crosshairs: { show: true },
+					labels: { rotate: 0, hideOverlappingLabels: true },
+					tooltip: { enabled: false },
+				},
+				yaxis: {
+					min: 0,
+					forceNiceScale: true,
+					labels: {
+						formatter: (value) => formatChartNumber(Math.round(value)),
+					},
+				},
+				tooltip: {
+					...base.tooltip,
+					y: { formatter: (value) => formatChartNumber(value) },
+				},
+			}}
+		/>
+	);
+}
