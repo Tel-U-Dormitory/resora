@@ -870,6 +870,30 @@
 	background: var(--danger-tint);
 	color: var(--danger);
 }
+.n-app-icon[data-tone="indigo"] {
+	background: color-mix(in srgb, #4f67f5 12%, var(--surface));
+	color: #3546b0;
+}
+.n-app-icon[data-tone="orange"] {
+	background: color-mix(in srgb, #f97316 12%, var(--surface));
+	color: #b53b08;
+}
+.n-app-icon[data-tone="emerald"] {
+	background: color-mix(in srgb, #22c55e 12%, var(--surface));
+	color: #147239;
+}
+:root.dark .n-app-icon[data-tone="indigo"] {
+	background: color-mix(in srgb, #4f67f5 18%, var(--surface));
+	color: #9db0ff;
+}
+:root.dark .n-app-icon[data-tone="orange"] {
+	background: color-mix(in srgb, #f97316 18%, var(--surface));
+	color: #ffa96b;
+}
+:root.dark .n-app-icon[data-tone="emerald"] {
+	background: color-mix(in srgb, #22c55e 18%, var(--surface));
+	color: #5de896;
+}
 .n-app-label {
 	display: -webkit-box;
 	overflow: hidden;

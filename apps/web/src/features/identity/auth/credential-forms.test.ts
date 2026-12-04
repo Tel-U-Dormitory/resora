@@ -262,3 +262,28 @@ test("admin credential delivery avoids persistent/mutation/query storage and cle
 	expect(text).toContain("submitting.current");
 	expect(text).toContain("Periksa daftar akun sebelum mencoba kembali");
 });
+
+test("login page reads NEXT_PUBLIC_APP_VERSION from frontend env and formats version label", async () => {
+	const loginPageText = readFileSync(
+		new URL("../../../app/login/page.tsx", import.meta.url),
+		"utf8",
+	);
+	const loginFormText = readFileSync(
+		new URL("login-form.tsx", import.meta.url),
+		"utf8",
+	);
+	const envSchemaText = readFileSync(
+		new URL("../../../../.env.schema", import.meta.url),
+		"utf8",
+	);
+	expect(envSchemaText).toContain("NEXT_PUBLIC_APP_VERSION=1.2.2");
+	expect(loginPageText).toContain("process.env.NEXT_PUBLIC_APP_VERSION");
+	expect(loginFormText).toContain("process.env.NEXT_PUBLIC_APP_VERSION");
+	expect(loginFormText).not.toContain("v0.1.1");
+
+	const { formatAppVersion } = await import("./app-version");
+	expect(formatAppVersion("1.2.2")).toBe("v1.2.2");
+	expect(formatAppVersion("v1.2.2")).toBe("v1.2.2");
+	expect(formatAppVersion("  V2.0.0 ")).toBe("v2.0.0");
+	expect(formatAppVersion(undefined)).toBe("v1.2.2");
+});

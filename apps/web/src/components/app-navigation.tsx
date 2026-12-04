@@ -16,16 +16,30 @@ import { navigationIcons } from "./navigation-icons";
 
 type Capabilities = Parameters<typeof getAppItems>[0];
 
-const appTone: Partial<Record<SidebarNavIcon, string>> = {
+export const appTone: Record<SidebarNavIcon, string> = {
+	dashboard: "primary",
+	inbox: "info",
+	profile: "accent",
+	scan: "primary",
 	events: "primary",
-	manage: "primary",
 	history: "info",
+	peerReview: "warning",
+	violations: "danger",
+	cleanliness: "success",
+	registration: "indigo",
+	dailyLog: "orange",
+	aspiration: "accent",
+	dt: "emerald",
 	points: "accent",
-	committees: "success",
+	manage: "orange",
+	committees: "emerald",
+	cms: "indigo",
 	accounts: "info",
 	periods: "warning",
-	violations: "danger",
-	dt: "accent",
+	facilities: "info",
+	achievements: "warning",
+	projects: "accent",
+	mabaSurvey: "warning",
 };
 
 /**

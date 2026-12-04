@@ -12,7 +12,18 @@ import { Button } from "@/components/ui/button";
 import { authClient } from "@/lib/auth-client";
 import { queryClient } from "@/utils/trpc";
 
-export default function LoginForm({ expired = false }: { expired?: boolean }) {
+import { formatAppVersion } from "./app-version";
+
+export default function LoginForm({
+	expired = false,
+	appVersion,
+}: {
+	expired?: boolean;
+	appVersion?: string;
+}) {
+	const versionLabel = formatAppVersion(
+		appVersion ?? process.env.NEXT_PUBLIC_APP_VERSION,
+	);
 	const [nim, setNim] = useState("");
 	const [password, setPassword] = useState("");
 	const [showPassword, setShowPassword] = useState(false);
@@ -427,8 +438,11 @@ export default function LoginForm({ expired = false }: { expired?: boolean }) {
 
 							{/* Version Info */}
 							<div className="pt-2 text-center">
-								<span className="font-mono text-[11px] text-muted-foreground/60">
-									v0.1.1
+								<span
+									data-testid="app-version"
+									className="font-mono text-[11px] text-muted-foreground/60"
+								>
+									{versionLabel}
 								</span>
 							</div>
 						</form>

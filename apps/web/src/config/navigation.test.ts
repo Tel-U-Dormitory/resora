@@ -396,3 +396,34 @@ test("Event registration and violations links highlight exclusively", () => {
 		isSidebarLinkActive("/violations/dashboard", "/pelanggaran", false),
 	).toBe(true);
 });
+
+test("mobile Apps launcher assigns distinct tones across all active SR/DT modules", () => {
+	const { readFileSync } = require("node:fs");
+	const navSource = readFileSync(
+		new URL("../components/app-navigation.tsx", import.meta.url),
+		"utf8",
+	);
+	const cssSource = readFileSync(
+		new URL("../styles/native.css", import.meta.url),
+		"utf8",
+	);
+	const srItems = getAppItems({
+		isSr: true,
+		departmentCode: "ADAPTIF",
+		canManageEvents: false,
+		canManageDt: true,
+		canAccessDailyLog: true,
+		canSubmitAspiration: true,
+		isSuperadmin: false,
+	});
+	const tones = srItems.map((item) => {
+		const match = navSource.match(new RegExp(`\\b${item.icon}:\\s*"([^"]+)"`));
+		return match?.[1];
+	});
+	expect(tones.every(Boolean)).toBe(true);
+	expect(new Set(tones).size).toBe(srItems.length);
+	for (const tone of ["indigo", "orange", "emerald"]) {
+		expect(cssSource).toContain(`.n-app-icon[data-tone="${tone}"]`);
+		expect(cssSource).toContain(`:root.dark .n-app-icon[data-tone="${tone}"]`);
+	}
+});
