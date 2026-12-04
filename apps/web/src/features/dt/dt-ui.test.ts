@@ -3,6 +3,7 @@ import { getAppItems, getSidebarGroups } from "@/config/navigation";
 import {
 	dtStatusBadgeClass,
 	dtStatusLabel,
+	dtStatusTone,
 	formatDtPeriodRange,
 } from "./dt-ui";
 
@@ -111,4 +112,11 @@ test("DT UI helpers format status badges and date ranges", () => {
 	expect(dtStatusBadgeClass("ACTIVE")).toContain("success");
 	expect(dtStatusBadgeClass("ENDED")).toContain("danger");
 	expect(formatDtPeriodRange(null, null)).toBe("Periode belum ditetapkan");
+});
+
+test("dtStatusTone matches the badge colour families", () => {
+	expect(dtStatusTone("ACTIVE")).toBe("success");
+	expect(dtStatusTone("CANDIDATE")).toBe("warning");
+	expect(dtStatusTone("ENDED")).toBe("danger");
+	expect(dtStatusTone("UNKNOWN")).toBe("neutral");
 });

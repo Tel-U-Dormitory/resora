@@ -518,7 +518,9 @@ test("visibility/deletion UI requires reason and confirmation, respects pending 
 		new URL("../../features/events/detail/event-detail.tsx", import.meta.url),
 		"utf8",
 	);
-	expect(detail).toContain("{administration && <AdministrationPanel");
+	expect(detail).toContain(
+		"{showManage && administration && <AdministrationPanel",
+	);
 	expect(detail).toContain('disabled={busy || event.visibility !== "VISIBLE"}');
 	const list = readUiSource(
 		new URL("../../features/events/event-list.tsx", import.meta.url),
@@ -984,8 +986,8 @@ test("administrative audit UI is backend-gated, expandable, paginated and render
 		new URL("../../features/events/event-admin-history.tsx", import.meta.url),
 		"utf8",
 	);
-	expect(detail).toContain(
-		"{administration && <EventAuditHistory eventId={eventId} />}",
+	expect(detail).toMatch(
+		/\{showManage && administration && \(\s*<EventAuditHistory eventId=\{eventId\} \/>/,
 	);
 	expect(list).toContain(
 		"management && query.data?.isSuperadmin && <DeletedDraftHistory />",

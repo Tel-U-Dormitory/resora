@@ -214,3 +214,78 @@ export function penilaianErrorMessage(error: unknown): string {
 	}
 	return "Layanan penilaian belum dapat memproses permintaan. Silakan coba kembali.";
 }
+
+const MONTHS_ID = [
+	"Jan",
+	"Feb",
+	"Mar",
+	"Apr",
+	"Mei",
+	"Jun",
+	"Jul",
+	"Agu",
+	"Sep",
+	"Okt",
+	"Nov",
+	"Des",
+] as const;
+
+function parseIsoDate(value: string | null | undefined) {
+	const match = value ? /^(\d{4})-(\d{2})-(\d{2})/.exec(value) : null;
+	if (!match) return null;
+	const [, year, month, day] = match;
+	const monthIndex = Number(month) - 1;
+	if (monthIndex < 0 || monthIndex > 11) return null;
+	return { year, month: MONTHS_ID[monthIndex], day: String(Number(day)) };
+}
+
+/**
+ * Formats a pair of `YYYY-MM-DD` dates as a short Indonesian range, e.g.
+ * "1 Sep – 25 Nov 2026"; the year is shown once when both ends share it.
+ * Unparseable values fall back to the raw text (or "—").
+ */
+export function formatDateRange(
+	startsOn: string | null | undefined,
+	endsOn: string | null | undefined,
+) {
+	const start = parseIsoDate(startsOn);
+	const end = parseIsoDate(endsOn);
+	const full = (
+		date: ReturnType<typeof parseIsoDate>,
+		raw: string | null | undefined,
+	) => (date ? `${date.day} ${date.month} ${date.year}` : raw || "—");
+	if (start && end && start.year === end.year)
+		return `${start.day} ${start.month} – ${end.day} ${end.month} ${end.year}`;
+	return `${full(start, startsOn)} – ${full(end, endsOn)}`;
+}
+
+const AUDIT_ACTION_LABELS: Record<string, string> = {
+	PERIOD_CREATED: "Periode dibuat",
+	PERIOD_CONFIG_UPDATED: "Konfigurasi periode diubah",
+	PERIOD_ACTIVATED: "Periode diaktifkan",
+	PERIOD_FINALIZED: "Periode difinalisasi",
+	REVISION_OPENED: "Revisi dibuka",
+	SCORE_CORRECTED: "Nilai dikoreksi",
+	PERIOD_EVENT_ADDED: "Event masuk penilaian",
+	PERIOD_EVENT_UPDATED: "Kategori event diubah",
+	EVENT_SCORE_SUBMITTED: "Nilai event dikirim",
+	DEPARTMENT_SCORE_SUBMITTED: "Nilai departemen dikirim",
+	GFORM_IMPORTED: "Data GForm diimpor",
+	ATTENDANCE_FALLBACK_RECORDED: "Kehadiran cadangan dicatat",
+	POINT_TRANSACTION_PROPOSED: "Transaksi poin diajukan",
+	POINT_TRANSACTION_APPROVED: "Transaksi poin disetujui",
+	POINT_TRANSACTION_REJECTED: "Transaksi poin ditolak",
+	FORM_CREATED: "Formulir dibuat",
+	FORM_PUBLISHED: "Formulir diterbitkan",
+	FORM_CLOSED: "Formulir ditutup",
+	FORM_RESPONSE_EXCLUDED: "Jawaban formulir dikecualikan",
+	FORM_RESPONSE_RESTORED: "Jawaban formulir dipulihkan",
+};
+
+/** Human label for an evaluation audit action; unknown codes are humanized. */
+export function formatAuditActionLabel(action: string) {
+	const known = AUDIT_ACTION_LABELS[action];
+	if (known) return known;
+	const words = action.toLowerCase().split("_").filter(Boolean).join(" ");
+	return words ? words[0].toUpperCase() + words.slice(1) : action;
+}

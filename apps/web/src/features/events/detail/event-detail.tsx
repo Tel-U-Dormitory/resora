@@ -1,10 +1,19 @@
 "use client";
 
-import { CalendarDays, MapPin } from "lucide-react";
+import { CalendarDays, MapPin, Pencil, ScanLine } from "lucide-react";
+import type { Route } from "next";
 import Link from "next/link";
+import { useEffect, useState } from "react";
+import { toast } from "sonner";
+import {
+	DetailList,
+	ListMessage,
+	ListSkeleton,
+	Segmented,
+} from "@/components/native/list";
+import { AppBarAction, Page } from "@/components/native/page";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
-import { Skeleton } from "@/components/ui/skeleton";
 import { EventRecap } from "@/features/attendance/public";
 import {
 	ParticipantRegistrationCard,
@@ -13,6 +22,7 @@ import {
 import { EventEvaluationCard } from "@/features/penilaian/public";
 import {
 	eventErrorMessage,
+	formatEventSchedule,
 	formatEventTime,
 	StatusBadge,
 } from "../../../components/event-feedback";
@@ -24,6 +34,21 @@ import { InvitationsPanel } from "./invitations-panel";
 import { MetadataPanel } from "./metadata-panel";
 import { ScoringPanel } from "./scoring-panel";
 import { SessionPanel } from "./session-panel";
+
+type DetailSection = "summary" | "manage" | "attendance";
+
+const SECTION_OPTIONS: ReadonlyArray<{ value: DetailSection; label: string }> =
+	[
+		{ value: "summary", label: "Ringkasan" },
+		{ value: "manage", label: "Kelola" },
+		{ value: "attendance", label: "Kehadiran" },
+	];
+
+function formatCoordinate(value: number | string) {
+	const numeric = Number(value);
+	return Number.isFinite(numeric) ? numeric.toFixed(5) : String(value);
+}
+
 export default function EventDetail({
 	eventId,
 	registrationAccount,
@@ -33,38 +58,41 @@ export default function EventDetail({
 }) {
 	const { confirm, confirmation } = useEventConfirmation();
 	const state = useEventDetail(eventId);
-	const { detail } = state;
+	const [sectionChoice, setSection] = useState<DetailSection>("summary");
+	const { detail, feedback: actionFeedback, error: actionError } = state;
+	// Action buttons sit far below the page top on phones; a toast keeps the
+	// result next to the user's focus. Errors also stay inline below.
+	useEffect(() => {
+		if (actionFeedback) toast.success(actionFeedback);
+	}, [actionFeedback]);
+	useEffect(() => {
+		if (actionError) toast.error(actionError);
+	}, [actionError]);
 	if (detail.isPending)
 		return (
-			<div role="status" className="space-y-4">
-				<p className="text-muted-foreground text-sm">Memuat event…</p>
-				<Skeleton className="h-10 w-2/3" />
-				<Skeleton className="h-64 w-full rounded-xl" />
-			</div>
+			<Page title="Detail kegiatan" back="/events">
+				<ListSkeleton rows={4} label="Memuat event…" />
+			</Page>
 		);
 	if (!detail.data)
 		return (
-			<Card>
-				<CardContent className="space-y-4">
-					<p role="alert" className="text-destructive text-sm">
-						{eventErrorMessage(detail.error)}
-					</p>
-					<Button variant="outline" onClick={() => void detail.refetch()}>
-						Coba kembali
-					</Button>
-					<Link
-						className="focus-ring rounded-md text-primary underline"
-						href="/events"
-					>
-						Kembali ke daftar event
-					</Link>
-				</CardContent>
-			</Card>
+			<Page title="Detail kegiatan" back="/events">
+				<ListMessage
+					alert
+					tone="danger"
+					title="Kegiatan gagal dimuat"
+					description={eventErrorMessage(detail.error)}
+					action={
+						<Button variant="outline" onClick={() => void detail.refetch()}>
+							Coba kembali
+						</Button>
+					}
+				/>
+			</Page>
 		);
 	const view = createDetailView(state, detail.data);
 	const {
 		activeAction,
-		feedback,
 		publish,
 		close,
 		canManage,
@@ -85,238 +113,259 @@ export default function EventDetail({
 		data,
 		canViewDtQr,
 	} = view;
+	const backHref = !canManage && canViewDtQr ? "/dt?tab=events" : "/events";
+	const canEdit =
+		data.advancedEditMode || (canManage && event.status === "DRAFT");
+	// Managers of a live or closed event get three views instead of one long
+	// stack; drafts and invitees keep the single summary view.
+	const sectioned = canManage && event.status !== "DRAFT";
+	const section: DetailSection = sectioned ? sectionChoice : "summary";
+	const showSummary = !sectioned || section === "summary";
+	const showManage = !sectioned || section === "manage";
 	return (
-		<section className="resora-page resora-events resora-events-detail min-w-0 space-y-6">
-			<nav aria-label="Breadcrumb event" className="text-sm">
-				<ol className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-					<li>
-						<Link
-							className="focus-ring rounded-md text-muted-foreground hover:text-primary"
-							href={!canManage && canViewDtQr ? "/dt?tab=events" : "/events"}
-						>
-							{!canManage && canViewDtQr
-								? "Kelola DT · Absensi"
-								: "Event internal"}
-						</Link>
-					</li>
-					<li aria-hidden="true" className="text-muted-foreground">
-						/
-					</li>
-					<li className="min-w-0 flex-1">
-						<span
-							aria-current="page"
-							className="block truncate font-medium"
-							title={event.title}
-						>
+		<Page
+			title={event.title}
+			subtitle={formatEventSchedule(event.startsAt, event.endsAt)}
+			back={backHref as Route}
+			className="resora-events resora-events-detail"
+			actions={
+				canEdit ? (
+					<AppBarAction
+						label={
+							data.advancedEditMode ? "Edit event (SUPERADMIN)" : "Edit draft"
+						}
+						href={`/events/${eventId}/edit` as Route}
+						icon={<Pencil aria-hidden="true" />}
+					/>
+				) : undefined
+			}
+			toolbar={
+				sectioned ? (
+					<Segmented
+						label="Bagian detail kegiatan"
+						value={section}
+						onChange={setSection}
+						options={SECTION_OPTIONS}
+					/>
+				) : undefined
+			}
+		>
+			<div className="grid w-full min-w-0 grid-cols-[minmax(0,1fr)] gap-4">
+				{showSummary && (
+					<section
+						aria-label="Ringkasan kegiatan"
+						className="grid gap-3 rounded-xl bg-surface p-4 shadow-[var(--elevation-card)] sm:p-5"
+					>
+						<div className="flex flex-wrap items-center gap-2">
+							<StatusBadge status={event.status} />
+							{event.visibility !== "VISIBLE" && (
+								<StatusBadge status={event.visibility} />
+							)}
+							<span className="text-muted-foreground text-xs">
+								{event.organizationContext === "COMMITTEE"
+									? `Kepanitiaan · ${data.committeeName ?? "Kepanitiaan"}`
+									: "Struktural SR"}
+							</span>
+						</div>
+						<h2 className="break-words font-semibold text-foreground text-lg leading-snug">
 							{event.title}
-						</span>
-					</li>
-				</ol>
-			</nav>
-			<div className="space-y-3">
-				<div className="flex flex-wrap items-center gap-3">
-					<h1 className="min-w-0 break-words font-bold text-2xl tracking-tight">
-						{event.title}
-					</h1>
-					<StatusBadge status={event.status} />
-					{event.visibility !== "VISIBLE" && (
-						<StatusBadge status={event.visibility} />
+						</h2>
+						<p className="whitespace-pre-wrap break-words text-muted-foreground text-sm leading-relaxed">
+							{event.description || "Belum ada deskripsi event."}
+						</p>
+						{!canManage && data.isInvited && (
+							<div className="flex items-start gap-3 rounded-xl bg-[var(--primary-tint)] p-3.5 text-sm">
+								<ScanLine
+									aria-hidden="true"
+									className="mt-0.5 size-5 shrink-0 text-[var(--primary-text)]"
+								/>
+								<p className="text-foreground">
+									Kamu diundang pada kegiatan ini. Gunakan{" "}
+									<Link
+										href="/scan"
+										className="focus-ring rounded-sm font-semibold text-[var(--primary-text)] underline"
+									>
+										Scan QR
+									</Link>{" "}
+									untuk check-in, lalu cek status di{" "}
+									<Link
+										href="/attendance/history"
+										className="focus-ring rounded-sm font-semibold text-[var(--primary-text)] underline"
+									>
+										riwayat kehadiran
+									</Link>
+									.
+								</p>
+							</div>
+						)}
+						{registrationAccount && (
+							<RegistrationSettingsLink
+								key={`${registrationAccount}:${eventId}`}
+								eventId={eventId}
+								accountId={registrationAccount}
+							/>
+						)}
+					</section>
+				)}
+				{error && (
+					<p
+						role="alert"
+						className="rounded-xl bg-[var(--danger-tint)] p-4 text-danger text-sm"
+					>
+						{error}
+					</p>
+				)}
+				{detail.isRefetchError && (
+					<p role="alert" className="text-muted-foreground text-sm">
+						Tampilan event belum berhasil diperbarui. Muat ulang halaman; jangan
+						mengulangi aksi yang sudah berhasil.
+					</p>
+				)}
+				{activeAction &&
+					![
+						publish,
+						activate,
+						close,
+						revoke,
+						reissue,
+						metadata,
+						scoring,
+						visibility,
+						deleteDraft,
+					].some((mutation) => mutation.isPending) && (
+						<p role="status" className="text-muted-foreground text-sm">
+							Memperbarui tampilan event…
+						</p>
 					)}
-				</div>
-				<p className="whitespace-pre-wrap break-words text-muted-foreground">
-					{event.description || "Belum ada deskripsi event."}
-				</p>
-				<p className="text-muted-foreground text-sm">
-					Kepengurusan Event:{" "}
-					{event.organizationContext === "COMMITTEE"
-						? `Kepanitiaan Kegiatan · ${data.committeeName ?? "Kepanitiaan"}`
-						: "Struktural SR"}
-				</p>
-				{registrationAccount && (
-					<RegistrationSettingsLink
-						key={`${registrationAccount}:${eventId}`}
-						eventId={eventId}
-						accountId={registrationAccount}
-					/>
+				{showSummary && (
+					<section
+						aria-labelledby="event-schedule-title"
+						className="grid gap-4 rounded-xl bg-surface p-4 shadow-[var(--elevation-card)] sm:p-5"
+					>
+						<div className="flex items-center justify-between gap-3">
+							<h2
+								id="event-schedule-title"
+								className="flex items-center gap-2 font-semibold text-base text-foreground"
+							>
+								<CalendarDays
+									aria-hidden="true"
+									className="size-5 text-[var(--primary-text)]"
+								/>
+								Jadwal & lokasi
+							</h2>
+							<StatusBadge status={session.status} />
+						</div>
+						<DetailList
+							items={[
+								{ label: "Mulai", value: formatEventTime(event.startsAt) },
+								{ label: "Selesai", value: formatEventTime(event.endsAt) },
+								{
+									label: "Radius lokasi",
+									value: `${session.geofenceRadiusM} meter`,
+								},
+								{
+									label: "Toleransi terlambat",
+									value: `${session.lateGraceMinutes} menit`,
+								},
+								{
+									label: "Masa berlaku QR",
+									value: `${session.qrTtlMinutes} menit`,
+								},
+								{
+									label: "Titik pusat",
+									value: (
+										<span className="inline-flex items-center gap-1 font-medium tabular-nums">
+											<MapPin
+												aria-hidden="true"
+												className="size-3.5 shrink-0"
+											/>
+											<a
+												href={`https://www.google.com/maps?q=${session.centerLat},${session.centerLng}`}
+												target="_blank"
+												rel="noopener noreferrer"
+												className="focus-ring rounded-sm text-[var(--primary-text)] underline"
+											>
+												{formatCoordinate(session.centerLat)},{" "}
+												{formatCoordinate(session.centerLng)}
+												<span className="sr-only"> (buka di peta)</span>
+											</a>
+										</span>
+									),
+								},
+							]}
+						/>
+					</section>
 				)}
-			</div>
-			{error && (
-				<p
-					role="alert"
-					className="rounded-lg border border-destructive/30 bg-destructive/5 p-4 text-destructive text-sm"
-				>
-					{error}
-				</p>
-			)}
-			{feedback && (
-				<p
-					role="status"
-					className="rounded-lg border border-border bg-muted p-4 text-sm"
-				>
-					{feedback}
-				</p>
-			)}
-			{detail.isRefetchError && (
-				<p role="alert" className="text-muted-foreground text-sm">
-					Tampilan event belum berhasil diperbarui. Muat ulang halaman; jangan
-					mengulangi aksi yang sudah berhasil.
-				</p>
-			)}
-			{activeAction &&
-				![
-					publish,
-					activate,
-					close,
-					revoke,
-					reissue,
-					metadata,
-					scoring,
-					visibility,
-					deleteDraft,
-				].some((mutation) => mutation.isPending) && (
-					<p role="status" className="text-muted-foreground text-sm">
-						Memperbarui tampilan event…
-					</p>
-				)}
-			<div className="grid gap-6 md:grid-cols-2">
-				<Card>
-					<CardHeader
-						title="Jadwal event"
-						icon={<CalendarDays size={20} aria-hidden="true" />}
-					/>
-					<CardContent>
-						<dl className="space-y-4 text-sm">
-							<div>
-								<dt className="text-muted-foreground">Mulai</dt>
-								<dd className="mt-1 font-medium">
-									{formatEventTime(event.startsAt)}
-								</dd>
-							</div>
-							<div>
-								<dt className="text-muted-foreground">Selesai</dt>
-								<dd className="mt-1 font-medium">
-									{formatEventTime(event.endsAt)}
-								</dd>
-							</div>
-							<div className="flex items-center justify-between gap-3">
-								<dt className="text-muted-foreground">Sesi kehadiran</dt>
-								<dd>
-									<StatusBadge status={session.status} />
-								</dd>
-							</div>
-						</dl>
-					</CardContent>
-				</Card>
-				<Card>
-					<CardHeader
-						title="Lokasi dan konfigurasi"
-						icon={<MapPin size={20} aria-hidden="true" />}
-					/>
-					<CardContent>
-						<dl className="grid gap-4 text-sm sm:grid-cols-2">
-							<div className="sm:col-span-2">
-								<dt className="text-muted-foreground">
-									Titik pusat (latitude, longitude)
-								</dt>
-								<dd className="mt-1 font-medium">
-									{session.centerLat}, {session.centerLng}
-								</dd>
-							</div>
-							<div>
-								<dt className="text-muted-foreground">Radius lokasi</dt>
-								<dd className="mt-1 font-medium">
-									{session.geofenceRadiusM} meter
-								</dd>
-							</div>
-							<div>
-								<dt className="text-muted-foreground">
-									Toleransi keterlambatan
-								</dt>
-								<dd className="mt-1 font-medium">
-									{session.lateGraceMinutes} menit
-								</dd>
-							</div>
-							<div>
-								<dt className="text-muted-foreground">Masa berlaku QR</dt>
-								<dd className="mt-1 font-medium">
-									{session.qrTtlMinutes} menit
-								</dd>
-							</div>
-						</dl>
-					</CardContent>
-				</Card>
-			</div>
-			{event.status === "CLOSED" && (
-				<div
-					role="status"
-					className="rounded-xl border border-border bg-muted/50 p-5 text-sm"
-				>
-					<p className="font-semibold">Event telah ditutup</p>
-					<p className="mt-1 text-muted-foreground">
-						Sesi kehadiran berakhir dan QR tidak dapat digunakan. Event tidak
-						dapat dibuka kembali.
-					</p>
-				</div>
-			)}
-			{canManage && event.status === "DRAFT" && (
-				<Card>
-					<CardHeader
-						title="Siap mempublikasikan?"
-						description="Jadwal, pilihan peserta, dan konfigurasi akan dikunci setelah publikasi. Sesi perlu diaktifkan secara terpisah."
-					/>
-					<CardContent className="flex flex-wrap items-center gap-4">
-						<Link
-							href={`/events/${eventId}/edit`}
-							className="focus-ring rounded-md font-semibold text-primary text-sm underline"
-						>
-							Edit draft
-						</Link>
-						<Button
-							disabled={
-								busy ||
-								publish.isSuccess ||
-								preview.isPending ||
-								Boolean(preview.error)
-							}
-							loading={activeAction === "publish"}
-							onClick={() =>
-								act("publish", "Event berhasil dipublikasikan.", () =>
-									publish.mutateAsync({ eventId }),
-								)
-							}
-						>
-							{activeAction === "publish"
-								? "Mempublikasikan…"
-								: "Publikasikan event"}
-						</Button>
-					</CardContent>
-				</Card>
-			)}
-			{data.advancedEditMode && (
-				<Link
-					href={`/events/${eventId}/edit`}
-					className="focus-ring inline-flex rounded-md border border-border px-4 py-2 font-semibold text-sm hover:bg-muted"
-				>
-					Edit event (SUPERADMIN)
-				</Link>
-			)}
-			{event.status !== "DRAFT" && (
-				<ParticipantRegistrationCard
-					key={`participant-reg:${eventId}`}
-					eventId={eventId}
-				/>
-			)}
-			{administration && <AdministrationPanel view={view} />}
-			{event.status !== "DRAFT" && (
-				<ScoringPanel key={`scoring:${eventId}`} view={view} />
-			)}
-			{event.status !== "DRAFT" && <EventEvaluationCard eventId={eventId} />}
-			{canManage && event.status === "PUBLISHED" && (
-				<>
-					<div className="grid items-stretch gap-6 xl:grid-cols-2">
-						<MetadataPanel view={view} />
-						<SessionPanel view={view} />
+				{showSummary && event.status === "CLOSED" && (
+					<div
+						role="status"
+						className="rounded-xl border border-border bg-muted/50 p-5 text-sm"
+					>
+						<p className="font-semibold">Event telah ditutup</p>
+						<p className="mt-1 text-muted-foreground">
+							Sesi kehadiran berakhir dan QR tidak dapat digunakan. Event tidak
+							dapat dibuka kembali.
+						</p>
 					</div>
+				)}
+				{canManage && event.status === "DRAFT" && (
+					<Card>
+						<CardHeader
+							title="Siap mempublikasikan?"
+							description="Jadwal, pilihan peserta, dan konfigurasi akan dikunci setelah publikasi. Sesi perlu diaktifkan secara terpisah."
+						/>
+						<CardContent className="flex flex-wrap items-center gap-4">
+							<Link
+								href={`/events/${eventId}/edit`}
+								className="focus-ring rounded-md font-semibold text-primary text-sm underline"
+							>
+								Edit draft
+							</Link>
+							<Button
+								disabled={
+									busy ||
+									publish.isSuccess ||
+									preview.isPending ||
+									Boolean(preview.error)
+								}
+								loading={activeAction === "publish"}
+								onClick={() =>
+									act("publish", "Event berhasil dipublikasikan.", () =>
+										publish.mutateAsync({ eventId }),
+									)
+								}
+							>
+								{activeAction === "publish"
+									? "Mempublikasikan…"
+									: "Publikasikan event"}
+							</Button>
+						</CardContent>
+					</Card>
+				)}
+				{showSummary && event.status !== "DRAFT" && (
+					<ParticipantRegistrationCard
+						key={`participant-reg:${eventId}`}
+						eventId={eventId}
+					/>
+				)}
+				{showSummary && event.status !== "DRAFT" && (
+					<EventEvaluationCard eventId={eventId} />
+				)}
+				{showManage && canManage && event.status === "PUBLISHED" && (
+					<div className="grid items-stretch gap-6 xl:grid-cols-2">
+						<SessionPanel view={view} />
+						<MetadataPanel view={view} />
+					</div>
+				)}
+				{showManage && event.status !== "DRAFT" && (
+					<ScoringPanel key={`scoring:${eventId}`} view={view} />
+				)}
+				{showManage && canManage && <InvitationsPanel view={view} />}
+				{showManage && administration && <AdministrationPanel view={view} />}
+				{showManage && administration && (
+					<EventAuditHistory eventId={eventId} />
+				)}
+				{showManage && canManage && event.status === "PUBLISHED" && (
 					<Card className="resora-danger-panel">
 						<CardContent className="flex flex-wrap items-center justify-between gap-4">
 							<div className="max-w-xl space-y-1">
@@ -349,23 +398,15 @@ export default function EventDetail({
 							</Button>
 						</CardContent>
 					</Card>
-				</>
-			)}
-			{canManage && <InvitationsPanel view={view} />}
-			{!canManage && canViewDtQr && event.status === "PUBLISHED" && (
-				<SessionPanel view={view} />
-			)}
-			{!canManage && data.isInvited && (
-				<p className="rounded-xl border border-border bg-surface-subtle p-5 text-foreground text-sm">
-					Kamu diundang pada kegiatan ini. Gunakan Scan QR untuk check-in dan
-					riwayat kehadiran untuk melihat status pribadi.
-				</p>
-			)}
-			{administration && <EventAuditHistory eventId={eventId} />}
-			{canManage && event.status !== "DRAFT" && (
-				<EventRecap key={`recap:${eventId}`} eventId={eventId} />
-			)}
-			{confirmation}
-		</section>
+				)}
+				{!canManage && canViewDtQr && event.status === "PUBLISHED" && (
+					<SessionPanel view={view} />
+				)}
+				{sectioned && section === "attendance" && (
+					<EventRecap key={`recap:${eventId}`} eventId={eventId} />
+				)}
+				{confirmation}
+			</div>
+		</Page>
 	);
 }

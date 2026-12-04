@@ -22,6 +22,8 @@ import {
 import Link from "next/link";
 import { type CSSProperties, useEffect, useRef, useState } from "react";
 import { EmptyState } from "@/components/empty-state";
+import { ListSkeleton } from "@/components/native/list";
+import { AppBarAction, Fab, Page } from "@/components/native/page";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { IconAction } from "@/components/ui/icon-action";
@@ -117,81 +119,8 @@ export default function BroadcastFeed({
 			: view === "HISTORY"
 				? "Riwayat pengumuman"
 				: "Inbox";
-	return (
-		<section
-			className={
-				view === "LATEST"
-					? "space-y-3 rounded-2xl border border-border bg-surface p-4 sm:p-5"
-					: "resora-page resora-inbox space-y-4"
-			}
-			aria-label={heading}
-		>
-			<div className="flex items-center justify-between gap-2">
-				<div className="min-w-0 flex-1">
-					{view === "LATEST" ? (
-						<h2 className="truncate font-bold text-base">{heading}</h2>
-					) : (
-						<div className="space-y-0.5">
-							<h1 className="font-bold text-xl tracking-tight sm:text-2xl">
-								{heading}
-							</h1>
-							<p className="hidden text-muted-foreground text-xs sm:block">
-								{view === "HISTORY"
-									? "Arsip pengumuman kedaluwarsa dan yang diarsipkan."
-									: "Informasi terbaru untuk Senior Resident."}
-							</p>
-						</div>
-					)}
-				</div>
-				<div className="flex shrink-0 items-center gap-1.5">
-					{view === "LATEST" && deckExpanded && Boolean(displayed?.length) && (
-						<IconAction
-							size="sm"
-							label="Tampilkan ringkas"
-							tooltip="Ciutkan"
-							icon={<ChevronsDownUp size={15} aria-hidden="true" />}
-							onClick={() => {
-								setDeckExpanded(false);
-								setVisibleCount(3);
-								setPullY(0);
-							}}
-						/>
-					)}
-					{!synthetic &&
-						canManage &&
-						view === "ACTIVE" &&
-						Boolean(displayed?.length) && (
-							<Button
-								size="sm"
-								leftIcon={<Plus size={15} aria-hidden="true" />}
-								onClick={() => setAction({ kind: "create" })}
-							>
-								Buat Pengumuman
-							</Button>
-						)}
-					{!synthetic && (
-						<Link
-							className={
-								view === "LATEST"
-									? "focus-ring inline-flex h-8 items-center gap-1 whitespace-nowrap rounded-lg px-2 font-semibold text-link text-xs hover:bg-surface-subtle hover:underline"
-									: "focus-ring inline-flex h-8 items-center gap-1.5 whitespace-nowrap rounded-lg border border-border bg-surface px-2.5 font-semibold text-foreground text-xs hover:border-border-control hover:bg-surface-subtle"
-							}
-							href={
-								view === "LATEST" || view === "HISTORY"
-									? "/broadcasts"
-									: "/broadcasts/history"
-							}
-						>
-							{view === "ACTIVE" && <History size={14} aria-hidden="true" />}
-							{view === "LATEST"
-								? "Lihat Semua"
-								: view === "HISTORY"
-									? "Pengumuman aktif"
-									: "Riwayat pengumuman"}
-						</Link>
-					)}
-				</div>
-			</div>
+	const body = (
+		<>
 			{view !== "LATEST" && (Boolean(items?.length) || Boolean(keyword)) && (
 				<div className="space-y-1">
 					<Label htmlFor="inbox-search" className="sr-only">
@@ -228,7 +157,7 @@ export default function BroadcastFeed({
 			)}
 			{(!synthetic && query.isPending) ||
 			(view !== "LATEST" && list.data && page > lastPage) ? (
-				<p role="status">Memuat pengumuman…</p>
+				<ListSkeleton rows={3} label="Memuat pengumuman…" />
 			) : !synthetic && query.isError ? (
 				<div role="alert" className="space-y-3">
 					<p>{broadcastError(query.error)}</p>
@@ -793,6 +722,77 @@ export default function BroadcastFeed({
 					readOnly={view === "HISTORY"}
 				/>
 			)}
+		</>
+	);
+	if (view !== "LATEST")
+		return (
+			<Page
+				title={heading}
+				subtitle={
+					view === "HISTORY"
+						? "Pengumuman kedaluwarsa dan yang diarsipkan"
+						: "Informasi terbaru untuk Senior Resident"
+				}
+				className="resora-inbox"
+				back={view === "HISTORY" ? "/broadcasts" : undefined}
+				actions={
+					!synthetic && view === "ACTIVE" ? (
+						<AppBarAction
+							label="Riwayat pengumuman"
+							href="/broadcasts/history"
+							icon={<History aria-hidden="true" />}
+						/>
+					) : undefined
+				}
+				fab={
+					!synthetic && canManage && view === "ACTIVE" ? (
+						<Fab
+							icon={<Plus aria-hidden="true" />}
+							label="Buat pengumuman"
+							onClick={() => setAction({ kind: "create" })}
+						/>
+					) : undefined
+				}
+			>
+				<div className="grid w-full min-w-0 grid-cols-[minmax(0,1fr)] gap-3">
+					{body}
+				</div>
+			</Page>
+		);
+	return (
+		<section
+			className="space-y-3 rounded-2xl border border-border bg-surface p-4 sm:p-5"
+			aria-label={heading}
+		>
+			<div className="flex items-center justify-between gap-2">
+				<h2 className="min-w-0 flex-1 truncate font-bold text-base">
+					{heading}
+				</h2>
+				<div className="flex shrink-0 items-center gap-1.5">
+					{deckExpanded && Boolean(displayed?.length) && (
+						<IconAction
+							size="sm"
+							label="Tampilkan ringkas"
+							tooltip="Ciutkan"
+							icon={<ChevronsDownUp size={15} aria-hidden="true" />}
+							onClick={() => {
+								setDeckExpanded(false);
+								setVisibleCount(3);
+								setPullY(0);
+							}}
+						/>
+					)}
+					{!synthetic && (
+						<Link
+							className="focus-ring -my-1.5 inline-flex h-11 items-center gap-1 whitespace-nowrap rounded-lg px-2 font-semibold text-link text-xs hover:bg-surface-subtle hover:underline"
+							href="/broadcasts"
+						>
+							Lihat Semua
+						</Link>
+					)}
+				</div>
+			</div>
+			{body}
 		</section>
 	);
 }

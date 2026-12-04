@@ -10,6 +10,7 @@ import {
 	ListRow,
 	ListSkeleton,
 	SectionLabel,
+	Segmented,
 	StatusDot,
 } from "@/components/native/list";
 import { Page, PageBanner } from "@/components/native/page";
@@ -32,6 +33,7 @@ export function SrFormsWorkspace() {
 	);
 	const [answers, setAnswers] = useState<Record<string, number | string>>({});
 	const [targetQuery, setTargetQuery] = useState("");
+	const [targetView, setTargetView] = useState<"todo" | "done">("todo");
 	const [feedback, setFeedback] = useState("");
 	const [submitError, setSubmitError] = useState("");
 
@@ -87,6 +89,7 @@ export function SrFormsWorkspace() {
 
 		return (
 			<Page
+				task
 				title="Isi Penilaian"
 				subtitle={taskQuery.data.title}
 				onBack={() => {
@@ -124,9 +127,23 @@ export function SrFormsWorkspace() {
 		const doneCount = targets.filter((t) => t.done).length;
 		// Unrated targets first, then a name filter for long building/department lists.
 		const query = targetQuery.trim().toLowerCase();
-		const visibleTargets = [...targets]
-			.sort((a, b) => Number(a.done) - Number(b.done))
-			.filter((t) => !query || t.name.toLowerCase().includes(query));
+		// Searching looks across both segments so a name is never "missing".
+		const visibleTargets = targets
+			.filter((t) =>
+				query
+					? t.name.toLowerCase().includes(query)
+					: targetView === "done"
+						? t.done
+						: !t.done,
+			)
+			.sort(
+				(a, b) =>
+					Number(a.done) - Number(b.done) || a.name.localeCompare(b.name, "id"),
+			);
+		const targetGroups = groupTargetsByDepartment(visibleTargets);
+		const progressPct = targets.length
+			? Math.round((doneCount / targets.length) * 100)
+			: 0;
 
 		return (
 			<Page
@@ -156,6 +173,7 @@ export function SrFormsWorkspace() {
 				}
 				onBack={() => {
 					setTargetQuery("");
+					setTargetView("todo");
 					setSelectedFormId(null);
 					setSelectedTargetId(null);
 					setHighlightedTargetId(null);
@@ -203,58 +221,128 @@ export function SrFormsWorkspace() {
 					/>
 				) : (
 					<>
-						<SectionLabel>
-							Daftar target ({doneCount}/{targets.length})
-						</SectionLabel>
-						{!visibleTargets.length && (
-							<ListMessage
-								icon={<Search aria-hidden="true" />}
-								title="Nama tidak ditemukan"
-								description="Periksa ejaan atau hapus kata pencarian."
+						<section
+							aria-label="Progres penilaian"
+							className="rounded-[var(--n-radius-group)] bg-surface p-4 shadow-[var(--elevation-card)]"
+						>
+							<div className="flex items-baseline justify-between gap-3">
+								<p className="font-bold text-2xl text-foreground tabular-nums">
+									{doneCount}
+									<span className="font-medium text-sm text-text-secondary">
+										{" "}
+										/ {targets.length} SR dinilai
+									</span>
+								</p>
+								<span className="font-semibold text-sm tabular-nums">
+									{progressPct}%
+								</span>
+							</div>
+							<div
+								role="progressbar"
+								aria-label="Progres penilaian"
+								aria-valuemin={0}
+								aria-valuemax={targets.length}
+								aria-valuenow={doneCount}
+								className="mt-2 h-2 overflow-hidden rounded-full bg-[var(--chart-track)]"
+							>
+								<div
+									className="h-full rounded-full bg-primary transition-[width]"
+									style={{ width: `${progressPct}%` }}
+								/>
+							</div>
+							{task && (
+								<p className="mt-2 text-text-secondary text-xs">
+									{targets.length - doneCount > 0
+										? `${targets.length - doneCount} SR belum dinilai · ${formatRemainingTime(task.closesAt)}`
+										: "Semua SR sudah dinilai. Terima kasih!"}
+								</p>
+							)}
+						</section>
+						{!query && (
+							<Segmented
+								label="Tampilkan target"
+								value={targetView}
+								onChange={setTargetView}
+								options={[
+									{
+										value: "todo",
+										label: `Belum (${targets.length - doneCount})`,
+									},
+									{ value: "done", label: `Sudah (${doneCount})` },
+								]}
 							/>
 						)}
-						<ListGroup label="Target penilaian SR">
-							{visibleTargets.map((target) => {
-								const isNext = highlightedTargetId === target.userId;
-								const supporting = [
-									formatBuildingLabel(target.buildingName, target.buildingCode),
-									target.departmentName,
-									isNext && !target.done ? "Berikutnya" : null,
-								]
-									.filter(Boolean)
-									.join(" · ");
+						{!visibleTargets.length &&
+							(query ? (
+								<ListMessage
+									icon={<Search aria-hidden="true" />}
+									title="Nama tidak ditemukan"
+									description="Periksa ejaan atau hapus kata pencarian."
+								/>
+							) : targetView === "todo" ? (
+								<ListMessage
+									icon={<ClipboardCheck aria-hidden="true" />}
+									title="Semua SR sudah dinilai"
+									description="Tidak ada target yang tersisa pada formulir ini."
+								/>
+							) : (
+								<ListMessage
+									icon={<ClipboardList aria-hidden="true" />}
+									title="Belum ada yang dinilai"
+									description="SR yang sudah kamu nilai akan muncul di sini."
+								/>
+							))}
+						{targetGroups.map((group) => (
+							<div key={group.name} className="space-y-2">
+								<SectionLabel>
+									{group.name} ({group.targets.length})
+								</SectionLabel>
+								<ListGroup label={`Target penilaian ${group.name}`}>
+									{group.targets.map((target) => {
+										const isNext = highlightedTargetId === target.userId;
+										const supporting = [
+											formatBuildingLabel(
+												target.buildingName,
+												target.buildingCode,
+											),
+											isNext && !target.done ? "Berikutnya" : null,
+										]
+											.filter(Boolean)
+											.join(" · ");
 
-								return (
-									<ListRow
-										key={target.userId}
-										title={target.name}
-										supporting={supporting || undefined}
-										tone={target.done ? "success" : "primary"}
-										onClick={
-											target.done || !task?.open
-												? undefined
-												: () => {
-														setFeedback("");
-														setSubmitError("");
-														setAnswers({});
-														setSelectedTargetId(target.userId);
-													}
-										}
-										trailing={
-											target.done ? (
-												<StatusDot tone="success">Sudah</StatusDot>
-											) : task?.open ? (
-												<span className="rounded-lg bg-[var(--primary-tint)] px-2.5 py-1 font-semibold text-[var(--primary-text)] text-xs">
-													Nilai
-												</span>
-											) : (
-												<StatusDot tone="neutral">Belum</StatusDot>
-											)
-										}
-									/>
-								);
-							})}
-						</ListGroup>
+										return (
+											<ListRow
+												key={target.userId}
+												title={target.name}
+												supporting={supporting || undefined}
+												tone={target.done ? "success" : "primary"}
+												onClick={
+													target.done || !task?.open
+														? undefined
+														: () => {
+																setFeedback("");
+																setSubmitError("");
+																setAnswers({});
+																setSelectedTargetId(target.userId);
+															}
+												}
+												trailing={
+													target.done ? (
+														<StatusDot tone="success">Sudah</StatusDot>
+													) : task?.open ? (
+														<span className="rounded-lg bg-[var(--primary-tint)] px-2.5 py-1 font-semibold text-[var(--primary-text)] text-xs">
+															Nilai
+														</span>
+													) : (
+														<StatusDot tone="neutral">Belum</StatusDot>
+													)
+												}
+											/>
+										);
+									})}
+								</ListGroup>
+							</div>
+						))}
 					</>
 				)}
 			</Page>
@@ -325,4 +413,17 @@ export function SrFormsWorkspace() {
 			)}
 		</Page>
 	);
+}
+
+function groupTargetsByDepartment<T extends { departmentName: string | null }>(
+	targets: T[],
+) {
+	const groups = new Map<string, T[]>();
+	for (const target of targets) {
+		const name = target.departmentName ?? "Tanpa departemen";
+		groups.set(name, [...(groups.get(name) ?? []), target]);
+	}
+	return [...groups.entries()]
+		.sort(([a], [b]) => a.localeCompare(b, "id"))
+		.map(([name, items]) => ({ name, targets: items }));
 }

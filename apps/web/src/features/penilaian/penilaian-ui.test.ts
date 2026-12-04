@@ -2,6 +2,8 @@ import { describe, expect, test } from "bun:test";
 import { TRPCClientError } from "@trpc/client";
 import {
 	buildGformCsvPreviewRows,
+	formatAuditActionLabel,
+	formatDateRange,
 	formatPenilaianScore,
 	formatPeriodStatusLabel,
 	formatTargetSubtitle,
@@ -106,4 +108,22 @@ describe("penilaian UI helpers", () => {
 		expect(shown).not.toContain("too_small");
 		expect(shown).toContain("Periksa kembali");
 	});
+});
+
+test("formatDateRange shortens ISO dates and keeps unparseable input", () => {
+	expect(formatDateRange("2026-09-01", "2026-11-25")).toBe(
+		"1 Sep – 25 Nov 2026",
+	);
+	expect(formatDateRange("2026-12-20", "2027-01-05")).toBe(
+		"20 Des 2026 – 5 Jan 2027",
+	);
+	expect(formatDateRange(null, "2026-11-25")).toBe("— – 25 Nov 2026");
+	expect(formatDateRange("TBD", undefined)).toBe("TBD – —");
+});
+
+test("formatAuditActionLabel maps known codes and humanizes unknown ones", () => {
+	expect(formatAuditActionLabel("PERIOD_FINALIZED")).toBe(
+		"Periode difinalisasi",
+	);
+	expect(formatAuditActionLabel("SOME_NEW_ACTION")).toBe("Some new action");
 });

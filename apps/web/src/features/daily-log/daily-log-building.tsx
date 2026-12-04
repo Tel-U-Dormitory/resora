@@ -39,7 +39,7 @@ export function DailyLogBuilding({ buildingId }: { buildingId: string }) {
 			) : (
 				<div className="grid w-full max-w-[44rem] gap-4 min-[1200px]:max-w-none min-[1200px]:grid-cols-[minmax(0,1fr)_20rem] min-[1200px]:items-start min-[1200px]:gap-8">
 					<header
-						className="bal-profile rounded-2xl bg-surface p-4 shadow-[0_0_0_1px_var(--border)] min-[1200px]:sticky min-[1200px]:top-24 min-[1200px]:col-start-2 min-[1200px]:row-span-2 min-[1200px]:row-start-1"
+						className="bal-profile rounded-2xl bg-surface p-4 shadow-[var(--elevation-card)] min-[1200px]:sticky min-[1200px]:top-24 min-[1200px]:col-start-2 min-[1200px]:row-span-2 min-[1200px]:row-start-1"
 						data-aside=""
 					>
 						<span className="bal-avatar" data-size="lg" aria-hidden="true">

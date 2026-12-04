@@ -14,6 +14,7 @@ import {
 	DropdownMenuTrigger,
 } from "@resora/ui/components/dropdown-menu";
 import { Input } from "@resora/ui/components/input";
+import { Select } from "@resora/ui/components/select";
 import { useQuery } from "@tanstack/react-query";
 import {
 	ChevronDown,
@@ -24,17 +25,33 @@ import {
 	Printer,
 } from "lucide-react";
 import { useState } from "react";
+import {
+	BarChart,
+	ChartEmpty,
+	RadialProgress,
+} from "@/components/charts/charts";
+import { ListGroup, ListRow, StatusDot } from "@/components/native/list";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { IconAction } from "@/components/ui/icon-action";
 import { trpc, trpcClient } from "@/utils/trpc";
 import {
+	formatAuditActionLabel,
 	formatPenilaianScore,
 	formatPeriodStatusLabel,
 	penilaianErrorMessage,
 	penilaianStatusBadgeClass,
 	triggerCsvDownload,
 } from "./penilaian-ui";
+
+const auditTimeFormatter = new Intl.DateTimeFormat("id-ID", {
+	day: "numeric",
+	month: "short",
+	year: "numeric",
+	hour: "2-digit",
+	minute: "2-digit",
+	timeZone: "Asia/Jakarta",
+});
 
 export function PenilaianAnalyticsPanel({
 	evaluationPeriodId,
@@ -67,6 +84,21 @@ export function PenilaianAnalyticsPanel({
 		retry: false,
 		meta: { errorHandledLocally: true },
 	});
+
+	// Unfiltered aggregates supply the department/building choices, so the
+	// options do not shrink while a filter is applied.
+	const filterOptionsQuery = useQuery({
+		...trpc.penilaian.analytics.queryOptions({ evaluationPeriodId }),
+		enabled: Boolean(evaluationPeriodId) && canViewAllFinal,
+		retry: false,
+		meta: { errorHandledLocally: true },
+	});
+	const departmentOptions = [...(filterOptionsQuery.data?.byDepartment ?? [])]
+		.map((item) => item.departmentCode)
+		.sort((a, b) => a.localeCompare(b));
+	const buildingOptions = [...(filterOptionsQuery.data?.byBuilding ?? [])].sort(
+		(a, b) => a.buildingCode.localeCompare(b.buildingCode),
+	);
 
 	const recapQuery = useQuery({
 		...trpc.penilaian.recapList.queryOptions(filterInput),
@@ -133,10 +165,26 @@ export function PenilaianAnalyticsPanel({
 	const recap = recapQuery.data;
 	if (!analytics || !recap) return null;
 
-	const maxBucket = Math.max(
-		1,
-		...analytics.distribution.map((bucket) => bucket.count),
+	const pageSize = 15;
+	const safePage = Math.min(
+		page,
+		Math.max(1, Math.ceil(recap.rows.length / pageSize)),
 	);
+	const pageRows = recap.rows.slice(
+		(safePage - 1) * pageSize,
+		safePage * pageSize,
+	);
+
+	const rankedDepartments = analytics.byDepartment
+		.filter((dept) => dept.averageTotalScore !== null)
+		.sort((a, b) => (b.averageTotalScore ?? 0) - (a.averageTotalScore ?? 0));
+	const departmentExtremes =
+		rankedDepartments.length > 1
+			? {
+					top: rankedDepartments[0],
+					bottom: rankedDepartments[rankedDepartments.length - 1],
+				}
+			: null;
 
 	return (
 		<div className="space-y-4">
@@ -192,19 +240,7 @@ export function PenilaianAnalyticsPanel({
 						</p>
 					)}
 
-					<div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-						<div className="rounded-xl border border-border bg-surface-subtle p-3.5">
-							<p className="text-muted-foreground text-xs">
-								Kelengkapan Penilaian
-							</p>
-							<p className="mt-1 font-bold text-foreground text-xl tabular-nums">
-								{formatPenilaianScore(analytics.summary.completionPercentage)}%
-							</p>
-							<p className="text-[11px] text-muted-foreground">
-								{analytics.summary.assessedCount} / {analytics.summary.totalSr}{" "}
-								SR lengkap
-							</p>
-						</div>
+					<div data-keep-cols="" className="grid grid-cols-3 gap-2 sm:gap-3">
 						<div className="rounded-xl border border-border bg-surface-subtle p-3.5">
 							<p className="text-muted-foreground text-xs">
 								Rata-rata Nilai Total
@@ -230,66 +266,130 @@ export function PenilaianAnalyticsPanel({
 						</div>
 					</div>
 
-					<div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-						<div className="space-y-2.5 rounded-xl border border-border bg-surface-subtle p-4">
-							<h3 className="font-bold text-foreground text-sm">
+					<div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+						<section
+							aria-labelledby="analytics-completion"
+							className="flex flex-col rounded-xl border border-border bg-surface p-4"
+						>
+							<h3
+								id="analytics-completion"
+								className="font-semibold text-foreground text-sm"
+							>
+								Kelengkapan Penilaian
+							</h3>
+							<p className="text-muted-foreground text-xs">
+								SR dengan seluruh komponen nilai terisi
+							</p>
+							<div className="flex flex-1 items-center justify-center">
+								<RadialProgress
+									percent={analytics.summary.completionPercentage}
+									label="Lengkap"
+									height={240}
+								/>
+							</div>
+							<p className="text-center text-muted-foreground text-xs tabular-nums">
+								{analytics.summary.assessedCount} dari{" "}
+								{analytics.summary.totalSr} SR lengkap
+							</p>
+						</section>
+						<section
+							aria-labelledby="analytics-distribution"
+							className="rounded-xl border border-border bg-surface p-4 lg:col-span-2"
+						>
+							<h3
+								id="analytics-distribution"
+								className="font-semibold text-foreground text-sm"
+							>
 								Distribusi Nilai SR
 							</h3>
-							<div className="space-y-2">
-								{analytics.distribution.map((bucket) => (
-									<div key={bucket.label} className="space-y-1">
-										<div className="flex justify-between text-xs">
-											<span className="font-medium text-foreground">
-												{bucket.label}
-											</span>
-											<span className="text-muted-foreground tabular-nums">
-												{bucket.count} SR
-											</span>
-										</div>
-										<div className="h-2.5 overflow-hidden rounded-full border border-border bg-surface">
-											<div
-												className="h-full rounded-full bg-primary"
-												style={{
-													width: `${Math.round((bucket.count / maxBucket) * 100)}%`,
-												}}
-											/>
-										</div>
-									</div>
-								))}
-							</div>
-						</div>
-
-						<div className="space-y-2.5 rounded-xl border border-border bg-surface-subtle p-4">
-							<h3 className="font-bold text-foreground text-sm">
-								Rata-rata per Departemen
-							</h3>
-							<div className="divide-y divide-border rounded-xl border border-border bg-surface">
-								{analytics.byDepartment.map((dept) => (
-									<div
-										key={dept.departmentCode}
-										className="flex items-center justify-between px-3 py-2 text-xs"
-									>
-										<span className="font-semibold text-foreground">
-											{dept.departmentCode} ({dept.assessedCount}/{dept.totalSr}
-											)
-										</span>
-										<span className="font-bold text-foreground tabular-nums">
-											{formatPenilaianScore(dept.averageTotalScore)}
-										</span>
-									</div>
-								))}
-							</div>
-						</div>
+							<p className="text-muted-foreground text-xs">
+								Jumlah SR per rentang nilai total
+							</p>
+							{analytics.distribution.some((bucket) => bucket.count > 0) ? (
+								<BarChart
+									categories={analytics.distribution.map((b) => b.label)}
+									values={analytics.distribution.map((b) => b.count)}
+									seriesName="Jumlah SR"
+									label="Distribusi nilai SR"
+									token="--chart-2"
+									valueSuffix=" SR"
+									showValues
+									height={260}
+								/>
+							) : (
+								<ChartEmpty message="Belum ada SR dengan nilai lengkap." />
+							)}
+						</section>
 					</div>
+
+					<section
+						aria-labelledby="analytics-department"
+						className="rounded-xl border border-border bg-surface p-4"
+					>
+						<div className="flex flex-wrap items-start justify-between gap-2">
+							<div>
+								<h3
+									id="analytics-department"
+									className="font-semibold text-foreground text-sm"
+								>
+									Rata-rata Nilai per Departemen
+								</h3>
+								<p className="text-muted-foreground text-xs">
+									Angka dalam kurung: SR lengkap / total SR departemen
+								</p>
+							</div>
+							{departmentExtremes && (
+								<p className="text-muted-foreground text-xs tabular-nums">
+									Tertinggi{" "}
+									<strong className="text-foreground">
+										{departmentExtremes.top.departmentCode}
+									</strong>{" "}
+									(
+									{formatPenilaianScore(
+										departmentExtremes.top.averageTotalScore,
+									)}
+									) · terendah{" "}
+									<strong className="text-foreground">
+										{departmentExtremes.bottom.departmentCode}
+									</strong>{" "}
+									(
+									{formatPenilaianScore(
+										departmentExtremes.bottom.averageTotalScore,
+									)}
+									)
+								</p>
+							)}
+						</div>
+						{rankedDepartments.length ? (
+							<BarChart
+								horizontal
+								categories={rankedDepartments.map(
+									(dept) =>
+										`${dept.departmentCode} (${dept.assessedCount}/${dept.totalSr})`,
+								)}
+								values={rankedDepartments.map(
+									(dept) => dept.averageTotalScore ?? 0,
+								)}
+								seriesName="Rata-rata nilai"
+								label="Rata-rata nilai per departemen"
+								showValues
+							/>
+						) : (
+							<ChartEmpty message="Belum ada departemen dengan nilai lengkap." />
+						)}
+					</section>
 				</CardContent>
 			</Card>
 
 			<Card>
 				<CardContent className="space-y-4 p-5">
-					<div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+					<div
+						data-keep-cols=""
+						className="grid grid-cols-2 gap-3 sm:grid-cols-3"
+					>
 						<Input
 							aria-label="Cari NIM atau nama SR"
-							className="min-h-11"
+							className="col-span-2 min-h-11 sm:col-span-1"
 							placeholder="Cari NIM atau nama SR…"
 							value={search}
 							onChange={(event) => {
@@ -297,29 +397,67 @@ export function PenilaianAnalyticsPanel({
 								setPage(1);
 							}}
 						/>
-						<Input
+						<Select
 							aria-label="Filter departemen"
-							className="min-h-11"
-							placeholder="Filter departemen (contoh: HCO)"
+							className="min-h-11 truncate"
 							value={departmentCode}
 							onChange={(event) => {
 								setDepartmentCode(event.target.value);
 								setPage(1);
 							}}
-						/>
-						<Input
+						>
+							<option value="">Semua departemen</option>
+							{departmentOptions.map((code) => (
+								<option key={code} value={code}>
+									{code}
+								</option>
+							))}
+						</Select>
+						<Select
 							aria-label="Filter gedung"
-							className="min-h-11"
-							placeholder="Filter kode gedung (contoh: A1)"
+							className="min-h-11 truncate"
 							value={buildingCode}
 							onChange={(event) => {
 								setBuildingCode(event.target.value);
 								setPage(1);
 							}}
-						/>
+						>
+							<option value="">Semua gedung</option>
+							{buildingOptions.map((building) => (
+								<option
+									key={building.buildingCode}
+									value={building.buildingCode}
+								>
+									{building.buildingName || `Gedung ${building.buildingCode}`}
+								</option>
+							))}
+						</Select>
 					</div>
 
-					<div className="overflow-x-auto">
+					{pageRows.length > 0 && (
+						<ListGroup label="Rekap nilai SR" className="md:hidden">
+							{pageRows.map((row) => (
+								<ListRow
+									key={row.userId}
+									title={row.name}
+									supporting={`${row.nim} · ${row.departmentCode} · ${row.buildingCode}`}
+									trailing={
+										<span className="flex flex-col items-end gap-0.5">
+											<span className="font-bold text-base text-foreground tabular-nums">
+												{formatPenilaianScore(row.totalWeightedScore)}
+											</span>
+											<StatusDot tone={row.isComplete ? "success" : "warning"}>
+												{row.isComplete ? "Lengkap" : "Belum lengkap"}
+											</StatusDot>
+										</span>
+									}
+									chevron
+									onClick={() => setSelectedTargetUserId(row.userId)}
+								/>
+							))}
+						</ListGroup>
+					)}
+					<div className="hidden overflow-x-auto md:block">
 						<table className="w-full text-left text-sm">
 							<thead>
 								<tr className="border-border border-b text-muted-foreground text-xs">
@@ -342,59 +480,49 @@ export function PenilaianAnalyticsPanel({
 								</tr>
 							</thead>
 							<tbody className="divide-y divide-border">
-								{(() => {
-									const pageSize = 15;
-									const totalPages = Math.max(
-										1,
-										Math.ceil(recap.rows.length / pageSize),
-									);
-									const safePage = Math.min(page, totalPages);
-									return recap.rows
-										.slice((safePage - 1) * pageSize, safePage * pageSize)
-										.map((row) => (
-											<tr key={row.userId}>
-												<td className="px-3 py-2.5">
-													<p className="font-semibold text-foreground">
-														{row.name}
-													</p>
-													<p className="text-muted-foreground text-xs tabular-nums">
-														{row.nim}
-													</p>
-												</td>
-												<td className="px-3 py-2.5 text-xs">
-													{row.departmentCode} · {row.buildingCode}
-												</td>
-												<td className="px-3 py-2.5">
-													<span
-														className={`rounded-full border px-2 py-0.5 font-bold text-[11px] ${penilaianStatusBadgeClass(row.isComplete ? "APPROVED" : "BELUM_LENGKAP")}`}
-													>
-														{row.isComplete ? "Lengkap" : "Belum Lengkap"}
-													</span>
-												</td>
-												<td className="px-3 py-2.5 text-right font-bold tabular-nums">
-													{formatPenilaianScore(row.totalWeightedScore)}
-												</td>
-												<td className="px-3 py-2.5 text-right tabular-nums">
-													{formatPenilaianScore(row.attendancePointsTotal)}
-												</td>
-												<td className="px-3 py-2.5 text-right tabular-nums">
-													{formatPenilaianScore(row.netAdjustmentPoints)}
-												</td>
-												<td className="px-3 py-2.5 text-right tabular-nums">
-													{formatPenilaianScore(row.externalScoreAverage)}
-												</td>
-												<td className="px-3 py-2.5 text-right">
-													<IconAction
-														icon={Eye}
-														label={`Lihat detail ${row.name ?? "SR"}`}
-														tooltip="Lihat detail"
-														size="sm"
-														onClick={() => setSelectedTargetUserId(row.userId)}
-													/>
-												</td>
-											</tr>
-										));
-								})()}
+								{pageRows.map((row) => (
+									<tr key={row.userId}>
+										<td className="px-3 py-2.5">
+											<p className="font-semibold text-foreground">
+												{row.name}
+											</p>
+											<p className="text-muted-foreground text-xs tabular-nums">
+												{row.nim}
+											</p>
+										</td>
+										<td className="px-3 py-2.5 text-xs">
+											{row.departmentCode} · {row.buildingCode}
+										</td>
+										<td className="px-3 py-2.5">
+											<span
+												className={`rounded-full border px-2 py-0.5 font-bold text-[11px] ${penilaianStatusBadgeClass(row.isComplete ? "APPROVED" : "BELUM_LENGKAP")}`}
+											>
+												{row.isComplete ? "Lengkap" : "Belum Lengkap"}
+											</span>
+										</td>
+										<td className="px-3 py-2.5 text-right font-bold tabular-nums">
+											{formatPenilaianScore(row.totalWeightedScore)}
+										</td>
+										<td className="px-3 py-2.5 text-right tabular-nums">
+											{formatPenilaianScore(row.attendancePointsTotal)}
+										</td>
+										<td className="px-3 py-2.5 text-right tabular-nums">
+											{formatPenilaianScore(row.netAdjustmentPoints)}
+										</td>
+										<td className="px-3 py-2.5 text-right tabular-nums">
+											{formatPenilaianScore(row.externalScoreAverage)}
+										</td>
+										<td className="px-3 py-2.5 text-right">
+											<IconAction
+												icon={Eye}
+												label={`Lihat detail ${row.name ?? "SR"}`}
+												tooltip="Lihat detail"
+												size="sm"
+												onClick={() => setSelectedTargetUserId(row.userId)}
+											/>
+										</td>
+									</tr>
+								))}
 							</tbody>
 						</table>
 					</div>
@@ -437,20 +565,32 @@ export function PenilaianAnalyticsPanel({
 						<h3 className="font-bold text-base text-foreground">
 							Riwayat Audit Penilaian (Terbaru)
 						</h3>
-						<ul className="space-y-2 text-xs">
+						<ul className="divide-y divide-border text-sm">
 							{auditsQuery.data.slice(0, 15).map((entry) => (
-								<li
-									key={entry.id}
-									className="rounded-lg border border-border bg-surface-subtle px-3 py-2"
-								>
-									<span className="font-bold text-foreground">
-										{entry.action}
-									</span>
-									{" · "}
-									<span>{entry.actorName ?? entry.actorUserId}</span>
-									{entry.targetName ? ` -> ${entry.targetName}` : ""}
-									{" · "}
-									<span className="text-muted-foreground">{entry.reason}</span>
+								<li key={entry.id} className="grid gap-0.5 py-2.5">
+									<div className="flex flex-wrap items-baseline justify-between gap-x-3">
+										<span className="font-semibold text-foreground">
+											{formatAuditActionLabel(entry.action)}
+										</span>
+										<time
+											dateTime={new Date(entry.createdAt).toISOString()}
+											className="text-muted-foreground text-xs tabular-nums"
+										>
+											{auditTimeFormatter.format(new Date(entry.createdAt))}
+										</time>
+									</div>
+									<p className="text-muted-foreground text-xs">
+										{entry.actorName ?? "Sistem"}
+										{entry.targetName ? ` → ${entry.targetName}` : ""}
+									</p>
+									{entry.reason && (
+										<p
+											className="line-clamp-2 text-text-secondary text-xs"
+											title={entry.reason}
+										>
+											{entry.reason}
+										</p>
+									)}
 								</li>
 							))}
 						</ul>

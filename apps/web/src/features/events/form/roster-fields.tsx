@@ -349,78 +349,59 @@ export function RosterFields({ view }: { view: DraftEditorView }) {
 				dari {available.length} kandidat · {candidatePage.matching} hasil
 				pencarian
 			</p>
-			<div className="overflow-x-auto rounded-lg border border-border">
-				<table className="w-full text-left text-sm">
-					<caption className="sr-only">
-						Daftar SR aktif untuk pilihan peserta individu
-					</caption>
-					<thead>
-						<tr className="border-border border-b bg-muted/50">
-							<th scope="col" className="p-3">
-								Peserta
-							</th>
-							<th scope="col" className="p-3">
-								Diundang
-							</th>
-						</tr>
-					</thead>
-					<tbody>
-						{candidatePage.matching === 0 && (
-							<tr>
-								<td
-									colSpan={2}
-									className="p-6 text-center text-muted-foreground"
+			{candidatePage.matching === 0 ? (
+				<p className="rounded-lg border border-border p-6 text-center text-muted-foreground text-sm">
+					Tidak ada peserta yang cocok.
+				</p>
+			) : (
+				<ul
+					aria-label="Daftar SR aktif untuk pilihan peserta individu"
+					className="divide-y divide-border overflow-hidden rounded-lg border border-border"
+				>
+					{candidatePage.rows.map((sr) => {
+						const invited = isInvited(sr, criteria, defaultIds);
+						return (
+							<li key={sr.userId}>
+								<label
+									className={`flex min-h-14 cursor-pointer items-center gap-3 px-3 py-2.5 transition-colors focus-within:bg-muted/40 hover:bg-muted/30 ${invited ? "bg-[var(--primary-tint)]/40" : ""}`}
 								>
-									Tidak ada peserta yang cocok.
-								</td>
-							</tr>
-						)}
-						{candidatePage.rows.map((sr) => (
-							<tr
-								key={sr.userId}
-								className="border-border border-b last:border-0 hover:bg-muted/30"
-							>
-								<td className="p-3">
-									<span className="block break-words font-medium">
-										{sr.name}
-									</span>
-									<span className="mt-1 block text-muted-foreground text-xs">
-										{sr.nim} · {sr.departmentCode} / {sr.positionCode}
-									</span>
-									{committeeMode && (
-										<span className="mt-1 block text-muted-foreground text-xs">
-											{sr.committeeDivision
-												? `${sr.committeeDivision} / ${committeePositionLabels[sr.committeePosition ?? ""] ?? sr.committeePosition}`
-												: "Non-Panitia / Undangan"}
+									<input
+										type="checkbox"
+										className="focus-ring size-5 shrink-0 accent-primary"
+										aria-label={`Diundang: ${sr.name} ${sr.nim}`}
+										checked={invited}
+										onChange={(e) =>
+											setDraft({
+												...draft,
+												rosterCriteria: setParticipantInvitation(
+													criteria,
+													sr,
+													e.target.checked,
+													defaultIds,
+												),
+											})
+										}
+									/>
+									<span className="min-w-0 flex-1">
+										<span className="block truncate font-medium text-sm">
+											{sr.name}
 										</span>
-									)}
-								</td>
-								<td className="p-3">
-									<label className="inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-lg focus-within:ring-2 focus-within:ring-ring">
-										<input
-											type="checkbox"
-											className="focus-ring size-4 accent-primary"
-											aria-label={`Diundang: ${sr.name} ${sr.nim}`}
-											checked={isInvited(sr, criteria, defaultIds)}
-											onChange={(e) =>
-												setDraft({
-													...draft,
-													rosterCriteria: setParticipantInvitation(
-														criteria,
-														sr,
-														e.target.checked,
-														defaultIds,
-													),
-												})
-											}
-										/>
-									</label>
-								</td>
-							</tr>
-						))}
-					</tbody>
-				</table>
-			</div>
+										<span className="block truncate text-muted-foreground text-xs">
+											{sr.nim} · {sr.departmentCode} / {sr.positionCode}
+											{committeeMode &&
+												` · ${
+													sr.committeeDivision
+														? `${sr.committeeDivision} / ${committeePositionLabels[sr.committeePosition ?? ""] ?? sr.committeePosition}`
+														: "Non-Panitia / Undangan"
+												}`}
+										</span>
+									</span>
+								</label>
+							</li>
+						);
+					})}
+				</ul>
+			)}
 			<div className="flex flex-wrap items-center justify-between gap-3">
 				<p className="text-muted-foreground text-sm">
 					Halaman {candidatePage.page} dari {candidatePage.pages}

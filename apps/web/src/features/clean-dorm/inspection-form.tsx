@@ -17,7 +17,6 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { TRPCClientError } from "@trpc/client";
 import type { inferRouterOutputs } from "@trpc/server";
 import {
-	ArrowLeft,
 	CheckCircle2,
 	Film,
 	ImagePlus,
@@ -26,12 +25,12 @@ import {
 	Trash2,
 	TriangleAlert,
 } from "lucide-react";
-import Link from "next/link";
+import type { Route } from "next";
 import { type ChangeEvent, type FormEvent, useRef, useState } from "react";
 import { EmptyState } from "@/components/empty-state";
 import { formatEventSchedule } from "@/components/event-feedback";
+import { Page } from "@/components/native/page";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
 import { prepareImageForUpload, putToPresignedUrl } from "@/utils/image-upload";
 import { queryErrorMessage } from "@/utils/request-error";
@@ -596,8 +595,11 @@ function InspectionDraftForm({
 	}
 
 	return (
-		<Card className="resora-panel min-w-0">
-			<CardHeader className="space-y-3 border-border border-b pb-5">
+		<div className="grid min-w-0 gap-4">
+			<section
+				aria-label="Informasi inspeksi"
+				className="space-y-3 rounded-xl bg-surface p-4 shadow-[var(--elevation-card)] sm:p-5"
+			>
 				<div className="flex flex-wrap items-center justify-between gap-2">
 					<div className="min-w-0 space-y-1">
 						<h2 className="wrap-break-word font-bold text-lg">
@@ -643,8 +645,8 @@ function InspectionDraftForm({
 					Skala penilaian: 1 = Sangat Buruk · 2 = Buruk · 3 = Cukup · 4 = Baik ·
 					5 = Sangat Baik
 				</p>
-			</CardHeader>
-			<CardContent className="space-y-5">
+			</section>
+			<div className="space-y-4">
 				{!editable && !blocked && (
 					<p
 						className={`rounded-xl border p-3 text-sm ${draft?.finalizedAt ? "border-success/30 bg-success-tint font-medium text-success" : "border-border bg-surface-subtle"}`}
@@ -657,9 +659,9 @@ function InspectionDraftForm({
 				{!editable && !draft && !activeError ? (
 					<EmptyState compact title="Belum ada laporan inspeksi." />
 				) : (
-					<form className="space-y-6" onSubmit={submit}>
+					<form className="space-y-4" onSubmit={submit}>
 						{/* 1. Kondisi kebersihan toilet */}
-						<section className="space-y-3 rounded-xl border border-border p-4">
+						<section className="space-y-3 rounded-xl bg-surface p-4 shadow-[var(--elevation-card)] sm:p-5">
 							<h3 className="font-semibold text-base">
 								{inspectionCriteria.bathroom}{" "}
 								<span className="text-danger">*</span>
@@ -706,7 +708,7 @@ function InspectionDraftForm({
 						</section>
 
 						{/* 2. Kondisi kebersihan kamar tidur */}
-						<section className="space-y-3 rounded-xl border border-border p-4">
+						<section className="space-y-3 rounded-xl bg-surface p-4 shadow-[var(--elevation-card)] sm:p-5">
 							<h3 className="font-semibold text-base">
 								{inspectionCriteria.room} <span className="text-danger">*</span>
 							</h3>
@@ -752,7 +754,7 @@ function InspectionDraftForm({
 						</section>
 
 						{/* 3. Aroma ruangan */}
-						<section className="space-y-3 rounded-xl border border-border p-4">
+						<section className="space-y-3 rounded-xl bg-surface p-4 shadow-[var(--elevation-card)] sm:p-5">
 							<h3 className="font-semibold text-base">
 								{inspectionCriteria.odor} <span className="text-danger">*</span>
 							</h3>
@@ -797,7 +799,7 @@ function InspectionDraftForm({
 						</section>
 
 						{/* 4. Konflik antar penghuni */}
-						<section className="space-y-3 rounded-xl border border-border p-4">
+						<section className="space-y-3 rounded-xl bg-surface p-4 shadow-[var(--elevation-card)] sm:p-5">
 							<h3 className="font-semibold text-base">
 								Apakah di kamar tersebut terdapat konflik antar penghuni?{" "}
 								<span className="text-danger">*</span>
@@ -1003,8 +1005,8 @@ function InspectionDraftForm({
 						)}
 					</>
 				)}
-			</CardContent>
-		</Card>
+			</div>
+		</div>
 	);
 }
 
@@ -1024,20 +1026,14 @@ export function CleanDormInspection({
 	});
 
 	return (
-		<section className="resora-page min-w-0 space-y-6">
-			<header className="space-y-2">
-				<Link
-					href={`/kebersihan-kamar?periode=${encodeURIComponent(periodId)}`}
-					className="focus-ring inline-flex min-h-11 items-center gap-2 rounded-xl px-2 font-semibold text-link text-sm hover:bg-muted"
-				>
-					<ArrowLeft aria-hidden="true" className="size-4" />
-					Kebersihan Kamar
-				</Link>
-				<h1 className="font-bold text-2xl tracking-tight">
-					Laporan Mingguan Dorm Cleaning
-				</h1>
-			</header>
-			<div className="max-w-[var(--form-max-width)]">
+		<Page
+			title={query.data?.roomLabel ?? "Inspeksi kamar"}
+			subtitle="Laporan mingguan kebersihan kamar"
+			back={
+				`/kebersihan-kamar?periode=${encodeURIComponent(periodId)}` as Route
+			}
+		>
+			<div className="w-full max-w-[var(--form-max-width)]">
 				{!query.isFetchedAfterMount || query.isPending ? (
 					<CleanDormLoading label="Memuat formulir inspeksi kamar…" />
 				) : query.isError ? (
@@ -1056,6 +1052,6 @@ export function CleanDormInspection({
 					/>
 				)}
 			</div>
-		</section>
+		</Page>
 	);
 }

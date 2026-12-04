@@ -28,7 +28,11 @@ export default function Providers({ children }: { children: React.ReactNode }) {
 				{children}
 				<ReactQueryDevtools />
 			</QueryClientProvider>
-			<Toaster richColors />
+			<Toaster
+				richColors
+				// Phones: sit above the floating bottom nav instead of covering it.
+				mobileOffset={{ bottom: "var(--n-bottom-space, 16px)" }}
+			/>
 		</ThemeProvider>
 	);
 }

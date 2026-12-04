@@ -24,6 +24,7 @@ import {
 } from "lucide-react";
 import { useState } from "react";
 import type { DitmawaPage as DitmawaPageKey } from "@/config/navigation";
+import { violationTypeChartToken } from "@/features/violations/public";
 import { trpc } from "@/utils/trpc";
 import {
 	BarChart,
@@ -522,6 +523,7 @@ function ViolationsPage() {
 								segments={byType.map((row) => ({
 									name: typeLabel(row.violationType),
 									value: row.count,
+									token: violationTypeChartToken(row.violationType),
 								}))}
 							/>
 						</Panel>

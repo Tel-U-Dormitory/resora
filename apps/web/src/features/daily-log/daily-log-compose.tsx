@@ -282,6 +282,7 @@ export function DailyLogCompose({
 
 	return (
 		<Page
+			task
 			title={
 				!logId
 					? "Tulis berita acara"

@@ -1,17 +1,18 @@
 "use client";
 
+import { BottomSheet } from "@resora/ui/components/bottom-sheet";
 import { Input } from "@resora/ui/components/input";
 import { Label } from "@resora/ui/components/label";
 import { Select } from "@resora/ui/components/select";
 import { Textarea } from "@resora/ui/components/textarea";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowLeft, Building2, ImagePlus, ShieldAlert } from "lucide-react";
+import { Building2, ImagePlus, ShieldAlert, X } from "lucide-react";
 import Image from "next/image";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import { ListMessage, ListSkeleton } from "@/components/native/list";
+import { Page } from "@/components/native/page";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
 import { ImageUploadError } from "@/utils/image-upload";
 import { queryClient, trpc, trpcClient } from "@/utils/trpc";
 import { checkKtmFile, uploadKtm } from "./ktm-upload";
@@ -58,44 +59,56 @@ function EvidenceField({
 	return (
 		<div className="space-y-2">
 			<Label htmlFor="violation-ktm">Foto KTM (wajib)</Label>
-			<Input
+			{preview ? (
+				<div className="overflow-hidden rounded-xl border border-border bg-surface-subtle">
+					<div className="relative h-56 w-full">
+						<Image
+							src={preview}
+							alt="Pratinjau bukti KTM"
+							fill
+							unoptimized
+							className="object-contain"
+						/>
+					</div>
+					<div className="flex items-center gap-3 border-border border-t bg-surface px-3 py-2 text-sm">
+						<span className="min-w-0 flex-1 truncate">
+							{file?.name} · {((file?.size ?? 0) / 1024 / 1024).toFixed(2)} MiB
+						</span>
+						<Button
+							type="button"
+							variant="ghost"
+							size="sm"
+							leftIcon={<X aria-hidden="true" className="size-4" />}
+							onClick={() => setFile(null)}
+						>
+							Ganti foto
+						</Button>
+					</div>
+				</div>
+			) : (
+				<label
+					htmlFor="violation-ktm"
+					className="flex min-h-32 cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border border-border-control border-dashed bg-surface-subtle px-4 py-6 text-center transition-colors focus-within:ring-2 focus-within:ring-primary hover:bg-[var(--primary-tint)]"
+				>
+					<span className="flex size-11 items-center justify-center rounded-full bg-[var(--primary-tint)] text-[var(--primary-text)]">
+						<ImagePlus aria-hidden="true" className="size-5" />
+					</span>
+					<span className="font-semibold text-foreground text-sm">
+						Ambil atau pilih foto KTM
+					</span>
+					<span className="text-muted-foreground text-xs">
+						JPG, PNG, atau WEBP · maksimal 10 MiB · disimpan privat
+					</span>
+				</label>
+			)}
+			<input
 				key={file?.name ?? "empty"}
 				id="violation-ktm"
 				type="file"
 				accept="image/jpeg,image/png,image/webp"
-				required
+				className="sr-only"
 				onChange={(event) => setFile(event.target.files?.[0] ?? null)}
 			/>
-			<p className="text-muted-foreground text-xs">
-				JPG, PNG, atau WEBP · maksimal 10 MiB. Bukti disimpan di penyimpanan
-				privat.
-			</p>
-			{file && (
-				<div className="flex items-center justify-between gap-3 text-sm">
-					<span className="truncate">
-						{file.name} · {(file.size / 1024 / 1024).toFixed(2)} MiB
-					</span>
-					<Button
-						type="button"
-						variant="ghost"
-						size="sm"
-						onClick={() => setFile(null)}
-					>
-						Hapus pilihan
-					</Button>
-				</div>
-			)}
-			{preview && (
-				<div className="relative h-64 w-full max-w-xl overflow-hidden rounded-xl border border-border">
-					<Image
-						src={preview}
-						alt="Pratinjau bukti KTM"
-						fill
-						unoptimized
-						className="object-contain"
-					/>
-				</div>
-			)}
 		</div>
 	);
 }
@@ -265,17 +278,6 @@ export function ViolationCreateForm({
 		}
 	}, [isSr, srBuildingId, buildingId, buildings.data]);
 
-	useEffect(() => {
-		if (!confirmDraft) return;
-		const onKeyDown = (event: KeyboardEvent) => {
-			if (event.key === "Escape" && !busy) {
-				setConfirmDraft(null);
-			}
-		};
-		window.addEventListener("keydown", onKeyDown);
-		return () => window.removeEventListener("keydown", onKeyDown);
-	}, [confirmDraft, busy]);
-
 	const effectiveBuildingId = isSr ? srBuildingId : buildingId;
 	const selectedBuilding = buildings.data?.find(
 		(item) => item.id === effectiveBuildingId,
@@ -348,180 +350,166 @@ export function ViolationCreateForm({
 	}
 
 	return (
-		<section className="resora-page mx-auto max-w-3xl space-y-6">
-			<Link
-				href="/violations"
-				className="inline-flex min-h-10 items-center gap-2 rounded-lg px-2 font-semibold text-muted-foreground text-sm hover:text-foreground"
-			>
-				<ArrowLeft aria-hidden="true" className="size-4" />
-				Kembali ke laporan
-			</Link>
-			<header className="flex flex-wrap items-start justify-between gap-4">
-				<div className="space-y-2">
-					<p className="font-semibold text-primary text-xs uppercase tracking-[0.14em]">
-						Input pelaporan baru
-					</p>
-					<h1 className="font-bold text-2xl tracking-tight">
-						Catat pelanggaran
-					</h1>
-					<p className="text-muted-foreground text-sm">
-						Lengkapi informasi kejadian dan lampirkan foto KTM sebagai bukti.
-					</p>
-				</div>
-			</header>
-			<Card className="resora-panel">
-				<CardContent className="p-4 sm:p-6">
-					{buildings.isError ? (
-						<div role="alert" className="space-y-3">
-							<p>{violationError(buildings.error)}</p>
+		<Page
+			title="Catat pelanggaran"
+			subtitle="Lengkapi kejadian dan lampirkan foto KTM sebagai bukti"
+			back="/violations"
+		>
+			<div className="w-full max-w-2xl">
+				{buildings.isError ? (
+					<ListMessage
+						alert
+						tone="danger"
+						icon={<ShieldAlert aria-hidden="true" />}
+						title="Pilihan gedung tidak dapat dimuat"
+						description={violationError(buildings.error)}
+						action={
 							<Button
 								variant="outline"
 								onClick={() => void buildings.refetch()}
 							>
 								Coba lagi
 							</Button>
-						</div>
-					) : buildings.isPending ? (
-						<p role="status" className="py-8 text-center text-muted-foreground">
-							Memuat pilihan gedung…
-						</p>
-					) : (
-						<form
-							className="space-y-5"
-							onSubmit={(event) => {
-								event.preventDefault();
-								if (busy) return;
-								setError("");
-								const data = new FormData(event.currentTarget);
-								try {
-									checkKtmFile(file, true);
-									if (!effectiveBuildingId) {
-										throw new Error("Pilih gedung asrama.");
-									}
-									const incidentDate = String(data.get("incidentDate") ?? "");
-									if (maxDate && incidentDate > maxDate) {
-										throw new Error(
-											"Tanggal kejadian tidak boleh di masa depan.",
-										);
-									}
-									setConfirmDraft({
-										studentName: String(data.get("studentName") ?? "").trim(),
-										studentNim: String(data.get("studentNim") ?? "").trim(),
-										violationType: String(
-											data.get("violationType") ?? "",
-										) as ViolationType,
-										incidentDate,
-										description: String(data.get("description") ?? "").trim(),
-										buildingId: effectiveBuildingId,
-										buildingName: selectedBuildingName,
-									});
-								} catch (failure) {
-									setError(
-										failure instanceof Error
-											? failure.message
-											: violationError(failure),
+						}
+					/>
+				) : buildings.isPending ? (
+					<ListSkeleton rows={4} label="Memuat pilihan gedung…" />
+				) : (
+					<form
+						className="space-y-5 rounded-xl bg-surface p-4 shadow-[var(--elevation-card)] sm:p-6"
+						onSubmit={(event) => {
+							event.preventDefault();
+							if (busy) return;
+							setError("");
+							const data = new FormData(event.currentTarget);
+							try {
+								checkKtmFile(file, true);
+								if (!effectiveBuildingId) {
+									throw new Error("Pilih gedung asrama.");
+								}
+								const incidentDate = String(data.get("incidentDate") ?? "");
+								if (maxDate && incidentDate > maxDate) {
+									throw new Error(
+										"Tanggal kejadian tidak boleh di masa depan.",
 									);
 								}
+								setConfirmDraft({
+									studentName: String(data.get("studentName") ?? "").trim(),
+									studentNim: String(data.get("studentNim") ?? "").trim(),
+									violationType: String(
+										data.get("violationType") ?? "",
+									) as ViolationType,
+									incidentDate,
+									description: String(data.get("description") ?? "").trim(),
+									buildingId: effectiveBuildingId,
+									buildingName: selectedBuildingName,
+								});
+							} catch (failure) {
+								setError(
+									failure instanceof Error
+										? failure.message
+										: violationError(failure),
+								);
+							}
+						}}
+					>
+						<Fields
+							file={file}
+							setFile={setFile}
+							isSr={isSr}
+							buildings={buildings.data}
+							buildingId={effectiveBuildingId}
+							setBuildingId={setBuildingId}
+							assignedBuildingName={selectedBuildingName}
+							maxDate={maxDate}
+						/>
+						{error && (
+							<p
+								role="alert"
+								className="rounded-lg bg-danger/10 p-3 text-danger text-sm"
+							>
+								{error}
+							</p>
+						)}
+						<div className="flex gap-2 border-border border-t pt-4 sm:justify-end">
+							<Button
+								type="button"
+								variant="outline"
+								className="flex-1 sm:flex-none"
+								disabled={busy}
+								onClick={() => router.back()}
+							>
+								Batal
+							</Button>
+							<Button
+								type="submit"
+								className="flex-[2] sm:flex-none"
+								loading={busy}
+							>
+								{busy ? "Mengirim laporan…" : "Simpan laporan"}
+							</Button>
+						</div>
+					</form>
+				)}
+			</div>
+
+			<BottomSheet
+				open={Boolean(confirmDraft)}
+				onOpenChange={(open) => {
+					if (!open && !busy) setConfirmDraft(null);
+				}}
+				title="Konfirmasi gedung pelanggar"
+				footer={
+					<div className="flex gap-2">
+						<Button
+							type="button"
+							variant="outline"
+							size="lg"
+							className="flex-1"
+							disabled={busy}
+							onClick={() => setConfirmDraft(null)}
+						>
+							Periksa ulang
+						</Button>
+						<Button
+							type="button"
+							size="lg"
+							className="flex-1"
+							loading={busy}
+							onClick={() => {
+								if (confirmDraft) void submitConfirmed(confirmDraft);
 							}}
 						>
-							<Fields
-								file={file}
-								setFile={setFile}
-								isSr={isSr}
-								buildings={buildings.data}
-								buildingId={effectiveBuildingId}
-								setBuildingId={setBuildingId}
-								assignedBuildingName={selectedBuildingName}
-								maxDate={maxDate}
-							/>
-							{error && (
-								<p
-									role="alert"
-									className="rounded-lg bg-danger/10 p-3 text-danger text-sm"
-								>
-									{error}
-								</p>
-							)}
-							<div className="flex flex-wrap justify-end gap-2 border-border border-t pt-4">
-								<Button
-									type="button"
-									variant="outline"
-									disabled={busy}
-									onClick={() => router.back()}
-								>
-									Batal
-								</Button>
-								<Button
-									type="submit"
-									loading={busy}
-									leftIcon={<ImagePlus aria-hidden="true" className="size-4" />}
-								>
-									{busy ? "Mengirim laporan…" : "Simpan laporan"}
-								</Button>
-							</div>
-						</form>
-					)}
-				</CardContent>
-			</Card>
-
-			{confirmDraft && (
-				<div
-					role="dialog"
-					aria-modal="true"
-					aria-labelledby="confirm-building-title"
-					className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
-				>
-					<Card className="w-full max-w-md border border-border bg-surface shadow-lg">
-						<CardContent className="space-y-4 p-6">
-							<div className="flex items-start gap-3">
-								<div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-warning-tint text-warning">
-									<ShieldAlert aria-hidden="true" className="size-5" />
-								</div>
-								<div className="space-y-1">
-									<h2
-										id="confirm-building-title"
-										className="font-bold text-base text-foreground"
-									>
-										Konfirmasi gedung pelanggar
-									</h2>
-									<p className="text-muted-foreground text-sm leading-6">
-										Apakah pelanggar{" "}
-										<strong className="text-foreground">
-											{confirmDraft.studentName}
-										</strong>{" "}
-										({confirmDraft.studentNim}) adalah penghuni{" "}
-										<strong className="text-foreground">
-											{confirmDraft.buildingName}
-										</strong>
-										?
-									</p>
-								</div>
-							</div>
-							<p className="rounded-xl bg-surface-subtle p-3 text-muted-foreground text-xs leading-5">
-								Gedung yang tercatat tidak dapat diubah setelah laporan
-								disimpan. Pastikan gedung pelanggar sudah sesuai.
+							{busy ? "Menyimpan…" : "Ya, simpan"}
+						</Button>
+					</div>
+				}
+			>
+				{confirmDraft && (
+					<div className="space-y-3">
+						<div className="flex items-start gap-3">
+							<span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-warning-tint text-warning">
+								<ShieldAlert aria-hidden="true" className="size-5" />
+							</span>
+							<p className="text-muted-foreground text-sm leading-6">
+								Apakah pelanggar{" "}
+								<strong className="text-foreground">
+									{confirmDraft.studentName}
+								</strong>{" "}
+								({confirmDraft.studentNim}) adalah penghuni{" "}
+								<strong className="text-foreground">
+									{confirmDraft.buildingName}
+								</strong>
+								?
 							</p>
-							<div className="flex flex-wrap justify-end gap-2 pt-2">
-								<Button
-									type="button"
-									variant="outline"
-									disabled={busy}
-									onClick={() => setConfirmDraft(null)}
-								>
-									Periksa ulang
-								</Button>
-								<Button
-									type="button"
-									loading={busy}
-									onClick={() => void submitConfirmed(confirmDraft)}
-								>
-									{busy ? "Menyimpan…" : "Ya, simpan laporan"}
-								</Button>
-							</div>
-						</CardContent>
-					</Card>
-				</div>
-			)}
-		</section>
+						</div>
+						<p className="rounded-xl bg-surface-subtle p-3 text-muted-foreground text-xs leading-5">
+							Gedung yang tercatat tidak dapat diubah setelah laporan disimpan.
+							Pastikan gedung pelanggar sudah sesuai.
+						</p>
+					</div>
+				)}
+			</BottomSheet>
+		</Page>
 	);
 }

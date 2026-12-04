@@ -24,6 +24,27 @@ export function dtStatusBadgeClass(status: DtEffectiveStatus | string): string {
 	}
 }
 
+/** Tone for a DT status dot; mirrors the colours of `dtStatusBadgeClass`. */
+export function dtStatusTone(
+	status: DtEffectiveStatus | string,
+): "success" | "warning" | "danger" | "neutral" {
+	switch (status) {
+		case "ACTIVE":
+		case "PRESENT":
+			return "success";
+		case "CANDIDATE":
+		case "EXPIRED":
+		case "PENDING":
+			return "warning";
+		case "REJECTED":
+		case "ENDED":
+		case "ABSENT":
+			return "danger";
+		default:
+			return "neutral";
+	}
+}
+
 export function dtStatusLabel(status: string): string {
 	return DT_STATUS_LABELS[status as DtEffectiveStatus] ?? status;
 }

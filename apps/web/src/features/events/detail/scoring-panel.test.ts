@@ -44,6 +44,7 @@ test("event detail gives scoring and recap distinct sibling identities across re
 		"utf8",
 	);
 	let view: Record<string, unknown>;
+	let section = "summary";
 	const module = {} as { default: (props: { eventId: string }) => Node };
 	const mutations = Object.fromEntries(
 		[
@@ -86,9 +87,20 @@ test("event detail gives scoring and recap distinct sibling identities across re
 					"EventAuditHistory",
 					"CalendarDays",
 					"MapPin",
+					"Pencil",
+					"ScanLine",
+					"Page",
+					"AppBarAction",
+					"DetailList",
+					"ListMessage",
+					"ListSkeleton",
+					"Segmented",
 				].map((name) => [name, name]),
 			),
 			default: "a",
+			useState: () => [section, () => {}],
+			useEffect: () => {},
+			toast: { success: () => {}, error: () => {} },
 			useEventDetail: () => ({ detail: { data: {}, isPending: false } }),
 			useEventConfirmation: () => ({
 				confirm: async () => false,
@@ -96,6 +108,7 @@ test("event detail gives scoring and recap distinct sibling identities across re
 			}),
 			createDetailView: () => view,
 			formatEventTime: () => "WIB",
+			formatEventSchedule: () => "WIB",
 		}),
 		module,
 		{
@@ -108,7 +121,13 @@ test("event detail gives scoring and recap distinct sibling identities across re
 	);
 	for (const eventId of ["event-a", "event-b", "event-a"]) {
 		for (const status of ["PUBLISHED", "CLOSED"]) {
-			for (const mode of [null, "INCLUDED", "EXCLUDED"]) {
+			for (const [mode, chosen] of [
+				[null, "manage"],
+				["INCLUDED", "attendance"],
+				["EXCLUDED", "manage"],
+				[null, "attendance"],
+			] as const) {
+				section = chosen;
 				view = {
 					...mutations,
 					event: { status, visibility: "VISIBLE", attendanceScoringMode: mode },
@@ -117,7 +136,19 @@ test("event detail gives scoring and recap distinct sibling identities across re
 					canManage: true,
 					activeAction: null,
 				};
-				const tree = module.default({ eventId });
+				const page = module.default({ eventId });
+				// Panels live inside the Page content wrapper; check siblings there.
+				const tree =
+					page.type === "Page"
+						? page.children
+								.flat(Number.POSITIVE_INFINITY)
+								.find((child): child is Node =>
+									Boolean(
+										child && typeof child === "object" && "props" in child,
+									),
+								)
+						: page;
+				if (!tree) throw new Error("Page content wrapper not found");
 				const siblings = tree.children
 					.flat(Number.POSITIVE_INFINITY)
 					.filter((child): child is Node =>
@@ -128,12 +159,13 @@ test("event detail gives scoring and recap distinct sibling identities across re
 					.filter((key) => key != null);
 				// Duplicate keys can orphan mounted DOM nodes when React reconciles past conditional siblings.
 				expect(new Set(keys).size).toBe(keys.length);
+				// Managers see scoring under "Kelola" and the recap under "Kehadiran".
 				expect(
 					siblings.filter((child) => child.type === "ScoringPanel"),
-				).toHaveLength(1);
+				).toHaveLength(chosen === "manage" ? 1 : 0);
 				expect(
 					siblings.filter((child) => child.type === "EventRecap"),
-				).toHaveLength(1);
+				).toHaveLength(chosen === "attendance" ? 1 : 0);
 			}
 		}
 	}

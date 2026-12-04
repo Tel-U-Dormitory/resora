@@ -21,6 +21,7 @@ export function Page({
 	toolbar,
 	banner,
 	fab,
+	task,
 	children,
 	className,
 }: {
@@ -38,6 +39,9 @@ export function Page({
 	banner?: ReactNode;
 	/** Single primary action; floats above the navbar on mobile. */
 	fab?: ReactNode;
+	/** Full-screen task (compose/fill): hides the bottom navbar on mobile so
+	 * the screen's own sticky submit bar sits on the bottom edge. */
+	task?: boolean;
 	children: ReactNode;
 	className?: string;
 }) {
@@ -60,6 +64,7 @@ export function Page({
 			className={cn("n-page", className)}
 			data-native-page=""
 			data-child={hasBack ? "" : undefined}
+			data-task-screen={task ? "" : undefined}
 		>
 			<span ref={sentinel} className="n-page-sentinel" aria-hidden="true" />
 			<header className="n-appbar" data-scrolled={scrolled || undefined}>

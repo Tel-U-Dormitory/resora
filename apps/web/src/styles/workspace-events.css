@@ -60,10 +60,10 @@
 	word-break: normal;
 }
 @media (max-width: 767px) {
-	.resora-events .grid:not(.resora-points-cards) {
+	.resora-events .grid:not(.resora-points-cards):not([data-keep-cols]) {
 		grid-template-columns: minmax(0, 1fr);
 	}
-	.resora-events .grid > * {
+	.resora-events .grid:not([data-keep-cols]) > * {
 		grid-column: auto;
 	}
 }
@@ -100,6 +100,21 @@
 .resora-events-editor .resora-event-form-actions {
 	position: static;
 	box-shadow: none;
+}
+/* Phone: the editor is a task screen (no navbar), so the save bar docks to
+   the bottom edge and stays reachable through the long participant list. */
+@media (max-width: 1199px) {
+	.resora-events-editor .resora-event-form-actions {
+		position: sticky;
+		bottom: 0;
+		margin-inline: calc(var(--n-gutter, 1rem) * -1);
+		border-width: 1px 0 0;
+		border-radius: 0;
+		background: color-mix(in srgb, var(--surface) 94%, transparent);
+		padding: 0.75rem var(--n-gutter, 1rem)
+			calc(0.75rem + env(safe-area-inset-bottom, 0px));
+		backdrop-filter: blur(12px);
+	}
 }
 @media (min-width: 1200px) {
 	.resora-events-editor .resora-event-form-actions {

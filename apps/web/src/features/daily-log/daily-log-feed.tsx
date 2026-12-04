@@ -161,7 +161,7 @@ export function DailyLogFeed({
 			}
 		>
 			<div className="grid w-full max-w-[44rem] gap-4 min-[1200px]:max-w-none min-[1200px]:grid-cols-[minmax(0,1fr)_20rem] min-[1200px]:items-start min-[1200px]:gap-8">
-				<div className="flex min-w-0 flex-col gap-3 min-[1200px]:mx-auto min-[1200px]:w-full min-[1200px]:max-w-[42rem]">
+				<div className="flex min-w-0 flex-col gap-3">
 					{searchOpen && (
 						<div className="relative min-[1200px]:hidden">
 							<Search
@@ -280,7 +280,7 @@ export function DailyLogFeed({
 					</div>
 					<section
 						aria-labelledby="daily-log-filter-panel"
-						className="grid gap-3 rounded-2xl bg-surface p-4 shadow-[0_0_0_1px_var(--border)]"
+						className="grid gap-3 rounded-2xl bg-surface p-4 shadow-[var(--elevation-card)]"
 					>
 						<div className="flex items-center justify-between">
 							<h2
@@ -645,7 +645,7 @@ function OversightCard() {
 	return (
 		<section
 			aria-labelledby="daily-log-oversight"
-			className="grid gap-3 rounded-2xl bg-surface p-4 shadow-[0_0_0_1px_var(--border)]"
+			className="grid gap-3 rounded-2xl bg-surface p-4 shadow-[var(--elevation-card)]"
 		>
 			<div className="flex items-baseline justify-between">
 				<h2

@@ -79,7 +79,8 @@ Baseline semantic token berikut dipetakan ke token kode pada tahap implementasi;
 | success / warning / info / danger text | `#00796B` / `#8A5C00` / `#0B6F91` / `#C4213F` | `#33E0C8` / `#FFC94D` / `#6FD6F0` / `#FF7A95` | Teks status di atas tint (≥4.5:1) |
 | *.tint | `color-mix` 12% warna dengan surface | 16–20% | Tile statistik, chip, item menu aktif |
 | elevation.card | `0 1px 4px #8592AD33` | `#919EAB4D 0 0 2px, #919EAB05 0 12px 24px -4px` | Semua kartu (tanpa border) |
-| chart.1–5 | coral, `#7C5CE0`, `#00CEB6`, `#FFB900`, `#46CAEB` | sama | Palet kategorikal ApexCharts, urutan tetap |
+| chart.1–5 | `#E35658` / `#7554D7` / `#05A491` / `#E3A50B` / `#06A1C0` | `#F26364` / `#8364E8` / `#05B7A2` / `#CB9307` / `#0DA3C2` | Palet kategorikal ApexCharts, urutan tetap (coral, violet, teal, amber, cyan). Hue brand yang sama, kecerahan dipilih per mode dan lolos `validate_palette.js` (pita kecerahan, pemisahan CVD/normal). Amber < 3:1 di terang → chart wajib berlegenda/berlabel teks. Warna mengikuti entitas (mis. jenis pelanggaran), bukan urutan/peringkat; bar satu seri tetap satu warna |
+| chart.other | `#8492A7` | `#6F7F99` | Netral untuk kelompok "Lainnya"; tidak pernah mengulang warna seri |
 
 Semantic status text digunakan pada surface tema terkait, dengan ikon/teks. Tint status baru harus diverifikasi sebagai pasangan sendiri. Disabled menggunakan surface.subtle dan text.secondary disertai semantik disabled; tidak hanya opacity. Border dekoratif tidak cukup untuk batas input atau focus. Focus ring 2px dengan offset 2px; untuk kontrol berwarna gunakan ring netral kontras atau lapisan pemisah sesuai hasil ukur.
 
@@ -117,7 +118,7 @@ Shell menggunakan `min-height:100dvh`, safe-area-inset dan konten dapat scroll. 
 
 Iconsax adalah **preferensi visual**, dengan Lucide sebagai alternatif yang disetujui. Gunakan satu keluarga konsisten per shell: outline rounded saat biasa, selected memakai fill bila tersedia atau penanda bentuk/warna + label. Hindari campur stroke/fill secara acak. Ikon QR menggantikan tanda plus pada tombol terpisah. Label terlihat direkomendasikan untuk empat tujuan navbar; accessible name wajib untuk setiap ikon interaktif.
 
-Chart memakai ApexCharts **4.7.0** (MIT, dikunci versi persis; rilis ≥5.1 memakai lisensi dual/komersial) melalui `react-apexcharts` 1.7.0, dimuat lazy hanya pada halaman yang merender chart (`features/dashboard/apex-chart.tsx`), warna diambil dari token CSS.
+Chart memakai ApexCharts **4.7.0** (MIT, dikunci versi persis; rilis ≥5.1 memakai lisensi dual/komersial) melalui `react-apexcharts` 1.7.0, dimuat lazy hanya pada halaman yang merender chart (`components/charts/apex-chart.tsx`; blok chart bersama MaterialM — `SemiDonut`, `DonutChart`, `RadialProgress`, `BarChart`, `ChartLegend` — di `components/charts/charts.tsx`), warna diambil dari token CSS.
 
 Paket Iconsax React tertentu **belum dipilih atau terverifikasi lisensinya**; repositori aset bukan jaminan lisensi wrapper. Verifikasi paket/versi/aset gratis, lisensi dan kompatibilitas sebelum adopsi; fallback Lucide yang sudah terpasang bila tidak memenuhi. Tidak ada pemasangan dependency dalam pekerjaan dokumentasi ini.
 
@@ -182,6 +183,8 @@ Referensi primer, diperiksa 26 November 2026:
 - [Plus Jakarta Sans](https://fonts.google.com/specimen/Plus+Jakarta+Sans) dan [Iconsax upstream](https://github.com/lusaxweb/iconsax) — sumber aset untuk verifikasi saat implementasi.
 
 Skill merupakan bantuan, bukan sumber aturan tertinggi. Hasil generator ui-ux-pro-max untuk query operasional menghasilkan pola landing yang tidak cocok; pencarian lanjutan dashboard tidak menemukan match produk. Pola tersebut tidak diadopsi. Dasar desain adalah brief PM, referensi primer dan prinsip umum skill. `uxui-principles` yang terpasang merupakan router; tidak diklaim telah menjalankan evaluator 168 prinsip. Checklist skill review yang masih menyebut WCAG 2.1 ditingkatkan ke persyaratan 2.2 di proyek ini.
+
+Changelog: **1.3.2 / 2026-12-03** — palet chart kategorikal dipilih ulang per mode terang/gelap (hue sama, kecerahan tervalidasi; sebelumnya chart-4/chart-5 gagal pita kecerahan dan seluruh palet sama di mode gelap), token `chart.other` untuk "Lainnya", warna donut jenis pelanggaran dipatok per jenis (sebelumnya berputar per urutan sehingga "Lainnya" sama dengan seri 1). Keputusan user 3 Des 2026.
 
 Changelog: **1.3.1 / 2026-11-29** — teks putih di atas coral (pengecualian kontras, keputusan user/PM); skala radius tunggal (field & tombol 10px, chip 6px, kartu 12px, dialog 16px, bottom sheet 20px atas); topbar sticky dengan latar solid saat scroll; lapisan interaksi (hover menyala halus, efek tekan, kartu daftar dapat diklik penuh, judul daftar terpotong elipsis); semua modal memakai satu tata letak (kartu di desktop, bottom sheet ber-handle di mobile, tombol footer penuh); tab modul Beranda, Penilaian SR, Kelola event, DT dan Pelanggaran menjadi sub-navigasi menu desktop (tab disinkronkan ke URL `?tab=`/`?mode=`); mobile: header identitas v3, tab mode Beranda di atas dengan indikator geser, Akses Cepat dihapus dari Beranda, judul halaman gaya app bar, profil berupa daftar ala pengaturan Android, baris kegiatan native, panel Apps tanpa scrollbar; kontrol kamera berupa tombol kaca 44px dengan tombol galeri berlabel. Kelola kepanitiaan belum punya sub-fitur untuk sub-navigasi.
 

@@ -6,6 +6,33 @@ import {
 
 export { VIOLATION_TYPE_LABELS, VIOLATION_TYPES, type ViolationType };
 
+/**
+ * Chart colour per violation type: fixed by type (never by rank), the five
+ * named types take the categorical slots in contract order and "Lainnya"
+ * (or an unknown value) takes the neutral "other" colour.
+ */
+export type ViolationChartToken =
+	| "--chart-1"
+	| "--chart-2"
+	| "--chart-3"
+	| "--chart-4"
+	| "--chart-5"
+	| "--chart-other";
+const VIOLATION_CHART_TOKENS: ViolationChartToken[] = [
+	"--chart-1",
+	"--chart-2",
+	"--chart-3",
+	"--chart-4",
+	"--chart-5",
+];
+export function violationTypeChartToken(
+	value: string | null | undefined,
+): ViolationChartToken {
+	const named: string[] = VIOLATION_TYPES.filter((type) => type !== "LAINNYA");
+	const index = value ? named.indexOf(value) : -1;
+	return VIOLATION_CHART_TOKENS[index] ?? "--chart-other";
+}
+
 export function violationTypeLabel(value: string | null | undefined) {
 	return value && value in VIOLATION_TYPE_LABELS
 		? VIOLATION_TYPE_LABELS[value as ViolationType]

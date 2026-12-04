@@ -236,7 +236,7 @@
 	overflow: hidden;
 	border-radius: var(--n-radius-group);
 	background: var(--surface);
-	box-shadow: 0 0 0 1px color-mix(in srgb, var(--border) 70%, transparent);
+	box-shadow: var(--elevation-card);
 }
 .n-row-item + .n-row-item .n-row::before,
 .n-list > .n-row + .n-row::before {
@@ -498,6 +498,7 @@
 .n-segmented {
 	display: flex;
 	min-width: 0;
+	min-inline-size: 0;
 	margin: 0;
 	border: 0;
 	gap: 0.25rem;
@@ -524,7 +525,8 @@
 	width: 1rem;
 	height: 1rem;
 }
-.n-segment[aria-pressed="true"] {
+.n-segment[aria-pressed="true"],
+.n-segment[aria-current="page"] {
 	background: var(--surface);
 	color: var(--heading);
 	box-shadow:
@@ -535,6 +537,8 @@
 /* Chips */
 .n-chip-row {
 	display: flex;
+	/* fieldset defaults to min-content width and would push the page wide */
+	min-inline-size: 0;
 	gap: 0.5rem;
 	overflow-x: auto;
 	margin-inline: calc(var(--n-gutter) * -1);
@@ -866,6 +870,30 @@
 	background: var(--danger-tint);
 	color: var(--danger);
 }
+.n-app-icon[data-tone="indigo"] {
+	background: color-mix(in srgb, #4f67f5 12%, var(--surface));
+	color: #3546b0;
+}
+.n-app-icon[data-tone="orange"] {
+	background: color-mix(in srgb, #f97316 12%, var(--surface));
+	color: #b53b08;
+}
+.n-app-icon[data-tone="emerald"] {
+	background: color-mix(in srgb, #22c55e 12%, var(--surface));
+	color: #147239;
+}
+:root.dark .n-app-icon[data-tone="indigo"] {
+	background: color-mix(in srgb, #4f67f5 18%, var(--surface));
+	color: #9db0ff;
+}
+:root.dark .n-app-icon[data-tone="orange"] {
+	background: color-mix(in srgb, #f97316 18%, var(--surface));
+	color: #ffa96b;
+}
+:root.dark .n-app-icon[data-tone="emerald"] {
+	background: color-mix(in srgb, #22c55e 18%, var(--surface));
+	color: #5de896;
+}
 .n-app-label {
 	display: -webkit-box;
 	overflow: hidden;
@@ -954,30 +982,44 @@
 	.resora-shell [data-slot="form-submit-bar"] {
 		bottom: calc(var(--n-bottom-space) + 0.5rem);
 	}
+	/* Task screens (Page task): no navbar, so sticky submit bars meet the edge. */
+	.resora-shell:has([data-task-screen]) {
+		--n-bottom-space: env(safe-area-inset-bottom, 0px);
+	}
+	.resora-shell:has([data-task-screen]) .n-dock {
+		display: none;
+	}
+	.resora-shell:has([data-task-screen]) .bal-compose-bar {
+		bottom: 0;
+		padding-bottom: calc(0.75rem + env(safe-area-inset-bottom, 0px));
+	}
 }
 
 @media (min-width: 1200px) {
 	.n-dock,
-	.n-fab-slot {
+	.n-fab-slot,
+	[data-compact-only] {
 		display: none;
 	}
-	.n-appbar {
+	/* MaterialM page title card (DS v1.3): every page opens with a white card. */
+	.n-appbar,
+	.n-appbar[data-scrolled] {
 		position: static;
 		margin: 0 0 0.5rem;
-		padding: 0;
-		background: transparent;
-		box-shadow: none;
-	}
-	.n-appbar[data-scrolled] {
-		background: transparent;
-		box-shadow: none;
+		border-radius: var(--workspace-radius-card, 0.75rem);
+		background: var(--surface);
+		padding: 1.25rem 1.5rem;
+		box-shadow: var(--elevation-card);
 		backdrop-filter: none;
+	}
+	.n-appbar-toolbar {
+		margin-top: 1rem;
 	}
 	.n-appbar-title,
 	.n-page[data-child] .n-appbar-title {
-		font-size: 1.375rem;
-		font-weight: 700;
-		line-height: 1.75rem;
+		font-size: 1.125rem;
+		font-weight: 600;
+		line-height: 1.5rem;
 	}
 	.n-appbar-subtitle {
 		font-size: 0.8125rem;
@@ -1000,7 +1042,7 @@
 	}
 	.n-appbar-toolbar {
 		max-width: 28rem;
-		padding-inline: 0;
+		padding: 0;
 	}
 	.n-chip-row {
 		flex-wrap: wrap;

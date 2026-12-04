@@ -4,27 +4,25 @@ import { Input } from "@resora/ui/components/input";
 import { Label } from "@resora/ui/components/label";
 import { Select } from "@resora/ui/components/select";
 import { useQuery } from "@tanstack/react-query";
-import {
-	AlertTriangle,
-	Building2,
-	CalendarRange,
-	FileText,
-	TrendingUp,
-	UserRound,
-} from "lucide-react";
+import { AlertTriangle, Building2, TrendingUp, UserRound } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { AreaChart, BarChart, ChartEmpty } from "@/components/charts/charts";
+import { ListSkeleton } from "@/components/native/list";
+import { Page } from "@/components/native/page";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { trpc } from "@/utils/trpc";
 import {
 	buildBuildingTabOptions,
 	buildPeriodOptions,
+	dailyTrend,
 	formatDateRangeLabel,
 	formatMonthLabel,
 	groupTrendByWeek,
 	monthRangeFromYm,
 } from "./violations-dashboard-data";
+import { ViolationsSectionNav } from "./violations-section-nav";
 import {
 	formatViolationDate,
 	todayInJakarta,
@@ -121,75 +119,29 @@ export function ViolationsDashboard({
 	const top3Types = typeStats.slice(0, 3);
 	const maxTypeCount = Math.max(1, ...top3Types.map((item) => item.count));
 	const top5Buildings = allBuildingsStats.slice(0, 5);
-	const maxTopBuildingCount = Math.max(
-		1,
-		...top5Buildings.map((item) => item.count),
-	);
 
 	const weeklyTrend = groupTrendByWeek(stats.data?.trend ?? []);
-	const maxWeeklyCount = Math.max(1, ...weeklyTrend.map((item) => item.count));
+	const days = dailyTrend(stats.data?.trend ?? [], dateFrom, dateTo);
+	const peakDay = days.reduce<(typeof days)[number] | null>(
+		(peak, day) => (!peak || day.count > peak.count ? day : peak),
+		null,
+	);
 	const avgPerWeek =
 		weeklyTrend.length > 0
 			? (totalActive / weeklyTrend.length).toFixed(1)
 			: "0";
-	const maxComparisonCount = Math.max(
-		1,
-		...allBuildingsStats.map((item) => item.count),
-	);
 	const recentItems = recentReports.data?.items ?? [];
 
 	return (
-		<section className="resora-page space-y-6">
-			<header className="flex flex-wrap items-end justify-between gap-4">
-				<div className="space-y-2">
-					<p className="font-semibold text-primary text-xs uppercase tracking-[0.14em]">
-						Asrama · Senior Resident
-					</p>
-					<h1 className="font-bold text-2xl tracking-tight">
-						Dashboard rekap pelanggaran
-					</h1>
-					<p className="max-w-2xl text-muted-foreground text-sm">
-						Ringkasan laporan aktif berdasarkan rentang tanggal dan gedung
-						asrama.
-					</p>
-				</div>
-				<Link
-					href="/violations"
-					className="focus-ring inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-primary px-4 font-semibold text-sm text-white hover:bg-primary-hover hover:text-white sm:min-h-9 sm:rounded-lg"
-				>
-					<FileText size={15} aria-hidden="true" />
-					Data laporan
-				</Link>
-			</header>
-
-			<nav
-				aria-label="Bagian pelanggaran"
-				className="grid w-full grid-cols-3 gap-1 rounded-xl bg-surface-subtle p-1 sm:inline-flex sm:w-auto"
-			>
-				<Link
-					className="focus-ring inline-flex min-h-10 items-center justify-center rounded-lg bg-surface px-2.5 text-center font-semibold text-foreground text-xs shadow-xs sm:min-h-9 sm:px-4 sm:text-sm"
-					href="/violations/dashboard"
-				>
-					Dashboard rekap
-				</Link>
-				<Link
-					className="focus-ring inline-flex min-h-10 items-center justify-center rounded-lg px-2.5 text-center font-semibold text-muted-foreground text-xs transition-colors hover:text-foreground sm:min-h-9 sm:px-4 sm:text-sm"
-					href="/violations"
-				>
-					Laporan aktif
-				</Link>
-				<Link
-					className="focus-ring inline-flex min-h-10 items-center justify-center rounded-lg px-2.5 text-center font-semibold text-muted-foreground text-xs transition-colors hover:text-foreground sm:min-h-9 sm:px-4 sm:text-sm"
-					href="/violations/history"
-				>
-					Riwayat hapus
-				</Link>
-			</nav>
-
+		<Page
+			title="Rekap pelanggaran"
+			subtitle="Ringkasan laporan aktif per rentang tanggal dan gedung"
+			toolbar={<ViolationsSectionNav current="dashboard" />}
+		>
 			<Card className="resora-panel">
 				<CardContent className="space-y-4 p-4">
-					<div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4 lg:items-end">
-						<div className="space-y-1.5">
+					<div className="grid grid-cols-2 gap-3 lg:grid-cols-4 lg:items-end">
+						<div className="col-span-2 space-y-1.5 lg:col-span-1">
 							<Label htmlFor="dashboard-period-select">Periode cepat</Label>
 							<Select
 								id="dashboard-period-select"
@@ -236,9 +188,20 @@ export function ViolationsDashboard({
 								}}
 							/>
 						</div>
-						<div className="flex items-center gap-2 text-muted-foreground text-xs lg:justify-end">
-							<CalendarRange aria-hidden="true" className="size-4 shrink-0" />
-							<span>{periodLabel || "Pilih rentang tanggal"}</span>
+						<div className="col-span-2 space-y-1.5 lg:col-span-1">
+							<Label htmlFor="dashboard-building-select">Gedung asrama</Label>
+							<Select
+								id="dashboard-building-select"
+								value={selectedBuildingId}
+								onChange={(event) => setSelectedBuildingId(event.target.value)}
+							>
+								<option value="">Semua gedung</option>
+								{buildingTabs.map((building) => (
+									<option key={building.key} value={building.id}>
+										{building.name}
+									</option>
+								))}
+							</Select>
 						</div>
 					</div>
 
@@ -247,49 +210,11 @@ export function ViolationsDashboard({
 							Tanggal mulai tidak boleh melebihi tanggal akhir.
 						</p>
 					)}
-
-					<div
-						role="tablist"
-						aria-label="Filter gedung asrama"
-						className="flex items-center gap-2 overflow-x-auto pb-1 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-					>
-						<button
-							type="button"
-							role="tab"
-							aria-selected={selectedBuildingId === ""}
-							onClick={() => setSelectedBuildingId("")}
-							className={`shrink-0 rounded-full px-3.5 py-1.5 font-semibold text-xs transition ${
-								selectedBuildingId === ""
-									? "bg-primary text-white"
-									: "bg-surface-subtle text-muted-foreground hover:text-foreground"
-							}`}
-						>
-							Semua Gedung
-						</button>
-						{buildingTabs.map((building) => (
-							<button
-								key={building.key}
-								type="button"
-								role="tab"
-								aria-selected={selectedBuildingId === building.id}
-								onClick={() => setSelectedBuildingId(building.id)}
-								className={`shrink-0 rounded-full px-3.5 py-1.5 font-semibold text-xs transition ${
-									selectedBuildingId === building.id
-										? "bg-primary text-white"
-										: "bg-surface-subtle text-muted-foreground hover:text-foreground"
-								}`}
-							>
-								{building.name}
-							</button>
-						))}
-					</div>
 				</CardContent>
 			</Card>
 
 			{!isRangeValid ? null : stats.isPending ? (
-				<p role="status" className="py-8 text-center text-muted-foreground">
-					Memuat rekap…
-				</p>
+				<ListSkeleton rows={4} label="Memuat rekap…" />
 			) : stats.isError ? (
 				<Card className="resora-panel">
 					<CardContent className="space-y-3 p-6" role="alert">
@@ -481,48 +406,42 @@ export function ViolationsDashboard({
 								<CardContent className="space-y-4 p-5">
 									<div className="flex items-center justify-between gap-2">
 										<h2 className="font-semibold text-base lg:text-lg">
-											Tren Pelanggaran Mingguan
+											Tren Laporan Harian
 										</h2>
 										<span className="font-medium text-muted-foreground text-xs">
 											{periodLabel}
 										</span>
 									</div>
-									<div className="grid h-48 grid-cols-4 items-end gap-3 rounded-xl border border-border bg-background px-4 pt-6 pb-3">
-										{weeklyTrend.map((week, idx) => {
-											const heightPct =
-												week.count === 0
-													? 4
-													: Math.max(
-															12,
-															Math.round((week.count / maxWeeklyCount) * 100),
-														);
-											return (
-												<div
-													key={week.label}
-													className="flex h-full flex-col items-center justify-end gap-2"
-												>
-													<span className="font-semibold text-xs tabular-nums">
-														{week.count}
-													</span>
-													<div className="flex h-28 w-full items-end justify-center">
-														<div
-															className={`w-8 rounded-t-md transition-all sm:w-10 ${
-																idx === 0 ? "bg-primary" : "bg-primary/70"
-															}`}
-															style={{ height: `${heightPct}%` }}
-														/>
-													</div>
-													<span className="text-[11px] text-muted-foreground">
-														{week.label}
-													</span>
-												</div>
-											);
-										})}
-									</div>
-									<div className="flex items-center justify-center gap-2 text-muted-foreground text-xs">
-										<span className="inline-block size-2.5 rounded-xs bg-primary" />
-										<span>Jumlah Pelanggaran per Pekan</span>
-									</div>
+									{totalActive > 0 && days.length > 1 ? (
+										<>
+											<AreaChart
+												categories={days.map((day) => day.label)}
+												values={days.map((day) => day.count)}
+												seriesName="Laporan aktif"
+												label="Tren laporan pelanggaran harian"
+												height={220}
+											/>
+											<p className="text-muted-foreground text-xs">
+												Rata-rata{" "}
+												<strong className="text-foreground">
+													{avgPerWeek} kasus/pekan
+												</strong>
+												{peakDay && peakDay.count > 0 && (
+													<>
+														{" "}
+														· tertinggi{" "}
+														<strong className="text-foreground">
+															{peakDay.label} ({peakDay.count} kasus)
+														</strong>
+													</>
+												)}
+											</p>
+										</>
+									) : (
+										<ChartEmpty
+											message={`Belum ada laporan aktif pada periode ${periodLabel}.`}
+										/>
+									)}
 								</CardContent>
 							</Card>
 
@@ -543,28 +462,17 @@ export function ViolationsDashboard({
 										</span>
 									</div>
 									{top5Buildings.length ? (
-										<ul className="space-y-4 py-2">
-											{top5Buildings.map((item) => (
-												<li key={item.buildingId} className="space-y-1.5">
-													<div className="flex items-center justify-between gap-3 text-sm">
-														<span className="truncate font-medium">
-															{item.buildingName}
-														</span>
-														<span className="shrink-0 font-semibold text-muted-foreground text-xs tabular-nums">
-															{item.count} kasus
-														</span>
-													</div>
-													<div className="h-3 overflow-hidden rounded-md bg-muted">
-														<div
-															className="h-full rounded-md bg-primary"
-															style={{
-																width: `${Math.max(6, (item.count / maxTopBuildingCount) * 100)}%`,
-															}}
-														/>
-													</div>
-												</li>
-											))}
-										</ul>
+										<BarChart
+											horizontal
+											showValues
+											categories={top5Buildings.map(
+												(item) => item.buildingName,
+											)}
+											values={top5Buildings.map((item) => item.count)}
+											seriesName="Laporan aktif"
+											label="Lima gedung dengan laporan terbanyak"
+											valueSuffix=" kasus"
+										/>
 									) : (
 										<p className="rounded-xl border border-border border-dashed p-6 text-center text-muted-foreground text-sm">
 											Belum ada laporan aktif pada periode {periodLabel}.
@@ -591,31 +499,17 @@ export function ViolationsDashboard({
 								</div>
 
 								{allBuildingsStats.length ? (
-									<ul className="space-y-3">
-										{allBuildingsStats.map((item, idx) => (
-											<li
-												key={item.buildingId}
-												className="grid grid-cols-[8rem_minmax(0,1fr)_3rem] items-center gap-3 text-sm sm:grid-cols-[11rem_minmax(0,1fr)_3.5rem]"
-											>
-												<span className="truncate font-medium">
-													{item.buildingName}
-												</span>
-												<div className="h-3 overflow-hidden rounded-md bg-muted">
-													<div
-														className={`h-full rounded-md ${
-															idx === 0 ? "bg-danger" : "bg-primary/65"
-														}`}
-														style={{
-															width: `${Math.max(4, (item.count / maxComparisonCount) * 100)}%`,
-														}}
-													/>
-												</div>
-												<span className="text-right font-semibold tabular-nums">
-													{item.count}
-												</span>
-											</li>
-										))}
-									</ul>
+									<BarChart
+										horizontal
+										showValues
+										token="--chart-2"
+										categories={allBuildingsStats.map(
+											(item) => item.buildingName,
+										)}
+										values={allBuildingsStats.map((item) => item.count)}
+										seriesName="Laporan aktif"
+										label="Perbandingan laporan aktif antar-gedung"
+									/>
 								) : (
 									<p className="rounded-xl border border-border border-dashed p-6 text-center text-muted-foreground text-sm">
 										Belum ada laporan aktif pada periode {periodLabel}.
@@ -709,6 +603,6 @@ export function ViolationsDashboard({
 					</>
 				)
 			)}
-		</section>
+		</Page>
 	);
 }

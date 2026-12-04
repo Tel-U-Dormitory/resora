@@ -2,9 +2,11 @@
 
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { TRPCClientError } from "@trpc/client";
-import { ArrowLeft, ClipboardList } from "lucide-react";
+import { ClipboardList } from "lucide-react";
+import type { Route } from "next";
 import Link from "next/link";
 import { useRef, useState } from "react";
+import { AppBarAction, Page } from "@/components/native/page";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -118,185 +120,176 @@ export function RegistrationSettings({
 		!configuration.isError;
 	const canShowDraft = configuration.isFetchedAfterMount && draft;
 	return (
-		<section className="resora-page min-w-0 space-y-5">
-			<header className="flex flex-wrap items-center justify-between gap-4">
-				<div className="space-y-1">
-					<Link
-						href="/events?view=registration"
-						className="focus-ring inline-flex items-center gap-1.5 rounded-md font-medium text-muted-foreground text-xs transition-colors hover:text-foreground"
-					>
-						<ArrowLeft size={14} aria-hidden="true" />
-						Kembali ke daftar pendaftaran
-					</Link>
-					<h1 className="font-bold text-2xl tracking-tight">
-						Kelola pendaftaran event
-					</h1>
-				</div>
-				{confirmed && !loading && !unavailable && !denied && (
-					<Link
-						href={`/events/${eventId}/registration?view=report`}
-						className="focus-ring inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-border bg-surface px-4 font-semibold text-foreground text-xs transition-colors hover:border-border-control hover:bg-surface-subtle sm:min-h-9 sm:rounded-lg"
-					>
-						<ClipboardList size={15} aria-hidden="true" />
-						Rekap pendaftaran
-					</Link>
+		<Page
+			title="Kelola pendaftaran event"
+			back={"/events?view=registration" as Route}
+			actions={
+				confirmed && !loading && !unavailable && !denied ? (
+					<AppBarAction
+						label="Rekap pendaftaran"
+						href={`/events/${eventId}/registration?view=report` as Route}
+						icon={<ClipboardList aria-hidden="true" />}
+					/>
+				) : undefined
+			}
+		>
+			<div className="grid w-full min-w-0 grid-cols-[minmax(0,1fr)] gap-4">
+				{loading && (
+					<div role="status">
+						<span className="sr-only">Memuat konfigurasi…</span>
+						<Skeleton className="h-52 w-full" />
+					</div>
 				)}
-			</header>
-			{loading && (
-				<div role="status">
-					<span className="sr-only">Memuat konfigurasi…</span>
-					<Skeleton className="h-52 w-full" />
-				</div>
-			)}
-			{!loading && (unavailable || denied || !canShowDraft) && (
-				<Card>
-					<CardContent className="space-y-3">
-						<p role={unavailable ? "status" : "alert"} className="text-sm">
-							{unavailable
-								? "Pengaturan pendaftaran belum tersedia untuk event ini."
-								: denied
-									? "Akun ini tidak memiliki akses ke pengaturan pendaftaran event ini."
-									: configuration.isPaused
-										? "Sambungkan kembali ke internet untuk memuat pengaturan pendaftaran."
-										: "Pengaturan pendaftaran belum dapat dimuat."}
-						</p>
-						{!unavailable && !denied && (
-							<Button
-								variant="outline"
-								onClick={() => void configuration.refetch()}
-							>
-								Coba kembali
-							</Button>
-						)}
-					</CardContent>
-				</Card>
-			)}
-			{!loading && !unavailable && !denied && canShowDraft && (
-				<form
-					ref={form}
-					noValidate
-					aria-busy={save.isPending}
-					className="space-y-4"
-					onSubmit={async (event) => {
-						event.preventDefault();
-						if (lock.current) return;
-						setSaved(false);
-						const result = parseRegistrationDraft(
-							canShowDraft,
-							edit ? edit.base : confirmed,
-							confirmed?.registrationCount,
-						);
-						setErrors(result.errors);
-						if (!result.config) {
-							requestAnimationFrame(() =>
-								form.current
-									?.querySelector<HTMLElement>('[aria-invalid="true"]')
-									?.focus(),
+				{!loading && (unavailable || denied || !canShowDraft) && (
+					<Card>
+						<CardContent className="space-y-3">
+							<p role={unavailable ? "status" : "alert"} className="text-sm">
+								{unavailable
+									? "Pengaturan pendaftaran belum tersedia untuk event ini."
+									: denied
+										? "Akun ini tidak memiliki akses ke pengaturan pendaftaran event ini."
+										: configuration.isPaused
+											? "Sambungkan kembali ke internet untuk memuat pengaturan pendaftaran."
+											: "Pengaturan pendaftaran belum dapat dimuat."}
+							</p>
+							{!unavailable && !denied && (
+								<Button
+									variant="outline"
+									onClick={() => void configuration.refetch()}
+								>
+									Coba kembali
+								</Button>
+							)}
+						</CardContent>
+					</Card>
+				)}
+				{!loading && !unavailable && !denied && canShowDraft && (
+					<form
+						ref={form}
+						noValidate
+						aria-busy={save.isPending}
+						className="space-y-4"
+						onSubmit={async (event) => {
+							event.preventDefault();
+							if (lock.current) return;
+							setSaved(false);
+							const result = parseRegistrationDraft(
+								canShowDraft,
+								edit ? edit.base : confirmed,
+								confirmed?.registrationCount,
 							);
-							return;
-						}
-						lock.current = true;
-						try {
-							const updated = await save.mutateAsync({
-								eventId,
-								registration: result.config,
-							});
-							if (
-								!configurationMatchesScope(updated, eventId, departmentCode)
-							) {
-								await configuration.refetch();
-								return;
-							}
-							await queryClient.cancelQueries({ queryKey: key, exact: true });
-							queryClient.setQueryData(key, updated);
-							setEdit(null);
-							setSaved(true);
-							void queryClient.invalidateQueries({
-								queryKey: key,
-								exact: true,
-							});
-							void queryClient.invalidateQueries({
-								queryKey: api.activity.listManagedEvents.pathKey(),
-							});
-						} catch (error) {
-							if (
-								errorCode(error) === "CONFLICT" &&
-								error instanceof Error &&
-								error.message === "CAPACITY_BELOW_REGISTRATIONS"
-							) {
-								setErrors({ capacity: capacityBelowRegistrations });
-								void configuration.refetch();
+							setErrors(result.errors);
+							if (!result.config) {
 								requestAnimationFrame(() =>
 									form.current
 										?.querySelector<HTMLElement>('[aria-invalid="true"]')
 										?.focus(),
 								);
+								return;
 							}
-						} finally {
-							lock.current = false;
-						}
-					}}
-				>
-					{configuration.isFetching && (
-						<div role="status">
-							<span className="sr-only">Memperbarui data kapasitas…</span>
-							<Skeleton className="h-36 w-full" />
-						</div>
-					)}
-					{confirmed &&
-						!configuration.isFetching &&
-						!configuration.isError &&
-						!configuration.isPaused && (
-							<RegistrationCapacitySummary
-								capacity={confirmed.capacity}
-								registrationCount={confirmed.registrationCount}
-								remainingCapacity={confirmed.remainingCapacity}
-							/>
-						)}
-					{configuration.isError && (
-						<p role="alert" className="text-muted-foreground text-sm">
-							Data terbaru belum dapat dimuat. Isianmu dipertahankan.
-						</p>
-					)}
-					<RegistrationFields
-						draft={canShowDraft}
-						errors={errors}
-						disabled={save.isPending}
-						onChange={(next) => {
-							if (lock.current) return;
-							setEdit({ draft: next, base: edit ? edit.base : confirmed });
-							setErrors({});
-							setSaved(false);
-							if (save.isError) save.reset();
+							lock.current = true;
+							try {
+								const updated = await save.mutateAsync({
+									eventId,
+									registration: result.config,
+								});
+								if (
+									!configurationMatchesScope(updated, eventId, departmentCode)
+								) {
+									await configuration.refetch();
+									return;
+								}
+								await queryClient.cancelQueries({ queryKey: key, exact: true });
+								queryClient.setQueryData(key, updated);
+								setEdit(null);
+								setSaved(true);
+								void queryClient.invalidateQueries({
+									queryKey: key,
+									exact: true,
+								});
+								void queryClient.invalidateQueries({
+									queryKey: api.activity.listManagedEvents.pathKey(),
+								});
+							} catch (error) {
+								if (
+									errorCode(error) === "CONFLICT" &&
+									error instanceof Error &&
+									error.message === "CAPACITY_BELOW_REGISTRATIONS"
+								) {
+									setErrors({ capacity: capacityBelowRegistrations });
+									void configuration.refetch();
+									requestAnimationFrame(() =>
+										form.current
+											?.querySelector<HTMLElement>('[aria-invalid="true"]')
+											?.focus(),
+									);
+								}
+							} finally {
+								lock.current = false;
+							}
 						}}
-					/>
-					{save.isError && !capacityConflict && (
-						<p role="alert" className="text-destructive text-sm">
-							Konfigurasi belum tersimpan. Coba kembali.
-						</p>
-					)}
-					{saved && (
-						<p role="status" className="text-sm">
-							Konfigurasi pendaftaran tersimpan.
-						</p>
-					)}
-					<Button
-						type="submit"
-						className="w-full sm:w-auto"
-						disabled={save.isPending}
-						loading={save.isPending}
 					>
-						Simpan konfigurasi
-					</Button>
-				</form>
-			)}
-			{!loading && !unavailable && !denied && canShowDraft && (
-				<RegistrationSessions
-					accountId={accountId}
-					departmentCode={departmentCode}
-					eventId={eventId}
-				/>
-			)}
-		</section>
+						{configuration.isFetching && (
+							<div role="status">
+								<span className="sr-only">Memperbarui data kapasitas…</span>
+								<Skeleton className="h-36 w-full" />
+							</div>
+						)}
+						{confirmed &&
+							!configuration.isFetching &&
+							!configuration.isError &&
+							!configuration.isPaused && (
+								<RegistrationCapacitySummary
+									capacity={confirmed.capacity}
+									registrationCount={confirmed.registrationCount}
+									remainingCapacity={confirmed.remainingCapacity}
+								/>
+							)}
+						{configuration.isError && (
+							<p role="alert" className="text-muted-foreground text-sm">
+								Data terbaru belum dapat dimuat. Isianmu dipertahankan.
+							</p>
+						)}
+						<RegistrationFields
+							draft={canShowDraft}
+							errors={errors}
+							disabled={save.isPending}
+							onChange={(next) => {
+								if (lock.current) return;
+								setEdit({ draft: next, base: edit ? edit.base : confirmed });
+								setErrors({});
+								setSaved(false);
+								if (save.isError) save.reset();
+							}}
+						/>
+						{save.isError && !capacityConflict && (
+							<p role="alert" className="text-destructive text-sm">
+								Konfigurasi belum tersimpan. Coba kembali.
+							</p>
+						)}
+						{saved && (
+							<p role="status" className="text-sm">
+								Konfigurasi pendaftaran tersimpan.
+							</p>
+						)}
+						<Button
+							type="submit"
+							className="w-full sm:w-auto"
+							disabled={save.isPending}
+							loading={save.isPending}
+						>
+							Simpan konfigurasi
+						</Button>
+					</form>
+				)}
+				{!loading && !unavailable && !denied && canShowDraft && (
+					<RegistrationSessions
+						accountId={accountId}
+						departmentCode={departmentCode}
+						eventId={eventId}
+					/>
+				)}
+			</div>
+		</Page>
 	);
 }

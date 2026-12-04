@@ -2,7 +2,7 @@
 
 import {
 	pointsCellValue,
-	pointsEventHeading,
+	pointsEventDisplayHeadings,
 	pointsSummaryLabels,
 	pointsSummaryValues,
 } from "@resora/api/modules/attendance/points.contracts";
@@ -10,14 +10,7 @@ import { Checkbox } from "@resora/ui/components/checkbox";
 import { Input } from "@resora/ui/components/input";
 import { Select } from "@resora/ui/components/select";
 import { useQuery } from "@tanstack/react-query";
-import {
-	ArrowLeft,
-	ChevronLeft,
-	ChevronRight,
-	Download,
-	RefreshCw,
-} from "lucide-react";
-import Link from "next/link";
+import { ChevronLeft, ChevronRight, Download, RefreshCw } from "lucide-react";
 import { useRef, useState } from "react";
 import { eventErrorMessage } from "@/components/event-feedback";
 import { Button } from "@/components/ui/button";
@@ -76,6 +69,8 @@ export default function PointsRecap() {
 			: undefined;
 	const availableEvents =
 		recap.data?.period.id === periodId ? recap.data.availableEvents : [];
+	const filterHeadings = pointsEventDisplayHeadings(availableEvents);
+	const matrixHeadings = pointsEventDisplayHeadings(report?.events ?? []);
 	const draftIds =
 		draftEventIds ??
 		availableEvents
@@ -96,21 +91,19 @@ export default function PointsRecap() {
 		(row) => row.scoringStatus === "PARTIAL",
 	);
 	return (
-		<section className="resora-page resora-events resora-points min-w-0 space-y-6">
-			<div className="space-y-2">
-				<Link
-					href="/events?view=manage"
-					className="focus-ring inline-flex items-center gap-1.5 rounded-md font-medium text-link text-xs hover:underline"
+		<section
+			aria-labelledby="points-recap-title"
+			className="resora-events resora-points min-w-0 space-y-6"
+		>
+			<div className="space-y-1">
+				<h2
+					id="points-recap-title"
+					className="font-semibold text-base text-foreground"
 				>
-					<ArrowLeft size={14} aria-hidden="true" />
-					Kembali ke kelola event
-				</Link>
-				<h1 className="font-bold text-2xl tracking-tight">
-					Rekap Poin Kehadiran SR
-				</h1>
-				<p className="hidden text-muted-foreground text-sm sm:block">
-					Rekap akumulasi poin kehadiran berdasarkan kegiatan yang telah
-					selesai.
+					Matriks poin kehadiran per event
+				</h2>
+				<p className="text-muted-foreground text-sm">
+					Akumulasi poin kehadiran berdasarkan kegiatan yang telah selesai.
 				</p>
 			</div>
 			{periods.isPending && <p role="status">Memuat periode SR…</p>}
@@ -135,9 +128,9 @@ export default function PointsRecap() {
 						<CardContent className="flex flex-wrap items-end gap-4">
 							<label
 								htmlFor="points-period"
-								className="min-w-0 flex-1 space-y-2 text-sm"
+								className="w-full min-w-0 space-y-2 text-sm sm:w-auto sm:min-w-64 sm:flex-1"
 							>
-								Periode SR
+								<span className="block font-medium">Periode SR</span>
 								<Select
 									id="points-period"
 									value={periodId}
@@ -265,7 +258,7 @@ export default function PointsRecap() {
 													/>
 													<span className="min-w-0 break-words">
 														<span className="block">
-															{pointsEventHeading(event)}
+															{filterHeadings.get(event.eventId)}
 														</span>
 														<span className="text-muted-foreground text-xs">
 															{event.scoringMode === null
@@ -444,35 +437,20 @@ export default function PointsRecap() {
 									</div>
 									<section
 										aria-label="Ringkasan poin per SR"
-										className={`resora-points-cards grid gap-3 ${mobileView === "matrix" ? "hidden" : ""}`}
+										className={`resora-points-cards grid gap-2.5 ${mobileView === "matrix" ? "hidden" : ""}`}
 									>
 										{visible.rows.map((row) => (
-											<article
+											<PointsSummaryCard
 												key={row.userId}
-												className="rounded-2xl border border-border bg-surface p-4"
-											>
-												<h2 className="font-semibold text-base">{row.name}</h2>
-												<p className="text-muted-foreground text-sm">
-													NIM: {row.nim || "—"} · {row.currentDepartmentCode}
-												</p>
-												<dl className="mt-3 grid grid-cols-2 gap-3 text-sm">
-													{pointsSummaryValues(
-														row,
-														report.events.length > 0,
-													).map((value, index) => (
-														<div key={pointsSummaryLabels[index]}>
-															<dt className="text-muted-foreground">
-																{pointsSummaryLabels[index]}
-															</dt>
-															<dd className="mt-1 font-semibold tabular-nums">
-																{typeof value === "number"
-																	? numbers.format(value)
-																	: value}
-															</dd>
-														</div>
-													))}
-												</dl>
-											</article>
+												name={row.name}
+												meta={`${row.nim || "—"} · ${row.currentDepartmentCode}`}
+												values={pointsSummaryValues(
+													row,
+													report.events.length > 0,
+												)}
+												partial={row.scoringStatus === "PARTIAL"}
+												format={(value) => numbers.format(value)}
+											/>
 										))}
 									</section>
 
@@ -489,11 +467,11 @@ export default function PointsRecap() {
 											</caption>
 											<thead className="bg-muted">
 												<tr>
-													{identityColumns.map((column) => (
+													{identityColumns.map((column, index) => (
 														<th
 															key={column}
 															scope="col"
-															className="min-w-28 whitespace-normal border-border border-b p-3 align-top"
+															className={`min-w-28 whitespace-normal border-border border-b p-3 align-top ${index === 0 ? "sticky left-0 z-10 bg-muted shadow-[1px_0_0_var(--border)]" : ""}`}
 														>
 															{column}
 														</th>
@@ -504,7 +482,7 @@ export default function PointsRecap() {
 															scope="col"
 															className="min-w-52 max-w-60 whitespace-normal break-words border-border border-b p-3 align-top"
 														>
-															{pointsEventHeading(event)}
+															{matrixHeadings.get(event.eventId)}
 														</th>
 													))}
 													{pointsSummaryLabels.map((label) => (
@@ -526,7 +504,7 @@ export default function PointsRecap() {
 													>
 														<th
 															scope="row"
-															className="whitespace-nowrap p-3 font-medium"
+															className="sticky left-0 z-10 whitespace-nowrap bg-surface p-3 font-medium shadow-[1px_0_0_var(--border)]"
 														>
 															{row.nim || "—"}
 														</th>
@@ -608,5 +586,78 @@ export default function PointsRecap() {
 				</>
 			)}
 		</section>
+	);
+}
+
+/** Compact phone card. Values follow `pointsSummaryLabels` order:
+ * hadir, tidak hadir, event, total, maksimal, belum dinilai, status. */
+function PointsSummaryCard({
+	name,
+	meta,
+	values,
+	partial,
+	format,
+}: {
+	name: string;
+	meta: string;
+	values: ReadonlyArray<number | string>;
+	partial: boolean;
+	format: (value: number) => string;
+}) {
+	const [present, absent, eventCount, total, max, unscored, status] = values;
+	const show = (value: number | string | undefined) =>
+		typeof value === "number" ? format(value) : (value ?? "—");
+	const pct =
+		typeof total === "number" && typeof max === "number" && max > 0
+			? Math.min(100, Math.round((total / max) * 100))
+			: 0;
+	return (
+		<article className="rounded-2xl border border-border bg-surface p-3.5">
+			<div className="flex items-start justify-between gap-3">
+				<div className="min-w-0">
+					<h2 className="truncate font-semibold text-sm">{name}</h2>
+					<p className="truncate text-muted-foreground text-xs">{meta}</p>
+				</div>
+				<p className="shrink-0 text-right tabular-nums">
+					<span className="font-bold text-lg">{show(total)}</span>
+					<span className="text-muted-foreground text-xs"> / {show(max)}</span>
+				</p>
+			</div>
+			<div
+				aria-hidden="true"
+				className="mt-2 h-1.5 overflow-hidden rounded-full bg-[var(--chart-track)]"
+			>
+				<div
+					className={`h-full rounded-full ${partial ? "bg-[var(--warning-fill)]" : "bg-primary"}`}
+					style={{ width: `${pct}%` }}
+				/>
+			</div>
+			<dl className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-muted-foreground text-xs tabular-nums">
+				<div className="flex gap-1">
+					<dt>Hadir</dt>
+					<dd className="font-semibold text-foreground">{show(present)}</dd>
+				</div>
+				<div className="flex gap-1">
+					<dt>Tidak hadir</dt>
+					<dd className="font-semibold text-foreground">{show(absent)}</dd>
+				</div>
+				<div className="flex gap-1">
+					<dt>Event</dt>
+					<dd className="font-semibold text-foreground">{show(eventCount)}</dd>
+				</div>
+				{typeof unscored === "number" && unscored > 0 && (
+					<div className="flex gap-1">
+						<dt>Belum dinilai</dt>
+						<dd className="font-semibold text-warning">{show(unscored)}</dd>
+					</div>
+				)}
+				<div className="flex gap-1">
+					<dt className="sr-only">Status rekap</dt>
+					<dd className={partial ? "font-semibold text-warning" : ""}>
+						{show(status)}
+					</dd>
+				</div>
+			</dl>
+		</article>
 	);
 }

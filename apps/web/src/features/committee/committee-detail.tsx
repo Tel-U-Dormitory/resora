@@ -10,6 +10,7 @@ import type { inferRouterOutputs } from "@trpc/server";
 import {
 	ChevronLeft,
 	ChevronRight,
+	Layers,
 	Pencil,
 	Plus,
 	Search,
@@ -17,11 +18,11 @@ import {
 	UserMinus,
 	UserPlus,
 } from "lucide-react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { ListMessage, ListSkeleton } from "@/components/native/list";
+import { AppBarAction, Fab, Page } from "@/components/native/page";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
 import { IconAction } from "@/components/ui/icon-action";
 import { trpc, trpcClient } from "@/utils/trpc";
 import { CommitteeDialog, CommitteeFields } from "./committee-dialog";
@@ -30,6 +31,14 @@ import { committeeError, committeePositionLabels } from "./committee-ui";
 type Detail = inferRouterOutputs<AppRouter>["committee"]["detail"];
 type Member = Detail["members"][number];
 type Division = Detail["divisions"][number];
+const initials = (name: string) =>
+	name
+		.split(/\s+/)
+		.filter(Boolean)
+		.slice(0, 2)
+		.map((part) => part[0]?.toLocaleUpperCase("id"))
+		.join("");
+
 type Editor =
 	| { kind: "committee" | "deleteCommittee" | "addDivision" | "addMember" }
 	| { kind: "division" | "deleteDivision"; division: Division }
@@ -294,6 +303,7 @@ export default function CommitteeDetail({
 	const [editor, setEditor] = useState<Editor | null>(null);
 	const [search, setSearch] = useState("");
 	const [page, setPage] = useState(0);
+	const [divisionFilter, setDivisionFilter] = useState("");
 	const query = useQuery({
 		...trpc.committee.detail.queryOptions({ committeeId }),
 		meta: { errorHandledLocally: true },
@@ -301,33 +311,43 @@ export default function CommitteeDetail({
 	const data = query.data;
 	if (query.isPending)
 		return (
-			<div role="status">
-				<p>Memuat kepanitiaan…</p>
+			<Page title="Kepanitiaan" back="/committees">
+				<ListSkeleton rows={4} label="Memuat kepanitiaan…" />
 				{query.fetchStatus === "paused" && (
-					<p>Koneksi terputus. Sambungkan internet untuk memuat kepanitiaan.</p>
+					<p role="status" className="mt-3 text-muted-foreground text-xs">
+						Koneksi terputus. Sambungkan internet untuk memuat kepanitiaan.
+					</p>
 				)}
-			</div>
+			</Page>
 		);
 	if (query.isError || !data)
 		return (
-			<div role="alert" className="space-y-4">
-				<p>{committeeError(query.error)}</p>
-				<Button variant="outline" onClick={() => void query.refetch()}>
-					Coba kembali
-				</Button>
-				<Link
-					href="/committees"
-					className="focus-ring rounded text-primary hover:underline"
-				>
-					Kembali ke kepanitiaan
-				</Link>
-			</div>
+			<Page title="Kepanitiaan" back="/committees">
+				<ListMessage
+					alert
+					tone="danger"
+					title="Kepanitiaan gagal dimuat"
+					description={committeeError(query.error)}
+					action={
+						<Button variant="outline" onClick={() => void query.refetch()}>
+							Coba kembali
+						</Button>
+					}
+				/>
+			</Page>
 		);
-	const members = data.members.filter((row) =>
-		`${row.name} ${row.nim}`
-			.toLocaleLowerCase("id")
-			.includes(search.trim().toLocaleLowerCase("id")),
+	const activeDivision = data.divisions.some((row) => row.id === divisionFilter)
+		? divisionFilter
+		: "";
+	const members = data.members.filter(
+		(row) =>
+			(!activeDivision || row.divisionId === activeDivision) &&
+			`${row.name} ${row.nim}`
+				.toLocaleLowerCase("id")
+				.includes(search.trim().toLocaleLowerCase("id")),
 	);
+	const memberCount = (divisionId: string) =>
+		data.members.filter((row) => row.divisionId === divisionId).length;
 	const currentPage = Math.min(
 		page,
 		Math.max(0, Math.ceil(members.length / 15) - 1),
@@ -336,43 +356,47 @@ export default function CommitteeDetail({
 		data.divisions.find((row) => row.id === id)?.name ??
 		"Divisi tidak tersedia";
 	return (
-		<section className="resora-page resora-committee resora-committee-detail space-y-6">
-			{query.fetchStatus === "paused" && (
-				<p role="status">
-					Koneksi terputus. Informasi yang sudah dimuat bisa belum terbaru.
-				</p>
-			)}
-			<nav
-				aria-label="Breadcrumb"
-				className="flex flex-wrap gap-2 text-muted-foreground text-sm"
-			>
-				<Link
-					href="/committees"
-					className="focus-ring rounded hover:text-foreground hover:underline"
+		<Page
+			title={data.name}
+			subtitle={`${data.divisions.length} divisi · ${data.members.length} anggota`}
+			back="/committees"
+			className="resora-committee resora-committee-detail"
+			actions={
+				<AppBarAction
+					label={`Edit kepanitiaan ${data.name}`}
+					icon={<Pencil aria-hidden="true" />}
+					onClick={() => setEditor({ kind: "committee" })}
+				/>
+			}
+			fab={
+				data.divisions.length ? (
+					<Fab
+						icon={<UserPlus aria-hidden="true" />}
+						label="Tambah anggota"
+						onClick={() => setEditor({ kind: "addMember" })}
+					/>
+				) : (
+					<Fab
+						icon={<Plus aria-hidden="true" />}
+						label="Tambah divisi"
+						onClick={() => setEditor({ kind: "addDivision" })}
+					/>
+				)
+			}
+		>
+			<div className="grid w-full min-w-0 grid-cols-[minmax(0,1fr)] gap-4">
+				{query.fetchStatus === "paused" && (
+					<p role="status" className="text-muted-foreground text-xs">
+						Koneksi terputus. Informasi yang sudah dimuat bisa belum terbaru.
+					</p>
+				)}
+				<section
+					aria-label="Ringkasan kepanitiaan"
+					className="flex items-start justify-between gap-3 rounded-xl bg-surface p-4 shadow-[var(--elevation-card)] sm:p-5"
 				>
-					Kepanitiaan
-				</Link>
-				<span aria-hidden="true">/</span>
-				<span aria-current="page" className="min-w-0 break-words">
-					{data.name}
-				</span>
-			</nav>
-			<div className="flex flex-wrap items-start justify-between gap-4">
-				<div className="min-w-0 space-y-1.5">
-					<h1 className="break-words font-bold text-2xl tracking-tight">
-						{data.name}
-					</h1>
-					<p className="whitespace-pre-wrap break-words text-muted-foreground text-sm">
+					<p className="min-w-0 whitespace-pre-wrap break-words text-muted-foreground text-sm leading-relaxed">
 						{data.description || "Belum ada deskripsi."}
 					</p>
-				</div>
-				<div className="flex items-center gap-1">
-					<IconAction
-						label={`Edit kepanitiaan ${data.name}`}
-						tooltip="Edit kepanitiaan"
-						icon={<Pencil size={16} aria-hidden="true" />}
-						onClick={() => setEditor({ kind: "committee" })}
-					/>
 					<IconAction
 						tone="danger"
 						label={`Hapus kepanitiaan ${data.name}`}
@@ -382,12 +406,16 @@ export default function CommitteeDetail({
 						icon={<Trash2 size={16} aria-hidden="true" />}
 						onClick={() => setEditor({ kind: "deleteCommittee" })}
 					/>
-				</div>
-			</div>
-			<Card>
-				<CardContent className="space-y-4">
-					<div className="flex flex-wrap items-center justify-between gap-3">
-						<h2 className="font-semibold text-lg">
+				</section>
+				<section
+					aria-labelledby="committee-divisions-heading"
+					className="space-y-3 rounded-xl bg-surface p-4 shadow-[var(--elevation-card)] sm:p-5"
+				>
+					<div className="flex items-center justify-between gap-3">
+						<h2
+							id="committee-divisions-heading"
+							className="font-semibold text-foreground text-lg"
+						>
 							Divisi ({data.divisions.length})
 						</h2>
 						<Button
@@ -404,25 +432,33 @@ export default function CommitteeDetail({
 							Belum ada divisi. Tambahkan divisi sebelum memilih anggota.
 						</p>
 					) : (
-						<ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+						<ul
+							data-keep-cols=""
+							className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3"
+						>
 							{data.divisions.map((division) => {
-								const count = data.members.filter(
-									(row) => row.divisionId === division.id,
-								).length;
+								const count = memberCount(division.id);
 								return (
 									<li
 										key={division.id}
-										className="flex min-w-0 items-center justify-between gap-3 rounded-xl border border-border p-3"
+										className="flex min-w-0 items-center gap-3 rounded-xl bg-surface-subtle py-2 pr-1.5 pl-3"
 									>
-										<div className="min-w-0">
-											<p className="truncate font-semibold text-sm">
+										<span
+											className="n-row-leading"
+											data-tone="accent"
+											aria-hidden="true"
+										>
+											<Layers />
+										</span>
+										<div className="min-w-0 flex-1">
+											<p className="truncate font-semibold text-foreground text-sm">
 												{division.name}
 											</p>
 											<p className="text-muted-foreground text-xs tabular-nums">
 												{count} anggota
 											</p>
 										</div>
-										<div className="flex shrink-0 items-center gap-0.5">
+										<div className="flex shrink-0 items-center">
 											<IconAction
 												size="sm"
 												label={`Ubah nama divisi ${division.name}`}
@@ -450,74 +486,102 @@ export default function CommitteeDetail({
 							})}
 						</ul>
 					)}
-				</CardContent>
-			</Card>
-			<Card>
-				<CardContent className="space-y-4">
-					<div className="flex flex-wrap items-center justify-between gap-3">
-						<h2 className="font-semibold text-lg">
-							Anggota ({data.members.length})
-						</h2>
-						<Button
-							size="sm"
-							leftIcon={<UserPlus size={15} aria-hidden="true" />}
-							disabled={!data.divisions.length}
-							onClick={() => setEditor({ kind: "addMember" })}
-						>
-							Tambah anggota
-						</Button>
-					</div>
-					<div className="max-w-lg space-y-1.5">
-						<Label htmlFor="member-search" className="text-xs">
+				</section>
+				<section
+					aria-labelledby="committee-members-heading"
+					className="space-y-3 rounded-xl bg-surface p-4 shadow-[var(--elevation-card)] sm:p-5"
+				>
+					<h2
+						id="committee-members-heading"
+						className="font-semibold text-foreground text-lg"
+					>
+						Anggota ({data.members.length})
+					</h2>
+					<div className="relative max-w-lg">
+						<Label htmlFor="member-search" className="sr-only">
 							Cari anggota (nama / NIM)
 						</Label>
-						<div className="relative">
-							<Search
-								size={15}
-								aria-hidden="true"
-								className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-muted-foreground"
-							/>
-							<Input
-								id="member-search"
-								type="search"
-								maxLength={100}
-								placeholder="Cari nama atau NIM…"
-								className="pl-9"
-								value={search}
-								onChange={(event) => {
-									setSearch(event.target.value);
-									setPage(0);
-								}}
-							/>
-						</div>
+						<Search
+							size={15}
+							aria-hidden="true"
+							className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-muted-foreground"
+						/>
+						<Input
+							id="member-search"
+							type="search"
+							maxLength={100}
+							placeholder="Cari nama atau NIM…"
+							className="pl-9"
+							value={search}
+							onChange={(event) => {
+								setSearch(event.target.value);
+								setPage(0);
+							}}
+						/>
 					</div>
+					{data.divisions.length > 1 && (
+						<fieldset
+							className="n-chip-row border-0 p-0"
+							style={{ marginInline: 0, paddingInline: 0 }}
+						>
+							<legend className="sr-only">Saring anggota per divisi</legend>
+							{[{ id: "", name: "Semua divisi" }, ...data.divisions].map(
+								(division) => (
+									<button
+										key={division.id || "all"}
+										type="button"
+										className="n-chip"
+										aria-pressed={activeDivision === division.id}
+										onClick={() => {
+											setDivisionFilter(division.id);
+											setPage(0);
+										}}
+									>
+										{division.name}
+										{division.id ? ` · ${memberCount(division.id)}` : ""}
+									</button>
+								),
+							)}
+						</fieldset>
+					)}
 					{!members.length ? (
-						<p className="text-muted-foreground text-sm">
+						<p className="py-2 text-muted-foreground text-sm">
 							Belum ada anggota yang sesuai.
 						</p>
 					) : (
-						<ul className="divide-y divide-border rounded-xl border border-border">
+						<ul className="divide-y divide-border">
 							{members
 								.slice(currentPage * 15, (currentPage + 1) * 15)
 								.map((member) => (
 									<li
 										key={member.userId}
-										className="flex flex-wrap items-center justify-between gap-3 p-3.5 transition-colors hover:bg-surface-subtle/50"
+										className="flex min-w-0 items-start gap-3 py-3 first:pt-1"
 									>
+										<span
+											className="n-row-leading font-semibold text-sm"
+											data-tone={
+												member.actorType === "DT" ? "accent" : "primary"
+											}
+											aria-hidden="true"
+										>
+											{initials(member.name)}
+										</span>
 										<div className="min-w-0 flex-1 space-y-0.5">
-											<h3 className="flex flex-wrap items-center gap-1.5 font-semibold text-sm">
-												<span>{member.name}</span>
-												<span className="rounded-md border border-border bg-surface-subtle px-1.5 py-0.5 font-semibold text-[11px] text-muted-foreground">
+											<h3 className="flex min-w-0 items-center gap-1.5 font-semibold text-foreground text-sm">
+												<span className="truncate">{member.name}</span>
+												<span className="shrink-0 rounded-md bg-surface-subtle px-1.5 py-0.5 font-semibold text-[11px] text-muted-foreground">
 													{member.actorType}
 												</span>
 											</h3>
 											<p className="text-muted-foreground text-xs">
+												{committeePositionLabels[member.positionCode]} ·{" "}
+												{divisionName(member.divisionId)}
+											</p>
+											<p className="text-muted-foreground text-xs tabular-nums">
 												NIM {member.nim}
 												{member.actorType === "DT" && member.buildingName
 													? ` · ${member.buildingName}`
-													: ""}{" "}
-												· {divisionName(member.divisionId)} ·{" "}
-												{committeePositionLabels[member.positionCode]}
+													: ""}
 											</p>
 											{!member.eligible && (
 												<p className="text-warning text-xs">
@@ -526,7 +590,7 @@ export default function CommitteeDetail({
 												</p>
 											)}
 										</div>
-										<div className="flex shrink-0 items-center gap-0.5">
+										<div className="flex shrink-0 items-center">
 											<IconAction
 												size="sm"
 												label={`Edit penugasan ${member.name}`}
@@ -580,17 +644,17 @@ export default function CommitteeDetail({
 							</div>
 						</nav>
 					)}
-				</CardContent>
-			</Card>
-			{editor && (
-				<CommitteeEditor
-					editor={editor}
-					data={data}
-					onClose={() => setEditor(null)}
-					onDeleted={() => router.replace("/committees")}
-				/>
-			)}
-		</section>
+				</section>
+				{editor && (
+					<CommitteeEditor
+						editor={editor}
+						data={data}
+						onClose={() => setEditor(null)}
+						onDeleted={() => router.replace("/committees")}
+					/>
+				)}
+			</div>
+		</Page>
 	);
 }
 

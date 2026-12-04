@@ -294,7 +294,32 @@ export function PenilaianPointsPanel({
 											}}
 										/>
 									</div>
-									<div className="overflow-x-auto">
+									<ul className="grid gap-2 md:hidden">
+										{visibleRows.map((row) => (
+											<li
+												key={row.userId}
+												className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 rounded-xl bg-surface-subtle px-3.5 py-3"
+											>
+												<p className="truncate font-semibold text-foreground text-sm">
+													{row.name}
+												</p>
+												<p className="row-span-2 text-right">
+													<span className="block font-bold text-foreground text-lg tabular-nums leading-tight">
+														{formatPenilaianScore(row.totalAttendancePoints)}
+													</span>
+													<span className="text-[0.6875rem] text-muted-foreground">
+														total poin
+													</span>
+												</p>
+												<p className="text-muted-foreground text-xs tabular-nums leading-relaxed">
+													{row.nim} · hadir {row.attendedCount}/{row.eventCount}{" "}
+													· RESORA {formatPenilaianScore(row.resoraPoints)} ·
+													fallback {formatPenilaianScore(row.fallbackPoints)}
+												</p>
+											</li>
+										))}
+									</ul>
+									<div className="hidden overflow-x-auto md:block">
 										<table className="w-full text-left text-sm">
 											<thead>
 												<tr className="border-border border-b text-muted-foreground text-xs">
@@ -732,15 +757,22 @@ export function PenilaianPointsPanel({
 							Belum ada transaksi poin tercatat pada periode ini.
 						</p>
 					) : (
-						<div className="space-y-2.5">
+						<ul className="divide-y divide-border rounded-xl border border-border bg-surface">
 							{transactionsQuery.data.transactions.map((tx) => (
-								<div
-									key={tx.id}
-									className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-surface p-3.5"
-								>
-									<div className="min-w-0 space-y-1">
-										<div className="flex flex-wrap items-center gap-2">
-											<span className="font-semibold text-foreground text-sm">
+								<li key={tx.id} className="flex items-center gap-3 px-3.5 py-3">
+									<span
+										className={`grid h-11 min-w-14 shrink-0 place-items-center rounded-xl px-2 font-bold text-sm tabular-nums ${
+											tx.transactionType === "ADDITION"
+												? "bg-success-tint text-success"
+												: "bg-danger-tint text-danger"
+										}`}
+									>
+										{tx.transactionType === "ADDITION" ? "+" : "−"}
+										{formatPenilaianScore(tx.points)}
+									</span>
+									<div className="min-w-0 flex-1 space-y-0.5">
+										<div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+											<span className="truncate font-semibold text-foreground text-sm">
 												{tx.targetName ?? tx.targetUserId}
 											</span>
 											<span
@@ -750,13 +782,20 @@ export function PenilaianPointsPanel({
 											</span>
 										</div>
 										<p className="text-foreground text-xs">
-											{tx.transactionType === "ADDITION" ? "+" : "-"}
-											{formatPenilaianScore(tx.points)} poin · {tx.category}
+											<span className="sr-only">
+												{tx.transactionType === "ADDITION"
+													? "Penambahan"
+													: "Pengurangan"}{" "}
+												{formatPenilaianScore(tx.points)} poin ·{" "}
+											</span>
+											{tx.category}
 										</p>
-										<p className="text-muted-foreground text-xs">
-											{tx.reason} · Diajukan oleh{" "}
-											{tx.proposedByName ?? tx.proposedByUserId} (
-											{tx.occurredOn})
+										<p
+											className="line-clamp-1 text-muted-foreground text-xs"
+											title={tx.reason}
+										>
+											{tx.reason} · {tx.proposedByName ?? tx.proposedByUserId} ·{" "}
+											{tx.occurredOn}
 										</p>
 									</div>
 									{canApprovePoints &&
@@ -795,9 +834,9 @@ export function PenilaianPointsPanel({
 												/>
 											</div>
 										)}
-								</div>
+								</li>
 							))}
-						</div>
+						</ul>
 					)}
 				</CardContent>
 			</Card>

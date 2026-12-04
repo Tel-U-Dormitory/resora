@@ -1,13 +1,19 @@
 "use client";
 
+import { BottomSheet } from "@resora/ui/components/bottom-sheet";
 import { Input } from "@resora/ui/components/input";
 import { Textarea } from "@resora/ui/components/textarea";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useState } from "react";
+import {
+	DetailList,
+	ListGroup,
+	ListRow,
+	StatusDot,
+} from "@/components/native/list";
 import { Button } from "@/components/ui/button";
 import { IconAction } from "@/components/ui/icon-action";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { penilaianStatusBadgeClass } from "./penilaian-ui";
 
 export type IndicatorDraft = {
 	commitment: number;
@@ -40,6 +46,21 @@ export type EvaluationTargetItem = {
 
 const PAGE_SIZE = 10;
 
+const INDICATOR_FIELDS = [
+	{ key: "commitment", label: "Komitmen (0–100)", short: "Komitmen" },
+	{ key: "teamwork", label: "Teamwork (0–100)", short: "Teamwork" },
+	{ key: "attitude", label: "Sikap (0–100)", short: "Sikap" },
+	{ key: "contribution", label: "Kontribusi (0–100)", short: "Kontribusi" },
+] as const;
+
+const initials = (name: string) =>
+	name
+		.split(/\s+/)
+		.filter(Boolean)
+		.slice(0, 2)
+		.map((part) => part[0]?.toLocaleUpperCase("id"))
+		.join("");
+
 export function TargetEvaluationList({
 	idPrefix,
 	targets,
@@ -68,6 +89,10 @@ export function TargetEvaluationList({
 		"ALL",
 	);
 	const [page, setPage] = useState(1);
+	const [selectedId, setSelectedId] = useState<string | null>(null);
+	const selected = targets.find((target) => target.userId === selectedId);
+	const selectedDraft =
+		(selected && drafts[selected.userId]) ?? DEFAULT_INDICATOR_DRAFT;
 
 	const doneCount = targets.filter((t) => Boolean(t.submission)).length;
 	const pendingCount = targets.length - doneCount;
@@ -142,111 +167,38 @@ export function TargetEvaluationList({
 					Tidak ada rekan SR yang cocok dengan filter saat ini.
 				</p>
 			) : (
-				<div className="divide-y divide-border rounded-xl border border-border bg-surface">
-					{visible.map((target) => {
-						const draft = drafts[target.userId] ?? DEFAULT_INDICATOR_DRAFT;
-						return (
-							<div key={target.userId} className="space-y-3 p-4">
-								<div className="flex flex-wrap items-center justify-between gap-2">
-									<div className="min-w-0">
-										<p className="truncate font-semibold text-foreground text-sm">
-											{target.name}{" "}
-											<span className="font-normal text-muted-foreground tabular-nums">
-												· {target.nim}
-											</span>
-										</p>
-										<p className="truncate text-muted-foreground text-xs">
-											{target.subtitle}
-										</p>
-									</div>
-									{target.submission && (
-										<span
-											className={`shrink-0 rounded-full border px-2.5 py-1 font-bold text-xs ${penilaianStatusBadgeClass("APPROVED")}`}
-										>
-											Sudah Dinilai
-										</span>
-									)}
-								</div>
-
-								{target.submission ? (
-									<p className="text-muted-foreground text-xs tabular-nums">
-										Komitmen: {target.submission.commitment} · Teamwork:{" "}
-										{target.submission.teamwork} · Sikap:{" "}
-										{target.submission.attitude} · Kontribusi:{" "}
-										{target.submission.contribution}
-									</p>
+				<ListGroup label="Daftar rekan SR yang dinilai">
+					{visible.map((target) => (
+						<ListRow
+							key={target.userId}
+							leading={
+								<span className="font-semibold text-sm">
+									{initials(target.name)}
+								</span>
+							}
+							tone={target.submission ? "success" : "primary"}
+							title={target.name}
+							supporting={[target.nim, target.subtitle]
+								.filter(Boolean)
+								.join(" · ")}
+							trailing={
+								target.submission ? (
+									<StatusDot tone="success">
+										Sudah
+										<span className="sr-only"> dinilai</span>
+									</StatusDot>
 								) : (
-									<div className="space-y-2.5">
-										<div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
-											{(
-												[
-													{ key: "commitment", label: "Komitmen (0–100)" },
-													{ key: "teamwork", label: "Teamwork (0–100)" },
-													{ key: "attitude", label: "Sikap (0–100)" },
-													{ key: "contribution", label: "Kontribusi (0–100)" },
-												] as const
-											).map((field) => {
-												const id = `${idPrefix}-${target.userId}-${field.key}`;
-												return (
-													<div key={field.key} className="space-y-1">
-														<label
-															htmlFor={id}
-															className="block font-medium text-text-secondary text-xs"
-														>
-															{field.label}
-														</label>
-														<Input
-															id={id}
-															type="number"
-															min={0}
-															max={100}
-															step={1}
-															disabled={!canSubmit || isPending}
-															className="min-h-11 tabular-nums"
-															value={draft[field.key]}
-															onChange={(event) => {
-																const parsed = Number(event.target.value);
-																onDraftChange(target.userId, {
-																	...draft,
-																	[field.key]: Number.isFinite(parsed)
-																		? Math.min(
-																				100,
-																				Math.max(0, Math.round(parsed)),
-																			)
-																		: 0,
-																});
-															}}
-														/>
-													</div>
-												);
-											})}
-										</div>
-										<Textarea
-											aria-label={`Catatan untuk ${target.name}`}
-											placeholder={commentPlaceholder}
-											disabled={!canSubmit || isPending}
-											value={draft.comment}
-											onChange={(event) =>
-												onDraftChange(target.userId, {
-													...draft,
-													comment: event.target.value,
-												})
-											}
-										/>
-										<Button
-											type="button"
-											className="min-h-11"
-											disabled={!canSubmit || isPending}
-											onClick={() => onSubmit(target.userId, draft)}
-										>
-											{submitLabel}
-										</Button>
-									</div>
-								)}
-							</div>
-						);
-					})}
-				</div>
+									<StatusDot tone="warning">
+										Belum
+										<span className="sr-only"> dinilai</span>
+									</StatusDot>
+								)
+							}
+							chevron
+							onClick={() => setSelectedId(target.userId)}
+						/>
+					))}
+				</ListGroup>
 			)}
 
 			{totalPages > 1 && (
@@ -274,6 +226,103 @@ export function TargetEvaluationList({
 					</div>
 				</div>
 			)}
+			<BottomSheet
+				open={Boolean(selected)}
+				onOpenChange={(open) => {
+					if (!open) setSelectedId(null);
+				}}
+				title={selected?.name ?? "Penilaian rekan SR"}
+				description={
+					selected
+						? [selected.nim, selected.subtitle].filter(Boolean).join(" · ")
+						: undefined
+				}
+				footer={
+					selected && !selected.submission ? (
+						<Button
+							type="button"
+							size="lg"
+							className="w-full"
+							loading={isPending}
+							disabled={!canSubmit || isPending}
+							onClick={() => onSubmit(selected.userId, selectedDraft)}
+						>
+							{submitLabel}
+						</Button>
+					) : undefined
+				}
+			>
+				{selected?.submission ? (
+					<div className="space-y-3">
+						<StatusDot tone="success">Nilai sudah terkirim</StatusDot>
+						<DetailList
+							items={INDICATOR_FIELDS.map((field) => ({
+								label: field.short,
+								value: (
+									<span className="tabular-nums">
+										{selected.submission?.[field.key]}
+									</span>
+								),
+							}))}
+						/>
+					</div>
+				) : selected ? (
+					<div className="space-y-4">
+						{!canSubmit && (
+							<p role="status" className="text-muted-foreground text-sm">
+								Penilaian ini belum dapat dikirim saat ini.
+							</p>
+						)}
+						<div data-keep-cols="" className="grid grid-cols-2 gap-3">
+							{INDICATOR_FIELDS.map((field) => {
+								const id = `${idPrefix}-${selected.userId}-${field.key}`;
+								return (
+									<div key={field.key} className="space-y-1">
+										<label
+											htmlFor={id}
+											className="block font-medium text-text-secondary text-xs"
+										>
+											{field.label}
+										</label>
+										<Input
+											id={id}
+											type="number"
+											inputMode="numeric"
+											min={0}
+											max={100}
+											step={1}
+											disabled={!canSubmit || isPending}
+											className="min-h-11 tabular-nums"
+											value={selectedDraft[field.key]}
+											onChange={(event) => {
+												const parsed = Number(event.target.value);
+												onDraftChange(selected.userId, {
+													...selectedDraft,
+													[field.key]: Number.isFinite(parsed)
+														? Math.min(100, Math.max(0, Math.round(parsed)))
+														: 0,
+												});
+											}}
+										/>
+									</div>
+								);
+							})}
+						</div>
+						<Textarea
+							aria-label={`Catatan untuk ${selected.name}`}
+							placeholder={commentPlaceholder}
+							disabled={!canSubmit || isPending}
+							value={selectedDraft.comment}
+							onChange={(event) =>
+								onDraftChange(selected.userId, {
+									...selectedDraft,
+									comment: event.target.value,
+								})
+							}
+						/>
+					</div>
+				) : null}
+			</BottomSheet>
 		</div>
 	);
 }

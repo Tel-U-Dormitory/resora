@@ -93,6 +93,13 @@
 	--color-danger: var(--danger);
 	--color-success: var(--success);
 	--color-warning: var(--warning);
+	/* Tint fills (DS v1.3) so bg-*-tint utilities used across features resolve. */
+	--color-primary-tint: var(--primary-tint);
+	--color-accent-tint: var(--accent-tint);
+	--color-success-tint: var(--success-tint);
+	--color-warning-tint: var(--warning-tint);
+	--color-danger-tint: var(--danger-tint);
+	--color-info-tint: var(--info-tint);
 	--radius-sm: var(--workspace-radius-sm, 6px);
 	--radius-md: var(--workspace-radius-md, 10px);
 	--radius-lg: var(--workspace-radius-control, 14px);
