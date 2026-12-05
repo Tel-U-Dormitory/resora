@@ -8,11 +8,18 @@ import {
 } from "@resora/ui/components/tooltip";
 import { Inbox, Menu } from "lucide-react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { UserMenu } from "@/features/identity/public";
+import {
+	persistQueries,
+	restorePersistedQueries,
+} from "@/utils/query-persistence";
+import { queryClient } from "@/utils/trpc";
 import { AppNavigation } from "./app-navigation";
 import { ModeToggle } from "./mode-toggle";
+import { useNavLocation } from "./nav-intent";
+import { PageSkeleton } from "./page-skeleton";
 import { type WorkspaceCapabilities, WorkspaceNav } from "./workspace-nav";
 
 const MENU_STORAGE_KEY = "resora-sidebar-collapsed";
@@ -29,7 +36,31 @@ function nameInitials(name: string) {
 	);
 }
 
+// Pages wait for this account's device cache (a few ms) so they render it
+// instead of starting empty; a slow or missing store never blocks for long.
+function useDeviceCache(userId: string) {
+	const [ready, setReady] = useState(false);
+	useEffect(() => {
+		let active = true;
+		let stop = () => {};
+		const fallback = window.setTimeout(() => setReady(true), 400);
+		void restorePersistedQueries(queryClient, userId).then(() => {
+			if (!active) return;
+			window.clearTimeout(fallback);
+			setReady(true);
+			stop = persistQueries(queryClient, userId);
+		});
+		return () => {
+			active = false;
+			window.clearTimeout(fallback);
+			stop();
+		};
+	}, [userId]);
+	return ready;
+}
+
 export function AppShell({
+	userId,
 	name,
 	departmentCode,
 	canManageEvents,
@@ -48,6 +79,7 @@ export function AppShell({
 	isDitmawa = false,
 	children,
 }: {
+	userId: string;
 	name: string;
 	departmentCode?: string | null;
 	canManageEvents: boolean;
@@ -66,7 +98,15 @@ export function AppShell({
 	isDitmawa?: boolean;
 	children: ReactNode;
 }) {
+	const cacheReady = useDeviceCache(userId);
 	const pathname = usePathname();
+	const searchParams = useSearchParams();
+	const target = useNavLocation();
+	// A tapped destination replaces the old page at once; its own content
+	// arrives when the router finishes (Back still restores the old page).
+	const switching =
+		`${target.pathname}?${target.params.toString()}` !==
+		`${pathname}?${searchParams?.toString() ?? ""}`;
 	const [menuOpen, setMenuOpen] = useState(true);
 	// Desktop "peek": while the menu is collapsed, hovering or focusing the
 	// navigation shows the menu as an overlay without moving the content.
@@ -250,8 +290,14 @@ export function AppShell({
 						id="workspace-content"
 						tabIndex={-1}
 						className="resora-shell-content outline-none"
+						aria-busy={switching || !cacheReady || undefined}
 					>
-						{children}
+						{(switching || !cacheReady) && <PageSkeleton />}
+						{cacheReady && (
+							<div className={switching ? "hidden" : "contents"}>
+								{children}
+							</div>
+						)}
 					</main>
 				</div>
 

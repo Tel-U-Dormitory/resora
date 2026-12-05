@@ -100,7 +100,7 @@ function fixture(file: string) {
 					},
 				},
 			},
-			queryClient: { clear: () => actions.push("clear") },
+			clearClientCache: () => actions.push("clear"),
 		},
 		"next/navigation": {
 			useRouter: () => ({

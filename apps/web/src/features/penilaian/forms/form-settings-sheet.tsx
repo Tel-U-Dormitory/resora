@@ -94,7 +94,9 @@ export function FormSettingsSheet({
 	const createMutation = useMutation({
 		...trpc.penilaian.forms.create.mutationOptions(),
 		onSuccess: (res) => {
-			void queryClient.invalidateQueries();
+			void queryClient.invalidateQueries({
+				queryKey: trpc.penilaian.pathKey(),
+			});
 			onOpenChange(false);
 			onSaved(res.formId);
 		},
@@ -104,7 +106,9 @@ export function FormSettingsSheet({
 	const updateMutation = useMutation({
 		...trpc.penilaian.forms.update.mutationOptions(),
 		onSuccess: (res) => {
-			void queryClient.invalidateQueries();
+			void queryClient.invalidateQueries({
+				queryKey: trpc.penilaian.pathKey(),
+			});
 			onOpenChange(false);
 			onSaved(res.formId);
 		},

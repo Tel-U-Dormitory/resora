@@ -19,13 +19,13 @@ import {
 import type { Route } from "next";
 import Image from "next/image";
 import Link from "next/link";
-import { usePathname, useSearchParams } from "next/navigation";
 import { useState } from "react";
 import {
 	getSidebarGroups,
 	isSidebarLinkActive,
 	type SidebarNavItem,
 } from "@/config/navigation";
+import { markNavigation, useNavLocation } from "./nav-intent";
 import { navigationIcons as icons } from "./navigation-icons";
 import { usePageSubnavState } from "./page-subnav";
 
@@ -45,8 +45,7 @@ const groupIcons: Record<string, LucideIcon> = {
 };
 
 function useActiveMatcher(canManageEvents: boolean) {
-	const pathname = usePathname();
-	const params = useSearchParams();
+	const { pathname, params } = useNavLocation();
 	const view = params.get("view");
 	const registrationView =
 		pathname.endsWith("/registration") ||
@@ -80,8 +79,7 @@ export function WorkspaceNav({
 }) {
 	const groups = getSidebarGroups(capabilities);
 	const isActive = useActiveMatcher(capabilities.canManageEvents);
-	const pathname = usePathname();
-	const params = useSearchParams();
+	const { pathname, params } = useNavLocation();
 	const subnav = usePageSubnavState();
 	const currentUrl = `${pathname}${params.toString() ? `?${params.toString()}` : ""}`;
 	const childActive = (href: string) =>
@@ -102,6 +100,7 @@ export function WorkspaceNav({
 				<Link
 					href="/dashboard"
 					onClick={onNavigate}
+					onNavigate={() => markNavigation("/dashboard")}
 					aria-label="RESORA · Beranda"
 					className="resora-rail-logo focus-ring"
 				>
@@ -189,6 +188,7 @@ export function WorkspaceNav({
 									<Link
 										href={item.href}
 										onClick={onNavigate}
+										onNavigate={() => markNavigation(item.href)}
 										aria-current={active ? "page" : undefined}
 										className="resora-menu-item focus-ring"
 									>
@@ -202,6 +202,7 @@ export function WorkspaceNav({
 													<Link
 														href={child.href as Route}
 														onClick={onNavigate}
+														onNavigate={() => markNavigation(child.href)}
 														aria-current={child.current ? "page" : undefined}
 														className="resora-menu-subitem focus-ring"
 													>

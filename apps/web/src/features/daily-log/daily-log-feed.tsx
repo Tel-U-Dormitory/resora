@@ -14,11 +14,12 @@ import {
 	X,
 } from "lucide-react";
 import Link from "next/link";
-import { useDeferredValue, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { Segmented, StatusDot } from "@/components/native/list";
 import { AppBarAction, Fab, Page } from "@/components/native/page";
 import { Button } from "@/components/ui/button";
 import { trpc } from "@/utils/trpc";
+import { useDebouncedValue } from "@/utils/use-debounced-value";
 import type { DailyLogItem } from "./daily-log-post";
 import { DailyLogTimeline } from "./daily-log-timeline";
 import {
@@ -73,7 +74,7 @@ export function DailyLogFeed({
 	const [draft, setDraft] = useState<Filters>(emptyFilters);
 	const [sheetOpen, setSheetOpen] = useState(false);
 	const [author, setAuthor] = useState<DailyLogItem["author"] | null>(null);
-	const query = useDeferredValue(search.trim());
+	const query = useDebouncedValue(search.trim());
 	const wide = useMediaQuery("(min-width: 1200px)");
 
 	const options = useQuery({

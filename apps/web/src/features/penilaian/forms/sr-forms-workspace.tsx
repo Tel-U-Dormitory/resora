@@ -64,7 +64,9 @@ export function SrFormsWorkspace() {
 			setHighlightedTargetId(nextTarget?.userId ?? null);
 			setSelectedTargetId(null);
 			setAnswers({});
-			void queryClient.invalidateQueries();
+			void queryClient.invalidateQueries({
+				queryKey: trpc.penilaian.pathKey(),
+			});
 		},
 		onError: (err) => {
 			toast.error(penilaianErrorMessage(err));

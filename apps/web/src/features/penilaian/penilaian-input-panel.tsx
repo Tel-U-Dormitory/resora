@@ -68,7 +68,9 @@ export function PenilaianInputPanel({
 		...trpc.penilaian.submitEventScore.mutationOptions(),
 		onSuccess: () => {
 			toast.success("Penilaian event berhasil dikirim.");
-			void queryClient.invalidateQueries();
+			void queryClient.invalidateQueries({
+				queryKey: trpc.penilaian.pathKey(),
+			});
 		},
 		onError: (err) => {
 			toast.error(penilaianErrorMessage(err));
@@ -79,7 +81,9 @@ export function PenilaianInputPanel({
 		...trpc.penilaian.submitDepartmentScore.mutationOptions(),
 		onSuccess: () => {
 			toast.success("Penilaian departemen berhasil dikirim.");
-			void queryClient.invalidateQueries();
+			void queryClient.invalidateQueries({
+				queryKey: trpc.penilaian.pathKey(),
+			});
 		},
 		onError: (err) => {
 			toast.error(penilaianErrorMessage(err));

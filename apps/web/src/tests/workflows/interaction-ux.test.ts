@@ -120,10 +120,8 @@ function loginFixture() {
 			},
 		},
 
-		queryClient: {
-			clear: () => {
-				observed.clears++;
-			},
+		clearClientCache: () => {
+			observed.clears++;
 		},
 		window: {
 			location: {

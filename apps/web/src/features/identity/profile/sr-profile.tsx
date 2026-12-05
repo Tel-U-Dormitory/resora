@@ -37,7 +37,7 @@ import { Button } from "@/components/ui/button";
 import { AttendanceHistoryList } from "@/features/attendance/public";
 import { authClient } from "@/lib/auth-client";
 import { queryErrorMessage } from "@/utils/request-error";
-import { getPersonalTrpc, queryClient } from "@/utils/trpc";
+import { clearClientCache, getPersonalTrpc } from "@/utils/trpc";
 import PasswordChangeForm from "../auth/password-change-form";
 
 const tabs = ["kehadiran", "akun"] as const;
@@ -84,7 +84,7 @@ export default function SrProfile({ userId }: { userId: string }) {
 		const passwordRequired =
 			profile.error.message === "PASSWORD_CHANGE_REQUIRED";
 		if (profile.error.data?.code === "UNAUTHORIZED" || passwordRequired) {
-			queryClient.clear();
+			clearClientCache();
 			router.replace(
 				passwordRequired ? "/change-password" : "/login?reason=session",
 			);
@@ -101,7 +101,7 @@ export default function SrProfile({ userId }: { userId: string }) {
 				toast.error("Belum berhasil keluar. Coba lagi.");
 				return;
 			}
-			queryClient.clear();
+			clearClientCache();
 			router.replace("/login");
 			router.refresh();
 		} catch {

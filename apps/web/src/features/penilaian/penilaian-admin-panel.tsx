@@ -251,7 +251,9 @@ export function PenilaianAdminPanel({
 	});
 
 	const invalidateAll = () => {
-		void queryClient.invalidateQueries();
+		void queryClient.invalidateQueries({
+			queryKey: trpc.penilaian.pathKey(),
+		});
 	};
 
 	const createPeriodMutation = useMutation({

@@ -142,7 +142,9 @@ export function PenilaianPointsPanel({
 			toast.success("Poin kehadiran fallback berhasil dicatat.");
 			setFbActivityTitle("");
 			setFbNotes("");
-			void queryClient.invalidateQueries();
+			void queryClient.invalidateQueries({
+				queryKey: trpc.penilaian.pathKey(),
+			});
 		},
 		onError: (err) => {
 			toast.error(penilaianErrorMessage(err));
@@ -155,7 +157,9 @@ export function PenilaianPointsPanel({
 			toast.success("Usulan poin tambahan/pengurangan berhasil diajukan.");
 			setTxCategory("");
 			setTxReason("");
-			void queryClient.invalidateQueries();
+			void queryClient.invalidateQueries({
+				queryKey: trpc.penilaian.pathKey(),
+			});
 		},
 		onError: (err) => {
 			toast.error(penilaianErrorMessage(err));
@@ -166,7 +170,9 @@ export function PenilaianPointsPanel({
 		...trpc.penilaian.decidePointTransaction.mutationOptions(),
 		onSuccess: () => {
 			toast.success("Keputusan transaksi poin berhasil disimpan.");
-			void queryClient.invalidateQueries();
+			void queryClient.invalidateQueries({
+				queryKey: trpc.penilaian.pathKey(),
+			});
 		},
 		onError: (err) => {
 			toast.error(penilaianErrorMessage(err));

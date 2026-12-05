@@ -106,7 +106,9 @@ export function FormsManagerPanel({
 		...trpc.penilaian.forms.saveQuestions.mutationOptions(),
 		onSuccess: () => {
 			toast.success("Daftar pertanyaan tersimpan.");
-			void queryClient.invalidateQueries();
+			void queryClient.invalidateQueries({
+				queryKey: trpc.penilaian.pathKey(),
+			});
 		},
 		onError: (err) => toast.error(penilaianErrorMessage(err)),
 	});
@@ -115,7 +117,9 @@ export function FormsManagerPanel({
 		...trpc.penilaian.forms.publish.mutationOptions(),
 		onSuccess: () => {
 			toast.success("Formulir dipublikasikan dan siap diisi.");
-			void queryClient.invalidateQueries();
+			void queryClient.invalidateQueries({
+				queryKey: trpc.penilaian.pathKey(),
+			});
 		},
 		onError: (err) => toast.error(penilaianErrorMessage(err)),
 	});
@@ -124,7 +128,9 @@ export function FormsManagerPanel({
 		...trpc.penilaian.forms.close.mutationOptions(),
 		onSuccess: () => {
 			toast.success("Formulir ditutup.");
-			void queryClient.invalidateQueries();
+			void queryClient.invalidateQueries({
+				queryKey: trpc.penilaian.pathKey(),
+			});
 		},
 		onError: (err) => toast.error(penilaianErrorMessage(err)),
 	});
@@ -134,7 +140,9 @@ export function FormsManagerPanel({
 		onSuccess: () => {
 			toast.success("Draft formulir dihapus.");
 			setSelectedFormId(null);
-			void queryClient.invalidateQueries();
+			void queryClient.invalidateQueries({
+				queryKey: trpc.penilaian.pathKey(),
+			});
 		},
 		onError: (err) => toast.error(penilaianErrorMessage(err)),
 	});
