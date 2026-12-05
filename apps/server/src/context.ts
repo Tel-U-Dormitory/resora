@@ -1,5 +1,6 @@
 import type { Context as ApiContext } from "@resora/api/context";
 import type { Auth, AuthConfig } from "@resora/auth";
+import { getActiveIdentity } from "@resora/auth/sr-access";
 import type { Database } from "@resora/db";
 import type { ObjectStorage } from "@resora/storage";
 import type { CreateExpressContextOptions } from "@trpc/server/adapters/express";
@@ -37,7 +38,15 @@ export async function createContext(
 				Math.round(performance.now() - sessionStarted),
 			);
 	}
+	let identity: ReturnType<typeof getActiveIdentity> | undefined;
+	const userId = session?.user.id;
 	return {
+		loadIdentity: userId
+			? () => {
+					identity ??= getActiveIdentity(db, userId);
+					return identity;
+				}
+			: undefined,
 		db,
 		storage: services.storage,
 		session,

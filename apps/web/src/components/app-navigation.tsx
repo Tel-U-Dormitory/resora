@@ -4,7 +4,7 @@ import { BottomSheet } from "@resora/ui/components/bottom-sheet";
 import { Grip, House, Inbox, QrCode, UserRound } from "lucide-react";
 import type { Route } from "next";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
 	getAppItems,
@@ -12,6 +12,7 @@ import {
 	getUpcomingAppItems,
 	type SidebarNavIcon,
 } from "@/config/navigation";
+import { markNavigation, useNavLocation } from "./nav-intent";
 import { navigationIcons } from "./navigation-icons";
 
 type Capabilities = Parameters<typeof getAppItems>[0];
@@ -49,7 +50,7 @@ export const appTone: Record<SidebarNavIcon, string> = {
  */
 export function AppNavigation(capabilities: Capabilities) {
 	const { isSr, isDt = false, isDitmawa = false } = capabilities;
-	const pathname = usePathname();
+	const { pathname } = useNavLocation();
 	const router = useRouter();
 	const [open, setOpen] = useState(false);
 	const trigger = useRef<HTMLButtonElement>(null);
@@ -103,6 +104,7 @@ export function AppNavigation(capabilities: Capabilities) {
 		}
 	}, []);
 	const go = (href: Route) => {
+		markNavigation(href);
 		setOpen(false);
 		if (pushed.current) {
 			pushed.current = false;
@@ -121,6 +123,7 @@ export function AppNavigation(capabilities: Capabilities) {
 							<Link
 								key={href}
 								href={href}
+								onNavigate={() => markNavigation(href)}
 								className="n-nav-item"
 								aria-current={current ? "page" : undefined}
 							>
@@ -149,7 +152,12 @@ export function AppNavigation(capabilities: Capabilities) {
 					)}
 				</nav>
 				{(isSr || isDt) && (
-					<Link href="/scan" className="n-nav-scan" aria-label="Scan QR">
+					<Link
+						href="/scan"
+						onNavigate={() => markNavigation("/scan")}
+						className="n-nav-scan"
+						aria-label="Scan QR"
+					>
 						<QrCode aria-hidden="true" />
 					</Link>
 				)}

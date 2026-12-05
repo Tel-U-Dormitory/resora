@@ -9,7 +9,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { authClient } from "@/lib/auth-client";
-import { queryClient, trpc } from "@/utils/trpc";
+import { clearClientCache, queryClient, trpc } from "@/utils/trpc";
 
 export default function PasswordChangeForm({
 	mandatory = true,
@@ -92,7 +92,7 @@ export default function PasswordChangeForm({
 							});
 							if (result.error) {
 								if (result.error.status === 401) {
-									queryClient.clear();
+									clearClientCache();
 									router.replace("/login?reason=session");
 									router.refresh();
 									return;
@@ -104,7 +104,7 @@ export default function PasswordChangeForm({
 								);
 								return;
 							}
-							if (mandatory) queryClient.clear();
+							if (mandatory) clearClientCache();
 							else
 								await queryClient.invalidateQueries({
 									queryKey: trpc.identity.pathKey(),

@@ -18,7 +18,7 @@ import {
 	TriangleAlert,
 } from "lucide-react";
 import type { Route } from "next";
-import { type ReactNode, useDeferredValue, useState } from "react";
+import { type ReactNode, useState } from "react";
 import {
 	ListGroup,
 	ListMessage,
@@ -32,6 +32,7 @@ import { AppBarAction, Page } from "@/components/native/page";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { trpc, trpcClient } from "@/utils/trpc";
+import { useDebouncedValue } from "@/utils/use-debounced-value";
 import {
 	ASPIRATION_CATEGORIES,
 	ASPIRATION_CATEGORY_LABELS,
@@ -85,7 +86,7 @@ export function AspirationManageList() {
 	const [filters, setFilters] = useState<Filters>(emptyFilters);
 	const [draft, setDraft] = useState<Filters>(emptyFilters);
 	const [sheetOpen, setSheetOpen] = useState(false);
-	const query = useDeferredValue(search.trim());
+	const query = useDebouncedValue(search.trim());
 
 	const summary = useQuery({
 		...trpc.aspiration.summary.queryOptions(),

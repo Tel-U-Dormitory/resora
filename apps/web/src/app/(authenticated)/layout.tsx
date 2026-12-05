@@ -19,6 +19,7 @@ export default async function AuthenticatedLayout({
 	if (session.requiresPasswordChange) redirect("/change-password");
 	return (
 		<AppShell
+			userId={session.userId}
 			name={session.name}
 			departmentCode={session.departmentCode}
 			canManageEvents={session.canManageInternalEvents}

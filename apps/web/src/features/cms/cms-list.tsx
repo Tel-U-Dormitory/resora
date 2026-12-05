@@ -18,7 +18,7 @@ import {
 	Trophy,
 } from "lucide-react";
 import type { Route } from "next";
-import { useDeferredValue, useState } from "react";
+import { useState } from "react";
 import { toast } from "sonner";
 import {
 	ListGroup,
@@ -33,6 +33,7 @@ import { AppBarAction, Fab, Page } from "@/components/native/page";
 import { Button } from "@/components/ui/button";
 import { IconAction } from "@/components/ui/icon-action";
 import { trpc, trpcClient } from "@/utils/trpc";
+import { useDebouncedValue } from "@/utils/use-debounced-value";
 import {
 	CMS_CATEGORIES,
 	CMS_CATEGORY_LABELS,
@@ -68,7 +69,7 @@ export function CmsContentList() {
 	const [status, setStatus] = useState<CmsStatus | "">("");
 	const [page, setPage] = useState(0);
 	const [sheetOpen, setSheetOpen] = useState(false);
-	const query = useDeferredValue(search.trim());
+	const query = useDebouncedValue(search.trim());
 
 	const listQuery = useQuery({
 		...trpc.cms.list.queryOptions({

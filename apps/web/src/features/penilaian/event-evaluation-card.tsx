@@ -36,7 +36,9 @@ export function EventEvaluationCard({ eventId }: { eventId: string }) {
 		...trpc.penilaian.submitEventScore.mutationOptions(),
 		onSuccess: () => {
 			toast.success("Penilaian rekan event berhasil dikirim.");
-			void queryClient.invalidateQueries();
+			void queryClient.invalidateQueries({
+				queryKey: trpc.penilaian.pathKey(),
+			});
 		},
 		onError: (err) => {
 			toast.error(penilaianErrorMessage(err));

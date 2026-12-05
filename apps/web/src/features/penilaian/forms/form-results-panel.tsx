@@ -64,7 +64,9 @@ export function FormResultsPanel({
 			toast.success("Respons dikecualikan dari rekap.");
 			setExclusionModal(null);
 			setReason("");
-			void queryClient.invalidateQueries();
+			void queryClient.invalidateQueries({
+				queryKey: trpc.penilaian.pathKey(),
+			});
 		},
 		onError: (err) => toast.error(penilaianErrorMessage(err)),
 	});
@@ -75,7 +77,9 @@ export function FormResultsPanel({
 			toast.success("Respons dipulihkan ke rekap.");
 			setExclusionModal(null);
 			setReason("");
-			void queryClient.invalidateQueries();
+			void queryClient.invalidateQueries({
+				queryKey: trpc.penilaian.pathKey(),
+			});
 		},
 		onError: (err) => toast.error(penilaianErrorMessage(err)),
 	});

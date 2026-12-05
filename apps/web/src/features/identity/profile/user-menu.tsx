@@ -15,7 +15,7 @@ import { useRouter } from "next/navigation";
 import { type RefObject, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { authClient } from "@/lib/auth-client";
-import { queryClient } from "@/utils/trpc";
+import { clearClientCache } from "@/utils/trpc";
 
 export default function UserMenu({
 	name,
@@ -68,7 +68,7 @@ export default function UserMenu({
 				toast.error("Sesi belum berhasil diakhiri. Coba kembali.");
 				return;
 			}
-			queryClient.clear();
+			clearClientCache();
 			onNavigate?.();
 			router.replace("/login");
 			router.refresh();

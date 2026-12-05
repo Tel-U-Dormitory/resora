@@ -158,11 +158,17 @@ export async function readPeriodAttendancePoints(
 	tx: Database | DatabaseTransaction,
 	periodId: string,
 	selectedEventIds?: string[],
+	onlyUserId?: string,
+	knownPeriod?: Awaited<ReturnType<typeof readSrPeriod>>,
 ) {
-	const period = await readSrPeriod(tx, periodId);
+	const period = knownPeriod ?? (await readSrPeriod(tx, periodId));
 	if (!period)
 		throw new TRPCError({ code: "NOT_FOUND", message: "PERIOD_NOT_FOUND" });
-	const roster = await readSrPeriodRoster(tx, periodId);
+	const periodRoster = await readSrPeriodRoster(tx, periodId);
+	// Points are computed per person, so a single-user read can narrow the roster.
+	const roster = onlyUserId
+		? periodRoster.filter((row) => row.userId === onlyUserId)
+		: periodRoster;
 	const eligibleEvents = await closedEventsForScoring(
 		tx,
 		period.startsOn,
@@ -322,7 +328,18 @@ export async function ownAttendanceDashboardSummary(
 				};
 			}
 
-			const recap = await readPeriodAttendancePoints(tx, current.periodId);
+			const recap = await readPeriodAttendancePoints(
+				tx,
+				current.periodId,
+				undefined,
+				live.userId,
+				{
+					id: current.periodId,
+					name: current.name,
+					startsOn: current.startsOn,
+					endsOn: current.endsOn,
+				},
+			);
 			const own = recap.participants.find((p) => p.userId === live.userId);
 			if (!own) {
 				return {

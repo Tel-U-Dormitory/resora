@@ -12,8 +12,10 @@ import { and, asc, desc, eq } from "drizzle-orm";
 import type { z } from "zod";
 import {
 	invitationSnapshots,
+	invitationSnapshotsForEvents,
 	listEvaluatableEvents,
 	readEvent,
+	readEvents,
 } from "../events/events.public";
 import {
 	getLiveOperationalIdentity,
@@ -252,15 +254,24 @@ export async function listMyEventEvaluationTasks(
 				]),
 			);
 
+			const eventIds = periodEvents.map((pe) => pe.eventId);
+			const eventsById = new Map(
+				(await readEvents(tx, eventIds)).map((event) => [event.id, event]),
+			);
+			const rosters = Map.groupBy(
+				await invitationSnapshotsForEvents(tx, eventIds),
+				(row) => row.eventId,
+			);
+
 			const tasks = [];
 			for (const pe of periodEvents) {
-				const [event] = await readEvent(tx, pe.eventId);
+				const event = eventsById.get(pe.eventId);
 				if (
 					!event ||
 					(event.status !== "PUBLISHED" && event.status !== "CLOSED")
 				)
 					continue;
-				const roster = await invitationSnapshots(tx, pe.eventId);
+				const roster = rosters.get(pe.eventId) ?? [];
 				const isParticipant = roster.some(
 					(member) => member.userId === live.userId,
 				);

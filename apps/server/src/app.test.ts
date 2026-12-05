@@ -196,6 +196,22 @@ test("session/tRPC 5xx diagnostics cover context and resolver failures without s
 			]);
 		}
 		expect(records).toHaveLength(5);
+		// A streamed batch answers 200 but its failure must still be recorded.
+		failAuth = failContext = false;
+		failQuery = true;
+		const streamed = await fetch(`${base}/trpc/privateData?batch=1`, {
+			headers: { "trpc-accept": "application/jsonl" },
+		});
+		expect(streamed.status).toBe(200);
+		expect(streamed.headers.get("cache-control")).toBe(
+			"no-store, no-transform",
+		);
+		expect(await streamed.text()).not.toContain("synthetic-private");
+		expect(records.at(-1)?.[1]).toMatchObject({
+			status: 500,
+			outcome: "ERROR",
+		});
+		records.pop();
 		expect(JSON.stringify(records)).not.toMatch(
 			/synthetic|cookie|secret|query|127\.0|postgresql|stack/i,
 		);
@@ -214,6 +230,21 @@ test("session/tRPC 5xx diagnostics cover context and resolver failures without s
 	} finally {
 		log.mockRestore();
 	}
+});
+
+test("cross-origin preflight allows the header sent by the streaming link", async () => {
+	const response = await fetch(`${base}/trpc/privateData`, {
+		method: "OPTIONS",
+		headers: {
+			origin,
+			"access-control-request-method": "GET",
+			"access-control-request-headers": "trpc-accept",
+		},
+	});
+	expect(response.headers.get("access-control-allow-origin")).toBe(origin);
+	expect(response.headers.get("access-control-allow-headers")).toContain(
+		"trpc-accept",
+	);
 });
 
 async function post(

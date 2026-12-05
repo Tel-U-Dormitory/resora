@@ -110,6 +110,11 @@ live Identity, with record/grant ordering preserved. Check-in keeps SHARE locks 
 unique conflict handling; administrative mutations keep UPDATE locks. Exactly-one
 session, immutable binding and append-only triggers remain in place.
 
+**2026-12-05:** `violations.statistics` and `committee.ownMemberships` recheck the
+live identity without row locks, inside one repeatable-read, read-only transaction.
+A revocation committing during such a read applies from the next request. Writes
+keep their locks.
+
 Cross-owner reporting composes materialized data inside repeatable-read transactions.
 Recap starts from ordered invitation snapshots and merges Attendance records by user
 ID. Own history paginates invited Events first, then reads sessions/records in a batch;

@@ -10,7 +10,7 @@ import { toast } from "sonner";
 import { ModeToggle } from "@/components/mode-toggle";
 import { Button } from "@/components/ui/button";
 import { authClient } from "@/lib/auth-client";
-import { queryClient } from "@/utils/trpc";
+import { clearClientCache } from "@/utils/trpc";
 import { formatAppVersion } from "./app-version";
 
 export default function LoginForm({
@@ -258,7 +258,7 @@ export default function LoginForm({
 										);
 										return;
 									}
-									queryClient.clear();
+									clearClientCache();
 									setStatus("redirecting");
 									window.location.replace("/dashboard");
 									redirecting = true;

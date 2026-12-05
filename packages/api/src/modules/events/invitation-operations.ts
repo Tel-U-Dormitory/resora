@@ -102,6 +102,17 @@ export async function invitationSnapshots(
 		.where(eq(eventParticipants.eventId, eventId));
 }
 
+export async function invitationSnapshotsForEvents(
+	db: Db,
+	eventIds: string[],
+): Promise<InvitationFact[]> {
+	if (!eventIds.length) return [];
+	return await db
+		.select(invitationFields)
+		.from(eventParticipants)
+		.where(inArray(eventParticipants.eventId, eventIds));
+}
+
 export async function reportInvitationSnapshots(db: Db, eventId: string) {
 	return await db
 		.select({
