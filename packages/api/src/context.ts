@@ -1,9 +1,13 @@
 import type { AuthConfig, Session } from "@resora/auth";
+import type { ActiveIdentity } from "@resora/auth/sr-access";
 import type { Database } from "@resora/db";
 import type { ObjectStorage } from "@resora/storage";
 
 export type Context = {
 	session: Session | null;
+	// Shares one identity read between the procedures of a single HTTP request.
+	// Never cache across requests: revocation must apply to the next one.
+	loadIdentity?: () => Promise<ActiveIdentity | null>;
 	db: Database;
 	storage?: ObjectStorage;
 	qrSigningSecret?: string;

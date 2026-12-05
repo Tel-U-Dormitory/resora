@@ -15,7 +15,10 @@ import { TRPCError } from "@trpc/server";
 import { and, asc, desc, eq } from "drizzle-orm";
 import type { z } from "zod";
 import { readPeriodAttendancePoints } from "../attendance/attendance.public";
-import { invitationSnapshots, readEvent } from "../events/events.public";
+import {
+	invitationSnapshotsForEvents,
+	readEvents,
+} from "../events/events.public";
 import {
 	getLiveOperationalIdentity,
 	getUserDisplayNames,
@@ -112,21 +115,21 @@ export async function loadLivePeriodComputation(
 			),
 	]);
 
-	const periodEvents = [];
-	for (const pe of periodEventRows) {
-		const [[event], participants] = await Promise.all([
-			readEvent(tx, pe.eventId),
-			invitationSnapshots(tx, pe.eventId),
-		]);
-		periodEvents.push({
-			periodEventId: pe.id,
-			eventId: pe.eventId,
-			title: event?.title ?? pe.eventId,
-			category: pe.category,
-			isMandatory: pe.isMandatory,
-			rosterUserIds: participants.map((p) => p.userId),
-		});
-	}
+	const eventIds = periodEventRows.map((pe) => pe.eventId);
+	const [eventRows, invitationRows] = await Promise.all([
+		readEvents(tx, eventIds),
+		invitationSnapshotsForEvents(tx, eventIds),
+	]);
+	const titles = new Map(eventRows.map((event) => [event.id, event.title]));
+	const rosters = Map.groupBy(invitationRows, (row) => row.eventId);
+	const periodEvents = periodEventRows.map((pe) => ({
+		periodEventId: pe.id,
+		eventId: pe.eventId,
+		title: titles.get(pe.eventId) ?? pe.eventId,
+		category: pe.category,
+		isMandatory: pe.isMandatory,
+		rosterUserIds: (rosters.get(pe.eventId) ?? []).map((p) => p.userId),
+	}));
 
 	const attendanceByUserId = new Map<
 		string,
@@ -523,11 +526,17 @@ export async function listCorrectableScores(
 					.orderBy(desc(evaluationDepartmentScores.submittedAt)),
 			]);
 
-			const eventTitleMap = new Map<string, string>();
-			for (const pe of periodEvents) {
-				const [event] = await readEvent(tx, pe.eventId);
-				eventTitleMap.set(pe.id, event?.title ?? pe.eventId);
-			}
+			const titles = new Map(
+				(
+					await readEvents(
+						tx,
+						periodEvents.map((pe) => pe.eventId),
+					)
+				).map((event) => [event.id, event.title]),
+			);
+			const eventTitleMap = new Map(
+				periodEvents.map((pe) => [pe.id, titles.get(pe.eventId) ?? pe.eventId]),
+			);
 
 			const names = await getUserDisplayNames(tx, [
 				...eventScoreRows.flatMap((row) => [

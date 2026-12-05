@@ -264,3 +264,14 @@ export async function listInvitedEventsForUsers(
 		)
 		.orderBy(desc(events.startsAt), asc(events.id));
 }
+
+export async function readEvents(
+	db: Db,
+	eventIds: string[],
+): Promise<EventFact[]> {
+	if (!eventIds.length) return [];
+	return await db
+		.select(eventFactFields)
+		.from(events)
+		.where(inArray(events.id, eventIds));
+}

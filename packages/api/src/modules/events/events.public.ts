@@ -70,12 +70,14 @@ export {
 	lockEventForManagement,
 	readEvent,
 	readEventSummaries,
+	readEvents,
 } from "./event-queries";
 export {
 	addInvitationSnapshots,
 	invitationForUser,
 	invitationIds,
 	invitationSnapshots,
+	invitationSnapshotsForEvents,
 	ownInvitedEventHistory,
 	removeInvitationsBeforeAttendance,
 	reportInvitationSnapshots,

@@ -294,8 +294,11 @@ beforeEach(() => {
 		events: [],
 		participants: [],
 	});
-	eventSpy = spyOn(eventsPublic, "readEvent").mockResolvedValue([]);
-	inviteSpy = spyOn(eventsPublic, "invitationSnapshots").mockResolvedValue([]);
+	eventSpy = spyOn(eventsPublic, "readEvents").mockResolvedValue([]);
+	inviteSpy = spyOn(
+		eventsPublic,
+		"invitationSnapshotsForEvents",
+	).mockResolvedValue([]);
 });
 
 afterEach(() => {

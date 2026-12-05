@@ -15,7 +15,7 @@ import { TRPCError } from "@trpc/server";
 import { and, desc, eq } from "drizzle-orm";
 import type { z } from "zod";
 import { csvCell } from "../../utils/csv";
-import { readEvent } from "../events/events.public";
+import { readEvents } from "../events/events.public";
 import {
 	getUserDisplayNames,
 	readOperationalIdentity,
@@ -200,18 +200,26 @@ async function loadMemberDetailedBreakdown(
 		  }
 		| undefined;
 
-	const rawEventTitleMap = new Map<string, string>();
-	for (const pe of periodEvents) {
-		const storedTitle = cb?.eventBreakdowns?.find(
-			(item) => item.periodEventId === pe.id,
-		)?.title;
-		if (storedTitle) {
-			rawEventTitleMap.set(pe.id, storedTitle);
-		} else {
-			const [evt] = await readEvent(tx, pe.eventId);
-			rawEventTitleMap.set(pe.id, evt?.title ?? pe.eventId);
-		}
-	}
+	const storedTitles = new Map(
+		(cb?.eventBreakdowns ?? []).map((item) => [item.periodEventId, item.title]),
+	);
+	// Only events without a stored title need a read, and one read covers all.
+	const missingTitles = new Map(
+		(
+			await readEvents(
+				tx,
+				periodEvents
+					.filter((pe) => !storedTitles.get(pe.id))
+					.map((pe) => pe.eventId),
+			)
+		).map((event) => [event.id, event.title]),
+	);
+	const rawEventTitleMap = new Map(
+		periodEvents.map((pe) => [
+			pe.id,
+			storedTitles.get(pe.id) || missingTitles.get(pe.eventId) || pe.eventId,
+		]),
+	);
 
 	const eventIndicatorMap = new Map<
 		string,

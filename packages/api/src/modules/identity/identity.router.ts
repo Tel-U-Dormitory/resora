@@ -212,7 +212,8 @@ export const identityRouter = router({
 	}),
 	session: publicProcedure.query(async ({ ctx }) => {
 		if (!ctx.session) return null;
-		const identity = await getActiveIdentity(ctx.db, ctx.session.user.id);
+		const identity = await (ctx.loadIdentity?.() ??
+			getActiveIdentity(ctx.db, ctx.session.user.id));
 		if (!identity) return null;
 		return {
 			userId: identity.userId,

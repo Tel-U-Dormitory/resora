@@ -132,7 +132,10 @@ export function createApp(
 		if (operation) {
 			const started = Date.now();
 			res.once("finish", () => {
-				const status = res.statusCode;
+				const status =
+					res.locals.procedureFailed && res.statusCode < 500
+						? 500
+						: res.statusCode;
 				if (
 					!authMutation &&
 					status < 500 &&
@@ -190,8 +193,25 @@ export function createApp(
 	// Public landing-page delivery: mounted before the credentialed CORS policy.
 	app.use("/api/public/cms", createPublicCmsRouter(services));
 	app.use("/api/public/aspirasi", createPublicAspirationRouter(services));
+	app.use("/trpc", (_req, res, next) => {
+		// A streamed response can fail after it has started (for example when
+		// Varlock blocks a leaked secret). Without a listener Node turns that
+		// into an uncaught error and the whole API process exits.
+		res.on("error", () => {
+			res.locals.procedureFailed = true;
+			console.info("TRPC_RESPONSE_STREAM_ERROR");
+		});
+		next();
+	});
 	app.use(["/api/auth", "/trpc", "/api/admin"], (_req, res, next) => {
-		res.set("Cache-Control", "no-store");
+		// `no-transform` on streamed batches stops the Next.js proxy from gzipping
+		// them, which held every result back until the slowest one finished.
+		res.set(
+			"Cache-Control",
+			_req.get("trpc-accept") === "application/jsonl"
+				? "no-store, no-transform"
+				: "no-store",
+		);
 		next();
 	});
 	app.use(["/trpc", "/api/admin"], (req, res, next) => {
@@ -213,7 +233,8 @@ export function createApp(
 			origin: (requestOrigin, done) =>
 				done(null, requestOrigin === trustedOrigin),
 			methods: ["GET", "POST", "OPTIONS"],
-			allowedHeaders: ["Content-Type", "Authorization"],
+			// `trpc-accept` is sent by the streaming batch link.
+			allowedHeaders: ["Content-Type", "Authorization", "trpc-accept"],
 			exposedHeaders: ["Content-Disposition"],
 			credentials: true,
 		}),
@@ -328,6 +349,13 @@ export function createApp(
 		"/trpc",
 		createExpressMiddleware({
 			router: appRouter,
+			// Streamed batches send HTTP 200 before procedures finish; flag failures
+			// so the request log above still records them.
+			onError: ({ error, req }) => {
+				const res = (req as express.Request).res;
+				if (error.code === "INTERNAL_SERVER_ERROR" && res)
+					res.locals.procedureFailed = true;
+			},
 			createContext: async (opts) => ({
 				...(await createContext(services, opts)),
 				// Same selection as the auth limiter; used by public form rate limits.

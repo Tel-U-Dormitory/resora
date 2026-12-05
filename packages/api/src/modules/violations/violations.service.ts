@@ -37,6 +37,7 @@ import {
 	getLiveOperationalIdentity,
 	getUserDisplayNames,
 	hasSuperadminPrivilege,
+	readOperationalIdentity,
 } from "../identity/identity.public";
 import type {
 	createViolationSchema,
@@ -827,6 +828,61 @@ export async function updateViolation(
 	}
 }
 
+export function summarizeViolationGroups<
+	Group extends {
+		date: string;
+		buildingId: string | null;
+		buildingName: string | null;
+		violationType: string;
+		count: number;
+	},
+>(groups: Group[]) {
+	let total = 0;
+	const buildings = new Map<
+		string,
+		Pick<Group, "buildingId" | "buildingName" | "count">
+	>();
+	const types = new Map<string, Pick<Group, "violationType" | "count">>();
+	const days = new Map<
+		string,
+		Pick<Group, "date" | "buildingId" | "buildingName" | "count">
+	>();
+	for (const group of groups) {
+		const { date, buildingId, buildingName, violationType, count } = group;
+		total += count;
+		const buildingKey = JSON.stringify([buildingId, buildingName]);
+		buildings.set(buildingKey, {
+			buildingId,
+			buildingName,
+			count: (buildings.get(buildingKey)?.count ?? 0) + count,
+		});
+		types.set(violationType, {
+			violationType,
+			count: (types.get(violationType)?.count ?? 0) + count,
+		});
+		const dayKey = JSON.stringify([date, buildingId, buildingName]);
+		days.set(dayKey, {
+			date,
+			buildingId,
+			buildingName,
+			count: (days.get(dayKey)?.count ?? 0) + count,
+		});
+	}
+	const byCountThen = (a: number, b: number, x: string, y: string) =>
+		b - a || x.localeCompare(y);
+	return {
+		total,
+		byBuilding: [...buildings.values()].sort((a, b) =>
+			byCountThen(a.count, b.count, a.buildingName ?? "", b.buildingName ?? ""),
+		),
+		byType: [...types.values()].sort((a, b) =>
+			byCountThen(a.count, b.count, a.violationType, b.violationType),
+		),
+		// Map keeps first-seen order, which is the query's (date, building) order.
+		trend: [...days.values()],
+	};
+}
+
 export async function violationsStatistics(
 	db: Database,
 	identity: ActiveIdentity,
@@ -835,7 +891,7 @@ export async function violationsStatistics(
 	authorize(identity);
 	return db.transaction(
 		async (tx) => {
-			const live = await getLiveOperationalIdentity(tx, identity.userId);
+			const live = await readOperationalIdentity(tx, identity.userId);
 			authorize(live);
 			if (!live) fail("VIOLATIONS_ACCESS_DENIED", "FORBIDDEN");
 			const filter = and(
@@ -849,52 +905,31 @@ export async function violationsStatistics(
 					? eq(violationsReports.violationType, input.violationType)
 					: undefined,
 			);
-			const [total] = await tx
-				.select({ total: count() })
-				.from(violationsReports)
-				.where(filter);
-			const byBuilding = await tx
+			// One grouped read; the totals are summed from it to save round trips.
+			const groups = await tx
 				.select({
+					date: violationsReports.incidentDate,
 					buildingId: violationsReports.recordedBuildingId,
 					buildingName: violationsReports.recordedBuildingName,
-					count: count(),
-				})
-				.from(violationsReports)
-				.where(filter)
-				.groupBy(
-					violationsReports.recordedBuildingId,
-					violationsReports.recordedBuildingName,
-				)
-				.orderBy(desc(count()), violationsReports.recordedBuildingName);
-			const byType = await tx
-				.select({
 					violationType: violationsReports.violationType,
 					count: count(),
 				})
 				.from(violationsReports)
 				.where(filter)
-				.groupBy(violationsReports.violationType)
-				.orderBy(desc(count()), violationsReports.violationType);
-			const trend = await tx
-				.select({
-					date: violationsReports.incidentDate,
-					buildingId: violationsReports.recordedBuildingId,
-					buildingName: violationsReports.recordedBuildingName,
-					count: count(),
-				})
-				.from(violationsReports)
-				.where(filter)
 				.groupBy(
 					violationsReports.incidentDate,
 					violationsReports.recordedBuildingId,
 					violationsReports.recordedBuildingName,
+					violationsReports.violationType,
 				)
 				.orderBy(
 					violationsReports.incidentDate,
 					violationsReports.recordedBuildingName,
 				);
+			const { total, byBuilding, byType, trend } =
+				summarizeViolationGroups(groups);
 			return {
-				totalActive: total?.total ?? 0,
+				totalActive: total,
 				byBuilding,
 				byType,
 				trend,
@@ -909,6 +944,6 @@ export async function violationsStatistics(
 				},
 			};
 		},
-		{ isolationLevel: "repeatable read" },
+		{ isolationLevel: "repeatable read", accessMode: "read only" },
 	);
 }
