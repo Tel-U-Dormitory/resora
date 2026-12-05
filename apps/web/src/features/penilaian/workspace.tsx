@@ -1,9 +1,17 @@
 "use client";
 
+import { BottomSheet } from "@resora/ui/components/bottom-sheet";
 import { Select } from "@resora/ui/components/select";
 import { useQuery } from "@tanstack/react-query";
+import { CalendarRange } from "lucide-react";
 import { useMemo, useState } from "react";
-import { ListMessage, ListSkeleton } from "@/components/native/list";
+import {
+	DetailList,
+	ListGroup,
+	ListMessage,
+	ListRow,
+	ListSkeleton,
+} from "@/components/native/list";
 import { Page } from "@/components/native/page";
 import { usePageSubnav, useUrlTab } from "@/components/page-subnav";
 import { Card, CardContent } from "@/components/ui/card";
@@ -25,6 +33,7 @@ type TabId = "recap" | "input" | "points" | "analytics" | "forms" | "manage";
 
 export function PenilaianWorkspace() {
 	const [selectedPeriodId, setSelectedPeriodId] = useState("");
+	const [scheduleOpen, setScheduleOpen] = useState(false);
 
 	const capsQuery = useQuery({
 		...trpc.penilaian.myCapabilities.queryOptions(),
@@ -126,13 +135,13 @@ export function PenilaianWorkspace() {
 			subtitle={pageSubtitle}
 			toolbar={
 				availableTabs.length > 1 ? (
-					<fieldset className="n-chip-row resora-subnav-tabs border-0 p-0 print:hidden">
+					<fieldset className="n-segmented resora-subnav-tabs print:hidden">
 						<legend className="sr-only">Navigasi modul penilaian SR</legend>
 						{availableTabs.map((tab) => (
 							<button
 								key={tab.id}
 								type="button"
-								className="n-chip"
+								className="n-segment"
 								aria-pressed={activeTab === tab.id}
 								onClick={() => setActiveTab(tab.id)}
 							>
@@ -147,7 +156,7 @@ export function PenilaianWorkspace() {
 				<div className="flex w-full flex-wrap items-center gap-2.5 print:hidden">
 					{activePeriod && (
 						<span
-							className={`rounded-full border px-3 py-1 font-bold text-xs ${penilaianStatusBadgeClass(activePeriod.status)}`}
+							className={`rounded-full border px-3 py-1 text-caption ${penilaianStatusBadgeClass(activePeriod.status)}`}
 						>
 							{formatPeriodStatusLabel(activePeriod.status)} · v
 							{activePeriod.version}
@@ -176,54 +185,50 @@ export function PenilaianWorkspace() {
 				</div>
 
 				{activePeriod?.schedules && (
-					<section
-						aria-labelledby="penilaian-schedule-title"
-						className="rounded-xl bg-surface p-3.5 shadow-[var(--elevation-card)] print:hidden"
-					>
-						<h2
-							id="penilaian-schedule-title"
-							className="mb-2 font-semibold text-foreground text-xs"
+					<>
+						<ListGroup label="Jadwal penilaian" className="print:hidden">
+							<ListRow
+								leading={<CalendarRange />}
+								tone="info"
+								title="Jadwal penilaian"
+								supporting="5 komponen, bobot, dan rentang waktu"
+								onClick={() => setScheduleOpen(true)}
+								chevron
+							/>
+						</ListGroup>
+						<BottomSheet
+							open={scheduleOpen}
+							onOpenChange={setScheduleOpen}
+							title="Jadwal penilaian"
 						>
-							Jadwal penilaian
-						</h2>
-						<dl className="grid gap-x-4 gap-y-1.5 text-xs sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
-							{(
-								[
-									["Tahunan", "25%", activePeriod.schedules.annualEvent],
-									["Bulanan", "10%", activePeriod.schedules.monthlyEvent],
-									["Mingguan", "10%", activePeriod.schedules.weeklyEvent],
-									["Departemen", "25%", activePeriod.schedules.department],
-									["GForm", "50%", activePeriod.schedules.gform],
-								] as const
-							).map(([label, weight, win]) => (
-								<div
-									key={label}
-									className="flex min-w-0 items-baseline justify-between gap-3 xl:flex-col xl:items-start xl:gap-0.5"
-								>
-									<dt className="shrink-0 text-text-secondary">
-										<span className="font-semibold text-foreground">
-											{label}
-										</span>{" "}
-										· {weight}
-									</dt>
-									<dd className="min-w-0 truncate text-right text-foreground tabular-nums xl:text-left">
-										{win?.startsOn || win?.endsOn
+							<DetailList
+								items={(
+									[
+										["Tahunan", "25%", activePeriod.schedules.annualEvent],
+										["Bulanan", "10%", activePeriod.schedules.monthlyEvent],
+										["Mingguan", "10%", activePeriod.schedules.weeklyEvent],
+										["Departemen", "25%", activePeriod.schedules.department],
+										["GForm", "50%", activePeriod.schedules.gform],
+									] as const
+								).map(([label, weight, win]) => ({
+									label: `${label} · ${weight}`,
+									value:
+										win?.startsOn || win?.endsOn
 											? formatDateRange(win.startsOn, win.endsOn)
-											: win?.cadenceNote || "Sesuai jadwal periode"}
-									</dd>
-								</div>
-							))}
-						</dl>
-					</section>
+											: win?.cadenceNote || "Sesuai jadwal periode",
+								}))}
+							/>
+						</BottomSheet>
+					</>
 				)}
 
 				{!activePeriod && activeTab !== "manage" ? (
 					<Card>
 						<CardContent className="space-y-2 p-5">
-							<h2 className="font-bold text-base text-foreground">
+							<h2 className="text-foreground text-subtitle">
 								Periode Evaluasi Belum Tersedia
 							</h2>
-							<p role="status" className="text-muted-foreground text-sm">
+							<p role="status" className="text-body text-muted-foreground">
 								Belum ada periode evaluasi yang dibuat. Kadep HCO atau
 								SUPERADMIN dapat membuat periode baru pada tab Kelola & Impor.
 							</p>

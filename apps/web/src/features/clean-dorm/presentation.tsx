@@ -34,7 +34,7 @@ export function PeriodBadge({
 	return (
 		<span
 			className={cn(
-				"inline-flex w-fit items-center gap-1.5 rounded-md px-2.5 py-1 font-semibold text-xs",
+				"inline-flex w-fit items-center gap-1.5 rounded-md px-2.5 py-1 text-caption",
 				color,
 			)}
 		>
@@ -66,7 +66,7 @@ export function CleanDormError({
 }) {
 	return (
 		<div className="space-y-3 rounded-xl border border-border bg-[var(--danger-tint)] p-4">
-			<p role="alert" className="text-danger text-sm">
+			<p role="alert" className="text-body text-danger">
 				{message}
 			</p>
 			{retry && (

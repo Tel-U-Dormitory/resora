@@ -134,7 +134,7 @@ export function ViolationsList({
 						<div className="flex items-center justify-between">
 							<h2
 								id="violation-filter-panel"
-								className="font-semibold text-foreground text-sm"
+								className="text-foreground text-subtitle"
 							>
 								Filter
 							</h2>
@@ -196,7 +196,7 @@ export function ViolationsList({
 										{activeFilterCount > 0 && (
 											<span
 												aria-hidden="true"
-												className="absolute -top-1 -right-1 flex size-5 items-center justify-center rounded-full bg-primary font-bold text-[0.6875rem] text-primary-foreground"
+												className="absolute -top-1 -right-1 flex size-5 items-center justify-center rounded-full bg-primary text-caption text-primary-foreground"
 											>
 												{activeFilterCount}
 											</span>
@@ -413,7 +413,7 @@ function FilterField({
 }) {
 	return (
 		<div className="space-y-1.5">
-			<Label htmlFor={id} className="text-xs">
+			<Label htmlFor={id} className="font-normal text-caption">
 				{label}
 			</Label>
 			{children}

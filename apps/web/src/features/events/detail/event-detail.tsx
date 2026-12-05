@@ -1,14 +1,27 @@
 "use client";
 
-import { CalendarDays, MapPin, Pencil, ScanLine } from "lucide-react";
+import { BottomSheet } from "@resora/ui/components/bottom-sheet";
+import {
+	CalendarDays,
+	Clock,
+	ExternalLink,
+	MapPin,
+	Pencil,
+	ScanLine,
+	ShieldCheck,
+} from "lucide-react";
 import type { Route } from "next";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import {
 	DetailList,
+	ListGroup,
 	ListMessage,
+	ListRow,
 	ListSkeleton,
+	SectionLabel,
 	Segmented,
 } from "@/components/native/list";
 import { AppBarAction, Page } from "@/components/native/page";
@@ -59,6 +72,8 @@ export default function EventDetail({
 	const { confirm, confirmation } = useEventConfirmation();
 	const state = useEventDetail(eventId);
 	const [sectionChoice, setSection] = useState<DetailSection>("summary");
+	const [rulesOpen, setRulesOpen] = useState(false);
+	const router = useRouter();
 	const { detail, feedback: actionFeedback, error: actionError } = state;
 	// Action buttons sit far below the page top on phones; a toast keeps the
 	// result next to the user's focus. Errors also stay inline below.
@@ -124,8 +139,7 @@ export default function EventDetail({
 	const showManage = !sectioned || section === "manage";
 	return (
 		<Page
-			title={event.title}
-			subtitle={formatEventSchedule(event.startsAt, event.endsAt)}
+			title="Detail kegiatan"
 			back={backHref as Route}
 			className="resora-events resora-events-detail"
 			actions={
@@ -152,50 +166,46 @@ export default function EventDetail({
 		>
 			<div className="grid w-full min-w-0 grid-cols-[minmax(0,1fr)] gap-4">
 				{showSummary && (
-					<section
-						aria-label="Ringkasan kegiatan"
-						className="grid gap-3 rounded-xl bg-surface p-4 shadow-[var(--elevation-card)] sm:p-5"
-					>
+					<section aria-label="Ringkasan kegiatan" className="grid gap-2 px-1">
 						<div className="flex flex-wrap items-center gap-2">
 							<StatusBadge status={event.status} />
 							{event.visibility !== "VISIBLE" && (
 								<StatusBadge status={event.visibility} />
 							)}
-							<span className="text-muted-foreground text-xs">
+							<span className="text-caption text-muted-foreground">
 								{event.organizationContext === "COMMITTEE"
 									? `Kepanitiaan · ${data.committeeName ?? "Kepanitiaan"}`
 									: "Struktural SR"}
 							</span>
 						</div>
-						<h2 className="break-words font-semibold text-foreground text-lg leading-snug">
+						<h2 className="break-words text-foreground text-title">
 							{event.title}
 						</h2>
-						<p className="whitespace-pre-wrap break-words text-muted-foreground text-sm leading-relaxed">
-							{event.description || "Belum ada deskripsi event."}
+						<p className="flex items-center gap-1.5 text-muted-foreground text-support">
+							<CalendarDays aria-hidden="true" className="size-4 shrink-0" />
+							{formatEventSchedule(event.startsAt, event.endsAt)}
 						</p>
+						{event.description && (
+							<p className="whitespace-pre-wrap break-words text-body text-foreground">
+								{event.description}
+							</p>
+						)}
 						{!canManage && data.isInvited && (
-							<div className="flex items-start gap-3 rounded-xl bg-[var(--primary-tint)] p-3.5 text-sm">
-								<ScanLine
-									aria-hidden="true"
-									className="mt-0.5 size-5 shrink-0 text-[var(--primary-text)]"
-								/>
-								<p className="text-foreground">
-									Kamu diundang pada kegiatan ini. Gunakan{" "}
-									<Link
-										href="/scan"
-										className="focus-ring rounded-sm font-semibold text-[var(--primary-text)] underline"
-									>
-										Scan QR
-									</Link>{" "}
-									untuk check-in, lalu cek status di{" "}
-									<Link
-										href="/attendance/history"
-										className="focus-ring rounded-sm font-semibold text-[var(--primary-text)] underline"
-									>
-										riwayat kehadiran
-									</Link>
-									.
-								</p>
+							<div className="mt-2 grid gap-1">
+								<Button
+									size="lg"
+									fullWidth
+									leftIcon={<ScanLine className="size-5" />}
+									onClick={() => router.push("/scan")}
+								>
+									Scan QR untuk check-in
+								</Button>
+								<Link
+									href="/attendance/history"
+									className="n-text-action justify-center"
+								>
+									Lihat riwayat kehadiran
+								</Link>
 							</div>
 						)}
 						{registrationAccount && (
@@ -210,13 +220,13 @@ export default function EventDetail({
 				{error && (
 					<p
 						role="alert"
-						className="rounded-xl bg-[var(--danger-tint)] p-4 text-danger text-sm"
+						className="rounded-xl bg-[var(--danger-tint)] p-4 text-body text-danger"
 					>
 						{error}
 					</p>
 				)}
 				{detail.isRefetchError && (
-					<p role="alert" className="text-muted-foreground text-sm">
+					<p role="alert" className="text-body text-muted-foreground">
 						Tampilan event belum berhasil diperbarui. Muat ulang halaman; jangan
 						mengulangi aksi yang sudah berhasil.
 					</p>
@@ -233,73 +243,94 @@ export default function EventDetail({
 						visibility,
 						deleteDraft,
 					].some((mutation) => mutation.isPending) && (
-						<p role="status" className="text-muted-foreground text-sm">
+						<p role="status" className="text-body text-muted-foreground">
 							Memperbarui tampilan event…
 						</p>
 					)}
 				{showSummary && (
-					<section
-						aria-labelledby="event-schedule-title"
-						className="grid gap-4 rounded-xl bg-surface p-4 shadow-[var(--elevation-card)] sm:p-5"
-					>
-						<div className="flex items-center justify-between gap-3">
-							<h2
-								id="event-schedule-title"
-								className="flex items-center gap-2 font-semibold text-base text-foreground"
-							>
-								<CalendarDays
-									aria-hidden="true"
-									className="size-5 text-[var(--primary-text)]"
-								/>
-								Jadwal & lokasi
-							</h2>
-							<StatusBadge status={session.status} />
-						</div>
-						<DetailList
-							items={[
-								{ label: "Mulai", value: formatEventTime(event.startsAt) },
-								{ label: "Selesai", value: formatEventTime(event.endsAt) },
-								{
-									label: "Radius lokasi",
-									value: `${session.geofenceRadiusM} meter`,
-								},
-								{
-									label: "Toleransi terlambat",
-									value: `${session.lateGraceMinutes} menit`,
-								},
-								{
-									label: "Masa berlaku QR",
-									value: `${session.qrTtlMinutes} menit`,
-								},
-								{
-									label: "Titik pusat",
-									value: (
-										<span className="inline-flex items-center gap-1 font-medium tabular-nums">
-											<MapPin
-												aria-hidden="true"
-												className="size-3.5 shrink-0"
-											/>
-											<a
-												href={`https://www.google.com/maps?q=${session.centerLat},${session.centerLng}`}
-												target="_blank"
-												rel="noopener noreferrer"
-												className="focus-ring rounded-sm text-[var(--primary-text)] underline"
-											>
-												{formatCoordinate(session.centerLat)},{" "}
-												{formatCoordinate(session.centerLng)}
-												<span className="sr-only"> (buka di peta)</span>
-											</a>
+					<section aria-labelledby="event-schedule-title" className="space-y-2">
+						<SectionLabel id="event-schedule-title">
+							Jadwal & lokasi
+						</SectionLabel>
+						<ListGroup label="Jadwal & lokasi">
+							<ListRow
+								leading={<Clock />}
+								tone="primary"
+								title="Sesi kehadiran"
+								supporting={`${formatEventTime(event.startsAt)} – ${formatEventTime(event.endsAt)}`}
+								trailing={<StatusBadge status={session.status} />}
+							/>
+							<ListRow
+								leading={<ShieldCheck />}
+								tone="accent"
+								title="Aturan absensi"
+								supporting={`Radius ${session.geofenceRadiusM} m · toleransi ${session.lateGraceMinutes} menit`}
+								onClick={() => setRulesOpen(true)}
+								chevron
+							/>
+							<li className="n-row-item">
+								<a
+									href={`https://www.google.com/maps?q=${session.centerLat},${session.centerLng}`}
+									target="_blank"
+									rel="noopener noreferrer"
+									className="n-row"
+									data-interactive=""
+								>
+									<span
+										className="n-row-leading"
+										data-tone="success"
+										aria-hidden="true"
+									>
+										<MapPin />
+									</span>
+									<span className="n-row-text">
+										<span className="n-row-title">Lihat lokasi di peta</span>
+										<span className="n-row-supporting tabular-nums">
+											{formatCoordinate(session.centerLat)},{" "}
+											{formatCoordinate(session.centerLng)}
 										</span>
-									),
-								},
-							]}
-						/>
+									</span>
+									<span className="n-row-trailing">
+										<ExternalLink className="n-row-chevron" aria-hidden />
+									</span>
+								</a>
+							</li>
+						</ListGroup>
+						<BottomSheet
+							open={rulesOpen}
+							onOpenChange={setRulesOpen}
+							title="Aturan absensi"
+							description="Berlaku untuk sesi kehadiran kegiatan ini."
+						>
+							<DetailList
+								items={[
+									{ label: "Mulai", value: formatEventTime(event.startsAt) },
+									{ label: "Selesai", value: formatEventTime(event.endsAt) },
+									{
+										label: "Radius lokasi",
+										value: `${session.geofenceRadiusM} meter`,
+									},
+									{
+										label: "Toleransi terlambat",
+										value: `${session.lateGraceMinutes} menit`,
+									},
+									{
+										label: "Masa berlaku QR",
+										value: `${session.qrTtlMinutes} menit`,
+									},
+									{
+										label: "Titik pusat",
+										value: `${formatCoordinate(session.centerLat)}, ${formatCoordinate(session.centerLng)}`,
+									},
+								]}
+							/>
+						</BottomSheet>
 					</section>
 				)}
 				{showSummary && event.status === "CLOSED" && (
 					<div
 						role="status"
-						className="rounded-xl border border-border bg-muted/50 p-5 text-sm"
+						className="rounded-xl border border-border bg-muted/50 p-5 text-body"
 					>
 						<p className="font-semibold">Event telah ditutup</p>
 						<p className="mt-1 text-muted-foreground">
@@ -317,7 +348,7 @@ export default function EventDetail({
 						<CardContent className="flex flex-wrap items-center gap-4">
 							<Link
 								href={`/events/${eventId}/edit`}
-								className="focus-ring rounded-md font-semibold text-primary text-sm underline"
+								className="focus-ring rounded-md text-primary text-subtitle underline"
 							>
 								Edit draft
 							</Link>
@@ -370,7 +401,7 @@ export default function EventDetail({
 						<CardContent className="flex flex-wrap items-center justify-between gap-4">
 							<div className="max-w-xl space-y-1">
 								<h2 className="font-semibold">Tutup event</h2>
-								<p className="text-muted-foreground text-sm">
+								<p className="text-body text-muted-foreground">
 									Mengakhiri sesi dan membatalkan QR. Event tidak dapat dibuka
 									kembali.
 								</p>

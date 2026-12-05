@@ -5,6 +5,7 @@ import { Input } from "@resora/ui/components/input";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { TRPCClientError } from "@trpc/client";
 import { useRef, useState } from "react";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { getPersonalTrpc, queryClient, trpcClient } from "@/utils/trpc";
@@ -27,7 +28,6 @@ export function RegistrationSessions({
 }) {
 	const [page, setPage] = useState(0);
 	const [draft, setDraft] = useState(blank);
-	const [message, setMessage] = useState("");
 	const [invalid, setInvalid] = useState<"name" | "capacity" | null>(null);
 	const form = useRef<HTMLFormElement>(null);
 	const saving = useRef(false);
@@ -76,7 +76,7 @@ export function RegistrationSessions({
 	return (
 		<Card className="resora-panel">
 			<CardContent className="space-y-4">
-				<h2 className="font-semibold text-base text-foreground">
+				<h2 className="text-foreground text-subtitle">
 					Kelas dan sesi pendaftaran
 				</h2>
 				{denied ? (
@@ -93,7 +93,7 @@ export function RegistrationSessions({
 						{!data ? (
 							<p role="status">Memuat kelas dan sesi…</p>
 						) : data.sessions.length === 0 ? (
-							<p className="text-muted-foreground text-sm">
+							<p className="text-body text-muted-foreground">
 								Belum ada kelas atau sesi di halaman ini.
 							</p>
 						) : (
@@ -105,7 +105,7 @@ export function RegistrationSessions({
 									>
 										<div className="min-w-0">
 											<p className="break-words font-medium">{session.name}</p>
-											<p className="text-muted-foreground text-sm">
+											<p className="text-body text-muted-foreground">
 												{session.capacity === null
 													? "Tanpa batas kuota"
 													: `Kuota ${session.capacity.toLocaleString("id-ID")}`}
@@ -122,7 +122,6 @@ export function RegistrationSessions({
 													capacity: session.capacity?.toString() ?? "",
 												});
 												setInvalid(null);
-												setMessage("");
 												form.current?.querySelector("input")?.focus();
 											}}
 										>
@@ -141,7 +140,7 @@ export function RegistrationSessions({
 								>
 									Sebelumnya
 								</Button>
-								<span className="text-sm">Halaman {page + 1}</span>
+								<span className="text-body">Halaman {page + 1}</span>
 								<Button
 									variant="outline"
 									disabled={!data.hasMore}
@@ -181,15 +180,14 @@ export function RegistrationSessions({
 										return;
 									}
 									saving.current = true;
-									setMessage("");
 									setInvalid(null);
 									try {
 										await save.mutateAsync({ eventId, session: parsed.data });
 										setDraft(blank);
-										setMessage("Kelas atau sesi tersimpan.");
+										toast.success("Kelas atau sesi tersimpan.");
 										void queryClient.invalidateQueries({ queryKey: prefix });
 									} catch {
-										setMessage(
+										toast.error(
 											"Kelas atau sesi belum tersimpan. Coba kembali.",
 										);
 									} finally {
@@ -201,7 +199,7 @@ export function RegistrationSessions({
 									<div className="space-y-1">
 										<label
 											htmlFor="registration-session-name"
-											className="text-sm"
+											className="text-body"
 										>
 											Nama kelas atau sesi
 										</label>
@@ -226,7 +224,7 @@ export function RegistrationSessions({
 											<p
 												id="registration-session-name-error"
 												role="alert"
-												className="text-destructive text-sm"
+												className="text-body text-destructive"
 											>
 												Masukkan nama kelas atau sesi.
 											</p>
@@ -235,7 +233,7 @@ export function RegistrationSessions({
 									<div className="space-y-1">
 										<label
 											htmlFor="registration-session-capacity"
-											className="text-sm"
+											className="text-body"
 										>
 											Kuota per sesi
 										</label>
@@ -260,12 +258,12 @@ export function RegistrationSessions({
 											<p
 												id="registration-session-capacity-error"
 												role="alert"
-												className="text-destructive text-sm"
+												className="text-body text-destructive"
 											>
 												Masukkan bilangan bulat positif yang valid.
 											</p>
 										) : (
-											<p className="text-muted-foreground text-sm">
+											<p className="text-body text-muted-foreground">
 												Kosongkan untuk kuota tanpa batas.
 											</p>
 										)}
@@ -289,21 +287,12 @@ export function RegistrationSessions({
 											onClick={() => {
 												setDraft(blank);
 												setInvalid(null);
-												setMessage("");
 											}}
 										>
 											Batal
 										</Button>
 									)}
 								</div>
-								{message && (
-									<p
-										role={save.isError ? "alert" : "status"}
-										className="text-sm"
-									>
-										{message}
-									</p>
-								)}
 							</form>
 						)}
 					</>

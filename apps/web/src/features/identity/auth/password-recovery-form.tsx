@@ -4,6 +4,7 @@ import { Input } from "@resora/ui/components/input";
 import { Label } from "@resora/ui/components/label";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { authClient } from "@/lib/auth-client";
@@ -21,6 +22,7 @@ export default function PasswordRecoveryForm({
 	const submitting = useRef(false);
 	const tokenCaptured = useRef(false);
 	const [success, setSuccess] = useState(false);
+	// Persistent state (invalid reset link); action results use toasts.
 	const [error, setError] = useState("");
 	useEffect(() => {
 		if (!reset || tokenCaptured.current) return;
@@ -60,7 +62,6 @@ export default function PasswordRecoveryForm({
 							onSubmit={async (event) => {
 								event.preventDefault();
 								if (submitting.current) return;
-								setError("");
 								if (
 									reset &&
 									(!token ||
@@ -68,7 +69,7 @@ export default function PasswordRecoveryForm({
 										password.length > 128 ||
 										password !== confirmation)
 								) {
-									setError(
+									toast.error(
 										!token
 											? "Tautan reset tidak valid. Silakan minta tautan baru."
 											: password !== confirmation
@@ -89,7 +90,7 @@ export default function PasswordRecoveryForm({
 												email: email.trim().toLowerCase(),
 											});
 									if (result.error) {
-										setError(
+										toast.error(
 											result.error.status === 429
 												? "Terlalu banyak percobaan. Silakan tunggu sebelum mencoba kembali."
 												: reset
@@ -103,7 +104,7 @@ export default function PasswordRecoveryForm({
 									setConfirmation("");
 									setToken("");
 								} catch {
-									setError("Layanan belum tersedia. Silakan coba kembali.");
+									toast.error("Layanan belum tersedia. Silakan coba kembali.");
 								} finally {
 									submitting.current = false;
 									setPending(false);

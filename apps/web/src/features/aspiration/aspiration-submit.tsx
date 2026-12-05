@@ -7,7 +7,6 @@ import { Select } from "@resora/ui/components/select";
 import { Textarea } from "@resora/ui/components/textarea";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
-	CircleCheckBig,
 	EyeOff,
 	Globe,
 	Heart,
@@ -18,8 +17,8 @@ import {
 	ShieldCheck,
 	TriangleAlert,
 } from "lucide-react";
-import Link from "next/link";
 import { type ReactNode, useId, useState } from "react";
+import { toast } from "sonner";
 import {
 	ListGroup,
 	ListMessage,
@@ -60,7 +59,6 @@ export function AspirationSubmit({ canManage }: { canManage: boolean }) {
 	const [acknowledged, setAcknowledged] = useState(false);
 	const [policyOpen, setPolicyOpen] = useState(false);
 	const [showErrors, setShowErrors] = useState(false);
-	const [sent, setSent] = useState<{ remainingToday: number } | null>(null);
 
 	const context = useQuery({
 		...trpc.aspiration.submissionContext.queryOptions(),
@@ -76,7 +74,9 @@ export function AspirationSubmit({ canManage }: { canManage: boolean }) {
 				acknowledgedPolicy: true,
 			}),
 		onSuccess: (result) => {
-			setSent({ remainingToday: result.remainingToday });
+			toast.success("Aspirasi kamu sudah diterima", {
+				description: `Pengelola membacanya tanpa tahu pengirimnya, jadi tidak ada kabar tindak lanjut pribadi. Sisa kiriman hari ini: ${result.remainingToday}.`,
+			});
 			setCategory(null);
 			setTarget(GENERAL);
 			setBody("");
@@ -87,6 +87,7 @@ export function AspirationSubmit({ canManage }: { canManage: boolean }) {
 			});
 			window.scrollTo({ top: 0 });
 		},
+		onError: (error) => toast.error(aspirationErrorMessage(error)),
 	});
 
 	const trimmed = body.trim().length;
@@ -124,96 +125,37 @@ export function AspirationSubmit({ canManage }: { canManage: boolean }) {
 		/>
 	) : undefined;
 
-	if (sent)
-		return (
-			<Page title="Aspirasi Anonim" actions={actions}>
-				<div
-					role="status"
-					className="mx-auto flex w-full max-w-lg flex-col items-center gap-3 rounded-2xl bg-surface px-5 py-8 text-center shadow-[var(--elevation-card)] sm:px-8 sm:py-10"
-				>
-					<span className="flex size-14 items-center justify-center rounded-full bg-[var(--success-tint)] text-success">
-						<CircleCheckBig size={28} aria-hidden="true" />
-					</span>
-					<h2 className="font-bold text-foreground text-lg">
-						Aspirasi kamu sudah diterima
-					</h2>
-					<p className="max-w-sm text-muted-foreground text-sm">
-						Pengelola aspirasi akan membacanya tanpa mengetahui siapa
-						pengirimnya. Karena anonim, kamu tidak akan menerima kabar tindak
-						lanjut secara pribadi.
-					</p>
-					<p className="text-muted-foreground text-xs">
-						Sisa kiriman hari ini: {sent.remainingToday}
-					</p>
-					<div className="mt-2 flex w-full max-w-sm flex-col gap-2">
-						{sent.remainingToday > 0 && (
-							<Button size="lg" fullWidth onClick={() => setSent(null)}>
-								Kirim aspirasi lain
-							</Button>
-						)}
-						<Link
-							href="/dashboard"
-							className="focus-ring inline-flex h-11 items-center justify-center rounded-xl border border-border bg-surface px-5 font-semibold text-foreground text-sm hover:bg-surface-subtle"
-						>
-							Kembali ke Beranda
-						</Link>
-					</div>
-				</div>
-			</Page>
-		);
-
 	return (
 		<Page
 			title="Aspirasi Anonim"
 			subtitle="Sampaikan saran, kritik, apresiasi, atau keluhan"
 			actions={actions}
 		>
-			{/* Mobile: privacy summary above the form. ≥1024px: form left, summary as a sticky side panel. */}
-			<div className="grid w-full max-w-5xl gap-5 lg:grid-cols-[minmax(0,1fr)_18rem] lg:items-start lg:gap-6 min-[1200px]:max-w-none min-[1200px]:grid-cols-[minmax(0,1fr)_20rem]">
-				<section
-					aria-labelledby="aspiration-privacy"
-					className="rounded-2xl bg-[var(--success-tint)] p-4 lg:sticky lg:top-24 lg:order-2"
+			{/* Single column on every width; the privacy promise is one quiet
+			    line, the details live in the policy sheet. */}
+			<div className="grid w-full max-w-2xl gap-4 min-[1200px]:mx-auto">
+				<p
+					id="aspiration-privacy"
+					className="flex min-w-0 items-center gap-2 font-normal text-caption text-text-secondary"
 				>
-					<h2
-						id="aspiration-privacy"
-						className="flex items-center gap-2 font-bold text-foreground text-sm"
-					>
-						<ShieldCheck
-							size={18}
-							aria-hidden="true"
-							className="text-success"
-						/>
-						Identitasmu tidak dikirim bersama aspirasi
-					</h2>
-					<ul className="mt-2 space-y-1.5 text-[0.8125rem] text-foreground leading-5">
-						<li className="flex gap-2">
-							<EyeOff
-								size={15}
-								aria-hidden="true"
-								className="mt-0.5 shrink-0 text-text-secondary"
-							/>
-							Pengelola (HCO) hanya melihat isi, jenis, tujuan, dan waktu kirim.
-						</li>
-						<li className="flex gap-2">
-							<Globe
-								size={15}
-								aria-hidden="true"
-								className="mt-0.5 shrink-0 text-text-secondary"
-							/>
-							Sebagian aspirasi bisa ditampilkan di website setelah disunting
-							dan dihapus data pribadinya.
-						</li>
-					</ul>
+					<ShieldCheck
+						size={16}
+						aria-hidden="true"
+						className="shrink-0 text-success"
+					/>
+					<span className="min-w-0 flex-1">
+						Anonim: identitasmu tidak dikirim bersama aspirasi.
+					</span>
 					<button
 						type="button"
-						className="n-text-action mt-1 -ml-2"
+						className="n-text-action -my-2 shrink-0"
 						onClick={() => setPolicyOpen(true)}
 					>
-						Baca kebijakan privasi & moderasi
+						Kebijakan
 					</button>
-				</section>
+				</p>
 
-				<div className="min-w-0 lg:order-1">
+				<div className="min-w-0">
 					{context.isPending ? (
 						<ListSkeleton rows={3} label="Memuat formulir aspirasi…" />
 					) : context.isError ? (
@@ -246,15 +188,15 @@ export function AspirationSubmit({ canManage }: { canManage: boolean }) {
 										: undefined
 								}
 							>
-								<legend className="mb-2 font-semibold text-foreground text-sm">
+								<legend className="mb-2 text-foreground text-label">
 									Jenis aspirasi
 								</legend>
-								<div className="grid grid-cols-2 gap-2 md:grid-cols-4 lg:grid-cols-2 xl:grid-cols-4">
+								<div className="grid grid-cols-2 gap-2 md:grid-cols-4">
 									{ASPIRATION_CATEGORIES.map((code, index) => (
 										<label
 											key={code}
 											className={cn(
-												"flex min-h-[4.5rem] cursor-pointer flex-col items-start gap-1 rounded-2xl border bg-surface p-3 transition-colors has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-[var(--ring)] has-[:focus-visible]:outline-offset-2 [&_svg]:size-5",
+												"relative flex cursor-pointer flex-col items-start gap-0.5 rounded-2xl border bg-surface py-2.5 pr-9 pl-3 transition-colors has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-[var(--ring)] has-[:focus-visible]:outline-offset-2 [&_svg]:size-[1.125rem]",
 												category === code
 													? "border-primary bg-[var(--primary-tint)] text-primary-text"
 													: "border-border text-foreground active:bg-surface-subtle",
@@ -270,11 +212,24 @@ export function AspirationSubmit({ canManage }: { canManage: boolean }) {
 												aria-invalid={showErrors && Boolean(errors.category)}
 												className="sr-only"
 											/>
-											<span className="flex items-center gap-2 font-semibold text-sm">
+											<span
+												aria-hidden="true"
+												className={cn(
+													"absolute top-3 right-3 flex size-[1.125rem] items-center justify-center rounded-full border-2 bg-surface transition-colors",
+													category === code
+														? "border-primary"
+														: "border-[var(--border-control)]",
+												)}
+											>
+												{category === code && (
+													<span className="size-2 rounded-full bg-primary" />
+												)}
+											</span>
+											<span className="flex items-center gap-2 text-label">
 												{categoryIcon[code]}
 												{ASPIRATION_CATEGORY_LABELS[code]}
 											</span>
-											<span className="text-muted-foreground text-xs leading-4">
+											<span className="font-normal text-caption text-muted-foreground">
 												{categoryHint[code]}
 											</span>
 										</label>
@@ -283,7 +238,7 @@ export function AspirationSubmit({ canManage }: { canManage: boolean }) {
 								{showErrors && errors.category && (
 									<p
 										id="aspiration-category-error"
-										className="text-danger text-xs"
+										className="font-normal text-caption text-danger"
 									>
 										{errors.category}
 									</p>
@@ -291,7 +246,7 @@ export function AspirationSubmit({ canManage }: { canManage: boolean }) {
 							</fieldset>
 
 							<div className="space-y-1.5">
-								<Label htmlFor={targetId} className="font-semibold text-sm">
+								<Label htmlFor={targetId} className="text-foreground">
 									Ditujukan untuk
 								</Label>
 								<Select
@@ -311,48 +266,53 @@ export function AspirationSubmit({ canManage }: { canManage: boolean }) {
 
 							<div className="space-y-1.5">
 								<div className="flex items-baseline justify-between gap-3">
-									<Label htmlFor={bodyId} className="font-semibold text-sm">
+									<Label htmlFor={bodyId} className="text-foreground">
 										Isi aspirasi
 									</Label>
 									<span
 										className={cn(
-											"text-xs tabular-nums",
+											"font-normal text-caption tabular-nums",
 											body.length > ASPIRATION_BODY_MAX
 												? "text-danger"
 												: "text-muted-foreground",
 										)}
-										aria-live="polite"
 									>
+										{trimmed < ASPIRATION_BODY_MIN
+											? `Min. ${ASPIRATION_BODY_MIN} karakter · `
+											: ""}
 										{body.length}/{ASPIRATION_BODY_MAX}
 									</span>
 								</div>
 								<Textarea
 									id={bodyId}
-									rows={6}
+									rows={5}
 									maxLength={ASPIRATION_BODY_MAX}
 									value={body}
 									onChange={(event) => setBody(event.target.value)}
 									placeholder="Ceritakan apa yang terjadi dan apa harapanmu…"
 									aria-invalid={showErrors && Boolean(errors.body)}
 									aria-describedby={`${bodyId}-hint${showErrors && errors.body ? ` ${bodyId}-error` : ""}`}
-									className="min-h-36 text-[0.9375rem]"
+									className="min-h-32 text-body"
 								/>
 								<p
 									id={`${bodyId}-hint`}
-									className="text-muted-foreground text-xs"
+									className="font-normal text-caption text-muted-foreground"
 								>
 									Agar tetap anonim, jangan tulis nama, NIM, nomor kamar, atau
 									nomor HP kamu sendiri.
 								</p>
 								{showErrors && errors.body && (
-									<p id={`${bodyId}-error`} className="text-danger text-xs">
+									<p
+										id={`${bodyId}-error`}
+										className="font-normal text-caption text-danger"
+									>
 										{errors.body}
 									</p>
 								)}
 							</div>
 
 							<div className="space-y-1">
-								<div className="flex items-start gap-3 rounded-xl border border-border bg-surface p-3">
+								<div className="flex items-start gap-3 py-1">
 									<Checkbox
 										id={ackId}
 										checked={acknowledged}
@@ -362,7 +322,7 @@ export function AspirationSubmit({ canManage }: { canManage: boolean }) {
 									/>
 									<Label
 										htmlFor={ackId}
-										className="font-normal text-foreground text-sm leading-5"
+										className="font-normal text-foreground text-support"
 									>
 										Saya sudah membaca kebijakan privasi & moderasi dan memahami
 										bahwa aspirasi dapat ditinjau, ditolak, atau dipublikasikan
@@ -370,18 +330,11 @@ export function AspirationSubmit({ canManage }: { canManage: boolean }) {
 									</Label>
 								</div>
 								{showErrors && errors.ack && (
-									<p className="text-danger text-xs">{errors.ack}</p>
+									<p className="font-normal text-caption text-danger">
+										{errors.ack}
+									</p>
 								)}
 							</div>
-
-							{submit.isError && (
-								<p
-									role="alert"
-									className="rounded-xl bg-[var(--danger-tint)] px-3 py-2.5 text-danger text-sm"
-								>
-									{aspirationErrorMessage(submit.error)}
-								</p>
-							)}
 
 							<div className="pt-1">
 								<Button
@@ -389,14 +342,16 @@ export function AspirationSubmit({ canManage }: { canManage: boolean }) {
 									size="lg"
 									fullWidth
 									loading={submit.isPending}
-									disabled={quotaExhausted}
+									disabled={quotaExhausted || !acknowledged}
 								>
 									Kirim aspirasi
 								</Button>
-								<p className="mt-1.5 text-center text-muted-foreground text-xs">
+								<p className="mt-1.5 text-center font-normal text-caption text-muted-foreground">
 									{quotaExhausted
 										? "Batas 3 aspirasi per hari sudah tercapai. Kirim lagi besok."
-										: `Sisa kiriman hari ini: ${remaining} dari ${context.data.dailyLimit}`}
+										: !acknowledged
+											? "Centang persetujuan kebijakan di atas untuk mengirim."
+											: `Sisa kiriman hari ini: ${remaining} dari ${context.data.dailyLimit}`}
 								</p>
 							</div>
 						</form>
@@ -424,7 +379,7 @@ export function AspirationSubmit({ canManage }: { canManage: boolean }) {
 // docs/modules/aspirasi/prd.md §4). Update both together.
 function PolicyContent() {
 	return (
-		<div className="space-y-4 text-foreground text-sm leading-6">
+		<div className="space-y-4 text-body text-foreground">
 			<ListGroup label="Ringkasan kebijakan">
 				<ListRow
 					leading={<ShieldCheck />}

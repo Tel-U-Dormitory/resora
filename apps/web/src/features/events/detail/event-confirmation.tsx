@@ -57,11 +57,11 @@ export function useEventConfirmation() {
 				<DialogTitle
 					ref={title}
 					tabIndex={-1}
-					className="font-semibold text-xl outline-none"
+					className="text-title outline-none"
 				>
 					{request.label}
 				</DialogTitle>
-				<DialogDescription className="text-sm">
+				<DialogDescription className="text-body">
 					{request.message}
 				</DialogDescription>
 				<div className="flex flex-wrap justify-end gap-2">

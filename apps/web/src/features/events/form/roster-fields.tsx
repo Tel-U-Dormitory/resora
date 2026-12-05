@@ -46,16 +46,13 @@ export function RosterFields({ view }: { view: DraftEditorView }) {
 			aria-labelledby="roster-heading"
 			className="space-y-5 rounded-[1rem] border border-border bg-surface p-5 shadow-xs"
 		>
-			<h2
-				id="roster-heading"
-				className="flex items-center gap-2 font-semibold text-base"
-			>
+			<h2 id="roster-heading" className="flex items-center gap-2 text-subtitle">
 				<Users className="size-4 text-muted-foreground" aria-hidden="true" />{" "}
 				Peserta
 			</h2>
 			{!dtOnly && (
 				<div className="space-y-2">
-					<label htmlFor="organization-context" className="font-medium text-sm">
+					<label htmlFor="organization-context" className="text-label">
 						Kepengurusan Event
 					</label>
 					<Select
@@ -80,14 +77,14 @@ export function RosterFields({ view }: { view: DraftEditorView }) {
 			{committeeMode && (
 				<div className="space-y-3">
 					{frozenCommittee ? (
-						<p className="text-sm">
+						<p className="text-body">
 							Kepanitiaan: <strong>{initialCommitteeName}</strong>. Konteks dan
 							kepanitiaan tidak dapat diubah setelah publikasi.
 						</p>
 					) : (
 						<>
 							<label
-								className="block space-y-2 text-sm"
+								className="block space-y-2 text-body"
 								htmlFor="committee-search"
 							>
 								Cari kepanitiaan
@@ -122,7 +119,7 @@ export function RosterFields({ view }: { view: DraftEditorView }) {
 							)}
 							<label
 								htmlFor="event-committee"
-								className="block space-y-2 text-sm"
+								className="block space-y-2 text-body"
 							>
 								Pilih Kepanitiaan
 								<Select
@@ -167,7 +164,7 @@ export function RosterFields({ view }: { view: DraftEditorView }) {
 								>
 									Sebelumnya
 								</Button>
-								<span className="self-center text-sm">
+								<span className="self-center text-body">
 									Halaman {committeePage + 1}
 								</span>
 								<Button
@@ -197,14 +194,14 @@ export function RosterFields({ view }: { view: DraftEditorView }) {
 										</Button>
 									</div>
 								) : (
-									<p className="text-sm">
+									<p className="text-body">
 										{assignments.size} anggota memenuhi syarat. Daftar final
 										divalidasi kembali saat publikasi.
 									</p>
 								))}
 						</>
 					)}
-					<p className="text-muted-foreground text-sm">
+					<p className="text-body text-muted-foreground">
 						{frozenCommittee
 							? "Checkbox memakai snapshot undangan yang dibekukan. Perubahan keanggotaan panitia terbaru tidak disinkronkan; centang/hapus centang untuk perubahan individu eksplisit."
 							: "Anggota panitia yang memenuhi syarat otomatis diundang. Tambahkan undangan individu atau hapus centang untuk mengecualikan."}
@@ -212,20 +209,18 @@ export function RosterFields({ view }: { view: DraftEditorView }) {
 				</div>
 			)}
 			{advancedMode && !committeeMode && (
-				<p className="text-muted-foreground text-sm">
+				<p className="text-body text-muted-foreground">
 					Daftar ini menampilkan SR aktif terkini. Snapshot undangan yang sudah
 					ada tetap dipertahankan jika kriteria peserta tidak diubah.
 				</p>
 			)}
-			<p className="text-muted-foreground text-sm">
+			<p className="text-body text-muted-foreground">
 				Pilih kelompok, lalu tinjau peserta. Hapus centang untuk mengecualikan
 				seseorang dari undangan.
 			</p>
 			{!committeeMode && (
 				<fieldset className="space-y-3">
-					<legend className="mb-3 font-medium text-sm">
-						Kelompok undangan
-					</legend>
+					<legend className="mb-3 text-label">Kelompok undangan</legend>
 					<div className="flex flex-wrap items-center gap-3">
 						{(dtOnly
 							? ([["allDt", "Semua DT aktif"]] as const)
@@ -238,7 +233,7 @@ export function RosterFields({ view }: { view: DraftEditorView }) {
 						).map(([key, label]) => (
 							<label
 								key={key}
-								className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border border-border px-3 py-2 text-sm has-checked:border-primary has-checked:bg-primary-soft"
+								className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border border-border px-3 py-2 text-body has-checked:border-primary has-checked:bg-primary-soft"
 							>
 								<input
 									type="checkbox"
@@ -280,12 +275,12 @@ export function RosterFields({ view }: { view: DraftEditorView }) {
 					</div>
 					{!dtOnly && (
 						<>
-							<p className="font-semibold text-sm">Departemen</p>
+							<p className="text-subtitle">Departemen</p>
 							<div className="flex flex-wrap gap-3">
 								{departments.map((code) => (
 									<label
 										key={code}
-										className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border border-border px-3 py-2 text-sm has-checked:border-primary has-checked:bg-primary-soft"
+										className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border border-border px-3 py-2 text-body has-checked:border-primary has-checked:bg-primary-soft"
 									>
 										<input
 											type="checkbox"
@@ -313,8 +308,8 @@ export function RosterFields({ view }: { view: DraftEditorView }) {
 				</fieldset>
 			)}
 			<div className="border-border border-t pt-5">
-				<h3 className="font-semibold text-sm">Tinjau peserta</h3>
-				<p className="mt-1 text-muted-foreground text-xs">
+				<h3 className="text-subtitle">Tinjau peserta</h3>
+				<p className="mt-1 font-normal text-caption text-muted-foreground">
 					Pilihan individu menyesuaikan kelompok yang kamu pilih.
 				</p>
 			</div>
@@ -324,10 +319,7 @@ export function RosterFields({ view }: { view: DraftEditorView }) {
 					valid. Hubungi pengelola akun.
 				</p>
 			)}
-			<label
-				htmlFor="form-field-2"
-				className="block space-y-2 font-medium text-sm"
-			>
+			<label htmlFor="form-field-2" className="block space-y-2 text-label">
 				Cari peserta
 				<Input
 					id="form-field-2"
@@ -341,7 +333,7 @@ export function RosterFields({ view }: { view: DraftEditorView }) {
 					}}
 				/>
 			</label>
-			<p className="text-muted-foreground text-sm" role="status">
+			<p className="text-body text-muted-foreground" role="status">
 				{invitedCount}{" "}
 				{advancedMode && !committeeMode
 					? "calon peserta berdasarkan kriteria"
@@ -350,7 +342,7 @@ export function RosterFields({ view }: { view: DraftEditorView }) {
 				pencarian
 			</p>
 			{candidatePage.matching === 0 ? (
-				<p className="rounded-lg border border-border p-6 text-center text-muted-foreground text-sm">
+				<p className="rounded-lg border border-border p-6 text-center text-body text-muted-foreground">
 					Tidak ada peserta yang cocok.
 				</p>
 			) : (
@@ -383,10 +375,8 @@ export function RosterFields({ view }: { view: DraftEditorView }) {
 										}
 									/>
 									<span className="min-w-0 flex-1">
-										<span className="block truncate font-medium text-sm">
-											{sr.name}
-										</span>
-										<span className="block truncate text-muted-foreground text-xs">
+										<span className="block truncate text-label">{sr.name}</span>
+										<span className="block truncate font-normal text-caption text-muted-foreground">
 											{sr.nim} · {sr.departmentCode} / {sr.positionCode}
 											{committeeMode &&
 												` · ${
@@ -403,7 +393,7 @@ export function RosterFields({ view }: { view: DraftEditorView }) {
 				</ul>
 			)}
 			<div className="flex flex-wrap items-center justify-between gap-3">
-				<p className="text-muted-foreground text-sm">
+				<p className="text-body text-muted-foreground">
 					Halaman {candidatePage.page} dari {candidatePage.pages}
 				</p>
 				<div className="flex gap-2">
@@ -425,7 +415,7 @@ export function RosterFields({ view }: { view: DraftEditorView }) {
 					</Button>
 				</div>
 			</div>
-			<p className="text-muted-foreground text-sm">
+			<p className="text-body text-muted-foreground">
 				{advancedMode
 					? "Perubahan kriteria akan menyinkronkan undangan saat disimpan; snapshot peserta yang tetap diundang tidak ditulis ulang."
 					: "Simpan draft untuk melihat preview seluruh undangan sebelum publikasi."}

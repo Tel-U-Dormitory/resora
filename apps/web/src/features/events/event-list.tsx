@@ -1,6 +1,7 @@
 "use client";
 
 import { Input } from "@resora/ui/components/input";
+import { Label } from "@resora/ui/components/label";
 import { Select } from "@resora/ui/components/select";
 import { useQuery } from "@tanstack/react-query";
 import {
@@ -11,7 +12,6 @@ import {
 	ClipboardList,
 	History,
 	Plus,
-	RotateCcw,
 	Search,
 } from "lucide-react";
 import type { Route } from "next";
@@ -19,6 +19,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { EmptyState } from "@/components/empty-state";
+import { FilterBar } from "@/components/native/filter";
 import {
 	ListGroup,
 	ListMessage,
@@ -27,7 +28,7 @@ import {
 	SectionLabel,
 	StatusDot,
 } from "@/components/native/list";
-import { AppBarAction, Fab, Page } from "@/components/native/page";
+import { Fab, Page } from "@/components/native/page";
 import { Button } from "@/components/ui/button";
 import { IconAction } from "@/components/ui/icon-action";
 import { trpc } from "@/utils/trpc";
@@ -109,36 +110,61 @@ export default function EventList({
 			: "Kegiatan yang mengundang kamu";
 	const createHref = dtManageView ? "/events/new?scope=dt" : "/events/new";
 	const createLabel = dtManageView ? "Buat absensi DT" : "Buat event";
+	const searchField = (
+		<div className="relative min-w-0">
+			<Search
+				size={16}
+				aria-hidden="true"
+				className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-muted-foreground"
+			/>
+			<Input
+				id="event-search"
+				type="search"
+				aria-label="Cari judul atau deskripsi kegiatan"
+				placeholder="Cari kegiatan…"
+				value={search}
+				className="h-11 rounded-xl bg-surface pl-9"
+				onChange={(event) => {
+					setSearch(event.target.value);
+					setPage(0);
+				}}
+			/>
+		</div>
+	);
 	return (
 		<Page
 			title={title}
 			subtitle={subtitle}
 			className="resora-events resora-events-list"
-			actions={
-				<>
-					{management && canReadPoints && (
-						<AppBarAction
-							label="Rekap Poin Kehadiran"
-							href="/penilaian?tab=points"
-							icon={<BarChart3 aria-hidden="true" />}
-						/>
-					)}
-					{canViewRegistrationHistory && (
-						<AppBarAction
-							label="Riwayat pendaftaran saya"
-							href="/events?view=registration-history"
-							icon={<History aria-hidden="true" />}
-						/>
-					)}
-					{canCreateRegistration && !dtManageView && (
-						<AppBarAction
-							label="Kelola pendaftaran"
-							href="/events?view=registration"
-							icon={<ClipboardList aria-hidden="true" />}
-						/>
-					)}
-				</>
-			}
+			menu={[
+				...(management && canReadPoints
+					? [
+							{
+								label: "Rekap poin kehadiran",
+								href: "/penilaian?tab=points" as Route,
+								icon: <BarChart3 aria-hidden="true" />,
+							},
+						]
+					: []),
+				...(canViewRegistrationHistory
+					? [
+							{
+								label: "Riwayat pendaftaran saya",
+								href: "/events?view=registration-history" as Route,
+								icon: <History aria-hidden="true" />,
+							},
+						]
+					: []),
+				...(canCreateRegistration && !dtManageView
+					? [
+							{
+								label: "Kelola pendaftaran",
+								href: "/events?view=registration" as Route,
+								icon: <ClipboardList aria-hidden="true" />,
+							},
+						]
+					: []),
+			]}
 			fab={
 				management ? (
 					<Fab
@@ -150,64 +176,46 @@ export default function EventList({
 			}
 		>
 			<div className="grid w-full min-w-0 grid-cols-[minmax(0,1fr)] gap-3">
-				<div className="flex flex-wrap items-center gap-2">
-					<div className="relative min-w-0 flex-1 basis-56">
-						<Search
-							size={16}
-							aria-hidden="true"
-							className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-muted-foreground"
-						/>
-						<Input
-							id="event-search"
-							type="search"
-							aria-label="Cari judul atau deskripsi kegiatan"
-							placeholder="Cari kegiatan…"
-							value={search}
-							className="h-11 rounded-xl bg-surface pl-9"
-							onChange={(event) => {
-								setSearch(event.target.value);
-								setPage(0);
-							}}
-						/>
-					</div>
-					{management && query.data?.isSuperadmin && (
-						<div className="w-full sm:w-48">
-							<label htmlFor="event-visibility" className="sr-only">
-								Visibilitas event
-							</label>
-							<Select
-								id="event-visibility"
-								value={visibility}
-								disabled={query.isFetching}
-								className="h-11"
-								onChange={(event) => {
-									setVisibility(event.target.value as typeof visibility);
-									setPage(0);
-								}}
-							>
-								{visibilityFilters.map(([value, label]) => (
-									<option key={value} value={value}>
-										{label}
-									</option>
-								))}
-							</Select>
-						</div>
-					)}
-					{(search || (management && visibility !== "NON_ARCHIVED")) && (
-						<IconAction
-							label="Reset filter kegiatan"
-							tooltip="Reset filter"
-							icon={<RotateCcw size={15} aria-hidden="true" />}
-							onClick={() => {
-								setSearch("");
-								setVisibility("NON_ARCHIVED");
-								setPage(0);
-							}}
-						/>
-					)}
-				</div>
+				{management && query.data?.isSuperadmin ? (
+					<FilterBar
+						title="Filter kegiatan"
+						activeCount={visibility !== "NON_ARCHIVED" ? 1 : 0}
+						onClear={() => {
+							setVisibility("NON_ARCHIVED");
+							setPage(0);
+						}}
+						search={searchField}
+						fields={(prefix) => (
+							<div className="space-y-1.5">
+								<Label htmlFor={`${prefix}-event-visibility`}>
+									Visibilitas
+								</Label>
+								<Select
+									id={`${prefix}-event-visibility`}
+									value={visibility}
+									disabled={query.isFetching}
+									onChange={(event) => {
+										setVisibility(event.target.value as typeof visibility);
+										setPage(0);
+									}}
+								>
+									{visibilityFilters.map(([value, label]) => (
+										<option key={value} value={value}>
+											{label}
+										</option>
+									))}
+								</Select>
+							</div>
+						)}
+					/>
+				) : (
+					searchField
+				)}
 				{query.fetchStatus === "paused" && (
-					<p role="status" className="text-muted-foreground text-xs">
+					<p
+						role="status"
+						className="font-normal text-caption text-muted-foreground"
+					>
 						Koneksi terputus. Daftar yang sudah dimuat bisa belum terbaru.
 					</p>
 				)}
@@ -231,7 +239,7 @@ export default function EventList({
 									{query.isFetching ? "Memuat event…" : "Coba kembali"}
 								</Button>
 								<Link
-									className="focus-ring rounded-md text-primary text-sm underline"
+									className="focus-ring rounded-md text-body text-primary underline"
 									href="/login?reason=session"
 								>
 									Periksa sesi
@@ -342,7 +350,7 @@ export default function EventList({
 							aria-label="Halaman kegiatan"
 							className="flex flex-wrap items-center justify-between gap-3"
 						>
-							<p className="text-muted-foreground text-xs tabular-nums">
+							<p className="font-normal text-caption text-muted-foreground tabular-nums">
 								Halaman {currentPage + 1} dari {lastPage + 1} ·{" "}
 								{matching.length} kegiatan
 							</p>

@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronRight } from "lucide-react";
+import { ChevronRight, CircleAlert, Inbox } from "lucide-react";
 import type { Route } from "next";
 import Link from "next/link";
 import type { ReactNode } from "react";
@@ -186,11 +186,12 @@ export function ListMessage({
 }) {
 	return (
 		<div className="n-message" role={alert ? "alert" : undefined}>
-			{icon && (
-				<span className="n-row-leading" data-tone={tone}>
-					{icon}
-				</span>
-			)}
+			<span
+				className="n-row-leading"
+				data-tone={alert && tone === "neutral" ? "danger" : tone}
+			>
+				{icon ?? (alert ? <CircleAlert /> : <Inbox />)}
+			</span>
 			<p className="n-message-title">{title}</p>
 			{description && <p className="n-message-desc">{description}</p>}
 			{action}

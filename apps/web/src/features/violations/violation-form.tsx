@@ -10,6 +10,7 @@ import { Building2, ImagePlus, ShieldAlert, X } from "lucide-react";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import { toast } from "sonner";
 import { ListMessage, ListSkeleton } from "@/components/native/list";
 import { Page } from "@/components/native/page";
 import { Button } from "@/components/ui/button";
@@ -70,7 +71,7 @@ function EvidenceField({
 							className="object-contain"
 						/>
 					</div>
-					<div className="flex items-center gap-3 border-border border-t bg-surface px-3 py-2 text-sm">
+					<div className="flex items-center gap-3 border-border border-t bg-surface px-3 py-2 text-body">
 						<span className="min-w-0 flex-1 truncate">
 							{file?.name} · {((file?.size ?? 0) / 1024 / 1024).toFixed(2)} MiB
 						</span>
@@ -93,10 +94,10 @@ function EvidenceField({
 					<span className="flex size-11 items-center justify-center rounded-full bg-[var(--primary-tint)] text-[var(--primary-text)]">
 						<ImagePlus aria-hidden="true" className="size-5" />
 					</span>
-					<span className="font-semibold text-foreground text-sm">
+					<span className="text-foreground text-subtitle">
 						Ambil atau pilih foto KTM
 					</span>
-					<span className="text-muted-foreground text-xs">
+					<span className="font-normal text-caption text-muted-foreground">
 						JPG, PNG, atau WEBP · maksimal 10 MiB · disimpan privat
 					</span>
 				</label>
@@ -136,18 +137,16 @@ function Fields({
 		<>
 			{isSr ? (
 				<div className="space-y-2">
-					<p className="font-medium text-foreground text-sm">
-						Gedung asrama pelapor
-					</p>
-					<div className="flex items-center gap-2.5 rounded-xl border border-border bg-surface-subtle px-3.5 py-2.5 text-sm">
+					<p className="text-foreground text-label">Gedung asrama pelapor</p>
+					<div className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5 rounded-xl border border-border bg-surface-subtle px-3.5 py-2.5 text-body">
 						<Building2
 							aria-hidden="true"
 							className="size-4 shrink-0 text-primary"
 						/>
-						<span className="font-semibold text-foreground">
+						<span className="min-w-0 font-semibold text-foreground">
 							{assignedBuildingName}
 						</span>
-						<span className="ml-auto rounded-md bg-primary-tint px-2 py-0.5 font-semibold text-[11px] text-link">
+						<span className="ml-auto whitespace-nowrap rounded-full bg-primary-tint px-2.5 py-0.5 text-caption text-link">
 							Otomatis dari penugasan SR
 						</span>
 					</div>
@@ -251,7 +250,6 @@ export function ViolationCreateForm({
 	const [maxDate, setMaxDate] = useState("");
 	const [confirmDraft, setConfirmDraft] = useState<DraftPayload | null>(null);
 	const [busy, setBusy] = useState(false);
-	const [error, setError] = useState("");
 	const pendingSubmission = useRef<{
 		key: string;
 		payload: string;
@@ -289,7 +287,6 @@ export function ViolationCreateForm({
 	async function submitConfirmed(draft: DraftPayload) {
 		if (busy) return;
 		setBusy(true);
-		setError("");
 		try {
 			checkKtmFile(file, true);
 			const payload = JSON.stringify({
@@ -338,7 +335,7 @@ export function ViolationCreateForm({
 			router.replace(`/violations/${result.reportId}`);
 		} catch (failure) {
 			setConfirmDraft(null);
-			setError(
+			toast.error(
 				failure instanceof ImageUploadError ||
 					(failure instanceof Error &&
 						failure.message === "Pilih gedung asrama.")
@@ -380,7 +377,6 @@ export function ViolationCreateForm({
 						onSubmit={(event) => {
 							event.preventDefault();
 							if (busy) return;
-							setError("");
 							const data = new FormData(event.currentTarget);
 							try {
 								checkKtmFile(file, true);
@@ -405,7 +401,7 @@ export function ViolationCreateForm({
 									buildingName: selectedBuildingName,
 								});
 							} catch (failure) {
-								setError(
+								toast.error(
 									failure instanceof Error
 										? failure.message
 										: violationError(failure),
@@ -423,14 +419,6 @@ export function ViolationCreateForm({
 							assignedBuildingName={selectedBuildingName}
 							maxDate={maxDate}
 						/>
-						{error && (
-							<p
-								role="alert"
-								className="rounded-lg bg-danger/10 p-3 text-danger text-sm"
-							>
-								{error}
-							</p>
-						)}
 						<div className="flex gap-2 border-border border-t pt-4 sm:justify-end">
 							<Button
 								type="button"
@@ -491,7 +479,7 @@ export function ViolationCreateForm({
 							<span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-warning-tint text-warning">
 								<ShieldAlert aria-hidden="true" className="size-5" />
 							</span>
-							<p className="text-muted-foreground text-sm leading-6">
+							<p className="text-body text-muted-foreground">
 								Apakah pelanggar{" "}
 								<strong className="text-foreground">
 									{confirmDraft.studentName}
@@ -503,7 +491,7 @@ export function ViolationCreateForm({
 								?
 							</p>
 						</div>
-						<p className="rounded-xl bg-surface-subtle p-3 text-muted-foreground text-xs leading-5">
+						<p className="rounded-xl bg-surface-subtle p-3 font-normal text-caption text-muted-foreground">
 							Gedung yang tercatat tidak dapat diubah setelah laporan disimpan.
 							Pastikan gedung pelanggar sudah sesuai.
 						</p>

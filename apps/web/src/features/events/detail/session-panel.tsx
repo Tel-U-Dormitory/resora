@@ -47,13 +47,13 @@ export function SessionPanel({ view }: { view: EventDetailView }) {
 			<CardContent className="space-y-4">
 				{session.status === "INACTIVE" && (
 					<>
-						<p className="text-muted-foreground text-sm">
+						<p className="text-body text-muted-foreground">
 							{canManage
 								? "Sesi belum aktif. Aktifkan sesi untuk menampilkan QR dengan masa berlaku yang telah ditetapkan."
 								: "Sesi belum aktif. Menunggu HCO mengaktifkan sesi dan menampilkan QR DT."}
 						</p>
 						{canManage && event.visibility !== "VISIBLE" && (
-							<p className="text-muted-foreground text-sm">
+							<p className="text-body text-muted-foreground">
 								Event disembunyikan. SUPERADMIN perlu menampilkannya kembali
 								sebelum sesi dapat diaktifkan.
 							</p>
@@ -78,7 +78,7 @@ export function SessionPanel({ view }: { view: EventDetailView }) {
 				{session.status === "ACTIVE" && (
 					<>
 						{qr.isPending && (
-							<p role="status" className="text-muted-foreground text-sm">
+							<p role="status" className="text-body text-muted-foreground">
 								Memuat QR…
 							</p>
 						)}
@@ -87,13 +87,15 @@ export function SessionPanel({ view }: { view: EventDetailView }) {
 								role="status"
 								className="flex items-center justify-between gap-3"
 							>
-								<span className="text-muted-foreground text-sm">Status QR</span>
+								<span className="text-body text-muted-foreground">
+									Status QR
+								</span>
 								<StatusBadge status={qrState} />
 							</div>
 						)}
 						{qr.error && (
 							<div className="space-y-3">
-								<p role="alert" className="text-destructive text-sm">
+								<p role="alert" className="text-body text-destructive">
 									QR gagal dimuat.
 								</p>
 								<Button
@@ -109,7 +111,7 @@ export function SessionPanel({ view }: { view: EventDetailView }) {
 						{qrUsable && hasDualQr && srImage && dtImage && (
 							<div className="grid gap-4 sm:grid-cols-2">
 								<div className="space-y-2 rounded-xl border border-border bg-white p-4 text-center">
-									<p className="font-semibold text-foreground text-xs">
+									<p className="text-caption text-foreground">
 										QR Senior Resident (SR)
 									</p>
 									<div className="flex justify-center">
@@ -127,9 +129,7 @@ export function SessionPanel({ view }: { view: EventDetailView }) {
 									</p>
 								</div>
 								<div className="space-y-2 rounded-xl border border-border bg-white p-4 text-center">
-									<p className="font-semibold text-primary text-xs">
-										QR Dorm Team (DT)
-									</p>
+									<p className="text-caption text-primary">QR Dorm Team (DT)</p>
 									<div className="flex justify-center">
 										<Image
 											unoptimized
@@ -149,9 +149,7 @@ export function SessionPanel({ view }: { view: EventDetailView }) {
 						{qrUsable && !hasDualQr && singleImage && (
 							<div className="space-y-2 rounded-xl border border-border bg-white p-4 text-center">
 								{dtImage && (
-									<p className="font-semibold text-primary text-xs">
-										QR Dorm Team (DT)
-									</p>
+									<p className="text-caption text-primary">QR Dorm Team (DT)</p>
 								)}
 								<div className="flex justify-center">
 									<Image
@@ -176,7 +174,7 @@ export function SessionPanel({ view }: { view: EventDetailView }) {
 							</div>
 						)}
 						{expiry !== null && (
-							<p className="text-muted-foreground text-sm">
+							<p className="text-body text-muted-foreground">
 								{qrUsable ? "Berlaku sampai" : "Batas berlaku"}{" "}
 								<span className="font-medium text-foreground">
 									{formatEventTime(new Date(expiry).toISOString())}
@@ -184,7 +182,7 @@ export function SessionPanel({ view }: { view: EventDetailView }) {
 							</p>
 						)}
 						{qr.data && !qrUsable && (
-							<p className="text-muted-foreground text-sm">
+							<p className="text-body text-muted-foreground">
 								{canManage
 									? "QR tidak dapat digunakan. Terbitkan QR baru untuk melanjutkan; event tetap terbuka."
 									: "QR tidak aktif atau dibatalkan oleh HCO."}

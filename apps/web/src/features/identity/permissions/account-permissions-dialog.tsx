@@ -5,6 +5,7 @@ import { Label } from "@resora/ui/components/label";
 import { useQuery } from "@tanstack/react-query";
 import { TRPCClientError } from "@trpc/client";
 import { useRef, useState } from "react";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { queryErrorMessage } from "@/utils/request-error";
 import { queryClient, trpc, trpcClient } from "@/utils/trpc";
@@ -38,8 +39,6 @@ export default function AccountPermissionsDialog({
 	const [desired, setDesired] = useState<boolean | null>(null);
 	const [confirm, setConfirm] = useState(false);
 	const [pending, setPending] = useState(false);
-	const [error, setError] = useState("");
-	const [notice, setNotice] = useState("");
 	const submitting = useRef(false);
 	const options = trpc.identity.accountPermissions.queryOptions({ userId });
 	const query = useQuery({
@@ -74,8 +73,6 @@ export default function AccountPermissionsDialog({
 	const select = (checked: boolean) => {
 		setDesired(checked);
 		setConfirm(false);
-		setError("");
-		setNotice("");
 	};
 	return (
 		<AccountModal
@@ -111,8 +108,6 @@ export default function AccountPermissionsDialog({
 						}
 						submitting.current = true;
 						setPending(true);
-						setError("");
-						setNotice("");
 						try {
 							const result =
 								await trpcClient.identity.setAccountPermission.mutate({
@@ -123,13 +118,13 @@ export default function AccountPermissionsDialog({
 							queryClient.setQueryData(options.queryKey, result);
 							setDesired(null);
 							setConfirm(false);
-							setNotice(
+							toast.success(
 								result.changed
 									? "Hak akses berhasil diperbarui."
 									: "Status izin sudah sesuai dengan data terbaru.",
 							);
 						} catch (failure) {
-							setError(permissionError(failure));
+							toast.error(permissionError(failure));
 						} finally {
 							// Refresh even after conflicts; keep the operator's selection on failure.
 							try {
@@ -138,7 +133,7 @@ export default function AccountPermissionsDialog({
 									{ throwOnError: true },
 								);
 							} catch {
-								setError(
+								toast.error(
 									"Status terbaru belum dapat dimuat. Coba muat ulang hak akses.",
 								);
 							}
@@ -147,7 +142,7 @@ export default function AccountPermissionsDialog({
 						}
 					}}
 				>
-					<dl className="grid grid-cols-2 gap-2 text-sm">
+					<dl className="grid grid-cols-2 gap-2 text-body">
 						<dt>Nama</dt>
 						<dd>{data.target.name}</dd>
 						<dt>NIM</dt>
@@ -158,7 +153,7 @@ export default function AccountPermissionsDialog({
 						<dd>{data.target.positionCode ?? "—"}</dd>
 					</dl>
 					{!data.catalog.length && (
-						<p className="text-muted-foreground text-sm">
+						<p className="text-body text-muted-foreground">
 							Belum ada hak akses tambahan yang tersedia untuk departemen ini.
 						</p>
 					)}
@@ -188,25 +183,25 @@ export default function AccountPermissionsDialog({
 											<Label htmlFor={`permission-${entry.code}`}>
 												{entry.label}
 											</Label>
-											<p className="text-muted-foreground text-sm">
+											<p className="text-body text-muted-foreground">
 												{entry.description}
 											</p>
 										</div>
 									</div>
 									{permission?.intrinsic ? (
-										<p className="text-sm">Izin bawaan jabatan</p>
+										<p className="text-body">Izin bawaan jabatan</p>
 									) : (
-										<p className="text-sm">
+										<p className="text-body">
 											Izin eksplisit:{" "}
 											{permission?.explicit ? "Diberikan" : "Belum diberikan"}
 										</p>
 									)}
-									<p className="text-muted-foreground text-sm">
+									<p className="text-body text-muted-foreground">
 										Akses efektif saat ini:{" "}
 										{permission?.effective ? "Aktif" : "Tidak aktif"}
 									</p>
 									{!permission?.eligibleForGrant && !permission?.intrinsic && (
-										<p className="text-muted-foreground text-sm">
+										<p className="text-body text-muted-foreground">
 											{data.target.isActive
 												? "Akun belum memenuhi syarat periode aktif, penugasan, atau akses operasional."
 												: "Akun tidak aktif."}{" "}
@@ -237,7 +232,7 @@ export default function AccountPermissionsDialog({
 								/>
 								<Label htmlFor="old-permission">{data.permission.label}</Label>
 							</div>
-							<p className="text-muted-foreground text-sm">
+							<p className="text-body text-muted-foreground">
 								Grant tersimpan dapat dicabut.{" "}
 								{permission?.intrinsic
 									? "Izin bawaan jabatan tetap berlaku."
@@ -248,7 +243,7 @@ export default function AccountPermissionsDialog({
 					{confirm && (
 						<div className="space-y-2 rounded-xl border p-4" role="alert">
 							<p>{`Cabut izin ${data.permission.label} dari ${data.target.name}?`}</p>
-							<p className="text-muted-foreground text-sm">
+							<p className="text-body text-muted-foreground">
 								Akses melalui grant ini dicabut pada operasi backend berikutnya
 								tanpa perlu logout. Izin bawaan jabatan tetap berlaku.
 							</p>
@@ -270,16 +265,6 @@ export default function AccountPermissionsDialog({
 						{confirm ? "Cabut Izin" : "Simpan Perubahan"}
 					</Button>
 				</form>
-			)}
-			{error && (
-				<p role="alert" className="mt-3 text-destructive text-sm">
-					{error}
-				</p>
-			)}
-			{notice && (
-				<p role="status" className="mt-3 text-sm">
-					{notice}
-				</p>
 			)}
 		</AccountModal>
 	);

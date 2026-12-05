@@ -4,9 +4,9 @@ import { Checkbox } from "@resora/ui/components/checkbox";
 import { Input } from "@resora/ui/components/input";
 import { Label } from "@resora/ui/components/label";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowLeft, ChevronLeft, ChevronRight, Search } from "lucide-react";
-import Link from "next/link";
+import { ChevronLeft, ChevronRight, Search } from "lucide-react";
 import { useState } from "react";
+import { Page } from "@/components/native/page";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { IconAction } from "@/components/ui/icon-action";
@@ -39,25 +39,12 @@ export default function PeriodWorkspace() {
 	const currentPage = Math.min(page, totalPages);
 	const visible = filtered.slice((currentPage - 1) * 20, currentPage * 20);
 	return (
-		<section className="resora-page resora-administration resora-admin-periods space-y-5">
-			<header className="flex flex-wrap items-center justify-between gap-4">
-				<div className="space-y-1">
-					<h1 className="font-bold text-2xl tracking-tight">
-						Periode menjabat
-					</h1>
-					<p className="hidden text-muted-foreground text-sm sm:block">
-						Buat periode, pilih anggota, lalu tinjau penetapan sebelum
-						menyimpan.
-					</p>
-				</div>
-				<Link
-					href="/admin/users"
-					className="focus-ring inline-flex h-9 items-center gap-1.5 rounded-lg border border-border bg-surface px-3 font-semibold text-foreground text-xs hover:border-border-control hover:bg-surface-subtle"
-				>
-					<ArrowLeft size={14} aria-hidden="true" />
-					Kelola akun SR
-				</Link>
-			</header>
+		<Page
+			title="Periode menjabat"
+			subtitle="Buat periode, pilih anggota, lalu tinjau sebelum menyimpan"
+			back="/admin/users"
+			className="resora-administration resora-admin-periods"
+		>
 			<AccountPeriodManager
 				selected={selected}
 				onAssigned={() => setSelected([])}
@@ -68,10 +55,13 @@ export default function PeriodWorkspace() {
 			>
 				<Card>
 					<CardContent className="space-y-4">
+						<h2 className="text-foreground text-subtitle">
+							2. Pilih anggota periode
+						</h2>
 						<div className="flex flex-wrap items-end justify-between gap-3">
 							<div className="w-full space-y-1.5 sm:max-w-sm">
-								<Label htmlFor="period-member-search" className="text-xs">
-									2. Pilih anggota periode
+								<Label htmlFor="period-member-search" className="sr-only">
+									Cari anggota periode
 								</Label>
 								<div className="relative">
 									<Search
@@ -123,7 +113,7 @@ export default function PeriodWorkspace() {
 								</Button>
 							</div>
 						</div>
-						<p className="text-muted-foreground text-sm">
+						<p className="text-body text-muted-foreground">
 							Anggota yang melanjutkan SR tetap memakai akun yang sama. Riwayat
 							periode sebelumnya tidak berubah. Maksimal 200 anggota per
 							penetapan.
@@ -170,7 +160,7 @@ export default function PeriodWorkspace() {
 											/>
 											<label
 												htmlFor={`member-${a.userId}`}
-												className="flex flex-1 cursor-pointer flex-wrap justify-between gap-2 text-sm"
+												className="flex flex-1 cursor-pointer flex-wrap justify-between gap-2 text-body"
 											>
 												<span>
 													<span className="block font-medium">{a.name}</span>
@@ -193,7 +183,7 @@ export default function PeriodWorkspace() {
 										</li>
 									))}
 								</ul>
-								<div className="flex items-center justify-between gap-3 border-border border-t pt-3 text-xs">
+								<div className="flex items-center justify-between gap-3 border-border border-t pt-3 font-normal text-caption">
 									<span className="text-muted-foreground tabular-nums">
 										{filtered.length} anggota · Halaman {currentPage} dari{" "}
 										{totalPages}
@@ -222,6 +212,6 @@ export default function PeriodWorkspace() {
 					</CardContent>
 				</Card>
 			</AccountPeriodManager>
-		</section>
+		</Page>
 	);
 }

@@ -123,22 +123,27 @@ export function DailyLogFeed({
 							}}
 						/>
 					</span>
-					{canOversee ? (
-						<AppBarAction
-							label="Ringkasan & ekspor"
-							icon={<ChartColumnBig aria-hidden="true" />}
-							href="/berita-acara/ringkasan"
-						/>
-					) : (
-						<AppBarAction
-							label="Muat ulang"
-							icon={<RefreshCw aria-hidden="true" />}
-							onClick={() =>
-								void queryClient.invalidateQueries({ queryKey: ["dailyLog"] })
-							}
-						/>
-					)}
 				</>
+			}
+			menu={
+				canOversee
+					? [
+							{
+								label: "Ringkasan & ekspor",
+								icon: <ChartColumnBig aria-hidden="true" />,
+								href: "/berita-acara/ringkasan",
+							},
+						]
+					: [
+							{
+								label: "Muat ulang",
+								icon: <RefreshCw aria-hidden="true" />,
+								onClick: () =>
+									void queryClient.invalidateQueries({
+										queryKey: ["dailyLog"],
+									}),
+							},
+						]
 			}
 			toolbar={
 				scopes.length > 1 ? (
@@ -285,7 +290,7 @@ export function DailyLogFeed({
 						<div className="flex items-center justify-between">
 							<h2
 								id="daily-log-filter-panel"
-								className="font-semibold text-foreground text-sm"
+								className="text-foreground text-subtitle"
 							>
 								Filter
 							</h2>
@@ -361,9 +366,13 @@ export function Field({
 }) {
 	return (
 		<div className="grid gap-1.5">
-			<Label htmlFor={id}>{label}</Label>
+			<Label htmlFor={id} className="text-foreground">
+				{label}
+			</Label>
 			{children}
-			{hint && <p className="text-text-secondary text-xs leading-5">{hint}</p>}
+			{hint && (
+				<p className="font-normal text-caption text-text-secondary">{hint}</p>
+			)}
 		</div>
 	);
 }
@@ -611,7 +620,7 @@ function FilterFields({
 					))}
 				</Select>
 			</Field>
-			<p className="text-text-secondary text-xs leading-5">
+			<p className="font-normal text-caption text-text-secondary">
 				Ketuk nama penulis pada laporan untuk melihat laporan dari orang
 				tersebut.
 			</p>
@@ -648,13 +657,10 @@ function OversightCard() {
 			className="grid gap-3 rounded-2xl bg-surface p-4 shadow-[var(--elevation-card)]"
 		>
 			<div className="flex items-baseline justify-between">
-				<h2
-					id="daily-log-oversight"
-					className="font-semibold text-foreground text-sm"
-				>
+				<h2 id="daily-log-oversight" className="text-foreground text-subtitle">
 					Pengawasan
 				</h2>
-				<span className="text-text-secondary text-xs tabular-nums">
+				<span className="font-normal text-caption text-text-secondary tabular-nums">
 					{summary.data ? `${summary.data.total} laporan` : "Memuat…"}
 				</span>
 			</div>
@@ -664,7 +670,7 @@ function OversightCard() {
 						key={code}
 						className="grid gap-1 rounded-xl bg-surface-subtle px-3 py-2.5"
 					>
-						<span className="font-bold text-foreground text-lg tabular-nums leading-6">
+						<span className="text-foreground text-title tabular-nums">
 							{summary.isPending ? "–" : count(code)}
 						</span>
 						<StatusDot tone={reviewTone[code]}>

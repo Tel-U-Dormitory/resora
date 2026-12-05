@@ -23,6 +23,7 @@ import {
 	Users,
 } from "lucide-react";
 import { useState } from "react";
+import { toast } from "sonner";
 import {
 	ListGroup,
 	ListMessage,
@@ -81,8 +82,6 @@ export function FormsManagerPanel({
 	const [previewAnswers, setPreviewAnswers] = useState<
 		Record<string, number | string>
 	>({});
-	const [feedback, setFeedback] = useState("");
-	const [error, setError] = useState("");
 	const [confirmAction, setConfirmAction] = useState<"close" | "delete" | null>(
 		null,
 	);
@@ -106,42 +105,38 @@ export function FormsManagerPanel({
 	const saveQuestionsMutation = useMutation({
 		...trpc.penilaian.forms.saveQuestions.mutationOptions(),
 		onSuccess: () => {
-			setError("");
-			setFeedback("Daftar pertanyaan tersimpan.");
+			toast.success("Daftar pertanyaan tersimpan.");
 			void queryClient.invalidateQueries();
 		},
-		onError: (err) => setError(penilaianErrorMessage(err)),
+		onError: (err) => toast.error(penilaianErrorMessage(err)),
 	});
 
 	const publishMutation = useMutation({
 		...trpc.penilaian.forms.publish.mutationOptions(),
 		onSuccess: () => {
-			setError("");
-			setFeedback("Formulir dipublikasikan dan siap diisi.");
+			toast.success("Formulir dipublikasikan dan siap diisi.");
 			void queryClient.invalidateQueries();
 		},
-		onError: (err) => setError(penilaianErrorMessage(err)),
+		onError: (err) => toast.error(penilaianErrorMessage(err)),
 	});
 
 	const closeMutation = useMutation({
 		...trpc.penilaian.forms.close.mutationOptions(),
 		onSuccess: () => {
-			setError("");
-			setFeedback("Formulir ditutup.");
+			toast.success("Formulir ditutup.");
 			void queryClient.invalidateQueries();
 		},
-		onError: (err) => setError(penilaianErrorMessage(err)),
+		onError: (err) => toast.error(penilaianErrorMessage(err)),
 	});
 
 	const deleteMutation = useMutation({
 		...trpc.penilaian.forms.remove.mutationOptions(),
 		onSuccess: () => {
-			setError("");
-			setFeedback("Draft formulir dihapus.");
+			toast.success("Draft formulir dihapus.");
 			setSelectedFormId(null);
 			void queryClient.invalidateQueries();
 		},
-		onError: (err) => setError(penilaianErrorMessage(err)),
+		onError: (err) => toast.error(penilaianErrorMessage(err)),
 	});
 
 	const form = detailQuery.data;
@@ -177,9 +172,9 @@ export function FormsManagerPanel({
 		}
 		try {
 			await navigator.clipboard.writeText(url);
-			setFeedback(`Tautan publik disalin: ${url}`);
+			toast.success(`Tautan publik disalin: ${url}`);
 		} catch {
-			setFeedback(`Tautan publik: ${url}`);
+			toast.success(`Tautan publik: ${url}`);
 		}
 	};
 
@@ -187,9 +182,9 @@ export function FormsManagerPanel({
 		const url = `${window.location.origin}${buildPublicFormPath(token)}`;
 		try {
 			await navigator.clipboard.writeText(url);
-			setFeedback("Tautan publik disalin ke papan klip.");
+			toast.success("Tautan publik disalin ke papan klip.");
 		} catch {
-			setFeedback(`Tautan publik: ${url}`);
+			toast.success(`Tautan publik: ${url}`);
 		}
 	};
 
@@ -232,10 +227,8 @@ export function FormsManagerPanel({
 						type="button"
 						onClick={() => {
 							setSelectedFormId(null);
-							setFeedback("");
-							setError("");
 						}}
-						className="inline-flex min-h-10 items-center gap-1.5 rounded-lg px-2 font-semibold text-sm text-text-secondary hover:bg-surface-hover"
+						className="inline-flex min-h-10 items-center gap-1.5 rounded-lg px-2 text-subtitle text-text-secondary hover:bg-surface-hover"
 					>
 						<ArrowLeft className="size-4" aria-hidden="true" />
 						Daftar formulir
@@ -245,11 +238,9 @@ export function FormsManagerPanel({
 				<section className="space-y-2 rounded-2xl border border-border bg-surface p-4">
 					<div className="flex flex-wrap items-start justify-between gap-2">
 						<div>
-							<h2 className="font-bold text-foreground text-lg">
-								{form.title}
-							</h2>
+							<h2 className="text-foreground text-title">{form.title}</h2>
 							{form.description && (
-								<p className="mt-0.5 text-sm text-text-secondary">
+								<p className="mt-0.5 text-body text-text-secondary">
 									{form.description}
 								</p>
 							)}
@@ -257,7 +248,7 @@ export function FormsManagerPanel({
 						<StatusDot tone={statusMeta.tone}>{statusMeta.label}</StatusDot>
 					</div>
 
-					<div className="flex flex-wrap gap-x-4 gap-y-1 text-text-secondary text-xs">
+					<div className="flex flex-wrap gap-x-4 gap-y-1 font-normal text-caption text-text-secondary">
 						<span>
 							Audiens:{" "}
 							<strong className="text-foreground">
@@ -287,7 +278,7 @@ export function FormsManagerPanel({
 					</div>
 
 					{form.audience === "EXTERNAL" && form.publicToken && (
-						<p className="break-all rounded-lg bg-surface-subtle px-3 py-2 font-mono text-text-secondary text-xs">
+						<p className="break-all rounded-lg bg-surface-subtle px-3 py-2 font-mono font-normal text-caption text-text-secondary">
 							Tautan publik: {buildPublicFormPath(form.publicToken)}
 						</p>
 					)}
@@ -372,7 +363,7 @@ export function FormsManagerPanel({
 								aria-label="Konfirmasi tindakan"
 								className="space-y-2 rounded-xl border border-border bg-[var(--danger-tint)] p-3"
 							>
-								<p className="text-danger text-xs">
+								<p className="font-normal text-caption text-danger">
 									{confirmAction === "close"
 										? "Formulir yang ditutup tidak bisa dibuka lagi dan tidak menerima respons baru."
 										: "Draft formulir beserta pertanyaannya akan dihapus permanen."}
@@ -429,23 +420,6 @@ export function FormsManagerPanel({
 						))}
 				</section>
 
-				{feedback && (
-					<p
-						role="status"
-						className="rounded-xl border border-border bg-[var(--success-tint)] px-4 py-3 font-medium text-sm text-success"
-					>
-						{feedback}
-					</p>
-				)}
-				{error && (
-					<p
-						role="alert"
-						className="rounded-xl border border-border bg-[var(--danger-tint)] px-4 py-3 font-medium text-danger text-sm"
-					>
-						{error}
-					</p>
-				)}
-
 				<Segmented
 					label="Navigasi detail formulir"
 					value={detailTab}
@@ -465,7 +439,7 @@ export function FormsManagerPanel({
 						{isDraft && pubErrors.length > 0 && (
 							<div
 								role="status"
-								className="rounded-xl border border-border bg-[var(--warning-tint)] px-4 py-3 text-warning text-xs"
+								className="rounded-xl border border-border bg-[var(--warning-tint)] px-4 py-3 font-normal text-caption text-warning"
 							>
 								<p className="font-semibold">Syarat sebelum publikasi:</p>
 								<ul className="mt-1 list-disc pl-4">
@@ -532,20 +506,20 @@ export function FormsManagerPanel({
 										className="flex items-start gap-2 rounded-2xl border border-border bg-surface p-3.5"
 									>
 										<div className="min-w-0 flex-1">
-											<p className="font-semibold text-foreground text-sm">
+											<p className="text-foreground text-subtitle">
 												{index + 1}. {q.title}
 												{q.required && (
 													<span className="ml-1 text-danger">*</span>
 												)}
 											</p>
-											<p className="mt-0.5 text-text-secondary text-xs">
+											<p className="mt-0.5 font-normal text-caption text-text-secondary">
 												{FORM_QUESTION_KIND_LABELS[q.kind]}
 												{q.kind === "CHOICE" && q.options
 													? ` · ${q.options.join(", ")}`
 													: ""}
 											</p>
 											{q.description && (
-												<p className="mt-1 text-text-secondary text-xs">
+												<p className="mt-1 font-normal text-caption text-text-secondary">
 													{q.description}
 												</p>
 											)}
@@ -682,7 +656,7 @@ export function FormsManagerPanel({
 						evaluationPeriodId={evaluationPeriodId}
 						existing={editingForm}
 						onSaved={(id) => {
-							setFeedback("Pengaturan formulir disimpan.");
+							toast.success("Pengaturan formulir disimpan.");
 							setSelectedFormId(id);
 						}}
 					/>
@@ -703,10 +677,10 @@ export function FormsManagerPanel({
 		<div className="space-y-4">
 			<div className="flex flex-wrap items-center justify-between gap-3">
 				<div>
-					<h2 className="font-bold text-base text-foreground">
+					<h2 className="text-foreground text-subtitle">
 						Formulir Penilaian Kustom
 					</h2>
-					<p className="text-text-secondary text-xs">
+					<p className="font-normal text-caption text-text-secondary">
 						Buat instrumen penilaian Sesama SR atau Eksternal
 						(Maba/ASUS/Ditmawa).
 					</p>
@@ -723,19 +697,10 @@ export function FormsManagerPanel({
 			{locked && forms.length > 0 && (
 				<p
 					role="status"
-					className="rounded-xl border border-border bg-[var(--warning-tint)] px-4 py-3 text-warning text-xs"
+					className="rounded-xl border border-border bg-[var(--warning-tint)] px-4 py-3 font-normal text-caption text-warning"
 				>
 					Periode ini berstatus FINAL. Pembuatan formulir baru, publikasi, dan
 					pengecualian respons dikunci.
-				</p>
-			)}
-
-			{feedback && (
-				<p
-					role="status"
-					className="rounded-xl border border-border bg-[var(--success-tint)] px-4 py-3 font-medium text-sm text-success"
-				>
-					{feedback}
 				</p>
 			)}
 
@@ -803,8 +768,6 @@ export function FormsManagerPanel({
 									}
 									chevron
 									onClick={() => {
-										setFeedback("");
-										setError("");
 										setDetailTab("questions");
 										setConfirmAction(null);
 										setSelectedFormId(item.id);
@@ -824,7 +787,7 @@ export function FormsManagerPanel({
 					evaluationPeriodId={evaluationPeriodId}
 					existing={editingForm}
 					onSaved={(id) => {
-						setFeedback(
+						toast.success(
 							"Formulir dibuat. Tambahkan pertanyaan sebelum publikasi.",
 						);
 						setDetailTab("questions");

@@ -128,7 +128,7 @@ export function PenilaianRecapPanel({
 		return (
 			<Card>
 				<CardContent className="space-y-3 p-5">
-					<p className="text-muted-foreground text-sm">
+					<p className="text-body text-muted-foreground">
 						Memuat rekap penilaian pribadi…
 					</p>
 				</CardContent>
@@ -140,7 +140,7 @@ export function PenilaianRecapPanel({
 		return (
 			<Card>
 				<CardContent className="space-y-3 p-5">
-					<p role="alert" className="font-medium text-danger text-sm">
+					<p role="alert" className="text-danger text-label">
 						{penilaianErrorMessage(error)}
 					</p>
 					<Button type="button" variant="outline" onClick={onRetry}>
@@ -155,10 +155,10 @@ export function PenilaianRecapPanel({
 		return (
 			<Card>
 				<CardContent className="space-y-2 p-5">
-					<h2 className="font-bold text-base text-foreground">
+					<h2 className="text-foreground text-subtitle">
 						Rekap Penilaian Pribadi
 					</h2>
-					<p role="status" className="text-muted-foreground text-sm">
+					<p role="status" className="text-body text-muted-foreground">
 						Periode evaluasi belum tersedia. Hubungi HCO untuk membuat dan
 						mengaktifkan periode penilaian.
 					</p>
@@ -173,18 +173,18 @@ export function PenilaianRecapPanel({
 				<CardContent className="space-y-3 p-5">
 					<div className="flex flex-wrap items-center justify-between gap-2">
 						<div>
-							<h2 className="font-bold text-base text-foreground">
+							<h2 className="text-foreground text-subtitle">
 								{data.period.name}
 							</h2>
-							<p className="text-muted-foreground text-xs">
+							<p className="font-normal text-caption text-muted-foreground">
 								Versi {data.period.version}
 							</p>
 						</div>
-						<span className="rounded-full border border-border bg-[var(--warning-tint)] px-3 py-1 font-bold text-warning text-xs">
+						<span className="rounded-full border border-border bg-[var(--warning-tint)] px-3 py-1 text-caption text-warning">
 							Belum Final
 						</span>
 					</div>
-					<p role="status" className="text-muted-foreground text-sm">
+					<p role="status" className="text-body text-muted-foreground">
 						Hasil penilaian periode ini masih diproses oleh HCO dan belum
 						difinalisasi. Kamu tetap dapat mengisi penilaian event atau
 						departemen pada tab Input Penilaian.
@@ -222,13 +222,13 @@ export function PenilaianRecapPanel({
 				<CardContent className="space-y-4 p-5">
 					<div className="flex flex-wrap items-start justify-between gap-3">
 						<div className="space-y-1">
-							<p className="font-semibold text-muted-foreground text-xs uppercase tracking-wide">
+							<p className="text-caption text-muted-foreground uppercase tracking-wide">
 								Rekap Final · {data.period.name} (v{data.period.version})
 							</p>
-							<h2 className="font-bold text-foreground text-xl">
+							<h2 className="text-foreground text-title">
 								{recap.name} · {recap.nim}
 							</h2>
-							<p className="text-muted-foreground text-sm">
+							<p className="text-body text-muted-foreground">
 								{recap.departmentCode} · {recap.positionCode} ·{" "}
 								{recap.buildingName}
 							</p>
@@ -242,14 +242,14 @@ export function PenilaianRecapPanel({
 								onClick={() => window.print()}
 							/>
 							<span
-								className={`rounded-full border px-3 py-1 font-bold text-xs ${penilaianStatusBadgeClass("FINAL")}`}
+								className={`rounded-full border px-3 py-1 text-caption ${penilaianStatusBadgeClass("FINAL")}`}
 							>
 								Final
 							</span>
 							{recap.thresholdStatus &&
 								data.period.performanceThreshold !== null && (
 									<span
-										className={`rounded-full border px-3 py-1 font-bold text-xs ${penilaianStatusBadgeClass(recap.thresholdStatus)}`}
+										className={`rounded-full border px-3 py-1 text-caption ${penilaianStatusBadgeClass(recap.thresholdStatus)}`}
 									>
 										{recap.thresholdStatus === "MEMENUHI_STANDAR"
 											? `Memenuhi Standar (≥ ${formatPenilaianScore(data.period.performanceThreshold)})`
@@ -261,53 +261,53 @@ export function PenilaianRecapPanel({
 
 					<div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
 						<div className="rounded-xl border border-border bg-surface-subtle p-4">
-							<p className="font-medium text-muted-foreground text-xs">
+							<p className="text-caption text-muted-foreground">
 								Total Nilai Berbobot
 							</p>
-							<p className="mt-1 font-bold text-2xl text-foreground tabular-nums">
+							<p className="mt-1 text-foreground text-metric tabular-nums">
 								{formatPenilaianScore(recap.totalWeightedScore)}
 							</p>
-							<p className="mt-1 text-[11px] text-muted-foreground">
+							<p className="mt-1 font-normal text-caption text-muted-foreground">
 								Tanpa pembatasan batas atas 100
 							</p>
 						</div>
 
 						<div className="rounded-xl border border-border bg-surface-subtle p-4">
-							<p className="font-medium text-muted-foreground text-xs">
+							<p className="text-caption text-muted-foreground">
 								Poin Kehadiran
 							</p>
-							<p className="mt-1 font-bold text-2xl text-foreground tabular-nums">
+							<p className="mt-1 text-foreground text-metric tabular-nums">
 								{formatPenilaianScore(recap.attendancePointsTotal)}
 							</p>
-							<p className="mt-1 text-[11px] text-muted-foreground">
+							<p className="mt-1 font-normal text-caption text-muted-foreground">
 								Poin kehadiran periode berjalan
 							</p>
 						</div>
 
 						<div className="rounded-xl border border-border bg-surface-subtle p-4">
-							<p className="font-medium text-muted-foreground text-xs">
+							<p className="text-caption text-muted-foreground">
 								Poin Tambahan / Pengurangan
 							</p>
-							<p className="mt-1 font-bold text-2xl text-foreground tabular-nums">
+							<p className="mt-1 text-foreground text-metric tabular-nums">
 								{recap.netAdjustmentPoints > 0
 									? `+${formatPenilaianScore(recap.netAdjustmentPoints)}`
 									: formatPenilaianScore(recap.netAdjustmentPoints)}
 							</p>
-							<p className="mt-1 text-[11px] text-muted-foreground">
+							<p className="mt-1 font-normal text-caption text-muted-foreground">
 								Akumulasi transaksi disetujui
 							</p>
 						</div>
 
 						<div className="rounded-xl border border-border bg-surface-subtle p-4">
-							<p className="font-medium text-muted-foreground text-xs">
+							<p className="text-caption text-muted-foreground">
 								Evaluasi Eksternal (ASUS/Ditmawa)
 							</p>
-							<p className="mt-1 font-bold text-2xl text-foreground tabular-nums">
+							<p className="mt-1 text-foreground text-metric tabular-nums">
 								{recap.externalScoreAverage !== null
 									? `${formatPenilaianScore(recap.externalScoreAverage)} / 50`
 									: "—"}
 							</p>
-							<p className="mt-1 text-[11px] text-muted-foreground">
+							<p className="mt-1 font-normal text-caption text-muted-foreground">
 								10 soal skala 1–5 · terpisah dari Total Nilai
 							</p>
 						</div>
@@ -317,7 +317,7 @@ export function PenilaianRecapPanel({
 
 			<Card>
 				<CardContent className="space-y-3 p-5">
-					<h3 className="font-bold text-base text-foreground">
+					<h3 className="text-foreground text-subtitle">
 						Rincian Komponen Penilaian
 					</h3>
 					<div className="grid grid-cols-2 gap-2.5 lg:grid-cols-5">
@@ -327,21 +327,21 @@ export function PenilaianRecapPanel({
 								className="rounded-xl border border-border bg-surface p-3.5"
 							>
 								<div className="flex items-center justify-between gap-2">
-									<span className="font-medium text-muted-foreground text-xs">
+									<span className="text-caption text-muted-foreground">
 										{item.label}
 									</span>
-									<span className="rounded bg-surface-subtle px-1.5 py-0.5 font-semibold text-[11px] text-text-secondary">
+									<span className="rounded bg-surface-subtle px-1.5 py-0.5 text-caption text-text-secondary">
 										{item.weight}
 									</span>
 								</div>
-								<p className="mt-2 font-bold text-foreground text-lg tabular-nums">
+								<p className="mt-2 text-foreground text-title tabular-nums">
 									{formatPenilaianScore(item.value)}
 								</p>
 							</div>
 						))}
 					</div>
 					{!recap.isComplete && recap.missingComponents.length > 0 && (
-						<p role="status" className="font-medium text-warning text-xs">
+						<p role="status" className="text-caption text-warning">
 							Komponen belum lengkap: {recap.missingComponents.join(", ")}
 						</p>
 					)}
@@ -353,7 +353,7 @@ export function PenilaianRecapPanel({
 					{recap.detailed.eventHistory.length > 0 && (
 						<Card>
 							<CardContent className="space-y-3 p-5">
-								<h3 className="font-bold text-base text-foreground">
+								<h3 className="text-foreground text-subtitle">
 									Riwayat & Rincian Indikator per Event
 								</h3>
 								<ul className="grid gap-2 md:hidden">
@@ -364,10 +364,10 @@ export function PenilaianRecapPanel({
 										>
 											<div className="flex items-start justify-between gap-3">
 												<div className="min-w-0">
-													<p className="font-semibold text-foreground text-sm leading-5">
+													<p className="text-foreground text-subtitle">
 														{evt.title}
 													</p>
-													<p className="mt-0.5 text-muted-foreground text-xs">
+													<p className="mt-0.5 font-normal text-caption text-muted-foreground">
 														{evt.category === "ANNUAL"
 															? "Tahunan (25%)"
 															: evt.category === "MONTHLY"
@@ -378,10 +378,10 @@ export function PenilaianRecapPanel({
 													</p>
 												</div>
 												<div className="shrink-0 text-right">
-													<p className="font-bold text-foreground text-lg tabular-nums leading-6">
+													<p className="text-foreground text-title tabular-nums">
 														{formatPenilaianScore(evt.weightedScore)}
 													</p>
-													<p className="text-[0.6875rem] text-muted-foreground">
+													<p className="font-normal text-caption text-muted-foreground">
 														berbobot
 													</p>
 												</div>
@@ -397,10 +397,10 @@ export function PenilaianRecapPanel({
 													] as const
 												).map(([label, value]) => (
 													<div key={label} className="min-w-0">
-														<dt className="truncate text-[0.625rem] text-muted-foreground">
+														<dt className="truncate font-normal text-caption text-muted-foreground">
 															{label}
 														</dt>
-														<dd className="font-semibold text-foreground text-xs tabular-nums">
+														<dd className="text-caption text-foreground tabular-nums">
 															{formatPenilaianScore(value)}
 														</dd>
 													</div>
@@ -410,7 +410,7 @@ export function PenilaianRecapPanel({
 									))}
 								</ul>
 								<div className="hidden overflow-x-auto md:block">
-									<table className="w-full text-left text-xs">
+									<table className="w-full text-left font-normal text-caption">
 										<thead>
 											<tr className="border-border border-b text-muted-foreground">
 												<th className="py-2 pr-3">Event</th>
@@ -428,7 +428,7 @@ export function PenilaianRecapPanel({
 												<tr key={evt.periodEventId}>
 													<td className="py-2 pr-3 font-medium text-foreground">
 														{evt.title}
-														<span className="ml-1.5 text-[11px] text-muted-foreground">
+														<span className="ml-1.5 font-normal text-caption text-muted-foreground">
 															({evt.submittedEvaluators}/
 															{evt.expectedEvaluators} penilai)
 														</span>
@@ -471,14 +471,14 @@ export function PenilaianRecapPanel({
 						{recap.detailed.departmentQuarters.length > 0 && (
 							<Card>
 								<CardContent className="space-y-3 p-5">
-									<h3 className="font-bold text-base text-foreground">
+									<h3 className="text-foreground text-subtitle">
 										Rincian Penilaian Departemen (25%)
 									</h3>
 									<div className="space-y-2">
 										{recap.detailed.departmentQuarters.map((q) => (
 											<div
 												key={q.quarterNumber}
-												className="rounded-xl border border-border bg-surface-subtle p-3 text-xs"
+												className="rounded-xl border border-border bg-surface-subtle p-3 font-normal text-caption"
 											>
 												<div className="flex items-center justify-between font-semibold text-foreground">
 													<span>Kuartal {q.quarterNumber}</span>
@@ -502,10 +502,10 @@ export function PenilaianRecapPanel({
 
 						<Card>
 							<CardContent className="space-y-3 p-5">
-								<h3 className="font-bold text-base text-foreground">
+								<h3 className="text-foreground text-subtitle">
 									Detail Kehadiran & Penyesuaian Poin
 								</h3>
-								<div className="grid grid-cols-2 gap-2 text-xs">
+								<div className="grid grid-cols-2 gap-2 font-normal text-caption">
 									<div className="rounded-lg border border-border bg-surface-subtle p-2.5">
 										Poin Kehadiran RESORA:{" "}
 										<strong className="tabular-nums">
@@ -544,10 +544,10 @@ export function PenilaianRecapPanel({
 
 								{recap.detailed.fallbackEntries.length > 0 && (
 									<div className="space-y-1.5">
-										<p className="font-semibold text-muted-foreground text-xs">
+										<p className="text-caption text-muted-foreground">
 											Riwayat Kehadiran Fallback / Sidak
 										</p>
-										<ul className="space-y-1 text-xs">
+										<ul className="space-y-1 font-normal text-caption">
 											{recap.detailed.fallbackEntries.map((fb) => (
 												<li
 													key={fb.id}
@@ -568,10 +568,10 @@ export function PenilaianRecapPanel({
 
 								{recap.detailed.pointTransactions.length > 0 && (
 									<div className="space-y-1.5">
-										<p className="font-semibold text-muted-foreground text-xs">
+										<p className="text-caption text-muted-foreground">
 											Riwayat Transaksi Poin
 										</p>
-										<ul className="space-y-1 text-xs">
+										<ul className="space-y-1 font-normal text-caption">
 											{recap.detailed.pointTransactions.map((pt) => (
 												<li
 													key={pt.id}

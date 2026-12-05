@@ -23,7 +23,7 @@ import Link from "next/link";
 import { type CSSProperties, useEffect, useRef, useState } from "react";
 import { EmptyState } from "@/components/empty-state";
 import { ListSkeleton } from "@/components/native/list";
-import { AppBarAction, Fab, Page } from "@/components/native/page";
+import { AppBarAction, AppBarMenu, Fab, Page } from "@/components/native/page";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { IconAction } from "@/components/ui/icon-action";
@@ -168,7 +168,10 @@ export default function BroadcastFeed({
 			) : (
 				<>
 					{view !== "LATEST" && total > 0 && (
-						<p role="status" className="text-muted-foreground text-xs">
+						<p
+							role="status"
+							className="font-normal text-caption text-muted-foreground"
+						>
 							{keyword
 								? `${displayed?.length ?? 0} hasil di halaman ini · `
 								: ""}
@@ -405,16 +408,16 @@ export default function BroadcastFeed({
 															<ToneIcon size={16} aria-hidden="true" />
 														</span>
 														<div className="min-w-0 flex-1 space-y-0.5">
-															<ItemHeading className="line-clamp-1 font-bold text-foreground text-sm leading-snug">
+															<ItemHeading className="line-clamp-1 text-foreground text-subtitle">
 																{item.title}
 															</ItemHeading>
 															{deckExpanded ? (
-																<p className="truncate text-[11px] text-muted-foreground">
+																<p className="truncate font-normal text-caption text-muted-foreground">
 																	Oleh {item.creatorName} ·{" "}
 																	{formatEventTime(item.publishedAt)}
 																</p>
 															) : (
-																<p className="line-clamp-1 text-muted-foreground text-xs">
+																<p className="line-clamp-1 font-normal text-caption text-muted-foreground">
 																	{item.content}
 																</p>
 															)}
@@ -422,20 +425,20 @@ export default function BroadcastFeed({
 													</div>
 													{deckExpanded && (
 														<>
-															<p className="line-clamp-3 whitespace-pre-wrap break-words text-muted-foreground text-xs leading-relaxed">
+															<p className="line-clamp-3 whitespace-pre-wrap break-words font-normal text-caption text-muted-foreground">
 																{item.content}
 															</p>
 															<div className="flex items-center justify-between gap-2 border-border/60 border-t pt-2">
-																<span className="min-w-0 truncate text-[11px] text-muted-foreground">
+																<span className="min-w-0 truncate font-normal text-caption text-muted-foreground">
 																	Berlaku s/d {formatEventTime(item.expiresAt)}
 																</span>
 																<div className="flex shrink-0 items-center gap-0.5">
 																	{synthetic ? (
 																		<details className="w-full">
-																			<summary className="focus-ring min-h-9 cursor-pointer rounded-lg border border-border px-3 py-1.5 text-xs">
+																			<summary className="focus-ring min-h-9 cursor-pointer rounded-lg border border-border px-3 py-1.5 font-normal text-caption">
 																				Baca selengkapnya
 																			</summary>
-																			<p className="mt-2 whitespace-pre-wrap text-xs">
+																			<p className="mt-2 whitespace-pre-wrap font-normal text-caption">
 																				{item.content}
 																			</p>
 																		</details>
@@ -530,24 +533,76 @@ export default function BroadcastFeed({
 													</span>
 													<div className="min-w-0 flex-1 space-y-0.5">
 														<div className="flex items-center justify-between gap-2">
-															<ItemHeading className="truncate font-bold text-foreground text-sm">
-																{item.title}
+															<ItemHeading className="min-w-0 truncate text-foreground text-subtitle">
+																{synthetic ? (
+																	item.title
+																) : (
+																	<button
+																		type="button"
+																		className="resora-hit-target focus-ring max-w-full truncate rounded-md text-left text-foreground"
+																		onClick={() =>
+																			setAction({ kind: "detail", id: item.id })
+																		}
+																	>
+																		{item.title}
+																	</button>
+																)}
 															</ItemHeading>
 															{view === "HISTORY" && (
-																<span className="shrink-0 rounded-full bg-surface-subtle px-2 py-0.5 font-medium text-[11px] text-muted-foreground">
+																<span className="shrink-0 rounded-full bg-surface-subtle px-2 py-0.5 text-caption text-muted-foreground">
 																	{item.archivedAt
 																		? "Diarsipkan"
 																		: "Kedaluwarsa"}
 																</span>
 															)}
+															{view !== "HISTORY" &&
+																item.status === "ACTIVE" &&
+																(item.canEdit || item.canArchive) && (
+																	<AppBarMenu
+																		label={`Aksi untuk ${item.title}`}
+																		items={[
+																			...(item.canEdit
+																				? [
+																						{
+																							label: "Edit pengumuman",
+																							icon: (
+																								<Pencil aria-hidden="true" />
+																							),
+																							onClick: () =>
+																								setAction({
+																									kind: "edit",
+																									id: item.id,
+																								}),
+																						},
+																					]
+																				: []),
+																			...(item.canArchive
+																				? [
+																						{
+																							label: "Arsipkan",
+																							icon: (
+																								<Archive aria-hidden="true" />
+																							),
+																							danger: true,
+																							onClick: () =>
+																								setAction({
+																									kind: "archive",
+																									id: item.id,
+																								}),
+																						},
+																					]
+																				: []),
+																		]}
+																	/>
+																)}
 														</div>
-														<p className="truncate text-muted-foreground text-xs">
+														<p className="truncate font-normal text-caption text-muted-foreground">
 															{item.creatorName} ·{" "}
 															{formatEventTime(item.publishedAt)}
 														</p>
 													</div>
 												</div>
-												<p className="line-clamp-2 whitespace-pre-line break-words text-muted-foreground text-xs [overflow-wrap:anywhere]">
+												<p className="line-clamp-2 whitespace-pre-line break-words font-normal text-caption text-muted-foreground [overflow-wrap:anywhere]">
 													{item.content}
 												</p>
 												<div className="sr-only">
@@ -560,79 +615,31 @@ export default function BroadcastFeed({
 														</p>
 													)}
 												</div>
-												<div className="flex flex-wrap items-center justify-between gap-2 border-border border-t pt-2">
+												{(synthetic || link) && (
 													<div className="flex flex-wrap items-center gap-1.5">
-														{synthetic ? (
+														{synthetic && (
 															<details className="w-full">
-																<summary className="focus-ring min-h-9 cursor-pointer rounded-lg border border-border px-3 py-1.5 text-xs">
+																<summary className="focus-ring min-h-9 cursor-pointer rounded-lg border border-border px-3 py-1.5 font-normal text-caption">
 																	Baca selengkapnya
 																</summary>
-																<p className="mt-2 whitespace-pre-wrap text-xs">
+																<p className="mt-2 whitespace-pre-wrap font-normal text-caption">
 																	{item.content}
 																</p>
 															</details>
-														) : (
-															<Button
-																size="sm"
-																variant="ghost"
-																className="resora-hit-target"
-																leftIcon={<Eye size={14} aria-hidden="true" />}
-																onClick={() =>
-																	setAction({ kind: "detail", id: item.id })
-																}
-															>
-																Baca Selengkapnya
-															</Button>
 														)}
 														{link && (
 															<a
 																href={link}
 																target="_blank"
 																rel="noopener noreferrer"
-																className="focus-ring inline-flex h-8 items-center gap-1 rounded-lg px-2 font-semibold text-link text-xs hover:bg-surface-subtle"
+																className="focus-ring inline-flex min-h-9 items-center gap-1 rounded-lg px-2 text-caption text-link hover:bg-surface-subtle"
 															>
 																<ExternalLink size={13} aria-hidden="true" />
-																Tautan
+																Buka tautan
 															</a>
 														)}
 													</div>
-													{view !== "HISTORY" &&
-														item.status === "ACTIVE" &&
-														(item.canEdit || item.canArchive) && (
-															<div className="flex items-center gap-0.5">
-																{item.canEdit && (
-																	<IconAction
-																		size="sm"
-																		label={`Edit ${item.title}`}
-																		tooltip="Edit"
-																		icon={
-																			<Pencil size={15} aria-hidden="true" />
-																		}
-																		onClick={() =>
-																			setAction({ kind: "edit", id: item.id })
-																		}
-																	/>
-																)}
-																{item.canArchive && (
-																	<IconAction
-																		size="sm"
-																		tone="danger"
-																		label={`Arsipkan ${item.title}`}
-																		tooltip="Arsipkan"
-																		icon={
-																			<Archive size={15} aria-hidden="true" />
-																		}
-																		onClick={() =>
-																			setAction({
-																				kind: "archive",
-																				id: item.id,
-																			})
-																		}
-																	/>
-																)}
-															</div>
-														)}
-												</div>
+												)}
 											</CardContent>
 										</Card>
 									);
@@ -650,7 +657,7 @@ export default function BroadcastFeed({
 											onClick={() =>
 												setVisibleCount((count) => Math.min(50, count + 3))
 											}
-											className="focus-ring inline-flex h-8 items-center gap-1.5 rounded-full border border-border bg-surface-subtle px-3.5 font-semibold text-muted-foreground text-xs transition-colors hover:border-border-control hover:bg-surface hover:text-foreground disabled:opacity-50"
+											className="focus-ring inline-flex h-8 items-center gap-1.5 rounded-full border border-border bg-surface-subtle px-3.5 text-caption text-muted-foreground transition-colors hover:border-border-control hover:bg-surface hover:text-foreground disabled:opacity-50"
 										>
 											<ChevronDown size={14} aria-hidden="true" />
 											<span>
@@ -682,7 +689,7 @@ export default function BroadcastFeed({
 							aria-label="Halaman pengumuman"
 							className="flex items-center justify-between gap-2"
 						>
-							<span className="whitespace-nowrap text-muted-foreground text-xs tabular-nums">
+							<span className="whitespace-nowrap font-normal text-caption text-muted-foreground tabular-nums">
 								Halaman {Math.min(page, lastPage) + 1} dari {lastPage + 1}
 							</span>
 							<div className="flex items-center gap-1">
@@ -765,9 +772,7 @@ export default function BroadcastFeed({
 			aria-label={heading}
 		>
 			<div className="flex items-center justify-between gap-2">
-				<h2 className="min-w-0 flex-1 truncate font-bold text-base">
-					{heading}
-				</h2>
+				<h2 className="min-w-0 flex-1 truncate text-subtitle">{heading}</h2>
 				<div className="flex shrink-0 items-center gap-1.5">
 					{deckExpanded && Boolean(displayed?.length) && (
 						<IconAction
@@ -784,7 +789,7 @@ export default function BroadcastFeed({
 					)}
 					{!synthetic && (
 						<Link
-							className="focus-ring -my-1.5 inline-flex h-11 items-center gap-1 whitespace-nowrap rounded-lg px-2 font-semibold text-link text-xs hover:bg-surface-subtle hover:underline"
+							className="focus-ring -my-1.5 inline-flex h-11 items-center gap-1 whitespace-nowrap rounded-lg px-2 text-caption text-link hover:bg-surface-subtle hover:underline"
 							href="/broadcasts"
 						>
 							Lihat Semua

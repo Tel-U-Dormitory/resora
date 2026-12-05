@@ -25,11 +25,13 @@ import {
 	Printer,
 } from "lucide-react";
 import { useState } from "react";
+import { toast } from "sonner";
 import {
 	BarChart,
 	ChartEmpty,
 	RadialProgress,
 } from "@/components/charts/charts";
+import { FilterBar } from "@/components/native/filter";
 import { ListGroup, ListRow, StatusDot } from "@/components/native/list";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -69,7 +71,6 @@ export function PenilaianAnalyticsPanel({
 	const [selectedTargetUserId, setSelectedTargetUserId] = useState<
 		string | null
 	>(null);
-	const [exportError, setExportError] = useState("");
 
 	const filterInput = {
 		evaluationPeriodId,
@@ -126,14 +127,13 @@ export function PenilaianAnalyticsPanel({
 
 	const handleExport = async (aggregateOnly: boolean) => {
 		try {
-			setExportError("");
 			const result = await trpcClient.penilaian.exportRecapCsv.query({
 				...filterInput,
 				aggregateOnly,
 			});
 			triggerCsvDownload(result.filename, result.content);
 		} catch (err) {
-			setExportError(penilaianErrorMessage(err));
+			toast.error(penilaianErrorMessage(err));
 		}
 	};
 
@@ -141,7 +141,7 @@ export function PenilaianAnalyticsPanel({
 		return (
 			<Card>
 				<CardContent className="p-5">
-					<p className="text-muted-foreground text-sm">
+					<p className="text-body text-muted-foreground">
 						Memuat analitik dan rekap seluruh SR…
 					</p>
 				</CardContent>
@@ -153,7 +153,7 @@ export function PenilaianAnalyticsPanel({
 		return (
 			<Card>
 				<CardContent className="p-5">
-					<p role="alert" className="text-danger text-sm">
+					<p role="alert" className="text-body text-danger">
 						{penilaianErrorMessage(analyticsQuery.error ?? recapQuery.error)}
 					</p>
 				</CardContent>
@@ -192,10 +192,10 @@ export function PenilaianAnalyticsPanel({
 				<CardContent className="space-y-4 p-5">
 					<div className="flex flex-wrap items-center justify-between gap-2">
 						<div>
-							<h2 className="font-bold text-base text-foreground">
+							<h2 className="text-foreground text-subtitle">
 								Analitik Kinerja SR · {analytics.period.name}
 							</h2>
-							<p className="text-muted-foreground text-xs">
+							<p className="font-normal text-caption text-muted-foreground">
 								Status: {formatPeriodStatusLabel(analytics.period.status)} ·
 								Versi {analytics.period.version}
 							</p>
@@ -234,33 +234,31 @@ export function PenilaianAnalyticsPanel({
 						</div>
 					</div>
 
-					{exportError && (
-						<p role="alert" className="text-danger text-sm">
-							{exportError}
-						</p>
-					)}
-
 					<div data-keep-cols="" className="grid grid-cols-3 gap-2 sm:gap-3">
 						<div className="rounded-xl border border-border bg-surface-subtle p-3.5">
-							<p className="text-muted-foreground text-xs">
+							<p className="font-normal text-caption text-muted-foreground">
 								Rata-rata Nilai Total
 							</p>
-							<p className="mt-1 font-bold text-foreground text-xl tabular-nums">
+							<p className="mt-1 text-foreground text-title tabular-nums">
 								{formatPenilaianScore(analytics.summary.averageTotalScore)}
 							</p>
-							<p className="text-[11px] text-muted-foreground">
+							<p className="font-normal text-caption text-muted-foreground">
 								SR yang telah lengkap
 							</p>
 						</div>
 						<div className="rounded-xl border border-border bg-surface-subtle p-3.5">
-							<p className="text-muted-foreground text-xs">Nilai Terendah</p>
-							<p className="mt-1 font-bold text-foreground text-xl tabular-nums">
+							<p className="font-normal text-caption text-muted-foreground">
+								Nilai Terendah
+							</p>
+							<p className="mt-1 text-foreground text-title tabular-nums">
 								{formatPenilaianScore(analytics.summary.minTotalScore)}
 							</p>
 						</div>
 						<div className="rounded-xl border border-border bg-surface-subtle p-3.5">
-							<p className="text-muted-foreground text-xs">Nilai Tertinggi</p>
-							<p className="mt-1 font-bold text-foreground text-xl tabular-nums">
+							<p className="font-normal text-caption text-muted-foreground">
+								Nilai Tertinggi
+							</p>
+							<p className="mt-1 text-foreground text-title tabular-nums">
 								{formatPenilaianScore(analytics.summary.maxTotalScore)}
 							</p>
 						</div>
@@ -273,11 +271,11 @@ export function PenilaianAnalyticsPanel({
 						>
 							<h3
 								id="analytics-completion"
-								className="font-semibold text-foreground text-sm"
+								className="text-foreground text-subtitle"
 							>
 								Kelengkapan Penilaian
 							</h3>
-							<p className="text-muted-foreground text-xs">
+							<p className="font-normal text-caption text-muted-foreground">
 								SR dengan seluruh komponen nilai terisi
 							</p>
 							<div className="flex flex-1 items-center justify-center">
@@ -287,7 +285,7 @@ export function PenilaianAnalyticsPanel({
 									height={240}
 								/>
 							</div>
-							<p className="text-center text-muted-foreground text-xs tabular-nums">
+							<p className="text-center font-normal text-caption text-muted-foreground tabular-nums">
 								{analytics.summary.assessedCount} dari{" "}
 								{analytics.summary.totalSr} SR lengkap
 							</p>
@@ -298,11 +296,11 @@ export function PenilaianAnalyticsPanel({
 						>
 							<h3
 								id="analytics-distribution"
-								className="font-semibold text-foreground text-sm"
+								className="text-foreground text-subtitle"
 							>
 								Distribusi Nilai SR
 							</h3>
-							<p className="text-muted-foreground text-xs">
+							<p className="font-normal text-caption text-muted-foreground">
 								Jumlah SR per rentang nilai total
 							</p>
 							{analytics.distribution.some((bucket) => bucket.count > 0) ? (
@@ -330,16 +328,16 @@ export function PenilaianAnalyticsPanel({
 							<div>
 								<h3
 									id="analytics-department"
-									className="font-semibold text-foreground text-sm"
+									className="text-foreground text-subtitle"
 								>
 									Rata-rata Nilai per Departemen
 								</h3>
-								<p className="text-muted-foreground text-xs">
+								<p className="font-normal text-caption text-muted-foreground">
 									Angka dalam kurung: SR lengkap / total SR departemen
 								</p>
 							</div>
 							{departmentExtremes && (
-								<p className="text-muted-foreground text-xs tabular-nums">
+								<p className="font-normal text-caption text-muted-foreground tabular-nums">
 									Tertinggi{" "}
 									<strong className="text-foreground">
 										{departmentExtremes.top.departmentCode}
@@ -383,56 +381,66 @@ export function PenilaianAnalyticsPanel({
 
 			<Card>
 				<CardContent className="space-y-4 p-5">
-					<div
-						data-keep-cols=""
-						className="grid grid-cols-2 gap-3 sm:grid-cols-3"
-					>
-						<Input
-							aria-label="Cari NIM atau nama SR"
-							className="col-span-2 min-h-11 sm:col-span-1"
-							placeholder="Cari NIM atau nama SR…"
-							value={search}
-							onChange={(event) => {
-								setSearch(event.target.value);
-								setPage(1);
-							}}
-						/>
-						<Select
-							aria-label="Filter departemen"
-							className="min-h-11 truncate"
-							value={departmentCode}
-							onChange={(event) => {
-								setDepartmentCode(event.target.value);
-								setPage(1);
-							}}
-						>
-							<option value="">Semua departemen</option>
-							{departmentOptions.map((code) => (
-								<option key={code} value={code}>
-									{code}
-								</option>
-							))}
-						</Select>
-						<Select
-							aria-label="Filter gedung"
-							className="min-h-11 truncate"
-							value={buildingCode}
-							onChange={(event) => {
-								setBuildingCode(event.target.value);
-								setPage(1);
-							}}
-						>
-							<option value="">Semua gedung</option>
-							{buildingOptions.map((building) => (
-								<option
-									key={building.buildingCode}
-									value={building.buildingCode}
+					<FilterBar
+						title="Filter SR"
+						activeCount={[departmentCode, buildingCode].filter(Boolean).length}
+						onClear={() => {
+							setDepartmentCode("");
+							setBuildingCode("");
+							setPage(1);
+						}}
+						search={
+							<Input
+								aria-label="Cari NIM atau nama SR"
+								type="search"
+								className="h-11 rounded-xl"
+								placeholder="Cari NIM atau nama SR…"
+								value={search}
+								onChange={(event) => {
+									setSearch(event.target.value);
+									setPage(1);
+								}}
+							/>
+						}
+						fields={() => (
+							<>
+								<Select
+									aria-label="Departemen"
+									value={departmentCode}
+									onChange={(event) => {
+										setDepartmentCode(event.target.value);
+										setPage(1);
+									}}
 								>
-									{building.buildingName || `Gedung ${building.buildingCode}`}
-								</option>
-							))}
-						</Select>
-					</div>
+									<option value="">Semua departemen</option>
+									{departmentOptions.map((code) => (
+										<option key={code} value={code}>
+											{code}
+										</option>
+									))}
+								</Select>
+								<Select
+									aria-label="Gedung"
+									value={buildingCode}
+									onChange={(event) => {
+										setBuildingCode(event.target.value);
+										setPage(1);
+									}}
+								>
+									<option value="">Semua gedung</option>
+									{buildingOptions.map((building) => (
+										<option
+											key={building.buildingCode}
+											value={building.buildingCode}
+										>
+											{building.buildingName ||
+												`Gedung ${building.buildingCode}`}
+										</option>
+									))}
+								</Select>
+							</>
+						)}
+					/>
 
 					{pageRows.length > 0 && (
 						<ListGroup label="Rekap nilai SR" className="md:hidden">
@@ -443,7 +451,7 @@ export function PenilaianAnalyticsPanel({
 									supporting={`${row.nim} · ${row.departmentCode} · ${row.buildingCode}`}
 									trailing={
 										<span className="flex flex-col items-end gap-0.5">
-											<span className="font-bold text-base text-foreground tabular-nums">
+											<span className="text-foreground text-subtitle tabular-nums">
 												{formatPenilaianScore(row.totalWeightedScore)}
 											</span>
 											<StatusDot tone={row.isComplete ? "success" : "warning"}>
@@ -458,9 +466,9 @@ export function PenilaianAnalyticsPanel({
 						</ListGroup>
 					)}
 					<div className="hidden overflow-x-auto md:block">
-						<table className="w-full text-left text-sm">
+						<table className="w-full text-left text-body">
 							<thead>
-								<tr className="border-border border-b text-muted-foreground text-xs">
+								<tr className="border-border border-b font-normal text-caption text-muted-foreground">
 									<th className="px-3 py-2 font-semibold">SR</th>
 									<th className="px-3 py-2 font-semibold">Dept / Gedung</th>
 									<th className="px-3 py-2 font-semibold">Kelengkapan</th>
@@ -486,16 +494,16 @@ export function PenilaianAnalyticsPanel({
 											<p className="font-semibold text-foreground">
 												{row.name}
 											</p>
-											<p className="text-muted-foreground text-xs tabular-nums">
+											<p className="font-normal text-caption text-muted-foreground tabular-nums">
 												{row.nim}
 											</p>
 										</td>
-										<td className="px-3 py-2.5 text-xs">
+										<td className="px-3 py-2.5 font-normal text-caption">
 											{row.departmentCode} · {row.buildingCode}
 										</td>
 										<td className="px-3 py-2.5">
 											<span
-												className={`rounded-full border px-2 py-0.5 font-bold text-[11px] ${penilaianStatusBadgeClass(row.isComplete ? "APPROVED" : "BELUM_LENGKAP")}`}
+												className={`rounded-full border px-2 py-0.5 text-caption ${penilaianStatusBadgeClass(row.isComplete ? "APPROVED" : "BELUM_LENGKAP")}`}
 											>
 												{row.isComplete ? "Lengkap" : "Belum Lengkap"}
 											</span>
@@ -527,7 +535,7 @@ export function PenilaianAnalyticsPanel({
 						</table>
 					</div>
 					{recap.rows.length > 15 && (
-						<div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-xs">
+						<div className="flex flex-wrap items-center justify-between gap-2 pt-1 font-normal text-caption">
 							<p className="text-muted-foreground tabular-nums">
 								Halaman {Math.min(page, Math.ceil(recap.rows.length / 15))} dari{" "}
 								{Math.ceil(recap.rows.length / 15)} · {recap.rows.length} SR
@@ -562,10 +570,10 @@ export function PenilaianAnalyticsPanel({
 			{canViewPreFinal && auditsQuery.data && auditsQuery.data.length > 0 && (
 				<Card>
 					<CardContent className="space-y-3 p-5">
-						<h3 className="font-bold text-base text-foreground">
+						<h3 className="text-foreground text-subtitle">
 							Riwayat Audit Penilaian (Terbaru)
 						</h3>
-						<ul className="divide-y divide-border text-sm">
+						<ul className="divide-y divide-border text-body">
 							{auditsQuery.data.slice(0, 15).map((entry) => (
 								<li key={entry.id} className="grid gap-0.5 py-2.5">
 									<div className="flex flex-wrap items-baseline justify-between gap-x-3">
@@ -574,18 +582,18 @@ export function PenilaianAnalyticsPanel({
 										</span>
 										<time
 											dateTime={new Date(entry.createdAt).toISOString()}
-											className="text-muted-foreground text-xs tabular-nums"
+											className="font-normal text-caption text-muted-foreground tabular-nums"
 										>
 											{auditTimeFormatter.format(new Date(entry.createdAt))}
 										</time>
 									</div>
-									<p className="text-muted-foreground text-xs">
+									<p className="font-normal text-caption text-muted-foreground">
 										{entry.actorName ?? "Sistem"}
 										{entry.targetName ? ` → ${entry.targetName}` : ""}
 									</p>
 									{entry.reason && (
 										<p
-											className="line-clamp-2 text-text-secondary text-xs"
+											className="line-clamp-2 font-normal text-caption text-text-secondary"
 											title={entry.reason}
 										>
 											{entry.reason}
@@ -605,28 +613,30 @@ export function PenilaianAnalyticsPanel({
 				}}
 			>
 				<DialogContent className="max-h-[85vh] max-w-3xl overflow-y-auto">
-					<DialogTitle className="font-bold text-foreground text-lg">
+					<DialogTitle className="text-foreground text-title">
 						Detail Penilaian SR
 					</DialogTitle>
-					<DialogDescription className="text-muted-foreground text-xs">
+					<DialogDescription className="font-normal text-caption text-muted-foreground">
 						Rincian nilai indikator, riwayat evaluasi, kehadiran, dan
 						penyesuaian poin sesuai hak akses.
 					</DialogDescription>
 					{detailQuery.isLoading ? (
-						<p className="mt-4 text-muted-foreground text-sm">Memuat detail…</p>
+						<p className="mt-4 text-body text-muted-foreground">
+							Memuat detail…
+						</p>
 					) : detailQuery.error ? (
-						<p role="alert" className="mt-4 text-danger text-sm">
+						<p role="alert" className="mt-4 text-body text-danger">
 							{penilaianErrorMessage(detailQuery.error)}
 						</p>
 					) : detailQuery.data ? (
-						<div className="mt-4 space-y-4 text-sm">
+						<div className="mt-4 space-y-4 text-body">
 							<div className="flex flex-wrap items-start justify-between gap-2">
 								<div>
 									<p className="font-bold text-foreground">
 										{detailQuery.data.member.name} (
 										{detailQuery.data.member.nim})
 									</p>
-									<p className="text-muted-foreground text-xs">
+									<p className="font-normal text-caption text-muted-foreground">
 										{detailQuery.data.member.departmentCode} ·{" "}
 										{detailQuery.data.member.positionCode} ·{" "}
 										{detailQuery.data.member.buildingName}
@@ -634,7 +644,7 @@ export function PenilaianAnalyticsPanel({
 								</div>
 								{detailQuery.data.member.thresholdStatus && (
 									<span
-										className={`rounded-full border px-2.5 py-0.5 font-bold text-xs ${penilaianStatusBadgeClass(detailQuery.data.member.thresholdStatus)}`}
+										className={`rounded-full border px-2.5 py-0.5 text-caption ${penilaianStatusBadgeClass(detailQuery.data.member.thresholdStatus)}`}
 									>
 										{detailQuery.data.member.thresholdStatus ===
 										"MEMENUHI_STANDAR"
@@ -644,7 +654,7 @@ export function PenilaianAnalyticsPanel({
 								)}
 							</div>
 
-							<div className="grid grid-cols-2 gap-2 text-xs sm:grid-cols-3">
+							<div className="grid grid-cols-2 gap-2 font-normal text-caption sm:grid-cols-3">
 								<div className="rounded-lg border border-border p-2.5">
 									Event Tahunan (25%):{" "}
 									<strong>
@@ -728,7 +738,7 @@ export function PenilaianAnalyticsPanel({
 								<>
 									{detailQuery.data.member.detailed.eventHistory.length > 0 && (
 										<div className="space-y-1.5">
-											<p className="font-semibold text-foreground text-xs">
+											<p className="text-caption text-foreground">
 												Rincian Indikator Event
 											</p>
 											<div className="space-y-1.5">
@@ -736,7 +746,7 @@ export function PenilaianAnalyticsPanel({
 													(evt) => (
 														<div
 															key={evt.periodEventId}
-															className="rounded-lg border border-border bg-surface-subtle px-3 py-2 text-xs"
+															className="rounded-lg border border-border bg-surface-subtle px-3 py-2 font-normal text-caption"
 														>
 															<div className="flex flex-wrap items-center justify-between gap-2 font-semibold text-foreground">
 																<span>
@@ -779,14 +789,14 @@ export function PenilaianAnalyticsPanel({
 									{detailQuery.data.member.detailed.departmentQuarters.length >
 										0 && (
 										<div className="space-y-1.5">
-											<p className="font-semibold text-foreground text-xs">
+											<p className="text-caption text-foreground">
 												Rincian Indikator Departemen
 											</p>
 											{detailQuery.data.member.detailed.departmentQuarters.map(
 												(q) => (
 													<div
 														key={q.quarterNumber}
-														className="rounded-lg border border-border bg-surface-subtle px-3 py-2 text-xs"
+														className="rounded-lg border border-border bg-surface-subtle px-3 py-2 font-normal text-caption"
 													>
 														<div className="flex justify-between font-semibold">
 															<span>Kuartal {q.quarterNumber}</span>
@@ -810,10 +820,10 @@ export function PenilaianAnalyticsPanel({
 									{detailQuery.data.member.detailed.fallbackEntries.length >
 										0 && (
 										<div className="space-y-1">
-											<p className="font-semibold text-foreground text-xs">
+											<p className="text-caption text-foreground">
 												Detail Kehadiran Fallback / Sidak
 											</p>
-											<ul className="space-y-1 text-xs">
+											<ul className="space-y-1 font-normal text-caption">
 												{detailQuery.data.member.detailed.fallbackEntries.map(
 													(fb) => (
 														<li
@@ -837,10 +847,10 @@ export function PenilaianAnalyticsPanel({
 									{detailQuery.data.member.detailed.pointTransactions.length >
 										0 && (
 										<div className="space-y-1">
-											<p className="font-semibold text-foreground text-xs">
+											<p className="text-caption text-foreground">
 												Riwayat Transaksi Poin
 											</p>
-											<ul className="space-y-1 text-xs">
+											<ul className="space-y-1 font-normal text-caption">
 												{detailQuery.data.member.detailed.pointTransactions.map(
 													(pt) => (
 														<li
@@ -863,26 +873,26 @@ export function PenilaianAnalyticsPanel({
 
 									{detailQuery.data.member.detailed.evaluatorDetails && (
 										<div className="space-y-2 rounded-xl border border-border bg-surface-subtle p-3">
-											<p className="font-bold text-foreground text-xs">
+											<p className="text-caption text-foreground">
 												Identitas Penilai & Komentar (Khusus HCO & SUPERADMIN)
 											</p>
 											{detailQuery.data.member.detailed.evaluatorDetails
 												.eventScores.length > 0 && (
 												<div className="space-y-1">
-													<p className="font-semibold text-[11px] text-muted-foreground">
+													<p className="text-caption text-muted-foreground">
 														Penilaian Event
 													</p>
 													{detailQuery.data.member.detailed.evaluatorDetails.eventScores.map(
 														(es) => (
 															<div
 																key={es.id}
-																className="rounded border border-border bg-surface px-2.5 py-1.5 text-xs"
+																className="rounded border border-border bg-surface px-2.5 py-1.5 font-normal text-caption"
 															>
 																<p className="font-medium text-foreground">
 																	{es.eventTitle} · Penilai: {es.evaluatorName}{" "}
 																	({formatPenilaianScore(es.averageScore)})
 																</p>
-																<p className="text-[11px] text-muted-foreground tabular-nums">
+																<p className="font-normal text-caption text-muted-foreground tabular-nums">
 																	K:{es.commitment} · T:{es.teamwork} · S:
 																	{es.attitude} · Kt:{es.contribution}
 																</p>
@@ -899,21 +909,21 @@ export function PenilaianAnalyticsPanel({
 											{detailQuery.data.member.detailed.evaluatorDetails
 												.departmentScores.length > 0 && (
 												<div className="space-y-1">
-													<p className="font-semibold text-[11px] text-muted-foreground">
+													<p className="text-caption text-muted-foreground">
 														Penilaian Departemen
 													</p>
 													{detailQuery.data.member.detailed.evaluatorDetails.departmentScores.map(
 														(ds) => (
 															<div
 																key={ds.id}
-																className="rounded border border-border bg-surface px-2.5 py-1.5 text-xs"
+																className="rounded border border-border bg-surface px-2.5 py-1.5 font-normal text-caption"
 															>
 																<p className="font-medium text-foreground">
 																	Q{ds.quarterNumber} · Penilai:{" "}
 																	{ds.evaluatorName} (
 																	{formatPenilaianScore(ds.averageScore)})
 																</p>
-																<p className="text-[11px] text-muted-foreground tabular-nums">
+																<p className="font-normal text-caption text-muted-foreground tabular-nums">
 																	K:{ds.commitment} · T:{ds.teamwork} · S:
 																	{ds.attitude} · Kt:{ds.contribution}
 																</p>
@@ -930,14 +940,14 @@ export function PenilaianAnalyticsPanel({
 											{detailQuery.data.member.detailed.evaluatorDetails
 												.gformResponses.length > 0 && (
 												<div className="space-y-1">
-													<p className="font-semibold text-[11px] text-muted-foreground">
+													<p className="text-caption text-muted-foreground">
 														Respons GForm (Responden & Komentar)
 													</p>
 													{detailQuery.data.member.detailed.evaluatorDetails.gformResponses.map(
 														(gf) => (
 															<div
 																key={gf.id}
-																className="rounded border border-border bg-surface px-2.5 py-1.5 text-xs"
+																className="rounded border border-border bg-surface px-2.5 py-1.5 font-normal text-caption"
 															>
 																<p className="font-medium text-foreground">
 																	{gf.sourceType === "SR_MABA"
@@ -962,7 +972,7 @@ export function PenilaianAnalyticsPanel({
 							)}
 
 							{detailQuery.data.member.missingComponents.length > 0 && (
-								<p className="text-warning text-xs">
+								<p className="font-normal text-caption text-warning">
 									Belum lengkap:{" "}
 									{detailQuery.data.member.missingComponents.join(", ")}
 								</p>

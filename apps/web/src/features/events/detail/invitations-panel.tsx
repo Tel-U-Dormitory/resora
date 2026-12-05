@@ -36,7 +36,7 @@ export function InvitationsPanel({ view }: { view: EventDetailView }) {
 				className="flex-col sm:flex-row"
 				action={
 					<div className="flex w-full flex-wrap items-center justify-between gap-2 sm:w-auto sm:justify-end">
-						<span className="whitespace-nowrap rounded-full bg-muted px-3 py-1 font-semibold text-sm">
+						<span className="whitespace-nowrap rounded-full bg-muted px-3 py-1 text-subtitle">
 							{invited?.length ?? 0} peserta
 						</span>
 						<Button
@@ -65,7 +65,7 @@ export function InvitationsPanel({ view }: { view: EventDetailView }) {
 				<div className="space-y-1.5">
 					<label
 						htmlFor="invitation-search"
-						className="block font-medium text-muted-foreground text-xs"
+						className="block text-caption text-muted-foreground"
 					>
 						Cari nama atau NIM
 					</label>
@@ -89,13 +89,13 @@ export function InvitationsPanel({ view }: { view: EventDetailView }) {
 					</div>
 				</div>
 				{event.status === "DRAFT" && preview.isPending && (
-					<p role="status" className="text-muted-foreground text-sm">
+					<p role="status" className="text-body text-muted-foreground">
 						Memuat preview peserta…
 					</p>
 				)}
 				{event.status === "DRAFT" && preview.error && (
 					<div className="space-y-3">
-						<p role="alert" className="text-destructive text-sm">
+						<p role="alert" className="text-body text-destructive">
 							Preview peserta gagal dimuat.
 						</p>
 						<Button
@@ -110,18 +110,18 @@ export function InvitationsPanel({ view }: { view: EventDetailView }) {
 				)}
 				{event.status === "DRAFT" &&
 					(preview.data?.invalidAssignmentCount ?? 0) > 0 && (
-						<p role="alert" className="text-sm text-warning">
+						<p role="alert" className="text-body text-warning">
 							Akun dengan penempatan organisasi tidak valid dikecualikan.
 							Hubungi pengelola akun.
 						</p>
 					)}
 				{invited?.length === 0 && (
-					<p className="py-4 text-center text-muted-foreground text-sm">
+					<p className="py-4 text-center text-body text-muted-foreground">
 						Belum ada peserta dalam daftar undangan.
 					</p>
 				)}
 				{Boolean(invited?.length) && visibleInvitations.matching === 0 && (
-					<p className="py-4 text-muted-foreground text-sm">
+					<p className="py-4 text-body text-muted-foreground">
 						Tidak ada peserta yang sesuai dengan pencarian.
 					</p>
 				)}
@@ -131,14 +131,14 @@ export function InvitationsPanel({ view }: { view: EventDetailView }) {
 						className="divide-y divide-border rounded-lg border border-border md:hidden"
 					>
 						{visibleInvitations.rows.map((sr) => (
-							<li key={sr.userId} className="min-w-0 px-3 py-2.5 text-sm">
+							<li key={sr.userId} className="min-w-0 px-3 py-2.5 text-body">
 								<p className="truncate font-medium">{sr.name}</p>
-								<p className="text-muted-foreground text-xs">
+								<p className="font-normal text-caption text-muted-foreground">
 									<span className="tabular-nums">{sr.nim}</span> ·{" "}
 									{sr.departmentCode} / {sr.positionCode} · {sr.buildingName}
 								</p>
 								{event.organizationContext === "COMMITTEE" && (
-									<p className="text-muted-foreground text-xs">
+									<p className="font-normal text-caption text-muted-foreground">
 										{sr.committeeDivision
 											? `${sr.committeeDivision} / ${committeePositionLabels[sr.committeePosition ?? ""] ?? sr.committeePosition}`
 											: "Non-Panitia / Undangan"}
@@ -150,7 +150,7 @@ export function InvitationsPanel({ view }: { view: EventDetailView }) {
 				)}
 				{Boolean(invited?.length) && (
 					<div className="hidden overflow-x-auto rounded-lg border border-border md:block">
-						<table className="w-full text-left text-sm">
+						<table className="w-full text-left text-body">
 							<caption className="sr-only">Peserta yang diundang</caption>
 							<thead>
 								<tr className="border-border border-b bg-muted/50">
@@ -173,12 +173,14 @@ export function InvitationsPanel({ view }: { view: EventDetailView }) {
 									>
 										<td className="p-3">
 											<p className="font-medium">{sr.name}</p>
-											<p className="text-muted-foreground text-xs">{sr.nim}</p>
+											<p className="font-normal text-caption text-muted-foreground">
+												{sr.nim}
+											</p>
 										</td>
 										<td className="whitespace-nowrap p-3">
 											{sr.departmentCode} / {sr.positionCode}
 											{event.organizationContext === "COMMITTEE" && (
-												<p className="text-muted-foreground text-xs">
+												<p className="font-normal text-caption text-muted-foreground">
 													{sr.committeeDivision
 														? `${sr.committeeDivision} / ${committeePositionLabels[sr.committeePosition ?? ""] ?? sr.committeePosition}`
 														: "Non-Panitia / Undangan"}
@@ -193,7 +195,7 @@ export function InvitationsPanel({ view }: { view: EventDetailView }) {
 					</div>
 				)}
 				<div className="flex flex-wrap items-center justify-between gap-3">
-					<p className="text-muted-foreground text-xs tabular-nums">
+					<p className="font-normal text-caption text-muted-foreground tabular-nums">
 						Halaman {visibleInvitations.page} dari {visibleInvitations.pages} ·{" "}
 						{visibleInvitations.matching} peserta
 					</p>

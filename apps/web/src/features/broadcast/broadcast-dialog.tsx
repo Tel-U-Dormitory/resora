@@ -43,17 +43,17 @@ export function BroadcastBody({ item }: { item: Broadcast }) {
 	return (
 		<div className="min-w-0 space-y-4">
 			<div className="rounded-xl border border-border bg-surface p-3.5 sm:p-4">
-				<p className="whitespace-pre-wrap break-words text-foreground text-sm leading-relaxed [overflow-wrap:anywhere] sm:text-[15px]">
+				<p className="whitespace-pre-wrap break-words text-body text-foreground [overflow-wrap:anywhere]">
 					{item.content}
 				</p>
 			</div>
-			<dl className="grid grid-cols-1 gap-3 rounded-xl border border-border bg-surface-subtle/50 p-3.5 text-xs sm:grid-cols-2">
+			<dl className="grid grid-cols-1 gap-3 rounded-xl border border-border bg-surface-subtle/50 p-3.5 font-normal text-caption sm:grid-cols-2">
 				<div className="space-y-0.5 sm:col-span-2">
 					<dt className="flex items-center gap-1.5 font-medium text-muted-foreground">
 						<User size={12} aria-hidden="true" />
 						<span>Pengirim</span>
 					</dt>
-					<dd className="break-words font-semibold text-foreground text-sm">
+					<dd className="break-words text-foreground text-subtitle">
 						Oleh {item.creatorName}
 					</dd>
 				</div>
@@ -92,7 +92,7 @@ export function BroadcastBody({ item }: { item: Broadcast }) {
 					href={link}
 					target="_blank"
 					rel="noopener noreferrer"
-					className="focus-ring flex items-center justify-between gap-2 rounded-xl border border-border bg-surface px-3.5 py-2.5 font-semibold text-primary text-sm transition-colors hover:border-border-control hover:bg-surface-subtle"
+					className="focus-ring flex items-center justify-between gap-2 rounded-xl border border-border bg-surface px-3.5 py-2.5 text-primary text-subtitle transition-colors hover:border-border-control hover:bg-surface-subtle"
 				>
 					<span>Buka informasi tambahan</span>
 					<ExternalLink size={15} aria-hidden="true" />
@@ -122,7 +122,6 @@ export function BroadcastForm({
 		expiry: initial ? toWibDateTimeInput(initial.expiresAt, true) : "",
 	});
 	const [busy, setBusy] = useState(false);
-	const [error, setError] = useState("");
 	const archive = action.kind === "archive";
 	const permitted =
 		action.kind === "create" ||
@@ -136,7 +135,6 @@ export function BroadcastForm({
 				if (submitting.current || !permitted) return;
 				submitting.current = true;
 				setBusy(true);
-				setError("");
 				try {
 					if (action.kind === "archive")
 						await trpcClient.broadcast.archive.mutate({
@@ -153,7 +151,7 @@ export function BroadcastForm({
 							});
 					}
 				} catch (failure) {
-					setError(broadcastError(failure));
+					toast.error(broadcastError(failure));
 					if (broadcastNeedsRefresh(failure))
 						await queryClient
 							.invalidateQueries({ queryKey: trpc.broadcast.pathKey() })
@@ -233,7 +231,7 @@ export function BroadcastForm({
 							/>
 							<p
 								id="broadcast-expiry-hint"
-								className="text-muted-foreground text-xs leading-relaxed"
+								className="font-normal text-caption text-muted-foreground"
 							>
 								Pengumuman berlaku maksimal 7 hari sejak diterbitkan.{" "}
 								{initial
@@ -241,7 +239,7 @@ export function BroadcastForm({
 									: "Kosongkan untuk menggunakan masa berlaku 7 hari."}
 							</p>
 							{initial && (
-								<p className="text-muted-foreground text-xs">
+								<p className="font-normal text-caption text-muted-foreground">
 									Publikasi pertama: {formatEventTime(initial.publishedAt)}
 								</p>
 							)}
@@ -249,14 +247,9 @@ export function BroadcastForm({
 					</fieldset>
 				)}
 				{!permitted && (
-					<p role="alert" className="text-destructive text-sm">
+					<p role="alert" className="text-body text-destructive">
 						Pengumuman tidak lagi dapat dikelola. Tutup dialog dan periksa
 						status atau akses kamu.
-					</p>
-				)}
-				{error && (
-					<p role="alert" className="text-destructive text-sm">
-						{error}
 					</p>
 				)}
 			</div>
@@ -338,7 +331,7 @@ export function BroadcastDialog({
 							query.isFetchedAfterMount && (
 								<div className="flex flex-wrap items-center gap-2">
 									<span
-										className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 font-semibold text-[11px] ${
+										className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-caption ${
 											current.status === "ACTIVE"
 												? "border-success/25 bg-[var(--success-tint)] text-success"
 												: "border-border bg-surface-subtle text-muted-foreground"
@@ -358,7 +351,7 @@ export function BroadcastDialog({
 												? "Diarsipkan"
 												: "Kedaluwarsa"}
 									</span>
-									<span className="truncate font-medium text-muted-foreground text-xs">
+									<span className="truncate text-caption text-muted-foreground">
 										Zona waktu WIB
 									</span>
 								</div>
@@ -366,12 +359,12 @@ export function BroadcastDialog({
 						<DialogTitle
 							ref={titleRef}
 							tabIndex={-1}
-							className="break-words font-bold text-lg leading-snug outline-none [overflow-wrap:break-word] sm:text-xl"
+							className="break-words text-title outline-none [overflow-wrap:break-word]"
 						>
 							{title}
 						</DialogTitle>
 						{action.kind !== "detail" && (
-							<DialogDescription className="break-words text-muted-foreground text-xs sm:text-sm">
+							<DialogDescription className="break-words font-normal text-caption text-muted-foreground">
 								{action.kind === "archive"
 									? `Arsipkan pengumuman “${initial?.title ?? "…"}”? Pengumuman akan hilang dari daftar aktif dan tetap tersedia dalam riwayat. Tindakan ini tidak dapat dibatalkan.`
 									: "Tulis pengumuman teks biasa untuk seluruh Senior Resident."}

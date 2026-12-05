@@ -8,8 +8,10 @@ import { AlertTriangle, Building2, TrendingUp, UserRound } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { AreaChart, BarChart, ChartEmpty } from "@/components/charts/charts";
+import { FilterBar } from "@/components/native/filter";
 import { ListSkeleton } from "@/components/native/list";
 import { Page } from "@/components/native/page";
+import { StatCard } from "@/components/native/stat";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { trpc } from "@/utils/trpc";
@@ -131,6 +133,21 @@ export function ViolationsDashboard({
 			? (totalActive / weeklyTrend.length).toFixed(1)
 			: "0";
 	const recentItems = recentReports.data?.items ?? [];
+	const selectedBuildingName =
+		buildingTabs.find((building) => building.id === selectedBuildingId)?.name ??
+		"Semua gedung";
+	const currentYm = periodOptions[0]?.value;
+	const activeFilterCount =
+		(selectedPeriod && selectedPeriod !== currentYm ? 1 : 0) +
+		(selectedBuildingId ? 1 : 0);
+	const resetFilters = () => {
+		const ym = todayInJakarta().slice(0, 7);
+		const range = monthRangeFromYm(ym);
+		setSelectedPeriod(ym);
+		setDateFrom(range.dateFrom);
+		setDateTo(range.dateTo);
+		setSelectedBuildingId("");
+	};
 
 	return (
 		<Page
@@ -138,13 +155,18 @@ export function ViolationsDashboard({
 			subtitle="Ringkasan laporan aktif per rentang tanggal dan gedung"
 			toolbar={<ViolationsSectionNav current="dashboard" />}
 		>
-			<Card className="resora-panel">
-				<CardContent className="space-y-4 p-4">
-					<div className="grid grid-cols-2 gap-3 lg:grid-cols-4 lg:items-end">
-						<div className="col-span-2 space-y-1.5 lg:col-span-1">
-							<Label htmlFor="dashboard-period-select">Periode cepat</Label>
+			<FilterBar
+				title="Filter rekap"
+				label="Filter rekap pelanggaran"
+				activeCount={activeFilterCount}
+				onClear={resetFilters}
+				summary={`${periodLabel} · ${selectedBuildingName}`}
+				fields={(prefix) => (
+					<>
+						<div className="space-y-1.5">
+							<Label htmlFor={`${prefix}-period-select`}>Periode cepat</Label>
 							<Select
-								id="dashboard-period-select"
+								id={`${prefix}-period-select`}
 								value={selectedPeriod}
 								onChange={(event) => {
 									const next = event.target.value;
@@ -165,9 +187,9 @@ export function ViolationsDashboard({
 							</Select>
 						</div>
 						<div className="space-y-1.5">
-							<Label htmlFor="dashboard-date-from">Dari tanggal</Label>
+							<Label htmlFor={`${prefix}-date-from`}>Dari tanggal</Label>
 							<Input
-								id="dashboard-date-from"
+								id={`${prefix}-date-from`}
 								type="date"
 								value={dateFrom}
 								onChange={(event) => {
@@ -177,9 +199,9 @@ export function ViolationsDashboard({
 							/>
 						</div>
 						<div className="space-y-1.5">
-							<Label htmlFor="dashboard-date-to">Sampai tanggal</Label>
+							<Label htmlFor={`${prefix}-date-to`}>Sampai tanggal</Label>
 							<Input
-								id="dashboard-date-to"
+								id={`${prefix}-date-to`}
 								type="date"
 								value={dateTo}
 								onChange={(event) => {
@@ -188,10 +210,10 @@ export function ViolationsDashboard({
 								}}
 							/>
 						</div>
-						<div className="col-span-2 space-y-1.5 lg:col-span-1">
-							<Label htmlFor="dashboard-building-select">Gedung asrama</Label>
+						<div className="space-y-1.5">
+							<Label htmlFor={`${prefix}-building-select`}>Gedung asrama</Label>
 							<Select
-								id="dashboard-building-select"
+								id={`${prefix}-building-select`}
 								value={selectedBuildingId}
 								onChange={(event) => setSelectedBuildingId(event.target.value)}
 							>
@@ -203,15 +225,14 @@ export function ViolationsDashboard({
 								))}
 							</Select>
 						</div>
-					</div>
-
-					{!isRangeValid && dateFrom && dateTo && (
-						<p role="alert" className="text-danger text-sm">
-							Tanggal mulai tidak boleh melebihi tanggal akhir.
-						</p>
-					)}
-				</CardContent>
-			</Card>
+					</>
+				)}
+			/>
+			{!isRangeValid && dateFrom && dateTo && (
+				<p role="alert" className="text-body text-danger">
+					Tanggal mulai tidak boleh melebihi tanggal akhir.
+				</p>
+			)}
 
 			{!isRangeValid ? null : stats.isPending ? (
 				<ListSkeleton rows={4} label="Memuat rekap…" />
@@ -227,123 +248,61 @@ export function ViolationsDashboard({
 			) : (
 				stats.data && (
 					<>
-						<div className="grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">
-							<Card className="resora-panel">
-								<CardContent className="flex h-full flex-col justify-between p-4">
-									<p className="font-semibold text-foreground text-xs">
-										Total Pelanggaran
-									</p>
-									<div className="my-2 flex items-center justify-between gap-2">
-										<div className="flex items-baseline gap-1.5">
-											<span className="font-bold text-2xl tabular-nums lg:text-3xl">
-												{totalActive}
-											</span>
-											<span className="font-medium text-muted-foreground text-xs">
-												Kasus
-											</span>
-										</div>
-										<AlertTriangle
-											aria-hidden="true"
-											className="size-7 shrink-0 text-danger"
-										/>
-									</div>
-									<span className="inline-flex w-fit rounded-md bg-success-tint px-2.5 py-0.5 font-semibold text-[11px] text-success">
-										{periodLabel}
-									</span>
-								</CardContent>
-							</Card>
-
-							<Card className="resora-panel">
-								<CardContent className="flex h-full flex-col justify-between p-4">
-									<p className="font-semibold text-foreground text-xs">
-										Gedung Terbanyak
-									</p>
-									<div className="my-2">
-										<p className="truncate font-bold text-base lg:text-lg">
-											{topBuilding?.buildingName ?? "-"}
-										</p>
-										<p className="mt-0.5 font-semibold text-primary text-xs">
-											{topBuilding
-												? `${topBuilding.count} Kasus Aktif`
-												: "0 Kasus Aktif"}
-										</p>
-									</div>
-									<span className="inline-flex w-fit items-center gap-1 rounded-md bg-primary-tint px-2.5 py-0.5 font-semibold text-[11px] text-link">
-										<Building2 aria-hidden="true" className="size-3" />
-										Lintas gedung
-									</span>
-								</CardContent>
-							</Card>
-
-							<Card className="resora-panel">
-								<CardContent className="flex h-full flex-col justify-between p-4">
-									<p className="font-semibold text-foreground text-xs">
-										Gedung Terdampak
-									</p>
-									<div className="my-2 flex items-center justify-between gap-2">
-										<div className="flex items-baseline gap-1.5">
-											<span className="font-bold text-2xl tabular-nums lg:text-3xl">
-												{affectedBuildingsCount}
-											</span>
-											<span className="font-medium text-muted-foreground text-xs">
-												/ {totalActiveBuildings || affectedBuildingsCount}{" "}
-												gedung
-											</span>
-										</div>
-										<Building2
-											aria-hidden="true"
-											className="size-7 shrink-0 text-primary"
-										/>
-									</div>
-									<p className="text-[11px] text-muted-foreground">
-										Memiliki minimal 1 laporan aktif
-									</p>
-								</CardContent>
-							</Card>
-
-							<Card className="resora-panel">
-								<CardContent className="flex h-full flex-col justify-between p-4">
-									<p className="font-semibold text-foreground text-xs">
-										Rata-rata Mingguan
-									</p>
-									<div className="my-2 flex items-center justify-between gap-2">
-										<div className="flex items-baseline gap-1.5">
-											<span className="font-bold text-2xl tabular-nums lg:text-3xl">
-												{avgPerWeek}
-											</span>
-											<span className="font-medium text-muted-foreground text-xs">
-												Kasus / pekan
-											</span>
-										</div>
-										<TrendingUp
-											aria-hidden="true"
-											className="size-7 shrink-0 text-success"
-										/>
-									</div>
-									<p className="text-[11px] text-muted-foreground">
-										Berdasarkan laporan aktif tercatat
-									</p>
-								</CardContent>
-							</Card>
+						<div className="n-stat-grid">
+							<StatCard
+								tone="danger"
+								icon={<AlertTriangle />}
+								label="Total pelanggaran"
+								value={totalActive}
+								unit="kasus"
+								hint={periodLabel}
+							/>
+							<StatCard
+								tone="primary"
+								icon={<Building2 />}
+								label="Gedung terbanyak"
+								value={topBuilding?.buildingName ?? "-"}
+								hint={
+									topBuilding
+										? `${topBuilding.count} kasus aktif · lintas gedung`
+										: "0 kasus aktif · lintas gedung"
+								}
+							/>
+							<StatCard
+								tone="accent"
+								icon={<Building2 />}
+								label="Gedung terdampak"
+								value={affectedBuildingsCount}
+								unit={`/ ${totalActiveBuildings || affectedBuildingsCount} gedung`}
+								hint="Memiliki minimal 1 laporan aktif"
+							/>
+							<StatCard
+								tone="success"
+								icon={<TrendingUp />}
+								label="Rata-rata mingguan"
+								value={avgPerWeek}
+								unit="kasus / pekan"
+								hint="Berdasarkan laporan aktif tercatat"
+							/>
 						</div>
 
 						<div className="grid grid-cols-1 gap-3 lg:grid-cols-3 lg:gap-4">
 							<Card className="resora-panel">
 								<CardContent className="flex h-full flex-col justify-between p-4">
-									<p className="font-semibold text-foreground text-xs">
+									<p className="text-caption text-foreground">
 										Jenis Terbanyak
 									</p>
 									<div className="my-2">
-										<p className="truncate font-bold text-base lg:text-lg">
+										<p className="truncate text-subtitle">
 											{topType
 												? violationTypeLabel(topType.violationType)
 												: "-"}
 										</p>
-										<p className="mt-0.5 font-semibold text-primary text-xs">
+										<p className="mt-0.5 text-caption text-primary">
 											{topType ? `${topType.count} Laporan` : "0 Laporan"}
 										</p>
 									</div>
-									<span className="inline-flex w-fit rounded-md bg-primary-tint px-2.5 py-0.5 font-semibold text-[11px] text-link">
+									<span className="inline-flex w-fit rounded-md bg-primary-tint px-2.5 py-0.5 text-caption text-link">
 										{periodLabel}
 									</span>
 								</CardContent>
@@ -351,15 +310,13 @@ export function ViolationsDashboard({
 
 							<Card className="resora-panel">
 								<CardContent className="flex h-full flex-col justify-between p-4">
-									<p className="font-semibold text-foreground text-xs">
+									<p className="text-caption text-foreground">
 										Persentase dari Penghuni
 									</p>
 									<div className="my-2">
-										<p className="font-bold text-2xl text-muted-foreground lg:text-3xl">
-											—
-										</p>
+										<p className="text-metric text-muted-foreground">—</p>
 									</div>
-									<p className="text-[11px] text-muted-foreground">
+									<p className="font-normal text-caption text-muted-foreground">
 										Data penghuni belum tersedia. Akan terisi setelah data
 										penghuni per periode kepengurusan diinput.
 									</p>
@@ -368,17 +325,17 @@ export function ViolationsDashboard({
 
 							<Card className="resora-panel">
 								<CardContent className="space-y-3 p-4">
-									<p className="font-semibold text-foreground text-xs">
+									<p className="text-caption text-foreground">
 										Jenis Pelanggaran Teratas
 									</p>
 									{top3Types.length === 0 ? (
-										<p className="text-muted-foreground text-xs">
+										<p className="font-normal text-caption text-muted-foreground">
 											Belum ada laporan pada periode ini.
 										</p>
 									) : (
 										top3Types.map((item) => (
 											<div key={item.violationType} className="space-y-1">
-												<div className="flex items-center justify-between gap-2 text-xs">
+												<div className="flex items-center justify-between gap-2 font-normal text-caption">
 													<span className="font-medium">
 														{violationTypeLabel(item.violationType)}
 													</span>
@@ -405,10 +362,8 @@ export function ViolationsDashboard({
 							<Card className="resora-panel">
 								<CardContent className="space-y-4 p-5">
 									<div className="flex items-center justify-between gap-2">
-										<h2 className="font-semibold text-base lg:text-lg">
-											Tren Laporan Harian
-										</h2>
-										<span className="font-medium text-muted-foreground text-xs">
+										<h2 className="text-subtitle">Tren Laporan Harian</h2>
+										<span className="text-caption text-muted-foreground">
 											{periodLabel}
 										</span>
 									</div>
@@ -421,7 +376,7 @@ export function ViolationsDashboard({
 												label="Tren laporan pelanggaran harian"
 												height={220}
 											/>
-											<p className="text-muted-foreground text-xs">
+											<p className="font-normal text-caption text-muted-foreground">
 												Rata-rata{" "}
 												<strong className="text-foreground">
 													{avgPerWeek} kasus/pekan
@@ -449,15 +404,15 @@ export function ViolationsDashboard({
 								<CardContent className="space-y-4 p-5">
 									<div className="flex items-start justify-between gap-2">
 										<div>
-											<h2 className="font-semibold text-base lg:text-lg">
+											<h2 className="text-subtitle">
 												Gedung dengan Laporan Terbanyak
 											</h2>
-											<p className="text-muted-foreground text-xs">
+											<p className="font-normal text-caption text-muted-foreground">
 												Distribusi aktual berdasarkan laporan aktif pada periode
 												terpilih
 											</p>
 										</div>
-										<span className="rounded-md bg-danger-tint px-2 py-0.5 font-bold text-danger text-xs">
+										<span className="rounded-md bg-danger-tint px-2 py-0.5 text-caption text-danger">
 											TOP 5
 										</span>
 									</div>
@@ -474,7 +429,7 @@ export function ViolationsDashboard({
 											valueSuffix=" kasus"
 										/>
 									) : (
-										<p className="rounded-xl border border-border border-dashed p-6 text-center text-muted-foreground text-sm">
+										<p className="rounded-xl border border-border border-dashed p-6 text-center text-body text-muted-foreground">
 											Belum ada laporan aktif pada periode {periodLabel}.
 										</p>
 									)}
@@ -486,14 +441,14 @@ export function ViolationsDashboard({
 							<CardContent className="space-y-4 p-5">
 								<div className="flex flex-wrap items-center justify-between gap-2">
 									<div>
-										<h2 className="font-semibold text-base lg:text-lg">
+										<h2 className="text-subtitle">
 											Perbandingan Pelanggaran Antar-Gedung
 										</h2>
-										<p className="text-muted-foreground text-xs">
+										<p className="font-normal text-caption text-muted-foreground">
 											Jumlah laporan aktif pada periode terpilih · lintas gedung
 										</p>
 									</div>
-									<span className="rounded-full border border-border bg-background px-3 py-1 font-medium text-muted-foreground text-xs">
+									<span className="rounded-full border border-border bg-background px-3 py-1 text-caption text-muted-foreground">
 										{periodLabel}
 									</span>
 								</div>
@@ -511,12 +466,12 @@ export function ViolationsDashboard({
 										label="Perbandingan laporan aktif antar-gedung"
 									/>
 								) : (
-									<p className="rounded-xl border border-border border-dashed p-6 text-center text-muted-foreground text-sm">
+									<p className="rounded-xl border border-border border-dashed p-6 text-center text-body text-muted-foreground">
 										Belum ada laporan aktif pada periode {periodLabel}.
 									</p>
 								)}
 
-								<p className="text-center text-muted-foreground text-xs">
+								<p className="text-center font-normal text-caption text-muted-foreground">
 									{topBuilding && topBuilding.count > 0
 										? `${topBuilding.buildingName} memiliki laporan aktif terbanyak (${topBuilding.count} kasus) pada periode ini.`
 										: "Perbandingan berdasarkan laporan aktif, tidak termasuk laporan yang dihapus."}
@@ -528,23 +483,21 @@ export function ViolationsDashboard({
 							<CardContent className="space-y-4 p-5">
 								<div className="flex items-center justify-between gap-2">
 									<div>
-										<h2 className="font-semibold text-base lg:text-lg">
-											Pelanggaran Terbaru
-										</h2>
-										<p className="text-muted-foreground text-xs">
+										<h2 className="text-subtitle">Pelanggaran Terbaru</h2>
+										<p className="font-normal text-caption text-muted-foreground">
 											Ketuk laporan untuk info lengkap, edit, atau bukti KTM
 										</p>
 									</div>
 									<Link
 										href="/violations"
-										className="font-semibold text-primary text-xs hover:underline sm:text-sm"
+										className="text-caption text-primary hover:underline"
 									>
 										Lihat Semua
 									</Link>
 								</div>
 
 								{recentReports.isPending ? (
-									<p className="py-6 text-center text-muted-foreground text-sm">
+									<p className="py-6 text-center text-body text-muted-foreground">
 										Memuat laporan terbaru…
 									</p>
 								) : recentItems.length ? (
@@ -561,23 +514,23 @@ export function ViolationsDashboard({
 													</div>
 													<div className="min-w-0 space-y-0.5">
 														<div className="flex flex-wrap items-center gap-1.5">
-															<span className="rounded bg-warning-tint px-1.5 py-0.5 font-bold text-[10px] text-warning">
+															<span className="rounded bg-warning-tint px-1.5 py-0.5 text-caption text-warning">
 																{item.publicCode}
 															</span>
-															<span className="rounded bg-primary-tint px-1.5 py-0.5 font-semibold text-[10px] text-link">
+															<span className="rounded bg-primary-tint px-1.5 py-0.5 text-caption text-link">
 																{item.recordedBuildingName}
 															</span>
 														</div>
-														<p className="truncate font-semibold text-sm">
+														<p className="truncate text-subtitle">
 															{item.studentName ?? "Data disamarkan"}
 															{item.studentNim ? ` · ${item.studentNim}` : ""}
 														</p>
 														{item.description && (
-															<p className="truncate text-muted-foreground text-xs">
+															<p className="truncate font-normal text-caption text-muted-foreground">
 																{item.description}
 															</p>
 														)}
-														<p className="text-[11px] text-muted-foreground">
+														<p className="font-normal text-caption text-muted-foreground">
 															{item.incidentDate
 																? formatViolationDate(item.incidentDate)
 																: "-"}
@@ -587,14 +540,14 @@ export function ViolationsDashboard({
 														</p>
 													</div>
 												</div>
-												<span className="shrink-0 rounded-md bg-success-tint px-2.5 py-0.5 font-semibold text-success text-xs">
+												<span className="shrink-0 rounded-md bg-success-tint px-2.5 py-0.5 text-caption text-success">
 													Aktif
 												</span>
 											</Link>
 										))}
 									</div>
 								) : (
-									<p className="rounded-xl border border-border border-dashed p-6 text-center text-muted-foreground text-sm">
+									<p className="rounded-xl border border-border border-dashed p-6 text-center text-body text-muted-foreground">
 										Belum ada pelanggaran tercatat pada periode {periodLabel}.
 									</p>
 								)}

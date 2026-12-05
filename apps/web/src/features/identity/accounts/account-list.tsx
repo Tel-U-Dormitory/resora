@@ -1,5 +1,6 @@
 "use client";
 
+import { BottomSheet } from "@resora/ui/components/bottom-sheet";
 import { Input } from "@resora/ui/components/input";
 import { Label } from "@resora/ui/components/label";
 import { Select } from "@resora/ui/components/select";
@@ -11,15 +12,17 @@ import {
 	RefreshCw,
 	RotateCcw,
 	Search,
+	SlidersHorizontal,
 	UserCog,
 } from "lucide-react";
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import { EmptyState } from "@/components/empty-state";
+import { Segmented } from "@/components/native/list";
+import { AppBarAction, Fab, Page } from "@/components/native/page";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { IconAction } from "@/components/ui/icon-action";
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { queryErrorMessage } from "@/utils/request-error";
 import { queryClient, trpc } from "@/utils/trpc";
 import AccountActions from "./account-actions";
@@ -31,8 +34,14 @@ import {
 	jakartaToday,
 } from "./account-status";
 
-export default function AccountList() {
+export default function AccountList({
+	children,
+}: {
+	/** Extra admin sections rendered below the list (e.g. database backup). */
+	children?: ReactNode;
+} = {}) {
 	const [accountTab, setAccountTab] = useState<"sr" | "dt">("sr");
+	const [sheetOpen, setSheetOpen] = useState(false);
 	const [search, setSearch] = useState("");
 	const [departmentCode, setDepartmentCode] = useState("");
 	const [status, setStatus] = useState("");
@@ -77,179 +86,215 @@ export default function AccountList() {
 	const visible = filtered.slice((currentPage - 1) * 20, currentPage * 20);
 	const hasFilters = Boolean(search || departmentCode || status);
 
+	const statusOptions = [
+		["", "Semua"],
+		["active", "Aktif"],
+		["scheduled", "Belum mulai"],
+		["unassigned", "Belum ada periode"],
+		["inactive", "Diarsipkan manual"],
+		["archived", "Diarsipkan / Purna"],
+	] as const;
+	const resetFilters = () => {
+		setSearch("");
+		setDepartmentCode("");
+		setStatus("");
+		setPage(1);
+	};
+
 	return (
-		<section className="resora-page resora-admin-accounts space-y-5">
-			<div className="flex flex-wrap items-start justify-between gap-4">
-				<div className="space-y-1">
-					<h1 className="font-bold text-2xl tracking-tight">Kelola akun</h1>
-					<p className="hidden text-muted-foreground text-sm sm:block">
-						Kelola identitas, akses, dan keamanan akun Senior Resident dan Dorm
-						Team.
-					</p>
-				</div>
-				{accountTab === "sr" ? (
-					<Link
+		<Page
+			title="Kelola akun"
+			subtitle="Identitas, akses, dan keamanan akun Senior Resident dan Dorm Team"
+			actions={
+				accountTab === "sr" ? (
+					<AppBarAction
+						label="Perbarui data akun SR"
+						icon={<RefreshCw aria-hidden="true" />}
+						onClick={() => {
+							void accounts.refetch();
+							void references.refetch();
+							void queryClient.invalidateQueries({
+								queryKey: trpc.identity.listPeriods.pathKey(),
+							});
+						}}
+					/>
+				) : undefined
+			}
+			toolbar={
+				<Segmented
+					label="Kategori akun dikelola"
+					value={accountTab}
+					onChange={setAccountTab}
+					options={[
+						{ value: "sr", label: "Akun SR" },
+						{ value: "dt", label: "Akun DT" },
+					]}
+				/>
+			}
+			fab={
+				accountTab === "sr" ? (
+					<Fab
 						href="/admin/users/new"
-						className="focus-ring inline-flex h-10 w-full items-center justify-center gap-2 rounded-xl bg-primary px-4 font-semibold text-sm text-white hover:bg-primary-hover hover:text-white sm:h-9 sm:w-auto sm:rounded-lg"
-					>
-						<Plus size={16} aria-hidden="true" /> Tambah akun
-					</Link>
+						icon={<Plus aria-hidden="true" />}
+						label="Tambah akun"
+					/>
 				) : (
-					<Link
+					<Fab
 						href="/dt"
-						className="focus-ring inline-flex h-10 w-full items-center justify-center gap-2 rounded-xl border border-border bg-surface px-4 font-semibold text-foreground text-sm hover:border-border-control hover:bg-surface-subtle sm:h-9 sm:w-auto sm:rounded-lg"
-					>
-						<UserCog size={16} aria-hidden="true" /> Kelola keanggotaan DT
-					</Link>
-				)}
-			</div>
-
-			<Tabs
-				value={accountTab}
-				onValueChange={(next) => setAccountTab(next as "sr" | "dt")}
-			>
-				<TabsList aria-label="Kategori akun dikelola">
-					<TabsTrigger value="sr">Akun SR</TabsTrigger>
-					<TabsTrigger value="dt">Akun DT</TabsTrigger>
-				</TabsList>
-			</Tabs>
-
+						icon={<UserCog aria-hidden="true" />}
+						label="Kelola keanggotaan DT"
+					/>
+				)
+			}
+		>
 			{accountTab === "dt" ? (
 				<AccountDtPanel />
 			) : (
 				<>
-					<Card>
-						<CardContent className="p-3.5 sm:p-4">
-							<form
-								method="get"
-								className="flex flex-wrap items-end gap-3"
-								onSubmit={(event) => {
-									event.preventDefault();
+					<form
+						method="get"
+						className="flex flex-col gap-3"
+						onSubmit={(event) => {
+							event.preventDefault();
+							setPage(1);
+						}}
+					>
+						<div className="flex items-center gap-2">
+							<div className="relative min-w-0 flex-1">
+								<Search
+									size={16}
+									aria-hidden="true"
+									className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-muted-foreground"
+								/>
+								<Input
+									id="account-search"
+									type="search"
+									aria-label="Cari nama atau NIM akun SR"
+									value={search}
+									maxLength={100}
+									className="h-11 rounded-xl pl-9"
+									onChange={(event) => {
+										setSearch(event.target.value);
+										setPage(1);
+									}}
+									placeholder="Cari nama atau NIM…"
+								/>
+							</div>
+							<button
+								type="button"
+								className="n-icon-btn relative size-11 rounded-xl border border-border bg-surface"
+								aria-label={
+									departmentCode
+										? "Filter departemen, 1 aktif"
+										: "Filter departemen"
+								}
+								onClick={() => setSheetOpen(true)}
+							>
+								<SlidersHorizontal aria-hidden="true" />
+								{departmentCode && (
+									<span
+										aria-hidden="true"
+										className="absolute -top-1 -right-1 flex size-5 items-center justify-center rounded-full bg-primary text-caption text-primary-foreground"
+									>
+										1
+									</span>
+								)}
+							</button>
+						</div>
+						<fieldset className="n-chip-row border-0 p-0">
+							<legend className="sr-only">Status akun</legend>
+							{statusOptions.map(([value, label]) => (
+								<button
+									key={value || "all"}
+									type="button"
+									className="n-chip"
+									aria-pressed={status === value}
+									onClick={() => {
+										setStatus(value);
+										setPage(1);
+									}}
+								>
+									{label}
+								</button>
+							))}
+						</fieldset>
+						{references.error && (
+							<p role="alert" className="text-body text-destructive">
+								Filter departemen belum tersedia.{" "}
+								<button
+									type="button"
+									className="focus-ring rounded-md underline"
+									onClick={() => references.refetch()}
+								>
+									Coba kembali
+								</button>
+							</p>
+						)}
+					</form>
+					<BottomSheet
+						open={sheetOpen}
+						onOpenChange={setSheetOpen}
+						title="Filter akun SR"
+						footer={
+							<div className="flex gap-2">
+								{hasFilters && (
+									<Button
+										variant="outline"
+										size="lg"
+										className="flex-1"
+										leftIcon={<RotateCcw className="size-4" />}
+										onClick={() => {
+											resetFilters();
+											setSheetOpen(false);
+										}}
+									>
+										Reset
+									</Button>
+								)}
+								<Button
+									size="lg"
+									className="flex-1"
+									onClick={() => setSheetOpen(false)}
+								>
+									Terapkan
+								</Button>
+							</div>
+						}
+					>
+						<div className="space-y-1.5">
+							<Label htmlFor="account-department">Departemen</Label>
+							<Select
+								id="account-department"
+								value={departmentCode}
+								onChange={(event) => {
+									setDepartmentCode(event.target.value);
 									setPage(1);
 								}}
+								disabled={!references.data}
 							>
-								<div className="min-w-52 flex-1 space-y-1.5">
-									<Label htmlFor="account-search" className="text-xs">
-										Nama atau NIM
-									</Label>
-									<div className="relative">
-										<Search
-											size={15}
-											aria-hidden="true"
-											className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-muted-foreground"
-										/>
-										<Input
-											id="account-search"
-											type="search"
-											value={search}
-											maxLength={100}
-											className="pl-9"
-											onChange={(event) => {
-												setSearch(event.target.value);
-												setPage(1);
-											}}
-											placeholder="Cari akun SR…"
-										/>
-									</div>
-								</div>
-								<div className="w-full space-y-1.5 sm:w-44">
-									<Label htmlFor="account-department" className="text-xs">
-										Departemen
-									</Label>
-									<Select
-										id="account-department"
-										value={departmentCode}
-										onChange={(event) => {
-											setDepartmentCode(event.target.value);
-											setPage(1);
-										}}
-										disabled={!references.data}
-									>
-										<option value="">Semua departemen</option>
-										{references.data?.departments.map((row) => (
-											<option key={row.code} value={row.code}>
-												{row.name}
-											</option>
-										))}
-									</Select>
-								</div>
-								<div className="w-full space-y-1.5 sm:w-44">
-									<Label htmlFor="account-status" className="text-xs">
-										Status
-									</Label>
-									<Select
-										id="account-status"
-										value={status}
-										onChange={(event) => {
-											setStatus(event.target.value);
-											setPage(1);
-										}}
-									>
-										<option value="">Semua status</option>
-										<option value="active">Aktif</option>
-										<option value="inactive">Diarsipkan manual</option>
-										<option value="archived">Diarsipkan / Purna</option>
-										<option value="scheduled">Belum mulai</option>
-										<option value="unassigned">Belum ada periode</option>
-									</Select>
-								</div>
-								<div className="flex items-center gap-1">
-									{hasFilters && (
-										<IconAction
-											label="Hapus filter akun SR"
-											tooltip="Reset filter"
-											icon={<RotateCcw size={15} aria-hidden="true" />}
-											onClick={() => {
-												setSearch("");
-												setDepartmentCode("");
-												setStatus("");
-												setPage(1);
-											}}
-										/>
-									)}
-									<IconAction
-										label="Perbarui data akun SR"
-										tooltip="Perbarui data"
-										loading={accounts.isFetching}
-										icon={<RefreshCw size={15} aria-hidden="true" />}
-										onClick={() => {
-											void accounts.refetch();
-											void references.refetch();
-											void queryClient.invalidateQueries({
-												queryKey: trpc.identity.listPeriods.pathKey(),
-											});
-										}}
-									/>
-								</div>
-							</form>
-							{references.error && (
-								<p role="alert" className="mt-3 text-destructive text-sm">
-									Filter departemen belum tersedia.{" "}
-									<button
-										type="button"
-										className="focus-ring rounded-md underline"
-										onClick={() => references.refetch()}
-									>
-										Coba kembali
-									</button>
-								</p>
-							)}
-						</CardContent>
-					</Card>
+								<option value="">Semua departemen</option>
+								{references.data?.departments.map((row) => (
+									<option key={row.code} value={row.code}>
+										{row.name}
+									</option>
+								))}
+							</Select>
+						</div>
+					</BottomSheet>
 					{accounts.fetchStatus === "paused" && (
 						<p role="status">
 							Koneksi terputus. Data akun yang sudah dimuat bisa belum terbaru.
 						</p>
 					)}
 					{accounts.isPending && (
-						<p role="status" className="text-muted-foreground text-sm">
+						<p role="status" className="text-body text-muted-foreground">
 							Memuat akun SR…
 						</p>
 					)}
 					{accounts.error && (
 						<Card>
 							<CardContent className="space-y-4">
-								<p role="alert" className="text-destructive text-sm">
+								<p role="alert" className="text-body text-destructive">
 									{queryErrorMessage(accounts.error)}
 								</p>
 								<Button
@@ -265,8 +310,8 @@ export default function AccountList() {
 					)}
 					{!accounts.error && accounts.data && (
 						<>
-							<Card>
-								<CardContent className="min-w-0">
+							<div className="min-w-0 md:rounded-2xl md:border md:border-border md:bg-surface md:p-4 md:shadow-[var(--elevation-card)]">
+								<div className="min-w-0">
 									<section
 										aria-label="Daftar akun SR"
 										// biome-ignore lint/a11y/noNoninteractiveTabindex: The desktop account table supports keyboard horizontal scrolling.
@@ -294,7 +339,7 @@ export default function AccountList() {
 													) : (
 														<Link
 															href="/admin/users/new"
-															className="focus-ring inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-primary px-4 py-2 font-semibold text-primary-foreground text-xs hover:bg-primary-hover"
+															className="focus-ring inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-primary px-4 py-2 text-caption text-primary-foreground hover:bg-primary-hover"
 														>
 															<Plus size={15} aria-hidden="true" />
 															Tambah akun
@@ -308,20 +353,29 @@ export default function AccountList() {
 													{visible.map((account) => (
 														<article
 															key={account.userId}
-															className="space-y-2.5 rounded-xl border border-border bg-surface p-3.5"
+															className="space-y-2.5 rounded-2xl border border-border/80 bg-surface p-4 shadow-[var(--elevation-card)]"
 														>
 															<div className="flex items-start justify-between gap-2">
 																<div className="min-w-0 flex-1">
-																	<p className="truncate font-bold text-foreground text-sm">
+																	<p className="truncate text-foreground text-subtitle">
 																		{account.name}
 																	</p>
-																	<p className="truncate text-muted-foreground text-xs tabular-nums">
+																	<p className="truncate font-normal text-caption text-muted-foreground tabular-nums">
 																		NIM: {account.nim ?? "—"}
 																	</p>
 																</div>
 																<span
-																	className={`shrink-0 whitespace-nowrap rounded-full px-2.5 py-0.5 font-semibold text-xs ${accountStatus(account, today) === "active" ? "bg-success/10 text-success" : "bg-muted text-muted-foreground"}`}
+																	className="n-status shrink-0"
+																	data-tone={
+																		accountStatus(account, today) === "active"
+																			? "success"
+																			: "neutral"
+																	}
 																>
+																	<span
+																		className="n-status-dot"
+																		aria-hidden="true"
+																	/>
 																	{
 																		accountStatusLabels[
 																			accountStatus(account, today)
@@ -329,7 +383,7 @@ export default function AccountList() {
 																	}
 																</span>
 															</div>
-															<p className="truncate text-muted-foreground text-xs">
+															<p className="truncate font-normal text-caption text-muted-foreground">
 																{account.department ?? account.departmentCode} ·{" "}
 																{account.building ??
 																	account.buildingCode ??
@@ -341,7 +395,7 @@ export default function AccountList() {
 																			.join(", ")
 																	: "Belum ditetapkan"}
 															</p>
-															<details className="group border-border border-t pt-2 text-xs">
+															<details className="group border-border border-t pt-2 font-normal text-caption">
 																<summary className="focus-ring flex w-full cursor-pointer list-none items-center justify-between rounded-md py-1 font-medium text-primary">
 																	<span>Detail akun</span>
 																	<ChevronLeft
@@ -350,7 +404,7 @@ export default function AccountList() {
 																		className="shrink-0 transition-transform duration-150 group-open:-rotate-90"
 																	/>
 																</summary>
-																<dl className="mt-2 grid grid-cols-2 gap-2 text-xs">
+																<dl className="mt-2 grid grid-cols-2 gap-2 font-normal text-caption">
 																	<div>
 																		<dt className="text-muted-foreground">
 																			Email
@@ -375,7 +429,7 @@ export default function AccountList() {
 														</article>
 													))}
 												</div>
-												<table className="resora-account-table hidden w-full text-left text-sm md:table">
+												<table className="resora-account-table hidden w-full text-left text-body md:table">
 													<caption className="sr-only">
 														Daftar akun Senior Resident
 													</caption>
@@ -417,7 +471,7 @@ export default function AccountList() {
 																	<p className="font-medium">
 																		{account.name}
 																		{account.isSuperadmin && (
-																			<span className="ml-2 rounded-full bg-primary-soft px-2 py-1 font-semibold text-primary-soft-foreground text-xs">
+																			<span className="ml-2 rounded-full bg-primary-soft px-2 py-1 text-caption text-primary-soft-foreground">
 																				SUPERADMIN
 																			</span>
 																		)}
@@ -429,7 +483,7 @@ export default function AccountList() {
 																		<summary className="focus-ring w-fit cursor-pointer rounded-lg py-2 text-primary">
 																			Detail akun
 																		</summary>
-																		<dl className="space-y-2 py-2 text-sm">
+																		<dl className="space-y-2 py-2 text-body">
 																			{[
 																				["Email", account.email],
 																				[
@@ -450,7 +504,7 @@ export default function AccountList() {
 																				],
 																			].map(([label, value]) => (
 																				<div key={label}>
-																					<dt className="text-muted-foreground text-xs">
+																					<dt className="font-normal text-caption text-muted-foreground">
 																						{label}
 																					</dt>
 																					<dd>{value}</dd>
@@ -481,7 +535,7 @@ export default function AccountList() {
 																		? account.periods.map((period) => (
 																				<p key={period.id}>
 																					{period.name}
-																					<span className="block text-muted-foreground text-xs">
+																					<span className="block font-normal text-caption text-muted-foreground">
 																						{period.startsOn} – {period.endsOn}
 																					</span>
 																				</p>
@@ -490,8 +544,17 @@ export default function AccountList() {
 																</td>
 																<td data-label="Status" className="px-3 py-4">
 																	<span
-																		className={`whitespace-nowrap rounded-full px-2.5 py-1 font-semibold text-xs ${accountStatus(account, today) === "active" ? "bg-success/10 text-success" : "bg-muted text-muted-foreground"}`}
+																		className="n-status shrink-0"
+																		data-tone={
+																			accountStatus(account, today) === "active"
+																				? "success"
+																				: "neutral"
+																		}
 																	>
+																		<span
+																			className="n-status-dot"
+																			aria-hidden="true"
+																		/>
 																		{
 																			accountStatusLabels[
 																				accountStatus(account, today)
@@ -509,10 +572,10 @@ export default function AccountList() {
 											</>
 										)}
 									</section>
-								</CardContent>
-							</Card>
+								</div>
+							</div>
 							<div className="flex flex-wrap items-center justify-between gap-3">
-								<p className="text-muted-foreground text-xs tabular-nums">
+								<p className="font-normal text-caption text-muted-foreground tabular-nums">
 									{total} akun · Halaman {currentPage} dari {totalPages}
 								</p>
 								<div className="flex items-center gap-1">
@@ -538,6 +601,7 @@ export default function AccountList() {
 					)}
 				</>
 			)}
-		</section>
+			{children}
+		</Page>
 	);
 }

@@ -104,6 +104,11 @@ function loginFixture() {
 		setError: (value: string) => {
 			observed.error = value;
 		},
+		toast: {
+			error: (value: string) => {
+				observed.error = value;
+			},
+		},
 		nim: "synthetic.username",
 		password: "synthetic-only-password",
 		authClient: {
@@ -661,8 +666,10 @@ test("manual dialog keeps closed-time/reason validation, original API payloads, 
 				attendanceId: scenario === "correction" ? "synthetic-record" : null,
 			},
 			eventId: "synthetic-event",
-			setError: (value: string) => {
-				observed.error = value;
+			toast: {
+				error: (value: string) => {
+					observed.error = value;
+				},
 			},
 			setSaving: (value: boolean) => {
 				observed.saving = value;
@@ -903,15 +910,14 @@ test("manual success closes the dialog and refreshes data; refresh failure remai
 				setSelected: () => {
 					observed.selected = false;
 				},
-				setMessage: (value: string) => {
-					observed.message = value;
-				},
 				toast: {
-					success: () => {
+					success: (value: string) => {
 						observed.successes++;
+						observed.message = value;
 					},
-					warning: () => {
+					warning: (value: string) => {
 						observed.warnings++;
+						observed.message = value;
 					},
 				},
 				queryClient: {},
@@ -1031,6 +1037,7 @@ const jsxScope = {
 	},
 	DashboardCommitteeCard: "DashboardCommitteeCard",
 	BroadcastFeed: "BroadcastFeed",
+	DashboardActions: "DashboardActions",
 	DashboardActivities: "DashboardActivities",
 	DashboardMetrics: "DashboardMetrics",
 	DashboardPreviewProvider: "DashboardPreviewProvider",

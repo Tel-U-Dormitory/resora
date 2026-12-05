@@ -4,6 +4,7 @@ import { Input } from "@resora/ui/components/input";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ClipboardCheck, ClipboardList, Search } from "lucide-react";
 import { useState } from "react";
+import { toast } from "sonner";
 import {
 	ListGroup,
 	ListMessage,
@@ -34,8 +35,6 @@ export function SrFormsWorkspace() {
 	const [answers, setAnswers] = useState<Record<string, number | string>>({});
 	const [targetQuery, setTargetQuery] = useState("");
 	const [targetView, setTargetView] = useState<"todo" | "done">("todo");
-	const [feedback, setFeedback] = useState("");
-	const [submitError, setSubmitError] = useState("");
 
 	const openFormsQuery = useQuery({
 		...trpc.penilaian.forms.myOpenForms.queryOptions(),
@@ -55,21 +54,20 @@ export function SrFormsWorkspace() {
 	const submitMutation = useMutation({
 		...trpc.penilaian.forms.submit.mutationOptions(),
 		onSuccess: () => {
-			setSubmitError("");
 			const currentTargets = taskQuery.data?.targets ?? [];
 			const nextTarget = currentTargets.find(
 				(t) => !t.done && t.userId !== selectedTargetId,
 			);
 			const ratedName =
 				currentTargets.find((t) => t.userId === selectedTargetId)?.name ?? "SR";
-			setFeedback(`Penilaian untuk ${ratedName} terkirim.`);
+			toast.success(`Penilaian untuk ${ratedName} terkirim.`);
 			setHighlightedTargetId(nextTarget?.userId ?? null);
 			setSelectedTargetId(null);
 			setAnswers({});
 			void queryClient.invalidateQueries();
 		},
 		onError: (err) => {
-			setSubmitError(penilaianErrorMessage(err));
+			toast.error(penilaianErrorMessage(err));
 		},
 	});
 
@@ -95,7 +93,6 @@ export function SrFormsWorkspace() {
 				onBack={() => {
 					setSelectedTargetId(null);
 					setAnswers({});
-					setSubmitError("");
 				}}
 			>
 				<FormFillSection
@@ -106,9 +103,7 @@ export function SrFormsWorkspace() {
 					answers={answers}
 					onChangeAnswers={setAnswers}
 					isSubmitting={submitMutation.isPending}
-					serverError={submitError}
 					onSubmit={() => {
-						setSubmitError("");
 						submitMutation.mutate({
 							formId: selectedFormId,
 							targetUserId: selectedTargetId,
@@ -177,8 +172,6 @@ export function SrFormsWorkspace() {
 					setSelectedFormId(null);
 					setSelectedTargetId(null);
 					setHighlightedTargetId(null);
-					setFeedback("");
-					setSubmitError("");
 				}}
 				banner={
 					task && !task.open ? (
@@ -188,15 +181,6 @@ export function SrFormsWorkspace() {
 					) : undefined
 				}
 			>
-				{feedback && (
-					<p
-						role="status"
-						className="rounded-xl border border-border bg-[var(--success-tint)] px-4 py-3 font-medium text-sm text-success"
-					>
-						{feedback}
-					</p>
-				)}
-
 				{taskQuery.isLoading ? (
 					<ListSkeleton rows={5} label="Memuat daftar target SR…" />
 				) : taskQuery.error ? (
@@ -226,14 +210,14 @@ export function SrFormsWorkspace() {
 							className="rounded-[var(--n-radius-group)] bg-surface p-4 shadow-[var(--elevation-card)]"
 						>
 							<div className="flex items-baseline justify-between gap-3">
-								<p className="font-bold text-2xl text-foreground tabular-nums">
+								<p className="text-foreground text-metric tabular-nums">
 									{doneCount}
-									<span className="font-medium text-sm text-text-secondary">
+									<span className="text-label text-text-secondary">
 										{" "}
 										/ {targets.length} SR dinilai
 									</span>
 								</p>
-								<span className="font-semibold text-sm tabular-nums">
+								<span className="text-subtitle tabular-nums">
 									{progressPct}%
 								</span>
 							</div>
@@ -251,7 +235,7 @@ export function SrFormsWorkspace() {
 								/>
 							</div>
 							{task && (
-								<p className="mt-2 text-text-secondary text-xs">
+								<p className="mt-2 font-normal text-caption text-text-secondary">
 									{targets.length - doneCount > 0
 										? `${targets.length - doneCount} SR belum dinilai · ${formatRemainingTime(task.closesAt)}`
 										: "Semua SR sudah dinilai. Terima kasih!"}
@@ -320,8 +304,6 @@ export function SrFormsWorkspace() {
 													target.done || !task?.open
 														? undefined
 														: () => {
-																setFeedback("");
-																setSubmitError("");
 																setAnswers({});
 																setSelectedTargetId(target.userId);
 															}
@@ -330,7 +312,7 @@ export function SrFormsWorkspace() {
 													target.done ? (
 														<StatusDot tone="success">Sudah</StatusDot>
 													) : task?.open ? (
-														<span className="rounded-lg bg-[var(--primary-tint)] px-2.5 py-1 font-semibold text-[var(--primary-text)] text-xs">
+														<span className="rounded-lg bg-[var(--primary-tint)] px-2.5 py-1 text-[var(--primary-text)] text-caption">
 															Nilai
 														</span>
 													) : (
@@ -401,8 +383,6 @@ export function SrFormsWorkspace() {
 									}
 									chevron
 									onClick={() => {
-										setFeedback("");
-										setSubmitError("");
 										setSelectedFormId(form.id);
 									}}
 								/>

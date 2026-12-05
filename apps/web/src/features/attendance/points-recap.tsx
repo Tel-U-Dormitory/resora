@@ -6,15 +6,17 @@ import {
 	pointsSummaryLabels,
 	pointsSummaryValues,
 } from "@resora/api/modules/attendance/points.contracts";
+import { BottomSheet } from "@resora/ui/components/bottom-sheet";
 import { Checkbox } from "@resora/ui/components/checkbox";
 import { Input } from "@resora/ui/components/input";
 import { Select } from "@resora/ui/components/select";
 import { useQuery } from "@tanstack/react-query";
 import { ChevronLeft, ChevronRight, Download, RefreshCw } from "lucide-react";
 import { useRef, useState } from "react";
+import { toast } from "sonner";
 import { eventErrorMessage } from "@/components/event-feedback";
+import { FilterButton } from "@/components/native/filter";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
 import { IconAction } from "@/components/ui/icon-action";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { participantPage } from "@/utils/participant-page";
@@ -39,8 +41,7 @@ export default function PointsRecap() {
 	const [showArchived, setShowArchived] = useState(false);
 	const [page, setPage] = useState(1);
 	const [exporting, setExporting] = useState(false);
-	const [feedback, setFeedback] = useState("");
-	const [error, setError] = useState("");
+	const [eventSheetOpen, setEventSheetOpen] = useState(false);
 	const [mobileView, setMobileView] = useState<"cards" | "matrix">("cards");
 	const exportLock = useRef(false);
 	const periods = useQuery({
@@ -90,19 +91,58 @@ export default function PointsRecap() {
 	const partial = report?.participants.some(
 		(row) => row.scoringStatus === "PARTIAL",
 	);
+	async function exportCsv() {
+		if (exportLock.current || !periodId || !report) return;
+		exportLock.current = true;
+		setExporting(true);
+		let url: string | undefined;
+		try {
+			const csv = await trpcClient.attendance.exportPointsCsv.query({
+				periodId,
+				selectedEventIds: report.events.map((event) => event.eventId),
+			});
+			url = URL.createObjectURL(
+				new Blob([csv.content], {
+					type: "text/csv;charset=utf-8",
+				}),
+			);
+			const link = document.createElement("a");
+			link.href = url;
+			link.download = csv.filename;
+			document.body.appendChild(link);
+			try {
+				link.click();
+			} finally {
+				link.remove();
+			}
+			toast.success("CSV seluruh anggota periode disiapkan untuk diunduh.");
+		} catch (cause) {
+			toast.error(eventErrorMessage(cause));
+		} finally {
+			if (url) URL.revokeObjectURL(url);
+			exportLock.current = false;
+			setExporting(false);
+		}
+	}
+	function applyEventFilter() {
+		if (exportLock.current) return;
+		const nextIds =
+			draftEventIds === null ? undefined : [...draftEventIds].sort();
+		if (JSON.stringify(nextIds) === JSON.stringify(appliedEventIds))
+			void recap.refetch();
+		setAppliedEventIds(nextIds);
+		setPage(1);
+	}
 	return (
 		<section
 			aria-labelledby="points-recap-title"
 			className="resora-events resora-points min-w-0 space-y-6"
 		>
 			<div className="space-y-1">
-				<h2
-					id="points-recap-title"
-					className="font-semibold text-base text-foreground"
-				>
+				<h2 id="points-recap-title" className="text-foreground text-subtitle">
 					Matriks poin kehadiran per event
 				</h2>
-				<p className="text-muted-foreground text-sm">
+				<p className="text-body text-muted-foreground">
 					Akumulasi poin kehadiran berdasarkan kegiatan yang telah selesai.
 				</p>
 			</div>
@@ -124,220 +164,163 @@ export default function PointsRecap() {
 			)}
 			{!periods.error && Boolean(periods.data?.length) && (
 				<>
-					<Card>
-						<CardContent className="flex flex-wrap items-end gap-4">
-							<label
-								htmlFor="points-period"
-								className="w-full min-w-0 space-y-2 text-sm sm:w-auto sm:min-w-64 sm:flex-1"
-							>
-								<span className="block font-medium">Periode SR</span>
-								<Select
-									id="points-period"
-									value={periodId}
-									disabled={exporting}
-									onChange={(event) => {
-										if (exportLock.current) return;
-										setPeriodId(event.target.value);
-										setAppliedEventIds(undefined);
-										setDraftEventIds(null);
-										setShowArchived(false);
-										setSearch("");
-										setPage(1);
-										setError("");
-										setFeedback("");
-									}}
-								>
-									<option value="">Pilih periode SR</option>
-									{periods.data?.map((period) => (
-										<option key={period.periodId} value={period.periodId}>
-											{period.name} ({period.startsOn} – {period.endsOn})
-										</option>
-									))}
-								</Select>
-							</label>
-							<IconAction
-								label="Perbarui rekap poin"
-								tooltip="Perbarui rekap"
-								loading={recap.isFetching}
-								disabled={!periodId || recap.isFetching || exporting}
-								icon={<RefreshCw size={15} aria-hidden="true" />}
-								onClick={() => recap.refetch()}
-							/>
-							<Button
-								variant="outline"
-								leftIcon={<Download size={15} aria-hidden="true" />}
-								disabled={!report || recap.isFetching || exporting}
-								loading={exporting}
-								onClick={async () => {
-									if (exportLock.current || !periodId || !report) return;
-									exportLock.current = true;
-									setExporting(true);
-									setError("");
-									setFeedback("");
-									let url: string | undefined;
-									try {
-										const csv =
-											await trpcClient.attendance.exportPointsCsv.query({
-												periodId,
-												selectedEventIds: report.events.map(
-													(event) => event.eventId,
-												),
-											});
-										url = URL.createObjectURL(
-											new Blob([csv.content], {
-												type: "text/csv;charset=utf-8",
-											}),
-										);
-										const link = document.createElement("a");
-										link.href = url;
-										link.download = csv.filename;
-										document.body.appendChild(link);
-										try {
-											link.click();
-										} finally {
-											link.remove();
-										}
-										setFeedback(
-											"CSV seluruh anggota periode disiapkan untuk diunduh.",
-										);
-									} catch (cause) {
-										setError(eventErrorMessage(cause));
-									} finally {
-										if (url) URL.revokeObjectURL(url);
-										exportLock.current = false;
-										setExporting(false);
-									}
+					{/* Period stays visible; the event filter is a separate action
+					    (filter button + sheet), like every list page. */}
+					<div className="flex items-center gap-2">
+						<div className="min-w-0 flex-1 sm:max-w-md">
+							<Select
+								id="points-period"
+								aria-label="Periode SR"
+								value={periodId}
+								disabled={exporting}
+								onChange={(event) => {
+									if (exportLock.current) return;
+									setPeriodId(event.target.value);
+									setAppliedEventIds(undefined);
+									setDraftEventIds(null);
+									setShowArchived(false);
+									setSearch("");
+									setPage(1);
 								}}
 							>
-								{exporting ? "Menyiapkan CSV…" : "Export CSV Semua SR"}
-							</Button>
-						</CardContent>
-					</Card>
-					{periodId && (
-						<Card>
-							<CardContent className="space-y-4">
-								<fieldset className="min-w-0 space-y-3" disabled={exporting}>
-									<legend className="font-semibold">
-										Filter Event Penilaian
-									</legend>
-									<label
-										className="flex min-h-11 cursor-pointer items-center gap-3 text-sm"
-										htmlFor="points-show-archived"
-									>
-										<Checkbox
-											id="points-show-archived"
-											checked={showArchived}
-											onCheckedChange={(checked) => setShowArchived(checked)}
-										/>
-										Tampilkan event yang diarsipkan
-									</label>
-									<div className="max-h-64 space-y-1 overflow-y-auto rounded-lg border border-border p-2">
-										{availableEvents
-											.filter(
-												(event) =>
-													showArchived || event.visibility !== "ARCHIVED",
-											)
-											.map((event) => (
-												<label
-													key={event.eventId}
-													htmlFor={`points-event-${event.eventId}`}
-													className="flex min-h-11 cursor-pointer items-start gap-3 rounded-md p-2 text-sm hover:bg-muted"
-												>
-													<Checkbox
-														id={`points-event-${event.eventId}`}
-														checked={selectedIds.has(event.eventId)}
-														onCheckedChange={(checked) =>
-															setDraftEventIds(
-																checked
-																	? [...new Set([...draftIds, event.eventId])]
-																	: draftIds.filter(
-																			(id) => id !== event.eventId,
-																		),
-															)
-														}
-													/>
-													<span className="min-w-0 break-words">
-														<span className="block">
-															{filterHeadings.get(event.eventId)}
-														</span>
-														<span className="text-muted-foreground text-xs">
-															{event.scoringMode === null
-																? "Belum diklasifikasikan"
-																: "Masukkan dalam penilaian"}
-															{event.visibility === "ARCHIVED"
-																? " - Diarsipkan"
-																: ""}
-														</span>
-													</span>
-												</label>
-											))}
-										{availableEvents.length === 0 && (
-											<p className="p-2 text-muted-foreground text-sm">
-												{recap.isFetching
-													? "Memuat pilihan event..."
-													: recap.error
-														? "Pilihan event belum dapat dimuat. Reset default lalu terapkan kembali."
-														: "Tidak ada event yang memenuhi syarat pada periode ini."}
-											</p>
-										)}
-									</div>
-									<p role="status" className="text-muted-foreground text-sm">
-										{draftIds.length} event dipilih.{" "}
-										{unapplied
-											? "Pilihan belum diterapkan; matrix dan CSV masih memakai filter yang diterapkan."
-											: "Pilihan sesuai dengan rekap."}
+								<option value="">Pilih periode SR</option>
+								{periods.data?.map((period) => (
+									<option key={period.periodId} value={period.periodId}>
+										{period.name} ({period.startsOn} – {period.endsOn})
+									</option>
+								))}
+							</Select>
+						</div>
+						<FilterButton
+							label="Filter event"
+							count={appliedEventIds === undefined ? 0 : 1}
+							onClick={() => setEventSheetOpen(true)}
+							className={
+								periodId ? undefined : "pointer-events-none opacity-50"
+							}
+						/>
+						<IconAction
+							label="Perbarui rekap poin"
+							tooltip="Perbarui rekap"
+							loading={recap.isFetching}
+							disabled={!periodId || recap.isFetching || exporting}
+							icon={<RefreshCw size={15} aria-hidden="true" />}
+							onClick={() => recap.refetch()}
+						/>
+						<IconAction
+							label={exporting ? "Menyiapkan CSV…" : "Export CSV Semua SR"}
+							tooltip="Export CSV Semua SR"
+							loading={exporting}
+							disabled={!report || recap.isFetching || exporting}
+							icon={<Download size={15} aria-hidden="true" />}
+							onClick={exportCsv}
+						/>
+					</div>
+					<BottomSheet
+						open={eventSheetOpen && Boolean(periodId)}
+						onOpenChange={setEventSheetOpen}
+						title="Filter event penilaian"
+						footer={
+							<div className="flex gap-2">
+								<Button
+									variant="outline"
+									size="lg"
+									className="flex-1"
+									onClick={() => setDraftEventIds(null)}
+									disabled={exporting}
+								>
+									Reset default
+								</Button>
+								<Button
+									size="lg"
+									className="flex-1"
+									disabled={exporting || recap.isFetching}
+									onClick={() => {
+										applyEventFilter();
+										setEventSheetOpen(false);
+									}}
+								>
+									Terapkan filter
+								</Button>
+							</div>
+						}
+					>
+						<fieldset className="min-w-0 space-y-3" disabled={exporting}>
+							<legend className="sr-only">Event penilaian</legend>
+							<label
+								className="flex min-h-11 cursor-pointer items-center gap-3 text-body"
+								htmlFor="points-show-archived"
+							>
+								<Checkbox
+									id="points-show-archived"
+									checked={showArchived}
+									onCheckedChange={(checked) => setShowArchived(checked)}
+								/>
+								Tampilkan event yang diarsipkan
+							</label>
+							<div className="max-h-64 space-y-1 overflow-y-auto rounded-lg border border-border p-2">
+								{availableEvents
+									.filter(
+										(event) => showArchived || event.visibility !== "ARCHIVED",
+									)
+									.map((event) => (
+										<label
+											key={event.eventId}
+											htmlFor={`points-event-${event.eventId}`}
+											className="flex min-h-11 cursor-pointer items-start gap-3 rounded-md p-2 text-body hover:bg-muted"
+										>
+											<Checkbox
+												id={`points-event-${event.eventId}`}
+												checked={selectedIds.has(event.eventId)}
+												onCheckedChange={(checked) =>
+													setDraftEventIds(
+														checked
+															? [...new Set([...draftIds, event.eventId])]
+															: draftIds.filter((id) => id !== event.eventId),
+													)
+												}
+											/>
+											<span className="min-w-0 break-words">
+												<span className="block">
+													{filterHeadings.get(event.eventId)}
+												</span>
+												<span className="font-normal text-caption text-muted-foreground">
+													{event.scoringMode === null
+														? "Belum diklasifikasikan"
+														: "Masukkan dalam penilaian"}
+													{event.visibility === "ARCHIVED"
+														? " - Diarsipkan"
+														: ""}
+												</span>
+											</span>
+										</label>
+									))}
+								{availableEvents.length === 0 && (
+									<p className="p-2 text-body text-muted-foreground">
+										{recap.isFetching
+											? "Memuat pilihan event..."
+											: recap.error
+												? "Pilihan event belum dapat dimuat. Reset default lalu terapkan kembali."
+												: "Tidak ada event yang memenuhi syarat pada periode ini."}
 									</p>
-									<div className="flex flex-wrap gap-2">
-										<Button
-											variant="outline"
-											onClick={() => setDraftEventIds(null)}
-											disabled={exporting}
-										>
-											Reset default
-										</Button>
-										<Button
-											variant="outline"
-											onClick={() => setDraftEventIds([])}
-											disabled={exporting}
-										>
-											Kosongkan
-										</Button>
-										<Button
-											disabled={exporting || recap.isFetching}
-											onClick={() => {
-												if (exportLock.current) return;
-												const nextIds =
-													draftEventIds === null
-														? undefined
-														: [...draftEventIds].sort();
-												if (
-													JSON.stringify(nextIds) ===
-													JSON.stringify(appliedEventIds)
-												)
-													void recap.refetch();
-												setAppliedEventIds(nextIds);
-												setPage(1);
-												setFeedback("");
-												setError("");
-											}}
-										>
-											Terapkan Filter
-										</Button>
-									</div>
-								</fieldset>
-							</CardContent>
-						</Card>
-					)}
-					{error && (
-						<p role="alert" className="text-destructive text-sm">
-							{error}
-						</p>
-					)}
-					{feedback && (
-						<p role="status" className="text-sm text-success">
-							{feedback}
-						</p>
-					)}
+								)}
+							</div>
+							<p role="status" className="text-body text-muted-foreground">
+								{draftIds.length} event dipilih.{" "}
+								{unapplied
+									? "Pilihan belum diterapkan; matrix dan CSV masih memakai filter yang diterapkan."
+									: "Pilihan sesuai dengan rekap."}
+							</p>
+							<Button
+								variant="ghost"
+								size="sm"
+								onClick={() => setDraftEventIds([])}
+								disabled={exporting}
+							>
+								Kosongkan
+							</Button>
+						</fieldset>
+					</BottomSheet>
 					{periodId && recap.isPending && (
 						<p role="status">Memuat rekap poin…</p>
 					)}
@@ -355,7 +338,7 @@ export default function PointsRecap() {
 					)}
 					{report && (
 						<>
-							<div className="space-y-2 text-sm">
+							<div className="space-y-2 text-body">
 								<p>
 									{report.participants.length} SR ·{" "}
 									{
@@ -400,7 +383,7 @@ export default function PointsRecap() {
 								<>
 									<label
 										htmlFor="points-search"
-										className="block max-w-sm space-y-2 text-sm"
+										className="block max-w-sm space-y-2 text-body"
 									>
 										Cari NIM atau nama
 										<Input
@@ -413,7 +396,7 @@ export default function PointsRecap() {
 										/>
 									</label>
 									<div className="flex flex-wrap items-center justify-between gap-3">
-										<p className="text-muted-foreground text-sm">
+										<p className="text-body text-muted-foreground">
 											{visible.matching} hasil dari {report.participants.length}{" "}
 											SR. CSV selalu mencakup seluruh anggota periode. Geser
 											tabel untuk melihat semua event.
@@ -426,10 +409,16 @@ export default function PointsRecap() {
 											className="min-[1200px]:hidden"
 										>
 											<TabsList aria-label="Mode tampilan rekap">
-												<TabsTrigger value="cards" className="text-xs">
+												<TabsTrigger
+													value="cards"
+													className="font-normal text-caption"
+												>
 													Ringkasan Kartu
 												</TabsTrigger>
-												<TabsTrigger value="matrix" className="text-xs">
+												<TabsTrigger
+													value="matrix"
+													className="font-normal text-caption"
+												>
 													Tabel Matriks
 												</TabsTrigger>
 											</TabsList>
@@ -460,7 +449,7 @@ export default function PointsRecap() {
 										tabIndex={0}
 										className={`focus-ring overflow-x-auto rounded-xl border border-border ${mobileView === "cards" ? "hidden min-[1200px]:block" : ""}`}
 									>
-										<table className="w-max min-w-full border-collapse text-left text-sm">
+										<table className="w-max min-w-full border-collapse text-left text-body">
 											<caption className="sr-only">
 												Rekap {report.period.name}; — berarti tidak diundang, 0
 												berarti tidak hadir pada event yang dinilai.
@@ -557,7 +546,7 @@ export default function PointsRecap() {
 										</table>
 									</section>
 									<div className="flex flex-wrap items-center justify-between gap-3">
-										<p className="text-muted-foreground text-xs tabular-nums">
+										<p className="font-normal text-caption text-muted-foreground tabular-nums">
 											Halaman {visible.page} dari {visible.pages}
 										</p>
 										<div className="flex items-center gap-1">
@@ -615,12 +604,17 @@ function PointsSummaryCard({
 		<article className="rounded-2xl border border-border bg-surface p-3.5">
 			<div className="flex items-start justify-between gap-3">
 				<div className="min-w-0">
-					<h2 className="truncate font-semibold text-sm">{name}</h2>
-					<p className="truncate text-muted-foreground text-xs">{meta}</p>
+					<h2 className="truncate text-subtitle">{name}</h2>
+					<p className="truncate font-normal text-caption text-muted-foreground">
+						{meta}
+					</p>
 				</div>
 				<p className="shrink-0 text-right tabular-nums">
-					<span className="font-bold text-lg">{show(total)}</span>
-					<span className="text-muted-foreground text-xs"> / {show(max)}</span>
+					<span className="text-title">{show(total)}</span>
+					<span className="font-normal text-caption text-muted-foreground">
+						{" "}
+						/ {show(max)}
+					</span>
 				</p>
 			</div>
 			<div
@@ -632,7 +626,7 @@ function PointsSummaryCard({
 					style={{ width: `${pct}%` }}
 				/>
 			</div>
-			<dl className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-muted-foreground text-xs tabular-nums">
+			<dl className="mt-2 flex flex-wrap gap-x-3 gap-y-1 font-normal text-caption text-muted-foreground tabular-nums">
 				<div className="flex gap-1">
 					<dt>Hadir</dt>
 					<dd className="font-semibold text-foreground">{show(present)}</dd>

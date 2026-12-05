@@ -1,19 +1,106 @@
-import { Input as InputPrimitive } from "@base-ui/react/input";
-import { cn } from "@resora/ui/lib/utils";
-import type * as React from "react";
+"use client";
 
-function Input({ className, type, ...props }: React.ComponentProps<"input">) {
+import type * as React from "react";
+import { useState } from "react";
+import { ClockTimePicker } from "./clock-time-picker";
+import { DatePicker } from "./date-picker";
+import { DateTimePicker } from "./date-time-picker";
+import { InputBase } from "./input-base";
+
+type InputProps = React.ComponentProps<"input">;
+
+function changeEvent(value: string, name?: string, id?: string) {
+	const target = { value, name: name ?? "", id: id ?? "" };
+	return {
+		target,
+		currentTarget: target,
+	} as unknown as React.ChangeEvent<HTMLInputElement>;
+}
+
+/**
+ * Date, date-time and time inputs use the DS pickers (react-day-picker and
+ * timepicker-ui) instead of the browser's native popups. Same API as
+ * `<input>`: `value`/`defaultValue`, `name` for forms, `onChange(event)`.
+ */
+function PickerInput({
+	type,
+	id,
+	name,
+	value,
+	defaultValue,
+	onChange,
+	min,
+	max,
+	disabled,
+	required,
+	className,
+	placeholder,
+	"aria-label": ariaLabel,
+	"aria-invalid": ariaInvalid,
+	"aria-describedby": ariaDescribedBy,
+}: InputProps) {
+	const controlled = value !== undefined;
+	const [inner, setInner] = useState(String(defaultValue ?? ""));
+	const current = controlled ? String(value ?? "") : inner;
+	const update = (next: string) => {
+		if (!controlled) setInner(next);
+		onChange?.(changeEvent(next, name, id));
+	};
+	if (type === "date")
+		return (
+			<DatePicker
+				id={id}
+				name={name}
+				value={current}
+				onChange={update}
+				min={typeof min === "string" ? min : undefined}
+				max={typeof max === "string" ? max : undefined}
+				disabled={disabled}
+				required={required}
+				className={className}
+				placeholder={placeholder}
+				label={ariaLabel}
+				aria-invalid={ariaInvalid}
+				aria-describedby={ariaDescribedBy}
+			/>
+		);
+	const pickerId = id ?? name ?? "picker";
 	return (
-		<InputPrimitive
-			type={type}
-			data-slot="input"
-			className={cn(
-				"h-11 w-full min-w-0 rounded-xl border border-input bg-surface px-3 py-2 text-sm outline-none transition-colors file:inline-flex file:h-7 file:border-0 file:bg-transparent file:font-medium file:text-foreground file:text-sm placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30 disabled:pointer-events-none disabled:cursor-not-allowed disabled:bg-muted disabled:opacity-60 aria-invalid:border-destructive aria-invalid:ring-2 aria-invalid:ring-destructive/20 lg:h-9 lg:rounded-lg lg:py-1.5 dark:bg-input/30 dark:aria-invalid:border-destructive/50 dark:disabled:bg-input/80",
-				className,
+		<div className="min-w-0">
+			{name && <input type="hidden" name={name} value={current} />}
+			{type === "time" ? (
+				<ClockTimePicker
+					id={pickerId}
+					label={ariaLabel ?? "Jam"}
+					value={current}
+					disabled={disabled}
+					onChange={update}
+				/>
+			) : (
+				<DateTimePicker
+					id={pickerId}
+					label={ariaLabel ?? "Tanggal dan waktu"}
+					value={current}
+					onChange={update}
+					disabled={disabled}
+					required={required}
+					className={className}
+					aria-invalid={ariaInvalid}
+					aria-describedby={ariaDescribedBy}
+				/>
 			)}
-			{...props}
-		/>
+		</div>
 	);
+}
+
+function Input(props: InputProps) {
+	if (
+		props.type === "date" ||
+		props.type === "datetime-local" ||
+		props.type === "time"
+	)
+		return <PickerInput {...props} />;
+	return <InputBase {...props} />;
 }
 
 export { Input };

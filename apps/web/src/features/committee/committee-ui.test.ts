@@ -50,9 +50,12 @@ function fixture(file: string, extraExports = "") {
 			ListMessage: "ListMessage",
 			ListRow: "ListRow",
 			ListSkeleton: "ListSkeleton",
+			SectionLabel: "SectionLabel",
+			Segmented: "Segmented",
 		},
 		"@/components/native/page": {
 			AppBarAction: "AppBarAction",
+			AppBarMenu: "AppBarMenu",
 			Fab: "Fab",
 			Page: "Page",
 		},
@@ -148,8 +151,17 @@ function elements(value: unknown): Element[] {
 	if (Array.isArray(value)) return value.flatMap(elements);
 	if (!value || typeof value !== "object" || !("props" in value)) return [];
 	const element = value as Element;
+	// Overflow menus (Page `menu`, AppBarMenu `items`) become MenuItem doubles.
+	const menuItems = [
+		...((element.props.menu as Record<string, unknown>[] | undefined) ?? []),
+		...(element.type === "AppBarMenu"
+			? ((element.props.items as Record<string, unknown>[] | undefined) ?? [])
+			: []),
+	].map((props) => ({ type: "MenuItem", props }) as unknown as Element);
 	return [
 		element,
+		...menuItems,
+		...elements(element.props.trailing),
 		...elements(element.props.action),
 		...elements(element.props.actions),
 		...elements(element.props.toolbar),
@@ -171,6 +183,10 @@ function text(value: unknown): string {
 			Fab: ["label"],
 			AppBarAction: ["label"],
 		};
+		if (element.type === "Segmented")
+			return (element.props.options as { label: string }[])
+				.map((option) => option.label)
+				.join(" ");
 		const keys = textProps[String(element.type)];
 		if (keys) return keys.map((key) => text(element.props[key])).join(" ");
 		if (element.type === "EmptyState") {
@@ -193,7 +209,9 @@ function byText(tree: Element, label: string) {
 	const found = elements(tree).find(
 		(row) =>
 			(row.type === "Button" && text(row) === label) ||
-			((row.type === "Fab" || row.type === "AppBarAction") &&
+			((row.type === "Fab" ||
+				row.type === "AppBarAction" ||
+				row.type === "MenuItem") &&
 				row.props.label === label) ||
 			(row.type === "IconAction" &&
 				(row.props.label === label || row.props.tooltip === label)),
@@ -689,14 +707,12 @@ test("detail keeps ineligible members visible/removable and uses responsive card
 	expect(byText(tree, "Hapus kepanitiaan").props.disabled).toBe(true);
 	expect(byText(tree, "Edit penugasan").props.disabled).toBe(true);
 	expect(
-		elements(tree).find(
-			(row) =>
-				row.type === "IconAction" &&
-				String(row.props.label ?? "").startsWith("Keluarkan "),
-		)?.props.disabled,
+		byText(tree, "Keluarkan dari kepanitiaan").props.disabled,
 	).toBeUndefined();
 	expect(text(tree)).toContain("Tidak memenuhi syarat");
-	expect(elements(tree).filter((row) => row.type === "li")).toHaveLength(16); // 1 division + 15 members
+	expect(elements(tree).filter((row) => row.type === "ListRow")).toHaveLength(
+		15,
+	); // first page of members
 	expect(elements(tree).some((row) => row.type === "table")).toBe(false);
 	(field(tree, "member-search").props.onChange as (value: unknown) => void)({
 		target: { value: "00015" },
@@ -774,7 +790,12 @@ function submitFixture(
 			},
 		},
 		trpc: { committee: { pathKey: () => ["committee"] } },
-		toast: { success: () => {} },
+		toast: {
+			success: () => {},
+			error: (value: string) => {
+				observed.error = value;
+			},
+		},
 	};
 	const js = ts.transpileModule(`const callback=${callback};`, {
 		compilerOptions: { target: ts.ScriptTarget.ES2022 },
@@ -833,7 +854,7 @@ test("mutation errors stay in the dialog, restore submit ability and do not inva
 	);
 	expect(source).toContain("if (!open && !submitting.current) onClose()");
 	expect(source).toContain("disabled={busy}");
-	expect(source).toContain('role="alert"');
+	expect(source).toContain("toast.error(committeeError(failure))");
 	expect(source).toContain("initialFocus={titleRef}");
 });
 
@@ -857,7 +878,7 @@ test("bulk success uses one request, blocks duplicate submits and refreshes disp
 	const detail = fixture("committee-detail.tsx");
 	detail.setQuery({ data: bulkCommittee });
 	expect(text(detail.render({ committeeId: "synthetic" }))).toContain(
-		"Anggota ( 0",
+		"Anggota (0)",
 	);
 	let invalidation: unknown;
 	dialog.scope.queryClient.invalidateQueries = async (options: unknown) => {
@@ -896,7 +917,7 @@ test("bulk success uses one request, blocks duplicate submits and refreshes disp
 	expect(dialog.observed.closes).toBe(1);
 	expect(dialog.observed.invalidations).toBe(1);
 	const tree = detail.render({ committeeId: "synthetic" });
-	expect(text(tree)).toContain("Anggota ( 2");
+	expect(text(tree)).toContain("Anggota (2)");
 	expect(text(tree).replace(/\s+/g, " ")).toContain("2 anggota");
 	expect(text(tree)).toContain("Synthetic 1");
 	expect(text(tree)).toContain("Synthetic 2");
@@ -934,6 +955,7 @@ test("bulk mutation failure preserves selections and assignment, keeps the dialo
 	expect(fields.get("divisionId")).toBe("division");
 	expect(fields.get("positionCode")).toBe("PIC1");
 	chooseCandidate(render(), 2, false);
+	dialog.observed.error = "";
 	f.failMutation(undefined);
 	await dialog.run();
 	expect(f.mutations[1]?.input).toMatchObject({

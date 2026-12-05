@@ -5,6 +5,7 @@ import { Label } from "@resora/ui/components/label";
 import { Select } from "@resora/ui/components/select";
 import { Textarea } from "@resora/ui/components/textarea";
 import { type FormEvent, useRef, useState } from "react";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { prepareImageForUpload } from "@/utils/image-upload";
 import {
@@ -16,7 +17,7 @@ import {
 } from "./model";
 
 export const control =
-	"focus-ring min-h-11 w-full min-w-0 rounded-xl border border-input bg-surface px-3 py-2 text-base";
+	"focus-ring min-h-11 w-full min-w-0 rounded-xl border border-input bg-surface px-3 py-2 text-body";
 
 export type Draft = {
 	fields: Fields;
@@ -34,7 +35,6 @@ export function ReportForm({
 	admin: boolean;
 	onContinue: (draft: Draft) => void;
 }) {
-	const [error, setError] = useState("");
 	const [busy, setBusy] = useState(false);
 	const pending = useRef(false);
 
@@ -55,16 +55,15 @@ export function ReportForm({
 			report?.building ?? (admin ? value("building") : buildings[0]);
 		const file = data.get("ktm");
 		if (Object.values(fields).some((field) => !field) || (report && !reason)) {
-			setError("Lengkapi semua kolom wajib.");
+			toast.error("Lengkapi semua kolom wajib.");
 			return;
 		}
 		if (fields.date > localDate()) {
-			setError("Tanggal kejadian tidak boleh melewati hari ini.");
+			toast.error("Tanggal kejadian tidak boleh melewati hari ini.");
 			return;
 		}
 		pending.current = true;
 		setBusy(true);
-		setError("");
 		try {
 			const image =
 				file instanceof File && file.name
@@ -73,7 +72,7 @@ export function ReportForm({
 			if (!report && !image) throw new Error("Pilih satu foto KTM sintetis.");
 			if (form.isConnected) onContinue({ fields, building, reason, image });
 		} catch (cause) {
-			setError(
+			toast.error(
 				cause instanceof Error
 					? cause.message
 					: "Foto tidak bisa diproses. Coba lagi.",
@@ -138,7 +137,7 @@ export function ReportForm({
 					</Select>
 				</div>
 			) : (
-				<div className="flex items-center justify-between rounded-xl border border-border bg-surface-subtle/60 px-3.5 py-2.5 text-sm">
+				<div className="flex items-center justify-between rounded-xl border border-border bg-surface-subtle/60 px-3.5 py-2.5 text-body">
 					<span className="text-muted-foreground">Gedung pencatat</span>
 					<strong className="font-semibold text-foreground">
 						{report?.building ?? buildings[0]}
@@ -162,14 +161,17 @@ export function ReportForm({
 				</Label>
 				<input
 					id="violation-ktm"
-					className={`${control} file:mr-3 file:rounded-lg file:border-0 file:bg-muted file:px-3 file:py-1 file:font-semibold file:text-foreground file:text-xs`}
+					className={`${control} file:mr-3 file:rounded-lg file:border-0 file:bg-muted file:px-3 file:py-1 file:font-semibold file:text-caption file:text-foreground`}
 					name="ktm"
 					type="file"
 					accept="image/jpeg,image/png,image/webp"
 					required={!report}
 					aria-describedby="ktm-help"
 				/>
-				<p id="ktm-help" className="text-muted-foreground text-xs">
+				<p
+					id="ktm-help"
+					className="font-normal text-caption text-muted-foreground"
+				>
 					Gunakan gambar sintetis. JPG, PNG, atau WebP, maksimal 10 MB.
 				</p>
 			</div>
@@ -184,14 +186,6 @@ export function ReportForm({
 						maxLength={500}
 					/>
 				</div>
-			)}
-			{error && (
-				<p
-					role="alert"
-					className="rounded-xl border border-danger/30 bg-danger/10 px-3 py-2 font-medium text-danger text-sm"
-				>
-					{error}
-				</p>
 			)}
 			<div className="pt-1">
 				<Button

@@ -12,6 +12,7 @@ import { Select } from "@resora/ui/components/select";
 import { Textarea } from "@resora/ui/components/textarea";
 import { Plus, Trash2 } from "lucide-react";
 import { useState } from "react";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { FORM_QUESTION_KIND_LABELS } from "./forms-ui";
 
@@ -35,24 +36,22 @@ export function QuestionEditorSheet({
 	const [options, setOptions] = useState<string[]>(
 		initial?.options?.length ? initial.options : ["Opsi 1", "Opsi 2"],
 	);
-	const [error, setError] = useState("");
 
 	const handleSubmit = (event: React.FormEvent) => {
 		event.preventDefault();
 		const cleanTitle = title.trim();
 		if (!cleanTitle) {
-			setError("Judul pertanyaan wajib diisi.");
+			toast.error("Judul pertanyaan wajib diisi.");
 			return;
 		}
 		let cleanOptions: string[] | null = null;
 		if (kind === "CHOICE") {
 			cleanOptions = options.map((o) => o.trim()).filter(Boolean);
 			if (cleanOptions.length < 2) {
-				setError("Pertanyaan pilihan membutuhkan minimal 2 opsi.");
+				toast.error("Pertanyaan pilihan membutuhkan minimal 2 opsi.");
 				return;
 			}
 		}
-		setError("");
 		onSave({
 			kind,
 			title: cleanTitle,
@@ -88,15 +87,6 @@ export function QuestionEditorSheet({
 				onSubmit={handleSubmit}
 				className="space-y-3.5"
 			>
-				{error && (
-					<p
-						role="alert"
-						className="rounded-xl border border-border bg-[var(--danger-tint)] px-3.5 py-2.5 font-medium text-danger text-xs"
-					>
-						{error}
-					</p>
-				)}
-
 				<div className="space-y-1.5">
 					<Label htmlFor="q-kind">Jenis pertanyaan</Label>
 					<Select
@@ -188,7 +178,7 @@ export function QuestionEditorSheet({
 					</div>
 				)}
 
-				<div className="flex min-h-11 items-center gap-2.5 rounded-xl border border-border bg-surface-subtle px-3 py-2 text-sm">
+				<div className="flex min-h-11 items-center gap-2.5 rounded-xl border border-border bg-surface-subtle px-3 py-2 text-body">
 					<Checkbox
 						id="q-required"
 						checked={required}

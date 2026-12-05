@@ -5,6 +5,7 @@ import {
 	VIOLATION_TYPE_LABELS,
 	type ViolationType,
 } from "@resora/api/modules/violations/violations.contracts";
+import { Select } from "@resora/ui/components/select";
 import { useQuery } from "@tanstack/react-query";
 import {
 	Building2,
@@ -594,10 +595,11 @@ function CleanlinessPage() {
 			scopeNote="Mengikuti periode inspeksi kebersihan, bukan pilihan periode SR."
 		>
 			{data && data.periods.length > 1 ? (
-				<label className="resora-ditmawa-period">
+				<div className="resora-ditmawa-period">
 					<span>Periode inspeksi</span>
-					<select
-						className="focus-ring"
+					<Select
+						aria-label="Periode inspeksi"
+						className="w-auto min-w-48"
 						value={period?.id ?? ""}
 						onChange={(event) => setChosen(event.target.value)}
 					>
@@ -606,8 +608,8 @@ function CleanlinessPage() {
 								{p.name}
 							</option>
 						))}
-					</select>
-				</label>
+					</Select>
+				</div>
 			) : null}
 			<Tiles>
 				<StatTile

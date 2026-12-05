@@ -3,6 +3,8 @@
 import { Input } from "@resora/ui/components/input";
 import { Label } from "@resora/ui/components/label";
 import { useRef, useState } from "react";
+import { toast } from "sonner";
+import { Page, PageBanner } from "@/components/native/page";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { queryErrorMessage } from "@/utils/request-error";
@@ -21,35 +23,33 @@ const errors: Record<string, string> = {
 export default function DitmawaAccountForm() {
 	const submitting = useRef(false);
 	const [pending, setPending] = useState(false);
-	const [error, setError] = useState("");
 	const [copyStatus, setCopyStatus] = useState("");
 	const [credentials, setCredentials] = useState<Credentials | null>(null);
 	const [values, setValues] = useState({ name: "", username: "", email: "" });
 
 	return (
-		<section className="resora-page resora-administration mx-auto w-full max-w-3xl space-y-6">
-			<div className="space-y-2">
-				<h1 className="font-bold text-2xl tracking-tight">Akun Ditmawa</h1>
-				<p className="text-muted-foreground text-sm">
-					Buat akun pengawas institusi (hanya baca). Password awal dihasilkan
-					otomatis dan wajib diganti saat login pertama.
-				</p>
-			</div>
+		<Page
+			title="Akun Ditmawa"
+			subtitle="Akun pengawas institusi, hanya baca"
+			back="/admin/users"
+			className="resora-administration mx-auto w-full max-w-3xl"
+		>
+			<PageBanner tone="info">
+				Password awal dihasilkan otomatis dan wajib diganti saat login pertama.
+			</PageBanner>
 			{credentials ? (
 				<Card>
 					<CardHeader>
-						<h2 className="font-semibold text-xl">
-							Akun Ditmawa berhasil dibuat
-						</h2>
+						<h2 className="text-title">Akun Ditmawa berhasil dibuat</h2>
 					</CardHeader>
 					<CardContent className="space-y-5">
 						<dl className="grid gap-4 sm:grid-cols-2">
 							<div>
-								<dt className="text-muted-foreground text-sm">Nama</dt>
+								<dt className="text-body text-muted-foreground">Nama</dt>
 								<dd className="font-medium">{credentials.name}</dd>
 							</div>
 							<div>
-								<dt className="text-muted-foreground text-sm">Username</dt>
+								<dt className="text-body text-muted-foreground">Username</dt>
 								<dd className="font-medium">{credentials.username}</dd>
 							</div>
 						</dl>
@@ -80,11 +80,11 @@ export default function DitmawaAccountForm() {
 							>
 								Salin password
 							</Button>
-							<p role="status" className="text-muted-foreground text-sm">
+							<p role="status" className="text-body text-muted-foreground">
 								{copyStatus}
 							</p>
 						</div>
-						<p className="text-muted-foreground text-sm">
+						<p className="text-body text-muted-foreground">
 							Password hanya ditampilkan di layar ini. Simpan dan berikan secara
 							privat sebelum meninggalkan halaman.
 						</p>
@@ -109,7 +109,6 @@ export default function DitmawaAccountForm() {
 								if (submitting.current) return;
 								submitting.current = true;
 								setPending(true);
-								setError("");
 								try {
 									// Direct client call: the plaintext password never enters a query cache.
 									const result =
@@ -121,7 +120,7 @@ export default function DitmawaAccountForm() {
 								} catch (failure) {
 									const message =
 										failure instanceof Error ? failure.message : "";
-									setError(
+									toast.error(
 										errors[message] ??
 											(message === "ACCOUNT_CREATE_OUTCOME_UNCONFIRMED"
 												? "Hasil pembuatan akun belum dapat dipastikan. Periksa sebelum mencoba kembali."
@@ -176,18 +175,19 @@ export default function DitmawaAccountForm() {
 									}
 								/>
 							</div>
-							{error ? (
-								<p role="alert" className="text-destructive text-sm">
-									{error}
-								</p>
-							) : null}
-							<Button type="submit" loading={pending} disabled={pending}>
+							<Button
+								type="submit"
+								size="lg"
+								className="w-full sm:w-auto"
+								loading={pending}
+								disabled={pending}
+							>
 								Buat akun Ditmawa
 							</Button>
 						</form>
 					</CardContent>
 				</Card>
 			)}
-		</section>
+		</Page>
 	);
 }

@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import Image from "next/image";
 import { useState } from "react";
+import { toast } from "sonner";
 import {
 	ListGroup,
 	ListMessage,
@@ -43,7 +44,6 @@ export function PublicFormFlow({ token }: { token: string }) {
 		name: string;
 	} | null>(null);
 	const [answers, setAnswers] = useState<Record<string, number | string>>({});
-	const [submitError, setSubmitError] = useState("");
 	const [submittedTargets, setSubmittedTargets] = useState<string[]>([]);
 
 	const formQuery = useQuery({
@@ -69,7 +69,6 @@ export function PublicFormFlow({ token }: { token: string }) {
 	const submitMutation = useMutation({
 		...trpc.penilaianPublicForm.submit.mutationOptions(),
 		onSuccess: () => {
-			setSubmitError("");
 			if (selectedTarget) {
 				setSubmittedTargets((prev) =>
 					prev.includes(selectedTarget.userId)
@@ -81,7 +80,7 @@ export function PublicFormFlow({ token }: { token: string }) {
 			setStep("done");
 		},
 		onError: (err) => {
-			setSubmitError(penilaianErrorMessage(err));
+			toast.error(penilaianErrorMessage(err));
 		},
 	});
 
@@ -120,10 +119,10 @@ export function PublicFormFlow({ token }: { token: string }) {
 							className="h-9 w-auto object-contain"
 						/>
 						<div>
-							<p className="font-extrabold text-base text-foreground leading-none tracking-tight">
+							<p className="text-foreground text-subtitle">
 								RESORA<span className="text-primary">.</span>
 							</p>
-							<p className="text-[11px] text-text-secondary">
+							<p className="font-normal text-caption text-text-secondary">
 								Formulir Penilaian SR
 							</p>
 						</div>
@@ -169,15 +168,13 @@ export function PublicFormFlow({ token }: { token: string }) {
 				) : (
 					<>
 						<section className="rounded-2xl border border-border bg-surface p-4">
-							<h1 className="font-bold text-foreground text-lg leading-snug">
-								{openForm.title}
-							</h1>
+							<h1 className="text-foreground text-title">{openForm.title}</h1>
 							{openForm.description && (
-								<p className="mt-1 whitespace-pre-line text-sm text-text-secondary">
+								<p className="mt-1 whitespace-pre-line text-body text-text-secondary">
 									{openForm.description}
 								</p>
 							)}
-							<p className="mt-2 text-text-secondary text-xs">
+							<p className="mt-2 font-normal text-caption text-text-secondary">
 								Batas pengisian: {formatFormDateTime(openForm.closesAt)}
 							</p>
 						</section>
@@ -189,10 +186,10 @@ export function PublicFormFlow({ token }: { token: string }) {
 								className="space-y-4 rounded-2xl border border-border bg-surface p-4"
 							>
 								<div>
-									<h2 className="font-bold text-base text-foreground">
+									<h2 className="text-foreground text-subtitle">
 										1. Identitas Responden
 									</h2>
-									<p className="text-text-secondary text-xs">
+									<p className="font-normal text-caption text-text-secondary">
 										Digunakan untuk validasi satu respons per SR.
 									</p>
 								</div>
@@ -200,7 +197,7 @@ export function PublicFormFlow({ token }: { token: string }) {
 								{identityError && (
 									<p
 										role="alert"
-										className="rounded-xl border border-border bg-[var(--danger-tint)] px-3.5 py-2.5 font-medium text-danger text-xs"
+										className="rounded-xl border border-border bg-[var(--danger-tint)] px-3.5 py-2.5 text-caption text-danger"
 									>
 										{identityError}
 									</p>
@@ -258,12 +255,12 @@ export function PublicFormFlow({ token }: { token: string }) {
 									<button
 										type="button"
 										onClick={() => setStep("identity")}
-										className="inline-flex min-h-10 items-center gap-1.5 rounded-lg px-2 font-semibold text-sm text-text-secondary hover:bg-surface-hover"
+										className="inline-flex min-h-10 items-center gap-1.5 rounded-lg px-2 text-subtitle text-text-secondary hover:bg-surface-hover"
 									>
 										<ArrowLeft className="size-4" aria-hidden="true" />
 										Ubah identitas
 									</button>
-									<span className="text-text-secondary text-xs">
+									<span className="font-normal text-caption text-text-secondary">
 										{respondentName} ({respondentNim})
 									</span>
 								</div>
@@ -303,12 +300,12 @@ export function PublicFormFlow({ token }: { token: string }) {
 									<button
 										type="button"
 										onClick={() => setStep("building")}
-										className="inline-flex min-h-10 items-center gap-1.5 rounded-lg px-2 font-semibold text-sm text-text-secondary hover:bg-surface-hover"
+										className="inline-flex min-h-10 items-center gap-1.5 rounded-lg px-2 text-subtitle text-text-secondary hover:bg-surface-hover"
 									>
 										<ArrowLeft className="size-4" aria-hidden="true" />
 										Ganti gedung
 									</button>
-									<span className="text-text-secondary text-xs">
+									<span className="font-normal text-caption text-text-secondary">
 										{selectedBuilding?.name ?? buildingCode}
 									</span>
 								</div>
@@ -355,7 +352,6 @@ export function PublicFormFlow({ token }: { token: string }) {
 														ratedInSession
 															? undefined
 															: () => {
-																	setSubmitError("");
 																	setAnswers({});
 																	setSelectedTarget(target);
 																	setStep("fill");
@@ -365,7 +361,7 @@ export function PublicFormFlow({ token }: { token: string }) {
 														ratedInSession ? (
 															<StatusDot tone="success">Terkirim</StatusDot>
 														) : (
-															<span className="rounded-lg bg-[var(--primary-tint)] px-2.5 py-1 font-semibold text-[var(--primary-text)] text-xs">
+															<span className="rounded-lg bg-[var(--primary-tint)] px-2.5 py-1 text-[var(--primary-text)] text-caption">
 																Nilai
 															</span>
 														)
@@ -384,15 +380,14 @@ export function PublicFormFlow({ token }: { token: string }) {
 									<button
 										type="button"
 										onClick={() => {
-											setSubmitError("");
 											setStep("target");
 										}}
-										className="inline-flex min-h-10 items-center gap-1.5 rounded-lg px-2 font-semibold text-sm text-text-secondary hover:bg-surface-hover"
+										className="inline-flex min-h-10 items-center gap-1.5 rounded-lg px-2 text-subtitle text-text-secondary hover:bg-surface-hover"
 									>
 										<ArrowLeft className="size-4" aria-hidden="true" />
 										Pilih SR lain
 									</button>
-									<span className="text-text-secondary text-xs">
+									<span className="font-normal text-caption text-text-secondary">
 										{selectedBuilding?.name ?? buildingCode}
 									</span>
 								</div>
@@ -406,9 +401,7 @@ export function PublicFormFlow({ token }: { token: string }) {
 									answers={answers}
 									onChangeAnswers={setAnswers}
 									isSubmitting={submitMutation.isPending}
-									serverError={submitError}
 									onSubmit={() => {
-										setSubmitError("");
 										submitMutation.mutate({
 											token,
 											respondentNim: respondentNim.trim(),
@@ -429,10 +422,10 @@ export function PublicFormFlow({ token }: { token: string }) {
 									<CheckCircle2 className="size-6" aria-hidden="true" />
 								</span>
 								<div className="space-y-1">
-									<h2 className="font-bold text-base text-foreground">
+									<h2 className="text-foreground text-subtitle">
 										Penilaian Terkirim
 									</h2>
-									<p className="text-sm text-text-secondary">
+									<p className="text-body text-text-secondary">
 										Terima kasih, {respondentName}. Respons untuk{" "}
 										<strong className="text-foreground">
 											{selectedTarget?.name}

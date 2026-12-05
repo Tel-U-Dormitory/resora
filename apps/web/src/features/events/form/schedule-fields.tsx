@@ -27,20 +27,20 @@ export function ScheduleFields({ view }: { view: DraftEditorView }) {
 	return (
 		<Card>
 			<div className="border-border border-b p-5">
-				<h2 className="flex items-center gap-2 font-semibold text-base">
+				<h2 className="flex items-center gap-2 text-subtitle">
 					<CalendarDays
 						className="size-4 text-muted-foreground"
 						aria-hidden="true"
 					/>{" "}
 					Jadwal
 				</h2>
-				<p className="mt-1 text-muted-foreground text-sm">
+				<p className="mt-1 text-body text-muted-foreground">
 					Isi waktu mulai dan selesai dalam WIB.
 				</p>
 			</div>
 			<CardContent className="grid gap-4 sm:grid-cols-2">
 				{fullEditing && (
-					<div className="text-sm">
+					<div className="text-body">
 						<label htmlFor="event-start" className="font-medium">
 							Waktu mulai (WIB)
 						</label>
@@ -59,7 +59,7 @@ export function ScheduleFields({ view }: { view: DraftEditorView }) {
 						/>
 					</div>
 				)}
-				<div className="text-sm">
+				<div className="text-body">
 					<label htmlFor="event-end" className="font-medium">
 						Waktu selesai (WIB)
 					</label>
@@ -80,7 +80,7 @@ export function ScheduleFields({ view }: { view: DraftEditorView }) {
 					{endError && (
 						<p
 							id="event-end-error"
-							className="mt-2 text-destructive text-sm"
+							className="mt-2 text-body text-destructive"
 							role="alert"
 						>
 							{endError}
@@ -90,7 +90,7 @@ export function ScheduleFields({ view }: { view: DraftEditorView }) {
 				{Number.isFinite(parseWibDateTimeInput(start).getTime()) &&
 					Number.isFinite(parseWibDateTimeInput(end).getTime()) &&
 					parseWibDateTimeInput(end) > parseWibDateTimeInput(start) && (
-						<p className="text-muted-foreground text-xs sm:col-span-2">
+						<p className="font-normal text-caption text-muted-foreground sm:col-span-2">
 							{formatEventSchedule(
 								parseWibDateTimeInput(start).toISOString(),
 								parseWibDateTimeInput(end).toISOString(),

@@ -39,9 +39,9 @@
 	inset: -2px;
 }
 .n-icon-btn svg {
-	width: 1.375rem;
-	height: 1.375rem;
-	stroke-width: 1.9;
+	width: 1.25rem;
+	height: 1.25rem;
+	stroke-width: 2;
 }
 .n-icon-btn:hover {
 	background: var(--n-hover);
@@ -117,30 +117,57 @@
 .n-appbar-title {
 	overflow: hidden;
 	color: var(--heading);
-	font-size: 1.375rem;
+	font-size: var(--fs-title);
 	font-weight: 700;
-	letter-spacing: -0.02em;
-	line-height: 1.75rem;
+	line-height: var(--lh-title);
+	letter-spacing: -0.01em;
 	text-overflow: ellipsis;
 	white-space: nowrap;
 }
 .n-page[data-child] .n-appbar-title {
-	font-size: 1.125rem;
-	font-weight: 650;
+	font-size: 1.0625rem;
+	font-weight: 600;
 	line-height: 1.5rem;
+	letter-spacing: 0;
 }
 .n-appbar-subtitle {
 	overflow: hidden;
 	color: var(--text-secondary);
-	font-size: 0.75rem;
-	line-height: 1rem;
+	font-size: var(--fs-caption);
+	font-weight: 400;
+	line-height: var(--lh-caption);
 	text-overflow: ellipsis;
 	white-space: nowrap;
 }
 .n-appbar-actions {
 	display: flex;
 	align-items: center;
-	gap: 0.125rem;
+	gap: 0;
+	margin-right: -0.25rem;
+}
+/* Phones: top-level screens show the title only, like native apps. */
+@media (max-width: 1199px) {
+	.n-page:not([data-child]) > .n-appbar .n-appbar-subtitle {
+		display: none;
+	}
+}
+.n-menu {
+	min-width: 13rem;
+	border-radius: 1rem;
+	padding: 0.375rem;
+}
+.n-menu [data-slot="dropdown-menu-item"] {
+	min-height: 2.75rem;
+	gap: 0.75rem;
+	border-radius: 0.625rem;
+	padding-inline: 0.75rem;
+	font-size: var(--fs-body);
+	line-height: var(--lh-body);
+}
+.n-menu [data-slot="dropdown-menu-item"] svg {
+	width: 1.125rem;
+	height: 1.125rem;
+	color: var(--text-secondary);
 }
 .n-appbar-primary {
 	display: none;
@@ -169,8 +196,9 @@
 	background: var(--primary);
 	padding-inline: 1.125rem 1.375rem;
 	color: var(--primary-foreground);
-	font-size: 0.9375rem;
-	font-weight: 650;
+	font-size: var(--fs-action);
+	font-weight: 600;
+	line-height: var(--lh-action);
 	box-shadow:
 		0 6px 16px color-mix(in srgb, var(--primary) 35%, transparent),
 		0 2px 4px rgb(0 0 0 / 0.08);
@@ -189,8 +217,9 @@
 	background: var(--warning-tint);
 	padding: 0.5rem 0.75rem;
 	color: var(--warning);
-	font-size: 0.8125rem;
-	font-weight: 500;
+	font-size: var(--fs-support);
+	font-weight: 400;
+	line-height: var(--lh-support);
 }
 .n-banner[data-tone="info"] {
 	background: var(--info-tint);
@@ -213,8 +242,9 @@
 }
 .n-section-label h2 {
 	color: var(--text-secondary);
-	font-size: 0.8125rem;
-	font-weight: 650;
+	font-size: var(--fs-label);
+	font-weight: 600;
+	line-height: var(--lh-label);
 }
 .n-text-action {
 	display: inline-flex;
@@ -224,8 +254,9 @@
 	border-radius: 0.5rem;
 	padding-inline: 0.5rem;
 	color: var(--primary-text);
-	font-size: 0.8125rem;
-	font-weight: 650;
+	font-size: var(--fs-label);
+	font-weight: 600;
+	line-height: var(--lh-label);
 }
 .n-text-action:active {
 	background: var(--n-press);
@@ -237,6 +268,42 @@
 	border-radius: var(--n-radius-group);
 	background: var(--surface);
 	box-shadow: var(--elevation-card);
+}
+.n-list:has(> .n-row-item) {
+	display: flex;
+	flex-direction: column;
+	gap: 0.5rem;
+	overflow: visible;
+	border-radius: 0;
+	background: transparent;
+	box-shadow: none;
+}
+.n-list > .n-row-item {
+	overflow: hidden;
+	border: 1px solid color-mix(in srgb, var(--border) 80%, transparent);
+	border-radius: var(--n-radius-group);
+	background: var(--surface);
+	box-shadow: var(--elevation-card);
+	transition:
+		transform 150ms var(--n-ease),
+		border-color 150ms var(--n-ease),
+		box-shadow 150ms var(--n-ease);
+}
+@media (hover: hover) {
+	.n-list > .n-row-item:has(.n-row[data-interactive]):hover {
+		border-color: color-mix(in srgb, var(--primary) 40%, transparent);
+		box-shadow: var(--elevation-raised, 0 8px 20px -12px rgb(17 28 45 / 0.25));
+		transform: translateY(-1px);
+	}
+	.n-list > .n-row-item .n-row[data-interactive]:hover {
+		background: transparent;
+	}
+	.n-list > .n-row-item:hover .n-row-title {
+		color: var(--primary-text);
+	}
+}
+.n-list > .n-row-item + .n-row-item .n-row::before {
+	display: none;
 }
 .n-row-item + .n-row-item .n-row::before,
 .n-list > .n-row + .n-row::before {
@@ -324,26 +391,30 @@
 }
 .n-row-overline {
 	color: var(--text-secondary);
-	font-size: 0.6875rem;
+	font-size: var(--fs-caption);
 	font-weight: 600;
+	line-height: var(--lh-caption);
 	letter-spacing: 0.02em;
 	text-transform: uppercase;
 }
 .n-row-title {
+	display: -webkit-box;
 	overflow: hidden;
 	color: var(--heading);
-	font-size: 0.9375rem;
+	font-size: var(--fs-subtitle);
 	font-weight: 600;
-	line-height: 1.25rem;
-	text-overflow: ellipsis;
-	white-space: nowrap;
+	line-height: var(--lh-subtitle);
+	overflow-wrap: anywhere;
+	-webkit-box-orient: vertical;
+	-webkit-line-clamp: 2;
+	line-clamp: 2;
 }
 .n-row-supporting {
 	display: -webkit-box;
 	overflow: hidden;
 	color: var(--text-secondary);
-	font-size: 0.8125rem;
-	line-height: 1.125rem;
+	font-size: var(--fs-support);
+	line-height: var(--lh-support);
 	-webkit-box-orient: vertical;
 	-webkit-line-clamp: 2;
 }
@@ -354,8 +425,36 @@
 	gap: 0.375rem;
 	color: var(--text-secondary);
 }
+/* Phones: a status badge drops below the text so titles keep their width. */
+@media (max-width: 599px) {
+	.n-row:has(> .n-row-trailing :is(.n-status, [data-status-badge])) {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr);
+		row-gap: 0.375rem;
+	}
+	.n-row:has(> .n-row-leading):has(
+		> .n-row-trailing :is(.n-status, [data-status-badge])
+	) {
+		grid-template-columns: auto minmax(0, 1fr);
+	}
+	.n-row:has(> .n-row-trailing :is(.n-status, [data-status-badge]))
+		> .n-row-leading {
+		grid-row: span 2;
+		align-self: start;
+	}
+	.n-row:has(> .n-row-trailing :is(.n-status, [data-status-badge]))
+		> .n-row-trailing {
+		grid-column: -2;
+		justify-self: start;
+	}
+	.n-row:has(> .n-row-trailing :is(.n-status, [data-status-badge]))
+		.n-row-chevron {
+		display: none;
+	}
+}
 .n-row-meta {
-	font-size: 0.75rem;
+	font-size: var(--fs-caption);
+	line-height: var(--lh-caption);
 	font-variant-numeric: tabular-nums;
 	text-align: right;
 }
@@ -376,7 +475,7 @@
 .n-skel {
 	display: block;
 	border-radius: 999px;
-	background: var(--surface-subtle);
+	background: color-mix(in srgb, var(--border) 75%, var(--surface-subtle));
 	animation: nPulse 1.2s ease-in-out infinite;
 }
 .n-skel-circle {
@@ -400,29 +499,54 @@
 
 /* Message (empty / error) */
 .n-message {
+	isolation: isolate;
 	display: flex;
 	flex-direction: column;
 	align-items: center;
 	gap: 0.375rem;
+	border: 1px dashed var(--border-control);
 	border-radius: var(--n-radius-group);
 	background: var(--surface);
-	padding: 1.5rem 1.25rem;
+	padding: 2rem 1.25rem;
 	text-align: center;
-	box-shadow: 0 0 0 1px color-mix(in srgb, var(--border) 70%, transparent);
 }
 .n-message .n-row-leading {
-	margin-bottom: 0.25rem;
+	position: relative;
+	width: 3.5rem;
+	height: 3.5rem;
+	margin-bottom: 0.75rem;
+	border-radius: 1rem;
+}
+.n-message .n-row-leading[data-tone="neutral"] {
+	background: var(--primary-tint);
+	color: var(--primary-text);
+}
+.n-message .n-row-leading::before {
+	content: "";
+	position: absolute;
+	inset: 0;
+	z-index: -1;
+	border-radius: 999px;
+	background: inherit;
+	filter: blur(14px);
+	transform: scale(1.5);
+	opacity: 0.8;
+}
+.n-message .n-row-leading svg {
+	width: 1.75rem;
+	height: 1.75rem;
 }
 .n-message-title {
 	color: var(--heading);
-	font-size: 0.9375rem;
-	font-weight: 650;
+	font-size: var(--fs-subtitle);
+	font-weight: 600;
+	line-height: var(--lh-subtitle);
 }
 .n-message-desc {
 	max-width: 22rem;
 	color: var(--text-secondary);
-	font-size: 0.8125rem;
-	line-height: 1.25rem;
+	font-size: var(--fs-support);
+	line-height: var(--lh-support);
 }
 .n-message > button,
 .n-message > a {
@@ -437,8 +561,9 @@
 	justify-content: center;
 	border-radius: 0.875rem;
 	color: var(--primary-text);
-	font-size: 0.875rem;
-	font-weight: 650;
+	font-size: var(--fs-action);
+	font-weight: 600;
+	line-height: var(--lh-action);
 }
 .n-load-more:active {
 	background: var(--n-press);
@@ -450,51 +575,62 @@
 /* Status dot */
 .n-status {
 	display: inline-flex;
+	min-height: 1.5rem;
 	align-items: center;
 	gap: 0.375rem;
+	border-radius: 999px;
+	background: var(--surface-subtle);
+	padding-inline: 0.625rem;
 	color: var(--text-secondary);
-	font-size: 0.75rem;
+	font-size: var(--fs-caption);
 	font-weight: 600;
+	line-height: var(--lh-caption);
 	white-space: nowrap;
 }
 .n-status-dot {
-	width: 0.5rem;
-	height: 0.5rem;
+	width: 0.375rem;
+	height: 0.375rem;
 	border-radius: 999px;
 	background: var(--border-control);
 }
 .n-status[data-tone="success"] {
+	background: var(--success-tint);
 	color: var(--success);
 }
 .n-status[data-tone="success"] .n-status-dot {
 	background: var(--success-fill);
 }
 .n-status[data-tone="warning"] {
+	background: var(--warning-tint);
 	color: var(--warning);
 }
 .n-status[data-tone="warning"] .n-status-dot {
 	background: var(--warning-fill);
 }
 .n-status[data-tone="danger"] {
+	background: var(--danger-tint);
 	color: var(--danger);
 }
 .n-status[data-tone="danger"] .n-status-dot {
 	background: var(--danger-fill);
 }
 .n-status[data-tone="info"] {
+	background: var(--info-tint);
 	color: var(--info);
 }
 .n-status[data-tone="info"] .n-status-dot {
 	background: var(--info-fill);
 }
 .n-status[data-tone="primary"] {
+	background: var(--primary-tint);
 	color: var(--primary-text);
 }
 .n-status[data-tone="primary"] .n-status-dot {
 	background: var(--primary);
 }
 
-/* Segmented */
+/* Segmented tabs (DS v2): the Beranda mode-tab look for every tab row.
+   White pill track, filled coral active tab; scrolls when tabs overflow. */
 .n-segmented {
 	display: flex;
 	min-width: 0;
@@ -502,36 +638,60 @@
 	margin: 0;
 	border: 0;
 	gap: 0.25rem;
-	border-radius: 0.875rem;
-	background: var(--surface-subtle);
+	overflow-x: auto;
+	border-radius: 999px;
+	background: var(--surface);
 	padding: 0.25rem;
+	box-shadow: var(--elevation-card);
+	scrollbar-width: none;
+}
+.n-segmented::-webkit-scrollbar {
+	display: none;
 }
 .n-segment {
 	display: inline-flex;
-	min-height: 2.25rem;
-	flex: 1;
+	/* 44px on phones: same height as the Beranda mode tabs and a full touch target. */
+	min-height: 2.75rem;
+	flex: 1 0 auto;
 	align-items: center;
 	justify-content: center;
 	gap: 0.375rem;
-	border-radius: 0.625rem;
+	border-radius: 999px;
+	padding-inline: 1rem;
 	color: var(--text-secondary);
-	font-size: 0.8125rem;
-	font-weight: 650;
+	font-size: var(--fs-label);
+	font-weight: 600;
+	line-height: var(--lh-label);
+	white-space: nowrap;
 	transition:
-		background-color 150ms var(--n-ease),
-		color 150ms var(--n-ease);
+		background-color 200ms var(--n-ease),
+		color 200ms var(--n-ease),
+		box-shadow 200ms var(--n-ease);
 }
 .n-segment svg {
 	width: 1rem;
 	height: 1rem;
 }
-.n-segment[aria-pressed="true"],
-.n-segment[aria-current="page"] {
-	background: var(--surface);
+.n-segment:hover {
 	color: var(--heading);
-	box-shadow:
-		0 1px 2px rgb(17 28 45 / 0.08),
-		0 0 0 1px color-mix(in srgb, var(--border) 60%, transparent);
+}
+.n-segment[aria-pressed="true"],
+.n-segment[aria-current="page"],
+.n-segment[aria-selected="true"] {
+	background: var(--primary);
+	color: var(--primary-foreground);
+	box-shadow: 0 6px 14px -6px
+		color-mix(in srgb, var(--primary) 70%, transparent);
+}
+@media (min-width: 1200px) {
+	.n-segmented {
+		width: fit-content;
+		max-width: 100%;
+	}
+	.n-segment {
+		flex: 0 0 auto;
+		min-height: 2.25rem;
+	}
 }
 
 /* Chips */
@@ -555,17 +715,21 @@
 	align-items: center;
 	gap: 0.375rem;
 	border: 1px solid var(--border);
-	border-radius: 0.625rem;
+	border-radius: 999px;
 	background: var(--surface);
-	padding-inline: 0.75rem;
+	padding-inline: 0.875rem;
+	transition:
+		background-color 150ms var(--n-ease),
+		color 150ms var(--n-ease);
 	color: var(--foreground);
-	font-size: 0.8125rem;
+	font-size: var(--fs-label);
 	font-weight: 600;
+	line-height: var(--lh-label);
 }
 .n-chip[aria-pressed="true"] {
 	border-color: transparent;
-	background: var(--primary-tint);
-	color: var(--primary-text);
+	background: var(--primary);
+	color: var(--primary-foreground);
 }
 
 /* Details (dl) */
@@ -579,14 +743,16 @@
 }
 .n-details dt {
 	color: var(--text-secondary);
-	font-size: 0.75rem;
+	font-size: var(--fs-support);
+	line-height: var(--lh-support);
 }
 .n-details dd {
 	margin-top: 0.125rem;
 	overflow-wrap: anywhere;
 	color: var(--heading);
-	font-size: 0.875rem;
+	font-size: var(--fs-body);
 	font-weight: 600;
+	line-height: var(--lh-body);
 }
 
 /* ── Bottom sheet ── */
@@ -649,20 +815,22 @@
 .n-sheet-title {
 	flex: 1;
 	color: var(--heading);
-	font-size: 1.125rem;
-	font-weight: 700;
-	line-height: 1.5rem;
+	font-size: var(--fs-title);
+	font-weight: 600;
+	line-height: var(--lh-title);
 }
 .n-sheet-desc {
 	padding: 0 1.25rem;
 	color: var(--text-secondary);
-	font-size: 0.8125rem;
+	font-size: var(--fs-support);
+	line-height: var(--lh-support);
 }
 .n-sheet-body {
 	overflow-y: auto;
 	overscroll-behavior: contain;
 	padding: 0.75rem 1.25rem 1.25rem;
-	font-size: 0.875rem;
+	font-size: var(--fs-body);
+	line-height: var(--lh-body);
 }
 .n-sheet-foot {
 	display: flex;
@@ -766,9 +934,9 @@
 .n-nav-label {
 	max-width: 100%;
 	overflow: hidden;
-	font-size: 0.6875rem;
+	font-size: var(--fs-caption);
 	font-weight: 600;
-	line-height: 0.875rem;
+	line-height: var(--lh-caption);
 	text-overflow: ellipsis;
 	white-space: nowrap;
 }
@@ -898,9 +1066,9 @@
 	display: -webkit-box;
 	overflow: hidden;
 	color: var(--foreground);
-	font-size: 0.75rem;
-	font-weight: 550;
-	line-height: 1rem;
+	font-size: var(--fs-caption);
+	font-weight: 600;
+	line-height: var(--lh-caption);
 	-webkit-box-orient: vertical;
 	-webkit-line-clamp: 2;
 }
@@ -914,8 +1082,9 @@
 }
 .n-apps-heading {
 	color: var(--text-secondary);
-	font-size: 0.8125rem;
-	font-weight: 650;
+	font-size: var(--fs-label);
+	font-weight: 600;
+	line-height: var(--lh-label);
 }
 
 /* ── Profile header ── */
@@ -941,9 +1110,9 @@
 .n-identity-name {
 	overflow: hidden;
 	color: var(--heading);
-	font-size: 1.125rem;
-	font-weight: 700;
-	line-height: 1.5rem;
+	font-size: var(--fs-title);
+	font-weight: 600;
+	line-height: var(--lh-title);
 	text-overflow: ellipsis;
 	white-space: nowrap;
 }
@@ -954,7 +1123,8 @@
 	gap: 0.25rem 0.5rem;
 	margin-top: 0.125rem;
 	color: var(--text-secondary);
-	font-size: 0.8125rem;
+	font-size: var(--fs-support);
+	line-height: var(--lh-support);
 }
 .n-pill {
 	display: inline-flex;
@@ -963,8 +1133,9 @@
 	background: var(--primary-tint);
 	padding: 0.125rem 0.5rem;
 	color: var(--primary-text);
-	font-size: 0.6875rem;
-	font-weight: 700;
+	font-size: var(--fs-caption);
+	font-weight: 600;
+	line-height: var(--lh-caption);
 }
 
 /* ── Shell integration ── */
@@ -1001,28 +1172,67 @@
 	[data-compact-only] {
 		display: none;
 	}
-	/* MaterialM page title card (DS v1.3): every page opens with a white card. */
+	/* Page title card: brand tint with ornament circles (DS v2, K1). */
 	.n-appbar,
 	.n-appbar[data-scrolled] {
-		position: static;
+		/* In-flow card on desktop: stack below the sticky top bar (z 30) and
+		 * the sidebar (z 20) instead of painting over them while scrolling. */
+		position: relative;
+		z-index: 0;
+		isolation: isolate;
+		overflow: hidden;
 		margin: 0 0 0.5rem;
-		border-radius: var(--workspace-radius-card, 0.75rem);
-		background: var(--surface);
-		padding: 1.25rem 1.5rem;
-		box-shadow: var(--elevation-card);
+		border-radius: var(--n-radius-group);
+		background: var(--primary-tint);
+		padding: 1.5rem 1.75rem;
+		box-shadow: none;
 		backdrop-filter: none;
+	}
+	.n-appbar::after {
+		content: "";
+		position: absolute;
+		right: -1.5rem;
+		bottom: -2rem;
+		z-index: -1;
+		width: 15rem;
+		height: 9rem;
+		background:
+			radial-gradient(
+				circle at 75% 50%,
+				var(--primary) 0 3.6rem,
+				transparent 3.65rem
+			),
+			radial-gradient(
+				circle at 35% 80%,
+				var(--primary) 0 1.9rem,
+				transparent 1.95rem
+			),
+			radial-gradient(
+				circle at 92% 10%,
+				var(--primary) 0 0.9rem,
+				transparent 0.95rem
+			);
+		opacity: 0.12;
+		pointer-events: none;
+	}
+	.n-appbar .n-segmented {
+		box-shadow: none;
 	}
 	.n-appbar-toolbar {
 		margin-top: 1rem;
 	}
-	.n-appbar-title,
+	.n-appbar-title {
+		font-size: var(--fs-headline);
+		line-height: var(--lh-headline);
+	}
 	.n-page[data-child] .n-appbar-title {
-		font-size: 1.125rem;
+		font-size: var(--fs-title);
+		line-height: var(--lh-title);
 		font-weight: 600;
-		line-height: 1.5rem;
 	}
 	.n-appbar-subtitle {
-		font-size: 0.8125rem;
+		font-size: var(--fs-support);
+		line-height: var(--lh-support);
 		white-space: normal;
 	}
 	.n-appbar-primary {
@@ -1033,7 +1243,8 @@
 		height: 2.5rem;
 		border-radius: 0.75rem;
 		padding-inline: 0.875rem 1rem;
-		font-size: 0.875rem;
+		font-size: var(--fs-action);
+		line-height: var(--lh-action);
 		box-shadow: none;
 	}
 	.n-appbar-primary .n-fab svg {
@@ -1100,4 +1311,210 @@
 	width: 1.25rem;
 	height: 1.25rem;
 	background: var(--primary-foreground);
+}
+
+/* No card inside a card on phones (DS v2): a page-level Card that holds its
+   own boxes (cards, list rows, bordered items) drops its frame and padding,
+   so the inner items become the cards. Tablet and desktop keep the frame. */
+@media (max-width: 767px) {
+	.n-page-body
+		[data-resora-card]:has(
+			[data-resora-card],
+			.n-list,
+			.n-message,
+			.n-stat,
+			[class~="rounded-xl"][class~="border"],
+			[class~="rounded-2xl"][class~="border"]
+		) {
+		border-color: transparent;
+		border-radius: 0;
+		background: transparent;
+		box-shadow: none;
+	}
+	.n-page-body
+		[data-resora-card]:has(
+			[data-resora-card],
+			.n-list,
+			.n-message,
+			.n-stat,
+			[class~="rounded-xl"][class~="border"],
+			[class~="rounded-2xl"][class~="border"]
+		)
+		> :is([data-resora-card-content], [data-resora-card-header]) {
+		padding-inline: 0;
+	}
+	.n-page-body
+		[data-resora-card]
+		:is(
+			[class~="rounded-xl"][class~="border"],
+			[class~="rounded-2xl"][class~="border"],
+			[class~="rounded-lg"][class~="border"]
+		):not([class*="bg-"]) {
+		background: var(--surface);
+	}
+}
+
+/* Panel (DS v2): content container that is flat on phones (no card inside
+   card) and becomes a card from tablet width, where tables need a frame. */
+.n-panel {
+	display: grid;
+	gap: 1rem;
+	min-width: 0;
+}
+@media (min-width: 768px) {
+	.n-panel {
+		padding: 1rem;
+		border: 1px solid var(--border);
+		border-radius: 1rem;
+		background: var(--surface);
+		box-shadow: var(--elevation-card);
+	}
+}
+
+/* Statistic cards (DS v2): pastel surface, round tone icon, metric value. */
+.n-stat-grid {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: 0.75rem;
+}
+@media (min-width: 1200px) {
+	.n-stat-grid {
+		grid-template-columns: repeat(4, minmax(0, 1fr));
+		gap: 1rem;
+	}
+}
+.n-stat {
+	--stat-color: var(--primary);
+	--stat-tint: var(--primary-tint);
+	position: relative;
+	isolation: isolate;
+	display: flex;
+	min-width: 0;
+	flex-direction: column;
+	overflow: hidden;
+	border-radius: var(--n-radius-group);
+	background: var(--stat-tint);
+	padding: 1rem;
+	color: var(--heading);
+}
+.n-stat::after {
+	content: "";
+	position: absolute;
+	top: -1.75rem;
+	right: -1.75rem;
+	z-index: -1;
+	width: 5.5rem;
+	height: 5.5rem;
+	border-radius: 999px;
+	background: var(--stat-color);
+	opacity: 0.12;
+}
+.n-stat[data-tone="accent"] {
+	--stat-color: var(--accent);
+	--stat-tint: var(--accent-tint);
+}
+.n-stat[data-tone="success"] {
+	--stat-color: var(--success-fill);
+	--stat-tint: var(--success-tint);
+}
+.n-stat[data-tone="warning"] {
+	--stat-color: var(--warning-fill);
+	--stat-tint: var(--warning-tint);
+}
+.n-stat[data-tone="danger"] {
+	--stat-color: var(--danger-fill);
+	--stat-tint: var(--danger-tint);
+}
+.n-stat[data-tone="info"] {
+	--stat-color: var(--info-fill);
+	--stat-tint: var(--info-tint);
+}
+.n-stat-icon {
+	display: inline-flex;
+	width: 2.5rem;
+	height: 2.5rem;
+	align-items: center;
+	justify-content: center;
+	margin-bottom: 0.75rem;
+	border-radius: 999px;
+	background: var(--stat-color);
+	color: #ffffff;
+}
+.n-stat-icon svg {
+	width: 1.25rem;
+	height: 1.25rem;
+}
+.n-stat-value {
+	display: flex;
+	min-width: 0;
+	flex-wrap: wrap;
+	align-items: baseline;
+	gap: 0.25rem 0.375rem;
+	font-size: var(--fs-metric);
+	font-weight: 700;
+	font-variant-numeric: tabular-nums;
+	line-height: var(--lh-metric);
+	letter-spacing: -0.01em;
+	overflow-wrap: anywhere;
+}
+.n-stat-unit {
+	color: var(--text-secondary);
+	font-size: var(--fs-caption);
+	font-weight: 600;
+	line-height: var(--lh-caption);
+	letter-spacing: 0;
+}
+.n-stat-label {
+	color: var(--text-secondary);
+	font-size: var(--fs-support);
+	line-height: var(--lh-support);
+}
+.n-stat-hint {
+	margin-top: 0.5rem;
+	color: var(--text-secondary);
+	font-size: var(--fs-caption);
+	line-height: var(--lh-caption);
+}
+
+/* Phones: compact stat tile (icon beside value) so a 2×2 summary stays
+   short and the list underneath is still visible. */
+@media (max-width: 767px) {
+	.n-stat-grid {
+		gap: 0.5rem;
+	}
+	.n-stat {
+		display: grid;
+		grid-template-columns: auto minmax(0, 1fr);
+		column-gap: 0.625rem;
+		align-items: center;
+		padding: 0.75rem;
+		border-radius: 1rem;
+	}
+	.n-stat::after {
+		top: -1.5rem;
+		right: -1.5rem;
+		width: 3.75rem;
+		height: 3.75rem;
+	}
+	.n-stat-icon {
+		grid-row: span 2;
+		width: 2.25rem;
+		height: 2.25rem;
+		margin-bottom: 0;
+	}
+	.n-stat-icon svg {
+		width: 1.125rem;
+		height: 1.125rem;
+	}
+	.n-stat-value {
+		font-size: var(--fs-title);
+		line-height: var(--lh-title);
+	}
+	.n-stat-label {
+		font-size: var(--fs-caption);
+		line-height: var(--lh-caption);
+	}
+	.n-stat-hint {
+		grid-column: 1 / -1;
+	}
 }

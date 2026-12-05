@@ -166,7 +166,8 @@ export function StatusBadge({ status }: { status: string }) {
 	const { label, tone, style } = statuses[status] ?? statuses.NONE;
 	return (
 		<span
-			className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 font-bold text-xs ${style}`}
+			data-status-badge=""
+			className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border px-2.5 py-1 text-caption ${style}`}
 		>
 			<StatusToneIcon tone={tone} />
 			<span>{label}</span>

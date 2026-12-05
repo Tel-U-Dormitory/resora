@@ -6,6 +6,7 @@ import { ClipboardList } from "lucide-react";
 import type { Route } from "next";
 import Link from "next/link";
 import { useRef, useState } from "react";
+import { toast } from "sonner";
 import { AppBarAction, Page } from "@/components/native/page";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -57,7 +58,7 @@ export function RegistrationSettingsLink({
 	return (
 		<Link
 			href={`/events/${eventId}/registration`}
-			className="focus-ring inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-border bg-surface px-4 font-semibold text-foreground text-xs transition-colors hover:border-border-control hover:bg-surface-subtle sm:min-h-9 sm:rounded-lg"
+			className="focus-ring inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-border bg-surface px-4 text-caption text-foreground transition-colors hover:border-border-control hover:bg-surface-subtle sm:min-h-9 sm:rounded-lg"
 		>
 			<ClipboardList size={15} aria-hidden="true" />
 			Pengaturan pendaftaran
@@ -101,7 +102,6 @@ export function RegistrationSettings({
 		base: typeof confirmed;
 	} | null>(null);
 	const [errors, setErrors] = useState<RegistrationErrors>({});
-	const [saved, setSaved] = useState(false);
 	const lock = useRef(false);
 	const form = useRef<HTMLFormElement>(null);
 	const draft =
@@ -111,9 +111,6 @@ export function RegistrationSettings({
 	const unavailable = saveCode === "NOT_FOUND" || readCode === "NOT_FOUND";
 	const scopeChanged = configuration.error?.message === scopeChangedMessage;
 	const denied = isDenied(saveCode) || isDenied(readCode) || scopeChanged;
-	const capacityConflict =
-		saveCode === "CONFLICT" &&
-		save.error?.message === "CAPACITY_BELOW_REGISTRATIONS";
 	const loading =
 		!configuration.isFetchedAfterMount &&
 		!configuration.isPaused &&
@@ -143,7 +140,7 @@ export function RegistrationSettings({
 				{!loading && (unavailable || denied || !canShowDraft) && (
 					<Card>
 						<CardContent className="space-y-3">
-							<p role={unavailable ? "status" : "alert"} className="text-sm">
+							<p role={unavailable ? "status" : "alert"} className="text-body">
 								{unavailable
 									? "Pengaturan pendaftaran belum tersedia untuk event ini."
 									: denied
@@ -172,7 +169,6 @@ export function RegistrationSettings({
 						onSubmit={async (event) => {
 							event.preventDefault();
 							if (lock.current) return;
-							setSaved(false);
 							const result = parseRegistrationDraft(
 								canShowDraft,
 								edit ? edit.base : confirmed,
@@ -202,7 +198,7 @@ export function RegistrationSettings({
 								await queryClient.cancelQueries({ queryKey: key, exact: true });
 								queryClient.setQueryData(key, updated);
 								setEdit(null);
-								setSaved(true);
+								toast.success("Konfigurasi pendaftaran tersimpan.");
 								void queryClient.invalidateQueries({
 									queryKey: key,
 									exact: true,
@@ -223,6 +219,11 @@ export function RegistrationSettings({
 											?.querySelector<HTMLElement>('[aria-invalid="true"]')
 											?.focus(),
 									);
+								} else if (
+									!isDenied(errorCode(error)) &&
+									errorCode(error) !== "NOT_FOUND"
+								) {
+									toast.error("Konfigurasi belum tersimpan. Coba kembali.");
 								}
 							} finally {
 								lock.current = false;
@@ -246,7 +247,7 @@ export function RegistrationSettings({
 								/>
 							)}
 						{configuration.isError && (
-							<p role="alert" className="text-muted-foreground text-sm">
+							<p role="alert" className="text-body text-muted-foreground">
 								Data terbaru belum dapat dimuat. Isianmu dipertahankan.
 							</p>
 						)}
@@ -258,20 +259,9 @@ export function RegistrationSettings({
 								if (lock.current) return;
 								setEdit({ draft: next, base: edit ? edit.base : confirmed });
 								setErrors({});
-								setSaved(false);
 								if (save.isError) save.reset();
 							}}
 						/>
-						{save.isError && !capacityConflict && (
-							<p role="alert" className="text-destructive text-sm">
-								Konfigurasi belum tersimpan. Coba kembali.
-							</p>
-						)}
-						{saved && (
-							<p role="status" className="text-sm">
-								Konfigurasi pendaftaran tersimpan.
-							</p>
-						)}
 						<Button
 							type="submit"
 							className="w-full sm:w-auto"

@@ -11,12 +11,5 @@ export default async function TulisBeritaAcaraPage({
 	if (!session.canWriteDailyLog) redirect("/berita-acara");
 	const { id } = await searchParams;
 	if (id !== undefined && !uuidPattern.test(id)) notFound();
-	return (
-		<DailyLogCompose
-			key={id ?? "new"}
-			logId={id}
-			authorName={session.name}
-			userId={session.userId}
-		/>
-	);
+	return <DailyLogCompose key={id ?? "new"} logId={id} />;
 }

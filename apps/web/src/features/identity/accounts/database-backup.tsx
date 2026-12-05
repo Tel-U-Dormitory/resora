@@ -2,18 +2,15 @@
 
 import { ChevronDown, Database, Download } from "lucide-react";
 import { useState } from "react";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { getServerUrl } from "@/utils/server-url";
 
 export default function DatabaseBackup() {
 	const [busy, setBusy] = useState(false);
-	const [message, setMessage] = useState("");
-	const [failed, setFailed] = useState(false);
 	async function download() {
 		setBusy(true);
-		setMessage("");
-		setFailed(false);
 		try {
 			const response = await fetch(
 				`${getServerUrl(process.env.NEXT_PUBLIC_SERVER_URL)}/api/admin/database-backup`,
@@ -24,8 +21,7 @@ export default function DatabaseBackup() {
 				},
 			);
 			if (!response.ok) {
-				setFailed(true);
-				setMessage(
+				toast.error(
 					response.status === 409
 						? "Backup lain sedang berjalan. Tunggu hingga selesai."
 						: response.status === 401 || response.status === 403
@@ -48,12 +44,11 @@ export default function DatabaseBackup() {
 			link.click();
 			link.remove();
 			setTimeout(() => URL.revokeObjectURL(url), 60_000);
-			setMessage(
+			toast.success(
 				"File siap diunduh. Pastikan unduhan selesai dan simpan di tempat yang aman.",
 			);
 		} catch {
-			setFailed(true);
-			setMessage("Unduhan gagal. Periksa koneksi lalu coba kembali.");
+			toast.error("Unduhan gagal. Periksa koneksi lalu coba kembali.");
 		} finally {
 			setBusy(false);
 		}
@@ -61,7 +56,7 @@ export default function DatabaseBackup() {
 	return (
 		<Card>
 			<details className="group">
-				<summary className="focus-ring flex cursor-pointer list-none items-center justify-between gap-3 rounded-xl p-4 font-semibold text-sm sm:p-5">
+				<summary className="focus-ring flex cursor-pointer list-none items-center justify-between gap-3 rounded-xl p-4 text-subtitle sm:p-5">
 					<span className="flex items-center gap-2.5">
 						<Database
 							size={16}
@@ -77,7 +72,7 @@ export default function DatabaseBackup() {
 					/>
 				</summary>
 				<CardContent className="space-y-3 border-border border-t pt-4">
-					<p className="text-muted-foreground text-sm">
+					<p className="text-body text-muted-foreground">
 						Unduh seluruh data RESORA untuk pemulihan manual. File memuat data
 						pribadi dan informasi autentikasi; simpan dengan aman dan jangan
 						bagikan.
@@ -91,18 +86,6 @@ export default function DatabaseBackup() {
 					>
 						{busy ? "Menyiapkan backup…" : "Unduh backup data"}
 					</Button>
-					{message && (
-						<p
-							role={failed ? "alert" : "status"}
-							className={
-								failed
-									? "text-destructive text-sm"
-									: "text-muted-foreground text-sm"
-							}
-						>
-							{message}
-						</p>
-					)}
 				</CardContent>
 			</details>
 		</Card>

@@ -197,7 +197,7 @@ test("password change keeps the mandatory redirect and gives voluntary changes l
 				.includes('router.replace("/dashboard")')
 		) {
 			redirectBranches++;
-			expect(node.elseStatement?.getText(source)).toContain("setSuccess(true)");
+			expect(node.elseStatement?.getText(source)).toContain("toast.success(");
 		}
 		if (
 			ts.isPropertyAssignment(node) &&
@@ -276,7 +276,7 @@ test("login page reads NEXT_PUBLIC_APP_VERSION from frontend env and formats ver
 		new URL("../../../../.env.schema", import.meta.url),
 		"utf8",
 	);
-	expect(envSchemaText).toContain("NEXT_PUBLIC_APP_VERSION=1.2.2");
+	expect(envSchemaText).toContain("NEXT_PUBLIC_APP_VERSION=2.0.0");
 	expect(loginPageText).toContain("process.env.NEXT_PUBLIC_APP_VERSION");
 	expect(loginFormText).toContain("process.env.NEXT_PUBLIC_APP_VERSION");
 	expect(loginFormText).not.toContain("v0.1.1");

@@ -7,6 +7,7 @@ import {
 } from "@resora/ui/components/tooltip";
 import { Check, Copy, KeyRound } from "lucide-react";
 import { useRef, useState } from "react";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { queryErrorMessage } from "@/utils/request-error";
 import { queryClient, trpc, trpcClient } from "@/utils/trpc";
@@ -22,14 +23,12 @@ export default function AccountPasswordReset({
 	const [open, setOpen] = useState(false);
 	const [password, setPassword] = useState("");
 	const [copied, setCopied] = useState(false);
-	const [error, setError] = useState("");
 	const [pending, setPending] = useState(false);
 	const submitting = useRef(false);
 	function close() {
 		setOpen(false);
 		setPassword("");
 		setCopied(false);
-		setError("");
 	}
 	return (
 		<>
@@ -64,7 +63,7 @@ export default function AccountPasswordReset({
 					{password ? (
 						<div className="space-y-4">
 							<div className="flex items-center justify-between gap-2 rounded-xl border border-border bg-muted/40 p-4">
-								<code className="select-all break-all font-mono text-base">
+								<code className="select-all break-all font-mono text-body">
 									{password}
 								</code>
 								<Button
@@ -75,9 +74,8 @@ export default function AccountPasswordReset({
 										try {
 											await navigator.clipboard.writeText(password);
 											setCopied(true);
-											setError("");
 										} catch {
-											setError(
+											toast.error(
 												"Tidak dapat menyalin otomatis. Pilih dan salin password secara manual.",
 											);
 										}
@@ -86,7 +84,7 @@ export default function AccountPasswordReset({
 									{copied ? <Check size={18} /> : <Copy size={18} />}
 								</Button>
 							</div>
-							<p role="status" className="text-muted-foreground text-sm">
+							<p role="status" className="text-body text-muted-foreground">
 								{copied ? "Password disalin. " : ""}Password ditampilkan sekali.
 								Sampaikan secara privat kepada pemilik akun.
 							</p>
@@ -100,7 +98,6 @@ export default function AccountPasswordReset({
 								if (submitting.current) return;
 								submitting.current = true;
 								setPending(true);
-								setError("");
 								try {
 									// One-time plaintext stays in component state; never in query/mutation cache.
 									const result =
@@ -112,7 +109,7 @@ export default function AccountPasswordReset({
 										queryKey: trpc.identity.accountSnapshot.pathKey(),
 									});
 								} catch (failure) {
-									setError(
+									toast.error(
 										`${queryErrorMessage(failure)} Jika hasil belum pasti, lakukan reset baru untuk mendapatkan kredensial baru.`,
 									);
 								} finally {
@@ -123,11 +120,6 @@ export default function AccountPasswordReset({
 						>
 							Konfirmasi reset password
 						</Button>
-					)}
-					{error && (
-						<p role="alert" className="mt-3 text-destructive text-sm">
-							{error}
-						</p>
 					)}
 				</AccountModal>
 			)}

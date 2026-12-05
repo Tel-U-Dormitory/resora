@@ -120,7 +120,6 @@ export function CmsEditor({ contentId }: { contentId?: string }) {
 	const [tab, setTab] = useState<"write" | "preview">("write");
 	const [draft, setDraft] = useState<Draft>(emptyDraft);
 	const [baseline, setBaseline] = useState<Draft>(emptyDraft);
-	const [formError, setFormError] = useState("");
 	const [uploading, setUploading] = useState(0);
 	const [confirmUnpublish, setConfirmUnpublish] = useState(false);
 	const fileInput = useRef<HTMLInputElement>(null);
@@ -181,11 +180,10 @@ export function CmsEditor({ contentId }: { contentId?: string }) {
 	async function save(): Promise<{ id: string; version: number } | null> {
 		const problem = validate(draft);
 		if (problem) {
-			setFormError(problem);
+			toast.error(problem);
 			setTab("write");
 			return null;
 		}
-		setFormError("");
 		if (!contentId) {
 			const created = await trpcClient.cms.create.mutate(payload(draft));
 			setBaseline(draft);
@@ -211,7 +209,7 @@ export function CmsEditor({ contentId }: { contentId?: string }) {
 			await invalidate();
 			if (!contentId) router.replace(`/cms/${saved.id}`);
 		},
-		onError: (error) => setFormError(cmsErrorMessage(error)),
+		onError: (error) => toast.error(cmsErrorMessage(error)),
 	});
 
 	const publishMutation = useMutation({
@@ -231,7 +229,7 @@ export function CmsEditor({ contentId }: { contentId?: string }) {
 			await invalidate();
 			if (!contentId) router.replace(`/cms/${id}`);
 		},
-		onError: (error) => setFormError(cmsErrorMessage(error)),
+		onError: (error) => toast.error(cmsErrorMessage(error)),
 	});
 
 	const unpublishMutation = useMutation({
@@ -250,7 +248,7 @@ export function CmsEditor({ contentId }: { contentId?: string }) {
 		},
 		onError: (error) => {
 			setConfirmUnpublish(false);
-			setFormError(cmsErrorMessage(error));
+			toast.error(cmsErrorMessage(error));
 		},
 	});
 
@@ -305,7 +303,7 @@ export function CmsEditor({ contentId }: { contentId?: string }) {
 	if (contentId && detailQuery.isPending)
 		return (
 			<section className="resora-page">
-				<p role="status" className="text-muted-foreground text-sm">
+				<p role="status" className="text-body text-muted-foreground">
 					Memuat konten…
 				</p>
 			</section>
@@ -313,10 +311,10 @@ export function CmsEditor({ contentId }: { contentId?: string }) {
 	if (contentId && detailQuery.isError)
 		return (
 			<section className="resora-page space-y-3">
-				<p role="alert" className="text-danger text-sm">
+				<p role="alert" className="text-body text-danger">
 					{cmsErrorMessage(detailQuery.error)}
 				</p>
-				<Link href="/cms" className="text-link text-sm underline">
+				<Link href="/cms" className="text-body text-link underline">
 					Kembali ke daftar konten
 				</Link>
 			</section>
@@ -330,24 +328,24 @@ export function CmsEditor({ contentId }: { contentId?: string }) {
 			<header className="space-y-3">
 				<Link
 					href="/cms"
-					className="focus-ring inline-flex items-center gap-1.5 rounded-lg text-muted-foreground text-sm hover:text-foreground"
+					className="focus-ring inline-flex items-center gap-1.5 rounded-lg text-body text-muted-foreground hover:text-foreground"
 				>
 					<ArrowLeft size={16} aria-hidden="true" /> Daftar konten
 				</Link>
 				<div className="flex flex-wrap items-start justify-between gap-3">
 					<div className="min-w-0 space-y-1">
 						<div className="flex flex-wrap items-center gap-2">
-							<h1 className="font-extrabold text-foreground text-xl sm:text-2xl">
+							<h1 className="text-foreground text-title">
 								{contentId ? "Edit konten" : "Tulis konten"}
 							</h1>
 							<StatusPill status={status} />
 							{dirty && (
-								<span className="text-muted-foreground text-xs">
+								<span className="font-normal text-caption text-muted-foreground">
 									Perubahan belum disimpan
 								</span>
 							)}
 						</div>
-						<p className="text-muted-foreground text-xs sm:text-sm">
+						<p className="font-normal text-caption text-muted-foreground">
 							{status === "PUBLISHED"
 								? "Konten ini tampil di website. Perubahan yang disimpan langsung terlihat publik."
 								: "Draft dan pratinjau hanya terlihat oleh editor CMS."}
@@ -385,15 +383,6 @@ export function CmsEditor({ contentId }: { contentId?: string }) {
 					</div>
 				</div>
 			</header>
-
-			{formError && (
-				<div
-					role="alert"
-					className="rounded-xl border border-border bg-[var(--danger-tint)] px-4 py-3 text-danger text-sm"
-				>
-					{formError}
-				</div>
-			)}
 
 			<div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_18rem]">
 				<div className="min-w-0 space-y-4">
@@ -455,7 +444,7 @@ export function CmsEditor({ contentId }: { contentId?: string }) {
 									)}
 								</div>
 								{draft.section === "PRESTASI" && (
-									<p className="text-muted-foreground text-xs">
+									<p className="font-normal text-caption text-muted-foreground">
 										Publikasi prestasi dikelola langsung di CMS. Jangan
 										mengunggah berkas bukti internal atau data pribadi yang
 										tidak untuk publik.
@@ -496,7 +485,7 @@ export function CmsEditor({ contentId }: { contentId?: string }) {
 											}))
 										}
 									/>
-									<p className="text-muted-foreground text-xs">
+									<p className="font-normal text-caption text-muted-foreground">
 										Tampil di kartu daftar dan saat tautan dibagikan.
 									</p>
 								</div>
@@ -507,7 +496,7 @@ export function CmsEditor({ contentId }: { contentId?: string }) {
 										rows={12}
 										maxLength={50_000}
 										value={draft.body}
-										className="min-h-64 text-base sm:text-sm"
+										className="min-h-64 text-body"
 										onChange={(event) =>
 											setDraft((current) => ({
 												...current,
@@ -515,13 +504,13 @@ export function CmsEditor({ contentId }: { contentId?: string }) {
 											}))
 										}
 									/>
-									<p className="text-muted-foreground text-xs">
+									<p className="font-normal text-caption text-muted-foreground">
 										Pisahkan paragraf dengan satu baris kosong.
 									</p>
 								</div>
 
 								<fieldset className="space-y-3">
-									<legend className="font-medium text-sm">
+									<legend className="text-label">
 										Gambar{" "}
 										<span className="font-normal text-muted-foreground">
 											({draft.media.length}/{CMS_MAX_IMAGES}, gambar pertama
@@ -545,12 +534,12 @@ export function CmsEditor({ contentId }: { contentId?: string }) {
 																className="aspect-video w-full object-cover"
 															/>
 														) : (
-															<div className="flex aspect-video items-center justify-center text-muted-foreground text-xs">
+															<div className="flex aspect-video items-center justify-center font-normal text-caption text-muted-foreground">
 																Pratinjau tidak tersedia
 															</div>
 														)}
 														{index === 0 && (
-															<span className="absolute top-2 left-2 rounded-md bg-black/65 px-2 py-0.5 font-semibold text-[11px] text-white">
+															<span className="absolute top-2 left-2 rounded-md bg-black/65 px-2 py-0.5 text-caption text-white">
 																Sampul
 															</span>
 														)}
@@ -631,7 +620,7 @@ export function CmsEditor({ contentId }: { contentId?: string }) {
 									>
 										{uploading > 0 ? "Mengunggah gambar…" : "Tambah gambar"}
 									</Button>
-									<p className="text-muted-foreground text-xs">
+									<p className="font-normal text-caption text-muted-foreground">
 										JPG, PNG, atau WebP maksimal 10 MB. Gambar diperkecil
 										otomatis dan hanya menjadi publik saat konten diterbitkan.
 									</p>
@@ -642,14 +631,14 @@ export function CmsEditor({ contentId }: { contentId?: string }) {
 						<Card>
 							<CardContent className="p-4 sm:p-6">
 								<article className="mx-auto max-w-2xl space-y-4">
-									<p className="font-semibold text-primary text-xs uppercase tracking-wide">
+									<p className="text-caption text-primary uppercase tracking-wide">
 										{contentTypeLabel(draft.section, draft.category)}
 									</p>
-									<h2 className="font-bold text-2xl text-foreground leading-tight">
+									<h2 className="text-foreground text-headline">
 										{draft.title || "Judul konten"}
 									</h2>
 									{draft.summary && (
-										<p className="text-base text-muted-foreground">
+										<p className="text-body text-muted-foreground">
 											{draft.summary}
 										</p>
 									)}
@@ -661,7 +650,7 @@ export function CmsEditor({ contentId }: { contentId?: string }) {
 											className="w-full rounded-xl object-cover"
 										/>
 									)}
-									<div className="space-y-3 text-base text-foreground leading-relaxed">
+									<div className="space-y-3 text-body text-foreground">
 										{paragraphs.length ? (
 											paragraphs.map((paragraph, index) => (
 												<p
@@ -692,7 +681,7 @@ export function CmsEditor({ contentId }: { contentId?: string }) {
 											)}
 										</div>
 									)}
-									<p className="border-border border-t pt-3 text-muted-foreground text-xs">
+									<p className="border-border border-t pt-3 font-normal text-caption text-muted-foreground">
 										Pratinjau privat. Tampilan akhir mengikuti desain website
 										asrama.
 									</p>
@@ -704,8 +693,8 @@ export function CmsEditor({ contentId }: { contentId?: string }) {
 
 				<aside className="space-y-4">
 					<Card>
-						<CardContent className="space-y-3 p-4 text-sm">
-							<h2 className="font-semibold text-base">Informasi konten</h2>
+						<CardContent className="space-y-3 p-4 text-body">
+							<h2 className="text-subtitle">Informasi konten</h2>
 							<dl className="grid gap-2.5">
 								<InfoRow
 									label="Status"
@@ -736,14 +725,16 @@ export function CmsEditor({ contentId }: { contentId?: string }) {
 										<InfoRow
 											label="Slug tautan"
 											value={
-												<code className="break-all text-xs">{detail.slug}</code>
+												<code className="break-all font-normal text-caption">
+													{detail.slug}
+												</code>
 											}
 										/>
 									</>
 								)}
 							</dl>
 							{detail && !detail.storageAvailable && (
-								<p className="text-muted-foreground text-xs">
+								<p className="font-normal text-caption text-muted-foreground">
 									Penyimpanan gambar belum dikonfigurasi di server ini.
 								</p>
 							)}
@@ -751,8 +742,8 @@ export function CmsEditor({ contentId }: { contentId?: string }) {
 					</Card>
 					{detail && detail.audits.length > 0 && (
 						<Card>
-							<CardContent className="space-y-3 p-4 text-sm">
-								<h2 className="font-semibold text-base">Riwayat</h2>
+							<CardContent className="space-y-3 p-4 text-body">
+								<h2 className="text-subtitle">Riwayat</h2>
 								<ol className="space-y-2.5">
 									{detail.audits.map((audit) => (
 										<li key={audit.id} className="space-y-0.5">
@@ -760,7 +751,7 @@ export function CmsEditor({ contentId }: { contentId?: string }) {
 												{auditActionLabel[audit.action] ?? audit.action}
 												{audit.actorName ? ` · ${audit.actorName}` : ""}
 											</p>
-											<p className="text-muted-foreground text-xs">
+											<p className="font-normal text-caption text-muted-foreground">
 												{formatWib(audit.createdAt)}
 											</p>
 										</li>
@@ -774,10 +765,10 @@ export function CmsEditor({ contentId }: { contentId?: string }) {
 
 			<Dialog open={confirmUnpublish} onOpenChange={setConfirmUnpublish}>
 				<DialogContent>
-					<DialogTitle className="mb-2 font-semibold text-lg">
+					<DialogTitle className="mb-2 text-title">
 						Tarik konten dari website?
 					</DialogTitle>
-					<DialogDescription className="text-muted-foreground text-sm">
+					<DialogDescription className="text-body text-muted-foreground">
 						Konten dan gambarnya berhenti tampil di website. Salinan yang sudah
 						diunduh atau dibagikan orang lain tidak bisa ditarik. Anda dapat
 						menerbitkannya lagi kapan saja.
@@ -810,7 +801,9 @@ export function CmsEditor({ contentId }: { contentId?: string }) {
 function InfoRow({ label, value }: { label: string; value: ReactNode }) {
 	return (
 		<div className="flex flex-col gap-0.5">
-			<dt className="text-muted-foreground text-xs">{label}</dt>
+			<dt className="font-normal text-caption text-muted-foreground">
+				{label}
+			</dt>
 			<dd className="text-foreground">{value}</dd>
 		</div>
 	);

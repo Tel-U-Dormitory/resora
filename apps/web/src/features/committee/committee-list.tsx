@@ -4,16 +4,21 @@ import { Input } from "@resora/ui/components/input";
 import { Label } from "@resora/ui/components/label";
 import { useQuery } from "@tanstack/react-query";
 import {
-	ArrowUpRight,
 	ChevronLeft,
 	ChevronRight,
 	Plus,
 	Search,
+	UsersRound,
 } from "lucide-react";
-import Link from "next/link";
+import type { Route } from "next";
 import { useEffect, useState } from "react";
 import { EmptyState } from "@/components/empty-state";
-import { ListSkeleton } from "@/components/native/list";
+import {
+	ListGroup,
+	ListRow,
+	ListSkeleton,
+	SectionLabel,
+} from "@/components/native/list";
 import { Fab, Page } from "@/components/native/page";
 import { Button } from "@/components/ui/button";
 import { IconAction } from "@/components/ui/icon-action";
@@ -52,9 +57,9 @@ export default function CommitteeList() {
 				/>
 			}
 		>
-			<div className="grid w-full min-w-0 grid-cols-[minmax(0,1fr)] gap-4 rounded-xl bg-surface p-4 shadow-[var(--elevation-card)] sm:p-5">
-				<div className="max-w-lg space-y-1.5">
-					<Label htmlFor="committee-search" className="text-xs">
+			<div className="grid w-full min-w-0 grid-cols-[minmax(0,1fr)] gap-4">
+				<div className="md:max-w-lg">
+					<Label htmlFor="committee-search" className="sr-only">
 						Cari nama kepanitiaan
 					</Label>
 					<div className="relative">
@@ -68,7 +73,7 @@ export default function CommitteeList() {
 							type="search"
 							maxLength={150}
 							placeholder="Cari kepanitiaan…"
-							className="pl-9"
+							className="h-11 rounded-xl pl-9"
 							value={search}
 							onChange={(event) => {
 								setSearch(event.target.value);
@@ -95,9 +100,7 @@ export default function CommitteeList() {
 				) : (
 					data && (
 						<>
-							<p className="text-muted-foreground text-xs tabular-nums">
-								{data.total} kepanitiaan ditemukan.
-							</p>
+							<SectionLabel>{data.total} kepanitiaan</SectionLabel>
 							{!data.committees.length ? (
 								<EmptyState
 									variant="folder"
@@ -123,47 +126,26 @@ export default function CommitteeList() {
 									}
 								/>
 							) : (
-								<ul className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
+								<ListGroup label="Daftar kepanitiaan">
 									{data.committees.map((row) => (
-										<li
+										<ListRow
 											key={row.id}
-											className="resora-hit-card flex min-w-0 flex-col justify-between gap-3 rounded-xl border border-border bg-surface p-4"
-										>
-											<div className="space-y-1.5">
-												<div className="flex items-start justify-between gap-2">
-													<h2 className="min-w-0 truncate font-semibold text-base">
-														<Link
-															href={`/committees/${row.id}`}
-															className="resora-hit-target focus-ring rounded-md"
-														>
-															{row.name}
-														</Link>
-													</h2>
-													<IconAction
-														size="sm"
-														href={`/committees/${row.id}`}
-														label={`Lihat dan kelola ${row.name}`}
-														tooltip="Kelola kepanitiaan"
-														icon={<ArrowUpRight size={16} aria-hidden="true" />}
-													/>
-												</div>
-												<p className="line-clamp-2 whitespace-pre-wrap break-words text-muted-foreground text-xs leading-relaxed">
-													{row.description || "Belum ada deskripsi."}
-												</p>
-											</div>
-											<p className="border-border border-t pt-2.5 text-muted-foreground text-xs tabular-nums">
-												{row.divisionCount} divisi · {row.memberCount} anggota
-											</p>
-										</li>
+											href={`/committees/${row.id}` as Route}
+											leading={<UsersRound />}
+											tone="accent"
+											title={row.name}
+											supporting={`${row.divisionCount} divisi · ${row.memberCount} anggota`}
+											chevron
+										/>
 									))}
-								</ul>
+								</ListGroup>
 							)}
 							{data.total > 20 && (
 								<nav
 									aria-label="Halaman kepanitiaan"
 									className="flex flex-wrap items-center justify-between gap-3 border-border border-t pt-3"
 								>
-									<span className="text-muted-foreground text-xs tabular-nums">
+									<span className="font-normal text-caption text-muted-foreground tabular-nums">
 										Halaman {page + 1} dari{" "}
 										{Math.max(1, Math.ceil(data.total / 20))}
 									</span>

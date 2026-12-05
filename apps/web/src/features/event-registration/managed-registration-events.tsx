@@ -91,7 +91,7 @@ export function ManagedRegistrationEvents({
 				{(query.isError || query.isPaused) && (
 					<Card>
 						<CardContent className="space-y-3">
-							<p role="alert" className="text-sm">
+							<p role="alert" className="text-body">
 								{denied
 									? "Akun ini tidak memiliki akses untuk mengelola pendaftaran."
 									: scopeChanged
@@ -149,7 +149,7 @@ export function ManagedRegistrationEvents({
 								>
 									<div className="min-w-0 space-y-2">
 										<h2 className="break-words font-semibold">{event.title}</h2>
-										<p className="text-muted-foreground text-sm">
+										<p className="text-body text-muted-foreground">
 											{formatEventSchedule(event.startsAt, event.endsAt)}
 										</p>
 										<div className="flex flex-wrap items-center gap-2">
@@ -157,8 +157,8 @@ export function ManagedRegistrationEvents({
 											<span
 												className={
 													event.enabled
-														? "inline-flex items-center rounded-md bg-success-tint px-2.5 py-0.5 font-semibold text-success text-xs"
-														: "inline-flex items-center rounded-md bg-surface-subtle px-2.5 py-0.5 font-semibold text-muted-foreground text-xs"
+														? "inline-flex items-center rounded-md bg-success-tint px-2.5 py-0.5 text-caption text-success"
+														: "inline-flex items-center rounded-md bg-surface-subtle px-2.5 py-0.5 text-caption text-muted-foreground"
 												}
 											>
 												{event.enabled
@@ -166,7 +166,7 @@ export function ManagedRegistrationEvents({
 													: "Konfigurasi nonaktif"}
 											</span>
 										</div>
-										<dl className="grid gap-2 text-sm sm:grid-cols-2">
+										<dl className="grid gap-2 text-body sm:grid-cols-2">
 											<div>
 												<dt className="text-muted-foreground">
 													Jadwal pendaftaran
@@ -190,7 +190,7 @@ export function ManagedRegistrationEvents({
 									<Link
 										href={`/events/${event.eventId}/registration`}
 										aria-label={`Pengaturan pendaftaran ${event.title}`}
-										className="focus-ring inline-flex min-h-11 items-center justify-between gap-2 rounded-xl border border-border bg-surface px-3.5 font-semibold text-foreground text-xs transition-colors hover:border-border-control hover:bg-surface-subtle sm:min-h-9 sm:rounded-lg"
+										className="focus-ring inline-flex min-h-11 items-center justify-between gap-2 rounded-xl border border-border bg-surface px-3.5 text-caption text-foreground transition-colors hover:border-border-control hover:bg-surface-subtle sm:min-h-9 sm:rounded-lg"
 									>
 										Pengaturan pendaftaran{" "}
 										<ArrowRight size={15} aria-hidden="true" />
@@ -205,7 +205,7 @@ export function ManagedRegistrationEvents({
 						aria-label="Halaman event pendaftaran"
 						className="flex flex-wrap items-center gap-3"
 					>
-						<p role="status" className="mr-auto text-sm">
+						<p role="status" className="mr-auto text-body">
 							Halaman {page + 1}
 						</p>
 						<Button

@@ -9,6 +9,7 @@ import type { inferRouterOutputs } from "@trpc/server";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { queryErrorMessage } from "@/utils/request-error";
@@ -20,7 +21,6 @@ export default function AccountCreateForm() {
 	const router = useRouter();
 	const submitting = useRef(false);
 	const [pending, setPending] = useState(false);
-	const [error, setError] = useState("");
 	const [copyStatus, setCopyStatus] = useState("");
 	const [credentials, setCredentials] = useState<Credentials | null>(null);
 	const [values, setValues] = useState({
@@ -52,7 +52,7 @@ export default function AccountCreateForm() {
 			row.departmentCodes.includes(values.departmentCode),
 		) ?? [];
 	const breadcrumb = (
-		<nav aria-label="Breadcrumb akun" className="text-sm">
+		<nav aria-label="Breadcrumb akun" className="text-body">
 			<ol className="flex flex-wrap items-center gap-2">
 				<li>
 					<Link
@@ -77,22 +77,22 @@ export default function AccountCreateForm() {
 				{breadcrumb}
 				<Card>
 					<CardHeader>
-						<h1 className="font-bold text-2xl tracking-tight">
-							Akun SR berhasil dibuat
-						</h1>
+						<h1 className="text-headline">Akun SR berhasil dibuat</h1>
 					</CardHeader>
 					<CardContent className="space-y-5">
 						<dl className="grid gap-4 sm:grid-cols-2">
 							<div>
-								<dt className="text-muted-foreground text-sm">Nama lengkap</dt>
+								<dt className="text-body text-muted-foreground">
+									Nama lengkap
+								</dt>
 								<dd className="font-medium">{credentials.name}</dd>
 							</div>
 							<div>
-								<dt className="text-muted-foreground text-sm">NIM</dt>
+								<dt className="text-body text-muted-foreground">NIM</dt>
 								<dd className="font-medium">{credentials.nim}</dd>
 							</div>
 							<div className="sm:col-span-2">
-								<dt className="text-muted-foreground text-sm">Email</dt>
+								<dt className="text-body text-muted-foreground">Email</dt>
 								<dd className="break-all font-medium">{credentials.email}</dd>
 							</div>
 						</dl>
@@ -125,11 +125,11 @@ export default function AccountCreateForm() {
 							>
 								Salin password
 							</Button>
-							<p role="status" className="text-muted-foreground text-sm">
+							<p role="status" className="text-body text-muted-foreground">
 								{copyStatus}
 							</p>
 						</div>
-						<p className="text-muted-foreground text-sm">
+						<p className="text-body text-muted-foreground">
 							Password ini hanya ditampilkan pada layar ini. Simpan dan berikan
 							secara privat sebelum meninggalkan halaman. Pemilik akun wajib
 							mengganti password saat login pertama.
@@ -152,21 +152,21 @@ export default function AccountCreateForm() {
 		<section className="resora-page resora-administration resora-admin-create mx-auto w-full max-w-3xl space-y-6">
 			{breadcrumb}
 			<div className="space-y-2">
-				<h1 className="font-bold text-2xl tracking-tight">Tambah akun SR</h1>
-				<p className="text-muted-foreground text-sm">
+				<h1 className="text-headline">Tambah akun SR</h1>
+				<p className="text-body text-muted-foreground">
 					Buat satu akun aktif. Password awal dihasilkan otomatis dan wajib
 					diganti saat login pertama.
 				</p>
 			</div>
 			{references.isPending && (
-				<p role="status" className="text-muted-foreground text-sm">
+				<p role="status" className="text-body text-muted-foreground">
 					Memuat referensi organisasi…
 				</p>
 			)}
 			{references.error && (
 				<Card>
 					<CardContent className="space-y-4">
-						<p role="alert" className="text-destructive text-sm">
+						<p role="alert" className="text-body text-destructive">
 							{queryErrorMessage(references.error)}
 						</p>
 						<Button
@@ -190,12 +190,11 @@ export default function AccountCreateForm() {
 								event.preventDefault();
 								if (submitting.current) return;
 								if (!values.name.trim()) {
-									setError("Nama lengkap tidak boleh kosong.");
+									toast.error("Nama lengkap tidak boleh kosong.");
 									return;
 								}
 								submitting.current = true;
 								setPending(true);
-								setError("");
 								try {
 									// Direct client call: plaintext response never enters a TanStack mutation/query cache.
 									const result =
@@ -219,19 +218,21 @@ export default function AccountCreateForm() {
 									const message =
 										failure instanceof Error ? failure.message : "";
 									if (message === "NIM_EXISTS")
-										setError("NIM sudah digunakan. Periksa daftar akun.");
+										toast.error("NIM sudah digunakan. Periksa daftar akun.");
 									else if (message === "EMAIL_EXISTS")
-										setError("Email sudah digunakan. Periksa daftar akun.");
+										toast.error("Email sudah digunakan. Periksa daftar akun.");
 									else if (message === "NIM_OR_EMAIL_EXISTS")
-										setError(
+										toast.error(
 											"NIM atau email sudah digunakan. Periksa daftar akun.",
 										);
 									else if (message === "INVALID_ORGANIZATION_ASSIGNMENT")
-										setError("Kombinasi departemen dan jabatan tidak valid.");
+										toast.error(
+											"Kombinasi departemen dan jabatan tidak valid.",
+										);
 									else if (
 										message === "INVALID_OR_INACTIVE_ORGANIZATION_REFERENCE"
 									)
-										setError(
+										toast.error(
 											"Referensi organisasi tidak valid atau sudah nonaktif. Muat ulang halaman.",
 										);
 									else if (
@@ -239,9 +240,9 @@ export default function AccountCreateForm() {
 										message === "PASSWORD_CHANGE_REQUIRED" ||
 										message === "Authentication required"
 									)
-										setError(queryErrorMessage(failure));
+										toast.error(queryErrorMessage(failure));
 									else
-										setError(
+										toast.error(
 											"Hasil pembuatan akun belum dapat dipastikan. Periksa daftar akun sebelum mencoba kembali; jangan anggap akun gagal dibuat.",
 										);
 								} finally {
@@ -269,7 +270,7 @@ export default function AccountCreateForm() {
 											</option>
 										))}
 									</Select>
-									<p className="text-muted-foreground text-sm">
+									<p className="text-body text-muted-foreground">
 										Buat periode melalui Kelola akun jika belum tersedia.
 									</p>
 									{periods.error && (
@@ -394,17 +395,6 @@ export default function AccountCreateForm() {
 									</Select>
 								</div>
 							</div>
-							{error && (
-								<p role="alert" className="text-destructive text-sm">
-									{error}{" "}
-									<Link
-										href="/admin/users"
-										className="focus-ring rounded-md underline"
-									>
-										Lihat daftar akun
-									</Link>
-								</p>
-							)}
 							<Button type="submit" disabled={pending} loading={pending}>
 								{pending ? "Membuat akun…" : "Buat akun SR"}
 							</Button>

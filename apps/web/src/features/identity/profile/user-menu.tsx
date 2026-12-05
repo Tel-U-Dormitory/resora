@@ -87,7 +87,7 @@ export default function UserMenu({
 	if (!session)
 		return (
 			<Link
-				className="focus-ring inline-flex h-9 items-center rounded-md border border-border px-4 font-semibold text-sm hover:bg-muted"
+				className="focus-ring inline-flex h-9 items-center rounded-md border border-border px-4 text-subtitle hover:bg-muted"
 				href="/login"
 			>
 				Masuk sebagai SR
@@ -107,10 +107,8 @@ export default function UserMenu({
 				</AvatarFallback>
 			</Avatar>
 			<span className={compact ? "sr-only" : "min-w-0 flex-1 text-left"}>
-				<span className="block truncate font-semibold text-sm">
-					{displayName}
-				</span>
-				<span className="block truncate text-muted-foreground text-xs">
+				<span className="block truncate text-subtitle">{displayName}</span>
+				<span className="block truncate font-normal text-caption text-muted-foreground">
 					{accountLabel}
 				</span>
 			</span>
@@ -132,7 +130,7 @@ export default function UserMenu({
 				setOpen(false);
 				onNavigate?.();
 			}}
-			className="focus-ring flex min-h-11 w-full items-center justify-start gap-2.5 rounded-xl px-3 text-sm transition-colors hover:bg-muted"
+			className="focus-ring flex min-h-11 w-full items-center justify-start gap-2.5 rounded-xl px-3 text-body transition-colors hover:bg-muted"
 		>
 			<UserRound className="size-4" aria-hidden="true" /> Profil Saya
 		</Link>
@@ -141,7 +139,7 @@ export default function UserMenu({
 		<Button
 			variant="destructive"
 			disabled={pending}
-			className="min-h-11 w-full justify-start gap-2.5 rounded-lg px-3 text-sm"
+			className="min-h-11 w-full justify-start gap-2.5 rounded-lg px-3 text-body"
 			onClick={signOut}
 		>
 			<LogOut aria-hidden="true" /> {pending ? "Memproses…" : "Keluar"}
@@ -153,10 +151,12 @@ export default function UserMenu({
 				<AvatarFallback>{initials}</AvatarFallback>
 			</Avatar>
 			<div className="min-w-0 flex-1">
-				<p className="truncate font-semibold text-sm" title={displayName}>
+				<p className="truncate text-subtitle" title={displayName}>
 					{displayName}
 				</p>
-				<p className="truncate text-muted-foreground text-xs">{accountLabel}</p>
+				<p className="truncate font-normal text-caption text-muted-foreground">
+					{accountLabel}
+				</p>
 			</div>
 		</div>
 	);
@@ -207,7 +207,7 @@ export default function UserMenu({
 					<DropdownMenuItem
 						onClick={onNavigate}
 						render={<Link href="/profile" />}
-						className="min-h-11 rounded-lg px-3 text-sm"
+						className="min-h-11 rounded-lg px-3 text-body"
 					>
 						<UserRound aria-hidden="true" /> Profil Saya
 					</DropdownMenuItem>
@@ -215,7 +215,7 @@ export default function UserMenu({
 						variant="destructive"
 						disabled={pending}
 						onClick={signOut}
-						className="min-h-11 rounded-lg px-3 text-sm"
+						className="min-h-11 rounded-lg px-3 text-body"
 					>
 						<LogOut aria-hidden="true" /> {pending ? "Memproses…" : "Keluar"}
 					</DropdownMenuItem>

@@ -1,0 +1,164 @@
+/* RESORA Design System v2 — foundation tokens.
+   Spec: docs/design/design-system-v2.md. Colors stay in
+   workspace-foundation.css; this file owns type, space, radius, motion. */
+
+/* Type roles. Sizes are variables so one utility serves both layouts:
+   phones/tablets (<1200px) follow native app conventions (Material 3 / iOS:
+   16px body, 16px list titles, 14px supporting text, 12px minimum); desktop
+   (>=1200px) uses a denser scale. Use `text-<role>`; never raw sizes. */
+@theme inline {
+	--text-display: var(--fs-display);
+	--text-display--line-height: var(--lh-display);
+	--text-display--font-weight: 700;
+	--text-headline: var(--fs-headline);
+	--text-headline--line-height: var(--lh-headline);
+	--text-headline--font-weight: 700;
+	--text-title: var(--fs-title);
+	--text-title--line-height: var(--lh-title);
+	--text-title--font-weight: 600;
+	--text-subtitle: var(--fs-subtitle);
+	--text-subtitle--line-height: var(--lh-subtitle);
+	--text-subtitle--font-weight: 600;
+	--text-body: var(--fs-body);
+	--text-body--line-height: var(--lh-body);
+	--text-body--font-weight: 400;
+	--text-support: var(--fs-support);
+	--text-support--line-height: var(--lh-support);
+	--text-support--font-weight: 400;
+	--text-label: var(--fs-label);
+	--text-label--line-height: var(--lh-label);
+	--text-label--font-weight: 600;
+	--text-caption: var(--fs-caption);
+	--text-caption--line-height: var(--lh-caption);
+	--text-caption--font-weight: 600;
+	--text-action: var(--fs-action);
+	--text-action--line-height: var(--lh-action);
+	--text-action--font-weight: 600;
+	--text-metric: var(--fs-metric);
+	--text-metric--line-height: var(--lh-metric);
+	--text-metric--font-weight: 700;
+	--text-display--letter-spacing: -0.02em;
+	--text-headline--letter-spacing: -0.01em;
+	--text-metric--letter-spacing: -0.01em;
+}
+
+:root {
+	--fs-display: 2rem;
+	--lh-display: 2.5rem;
+	--fs-headline: 1.5rem;
+	--lh-headline: 2rem;
+	--fs-title: 1.25rem;
+	--lh-title: 1.75rem;
+	--fs-subtitle: 1rem;
+	--lh-subtitle: 1.5rem;
+	--fs-body: 1rem;
+	--lh-body: 1.5rem;
+	--fs-support: 0.875rem;
+	--lh-support: 1.25rem;
+	--fs-label: 0.875rem;
+	--lh-label: 1.25rem;
+	--fs-caption: 0.75rem;
+	--lh-caption: 1rem;
+	--fs-action: 0.9375rem;
+	--lh-action: 1.25rem;
+	--fs-metric: 1.75rem;
+	--lh-metric: 2.25rem;
+}
+@media (min-width: 1200px) {
+	:root {
+		--fs-display: 1.875rem;
+		--lh-display: 2.375rem;
+		--fs-headline: 1.5rem;
+		--lh-headline: 2rem;
+		--fs-title: 1.125rem;
+		--lh-title: 1.625rem;
+		--fs-subtitle: 0.875rem;
+		--lh-subtitle: 1.25rem;
+		--fs-body: 0.875rem;
+		--lh-body: 1.25rem;
+		--fs-support: 0.8125rem;
+		--lh-support: 1.125rem;
+		--fs-label: 0.8125rem;
+		--lh-label: 1.125rem;
+		--fs-caption: 0.75rem;
+		--lh-caption: 1rem;
+		--fs-action: 0.875rem;
+		--lh-action: 1.25rem;
+		--fs-metric: 1.5rem;
+		--lh-metric: 2rem;
+	}
+}
+
+@theme inline {
+	--color-danger-fill: var(--danger-fill);
+	--color-success-fill: var(--success-fill);
+	--color-warning-fill: var(--warning-fill);
+	--color-info-fill: var(--info-fill);
+	--color-primary-text: var(--primary-text);
+	--color-text-secondary: var(--text-secondary);
+}
+
+:root:has(.resora-workspace) {
+	/* 4pt spacing scale */
+	--ds-space-1: 0.25rem;
+	--ds-space-2: 0.5rem;
+	--ds-space-3: 0.75rem;
+	--ds-space-4: 1rem;
+	--ds-space-5: 1.25rem;
+	--ds-space-6: 1.5rem;
+	--ds-space-8: 2rem;
+	/* Radius */
+	--ds-radius-field: 0.75rem;
+	--ds-radius-tile: 0.75rem;
+	--ds-radius-card: 1rem;
+	--ds-radius-dialog: 1.5rem;
+	--ds-radius-sheet: 1.5rem;
+	--ds-radius-pill: 9999px;
+	/* Motion */
+	--ds-ease: cubic-bezier(0.2, 0, 0, 1);
+	--ds-fast: 150ms;
+	--ds-medium: 250ms;
+	/* Map legacy geometry tokens onto the v2 scale. */
+	--workspace-radius-field: var(--ds-radius-field);
+	--workspace-radius-button: var(--ds-radius-field);
+	--workspace-radius-card: var(--ds-radius-card);
+	--workspace-radius-overlay: var(--ds-radius-dialog);
+	--workspace-radius-sheet: var(--ds-radius-sheet);
+	--n-radius-group: var(--ds-radius-card);
+}
+
+/* Buttons are pills. Outranks the legacy global button radius rule. */
+:root:has(.resora-workspace)
+:is(button, a, [data-slot="button"])[data-resora-button]:not(
+	[data-variant="link"]
+) {
+	border-radius: var(--ds-radius-pill);
+}
+
+/* Visual heights follow the size scale; the 44px touch target comes from an
+   invisible hit area instead of a taller button (overrides legacy min-height). */
+:root:has(.resora-workspace)
+:is(
+	button,
+	a,
+	[data-slot="button"]
+)[data-resora-button][data-resora-button][data-resora-button][data-resora-button][data-resora-button] {
+	position: relative;
+	min-height: 0;
+}
+:root:has(.resora-workspace)
+	:is(button, a, [data-slot="button"])[data-resora-button]:not(
+		[data-variant="link"]
+	)::after {
+	content: "";
+	position: absolute;
+	inset: min(0px, calc((100% - 2.75rem) / 2)) 0;
+}
+
+/* Inputs never trigger iOS zoom on phones. */
+@media (max-width: 599px) {
+	:root:has(.resora-workspace)
+		:is(input:not([type="checkbox"]):not([type="radio"]), select, textarea) {
+		font-size: 1rem;
+	}
+}

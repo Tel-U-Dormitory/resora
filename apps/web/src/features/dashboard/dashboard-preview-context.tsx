@@ -103,7 +103,7 @@ export function DashboardPreviewProvider({
 			{!online && (
 				<p
 					role="status"
-					className="rounded-xl border border-border bg-surface p-4 text-sm"
+					className="rounded-xl border border-border bg-surface p-4 text-body"
 				>
 					Kamu sedang offline. Informasi yang sudah dimuat bisa belum terbaru.
 					Sambungkan internet untuk memperbarui.

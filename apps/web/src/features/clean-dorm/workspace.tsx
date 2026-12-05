@@ -75,7 +75,7 @@ function RoomTiles({ rows, periodId }: { rows: RoomRow[]; periodId?: string }) {
 					<section key={floor.id} aria-labelledby={`floor-${floor.id}`}>
 						<h3
 							id={`floor-${floor.id}`}
-							className="mb-2 font-semibold text-muted-foreground text-xs uppercase tracking-wide"
+							className="mb-2 text-caption text-muted-foreground uppercase tracking-wide"
 						>
 							{floor.label}
 						</h3>
@@ -86,7 +86,7 @@ function RoomTiles({ rows, periodId }: { rows: RoomRow[]; periodId?: string }) {
 									const Icon = status.icon;
 									const body = (
 										<>
-											<span className="flex items-center gap-2 font-semibold text-foreground text-sm">
+											<span className="flex items-center gap-2 text-foreground text-label">
 												<DoorClosed
 													aria-hidden="true"
 													className="size-4 shrink-0 text-[var(--primary-text)]"
@@ -96,7 +96,7 @@ function RoomTiles({ rows, periodId }: { rows: RoomRow[]; periodId?: string }) {
 											{periodId && (
 												<span
 													className={cn(
-														"flex items-center gap-1 font-medium text-xs",
+														"flex items-center gap-1 text-caption",
 														status.badge,
 													)}
 												>
@@ -131,7 +131,7 @@ function RoomTiles({ rows, periodId }: { rows: RoomRow[]; periodId?: string }) {
 								})}
 							</ul>
 						) : (
-							<p className="text-muted-foreground text-sm">
+							<p className="text-body text-muted-foreground">
 								Belum ada kamar di lantai ini.
 							</p>
 						)}
@@ -229,46 +229,42 @@ export function CleanDormWorkspace({
 					<>
 						<section
 							aria-labelledby="clean-dorm-period-title"
-							className="grid gap-4 rounded-xl bg-surface p-4 shadow-[var(--elevation-card)] sm:p-5"
+							className="n-panel"
 						>
-							<div className="flex flex-wrap items-start justify-between gap-3">
-								<div className="min-w-0 space-y-1">
-									<h2
-										id="clean-dorm-period-title"
-										className="font-semibold text-base text-foreground"
-									>
-										Periode inspeksi
-									</h2>
-									{selectedPeriod && (
-										<div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-											<PeriodBadge status={selectedPeriod.status} />
-											<span className="text-muted-foreground text-xs">
-												{formatEventSchedule(
-													selectedPeriod.startsAt,
-													selectedPeriod.endsAt,
-												)}
-											</span>
-										</div>
-									)}
-								</div>
+							{/* Title, picker, then the chosen period's status and schedule —
+							    one column so long period names never push the page wide. */}
+							<div className="grid min-w-0 gap-2">
+								<h2
+									id="clean-dorm-period-title"
+									className="text-foreground text-label"
+								>
+									Periode inspeksi
+								</h2>
 								{workspace.data.periods.length > 0 && (
-									<div className="w-full sm:w-72">
-										<label htmlFor="clean-dorm-period" className="sr-only">
-											Pilih periode
-										</label>
-										<Select
-											id="clean-dorm-period"
-											className="min-w-0 truncate"
-											value={selectedPeriod?.id ?? ""}
-											onChange={(event) => setPeriodId(event.target.value)}
-										>
-											<option value="">Pilih periode</option>
-											{workspace.data.periods.map((period) => (
-												<option key={period.id} value={period.id}>
-													{period.name} · {periodStatusLabel(period.status)}
-												</option>
-											))}
-										</Select>
+									<Select
+										id="clean-dorm-period"
+										aria-labelledby="clean-dorm-period-title"
+										className="sm:max-w-md"
+										value={selectedPeriod?.id ?? ""}
+										onChange={(event) => setPeriodId(event.target.value)}
+									>
+										<option value="">Pilih periode</option>
+										{workspace.data.periods.map((period) => (
+											<option key={period.id} value={period.id}>
+												{period.name} · {periodStatusLabel(period.status)}
+											</option>
+										))}
+									</Select>
+								)}
+								{selectedPeriod && (
+									<div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+										<PeriodBadge status={selectedPeriod.status} />
+										<span className="min-w-0 font-normal text-caption text-muted-foreground">
+											{formatEventSchedule(
+												selectedPeriod.startsAt,
+												selectedPeriod.endsAt,
+											)}
+										</span>
 									</div>
 								)}
 							</div>
@@ -293,10 +289,10 @@ export function CleanDormWorkspace({
 								/>
 							)}
 							{selectedPeriod && !targets.isError && targets.data && (
-								<div className="grid gap-2 rounded-xl bg-[var(--primary-tint)] p-3.5">
+								<div className="grid gap-2 rounded-2xl bg-[var(--primary-tint)] p-4">
 									<div className="flex items-end justify-between gap-3">
-										<p role="status" className="text-foreground text-sm">
-											<span className="font-bold text-2xl tabular-nums">
+										<p role="status" className="text-body text-foreground">
+											<span className="text-metric tabular-nums">
 												{targets.data.inspectedCount}
 											</span>
 											<span className="text-muted-foreground">
@@ -304,7 +300,7 @@ export function CleanDormWorkspace({
 												/ {targets.data.targetCount} kamar diperiksa
 											</span>
 										</p>
-										<span className="font-semibold text-[var(--primary-text)] text-sm tabular-nums">
+										<span className="text-[var(--primary-text)] text-subtitle tabular-nums">
 											{progress}%
 										</span>
 									</div>
@@ -317,7 +313,7 @@ export function CleanDormWorkspace({
 											style={{ width: `${progress}%` }}
 										/>
 									</div>
-									<p className="flex flex-wrap gap-x-3 gap-y-1 text-xs">
+									<p className="flex flex-wrap gap-x-3 gap-y-1 font-normal text-caption">
 										<span className="font-semibold text-success">
 											{targets.data.finalizedCount} terkirim
 										</span>
@@ -334,19 +330,19 @@ export function CleanDormWorkspace({
 
 						<section
 							aria-labelledby="clean-dorm-rooms-title"
-							className="grid gap-4 rounded-xl bg-surface p-4 shadow-[var(--elevation-card)] sm:p-5"
+							className="n-panel"
 						>
 							<div className="flex items-baseline justify-between gap-3">
 								<h2
 									id="clean-dorm-rooms-title"
-									className="font-semibold text-base text-foreground"
+									className="text-foreground text-subtitle"
 								>
 									{selectedPeriod && targets.data
 										? "Kamar periode ini"
 										: `Kamar ${workspace.data.building?.name ?? "gedung"}`}
 								</h2>
 								{selectedPeriod && targets.data && (
-									<span className="text-muted-foreground text-xs">
+									<span className="font-normal text-caption text-muted-foreground">
 										Ketuk kamar untuk mencatat
 									</span>
 								)}
