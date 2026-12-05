@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { toast } from "sonner";
 import type { EvaluatorRole } from "./evaluator-config";
 
 export function EvaluatorBar({
@@ -11,12 +12,10 @@ export function EvaluatorBar({
 	currentRole: string | null;
 }) {
 	const [pending, setPending] = useState<string | null>(null);
-	const [error, setError] = useState<string | null>(null);
 
 	const switchRole = async (role: EvaluatorRole) => {
 		if (pending) return;
 		setPending(role.id);
-		setError(null);
 		try {
 			const response = await fetch("/api/evaluator/session", {
 				method: "POST",
@@ -27,7 +26,7 @@ export function EvaluatorBar({
 				const body = (await response.json().catch(() => null)) as {
 					message?: string;
 				} | null;
-				setError(body?.message ?? "Gagal berpindah role.");
+				toast.error(body?.message ?? "Gagal berpindah role.");
 				setPending(null);
 				return;
 			}
@@ -36,7 +35,7 @@ export function EvaluatorBar({
 				path.startsWith("/login") || path === "/" ? "/dashboard" : path,
 			);
 		} catch {
-			setError("Gagal berpindah role.");
+			toast.error("Gagal berpindah role.");
 			setPending(null);
 		}
 	};
@@ -61,11 +60,6 @@ export function EvaluatorBar({
 					);
 				})}
 			</div>
-			{error && (
-				<p role="alert" className="resora-evaluator-error">
-					{error}
-				</p>
-			)}
 		</section>
 	);
 }

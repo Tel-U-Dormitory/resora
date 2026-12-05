@@ -7,15 +7,22 @@ import {
 	DialogTitle,
 } from "@resora/ui/components/dialog";
 import { useQuery } from "@tanstack/react-query";
-import { X } from "lucide-react";
-import { useRef } from "react";
+import { BadgeCheck, Building2, History, UsersRound, X } from "lucide-react";
+import { useRef, useState } from "react";
+import {
+	DetailList,
+	ListGroup,
+	ListMessage,
+	ListRow,
+	Segmented,
+	StatusDot,
+} from "@/components/native/list";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
 import { trpc } from "@/utils/trpc";
 import {
 	dtErrorMessage,
-	dtStatusBadgeClass,
 	dtStatusLabel,
+	dtStatusTone,
 	formatDtAuditAction,
 	formatDtDateTime,
 	formatDtPeriodRange,
@@ -29,6 +36,9 @@ export function DtMemberDetailDialog({
 	onClose: () => void;
 }) {
 	const titleRef = useRef<HTMLHeadingElement>(null);
+	const [tab, setTab] = useState<
+		"committees" | "assignments" | "periods" | "audits"
+	>("committees");
 	const detail = useQuery({
 		...trpc.dt.detail.queryOptions({ membershipId }),
 		meta: { errorHandledLocally: true },
@@ -50,11 +60,11 @@ export function DtMemberDetailDialog({
 						<DialogTitle
 							ref={titleRef}
 							tabIndex={-1}
-							className="font-bold text-lg outline-none sm:text-xl"
+							className="text-title outline-none"
 						>
 							{detail.data?.membership.name ?? "Detail anggota Dorm Team"}
 						</DialogTitle>
-						<DialogDescription className="text-muted-foreground text-xs sm:text-sm">
+						<DialogDescription className="font-normal text-caption text-muted-foreground">
 							{detail.data
 								? `NIM ${detail.data.membership.nim} · ${detail.data.membership.email}`
 								: "Memuat riwayat periode, penugasan, dan partisipasi…"}
@@ -75,12 +85,12 @@ export function DtMemberDetailDialog({
 
 				<div className="min-h-0 flex-1 overflow-y-auto px-5 pt-4 pb-[max(1rem,env(safe-area-inset-bottom,0px))]">
 					{detail.isPending ? (
-						<p role="status" className="text-muted-foreground text-sm">
+						<p role="status" className="text-body text-muted-foreground">
 							Memuat detail Dorm Team…
 						</p>
 					) : detail.isError || !detail.data ? (
 						<div role="alert" className="space-y-3">
-							<p className="text-danger text-sm">
+							<p className="text-body text-danger">
 								{dtErrorMessage(detail.error)}
 							</p>
 							<Button variant="outline" onClick={() => void detail.refetch()}>
@@ -88,197 +98,182 @@ export function DtMemberDetailDialog({
 							</Button>
 						</div>
 					) : (
-						<div className="space-y-5">
-							<Card>
-								<CardContent className="space-y-3 p-4">
-									<div className="flex flex-wrap items-center justify-between gap-2">
-										<span className="font-semibold text-sm">
-											Periode: {detail.data.membership.periodName}
-										</span>
-										<span
-											className={`rounded-full border px-2.5 py-0.5 font-semibold text-xs ${dtStatusBadgeClass(detail.data.membership.effectiveStatus)}`}
-										>
-											{dtStatusLabel(detail.data.membership.effectiveStatus)}
-										</span>
-									</div>
-									<dl className="grid gap-3 text-sm sm:grid-cols-3">
-										<div>
-											<dt className="text-muted-foreground text-xs">
-												Masa berlaku
-											</dt>
-											<dd className="font-medium">
-												{formatDtPeriodRange(
-													detail.data.membership.startsOn,
-													detail.data.membership.endsOn,
-												)}
-											</dd>
-										</div>
-										<div>
-											<dt className="text-muted-foreground text-xs">
-												Gedung tugas
-											</dt>
-											<dd className="font-medium">
-												{detail.data.membership.buildingName ??
-													"Belum ditentukan"}
-											</dd>
-										</div>
-										<div>
-											<dt className="text-muted-foreground text-xs">
-												Program kerja
-											</dt>
-											<dd className="font-medium">
-												{detail.data.membership.workProgram ??
-													"Belum ditentukan"}
-											</dd>
-										</div>
-									</dl>
-									{detail.data.membership.registrationNotes && (
-										<p className="text-muted-foreground text-xs">
-											Catatan pendaftaran:{" "}
-											{detail.data.membership.registrationNotes}
-										</p>
-									)}
-								</CardContent>
-							</Card>
-
-							<section className="space-y-2.5">
-								<h3 className="font-semibold text-base">
-									Rekap Kehadiran & Kepanitiaan
-								</h3>
-								<div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
-									<div className="rounded-xl border border-border bg-surface-subtle p-3">
-										<p className="text-muted-foreground text-xs">Diundang</p>
-										<p className="font-bold text-lg tabular-nums">
-											{detail.data.attendanceSummary.invited}
-										</p>
-									</div>
-									<div className="rounded-xl border border-border bg-surface-subtle p-3">
-										<p className="text-muted-foreground text-xs">Hadir</p>
-										<p className="font-bold text-lg text-success tabular-nums">
-											{detail.data.attendanceSummary.present}
-										</p>
-									</div>
-									<div className="rounded-xl border border-border bg-surface-subtle p-3">
-										<p className="text-muted-foreground text-xs">Pending</p>
-										<p className="font-bold text-lg text-warning tabular-nums">
-											{detail.data.attendanceSummary.pending}
-										</p>
-									</div>
-									<div className="rounded-xl border border-border bg-surface-subtle p-3">
-										<p className="text-muted-foreground text-xs">Tidak hadir</p>
-										<p className="font-bold text-danger text-lg tabular-nums">
-											{detail.data.attendanceSummary.absent}
-										</p>
-									</div>
-								</div>
-								<p className="text-muted-foreground text-xs">
-									Skor poin partisipasi DT belum ditetapkan dan tidak dihitung
-									otomatis.
-								</p>
-								{detail.data.committees.length > 0 && (
-									<div className="space-y-1.5">
-										<p className="font-medium text-muted-foreground text-xs">
-											Kepanitiaan diikuti ({detail.data.committees.length})
-										</p>
-										<ul className="space-y-1.5 text-sm">
-											{detail.data.committees.map((c) => (
-												<li
-													key={`${c.committeeId}-${c.divisionName}`}
-													className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border px-3 py-2"
-												>
-													<span className="font-medium">{c.committeeName}</span>
-													<span className="text-muted-foreground text-xs">
-														{c.divisionName} · {c.positionCode}
-													</span>
-												</li>
-											))}
-										</ul>
-									</div>
-								)}
-							</section>
-
-							<section className="space-y-2.5">
-								<h3 className="font-semibold text-base">
-									Riwayat Penugasan ({detail.data.assignmentHistory.length})
-								</h3>
-								{detail.data.assignmentHistory.length === 0 ? (
-									<p className="text-muted-foreground text-sm">
-										Belum ada riwayat penugasan tercatat.
+						<div className="grid gap-5">
+							<section aria-label="Keanggotaan" className="grid gap-3">
+								<div className="flex flex-wrap items-center justify-between gap-2">
+									<p className="min-w-0 text-foreground text-subtitle">
+										{detail.data.membership.periodName}
 									</p>
-								) : (
-									<ul className="space-y-2 text-sm">
-										{detail.data.assignmentHistory.map((item) => (
-											<li
-												key={item.id}
-												className="space-y-1 rounded-xl border border-border p-3"
-											>
-												<p className="font-medium">
-													{item.buildingName ?? "Tanpa gedung"}
-													{item.workProgram ? ` · ${item.workProgram}` : ""}
-												</p>
-												<p className="text-muted-foreground text-xs">
-													{formatDtDateTime(item.effectiveFrom)} s/d{" "}
-													{item.effectiveTo
-														? formatDtDateTime(item.effectiveTo)
-														: "Berjalan"}
-												</p>
-												<p className="text-xs">Alasan: {item.reason}</p>
-											</li>
+									<StatusDot
+										tone={dtStatusTone(detail.data.membership.effectiveStatus)}
+									>
+										{dtStatusLabel(detail.data.membership.effectiveStatus)}
+									</StatusDot>
+								</div>
+								<DetailList
+									items={[
+										{
+											label: "Masa berlaku",
+											value: formatDtPeriodRange(
+												detail.data.membership.startsOn,
+												detail.data.membership.endsOn,
+											),
+										},
+										{
+											label: "Gedung tugas",
+											value:
+												detail.data.membership.buildingName ??
+												"Belum ditentukan",
+										},
+										{
+											label: "Program kerja",
+											value:
+												detail.data.membership.workProgram ??
+												"Belum ditentukan",
+										},
+										...(detail.data.membership.registrationNotes
+											? [
+													{
+														label: "Catatan pendaftaran",
+														value: detail.data.membership.registrationNotes,
+													},
+												]
+											: []),
+									]}
+								/>
+							</section>
+
+							<dl
+								aria-label="Rekap kehadiran"
+								className="grid grid-cols-4 divide-x divide-border rounded-2xl bg-surface-subtle py-3"
+							>
+								{[
+									{
+										label: "Diundang",
+										value: detail.data.attendanceSummary.invited,
+										tone: "text-foreground",
+									},
+									{
+										label: "Hadir",
+										value: detail.data.attendanceSummary.present,
+										tone: "text-success",
+									},
+									{
+										label: "Pending",
+										value: detail.data.attendanceSummary.pending,
+										tone: "text-warning",
+									},
+									{
+										label: "Absen",
+										value: detail.data.attendanceSummary.absent,
+										tone: "text-danger",
+									},
+								].map((stat) => (
+									<div key={stat.label} className="min-w-0 px-1 text-center">
+										<dt className="truncate text-caption text-muted-foreground">
+											{stat.label}
+										</dt>
+										<dd className={`text-title tabular-nums ${stat.tone}`}>
+											{stat.value}
+										</dd>
+									</div>
+								))}
+							</dl>
+
+							<section aria-label="Riwayat anggota" className="grid gap-3">
+								<Segmented
+									label="Riwayat anggota"
+									value={tab}
+									onChange={setTab}
+									options={[
+										{
+											value: "committees",
+											label: `Panitia (${detail.data.committees.length})`,
+										},
+										{
+											value: "assignments",
+											label: `Penugasan (${detail.data.assignmentHistory.length})`,
+										},
+										{
+											value: "periods",
+											label: `Periode (${detail.data.periodHistory.length})`,
+										},
+										{
+											value: "audits",
+											label: `Audit (${detail.data.audits.length})`,
+										},
+									]}
+								/>
+								{tab === "committees" &&
+									(detail.data.committees.length === 0 ? (
+										<ListMessage
+											icon={<UsersRound />}
+											title="Belum tergabung kepanitiaan"
+										/>
+									) : (
+										<ListGroup label="Kepanitiaan diikuti">
+											{detail.data.committees.map((c) => (
+												<ListRow
+													key={`${c.committeeId}-${c.divisionName}`}
+													leading={<UsersRound />}
+													tone="accent"
+													title={c.committeeName}
+													supporting={`${c.divisionName} · ${c.positionCode}`}
+												/>
+											))}
+										</ListGroup>
+									))}
+								{tab === "assignments" &&
+									(detail.data.assignmentHistory.length === 0 ? (
+										<ListMessage
+											icon={<Building2 />}
+											title="Belum ada riwayat penugasan"
+										/>
+									) : (
+										<ListGroup label="Riwayat penugasan">
+											{detail.data.assignmentHistory.map((item) => (
+												<ListRow
+													key={item.id}
+													leading={<Building2 />}
+													tone="info"
+													title={`${item.buildingName ?? "Tanpa gedung"}${item.workProgram ? ` · ${item.workProgram}` : ""}`}
+													supporting={`${formatDtDateTime(item.effectiveFrom)} s/d ${item.effectiveTo ? formatDtDateTime(item.effectiveTo) : "berjalan"} · ${item.reason}`}
+												/>
+											))}
+										</ListGroup>
+									))}
+								{tab === "periods" && (
+									<ListGroup label="Riwayat periode akun">
+										{detail.data.periodHistory.map((p) => (
+											<ListRow
+												key={p.id}
+												leading={<BadgeCheck />}
+												tone="primary"
+												title={p.periodName}
+												supporting={formatDtPeriodRange(p.startsOn, p.endsOn)}
+												trailing={
+													<StatusDot tone={dtStatusTone(p.effectiveStatus)}>
+														{dtStatusLabel(p.effectiveStatus)}
+													</StatusDot>
+												}
+											/>
 										))}
-									</ul>
+									</ListGroup>
 								)}
-							</section>
-
-							<section className="space-y-2.5">
-								<h3 className="font-semibold text-base">
-									Riwayat Periode Akun ({detail.data.periodHistory.length})
-								</h3>
-								<ul className="space-y-2 text-sm">
-									{detail.data.periodHistory.map((p) => (
-										<li
-											key={p.id}
-											className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border px-3 py-2.5"
-										>
-											<div>
-												<p className="font-medium">{p.periodName}</p>
-												<p className="text-muted-foreground text-xs">
-													{formatDtPeriodRange(p.startsOn, p.endsOn)}
-												</p>
-											</div>
-											<span
-												className={`rounded-full border px-2.5 py-0.5 font-semibold text-xs ${dtStatusBadgeClass(p.effectiveStatus)}`}
-											>
-												{dtStatusLabel(p.effectiveStatus)}
-											</span>
-										</li>
-									))}
-								</ul>
-							</section>
-
-							<section className="space-y-2.5">
-								<h3 className="font-semibold text-base">
-									Jejak Audit ({detail.data.audits.length})
-								</h3>
-								<ul className="space-y-2 text-xs">
-									{detail.data.audits.map((audit) => (
-										<li
-											key={audit.id}
-											className="space-y-0.5 rounded-xl border border-border bg-surface-subtle p-3"
-										>
-											<div className="flex flex-wrap items-center justify-between gap-2">
-												<span className="font-semibold text-foreground">
-													{formatDtAuditAction(audit.action)}
-												</span>
-												<span className="text-muted-foreground">
-													{formatDtDateTime(audit.createdAt)}
-												</span>
-											</div>
-											<p className="text-muted-foreground">
-												Oleh {audit.actorName} — {audit.reason}
-											</p>
-										</li>
-									))}
-								</ul>
+								{tab === "audits" && (
+									<ListGroup label="Jejak audit">
+										{detail.data.audits.map((audit) => (
+											<ListRow
+												key={audit.id}
+												leading={<History />}
+												tone="neutral"
+												overline={formatDtDateTime(audit.createdAt)}
+												title={formatDtAuditAction(audit.action)}
+												supporting={`Oleh ${audit.actorName} — ${audit.reason}`}
+											/>
+										))}
+									</ListGroup>
+								)}
 							</section>
 						</div>
 					)}

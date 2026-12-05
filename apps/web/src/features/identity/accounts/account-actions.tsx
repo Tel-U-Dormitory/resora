@@ -12,6 +12,7 @@ import {
 import { useQuery } from "@tanstack/react-query";
 import { Pencil, ShieldCheck, Trash2 } from "lucide-react";
 import { useRef, useState } from "react";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { queryErrorMessage } from "@/utils/request-error";
 import { queryClient, trpc, trpcClient } from "@/utils/trpc";
@@ -31,7 +32,6 @@ export default function AccountActions({
 	const [action, setAction] = useState<
 		"edit" | "archive" | "permissions" | null
 	>(null);
-	const [notice, setNotice] = useState("");
 	return (
 		<>
 			<div className="flex items-center gap-0.5">
@@ -45,7 +45,6 @@ export default function AccountActions({
 								className="resora-account-action text-muted-foreground hover:bg-surface-subtle hover:text-foreground"
 								aria-label={`Edit ${account.name}`}
 								onClick={() => {
-									setNotice("");
 									setAction("edit");
 								}}
 							/>
@@ -66,7 +65,6 @@ export default function AccountActions({
 								aria-label={`Hapus dan arsipkan ${account.name}`}
 								aria-disabled={!account.isActive}
 								onClick={() => {
-									setNotice("");
 									if (account.isActive) setAction("archive");
 								}}
 							/>
@@ -91,7 +89,6 @@ export default function AccountActions({
 								className="resora-account-action text-muted-foreground hover:bg-surface-subtle hover:text-foreground"
 								aria-label={`Kelola Hak Akses ${account.name} (${account.nim ?? "Tanpa NIM"})`}
 								onClick={() => {
-									setNotice("");
 									setAction("permissions");
 								}}
 							/>
@@ -102,14 +99,6 @@ export default function AccountActions({
 					<TooltipContent>Kelola Hak Akses</TooltipContent>
 				</Tooltip>
 			</div>
-			{notice && (
-				<p
-					role="status"
-					className="mt-2 max-w-48 text-muted-foreground text-xs"
-				>
-					{notice}
-				</p>
-			)}
 			{action === "permissions" && (
 				<AccountPermissionsDialog
 					key={account.userId}
@@ -124,7 +113,7 @@ export default function AccountActions({
 					archive={action === "archive"}
 					onClose={() => setAction(null)}
 					onSuccess={() => {
-						setNotice(
+						toast.success(
 							action === "archive"
 								? "Akun diarsipkan. Riwayat tetap tersimpan."
 								: "Data akun disimpan.",
@@ -158,7 +147,6 @@ function AccountMaintenance({
 	const [buildingCode, setBuilding] = useState(account.buildingCode ?? "");
 	const [isActive, setActive] = useState(account.isActive);
 	const [pending, setPending] = useState(false);
-	const [error, setError] = useState("");
 	const submitting = useRef(false);
 	const refs = useQuery({
 		...trpc.identity.accountReferences.queryOptions(),
@@ -184,7 +172,6 @@ function AccountMaintenance({
 					if (submitting.current) return;
 					submitting.current = true;
 					setPending(true);
-					setError("");
 					try {
 						const version = {
 							userId: account.userId,
@@ -207,7 +194,7 @@ function AccountMaintenance({
 						});
 						onSuccess();
 					} catch (failure) {
-						setError(queryErrorMessage(failure));
+						toast.error(queryErrorMessage(failure));
 					} finally {
 						submitting.current = false;
 						setPending(false);
@@ -215,7 +202,7 @@ function AccountMaintenance({
 				}}
 			>
 				{archive ? (
-					<div className="rounded-xl border border-border bg-muted/40 p-4 text-sm">
+					<div className="rounded-xl border border-border bg-muted/40 p-4 text-body">
 						<p>
 							Akun ini tidak dapat digunakan untuk login dan semua sesi akan
 							diakhiri.
@@ -317,14 +304,14 @@ function AccountMaintenance({
 							/>
 							<Label htmlFor="edit-active">Aktifkan akun</Label>
 						</div>
-						<p className="text-muted-foreground text-xs">
+						<p className="font-normal text-caption text-muted-foreground">
 							NIM tetap menjadi identitas login. Akses SR tetap mengikuti
 							periode menjabat. Penyimpanan perubahan mengakhiri seluruh sesi
 							akun.
 						</p>
 						{refs.error && (
 							<div role="alert">
-								<p className="text-destructive text-sm">
+								<p className="text-body text-destructive">
 									Referensi organisasi gagal dimuat.
 								</p>
 								<Button variant="outline" onClick={() => void refs.refetch()}>
@@ -333,11 +320,6 @@ function AccountMaintenance({
 							</div>
 						)}
 					</>
-				)}
-				{error && (
-					<p role="alert" className="text-destructive text-sm">
-						{error}
-					</p>
 				)}
 				<Button
 					type="submit"

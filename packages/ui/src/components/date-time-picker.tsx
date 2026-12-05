@@ -6,7 +6,7 @@ import { id as localeId } from "react-day-picker/locale";
 import { Button } from "./button";
 import { Calendar } from "./calendar";
 import { ClockTimePicker } from "./clock-time-picker";
-import { Input } from "./input";
+import { InputBase as Input } from "./input-base";
 import { Popover, PopoverContent, PopoverTrigger } from "./popover";
 
 export function parsePickerDate(value: string) {

@@ -48,6 +48,10 @@ function fixture(file = "./account-permissions-dialog.tsx") {
 	let retries = 0;
 	const queries: Record<string, unknown>[] = [];
 	const calls: Record<string, unknown>[] = [];
+	const toasts: Array<[string, string]> = [];
+	const record = (kind: string) => (message: unknown) => {
+		toasts.push([kind, String(message)]);
+	};
 	const invalidations: unknown[] = [];
 	const mocks: Record<string, unknown> = {
 		"react/jsx-runtime": jsxRuntime,
@@ -136,6 +140,14 @@ function fixture(file = "./account-permissions-dialog.tsx") {
 			default: "AccountPermissionsDialog",
 		},
 		"@/components/ui/button": { Button: "Button" },
+		sonner: {
+			toast: {
+				success: record("success"),
+				error: record("error"),
+				warning: record("warning"),
+				info: record("info"),
+			},
+		},
 		"lucide-react": {
 			Pencil: "Pencil",
 			Trash2: "Trash2",
@@ -167,6 +179,8 @@ function fixture(file = "./account-permissions-dialog.tsx") {
 		return mocks[name];
 	}, exports);
 	return {
+		toasts,
+		toastText: () => toasts.map(([, message]) => message).join(" "),
 		calls,
 		queries,
 		invalidations,
@@ -346,7 +360,7 @@ test("eligible HCO grant saves once, blocks close and duplicate submission, then
 	]);
 	release();
 	await request;
-	expect(text(render())).toContain("Hak akses berhasil diperbarui");
+	expect(f.toastText()).toContain("Hak akses berhasil diperbarui");
 	expect(node(render(), "Checkbox").props.checked).toBe(true);
 	expect(f.invalidations).toEqual([
 		{
@@ -481,10 +495,9 @@ test("failed mutations retain selection, sanitize errors and refresh on revoked 
 		await submit(f.render());
 		expect(node(f.render(), "Checkbox").props.checked).toBe(true);
 		expect(text(f.render())).not.toContain("SQL PRIVATE DETAILS");
-		expect(text(f.render())).not.toContain("berhasil");
-		expect(nodes(f.render()).some((item) => item.props.role === "alert")).toBe(
-			true,
-		);
+		expect(f.toastText()).not.toContain("SQL PRIVATE DETAILS");
+		expect(f.toastText()).not.toContain("berhasil");
+		expect(f.toasts.some(([kind]) => kind === "error")).toBe(true);
 		expect(f.invalidations).toHaveLength(1);
 	}
 });
@@ -521,6 +534,6 @@ test("write success remains visible if status refresh fails, with an explicit re
 		isError: true,
 		error: new TRPCClientError("Synthetic refresh failure"),
 	});
-	expect(text(f.render())).toContain("Hak akses berhasil diperbarui");
-	expect(text(f.render())).toContain("Status terbaru belum dapat dimuat");
+	expect(f.toastText()).toContain("Hak akses berhasil diperbarui");
+	expect(f.toastText()).toContain("Status terbaru belum dapat dimuat");
 });

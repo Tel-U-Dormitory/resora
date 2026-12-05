@@ -60,7 +60,7 @@ export function DailyLogBuilding({ buildingId }: { buildingId: string }) {
 									<span>Tindak lanjut</span>
 								</div>
 							</div>
-							<p className="text-center text-text-secondary text-xs">
+							<p className="text-center font-normal text-caption text-text-secondary">
 								{profile.data?.latestActivityDate
 									? `Aktivitas terakhir ${formatActivityDate(profile.data.latestActivityDate)}`
 									: profile.isPending

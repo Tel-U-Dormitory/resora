@@ -7,6 +7,7 @@ import { Select } from "@resora/ui/components/select";
 import { Textarea } from "@resora/ui/components/textarea";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
+import { toast } from "sonner";
 import type { z } from "zod";
 import { statusMeta } from "@/components/event-feedback";
 import { Segmented } from "@/components/native/list";
@@ -118,8 +119,6 @@ export function PenilaianAdminPanel({
 	onPeriodCreated: (periodId: string) => void;
 }) {
 	const queryClient = useQueryClient();
-	const [feedback, setFeedback] = useState("");
-	const [error, setError] = useState("");
 	const sectionOptions = [
 		...(canManageGovernance
 			? [{ value: "periode" as const, label: "Periode" }]
@@ -258,135 +257,117 @@ export function PenilaianAdminPanel({
 	const createPeriodMutation = useMutation({
 		...trpc.penilaian.createPeriod.mutationOptions(),
 		onSuccess: (created) => {
-			setError("");
-			setFeedback(`Periode "${created.name}" berhasil dibuat.`);
+			toast.success(`Periode "${created.name}" berhasil dibuat.`);
 			setNewName("");
 			onPeriodCreated(created.id);
 			invalidateAll();
 		},
 		onError: (err) => {
-			setFeedback("");
-			setError(penilaianErrorMessage(err));
+			toast.error(penilaianErrorMessage(err));
 		},
 	});
 
 	const updateConfigMutation = useMutation({
 		...trpc.penilaian.updatePeriodConfig.mutationOptions(),
 		onSuccess: () => {
-			setError("");
-			setFeedback("Konfigurasi periode berhasil diperbarui.");
+			toast.success("Konfigurasi periode berhasil diperbarui.");
 			setCfgReason("");
 			invalidateAll();
 		},
 		onError: (err) => {
-			setFeedback("");
-			setError(penilaianErrorMessage(err));
+			toast.error(penilaianErrorMessage(err));
 		},
 	});
 
 	const setActiveMutation = useMutation({
 		...trpc.penilaian.setActivePeriod.mutationOptions(),
 		onSuccess: () => {
-			setError("");
-			setFeedback("Periode berhasil ditetapkan sebagai periode aktif.");
+			toast.success("Periode berhasil ditetapkan sebagai periode aktif.");
 			invalidateAll();
 		},
 		onError: (err) => {
-			setFeedback("");
-			setError(penilaianErrorMessage(err));
+			toast.error(penilaianErrorMessage(err));
 		},
 	});
 
 	const configureEventMutation = useMutation({
 		...trpc.penilaian.configurePeriodEvent.mutationOptions(),
 		onSuccess: () => {
-			setError("");
-			setFeedback("Kategori event untuk penilaian berhasil disimpan.");
+			toast.success("Kategori event untuk penilaian berhasil disimpan.");
 			invalidateAll();
 		},
 		onError: (err) => {
-			setFeedback("");
-			setError(penilaianErrorMessage(err));
+			toast.error(penilaianErrorMessage(err));
 		},
 	});
 
 	const previewImportMutation = useMutation({
 		...trpc.penilaian.previewGformImport.mutationOptions(),
 		onSuccess: (res) => {
-			setError("");
 			setPreviewData(res);
-			setFeedback(
+			toast.success(
 				`Preview CSV selesai: ${res.validCount} valid, ${res.invalidCount} tidak valid, ${res.duplicateCount} duplikat.`,
 			);
 		},
 		onError: (err) => {
-			setFeedback("");
-			setError(penilaianErrorMessage(err));
+			toast.error(penilaianErrorMessage(err));
 		},
 	});
 
 	const confirmImportMutation = useMutation({
 		...trpc.penilaian.confirmGformImport.mutationOptions(),
 		onSuccess: (res) => {
-			setError("");
 			setPreviewData(null);
 			setCsvText("");
 			setParsedRows([]);
-			setFeedback(
+			toast.success(
 				`Impor GForm berhasil: ${res.insertedCount} baris disimpan (${res.skippedDuplicates} duplikat dilewati).`,
 			);
 			invalidateAll();
 		},
 		onError: (err) => {
-			setFeedback("");
-			setError(penilaianErrorMessage(err));
+			toast.error(penilaianErrorMessage(err));
 		},
 	});
 
 	const finalizeMutation = useMutation({
 		...trpc.penilaian.finalizePeriod.mutationOptions(),
 		onSuccess: () => {
-			setError("");
-			setFeedback(
+			toast.success(
 				"Periode evaluasi berhasil difinalisasi dan snapshot nilai dibekukan.",
 			);
 			setGovernanceReason("");
 			invalidateAll();
 		},
 		onError: (err) => {
-			setFeedback("");
-			setError(penilaianErrorMessage(err));
+			toast.error(penilaianErrorMessage(err));
 		},
 	});
 
 	const openRevisionMutation = useMutation({
 		...trpc.penilaian.openRevision.mutationOptions(),
 		onSuccess: (res) => {
-			setError("");
-			setFeedback(
+			toast.success(
 				`Revisi dibuka (Versi ${res.version}). Perubahan kembali diizinkan.`,
 			);
 			setGovernanceReason("");
 			invalidateAll();
 		},
 		onError: (err) => {
-			setFeedback("");
-			setError(penilaianErrorMessage(err));
+			toast.error(penilaianErrorMessage(err));
 		},
 	});
 
 	const correctScoreMutation = useMutation({
 		...trpc.penilaian.correctScore.mutationOptions(),
 		onSuccess: () => {
-			setError("");
-			setFeedback("Koreksi skor berhasil disimpan dan dicatat ke log audit.");
+			toast.success("Koreksi skor berhasil disimpan dan dicatat ke log audit.");
 			setCorrScoreId("");
 			setCorrReason("");
 			invalidateAll();
 		},
 		onError: (err) => {
-			setFeedback("");
-			setError(penilaianErrorMessage(err));
+			toast.error(penilaianErrorMessage(err));
 		},
 	});
 
@@ -394,7 +375,7 @@ export function PenilaianAdminPanel({
 		if (!selectedPeriod) return;
 		const rows = buildGformCsvPreviewRows(csvText, sourceType);
 		if (!rows.length) {
-			setError(
+			toast.error(
 				"CSV tidak memiliki baris valid. Pastikan header memakai kolom template (respondent_id, target_nim, q1..q20 atau q1..q10).",
 			);
 			return;
@@ -411,23 +392,6 @@ export function PenilaianAdminPanel({
 
 	return (
 		<div className="space-y-4">
-			{feedback && (
-				<p
-					role="status"
-					className="rounded-xl border border-border bg-[var(--success-tint)] px-4 py-3 font-medium text-sm text-success"
-				>
-					{feedback}
-				</p>
-			)}
-			{error && (
-				<p
-					role="alert"
-					className="rounded-xl border border-border bg-[var(--danger-tint)] px-4 py-3 font-medium text-danger text-sm"
-				>
-					{error}
-				</p>
-			)}
-
 			{sectionOptions.length > 1 && (
 				<Segmented
 					label="Bagian kelola penilaian"
@@ -441,10 +405,10 @@ export function PenilaianAdminPanel({
 				<Card>
 					<CardContent className="space-y-4 p-5">
 						<div>
-							<h2 className="font-bold text-base text-foreground">
+							<h2 className="text-foreground text-subtitle">
 								Buat Periode Evaluasi Baru (Kadep HCO / SUPERADMIN)
 							</h2>
-							<p className="text-muted-foreground text-xs">
+							<p className="font-normal text-caption text-muted-foreground">
 								Periode evaluasi terhubung 1-ke-1 dengan periode menjabat SR
 								resmi.
 							</p>
@@ -454,7 +418,7 @@ export function PenilaianAdminPanel({
 							<div className="space-y-1">
 								<label
 									htmlFor="new-sr-period"
-									className="block font-medium text-text-secondary text-xs"
+									className="block text-caption text-text-secondary"
 								>
 									Periode Menjabat SR
 								</label>
@@ -474,7 +438,7 @@ export function PenilaianAdminPanel({
 							<div className="space-y-1">
 								<label
 									htmlFor="new-period-name"
-									className="block font-medium text-text-secondary text-xs"
+									className="block text-caption text-text-secondary"
 								>
 									Nama Periode Evaluasi
 								</label>
@@ -489,7 +453,7 @@ export function PenilaianAdminPanel({
 							<div className="space-y-1">
 								<label
 									htmlFor="new-sidak-max"
-									className="block font-medium text-text-secondary text-xs"
+									className="block text-caption text-text-secondary"
 								>
 									Maks Poin Sidak
 								</label>
@@ -506,7 +470,7 @@ export function PenilaianAdminPanel({
 							<div className="space-y-1">
 								<label
 									htmlFor="new-threshold"
-									className="block font-medium text-text-secondary text-xs"
+									className="block text-caption text-text-secondary"
 								>
 									Ambang Batas Nilai (Opsional)
 								</label>
@@ -525,7 +489,7 @@ export function PenilaianAdminPanel({
 						</div>
 
 						<div className="flex flex-wrap items-center justify-between gap-3">
-							<div className="inline-flex min-h-11 items-center gap-2 text-foreground text-sm">
+							<div className="inline-flex min-h-11 items-center gap-2 text-body text-foreground">
 								<Checkbox
 									id="new-activate-checkbox"
 									checked={newActivate}
@@ -574,10 +538,10 @@ export function PenilaianAdminPanel({
 							<CardContent className="space-y-4 p-5">
 								<div className="flex flex-wrap items-center justify-between gap-2">
 									<div>
-										<h2 className="font-bold text-base text-foreground">
+										<h2 className="text-foreground text-subtitle">
 											Tata Kelola Periode: {selectedPeriod.name}
 										</h2>
-										<p className="text-muted-foreground text-xs">
+										<p className="font-normal text-caption text-muted-foreground">
 											Status: {formatPeriodStatusLabel(selectedPeriod.status)} ·
 											Versi {selectedPeriod.version}
 											{selectedPeriod.isActive ? " · Periode Aktif" : ""}
@@ -604,7 +568,7 @@ export function PenilaianAdminPanel({
 									<div className="space-y-1">
 										<label
 											htmlFor="cfg-sidak"
-											className="block font-medium text-text-secondary text-xs"
+											className="block text-caption text-text-secondary"
 										>
 											Maks Poin Sidak
 										</label>
@@ -621,7 +585,7 @@ export function PenilaianAdminPanel({
 									<div className="space-y-1">
 										<label
 											htmlFor="cfg-threshold"
-											className="block font-medium text-text-secondary text-xs"
+											className="block text-caption text-text-secondary"
 										>
 											Ambang Batas Kelulusan (Kosongkan untuk null)
 										</label>
@@ -639,7 +603,7 @@ export function PenilaianAdminPanel({
 									<div className="space-y-1">
 										<label
 											htmlFor="cfg-reason"
-											className="block font-medium text-text-secondary text-xs"
+											className="block text-caption text-text-secondary"
 										>
 											Alasan Perubahan Konfigurasi
 										</label>
@@ -657,7 +621,7 @@ export function PenilaianAdminPanel({
 										<button
 											type="button"
 											onClick={() => setShowScheduleEditor((v) => !v)}
-											className="font-semibold text-primary text-xs underline-offset-4 hover:underline"
+											className="text-caption text-primary underline-offset-4 hover:underline"
 										>
 											{showScheduleEditor
 												? "Sembunyikan Pengaturan Jadwal Instrumen"
@@ -674,14 +638,14 @@ export function PenilaianAdminPanel({
 														key={key}
 														className="space-y-2 rounded-lg border border-border bg-surface p-3"
 													>
-														<p className="font-semibold text-foreground text-xs">
+														<p className="text-caption text-foreground">
 															{label}
 														</p>
 														<div className="grid grid-cols-2 gap-2">
 															<Input
 																aria-label={`Mulai ${label}`}
 																type="date"
-																className="text-xs"
+																className="font-normal text-caption"
 																value={win.startsOn ?? ""}
 																onChange={(event) =>
 																	setCfgSchedules((prev) => ({
@@ -696,7 +660,7 @@ export function PenilaianAdminPanel({
 															<Input
 																aria-label={`Selesai ${label}`}
 																type="date"
-																className="text-xs"
+																className="font-normal text-caption"
 																value={win.endsOn ?? ""}
 																onChange={(event) =>
 																	setCfgSchedules((prev) => ({
@@ -712,7 +676,7 @@ export function PenilaianAdminPanel({
 														<Input
 															aria-label={`Catatan jadwal ${label}`}
 															placeholder="Catatan frekuensi / jadwal"
-															className="text-xs"
+															className="font-normal text-caption"
 															value={win.cadenceNote ?? ""}
 															onChange={(event) =>
 																setCfgSchedules((prev) => ({
@@ -756,17 +720,17 @@ export function PenilaianAdminPanel({
 									<div className="space-y-3 rounded-xl border border-border bg-surface-subtle p-4">
 										<div className="flex flex-wrap items-center justify-between gap-2">
 											<div>
-												<p className="font-semibold text-foreground text-sm">
+												<p className="text-foreground text-subtitle">
 													Kelengkapan Sebelum Finalisasi
 												</p>
-												<p className="text-muted-foreground text-xs">
+												<p className="font-normal text-caption text-muted-foreground">
 													{completenessQuery.data.assessedCount} /{" "}
 													{completenessQuery.data.totalRosterCount} SR lengkap ·{" "}
 													{completenessQuery.data.unassessedCount} belum lengkap
 												</p>
 											</div>
 											<span
-												className={`rounded-full border px-2.5 py-1 font-bold text-xs ${penilaianStatusBadgeClass(completenessQuery.data.readinessStatus)}`}
+												className={`rounded-full border px-2.5 py-1 text-caption ${penilaianStatusBadgeClass(completenessQuery.data.readinessStatus)}`}
 											>
 												{formatPeriodStatusLabel(
 													completenessQuery.data.readinessStatus,
@@ -775,7 +739,7 @@ export function PenilaianAdminPanel({
 										</div>
 
 										{completenessQuery.data.incompleteMembers.length > 0 && (
-											<details className="group text-xs">
+											<details className="group font-normal text-caption">
 												<summary className="cursor-pointer font-semibold text-link">
 													Lihat SR belum lengkap (
 													{Math.min(
@@ -800,7 +764,7 @@ export function PenilaianAdminPanel({
 										<div className="space-y-2">
 											<label
 												htmlFor="gov-reason"
-												className="block font-medium text-text-secondary text-xs"
+												className="block text-caption text-text-secondary"
 											>
 												Alasan Finalisasi / Buka Revisi
 											</label>
@@ -860,7 +824,7 @@ export function PenilaianAdminPanel({
 
 								{selectedPeriod.status !== "FINAL" && (
 									<div className="space-y-3 rounded-xl border border-border bg-surface-subtle p-4">
-										<h3 className="font-bold text-foreground text-sm">
+										<h3 className="text-foreground text-subtitle">
 											Koreksi Skor Ber-Audit (Saat OPEN / REVISING)
 										</h3>
 										<div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
@@ -986,23 +950,23 @@ export function PenilaianAdminPanel({
 								<Card>
 									<CardContent className="space-y-4 p-5">
 										<div>
-											<h2 className="font-bold text-base text-foreground">
+											<h2 className="text-foreground text-subtitle">
 												Kategorisasi Event Penilaian (HCO)
 											</h2>
-											<p className="text-muted-foreground text-xs">
+											<p className="font-normal text-caption text-muted-foreground">
 												Tetapkan event PUBLISHED/CLOSED ke bobot Tahunan (25%),
 												Bulanan (10%), atau Mingguan (10%).
 											</p>
 										</div>
 
 										{candidateEventsQuery.isLoading ? (
-											<p className="text-muted-foreground text-sm">
+											<p className="text-body text-muted-foreground">
 												Memuat daftar event…
 											</p>
 										) : !candidateEventsQuery.data?.length ? (
 											<p
 												role="status"
-												className="text-muted-foreground text-sm"
+												className="text-body text-muted-foreground"
 											>
 												Belum ada event PUBLISHED atau CLOSED dalam rentang
 												periode ini.
@@ -1037,7 +1001,7 @@ export function PenilaianAdminPanel({
 													) && (
 														<p
 															role="status"
-															className="rounded-xl border border-border border-dashed p-4 text-center text-muted-foreground text-sm"
+															className="rounded-xl border border-border border-dashed p-4 text-center text-body text-muted-foreground"
 														>
 															Semua event sudah dikategorikan.
 														</p>
@@ -1059,10 +1023,10 @@ export function PenilaianAdminPanel({
 																className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-surface-subtle p-3.5"
 															>
 																<div className="min-w-0 space-y-0.5">
-																	<p className="font-semibold text-foreground text-sm">
+																	<p className="text-foreground text-subtitle">
 																		{evt.title}
 																	</p>
-																	<p className="text-muted-foreground text-xs">
+																	<p className="font-normal text-caption text-muted-foreground">
 																		{statusMeta(evt.status).label}
 																		{evt.configured
 																			? ` · Terpasang: ${EVENT_CATEGORY_LABELS[evt.configured.category as keyof typeof EVENT_CATEGORY_LABELS] ?? evt.configured.category}`
@@ -1101,7 +1065,7 @@ export function PenilaianAdminPanel({
 																			</option>
 																		</Select>
 																	</div>
-																	<div className="inline-flex h-9 items-center gap-1.5 text-xs">
+																	<div className="inline-flex h-9 items-center gap-1.5 font-normal text-caption">
 																		<Checkbox
 																			id={`evt-mandatory-${evt.eventId}`}
 																			checked={draft.isMandatory}
@@ -1159,10 +1123,10 @@ export function PenilaianAdminPanel({
 									<CardContent className="space-y-4 p-5">
 										<div className="flex flex-wrap items-center justify-between gap-2">
 											<div>
-												<h2 className="font-bold text-base text-foreground">
+												<h2 className="text-foreground text-subtitle">
 													Impor GForm SR/Maba (50%) & Eksternal ASUS/Ditmawa
 												</h2>
-												<p className="text-muted-foreground text-xs">
+												<p className="font-normal text-caption text-muted-foreground">
 													Unggah CSV dari GForm untuk preview validasi sebelum
 													commit ke database.
 												</p>
@@ -1186,7 +1150,7 @@ export function PenilaianAdminPanel({
 											<div className="space-y-1">
 												<label
 													htmlFor="gf-source"
-													className="block font-medium text-text-secondary text-xs"
+													className="block text-caption text-text-secondary"
 												>
 													Jenis Sumber GForm
 												</label>
@@ -1213,7 +1177,7 @@ export function PenilaianAdminPanel({
 											<div className="space-y-1">
 												<label
 													htmlFor="gf-cycle"
-													className="block font-medium text-text-secondary text-xs"
+													className="block text-caption text-text-secondary"
 												>
 													Siklus / Kuartal
 												</label>
@@ -1232,7 +1196,7 @@ export function PenilaianAdminPanel({
 											<div className="space-y-1">
 												<label
 													htmlFor="gf-ref"
-													className="block font-medium text-text-secondary text-xs"
+													className="block text-caption text-text-secondary"
 												>
 													Referensi Sumber
 												</label>
@@ -1248,7 +1212,7 @@ export function PenilaianAdminPanel({
 										<div className="space-y-2">
 											<label
 												htmlFor="gf-file"
-												className="block font-medium text-text-secondary text-xs"
+												className="block text-caption text-text-secondary"
 											>
 												Pilih File CSV atau Tempel Isi CSV
 											</label>
@@ -1279,7 +1243,7 @@ export function PenilaianAdminPanel({
 										</div>
 
 										<div className="flex flex-wrap items-center justify-between gap-3">
-											<div className="inline-flex min-h-11 items-center gap-2 text-xs">
+											<div className="inline-flex min-h-11 items-center gap-2 font-normal text-caption">
 												<Checkbox
 													id="gf-skip-duplicates"
 													checked={skipDuplicates}
@@ -1337,13 +1301,13 @@ export function PenilaianAdminPanel({
 
 										{previewData && (
 											<div className="space-y-2 rounded-xl border border-border bg-surface-subtle p-3.5">
-												<p className="font-semibold text-foreground text-xs">
+												<p className="text-caption text-foreground">
 													Hasil Preview: {previewData.validCount} valid ·{" "}
 													{previewData.invalidCount} tidak valid ·{" "}
 													{previewData.duplicateCount} duplikat
 												</p>
 												<div className="max-h-56 overflow-auto">
-													<table className="w-full text-left text-xs">
+													<table className="w-full text-left font-normal text-caption">
 														<thead>
 															<tr className="border-border border-b text-muted-foreground">
 																<th className="px-2 py-1.5">Baris</th>
@@ -1389,7 +1353,7 @@ export function PenilaianAdminPanel({
 
 										{gformImportsQuery.data &&
 											gformImportsQuery.data.length > 0 && (
-												<p className="text-muted-foreground text-xs">
+												<p className="font-normal text-caption text-muted-foreground">
 													Total baris GForm tersimpan pada periode ini:{" "}
 													<strong className="text-foreground">
 														{gformImportsQuery.data.length}

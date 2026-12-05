@@ -19,6 +19,7 @@ import {
 	X,
 } from "lucide-react";
 import { type FormEvent, type ReactNode, useEffect, useState } from "react";
+import { toast } from "sonner";
 import { EmptyState } from "@/components/empty-state";
 import { usePageSubnav, useUrlTab } from "@/components/page-subnav";
 import { Button } from "@/components/ui/button";
@@ -63,10 +64,8 @@ function Modal({
 			<DialogContent className="flex max-h-[85dvh] flex-col overflow-hidden rounded-2xl p-0 sm:max-w-lg">
 				<div className="flex items-start justify-between gap-3 border-border border-b px-5 py-4">
 					<div className="min-w-0 space-y-0.5">
-						<DialogTitle className="font-bold text-lg tracking-tight sm:text-xl">
-							{title}
-						</DialogTitle>
-						<DialogDescription className="text-muted-foreground text-xs sm:text-sm">
+						<DialogTitle className="text-title">{title}</DialogTitle>
+						<DialogDescription className="font-normal text-caption text-muted-foreground">
 							{description}
 						</DialogDescription>
 					</div>
@@ -131,8 +130,6 @@ export function ViolationsWorkspace({ fixedAdmin }: { fixedAdmin?: boolean }) {
 	);
 	const [panel, setPanel] = useState<Panel>();
 	const [draft, setDraft] = useState<Draft>();
-	const [notice, setNotice] = useState("");
-	const [deleteError, setDeleteError] = useState("");
 	const [query, setQuery] = useState("");
 	const [building, setBuilding] = useState("");
 	const [period, setPeriod] = useState("");
@@ -182,7 +179,6 @@ export function ViolationsWorkspace({ fixedAdmin }: { fixedAdmin?: boolean }) {
 	function close() {
 		setDraft(undefined);
 		setPanel(undefined);
-		setDeleteError("");
 	}
 
 	function create() {
@@ -204,7 +200,9 @@ export function ViolationsWorkspace({ fixedAdmin }: { fixedAdmin?: boolean }) {
 		]);
 		setView(views[0]);
 		resetFilters();
-		setNotice(`Laporan simulasi ${code} dicatat pada ${formatTime(created)}.`);
+		toast.success(
+			`Laporan simulasi ${code} dicatat pada ${formatTime(created)}.`,
+		);
 		close();
 	}
 
@@ -231,7 +229,7 @@ export function ViolationsWorkspace({ fixedAdmin }: { fixedAdmin?: boolean }) {
 					: item,
 			),
 		);
-		setNotice(`Perubahan laporan ${selected.code} disimpan di simulasi.`);
+		toast.success(`Perubahan laporan ${selected.code} disimpan di simulasi.`);
 		close();
 	}
 
@@ -242,7 +240,7 @@ export function ViolationsWorkspace({ fixedAdmin }: { fixedAdmin?: boolean }) {
 			new FormData(event.currentTarget).get("reason") ?? "",
 		).trim();
 		if (!reason) {
-			setDeleteError("Isi alasan penghapusan.");
+			toast.error("Isi alasan penghapusan.");
 			return;
 		}
 		setReports((items) =>
@@ -256,7 +254,7 @@ export function ViolationsWorkspace({ fixedAdmin }: { fixedAdmin?: boolean }) {
 			),
 		);
 		setView(views[1]);
-		setNotice(
+		toast.success(
 			`Laporan ${selected.code} dipindahkan ke riwayat penghapusan simulasi.`,
 		);
 		close();
@@ -266,10 +264,8 @@ export function ViolationsWorkspace({ fixedAdmin }: { fixedAdmin?: boolean }) {
 		<section className="resora-page space-y-6">
 			<div className="flex flex-wrap items-start justify-between gap-4">
 				<div className="space-y-1.5">
-					<h1 className="font-bold text-2xl tracking-tight">
-						Pencatatan pelanggaran
-					</h1>
-					<p className="hidden text-muted-foreground text-sm sm:block">
+					<h1 className="text-headline">Pencatatan pelanggaran</h1>
+					<p className="hidden text-body text-muted-foreground sm:block">
 						Catat kejadian dan telusuri laporan lintas gedung.
 					</p>
 				</div>
@@ -277,7 +273,6 @@ export function ViolationsWorkspace({ fixedAdmin }: { fixedAdmin?: boolean }) {
 					className="w-full sm:w-auto"
 					leftIcon={<Plus size={18} aria-hidden="true" />}
 					onClick={() => {
-						setNotice("");
 						setPanel({ kind: "create" });
 					}}
 				>
@@ -288,17 +283,20 @@ export function ViolationsWorkspace({ fixedAdmin }: { fixedAdmin?: boolean }) {
 			<Card className="rounded-2xl border-border bg-surface shadow-none">
 				<CardContent className="flex flex-col gap-3 p-3.5 sm:flex-row sm:items-center sm:justify-between sm:p-4">
 					<div className="flex flex-wrap items-center gap-2.5">
-						<span className="inline-flex items-center rounded-full border border-border bg-[var(--warning-tint)] px-2.5 py-0.5 font-semibold text-warning text-xs">
+						<span className="inline-flex items-center rounded-full border border-border bg-[var(--warning-tint)] px-2.5 py-0.5 text-caption text-warning">
 							Preview sintetis
 						</span>
-						<p className="text-muted-foreground text-sm">
+						<p className="text-body text-muted-foreground">
 							Data contoh simulasi frontend. Perubahan hilang saat halaman
 							dimuat ulang.
 						</p>
 					</div>
 					{fixedAdmin === undefined && (
 						<div className="w-full space-y-1 sm:w-52 sm:shrink-0">
-							<Label htmlFor="violation-demo-role" className="text-xs">
+							<Label
+								htmlFor="violation-demo-role"
+								className="font-normal text-caption"
+							>
 								Peran simulasi
 							</Label>
 							<Select
@@ -307,7 +305,6 @@ export function ViolationsWorkspace({ fixedAdmin }: { fixedAdmin?: boolean }) {
 								onChange={(event) => {
 									close();
 									setAdmin(event.target.value === "admin");
-									setNotice("");
 								}}
 							>
 								<option value="sr">Senior Resident</option>
@@ -317,15 +314,6 @@ export function ViolationsWorkspace({ fixedAdmin }: { fixedAdmin?: boolean }) {
 					)}
 				</CardContent>
 			</Card>
-
-			{notice && (
-				<p
-					role="status"
-					className="rounded-xl border border-border bg-[var(--success-tint)] px-3.5 py-2.5 font-medium text-sm text-success"
-				>
-					{notice}
-				</p>
-			)}
 
 			<Tabs
 				value={view}
@@ -437,7 +425,7 @@ export function ViolationsWorkspace({ fixedAdmin }: { fixedAdmin?: boolean }) {
 							<p
 								id="violations-range-error"
 								role="alert"
-								className="col-span-full rounded-xl border border-danger/30 bg-danger/10 px-3 py-2 font-medium text-danger text-sm"
+								className="col-span-full rounded-xl border border-danger/30 bg-danger/10 px-3 py-2 text-danger text-label"
 							>
 								Tanggal akhir harus sama dengan atau setelah tanggal awal.
 							</p>
@@ -448,13 +436,10 @@ export function ViolationsWorkspace({ fixedAdmin }: { fixedAdmin?: boolean }) {
 
 			<section aria-labelledby="violations-results" className="space-y-3.5">
 				<div className="flex flex-wrap items-center justify-between gap-2">
-					<h2
-						id="violations-results"
-						className="font-bold text-lg tracking-tight"
-					>
+					<h2 id="violations-results" className="text-title">
 						{view}
 					</h2>
-					<span className="text-muted-foreground text-sm tabular-nums">
+					<span className="text-body text-muted-foreground tabular-nums">
 						{visible.length} laporan
 					</span>
 				</div>
@@ -467,43 +452,43 @@ export function ViolationsWorkspace({ fixedAdmin }: { fixedAdmin?: boolean }) {
 									<CardContent className="flex items-center justify-between gap-3 p-3.5 sm:p-4">
 										<div className="min-w-0 flex-1 space-y-1.5">
 											<div className="flex flex-wrap items-center gap-2">
-												<span className="inline-flex items-center rounded-md bg-muted px-2 py-0.5 font-mono font-semibold text-muted-foreground text-xs">
+												<span className="inline-flex items-center rounded-md bg-muted px-2 py-0.5 font-mono text-caption text-muted-foreground">
 													{report.code}
 												</span>
-												<span className="inline-flex items-center rounded-full border border-border bg-surface-subtle px-2.5 py-0.5 font-medium text-muted-foreground text-xs">
+												<span className="inline-flex items-center rounded-full border border-border bg-surface-subtle px-2.5 py-0.5 text-caption text-muted-foreground">
 													{report.building}
 												</span>
-												<span className="inline-flex items-center rounded-full border border-border bg-surface-subtle px-2.5 py-0.5 font-medium text-muted-foreground text-xs">
+												<span className="inline-flex items-center rounded-full border border-border bg-surface-subtle px-2.5 py-0.5 text-caption text-muted-foreground">
 													{report.period}
 												</span>
 												{report.deleted && (
-													<span className="inline-flex items-center rounded-full bg-danger/10 px-2.5 py-0.5 font-semibold text-danger text-xs">
+													<span className="inline-flex items-center rounded-full bg-danger/10 px-2.5 py-0.5 text-caption text-danger">
 														Dihapus
 													</span>
 												)}
 											</div>
 											{report.deleted ? (
 												<>
-													<p className="font-medium text-foreground text-sm leading-relaxed">
+													<p className="text-foreground text-label">
 														Laporan {report.code} dihapus oleh{" "}
 														<strong className="font-semibold">
 															{report.deleted.actor}
 														</strong>{" "}
 														karena {report.deleted.reason}
 													</p>
-													<p className="text-muted-foreground text-xs">
+													<p className="font-normal text-caption text-muted-foreground">
 														{formatTime(report.deleted.at)}
 													</p>
 												</>
 											) : (
 												<>
-													<h3 className="font-bold text-base text-foreground leading-snug">
+													<h3 className="text-foreground text-subtitle">
 														{report.name}{" "}
-														<span className="font-medium text-muted-foreground text-sm tabular-nums">
+														<span className="text-label text-muted-foreground tabular-nums">
 															· {report.nim}
 														</span>
 													</h3>
-													<p className="text-muted-foreground text-sm">
+													<p className="text-body text-muted-foreground">
 														{report.date} · Pencatat: {report.actor}
 													</p>
 												</>
@@ -548,7 +533,6 @@ export function ViolationsWorkspace({ fixedAdmin }: { fixedAdmin?: boolean }) {
 								<Button
 									leftIcon={<Plus size={16} aria-hidden="true" />}
 									onClick={() => {
-										setNotice("");
 										setPanel({ kind: "create" });
 									}}
 								>
@@ -574,7 +558,7 @@ export function ViolationsWorkspace({ fixedAdmin }: { fixedAdmin?: boolean }) {
 							<p
 								tabIndex={-1}
 								ref={(node) => node?.focus()}
-								className="rounded-xl border border-border bg-surface-subtle/60 p-3.5 font-medium text-foreground text-sm"
+								className="rounded-xl border border-border bg-surface-subtle/60 p-3.5 text-foreground text-label"
 							>
 								Apakah pelanggar adalah penghuni{" "}
 								<strong className="font-bold">{draft.building}</strong>?
@@ -618,14 +602,6 @@ export function ViolationsWorkspace({ fixedAdmin }: { fixedAdmin?: boolean }) {
 								maxLength={500}
 							/>
 						</div>
-						{deleteError && (
-							<p
-								role="alert"
-								className="rounded-xl border border-danger/30 bg-danger/10 px-3 py-2 font-medium text-danger text-sm"
-							>
-								{deleteError}
-							</p>
-						)}
 						<Button
 							type="submit"
 							variant="danger"
@@ -665,7 +641,7 @@ export function ViolationsWorkspace({ fixedAdmin }: { fixedAdmin?: boolean }) {
 						) : undefined
 					}
 				>
-					<dl className="grid grid-cols-2 gap-x-4 gap-y-3 rounded-xl border border-border bg-surface-subtle/50 p-3.5 text-sm">
+					<dl className="grid grid-cols-2 gap-x-4 gap-y-3 rounded-xl border border-border bg-surface-subtle/50 p-3.5 text-body">
 						{Object.entries({
 							Mahasiswa: selected.name,
 							NIM: selected.nim,
@@ -684,7 +660,9 @@ export function ViolationsWorkspace({ fixedAdmin }: { fixedAdmin?: boolean }) {
 										: undefined
 								}
 							>
-								<dt className="text-muted-foreground text-xs">{label}</dt>
+								<dt className="font-normal text-caption text-muted-foreground">
+									{label}
+								</dt>
 								<dd className="mt-0.5 whitespace-pre-wrap font-medium text-foreground">
 									{value}
 								</dd>
@@ -696,14 +674,14 @@ export function ViolationsWorkspace({ fixedAdmin }: { fixedAdmin?: boolean }) {
 						{selected.image ? (
 							<KtmPreview image={selected.image} />
 						) : (
-							<p className="rounded-xl border border-border border-dashed px-3.5 py-3 text-muted-foreground text-sm">
+							<p className="rounded-xl border border-border border-dashed px-3.5 py-3 text-body text-muted-foreground">
 								Foto KTM tidak tersedia pada laporan contoh ini.
 							</p>
 						)}
 					</div>
 
 					{selected.deleted && (
-						<p className="mt-4 rounded-xl border border-danger/30 bg-danger/10 p-3.5 text-danger text-sm">
+						<p className="mt-4 rounded-xl border border-danger/30 bg-danger/10 p-3.5 text-body text-danger">
 							Dihapus oleh{" "}
 							<strong className="font-semibold">
 								{selected.deleted.actor}
@@ -717,7 +695,7 @@ export function ViolationsWorkspace({ fixedAdmin }: { fixedAdmin?: boolean }) {
 						<section className="mt-4">
 							{selected.corrections.length ? (
 								<details className="group rounded-xl border border-border bg-surface-subtle/40 p-3.5">
-									<summary className="flex cursor-pointer list-none items-center justify-between gap-2 font-semibold text-sm">
+									<summary className="flex cursor-pointer list-none items-center justify-between gap-2 text-subtitle">
 										<span>Riwayat koreksi ({selected.corrections.length})</span>
 										<ChevronLeft
 											size={18}
@@ -728,7 +706,7 @@ export function ViolationsWorkspace({ fixedAdmin }: { fixedAdmin?: boolean }) {
 									<ul className="mt-3 space-y-2 border-border border-t pt-3">
 										{selected.corrections.map((change, index) => (
 											<li
-												className="break-words rounded-xl bg-muted p-3 text-sm"
+												className="break-words rounded-xl bg-muted p-3 text-body"
 												key={`${change.at}-${index}`}
 											>
 												<p className="font-semibold">
@@ -740,7 +718,7 @@ export function ViolationsWorkspace({ fixedAdmin }: { fixedAdmin?: boolean }) {
 														change.before[key] !== change.after[key] && (
 															<p
 																key={key}
-																className="mt-1 text-muted-foreground text-xs"
+																className="mt-1 font-normal text-caption text-muted-foreground"
 															>
 																{
 																	["Nama", "NIM", "Tanggal", "Keterangan"][
@@ -752,7 +730,7 @@ export function ViolationsWorkspace({ fixedAdmin }: { fixedAdmin?: boolean }) {
 														),
 												)}
 												{change.imageChanged && (
-													<p className="mt-1 text-muted-foreground text-xs">
+													<p className="mt-1 font-normal text-caption text-muted-foreground">
 														Foto KTM diganti.
 													</p>
 												)}
@@ -761,7 +739,7 @@ export function ViolationsWorkspace({ fixedAdmin }: { fixedAdmin?: boolean }) {
 									</ul>
 								</details>
 							) : (
-								<div className="rounded-xl border border-border bg-surface-subtle/40 px-3.5 py-2.5 text-muted-foreground text-sm">
+								<div className="rounded-xl border border-border bg-surface-subtle/40 px-3.5 py-2.5 text-body text-muted-foreground">
 									Riwayat koreksi: Belum ada koreksi.
 								</div>
 							)}

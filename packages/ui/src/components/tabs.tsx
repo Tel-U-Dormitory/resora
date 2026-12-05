@@ -17,10 +17,7 @@ function TabsList({ className, ...props }: TabsPrimitive.List.Props) {
 	return (
 		<TabsPrimitive.List
 			data-slot="tabs-list"
-			className={cn(
-				"resora-tabs-scroll inline-flex max-w-full items-center gap-1 overflow-x-auto rounded-xl border border-border bg-surface-subtle p-1",
-				className,
-			)}
+			className={cn("n-segmented", className)}
 			{...props}
 		/>
 	);
@@ -31,7 +28,7 @@ function TabsTrigger({ className, ...props }: TabsPrimitive.Tab.Props) {
 		<TabsPrimitive.Tab
 			data-slot="tabs-trigger"
 			className={cn(
-				"focus-ring inline-flex min-h-8 shrink-0 cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-3 py-1 font-semibold text-text-secondary text-xs transition-all hover:text-foreground aria-selected:bg-surface aria-selected:text-foreground aria-selected:shadow-xs aria-selected:ring-1 aria-selected:ring-border data-disabled:cursor-not-allowed data-disabled:opacity-60 data-disabled:hover:text-text-secondary sm:text-sm dark:aria-selected:bg-surface-raised",
+				"n-segment cursor-pointer data-disabled:cursor-not-allowed data-disabled:opacity-60",
 				className,
 			)}
 			{...props}

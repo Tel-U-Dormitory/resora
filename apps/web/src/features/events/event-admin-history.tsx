@@ -104,7 +104,7 @@ export function EventAuditHistory({ eventId }: { eventId: string }) {
 						{!query.error && query.data && (
 							<>
 								{query.data.items.length === 0 && (
-									<p className="text-muted-foreground text-sm">
+									<p className="text-body text-muted-foreground">
 										Belum ada perubahan administratif.
 									</p>
 								)}
@@ -112,7 +112,7 @@ export function EventAuditHistory({ eventId }: { eventId: string }) {
 									{query.data.items.map((item) => (
 										<li
 											key={item.id}
-											className="space-y-3 rounded-lg border border-border p-4 text-sm"
+											className="space-y-3 rounded-lg border border-border p-4 text-body"
 										>
 											<p className="font-semibold">{actions[item.action]}</p>
 											<p className="text-muted-foreground">
@@ -155,7 +155,7 @@ export function EventAuditHistory({ eventId }: { eventId: string }) {
 							>
 								Sebelumnya
 							</Button>
-							<span className="text-sm">Halaman {offset / 20 + 1}</span>
+							<span className="text-body">Halaman {offset / 20 + 1}</span>
 							<Button
 								variant="outline"
 								disabled={
@@ -221,7 +221,7 @@ export function DeletedDraftHistory() {
 						{!query.error && query.data && (
 							<>
 								{query.data.items.length === 0 && (
-									<p className="text-muted-foreground text-sm">
+									<p className="text-body text-muted-foreground">
 										Belum ada draft yang dihapus.
 									</p>
 								)}
@@ -229,7 +229,7 @@ export function DeletedDraftHistory() {
 									{query.data.items.map((item) => (
 										<li
 											key={item.id}
-											className="space-y-2 rounded-lg border border-border p-4 text-sm"
+											className="space-y-2 rounded-lg border border-border p-4 text-body"
 										>
 											<p className="break-words font-semibold">{item.title}</p>
 											<p className="break-all text-muted-foreground">
@@ -259,7 +259,7 @@ export function DeletedDraftHistory() {
 							>
 								Sebelumnya
 							</Button>
-							<span className="text-sm">Halaman {offset / 20 + 1}</span>
+							<span className="text-body">Halaman {offset / 20 + 1}</span>
 							<Button
 								variant="outline"
 								disabled={

@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { TimepickerUI } from "timepicker-ui";
 import "timepicker-ui/main.css";
 import { Button } from "./button";
-import { Input } from "./input";
+import { InputBase as Input } from "./input-base";
 import { Popover, PopoverContent, PopoverTrigger } from "./popover";
 
 export function isClockTime(value: string, seconds = false) {

@@ -1,6 +1,7 @@
 "use client";
 
 import { Card, CardContent } from "@resora/ui/components/card";
+import { Select } from "@resora/ui/components/select";
 import { useQuery } from "@tanstack/react-query";
 import type { LucideIcon } from "lucide-react";
 import { ArrowRight, ChevronLeft, ChevronRight, Lock } from "lucide-react";
@@ -98,10 +99,11 @@ export function PeriodSelect() {
 	if (data.available.length === 0) return null;
 	const value = known ? periodId : (data.current?.id ?? "");
 	return (
-		<label className="resora-ditmawa-period">
+		<div className="resora-ditmawa-period">
 			<span>Periode SR</span>
-			<select
-				className="focus-ring"
+			<Select
+				aria-label="Periode SR"
+				className="w-auto min-w-48"
 				value={value}
 				onChange={(event) => setPeriodId(event.target.value || undefined)}
 			>
@@ -110,8 +112,8 @@ export function PeriodSelect() {
 						{period.name}
 					</option>
 				))}
-			</select>
-		</label>
+			</Select>
+		</div>
 	);
 }
 
@@ -311,10 +313,10 @@ export function DataTable<Row>({
 }) {
 	return (
 		<div className="overflow-x-auto">
-			<table className="w-full text-left text-sm">
+			<table className="w-full text-left text-body">
 				<caption className="sr-only">{caption}</caption>
 				<thead>
-					<tr className="border-border border-b text-xs">
+					<tr className="border-border border-b font-normal text-caption">
 						{columns.map((column) => (
 							<th
 								key={column.header}

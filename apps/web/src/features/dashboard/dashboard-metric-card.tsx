@@ -189,7 +189,7 @@ export function DashboardMetricCard({
 						<Icon size={isComingSoonLike ? 16 : 18} aria-hidden="true" />
 					</span>
 					{isComingSoonLike ? (
-						<span className="inline-flex shrink-0 items-center rounded-full border border-border bg-surface px-2 py-0.5 font-medium text-[10px] text-muted-foreground">
+						<span className="inline-flex shrink-0 items-center rounded-full border border-border bg-surface px-2 py-0.5 text-caption text-muted-foreground">
 							Segera hadir
 						</span>
 					) : (
@@ -227,7 +227,7 @@ export function DashboardMetricCard({
 									{numberFormat.format(state.value)}
 								</span>
 								{unit && (
-									<span className="font-medium text-muted-foreground text-xs">
+									<span className="text-caption text-muted-foreground">
 										{unit}
 									</span>
 								)}
@@ -238,15 +238,13 @@ export function DashboardMetricCard({
 									{numberFormat.format(primarySummary.value)}
 								</span>
 								{unit && (
-									<span className="font-medium text-muted-foreground text-xs">
+									<span className="text-caption text-muted-foreground">
 										{unit}
 									</span>
 								)}
 							</div>
 						) : (
-							<div className="font-bold text-lg text-muted-foreground leading-none">
-								—
-							</div>
+							<div className="text-muted-foreground text-title">—</div>
 						)}
 
 						{metric.id === "violations" && ready && (

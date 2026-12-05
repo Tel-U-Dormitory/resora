@@ -14,7 +14,12 @@
 }
 @media (max-width: 1023px), (pointer: coarse) {
 	:is(.resora-administration, .resora-administration-dialog)
-		:is(button:not([data-resora-icon-action]), summary) {
+		:is(
+			button:not([data-resora-icon-action]):not([class^="n-"]):not(
+				[data-resora-button]
+			),
+			summary
+		) {
 		min-height: 44px;
 		height: auto;
 	}

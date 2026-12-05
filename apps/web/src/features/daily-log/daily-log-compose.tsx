@@ -1,18 +1,11 @@
 "use client";
 
 import { Input } from "@resora/ui/components/input";
+import { Label } from "@resora/ui/components/label";
 import { Select } from "@resora/ui/components/select";
 import { Textarea } from "@resora/ui/components/textarea";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import {
-	Building2,
-	CalendarDays,
-	ImagePlus,
-	Lock,
-	TriangleAlert,
-	UsersRound,
-	X,
-} from "lucide-react";
+import { ImagePlus, Lock, TriangleAlert, X } from "lucide-react";
 import type { Route } from "next";
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useRef, useState } from "react";
@@ -22,7 +15,7 @@ import {
 	ListMessage,
 	ListRow,
 	ListSkeleton,
-	SectionLabel,
+	Segmented,
 } from "@/components/native/list";
 import { Page } from "@/components/native/page";
 import { Button } from "@/components/ui/button";
@@ -34,7 +27,6 @@ import {
 } from "@/utils/image-upload";
 import { trpc, trpcClient } from "@/utils/trpc";
 import { Field } from "./daily-log-feed";
-import { Avatar } from "./daily-log-post";
 import {
 	DAILY_LOG_ACTIVITY_LABELS,
 	DAILY_LOG_ACTIVITY_TYPES,
@@ -80,15 +72,7 @@ async function uploadPhoto(file: File) {
 	});
 }
 
-export function DailyLogCompose({
-	logId,
-	authorName,
-	userId,
-}: {
-	logId?: string;
-	authorName: string;
-	userId: string;
-}) {
+export function DailyLogCompose({ logId }: { logId?: string }) {
 	const router = useRouter();
 	const queryClient = useQueryClient();
 	const fileInput = useRef<HTMLInputElement>(null);
@@ -274,12 +258,6 @@ export function DailyLogCompose({
 		save.mutate(send);
 	};
 
-	const contextIcons = {
-		GEDUNG: <Building2 size={14} aria-hidden="true" />,
-		DEPARTEMEN: <UsersRound size={14} aria-hidden="true" />,
-		KEGIATAN: <CalendarDays size={14} aria-hidden="true" />,
-	};
-
 	return (
 		<Page
 			task
@@ -302,45 +280,48 @@ export function DailyLogCompose({
 				}}
 			>
 				{isSubmitted && (
-					<p className="rounded-xl bg-[var(--info-tint)] px-3 py-2 text-[var(--info)] text-sm leading-5">
+					<p className="rounded-xl bg-[var(--info-tint)] px-3 py-2 text-[var(--info)] text-body">
 						Laporan ini sudah terkirim. Koreksi akan tercatat di riwayat
 						perubahan dan terlihat oleh pengawas.
 					</p>
 				)}
 
-				<div className="flex items-start gap-3">
-					<Avatar name={authorName} userId={userId} />
-					<div className="grid min-w-0 flex-1 gap-1.5">
-						<label htmlFor={`${formId}-summary`} className="sr-only">
-							Ringkasan aktivitas
-						</label>
-						<Textarea
-							id={`${formId}-summary`}
-							rows={2}
-							maxLength={DAILY_LOG_SUMMARY_MAX}
-							placeholder="Apa aktivitas atau kejadian hari ini?"
-							value={form.summary}
-							aria-invalid={touched && Boolean(errors.summary)}
-							aria-describedby={`${formId}-summary-hint`}
-							onChange={(event) =>
-								update({ summary: event.target.value.replace(/\n/g, " ") })
-							}
-							className="min-h-16 resize-none border-0 bg-transparent px-0 font-semibold text-base shadow-none focus-visible:ring-0 dark:bg-transparent"
-						/>
-						<p
-							id={`${formId}-summary-hint`}
-							className={cn(
-								"text-xs",
-								touched && errors.summary
-									? "text-danger"
-									: "text-text-secondary",
-							)}
-						>
+				<div className="grid gap-1.5">
+					<Label
+						htmlFor={`${formId}-summary`}
+						className="text-foreground text-label"
+					>
+						Ringkasan
+					</Label>
+					<Textarea
+						id={`${formId}-summary`}
+						rows={2}
+						maxLength={DAILY_LOG_SUMMARY_MAX}
+						placeholder="Apa aktivitas atau kejadian hari ini?"
+						value={form.summary}
+						aria-invalid={touched && Boolean(errors.summary)}
+						aria-describedby={`${formId}-summary-hint`}
+						onChange={(event) =>
+							update({ summary: event.target.value.replace(/\n/g, " ") })
+						}
+						className="min-h-0 resize-none"
+					/>
+					<p
+						id={`${formId}-summary-hint`}
+						className={cn(
+							"flex justify-between gap-3 font-normal text-caption",
+							touched && errors.summary ? "text-danger" : "text-text-secondary",
+						)}
+					>
+						<span>
 							{touched && errors.summary
 								? errors.summary
-								: `${form.summary.length}/${DAILY_LOG_SUMMARY_MAX} · ringkasan tampil sebagai judul`}
-						</p>
-					</div>
+								: "Tampil sebagai judul laporan."}
+						</span>
+						<span className="shrink-0 tabular-nums">
+							{form.summary.length}/{DAILY_LOG_SUMMARY_MAX}
+						</span>
+					</p>
 				</div>
 
 				<Field label="Uraian (opsional)" id={`${formId}-body`}>
@@ -355,9 +336,12 @@ export function DailyLogCompose({
 				</Field>
 
 				<section aria-labelledby={`${formId}-photos`} className="grid gap-2">
-					<SectionLabel id={`${formId}-photos`}>
-						Foto dokumentasi ({photos.length}/{opts.maxImages})
-					</SectionLabel>
+					<h2 id={`${formId}-photos`} className="text-foreground text-label">
+						Foto dokumentasi{" "}
+						<span className="font-normal text-text-secondary tabular-nums">
+							({photos.length}/{opts.maxImages})
+						</span>
+					</h2>
 					{opts.attachmentsAvailable ? (
 						<div className="bal-thumbs">
 							{photos.map((photo, index) => (
@@ -408,33 +392,30 @@ export function DailyLogCompose({
 							/>
 						</div>
 					) : (
-						<p className="rounded-xl bg-surface-subtle px-3 py-2 text-sm text-text-secondary leading-5">
+						<p className="rounded-xl bg-surface-subtle px-3 py-2 text-body text-text-secondary">
 							Lampiran foto belum tersedia di server ini. Laporan tetap dapat
 							dikirim tanpa foto.
 						</p>
 					)}
-					<p className="text-text-secondary text-xs leading-5">
+					<p className="font-normal text-caption text-text-secondary">
 						Hindari foto yang memperlihatkan wajah atau data pribadi penghuni.
 						Foto hanya untuk internal dan tidak otomatis dipublikasikan.
 					</p>
 				</section>
 
 				<fieldset className="grid gap-2 border-0 p-0">
-					<legend className="mb-2 font-semibold text-sm">Konteks</legend>
-					<div className="n-chip-row">
-						{(["GEDUNG", "DEPARTEMEN", "KEGIATAN"] as const).map((code) => (
-							<button
-								key={code}
-								type="button"
-								aria-pressed={form.contextType === code}
-								className="n-chip"
-								onClick={() => update({ contextType: code })}
-							>
-								{contextIcons[code]}
-								{DAILY_LOG_CONTEXT_LABELS[code]}
-							</button>
-						))}
-					</div>
+					<legend className="mb-1.5 text-foreground text-label">Konteks</legend>
+					<Segmented
+						label="Jenis konteks"
+						value={form.contextType}
+						onChange={(contextType) => update({ contextType })}
+						options={(["GEDUNG", "DEPARTEMEN", "KEGIATAN"] as const).map(
+							(code) => ({
+								value: code,
+								label: DAILY_LOG_CONTEXT_LABELS[code],
+							}),
+						)}
+					/>
 					{form.contextType === "GEDUNG" && (
 						<Select
 							aria-label="Gedung"
@@ -477,7 +458,7 @@ export function DailyLogCompose({
 								))}
 							</Select>
 						) : (
-							<p className="text-danger text-sm">
+							<p className="text-body text-danger">
 								Belum ada kegiatan yang mengundangmu. Pilih Gedung atau
 								Departemen.
 							</p>
@@ -485,7 +466,7 @@ export function DailyLogCompose({
 				</fieldset>
 
 				<fieldset className="grid gap-2 border-0 p-0">
-					<legend className="mb-2 font-semibold text-sm">
+					<legend className="mb-1.5 text-foreground text-label">
 						Jenis aktivitas
 					</legend>
 					<div className="flex flex-wrap gap-2">
@@ -539,7 +520,7 @@ export function DailyLogCompose({
 						leading={<Lock />}
 						tone={form.isRestricted ? "danger" : "neutral"}
 						title="Laporan terbatas"
-						supporting="Hanya kamu dan pengawas (Pimpinan SR/KADEP) yang dapat melihat. Gunakan untuk kejadian sensitif."
+						supporting="Kejadian sensitif: hanya kamu & Pimpinan SR/KADEP."
 						pressed={form.isRestricted}
 						onClick={() => update({ isRestricted: !form.isRestricted })}
 					/>

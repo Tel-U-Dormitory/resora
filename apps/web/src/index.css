@@ -11,6 +11,7 @@
 @import "./styles/workspace-mobile.css";
 @import "./styles/native.css";
 @import "./styles/daily-log.css";
+@import "./styles/ds-tokens.css";
 
 .resora-scan-line {
 	animation: resora-scan-line 2.4s ease-in-out infinite;

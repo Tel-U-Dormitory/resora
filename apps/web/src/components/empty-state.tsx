@@ -183,11 +183,9 @@ export function EmptyState({
 			className={`flex flex-col items-center justify-center text-center ${compact ? "px-3 py-4" : "px-4 py-7 sm:py-9"}`}
 		>
 			<EmptyIllustration variant={variant} />
-			<h3 className="font-bold text-foreground text-sm sm:text-base">
-				{title}
-			</h3>
+			<h3 className="text-foreground text-subtitle">{title}</h3>
 			{description && (
-				<p className="mt-1 max-w-xs text-muted-foreground text-xs leading-relaxed">
+				<p className="mt-1 max-w-xs font-normal text-caption text-muted-foreground">
 					{description}
 				</p>
 			)}

@@ -60,12 +60,13 @@
 	--page-gutter: 1rem;
 	--page-max-width: 90rem;
 	--form-max-width: 40rem;
-	--type-page: 1.25rem;
-	--type-section: 1.125rem;
-	--type-body: 0.875rem;
-	--type-small: 0.875rem;
-	--type-caption: 0.75rem;
-	--type-metric: clamp(1.5rem, 2.4vw, 1.75rem);
+	/* Legacy aliases onto the DS v2 responsive type roles (ds-tokens.css). */
+	--type-page: var(--fs-headline);
+	--type-section: var(--fs-title);
+	--type-body: var(--fs-body);
+	--type-small: var(--fs-support);
+	--type-caption: var(--fs-caption);
+	--type-metric: var(--fs-metric);
 	/* Elevation (MaterialM) */
 	--elevation-card: 0px 1px 4px 0px #8592ad33;
 	--elevation-card-hover: 0px 12px 30px -2px #3a4b7424;
@@ -164,8 +165,8 @@
 }
 
 body:has(.resora-workspace) {
-	line-height: 1.5;
-	font-size: 0.875rem;
+	line-height: var(--lh-body);
+	font-size: var(--fs-body);
 	color: var(--text-secondary);
 	background: var(--canvas);
 }
@@ -193,13 +194,43 @@ body:has(.resora-workspace) {
 	) {
 	border-radius: var(--workspace-radius-button);
 }
+/* Field outlines sit halfway between the control border and the surface:
+   readable as a field without the near-black edge (user request, 2026-12). */
 :root:has(.resora-workspace)
-	:is(input:not([type="checkbox"]):not([type="radio"]), select, textarea) {
-	border-color: var(--border-control);
+:is(
+	input:not([type="checkbox"]):not([type="radio"]),
+	select,
+	textarea,
+	[data-slot="select"],
+	[data-slot="date-picker"]
+) {
+	--border-field: color-mix(in srgb, var(--border-control) 50%, var(--surface));
 	font-size: var(--type-body);
 }
 :root:has(.resora-workspace)
-	:is(button, [data-slot="button"]):not([class^="n-"]) {
+	:is(
+		input:not([type="checkbox"]):not([type="radio"]),
+		select,
+		textarea,
+		[data-slot="select"],
+		[data-slot="date-picker"]
+	):not(:focus-visible, [aria-invalid="true"], [data-popup-open]) {
+	border-color: var(--border-field);
+}
+:root:has(.resora-workspace)
+	:is(button, [data-slot="button"]):not([class^="n-"]):not(
+		[data-resora-button],
+		[class*="text-display"],
+		[class*="text-headline"],
+		[class*="text-title"],
+		[class*="text-subtitle"],
+		[class*="text-body"],
+		[class*="text-support"],
+		[class*="text-label"],
+		[class*="text-caption"],
+		[class*="text-action"],
+		[class*="text-metric"]
+	) {
 	font-size: var(--type-small);
 }
 @media (max-width: 1023px), (pointer: coarse) {
@@ -233,8 +264,13 @@ body:has(.resora-workspace) {
 	background: var(--primary);
 	color: var(--primary-foreground);
 }
+/* Legacy tab buttons only: DS v2 pill tabs and chips own their shape. */
 :root:has(.resora-workspace)
-	:is(button[role="tab"], fieldset button[aria-pressed]) {
+:is(button[role="tab"], fieldset button[aria-pressed]):not(
+	.n-segment,
+	.n-chip,
+	.resora-mode-tab
+) {
 	min-height: 2.125rem;
 	border-radius: var(--workspace-radius-sm);
 }
@@ -294,15 +330,21 @@ body:has(.resora-workspace) {
 	max-width: var(--page-max-width);
 	margin-inline: auto;
 }
-.resora-workspace main#workspace-content h1:not(.text-xs) {
+/* Default heading sizes for unstyled headings; native (n-*) components and
+   DS v2 role utilities own their own type. */
+.resora-workspace
+	main#workspace-content
+	h1:not(.text-xs):not([class^="n-"]):not([class*="text-"]) {
 	font-size: var(--type-page);
-	line-height: 1.25;
+	line-height: var(--lh-headline);
 	font-weight: 700;
 	letter-spacing: -0.025em;
 }
-.resora-workspace main#workspace-content h2:not([class*="text-"]) {
+.resora-workspace
+	main#workspace-content
+	h2:not([class*="text-"]):not([class^="n-"]):not(.n-section-label h2) {
 	font-size: var(--type-section);
-	line-height: 1.35;
+	line-height: var(--lh-title);
 	font-weight: 600;
 }
 .resora-workspace .resora-event-form {
@@ -495,7 +537,9 @@ body:has(.resora-workspace) {
 			.resora-rail-button
 		):not(.resora-nav-item):not(.resora-scan-action):not(.resora-mode-tab):not(
 			.resora-evaluator-role
-		):not(.resora-camera-btn):not(.resora-camera-segment-item):hover {
+		):not(.resora-camera-btn):not(.resora-camera-segment-item):not(
+			[data-resora-button]
+		):hover {
 		background-color: color-mix(in srgb, var(--primary) 8%, transparent);
 	}
 	:root:has(.resora-workspace)

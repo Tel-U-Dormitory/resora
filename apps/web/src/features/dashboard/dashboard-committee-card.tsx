@@ -34,15 +34,15 @@ export function DashboardCommitteeCard() {
 				</div>
 
 				{committee.isPending ? (
-					<p className="text-muted-foreground text-sm">
+					<p className="text-body text-muted-foreground">
 						Memuat riwayat kepanitiaan…
 					</p>
 				) : committee.error ? (
-					<p role="alert" className="text-danger text-sm">
+					<p role="alert" className="text-body text-danger">
 						Data keaktifan kepanitiaan belum dapat dimuat.
 					</p>
 				) : (committee.data?.items.length ?? 0) === 0 ? (
-					<p className="text-muted-foreground text-sm">
+					<p className="text-body text-muted-foreground">
 						Belum terdaftar pada kepanitiaan apa pun di periode ini.
 					</p>
 				) : (

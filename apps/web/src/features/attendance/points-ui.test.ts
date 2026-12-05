@@ -33,6 +33,8 @@ function load(file: string, modules: Record<string, unknown>) {
 			modules[name] ?? {
 				Button: "Button",
 				IconAction: "IconAction",
+				BottomSheet: "BottomSheet",
+				FilterButton: "FilterButton",
 				Card: "Card",
 				CardContent: "CardContent",
 				Select: "Select",
@@ -57,9 +59,14 @@ function nodes(value: unknown): Node[] {
 	if (!value || typeof value !== "object" || !("children" in value)) return [];
 	const node = value as Node;
 	// Native shell components take actions/FAB/trailing content as props.
-	const slots = ["actions", "toolbar", "fab", "trailing", "action"].flatMap(
-		(key) => nodes(node.props[key]),
-	);
+	const slots = [
+		"actions",
+		"toolbar",
+		"fab",
+		"trailing",
+		"action",
+		"footer",
+	].flatMap((key) => nodes(node.props[key]));
 	return [node, ...slots, ...node.children.flatMap(nodes)];
 }
 function text(value: unknown): string {
@@ -72,7 +79,10 @@ function text(value: unknown): string {
 	const slots = ["title", "supporting", "label", "actions", "fab"].map((key) =>
 		text(node.props[key]),
 	);
-	return [...slots, text(node.children)].join(" ");
+	const menu = Array.isArray(node.props.menu)
+		? (node.props.menu as { label: string }[]).map((item) => item.label)
+		: [];
+	return [...slots, ...menu, text(node.children)].join(" ");
 }
 function report(periodId = "period-a", count = 16) {
 	return {
@@ -206,6 +216,7 @@ function fixture() {
 		content: string;
 		filename: string;
 	}>();
+	const toasts: string[] = [];
 	const scope = {
 		react: {
 			useState: (initial: unknown) => {
@@ -228,6 +239,12 @@ function fixture() {
 		},
 		"@resora/api/modules/attendance/points.contracts": presentation,
 		"@/components/event-feedback": { eventErrorMessage: () => "safe error" },
+		sonner: {
+			toast: {
+				success: (message: string) => toasts.push(message),
+				error: (message: string) => toasts.push(message),
+			},
+		},
 		"@/utils/participant-page": { participantPage },
 		"@/utils/trpc": {
 			trpc: {
@@ -280,6 +297,8 @@ function fixture() {
 				Checkbox: "Checkbox",
 				Button: "Button",
 				IconAction: "IconAction",
+				BottomSheet: "BottomSheet",
+				FilterButton: "FilterButton",
 				Card: "Card",
 				CardContent: "CardContent",
 				Tabs: "Tabs",
@@ -330,6 +349,7 @@ function fixture() {
 		button,
 		link,
 		observed: () => ({ retries, downloads, removed, revoked }),
+		toasts,
 	};
 }
 
@@ -469,7 +489,7 @@ test("export uses the applied event IDs and server filename, ignores search/page
 	await saving;
 	expect(f.link.download).toBe("server-period.csv");
 	expect(f.observed()).toMatchObject({ downloads: 1, removed: 1, revoked: 1 });
-	expect(text(f.render())).toContain("seluruh anggota periode disiapkan");
+	expect(f.toasts.join(" ")).toContain("seluruh anggota periode disiapkan");
 });
 
 test("failed export retains selected period/search, reports no success and unlocks retry", async () => {
@@ -485,7 +505,7 @@ test("failed export retains selected period/search, reports no success and unloc
 	expect(f.observed().downloads).toBe(0);
 	expect(f.state[0]).toBe("period-a");
 	expect(f.state[1]).toBe("00015");
-	expect(text(f.render())).toContain("safe error");
+	expect(f.toasts).toContain("safe error");
 	expect(f.button(f.render(), "Export CSV Semua SR").props.disabled).toBe(
 		false,
 	);
@@ -530,9 +550,9 @@ test("direct route and event-list entry use backend session capability, never st
 		},
 	});
 	const list = module.default as (props: { canReadPoints: boolean }) => Node;
-	expect(text(list({ canReadPoints: true }))).toContain("Rekap Poin Kehadiran");
+	expect(text(list({ canReadPoints: true }))).toContain("Rekap poin kehadiran");
 	expect(text(list({ canReadPoints: false }))).not.toContain(
-		"Rekap Poin Kehadiran",
+		"Rekap poin kehadiran",
 	);
 });
 
@@ -551,7 +571,7 @@ test("event filter keeps draft choices separate, reveals archives without select
 	const f = fixture();
 	f.select("period-a");
 	let tree = f.render();
-	expect(text(tree)).toContain("Filter Event Penilaian");
+	expect(text(tree)).toContain("Filter event penilaian");
 	expect(recapInput(f)).toEqual({ periodId: "period-a" });
 	expect(
 		nodes(tree).filter(
@@ -581,7 +601,7 @@ test("event filter keeps draft choices separate, reveals archives without select
 	f.pending.resolve({ content: "synthetic CSV", filename: "synthetic.csv" });
 	await downloading;
 	tree = f.render();
-	(f.button(tree, "Terapkan Filter").props.onClick as () => void)();
+	(f.button(tree, "Terapkan filter").props.onClick as () => void)();
 	tree = f.render();
 	expect(recapInput(f)).toEqual({
 		periodId: "period-a",
@@ -611,7 +631,7 @@ test("reset/empty selections apply explicitly, preserve SR rows, refresh and res
 	(f.button(tree, "Kosongkan").props.onClick as () => void)();
 	tree = f.render();
 	expect(recapInput(f)).toEqual({ periodId: "period-a" });
-	(f.button(tree, "Terapkan Filter").props.onClick as () => void)();
+	(f.button(tree, "Terapkan filter").props.onClick as () => void)();
 	tree = f.render();
 	expect(recapInput(f)).toEqual({ periodId: "period-a", selectedEventIds: [] });
 	f.recap.data.events = [];
@@ -628,7 +648,7 @@ test("reset/empty selections apply explicitly, preserve SR rows, refresh and res
 	(f.button(tree, "Reset default").props.onClick as () => void)();
 	tree = f.render();
 	expect(recapInput(f)).toEqual({ periodId: "period-a", selectedEventIds: [] });
-	(f.button(tree, "Terapkan Filter").props.onClick as () => void)();
+	(f.button(tree, "Terapkan filter").props.onClick as () => void)();
 	tree = f.render();
 	expect(recapInput(f)).toEqual({ periodId: "period-a" });
 	f.select("period-b");
@@ -645,7 +665,7 @@ test("ineligible-selection errors retain draft and block export; reset/apply can
 	let tree = f.render();
 	checkbox(tree, "points-event-event-b", false);
 	tree = f.render();
-	(f.button(tree, "Terapkan Filter").props.onClick as () => void)();
+	(f.button(tree, "Terapkan filter").props.onClick as () => void)();
 	f.recap.error = Error("event became ineligible");
 	tree = f.render();
 	expect(text(tree)).toContain("safe error");
@@ -657,10 +677,10 @@ test("ineligible-selection errors retain draft and block export; reset/apply can
 	expect(f.state[3]).toEqual(["event-a"]);
 	(f.button(tree, "Reset default").props.onClick as () => void)();
 	tree = f.render();
-	(f.button(tree, "Terapkan Filter").props.onClick as () => void)();
+	(f.button(tree, "Terapkan filter").props.onClick as () => void)();
 	tree = f.render();
 	expect(recapInput(f)).toEqual({ periodId: "period-a" });
-	(f.button(tree, "Terapkan Filter").props.onClick as () => void)();
+	(f.button(tree, "Terapkan filter").props.onClick as () => void)();
 	expect(f.observed().retries).toBe(1);
 });
 

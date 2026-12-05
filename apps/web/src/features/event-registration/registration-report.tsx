@@ -4,12 +4,15 @@ import {
 	type RegistrationReportStatus,
 	registrationReportStatusSchema,
 } from "@resora/api/modules/activity/activity.contracts";
+import { Label } from "@resora/ui/components/label";
 import { Select } from "@resora/ui/components/select";
 import { useQuery } from "@tanstack/react-query";
 import { TRPCClientError } from "@trpc/client";
 import { Download } from "lucide-react";
 import type { Route } from "next";
 import { useEffect, useRef, useState } from "react";
+import { toast } from "sonner";
+import { FilterBar } from "@/components/native/filter";
 import { Page } from "@/components/native/page";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -25,6 +28,12 @@ const dateTime = new Intl.DateTimeFormat("id-ID", {
 });
 const countFormat = new Intl.NumberFormat("id-ID");
 
+const STATUS_SUMMARY = {
+	ALL: "Semua status peserta",
+	REGISTERED: "Peserta terdaftar",
+	CANCELLED: "Peserta dibatalkan",
+} as const;
+
 export function RegistrationReport({
 	accountId,
 	departmentCode,
@@ -36,8 +45,6 @@ export function RegistrationReport({
 }) {
 	const [page, setPage] = useState(0);
 	const [status, setStatus] = useState<RegistrationReportStatus>("ALL");
-	const [message, setMessage] = useState("");
-	const [exportError, setExportError] = useState(false);
 	const [accessLost, setAccessLost] = useState(false);
 	const [exporting, setExporting] = useState(false);
 	const exportRequest = useRef<AbortController | null>(null);
@@ -85,8 +92,6 @@ export function RegistrationReport({
 		const request = new AbortController();
 		exportRequest.current = request;
 		setExporting(true);
-		setExportError(false);
-		setMessage("");
 		try {
 			const csv = await trpcClient.activity.exportRegistrationReport.query(
 				{ eventId, status },
@@ -103,12 +108,11 @@ export function RegistrationReport({
 			link.download = csv.filename;
 			link.click();
 			URL.revokeObjectURL(url);
-			setMessage("Rekap CSV disiapkan untuk diunduh.");
+			toast.success("Rekap CSV disiapkan untuk diunduh.");
 		} catch (error) {
 			if (request.signal.aborted) return;
 			if (isScopeError(error)) setAccessLost(true);
-			setExportError(true);
-			setMessage(
+			toast.error(
 				error instanceof TRPCClientError &&
 					error.data?.code === "PAYLOAD_TOO_LARGE"
 					? "Rekap terlalu besar untuk diunduh sekaligus."
@@ -126,17 +130,22 @@ export function RegistrationReport({
 		>
 			<div className="grid w-full min-w-0 grid-cols-[minmax(0,1fr)] gap-4">
 				{!denied && (
-					<Card className="resora-panel py-0">
-						<CardContent className="p-4">
-							<label
-								htmlFor="registration-report-status"
-								className="block max-w-xs space-y-1.5 text-sm"
-							>
-								<span className="font-medium text-muted-foreground text-xs">
+					<FilterBar
+						title="Filter peserta"
+						activeCount={status === "ALL" ? 0 : 1}
+						canClear={status !== "ALL" && !exporting}
+						onClear={() => {
+							setStatus("ALL");
+							setPage(0);
+						}}
+						summary={STATUS_SUMMARY[status]}
+						fields={(prefix) => (
+							<div className="space-y-1.5">
+								<Label htmlFor={`${prefix}-registration-status`}>
 									Status peserta
-								</span>
+								</Label>
 								<Select
-									id="registration-report-status"
+									id={`${prefix}-registration-status`}
 									value={status}
 									disabled={exporting}
 									onChange={(event) => {
@@ -146,16 +155,15 @@ export function RegistrationReport({
 										if (!parsed.success) return;
 										setStatus(parsed.data);
 										setPage(0);
-										setMessage("");
 									}}
 								>
 									<option value="ALL">Semua status</option>
 									<option value="REGISTERED">Terdaftar</option>
 									<option value="CANCELLED">Dibatalkan</option>
 								</Select>
-							</label>
-						</CardContent>
-					</Card>
+							</div>
+						)}
+					/>
 				)}
 				{denied ? (
 					<p role="alert">
@@ -181,25 +189,25 @@ export function RegistrationReport({
 								<h2 className="break-words font-semibold text-foreground">
 									{data.eventTitle}
 								</h2>
-								<dl className="grid gap-3 text-sm sm:grid-cols-2">
+								<dl className="grid gap-3 text-body sm:grid-cols-2">
 									<div className="rounded-xl bg-surface-subtle p-3.5">
-										<dt className="text-muted-foreground text-xs">
+										<dt className="font-normal text-caption text-muted-foreground">
 											Pendaftar aktif
 										</dt>
-										<dd className="mt-1 font-bold text-foreground text-xl tabular-nums">
+										<dd className="mt-1 text-foreground text-title tabular-nums">
 											{countFormat.format(data.totals.active)}
 										</dd>
 									</div>
 									<div className="rounded-xl bg-surface-subtle p-3.5">
-										<dt className="text-muted-foreground text-xs">
+										<dt className="font-normal text-caption text-muted-foreground">
 											Pendaftaran dibatalkan
 										</dt>
-										<dd className="mt-1 font-bold text-foreground text-xl tabular-nums">
+										<dd className="mt-1 text-foreground text-title tabular-nums">
 											{countFormat.format(data.totals.cancelled)}
 										</dd>
 									</div>
 								</dl>
-								<p className="text-muted-foreground text-xs">
+								<p className="font-normal text-caption text-muted-foreground">
 									Angka di atas mencakup seluruh event. CSV mengikuti filter
 									status peserta. Data konfirmasi dan kehadiran belum tersedia.
 								</p>
@@ -213,14 +221,6 @@ export function RegistrationReport({
 									<Download size={15} aria-hidden="true" />
 									Unduh rekap CSV
 								</Button>
-								{message && (
-									<p
-										role={exportError ? "alert" : "status"}
-										className="text-sm"
-									>
-										{message}
-									</p>
-								)}
 							</CardContent>
 						</Card>
 						<Card className="resora-panel">
@@ -229,7 +229,7 @@ export function RegistrationReport({
 									Daftar peserta
 								</h2>
 								{data.participants.length === 0 ? (
-									<p className="text-muted-foreground text-sm">
+									<p className="text-body text-muted-foreground">
 										Tidak ada pendaftaran di halaman ini.
 									</p>
 								) : (
@@ -237,7 +237,7 @@ export function RegistrationReport({
 										{data.participants.map((row) => (
 											<li
 												key={row.registrationId}
-												className="grid gap-2 py-3.5 text-sm sm:grid-cols-2 sm:items-center"
+												className="grid gap-2 py-3.5 text-body sm:grid-cols-2 sm:items-center"
 											>
 												<div className="min-w-0 space-y-1">
 													<p className="break-words font-semibold text-foreground">
@@ -246,8 +246,8 @@ export function RegistrationReport({
 													<span
 														className={
 															row.status === "REGISTERED"
-																? "inline-flex items-center rounded-md bg-success-tint px-2.5 py-0.5 font-semibold text-success text-xs"
-																: "inline-flex items-center rounded-md bg-danger-tint px-2.5 py-0.5 font-semibold text-danger text-xs"
+																? "inline-flex items-center rounded-md bg-success-tint px-2.5 py-0.5 text-caption text-success"
+																: "inline-flex items-center rounded-md bg-danger-tint px-2.5 py-0.5 text-caption text-danger"
 														}
 													>
 														{row.status === "REGISTERED"
@@ -255,7 +255,7 @@ export function RegistrationReport({
 															: "Dibatalkan"}
 													</span>
 												</div>
-												<div className="text-muted-foreground text-xs sm:text-right">
+												<div className="font-normal text-caption text-muted-foreground sm:text-right">
 													<p>
 														Didaftarkan{" "}
 														{dateTime.format(new Date(row.registeredAt))} WIB
@@ -280,7 +280,7 @@ export function RegistrationReport({
 										>
 											Sebelumnya
 										</Button>
-										<span className="text-sm">Halaman {page + 1}</span>
+										<span className="text-body">Halaman {page + 1}</span>
 										<Button
 											variant="outline"
 											disabled={!data.hasMore}

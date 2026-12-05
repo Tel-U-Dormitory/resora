@@ -54,8 +54,8 @@ export default function EventForm({
 		return (
 			<Card>
 				<CardContent className="space-y-4">
-					<h1 className="font-semibold text-lg">Form belum dapat dimuat</h1>
-					<p role="alert" className="text-muted-foreground text-sm">
+					<h1 className="text-title">Form belum dapat dimuat</h1>
+					<p role="alert" className="text-body text-muted-foreground">
 						{eventErrorMessage(loadError)}
 					</p>
 					<div className="flex flex-wrap items-center gap-4">
@@ -70,7 +70,7 @@ export default function EventForm({
 							Coba kembali
 						</Button>
 						<Link
-							className="focus-ring rounded-lg text-primary text-sm"
+							className="focus-ring rounded-lg text-body text-primary"
 							href={dtOnlyScope ? "/dt?tab=events" : "/events?view=manage"}
 						>
 							{dtOnlyScope ? "Kembali ke Kelola DT" : "Kembali ke daftar event"}
@@ -85,7 +85,7 @@ export default function EventForm({
 			(detail.data.event.status !== "DRAFT" && !advancedMode))
 	)
 		return (
-			<p role="alert" className="text-sm">
+			<p role="alert" className="text-body">
 				Event ini tidak dapat diedit dengan izin atau status saat ini.
 			</p>
 		);

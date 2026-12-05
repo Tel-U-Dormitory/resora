@@ -1,6 +1,12 @@
 "use client";
 
-import { ArrowLeft } from "lucide-react";
+import {
+	DropdownMenu,
+	DropdownMenuContent,
+	DropdownMenuItem,
+	DropdownMenuTrigger,
+} from "@resora/ui/components/dropdown-menu";
+import { ArrowLeft, EllipsisVertical } from "lucide-react";
 import type { Route } from "next";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -18,6 +24,7 @@ export function Page({
 	back,
 	onBack,
 	actions,
+	menu,
 	toolbar,
 	banner,
 	fab,
@@ -31,8 +38,10 @@ export function Page({
 	back?: Route | true;
 	/** Optional in-memory back handler (overrides router back when provided). */
 	onBack?: () => void;
-	/** At most two icon actions plus overflow; use `AppBarAction`. */
+	/** One icon action (search, refresh); use `AppBarAction`. */
 	actions?: ReactNode;
+	/** Secondary actions, collected behind a single "more" (⋮) button. */
+	menu?: AppBarMenuItem[];
 	/** Segmented control or chip row pinned under the app bar. */
 	toolbar?: ReactNode;
 	/** Offline/stale notice shown under the bar. */
@@ -74,9 +83,10 @@ export function Page({
 						<h1 className="n-appbar-title">{title}</h1>
 						{subtitle && <p className="n-appbar-subtitle">{subtitle}</p>}
 					</div>
-					{(actions || fab) && (
+					{(actions || fab || Boolean(menu?.length)) && (
 						<div className="n-appbar-actions">
 							{actions}
+							{menu && menu.length > 0 && <AppBarMenu items={menu} />}
 							{fab && <div className="n-appbar-primary">{fab}</div>}
 						</div>
 					)}
@@ -155,6 +165,53 @@ export function AppBarAction({
 		>
 			{icon}
 		</button>
+	);
+}
+
+export type AppBarMenuItem = {
+	label: string;
+	icon?: ReactNode;
+	href?: Route;
+	onClick?: () => void;
+	danger?: boolean;
+	disabled?: boolean;
+};
+
+/** Overflow (⋮) menu for secondary screen actions. */
+export function AppBarMenu({
+	items,
+	label = "Aksi lainnya",
+}: {
+	items: AppBarMenuItem[];
+	label?: string;
+}) {
+	const router = useRouter();
+	return (
+		<DropdownMenu>
+			<DropdownMenuTrigger
+				className="n-icon-btn"
+				aria-label={label}
+				title={label}
+			>
+				<EllipsisVertical aria-hidden="true" />
+			</DropdownMenuTrigger>
+			<DropdownMenuContent align="end" className="n-menu">
+				{items.map((item) => (
+					<DropdownMenuItem
+						key={item.label}
+						variant={item.danger ? "destructive" : "default"}
+						disabled={item.disabled}
+						onClick={() => {
+							if (item.href) router.push(item.href);
+							else item.onClick?.();
+						}}
+					>
+						{item.icon}
+						{item.label}
+					</DropdownMenuItem>
+				))}
+			</DropdownMenuContent>
+		</DropdownMenu>
 	);
 }
 

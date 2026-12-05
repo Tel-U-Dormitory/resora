@@ -2,6 +2,7 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
+import { toast } from "sonner";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { trpc } from "@/utils/trpc";
 import {
@@ -23,8 +24,6 @@ const categoryLabels: Record<string, string> = {
 export function EventEvaluationCard({ eventId }: { eventId: string }) {
 	const queryClient = useQueryClient();
 	const [drafts, setDrafts] = useState<Record<string, IndicatorDraft>>({});
-	const [feedback, setFeedback] = useState("");
-	const [error, setError] = useState("");
 
 	const taskQuery = useQuery({
 		...trpc.penilaian.eventEvaluationTask.queryOptions({ eventId }),
@@ -36,13 +35,11 @@ export function EventEvaluationCard({ eventId }: { eventId: string }) {
 	const submitEvent = useMutation({
 		...trpc.penilaian.submitEventScore.mutationOptions(),
 		onSuccess: () => {
-			setError("");
-			setFeedback("Penilaian rekan event berhasil dikirim.");
+			toast.success("Penilaian rekan event berhasil dikirim.");
 			void queryClient.invalidateQueries();
 		},
 		onError: (err) => {
-			setFeedback("");
-			setError(penilaianErrorMessage(err));
+			toast.error(penilaianErrorMessage(err));
 		},
 	});
 
@@ -63,7 +60,7 @@ export function EventEvaluationCard({ eventId }: { eventId: string }) {
 				action={
 					!task.canSubmit ? (
 						<span
-							className={`rounded-full border px-2.5 py-1 font-bold text-xs ${penilaianStatusBadgeClass("FINAL")}`}
+							className={`rounded-full border px-2.5 py-1 text-caption ${penilaianStatusBadgeClass("FINAL")}`}
 						>
 							Terkunci (FINAL)
 						</span>
@@ -71,23 +68,6 @@ export function EventEvaluationCard({ eventId }: { eventId: string }) {
 				}
 			/>
 			<CardContent className="space-y-4 pt-0">
-				{feedback && (
-					<p
-						role="status"
-						className="rounded-xl border border-border bg-[var(--success-tint)] px-3.5 py-2.5 font-medium text-sm text-success"
-					>
-						{feedback}
-					</p>
-				)}
-				{error && (
-					<p
-						role="alert"
-						className="rounded-xl border border-border bg-[var(--danger-tint)] px-3.5 py-2.5 font-medium text-danger text-sm"
-					>
-						{error}
-					</p>
-				)}
-
 				<TargetEvaluationList
 					idPrefix={`ev-detail-${eventId}`}
 					targets={task.targets.map((target) => ({

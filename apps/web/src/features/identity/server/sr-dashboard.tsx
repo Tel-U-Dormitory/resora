@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import { BroadcastFeed } from "@/features/broadcast/public";
 import {
+	DashboardActions,
 	DashboardActivities,
 	DashboardCommitteeCard,
 	LiveDashboardMetrics as DashboardMetrics,
@@ -37,6 +38,7 @@ export default async function SrDashboard() {
 				initialMode={canManageDashboard ? "management" : "personal"}
 			>
 				<DashboardMetrics
+					actions={isParticipant ? <DashboardActions forms={isSr} /> : null}
 					hero={{
 						name: session.name,
 						badge: isSystem

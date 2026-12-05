@@ -217,7 +217,7 @@ export function DashboardActivities({
 						</h2>
 						{!fixture && (
 							<Link
-								className="focus-ring -my-2.5 inline-flex min-h-11 shrink-0 items-center rounded-lg px-2 font-semibold text-primary text-xs hover:underline"
+								className="focus-ring -my-2.5 inline-flex min-h-11 shrink-0 items-center rounded-lg px-2 text-caption text-primary hover:underline"
 								href="/events"
 							>
 								Lihat jadwal
@@ -275,8 +275,8 @@ export function DashboardActivities({
 									}
 									className={
 										query.data && query.isRefetchError && !forbidden
-											? "text-muted-foreground text-sm"
-											: "text-destructive text-sm"
+											? "text-body text-muted-foreground"
+											: "text-body text-destructive"
 									}
 								>
 									{forbidden
@@ -332,7 +332,10 @@ export function DashboardActivities({
 						<EmptyActivities />
 					)}
 					{!fixture && query.isRefetching && !query.error && (
-						<p className="text-muted-foreground text-xs" role="status">
+						<p
+							className="font-normal text-caption text-muted-foreground"
+							role="status"
+						>
 							Memperbarui kegiatan…
 						</p>
 					)}
@@ -345,7 +348,7 @@ export function DashboardActivities({
 						<h2 className="resora-mm-card-title">Riwayat Kehadiran</h2>
 						{!fixture && (
 							<Link
-								className="focus-ring -my-2.5 inline-flex min-h-11 shrink-0 items-center rounded-lg px-2 font-semibold text-primary text-xs hover:underline"
+								className="focus-ring -my-2.5 inline-flex min-h-11 shrink-0 items-center rounded-lg px-2 text-caption text-primary hover:underline"
 								href="/attendance/history"
 							>
 								Lihat semua
@@ -375,7 +378,7 @@ export function DashboardActivities({
 					) : ownHistory.error ? (
 						<Card className="resora-panel">
 							<CardContent className="space-y-3 p-4 sm:p-5">
-								<p role="alert" className="text-destructive text-sm">
+								<p role="alert" className="text-body text-destructive">
 									{historyForbidden
 										? "Akses ke riwayat kehadiran ditolak."
 										: eventErrorMessage(ownHistory.error)}

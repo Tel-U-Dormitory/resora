@@ -40,11 +40,11 @@ export function AccountModal({
 						<DialogTitle
 							ref={titleRef}
 							tabIndex={-1}
-							className="font-bold text-lg outline-none sm:text-xl"
+							className="text-title outline-none"
 						>
 							{title}
 						</DialogTitle>
-						<DialogDescription className="text-muted-foreground text-xs sm:text-sm">
+						<DialogDescription className="font-normal text-caption text-muted-foreground">
 							{description}
 						</DialogDescription>
 					</div>

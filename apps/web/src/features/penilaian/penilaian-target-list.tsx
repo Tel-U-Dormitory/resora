@@ -118,7 +118,7 @@ export function TargetEvaluationList({
 
 	if (targets.length === 0) {
 		return (
-			<p role="status" className="text-muted-foreground text-sm">
+			<p role="status" className="text-body text-muted-foreground">
 				{emptyMessage}
 			</p>
 		);
@@ -162,7 +162,7 @@ export function TargetEvaluationList({
 			{visible.length === 0 ? (
 				<p
 					role="status"
-					className="py-4 text-center text-muted-foreground text-sm"
+					className="py-4 text-center text-body text-muted-foreground"
 				>
 					Tidak ada rekan SR yang cocok dengan filter saat ini.
 				</p>
@@ -172,9 +172,7 @@ export function TargetEvaluationList({
 						<ListRow
 							key={target.userId}
 							leading={
-								<span className="font-semibold text-sm">
-									{initials(target.name)}
-								</span>
+								<span className="text-subtitle">{initials(target.name)}</span>
 							}
 							tone={target.submission ? "success" : "primary"}
 							title={target.name}
@@ -202,7 +200,7 @@ export function TargetEvaluationList({
 			)}
 
 			{totalPages > 1 && (
-				<div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-xs">
+				<div className="flex flex-wrap items-center justify-between gap-2 pt-1 font-normal text-caption">
 					<p className="text-muted-foreground tabular-nums">
 						Halaman {safePage} dari {totalPages} · {filtered.length} rekan SR
 					</p>
@@ -269,7 +267,7 @@ export function TargetEvaluationList({
 				) : selected ? (
 					<div className="space-y-4">
 						{!canSubmit && (
-							<p role="status" className="text-muted-foreground text-sm">
+							<p role="status" className="text-body text-muted-foreground">
 								Penilaian ini belum dapat dikirim saat ini.
 							</p>
 						)}
@@ -280,7 +278,7 @@ export function TargetEvaluationList({
 									<div key={field.key} className="space-y-1">
 										<label
 											htmlFor={id}
-											className="block font-medium text-text-secondary text-xs"
+											className="block text-caption text-text-secondary"
 										>
 											{field.label}
 										</label>

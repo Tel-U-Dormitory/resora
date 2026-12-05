@@ -5,6 +5,7 @@ import { Textarea } from "@resora/ui/components/textarea";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { BarChart3, ShieldAlert, UserRound } from "lucide-react";
 import { useState } from "react";
+import { toast } from "sonner";
 import {
 	ListGroup,
 	ListMessage,
@@ -37,8 +38,6 @@ export function FormResultsPanel({
 		respondentName: string;
 	} | null>(null);
 	const [reason, setReason] = useState("");
-	const [actionError, setActionError] = useState("");
-	const [actionFeedback, setActionFeedback] = useState("");
 
 	const resultsQuery = useQuery({
 		...trpc.penilaian.forms.results.queryOptions({ formId }),
@@ -62,25 +61,23 @@ export function FormResultsPanel({
 	const excludeMutation = useMutation({
 		...trpc.penilaian.forms.excludeResponse.mutationOptions(),
 		onSuccess: () => {
-			setActionError("");
-			setActionFeedback("Respons dikecualikan dari rekap.");
+			toast.success("Respons dikecualikan dari rekap.");
 			setExclusionModal(null);
 			setReason("");
 			void queryClient.invalidateQueries();
 		},
-		onError: (err) => setActionError(penilaianErrorMessage(err)),
+		onError: (err) => toast.error(penilaianErrorMessage(err)),
 	});
 
 	const restoreMutation = useMutation({
 		...trpc.penilaian.forms.restoreResponse.mutationOptions(),
 		onSuccess: () => {
-			setActionError("");
-			setActionFeedback("Respons dipulihkan ke rekap.");
+			toast.success("Respons dipulihkan ke rekap.");
 			setExclusionModal(null);
 			setReason("");
 			void queryClient.invalidateQueries();
 		},
-		onError: (err) => setActionError(penilaianErrorMessage(err)),
+		onError: (err) => toast.error(penilaianErrorMessage(err)),
 	});
 
 	if (resultsQuery.isLoading) {
@@ -122,22 +119,15 @@ export function FormResultsPanel({
 						key={String(label)}
 						className="rounded-2xl border border-border bg-surface p-3"
 					>
-						<p className="text-[11px] text-text-secondary">{label}</p>
-						<p className="mt-0.5 font-bold text-foreground text-xl tabular-nums">
+						<p className="font-normal text-caption text-text-secondary">
+							{label}
+						</p>
+						<p className="mt-0.5 text-foreground text-title tabular-nums">
 							{val}
 						</p>
 					</div>
 				))}
 			</div>
-
-			{actionFeedback && (
-				<p
-					role="status"
-					className="rounded-xl border border-border bg-[var(--success-tint)] px-3.5 py-2.5 font-medium text-sm text-success"
-				>
-					{actionFeedback}
-				</p>
-			)}
 
 			<SectionLabel>Pilih target SR ({summary.targets.length})</SectionLabel>
 			{!summary.targets.length ? (
@@ -179,7 +169,6 @@ export function FormResultsPanel({
 								}
 								onClick={() => {
 									setSelectedTargetId(target.userId);
-									setActionFeedback("");
 								}}
 							/>
 						);
@@ -211,19 +200,19 @@ export function FormResultsPanel({
 									className="rounded-2xl border border-border bg-surface p-3.5"
 								>
 									<div className="flex items-start justify-between gap-2">
-										<p className="font-semibold text-foreground text-sm">
+										<p className="text-foreground text-subtitle">
 											{index + 1}. {q.title}
 										</p>
-										<span className="shrink-0 text-text-secondary text-xs tabular-nums">
+										<span className="shrink-0 font-normal text-caption text-text-secondary tabular-nums">
 											{q.answered} jawaban
 										</span>
 									</div>
 									{q.kind === "SCALE_5" && (
 										<div className="mt-2 space-y-1.5">
-											<p className="font-semibold text-[var(--primary-text)] text-xs">
+											<p className="text-[var(--primary-text)] text-caption">
 												Rata-rata: {formatPenilaianScore(q.average)} / 5
 											</p>
-											<div className="grid grid-cols-5 gap-1.5 text-center text-[11px]">
+											<div className="grid grid-cols-5 gap-1.5 text-center font-normal text-caption">
 												{(q.distribution ?? []).map((cnt, idx) => (
 													<div
 														key={idx}
@@ -245,7 +234,7 @@ export function FormResultsPanel({
 											{(q.options ?? []).map((opt, idx) => (
 												<div
 													key={`${q.id}-opt-${idx}`}
-													className="flex items-center justify-between rounded-lg bg-surface-subtle px-2.5 py-1.5 text-xs"
+													className="flex items-center justify-between rounded-lg bg-surface-subtle px-2.5 py-1.5 font-normal text-caption"
 												>
 													<span>{opt}</span>
 													<span className="font-bold tabular-nums">
@@ -278,17 +267,17 @@ export function FormResultsPanel({
 								>
 									<div className="flex flex-wrap items-start justify-between gap-2">
 										<div className="min-w-0">
-											<p className="font-semibold text-foreground text-sm">
+											<p className="text-foreground text-subtitle">
 												{resp.respondentName}
 											</p>
-											<p className="text-text-secondary text-xs">
+											<p className="font-normal text-caption text-text-secondary">
 												NIM/Kunci: {resp.respondentKey} ·{" "}
 												{formatFormDateTime(resp.submittedAt)}
 											</p>
 										</div>
 										<div className="flex items-center gap-2">
 											{resp.scaleTotal !== null && (
-												<span className="rounded-lg bg-surface-subtle px-2 py-1 font-bold text-xs tabular-nums">
+												<span className="rounded-lg bg-surface-subtle px-2 py-1 text-caption tabular-nums">
 													Skor {resp.scaleTotal}
 												</span>
 											)}
@@ -299,12 +288,12 @@ export function FormResultsPanel({
 									</div>
 
 									{resp.excluded && (
-										<p className="rounded-lg bg-[var(--danger-tint)] px-3 py-2 text-danger text-xs">
+										<p className="rounded-lg bg-[var(--danger-tint)] px-3 py-2 font-normal text-caption text-danger">
 											Alasan pengecualian: {resp.excluded.reason}
 										</p>
 									)}
 
-									<div className="space-y-1 border-border border-t pt-2 text-xs">
+									<div className="space-y-1 border-border border-t pt-2 font-normal text-caption">
 										{targetDetailQuery.data.perQuestion.map((q) => {
 											const val = resp.answers[q.id];
 											if (val === undefined) return null;
@@ -332,7 +321,6 @@ export function FormResultsPanel({
 											variant="outline"
 											disabled={periodFinal}
 											onClick={() => {
-												setActionError("");
 												setReason("");
 												setExclusionModal({
 													responseId: resp.id,
@@ -398,18 +386,10 @@ export function FormResultsPanel({
 				}
 			>
 				<div className="space-y-3">
-					{actionError && (
-						<p
-							role="alert"
-							className="rounded-xl border border-border bg-[var(--danger-tint)] px-3 py-2 font-medium text-danger text-xs"
-						>
-							{actionError}
-						</p>
-					)}
 					<div className="space-y-1.5">
 						<label
 							htmlFor="exclusion-reason"
-							className="font-medium text-foreground text-xs"
+							className="text-caption text-foreground"
 						>
 							Alasan wajib
 						</label>

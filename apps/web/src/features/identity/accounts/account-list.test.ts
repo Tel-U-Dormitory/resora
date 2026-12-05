@@ -10,9 +10,12 @@ function text(value: unknown): string {
 	if (Array.isArray(value)) return value.map(text).join(" ");
 	if (typeof value === "string" || typeof value === "number")
 		return String(value);
-	return value && typeof value === "object"
-		? text((value as Element).props.children)
+	if (!value || typeof value !== "object") return "";
+	const props = (value as Element).props;
+	const options = Array.isArray(props.options)
+		? (props.options as { label: string }[]).map((o) => o.label).join(" ")
 		: "";
+	return [text(props.children), text(props.toolbar), options].join(" ");
 }
 function fixture(file: string) {
 	let failure: unknown;
@@ -74,6 +77,7 @@ function fixture(file: string) {
 			RefreshCw: "RefreshCw",
 			RotateCcw: "RotateCcw",
 			Search: "Search",
+			SlidersHorizontal: "SlidersHorizontal",
 			UserCog: "UserCog",
 		},
 		"@/components/ui/button": { Button: "Button" },
@@ -85,6 +89,14 @@ function fixture(file: string) {
 			TabsTrigger: "TabsTrigger",
 		},
 		"@/components/empty-state": { EmptyState: "EmptyState" },
+		sonner: { toast: { success() {}, error() {}, warning() {}, info() {} } },
+		"@/components/native/list": { Segmented: "Segmented" },
+		"@/components/native/page": {
+			AppBarAction: "AppBarAction",
+			Fab: "Fab",
+			Page: "Page",
+		},
+		"@resora/ui/components/bottom-sheet": { BottomSheet: "BottomSheet" },
 	};
 	for (const name of ["Input", "Label", "Select", "Checkbox"])
 		mocks[`@resora/ui/components/${name.toLowerCase()}`] = { [name]: name };
@@ -200,6 +212,8 @@ test("./account-list.tsx exposes separate Akun SR and Akun DT tabs and AccountDt
 		"@/components/ui/icon-action": { IconAction: "IconAction" },
 		"@/components/ui/card": { Card: "Card", CardContent: "CardContent" },
 		"@/components/empty-state": { EmptyState: "EmptyState" },
+		"@/components/native/filter": { FilterBar: "FilterBar" },
+		sonner: { toast: { success() {}, error() {}, warning() {}, info() {} } },
 		"@resora/ui/components/tooltip": {
 			Tooltip: "Tooltip",
 			TooltipContent: "TooltipContent",

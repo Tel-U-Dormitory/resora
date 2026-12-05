@@ -24,7 +24,7 @@ export function MetadataPanel({ view }: { view: EventDetailView }) {
 			/>
 			<CardContent>
 				{data.advancedEditMode ? (
-					<p className="text-muted-foreground text-sm">
+					<p className="text-body text-muted-foreground">
 						Gunakan Edit event (SUPERADMIN) untuk perubahan administratif dengan
 						alasan dan audit.
 					</p>
@@ -44,7 +44,10 @@ export function MetadataPanel({ view }: { view: EventDetailView }) {
 							);
 						}}
 					>
-						<label htmlFor="metadata-title" className="block space-y-2 text-sm">
+						<label
+							htmlFor="metadata-title"
+							className="block space-y-2 text-body"
+						>
 							Judul
 							<Input
 								id="metadata-title"
@@ -57,7 +60,7 @@ export function MetadataPanel({ view }: { view: EventDetailView }) {
 						</label>
 						<label
 							htmlFor="metadata-description"
-							className="block space-y-2 text-sm"
+							className="block space-y-2 text-body"
 						>
 							Deskripsi
 							<Textarea

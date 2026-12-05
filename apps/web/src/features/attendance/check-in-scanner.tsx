@@ -678,12 +678,12 @@ export default function CheckInScanner() {
 	const diagnosisPanel = hasProcessedQr ? (
 		<details
 			open={phase === "error"}
-			className="resora-diagnosis rounded-xl border border-border p-3 text-sm"
+			className="resora-diagnosis rounded-xl border border-border p-3 text-body"
 		>
 			<summary className="cursor-pointer py-2 font-medium">
 				<Info aria-hidden="true" size={20} /> Lihat diagnosis
 			</summary>
-			<p className="my-2 text-muted-foreground text-xs">
+			<p className="my-2 font-normal text-caption text-muted-foreground">
 				Untuk pemeriksaan kendala perangkat. Tidak memuat koordinat mentah,
 				token QR, atau data akun. Angka jarak/akurasi server dibulatkan ke atas.
 			</p>
@@ -692,7 +692,7 @@ export default function CheckInScanner() {
 				aria-label="Hasil diagnosis lokasi"
 				value={diagnosisText}
 				rows={7}
-				className="w-full rounded-md border border-border p-2 text-base"
+				className="w-full rounded-md border border-border p-2 text-body"
 			/>
 			<Button
 				className="mt-2 min-h-11"
@@ -998,7 +998,7 @@ export default function CheckInScanner() {
 			>
 				{phase === "camera" && gpsDeniedModalOpen ? (
 					<>
-						<p role="alert" className="text-sm leading-relaxed">
+						<p role="alert" className="text-body">
 							{scannerErrorMessage("GPS_DENIED")}
 						</p>
 						<Button

@@ -20,14 +20,15 @@ import {
 	KeyRound,
 	Pencil,
 	RefreshCw,
-	RotateCcw,
 	Search,
 	Trash2,
 	UserCog,
 } from "lucide-react";
 import Link from "next/link";
 import { useRef, useState } from "react";
+import { toast } from "sonner";
 import { EmptyState } from "@/components/empty-state";
+import { FilterBar } from "@/components/native/filter";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { IconAction } from "@/components/ui/icon-action";
@@ -90,24 +91,20 @@ export default function AccountDtPanel() {
 	const totalPages = Math.max(1, Math.ceil(total / 20));
 	const currentPage = Math.min(page, totalPages);
 	const visible = filtered.slice((currentPage - 1) * 20, currentPage * 20);
-	const hasFilters = Boolean(search || buildingId || status);
 
 	return (
 		<div className="space-y-5">
 			<Card>
 				<CardContent className="p-3.5 sm:p-4">
-					<form
-						method="get"
-						className="flex flex-wrap items-end gap-3"
-						onSubmit={(event) => {
-							event.preventDefault();
+					<FilterBar
+						title="Filter akun DT"
+						activeCount={[buildingId, status].filter(Boolean).length}
+						onClear={() => {
+							setBuildingId("");
+							setStatus("");
 							setPage(1);
 						}}
-					>
-						<div className="min-w-52 flex-1 space-y-1.5">
-							<Label htmlFor="dt-account-search" className="text-xs">
-								Nama atau NIM
-							</Label>
+						search={
 							<div className="relative">
 								<Search
 									size={15}
@@ -119,67 +116,67 @@ export default function AccountDtPanel() {
 									type="search"
 									value={search}
 									maxLength={100}
-									className="pl-9"
+									className="h-11 rounded-xl pl-9"
 									onChange={(event) => {
 										setSearch(event.target.value);
 										setPage(1);
 									}}
-									placeholder="Cari akun DT…"
+									placeholder="Cari nama atau NIM…"
+									aria-label="Cari akun DT berdasarkan nama atau NIM"
 								/>
 							</div>
-						</div>
-						<div className="w-full space-y-1.5 sm:w-44">
-							<Label htmlFor="dt-account-building" className="text-xs">
-								Gedung
-							</Label>
-							<Select
-								id="dt-account-building"
-								value={buildingId}
-								onChange={(event) => {
-									setBuildingId(event.target.value);
-									setPage(1);
-								}}
-								disabled={!query.data}
-							>
-								<option value="">Semua gedung</option>
-								{buildings.map((row) => (
-									<option key={row.id} value={row.id}>
-										{row.name}
-									</option>
-								))}
-							</Select>
-						</div>
-						<div className="w-full space-y-1.5 sm:w-44">
-							<Label htmlFor="dt-account-status" className="text-xs">
-								Status akun
-							</Label>
-							<Select
-								id="dt-account-status"
-								value={status}
-								onChange={(event) => {
-									setStatus(event.target.value as "" | "active" | "inactive");
-									setPage(1);
-								}}
-							>
-								<option value="">Semua status</option>
-								<option value="active">Aktif</option>
-								<option value="inactive">Nonaktif / Diarsipkan</option>
-							</Select>
-						</div>
-						<div className="flex items-center gap-1">
-							{hasFilters && (
-								<IconAction
-									label="Hapus filter akun DT"
-									tooltip="Reset filter"
-									icon={<RotateCcw size={15} aria-hidden="true" />}
-									onClick={() => {
-										setSearch("");
-										setBuildingId("");
-										setStatus("");
-										setPage(1);
-									}}
-								/>
-							)}
+						}
+						fields={(prefix) => (
+							<>
+								<div className="space-y-1.5">
+									<Label
+										htmlFor={`${prefix}-dt-account-building`}
+										className="font-normal text-caption"
+									>
+										Gedung
+									</Label>
+									<Select
+										id={`${prefix}-dt-account-building`}
+										value={buildingId}
+										onChange={(event) => {
+											setBuildingId(event.target.value);
+											setPage(1);
+										}}
+										disabled={!query.data}
+									>
+										<option value="">Semua gedung</option>
+										{buildings.map((row) => (
+											<option key={row.id} value={row.id}>
+												{row.name}
+											</option>
+										))}
+									</Select>
+								</div>
+								<div className="space-y-1.5">
+									<Label
+										htmlFor={`${prefix}-dt-account-status`}
+										className="font-normal text-caption"
+									>
+										Status akun
+									</Label>
+									<Select
+										id={`${prefix}-dt-account-status`}
+										value={status}
+										onChange={(event) => {
+											setStatus(
+												event.target.value as "" | "active" | "inactive",
+											);
+											setPage(1);
+										}}
+									>
+										<option value="">Semua status</option>
+										<option value="active">Aktif</option>
+										<option value="inactive">Nonaktif / Diarsipkan</option>
+									</Select>
+								</div>
+							</>
+						)}
+						trailing={
 							<IconAction
 								label="Perbarui data akun DT"
 								tooltip="Perbarui data"
@@ -187,20 +184,20 @@ export default function AccountDtPanel() {
 								icon={<RefreshCw size={15} aria-hidden="true" />}
 								onClick={() => void query.refetch()}
 							/>
-						</div>
-					</form>
+						}
+					/>
 				</CardContent>
 			</Card>
 
 			{query.isPending && (
-				<p role="status" className="text-muted-foreground text-sm">
+				<p role="status" className="text-body text-muted-foreground">
 					Memuat akun Dorm Team…
 				</p>
 			)}
 			{query.error && (
 				<Card>
 					<CardContent className="space-y-4">
-						<p role="alert" className="text-destructive text-sm">
+						<p role="alert" className="text-body text-destructive">
 							{queryErrorMessage(query.error)}
 						</p>
 						<Button
@@ -246,7 +243,7 @@ export default function AccountDtPanel() {
 											) : (
 												<Link
 													href="/dt"
-													className="focus-ring inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-primary px-4 py-2 font-semibold text-primary-foreground text-xs hover:bg-primary-hover"
+													className="focus-ring inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-primary px-4 py-2 text-caption text-primary-foreground hover:bg-primary-hover"
 												>
 													<UserCog size={15} aria-hidden="true" />
 													Daftarkan di Kelola DT
@@ -264,20 +261,20 @@ export default function AccountDtPanel() {
 												>
 													<div className="flex items-start justify-between gap-2">
 														<div className="min-w-0 flex-1">
-															<p className="truncate font-bold text-foreground text-sm">
+															<p className="truncate text-foreground text-subtitle">
 																{account.name}
 															</p>
-															<p className="truncate text-muted-foreground text-xs tabular-nums">
+															<p className="truncate font-normal text-caption text-muted-foreground tabular-nums">
 																NIM: {account.nim ?? "—"}
 															</p>
 														</div>
 														<span
-															className={`shrink-0 whitespace-nowrap rounded-full px-2.5 py-0.5 font-semibold text-xs ${account.isActive ? "bg-success/10 text-success" : "bg-muted text-muted-foreground"}`}
+															className={`shrink-0 whitespace-nowrap rounded-full px-2.5 py-0.5 text-caption ${account.isActive ? "bg-success/10 text-success" : "bg-muted text-muted-foreground"}`}
 														>
 															{account.isActive ? "Aktif" : "Diarsipkan"}
 														</span>
 													</div>
-													<p className="truncate text-muted-foreground text-xs">
+													<p className="truncate font-normal text-caption text-muted-foreground">
 														{account.buildingName ?? "Belum ada gedung"} ·{" "}
 														{account.periodName ?? "Belum ada periode"}
 														{account.membershipStatus
@@ -293,7 +290,7 @@ export default function AccountDtPanel() {
 												</article>
 											))}
 										</div>
-										<table className="resora-account-table hidden w-full text-left text-sm md:table">
+										<table className="resora-account-table hidden w-full text-left text-body md:table">
 											<caption className="sr-only">
 												Daftar akun Dorm Team
 											</caption>
@@ -329,7 +326,7 @@ export default function AccountDtPanel() {
 														<td className="px-3 py-4">
 															<p className="font-medium">
 																{account.name}
-																<span className="ml-2 rounded-full border border-border bg-surface-subtle px-2 py-0.5 font-semibold text-muted-foreground text-xs">
+																<span className="ml-2 rounded-full border border-border bg-surface-subtle px-2 py-0.5 text-caption text-muted-foreground">
 																	DT
 																</span>
 															</p>
@@ -352,7 +349,7 @@ export default function AccountDtPanel() {
 																			: ""}
 																	</p>
 																	{account.startsOn && account.endsOn && (
-																		<p className="text-muted-foreground text-xs">
+																		<p className="font-normal text-caption text-muted-foreground">
 																			{account.startsOn} – {account.endsOn}
 																		</p>
 																	)}
@@ -363,7 +360,7 @@ export default function AccountDtPanel() {
 														</td>
 														<td className="px-3 py-4">
 															<span
-																className={`whitespace-nowrap rounded-full px-2.5 py-1 font-semibold text-xs ${account.isActive ? "bg-success/10 text-success" : "bg-muted text-muted-foreground"}`}
+																className={`whitespace-nowrap rounded-full px-2.5 py-1 text-caption ${account.isActive ? "bg-success/10 text-success" : "bg-muted text-muted-foreground"}`}
 															>
 																{account.isActive ? "Aktif" : "Diarsipkan"}
 															</span>
@@ -385,7 +382,7 @@ export default function AccountDtPanel() {
 					</Card>
 
 					<div className="flex flex-wrap items-center justify-between gap-3">
-						<p className="text-muted-foreground text-xs tabular-nums">
+						<p className="font-normal text-caption text-muted-foreground tabular-nums">
 							{total} akun DT · Halaman {currentPage} dari {totalPages}
 						</p>
 						<div className="flex items-center gap-1">
@@ -423,7 +420,6 @@ function AccountDtActions({
 	const [action, setAction] = useState<"edit" | "archive" | "reset" | null>(
 		null,
 	);
-	const [notice, setNotice] = useState("");
 	const [tempPassword, setTempPassword] = useState<string | null>(null);
 
 	return (
@@ -439,7 +435,6 @@ function AccountDtActions({
 								className="resora-account-action text-muted-foreground hover:bg-surface-subtle hover:text-foreground"
 								aria-label={`Edit akun DT ${account.name}`}
 								onClick={() => {
-									setNotice("");
 									setAction("edit");
 								}}
 							/>
@@ -460,7 +455,6 @@ function AccountDtActions({
 								aria-label={`Arsipkan akun DT ${account.name}`}
 								aria-disabled={!account.isActive}
 								onClick={() => {
-									setNotice("");
 									if (account.isActive) setAction("archive");
 								}}
 							/>
@@ -484,7 +478,6 @@ function AccountDtActions({
 								className="resora-account-action text-muted-foreground hover:bg-surface-subtle hover:text-foreground"
 								aria-label={`Reset password akun DT ${account.name}`}
 								onClick={() => {
-									setNotice("");
 									setAction("reset");
 								}}
 							/>
@@ -495,14 +488,6 @@ function AccountDtActions({
 					<TooltipContent>Reset password sementara</TooltipContent>
 				</Tooltip>
 			</div>
-			{notice && (
-				<p
-					role="status"
-					className="mt-2 max-w-48 text-muted-foreground text-xs"
-				>
-					{notice}
-				</p>
-			)}
 			{(action === "edit" || action === "archive") && (
 				<DtAccountMaintenanceDialog
 					key={action}
@@ -511,7 +496,7 @@ function AccountDtActions({
 					archive={action === "archive"}
 					onClose={() => setAction(null)}
 					onSuccess={() => {
-						setNotice(
+						toast.success(
 							action === "archive"
 								? "Akun DT dinonaktifkan."
 								: "Data akun DT disimpan.",
@@ -556,7 +541,6 @@ function DtAccountMaintenanceDialog({
 	const [buildingId, setBuildingId] = useState(account.buildingId ?? "");
 	const [isActive, setActive] = useState(account.isActive);
 	const [pending, setPending] = useState(false);
-	const [error, setError] = useState("");
 	const submitting = useRef(false);
 	const canEditBuilding =
 		account.membershipStatus === "ACTIVE" ||
@@ -576,7 +560,6 @@ function DtAccountMaintenanceDialog({
 					if (submitting.current) return;
 					submitting.current = true;
 					setPending(true);
-					setError("");
 					try {
 						const version = {
 							userId: account.userId,
@@ -604,7 +587,7 @@ function DtAccountMaintenanceDialog({
 						]);
 						onSuccess();
 					} catch (failure) {
-						setError(queryErrorMessage(failure));
+						toast.error(queryErrorMessage(failure));
 					} finally {
 						submitting.current = false;
 						setPending(false);
@@ -612,7 +595,7 @@ function DtAccountMaintenanceDialog({
 				}}
 			>
 				{archive ? (
-					<div className="rounded-xl border border-border bg-muted/40 p-4 text-sm">
+					<div className="rounded-xl border border-border bg-muted/40 p-4 text-body">
 						<p>
 							Akun DT ini akan dinonaktifkan dan semua sesi aktif akan dicabut.
 						</p>
@@ -676,11 +659,6 @@ function DtAccountMaintenanceDialog({
 						</div>
 					</>
 				)}
-				{error && (
-					<p role="alert" className="text-destructive text-sm">
-						{error}
-					</p>
-				)}
 				<Button
 					type="submit"
 					variant={archive ? "danger" : "primary"}
@@ -707,7 +685,6 @@ function DtPasswordResetDialog({
 	onClose: () => void;
 }) {
 	const [pending, setPending] = useState(false);
-	const [error, setError] = useState("");
 	const [copied, setCopied] = useState(false);
 
 	return (
@@ -719,7 +696,7 @@ function DtPasswordResetDialog({
 		>
 			{temporaryPassword ? (
 				<div className="space-y-4">
-					<p className="text-muted-foreground text-sm">
+					<p className="text-body text-muted-foreground">
 						Bagikan password sementara ini secara privat kepada anggota DT.
 						Password hanya tampil sekali.
 					</p>
@@ -759,15 +736,10 @@ function DtPasswordResetDialog({
 				</div>
 			) : (
 				<div className="space-y-4">
-					<p className="text-muted-foreground text-sm">
+					<p className="text-body text-muted-foreground">
 						Reset password akan mengakhiri seluruh sesi login aktif akun DT ini
 						dan mewajibkan ganti password saat login berikutnya.
 					</p>
-					{error && (
-						<p role="alert" className="text-destructive text-sm">
-							{error}
-						</p>
-					)}
 					<div className="flex justify-end gap-2">
 						<Button
 							type="button"
@@ -782,7 +754,6 @@ function DtPasswordResetDialog({
 							loading={pending}
 							onClick={async () => {
 								setPending(true);
-								setError("");
 								try {
 									const res = await trpcClient.dt.adminResetPassword.mutate({
 										userId: account.userId,
@@ -797,7 +768,7 @@ function DtPasswordResetDialog({
 									]);
 									onIssued(res.temporaryPassword);
 								} catch (failure) {
-									setError(queryErrorMessage(failure));
+									toast.error(queryErrorMessage(failure));
 								} finally {
 									setPending(false);
 								}

@@ -6,6 +6,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { TRPCClientError } from "@trpc/client";
 import { CalendarDays, Pencil } from "lucide-react";
 import { type FormEvent, useEffect, useRef, useState } from "react";
+import { toast } from "sonner";
 import { EmptyState } from "@/components/empty-state";
 import {
 	formatEventSchedule,
@@ -98,18 +99,16 @@ export function CleanDormManagement({
 			}
 			await client.invalidateQueries({ queryKey: api.pathKey() });
 			openForm(null);
-			setFeedback({ error: false, text: "Periode disimpan." });
+			toast.success("Periode disimpan.");
 		} catch (error) {
 			const code = error instanceof TRPCClientError ? error.data?.code : null;
 			if (code === "CONFLICT") await management.refetch();
-			setFeedback({
-				error: true,
-				text:
-					error instanceof TRPCClientError &&
+			toast.error(
+				error instanceof TRPCClientError &&
 					["BAD_REQUEST", "CONFLICT", "NOT_FOUND"].includes(code ?? "")
-						? error.message
-						: queryErrorMessage(error),
-			});
+					? error.message
+					: queryErrorMessage(error),
+			);
 		}
 	}
 
@@ -147,7 +146,7 @@ export function CleanDormManagement({
 									onSubmit={submit}
 								>
 									<label
-										className="grid gap-2 font-medium text-sm"
+										className="grid gap-2 text-label"
 										htmlFor="clean-dorm-period-name"
 									>
 										Nama periode
@@ -162,7 +161,7 @@ export function CleanDormManagement({
 									</label>
 									<div className="grid min-w-0 gap-4 sm:grid-cols-2">
 										<label
-											className="grid min-w-0 gap-2 font-medium text-sm"
+											className="grid min-w-0 gap-2 text-label"
 											htmlFor="clean-dorm-period-start"
 										>
 											Mulai (WIB)
@@ -180,7 +179,7 @@ export function CleanDormManagement({
 											/>
 										</label>
 										<label
-											className="grid min-w-0 gap-2 font-medium text-sm"
+											className="grid min-w-0 gap-2 text-label"
 											htmlFor="clean-dorm-period-end"
 										>
 											Selesai (WIB)
@@ -205,7 +204,7 @@ export function CleanDormManagement({
 											<p
 												id="clean-dorm-date-error"
 												role="alert"
-												className="text-danger text-sm sm:col-span-2"
+												className="text-body text-danger sm:col-span-2"
 											>
 												{feedback.text}
 											</p>
@@ -220,12 +219,12 @@ export function CleanDormManagement({
 													: "clean-dorm-building-hint"
 											}
 										>
-											<legend className="font-semibold text-sm">
+											<legend className="text-subtitle">
 												Gedung yang diperiksa
 											</legend>
 											<p
 												id="clean-dorm-building-hint"
-												className="text-muted-foreground text-sm"
+												className="text-body text-muted-foreground"
 											>
 												Periode mencakup semua kamar yang terdaftar di gedung
 												yang dipilih saat disimpan.
@@ -235,7 +234,7 @@ export function CleanDormManagement({
 													<label
 														key={building.id}
 														htmlFor={`clean-dorm-building-${building.id}`}
-														className="flex min-h-11 min-w-0 items-center gap-2 rounded-lg px-2 text-sm hover:bg-surface-subtle"
+														className="flex min-h-11 min-w-0 items-center gap-2 rounded-lg px-2 text-body hover:bg-surface-subtle"
 													>
 														<Checkbox
 															id={`clean-dorm-building-${building.id}`}
@@ -246,7 +245,7 @@ export function CleanDormManagement({
 														<span className="wrap-break-word min-w-0">
 															{building.name}
 															{building.classification && (
-																<span className="block text-muted-foreground text-xs">
+																<span className="block font-normal text-caption text-muted-foreground">
 																	{building.classification === "male"
 																		? "Putra"
 																		: "Putri"}
@@ -260,7 +259,7 @@ export function CleanDormManagement({
 												<p
 													id="clean-dorm-building-error"
 													role="alert"
-													className="text-danger text-sm"
+													className="text-body text-danger"
 												>
 													{feedback.text}
 												</p>
@@ -285,18 +284,6 @@ export function CleanDormManagement({
 											</Button>
 										)}
 									</div>
-									{feedback &&
-										!feedback.field &&
-										(feedback.error ? (
-											<CleanDormError message={feedback.text} />
-										) : (
-											<p
-												role="status"
-												className="rounded-xl border border-border bg-[var(--success-tint)] p-3 text-sm text-success"
-											>
-												{feedback.text}
-											</p>
-										))}
 								</form>
 							</CardContent>
 						</Card>
@@ -327,7 +314,7 @@ export function CleanDormManagement({
 														{period.name}
 													</h3>
 													<PeriodBadge status={period.status} />
-													<p className="text-muted-foreground text-sm">
+													<p className="text-body text-muted-foreground">
 														{formatEventSchedule(
 															period.startsAt,
 															period.endsAt,

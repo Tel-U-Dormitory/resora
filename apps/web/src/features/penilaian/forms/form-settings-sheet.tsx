@@ -14,6 +14,7 @@ import { Select } from "@resora/ui/components/select";
 import { Textarea } from "@resora/ui/components/textarea";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { trpc } from "@/utils/trpc";
 import { penilaianErrorMessage } from "../penilaian-ui";
@@ -89,28 +90,25 @@ export function FormSettingsSheet({
 	const [closesLocal, setClosesLocal] = useState(
 		existing ? toDatetimeLocalValue(existing.closesAt) : defaults.closesAt,
 	);
-	const [error, setError] = useState("");
 
 	const createMutation = useMutation({
 		...trpc.penilaian.forms.create.mutationOptions(),
 		onSuccess: (res) => {
-			setError("");
 			void queryClient.invalidateQueries();
 			onOpenChange(false);
 			onSaved(res.formId);
 		},
-		onError: (err) => setError(penilaianErrorMessage(err)),
+		onError: (err) => toast.error(penilaianErrorMessage(err)),
 	});
 
 	const updateMutation = useMutation({
 		...trpc.penilaian.forms.update.mutationOptions(),
 		onSuccess: (res) => {
-			setError("");
 			void queryClient.invalidateQueries();
 			onOpenChange(false);
 			onSaved(res.formId);
 		},
-		onError: (err) => setError(penilaianErrorMessage(err)),
+		onError: (err) => toast.error(penilaianErrorMessage(err)),
 	});
 
 	const handleAudienceChange = (next: FormAudience) => {
@@ -179,11 +177,11 @@ export function FormSettingsSheet({
 	const handleSubmit = (event: React.FormEvent) => {
 		event.preventDefault();
 		if (!title.trim()) {
-			setError("Judul formulir wajib diisi.");
+			toast.error("Judul formulir wajib diisi.");
 			return;
 		}
 		if (validationErrors.length > 0) {
-			setError(validationErrors.join(" "));
+			toast.error(validationErrors.join(" "));
 			return;
 		}
 		const payload = {
@@ -239,15 +237,6 @@ export function FormSettingsSheet({
 				onSubmit={handleSubmit}
 				className="space-y-3.5"
 			>
-				{error && (
-					<p
-						role="alert"
-						className="rounded-xl border border-border bg-[var(--danger-tint)] px-3.5 py-2.5 font-medium text-danger text-xs"
-					>
-						{error}
-					</p>
-				)}
-
 				<div className="space-y-1.5">
 					<Label htmlFor="form-title">Judul formulir</Label>
 					<Input
@@ -402,7 +391,7 @@ export function FormSettingsSheet({
 				{validationErrors.length > 0 && (
 					<div
 						role="status"
-						className="rounded-xl border border-border bg-[var(--warning-tint)] px-3.5 py-2.5 text-warning text-xs"
+						className="rounded-xl border border-border bg-[var(--warning-tint)] px-3.5 py-2.5 font-normal text-caption text-warning"
 					>
 						{validationErrors.map((msg) => (
 							<p key={msg}>{msg}</p>

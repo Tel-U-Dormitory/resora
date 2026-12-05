@@ -25,13 +25,13 @@ export function RegistrationFields({
 	return (
 		<Card>
 			<div className="space-y-1 border-border border-b p-5">
-				<h2 className="font-semibold text-base">Pengaturan pendaftaran</h2>
-				<p className="text-muted-foreground text-sm">
+				<h2 className="text-subtitle">Pengaturan pendaftaran</h2>
+				<p className="text-body text-muted-foreground">
 					Pengaturan ini disimpan terpisah dari publikasi event.
 				</p>
 			</div>
 			<CardContent className="grid min-w-0 gap-5">
-				<label className="flex min-h-11 items-center gap-3 text-sm">
+				<label className="flex min-h-11 items-center gap-3 text-body">
 					<input
 						type="checkbox"
 						className="focus-ring size-4 accent-primary"
@@ -45,7 +45,7 @@ export function RegistrationFields({
 				</label>
 				{draft.waitingListEnabled !== undefined && (
 					<div className="space-y-1">
-						<label className="flex min-h-11 items-center gap-3 text-sm">
+						<label className="flex min-h-11 items-center gap-3 text-body">
 							<input
 								type="checkbox"
 								className="focus-ring size-4 accent-primary"
@@ -63,7 +63,7 @@ export function RegistrationFields({
 						</label>
 						<p
 							id={`${id}-waiting-list`}
-							className="text-muted-foreground text-sm"
+							className="text-body text-muted-foreground"
 						>
 							Pengaturan ini disimpan untuk event ini. Pendaftaran daftar tunggu
 							belum tersedia.
@@ -72,7 +72,7 @@ export function RegistrationFields({
 				)}
 				{draft.confirmationRequired !== undefined && (
 					<div className="space-y-1">
-						<label className="flex min-h-11 items-center gap-3 text-sm">
+						<label className="flex min-h-11 items-center gap-3 text-body">
 							<input
 								type="checkbox"
 								className="focus-ring size-4 accent-primary"
@@ -93,14 +93,14 @@ export function RegistrationFields({
 							<p
 								id={`${id}-confirmation`}
 								role="alert"
-								className="text-destructive text-sm"
+								className="text-body text-destructive"
 							>
 								{errors.confirmationRequired}
 							</p>
 						) : (
 							<p
 								id={`${id}-confirmation`}
-								className="text-muted-foreground text-sm"
+								className="text-body text-muted-foreground"
 							>
 								Tersimpan untuk event dengan kuota terbatas. Konfirmasi oleh
 								peserta belum tersedia.
@@ -108,7 +108,7 @@ export function RegistrationFields({
 						)}
 					</div>
 				)}
-				<label className="flex min-h-11 items-center gap-3 text-sm">
+				<label className="flex min-h-11 items-center gap-3 text-body">
 					<input
 						type="checkbox"
 						className="focus-ring size-4 accent-primary"
@@ -121,7 +121,7 @@ export function RegistrationFields({
 					Atur jadwal pendaftaran
 				</label>
 				{!draft.hasWindow && (
-					<p className="text-muted-foreground text-sm">
+					<p className="text-body text-muted-foreground">
 						Jadwal pendaftaran belum diatur.
 					</p>
 				)}
@@ -134,7 +134,7 @@ export function RegistrationFields({
 							] as const
 						).map(([key, label]) => (
 							<div key={key} className="min-w-0 space-y-2">
-								<label htmlFor={`${id}-${key}`} className="font-medium text-sm">
+								<label htmlFor={`${id}-${key}`} className="text-label">
 									{label}
 								</label>
 								<DateTimePicker
@@ -153,7 +153,7 @@ export function RegistrationFields({
 									<p
 										id={`${id}-${key}-error`}
 										role="alert"
-										className="text-destructive text-sm"
+										className="text-body text-destructive"
 									>
 										{errors[key]}
 									</p>
@@ -165,7 +165,7 @@ export function RegistrationFields({
 				<div className="grid min-w-0 gap-4 sm:grid-cols-2">
 					<label
 						htmlFor={`${id}-quota`}
-						className="grid gap-2 self-start font-medium text-sm"
+						className="grid gap-2 self-start text-label"
 					>
 						Kuota pendaftaran
 						<Select
@@ -186,7 +186,7 @@ export function RegistrationFields({
 					</label>
 					{draft.limited && (
 						<div className="grid content-start gap-2">
-							<label htmlFor={`${id}-capacity`} className="font-medium text-sm">
+							<label htmlFor={`${id}-capacity`} className="text-label">
 								Jumlah maksimal peserta
 							</label>
 							<Input
@@ -207,7 +207,7 @@ export function RegistrationFields({
 								<p
 									id={`${id}-capacity-error`}
 									role="alert"
-									className="text-destructive text-sm"
+									className="text-body text-destructive"
 								>
 									{errors.capacity}
 								</p>

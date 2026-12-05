@@ -111,7 +111,7 @@ export function DailyLogTimeline({
 				/>
 			) : (
 				items.length > 3 && (
-					<p className="py-2 text-center text-text-secondary text-xs">
+					<p className="py-2 text-center font-normal text-caption text-text-secondary">
 						Semua laporan sudah ditampilkan.
 					</p>
 				)

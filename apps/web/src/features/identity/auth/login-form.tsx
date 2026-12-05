@@ -6,12 +6,11 @@ import { Eye, EyeOff } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import { useRef, useState } from "react";
-
+import { toast } from "sonner";
 import { ModeToggle } from "@/components/mode-toggle";
 import { Button } from "@/components/ui/button";
 import { authClient } from "@/lib/auth-client";
 import { queryClient } from "@/utils/trpc";
-
 import { formatAppVersion } from "./app-version";
 
 export default function LoginForm({
@@ -32,117 +31,64 @@ export default function LoginForm({
 	);
 	const pending = status !== "idle";
 	const submitting = useRef(false);
-	const [error, setError] = useState("");
 
 	return (
 		<div className="relative flex min-h-dvh w-full flex-col bg-background lg:flex-row">
-			{/* Left Column (Desktop Banner inspired by Reference - hidden on mobile) */}
-			<div className="relative hidden flex-col justify-between overflow-hidden bg-gradient-to-br from-[#dc2626] via-[#b91c1c] to-[#7f1d1d] p-10 text-white lg:flex lg:flex-1 xl:p-16">
-				{/* Diagonal background stripes - matching reference geometry */}
-				<svg
-					className="pointer-events-none absolute inset-0 h-full w-full opacity-25"
-					preserveAspectRatio="none"
-					viewBox="0 0 1000 800"
-					aria-hidden="true"
-				>
-					<g transform="rotate(-35 500 400)">
-						<rect
-							x="-300"
-							y="-120"
-							width="1600"
-							height="130"
-							rx="65"
-							fill="white"
-							fillOpacity="0.12"
-						/>
-						<rect
-							x="-400"
-							y="80"
-							width="1800"
-							height="190"
-							rx="95"
-							fill="white"
-							fillOpacity="0.08"
-						/>
-						<rect
-							x="-200"
-							y="340"
-							width="1400"
-							height="150"
-							rx="75"
-							fill="black"
-							fillOpacity="0.18"
-						/>
-						<rect
-							x="-350"
-							y="550"
-							width="1700"
-							height="210"
-							rx="105"
-							fill="white"
-							fillOpacity="0.1"
-						/>
-						<rect
-							x="-150"
-							y="800"
-							width="1300"
-							height="120"
-							rx="60"
-							fill="white"
-							fillOpacity="0.12"
-						/>
-					</g>
-				</svg>
-
-				{/* Top brand header */}
-				<div className="relative z-10 flex items-center justify-between">
-					<Link
-						href="/"
-						className="flex items-center gap-2.5 transition-opacity hover:opacity-90"
-					>
-						<span className="rounded-full bg-white/20 px-3.5 py-1 font-semibold text-white text-xs uppercase tracking-wider backdrop-blur-md">
-							Telkom University Dormitory
+			{/* Desktop brand panel: soft coral tint. Mobile keeps its own header below. */}
+			<aside className="relative hidden flex-col justify-between overflow-hidden bg-[#fff0f0] p-12 lg:flex lg:flex-1 xl:p-16 dark:bg-[#2a1d23]">
+				<Link href="/" className="relative z-10 flex items-center gap-3">
+					<Image
+						src="/Logo-Teldorm.png"
+						alt="Logo Telkom University Dormitory"
+						width={937}
+						height={1024}
+						priority
+						className="h-10 w-auto object-contain"
+					/>
+					<span className="font-extrabold text-foreground text-xl tracking-tight">
+						RESORA<span className="text-[#ff6f6f]">.</span>
+					</span>
+				</Link>
+				<div className="relative z-10 max-w-md">
+					<h1 className="font-extrabold text-4xl text-foreground leading-tight tracking-tight">
+						Kegiatan asrama,{" "}
+						<span className="text-[#c03838] dark:text-[#ff8a8a]">
+							tercatat dalam satu tempat
 						</span>
-					</Link>
-				</div>
-
-				{/* Center Hero: "Selamat Datang di" + Logo + RESORA (Clean Reference Style) */}
-				<div className="relative z-10 my-auto flex max-w-xl flex-col items-start py-8 text-left">
-					<p className="font-normal text-2xl text-white tracking-wide opacity-95 xl:text-3xl">
-						Selamat Datang di
-					</p>
-
-					<div className="mt-4 flex items-center gap-4">
-						<Image
-							src="/Logo-Teldorm.png"
-							alt="Logo Telkom University Dormitory"
-							width={937}
-							height={1024}
-							priority
-							className="h-16 w-auto object-contain drop-shadow-lg xl:h-20"
-						/>
-						<div>
-							<h1 className="font-black text-4xl text-white uppercase leading-none tracking-tight xl:text-5xl">
-								RESORA<span className="text-amber-300">.</span>
-							</h1>
-							<p className="mt-1.5 font-bold text-white/85 text-xs uppercase tracking-widest xl:text-sm">
-								Platform Senior Resident Asrama Tel-U
-							</p>
-						</div>
-					</div>
-
-					<p className="mt-6 max-w-md font-medium text-sm text-white/80 leading-relaxed">
+						.
+					</h1>
+					<p className="mt-5 text-muted-foreground leading-relaxed">
 						Sistem informasi dan presensi kegiatan asrama terpadu Asrama Putra &
 						Putri Telkom University.
 					</p>
 				</div>
-
-				{/* Bottom banner footer */}
-				<div className="relative z-10 flex items-center justify-between border-white/20 border-t pt-4 text-white/75 text-xs">
-					<span>RESORA &copy; {new Date().getFullYear()}</span>
-					<span>Asrama Putra & Putri Telkom University</span>
-				</div>
-			</div>
+				<p className="relative z-10 text-muted-foreground text-sm">
+					RESORA &copy; {new Date().getFullYear()} · Telkom University Dormitory
+				</p>
+				<svg
+					aria-hidden="true"
+					viewBox="0 0 400 400"
+					className="pointer-events-none absolute -right-24 -bottom-24 size-[460px] text-[#ff6f6f] opacity-15"
+				>
+					<circle
+						cx="200"
+						cy="200"
+						r="190"
+						fill="none"
+						stroke="currentColor"
+						strokeWidth="2"
+					/>
+					<circle
+						cx="200"
+						cy="200"
+						r="130"
+						fill="none"
+						stroke="currentColor"
+						strokeWidth="2"
+					/>
+					<circle cx="200" cy="200" r="70" fill="currentColor" />
+				</svg>
+			</aside>
 
 			{/* Right Column (Desktop) & Responsive Container (Mobile) */}
 			<div className="relative flex min-h-dvh flex-1 flex-col justify-between overflow-x-hidden bg-background sm:justify-center lg:w-[420px] lg:flex-none lg:justify-center lg:px-12 xl:w-[480px] xl:px-16 2xl:w-[520px]">
@@ -258,7 +204,7 @@ export default function LoginForm({
 					- Desktop: Clean, flat, uncluttered, no border, no shadow (lg:m-0 lg:p-0 lg:border-none lg:shadow-none lg:bg-transparent)
 				*/}
 				<div className="relative z-20 -mt-9 mb-6 flex-1 px-4 sm:flex-none sm:px-6 lg:m-0 lg:flex-none lg:p-0">
-					<div className="mx-auto w-full max-w-sm rounded-3xl border border-border/80 bg-surface p-6 shadow-xl backdrop-blur-xl sm:p-8 lg:rounded-none lg:border-none lg:bg-transparent lg:p-0 lg:shadow-none">
+					<div className="mx-auto w-full max-w-sm rounded-3xl border border-border/80 bg-surface p-6 shadow-xl backdrop-blur-xl sm:p-8 lg:rounded-2xl lg:border-border/60 lg:p-8 lg:shadow-sm">
 						{/* Heading - Centered on mobile */}
 						<div className="mb-6 text-center lg:text-left">
 							<h2 className="font-bold text-2xl text-foreground tracking-tight sm:text-3xl">
@@ -286,7 +232,6 @@ export default function LoginForm({
 								if (submitting.current) return;
 								submitting.current = true;
 								setStatus("processing");
-								setError("");
 								let redirecting = false;
 								try {
 									const result = await authClient.signIn.username({
@@ -294,7 +239,7 @@ export default function LoginForm({
 										password,
 									});
 									if (result.error) {
-										setError(
+										toast.error(
 											result.error.code === "SR_TENURE_EXPIRED"
 												? "maaf periode jabatan anda telah purna"
 												: result.error.code === "SR_TENURE_NOT_ACTIVE"
@@ -318,7 +263,7 @@ export default function LoginForm({
 									window.location.replace("/dashboard");
 									redirecting = true;
 								} catch {
-									setError(
+									toast.error(
 										"Tidak dapat menghubungi layanan masuk. Silakan coba kembali.",
 									);
 								} finally {
@@ -397,14 +342,6 @@ export default function LoginForm({
 							</div>
 
 							{/* Error Message */}
-							{error && (
-								<p
-									role="alert"
-									className="rounded-xl border border-destructive/20 bg-destructive/10 p-2.5 text-center text-destructive text-xs"
-								>
-									{error}
-								</p>
-							)}
 
 							{/* Submit Button */}
 							<Link

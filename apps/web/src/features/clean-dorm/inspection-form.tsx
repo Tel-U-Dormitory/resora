@@ -12,12 +12,14 @@ import {
 	inspectionDescriptionLimit,
 } from "@resora/api/modules/clean-dorm/clean-dorm.contracts";
 import type { AppRouter } from "@resora/api/routers/index";
+import { BottomSheet } from "@resora/ui/components/bottom-sheet";
 import { Textarea } from "@resora/ui/components/textarea";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { TRPCClientError } from "@trpc/client";
 import type { inferRouterOutputs } from "@trpc/server";
 import {
 	CheckCircle2,
+	ClipboardList,
 	Film,
 	ImagePlus,
 	Loader2,
@@ -29,6 +31,7 @@ import type { Route } from "next";
 import { type ChangeEvent, type FormEvent, useRef, useState } from "react";
 import { EmptyState } from "@/components/empty-state";
 import { formatEventSchedule } from "@/components/event-feedback";
+import { DetailList, ListGroup, ListRow } from "@/components/native/list";
 import { Page } from "@/components/native/page";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -147,14 +150,12 @@ function StarRating({
 								aria-hidden="true"
 								className={cn("size-5", filled ? "fill-current" : "")}
 							/>
-							<span className="font-semibold text-[11px] leading-tight">
-								{scoreValue}
-							</span>
+							<span className="text-caption">{scoreValue}</span>
 						</label>
 					);
 				})}
 			</fieldset>
-			<p className="text-muted-foreground text-xs">
+			<p className="font-normal text-caption text-muted-foreground">
 				{value !== null
 					? `Dipilih: ${value} · ${ratingLabels[value - 1]}`
 					: "Belum dinilai (pilih 1–5 bintang)"}
@@ -194,17 +195,19 @@ function SectionMediaUpload({
 		<div className="space-y-3 rounded-xl border border-border bg-surface-subtle/60 p-3.5">
 			<div className="flex flex-wrap items-start justify-between gap-2">
 				<div className="space-y-0.5">
-					<p className="font-medium text-sm">
+					<p className="text-label">
 						{title}{" "}
 						{required ? (
 							<span className="text-danger">*</span>
 						) : (
-							<span className="font-normal text-muted-foreground text-xs">
+							<span className="font-normal font-normal text-caption text-muted-foreground">
 								(opsional)
 							</span>
 						)}
 					</p>
-					<p className="text-muted-foreground text-xs">{hint}</p>
+					<p className="font-normal text-caption text-muted-foreground">
+						{hint}
+					</p>
 				</div>
 				{editable && attachmentsAvailable && remaining > 0 && (
 					<div>
@@ -229,7 +232,7 @@ function SectionMediaUpload({
 				)}
 			</div>
 			{!attachmentsAvailable && editable && (
-				<p className="rounded-lg border border-warning/30 bg-warning-tint px-3 py-2 text-warning text-xs">
+				<p className="rounded-lg border border-warning/30 bg-warning-tint px-3 py-2 font-normal text-caption text-warning">
 					Penyimpanan media R2 belum dikonfigurasi pada server ini. Unggah
 					foto/video tidak tersedia.
 				</p>
@@ -259,12 +262,12 @@ function SectionMediaUpload({
 									/>
 								)
 							) : (
-								<div className="flex h-36 items-center justify-center rounded-lg bg-surface-subtle text-muted-foreground text-xs">
+								<div className="flex h-36 items-center justify-center rounded-lg bg-surface-subtle font-normal text-caption text-muted-foreground">
 									Pratinjau tidak tersedia
 								</div>
 							)}
 							<div className="mt-2 flex items-center justify-between gap-2 px-1">
-								<div className="flex min-w-0 items-center gap-1.5 text-muted-foreground text-xs">
+								<div className="flex min-w-0 items-center gap-1.5 font-normal text-caption text-muted-foreground">
 									{item.mediaKind === "VIDEO" ? (
 										<Film aria-hidden="true" className="size-3.5 shrink-0" />
 									) : (
@@ -290,7 +293,7 @@ function SectionMediaUpload({
 								)}
 							</div>
 							{item.status === "uploading" && (
-								<div className="absolute inset-0 flex items-center justify-center gap-2 bg-surface/80 font-medium text-xs">
+								<div className="absolute inset-0 flex items-center justify-center gap-2 bg-surface/80 text-caption">
 									<Loader2
 										aria-hidden="true"
 										className="size-4 animate-spin text-primary"
@@ -299,7 +302,7 @@ function SectionMediaUpload({
 								</div>
 							)}
 							{item.status === "error" && (
-								<p className="mt-1 rounded bg-danger-tint px-2 py-1 text-danger text-xs">
+								<p className="mt-1 rounded bg-danger-tint px-2 py-1 font-normal text-caption text-danger">
 									{item.errorMessage ?? "Gagal mengunggah file."}
 								</p>
 							)}
@@ -356,6 +359,7 @@ function InspectionDraftForm({
 		odor: toLocalMediaItems(draft?.media.odor ?? []),
 	}));
 	const [confirmFinalize, setConfirmFinalize] = useState(false);
+	const [infoOpen, setInfoOpen] = useState(false);
 
 	const save = useMutation(api.saveInspectionDraft.mutationOptions());
 	const finalize = useMutation(api.finalizeInspection.mutationOptions());
@@ -596,60 +600,59 @@ function InspectionDraftForm({
 
 	return (
 		<div className="grid min-w-0 gap-4">
-			<section
-				aria-label="Informasi inspeksi"
-				className="space-y-3 rounded-xl bg-surface p-4 shadow-[var(--elevation-card)] sm:p-5"
-			>
-				<div className="flex flex-wrap items-center justify-between gap-2">
-					<div className="min-w-0 space-y-1">
-						<h2 className="wrap-break-word font-bold text-lg">
-							{inspection.roomLabel}
-						</h2>
-						<p className="wrap-break-word text-muted-foreground text-sm">
+			<section aria-label="Informasi inspeksi" className="grid gap-3">
+				<div className="flex flex-wrap items-center justify-between gap-2 px-1">
+					<div className="min-w-0">
+						<h2 className="sr-only">{inspection.roomLabel}</h2>
+						<p className="wrap-break-word text-body text-muted-foreground">
 							{inspection.buildingName} · {inspection.floorLabel}
 						</p>
 					</div>
 					<PeriodBadge status={inspection.period.status} />
 				</div>
-				<div className="grid gap-2 rounded-xl border border-border bg-surface-subtle p-3 text-sm sm:grid-cols-2">
-					<div>
-						<span className="block text-muted-foreground text-xs">
-							Nama Senior Resident
-						</span>
-						<span className="font-semibold text-foreground">
-							{inspection.inspectorName}
-						</span>
+				<ListGroup label="Detail inspeksi">
+					<ListRow
+						leading={<ClipboardList />}
+						tone="info"
+						title="Detail inspeksi"
+						supporting={`${inspection.period.name} · ${inspection.inspectorName}`}
+						onClick={() => setInfoOpen(true)}
+						chevron
+					/>
+				</ListGroup>
+				<BottomSheet
+					open={infoOpen}
+					onOpenChange={setInfoOpen}
+					title="Detail inspeksi"
+				>
+					<div className="grid gap-4">
+						<DetailList
+							items={[
+								{
+									label: "Nama Senior Resident",
+									value: inspection.inspectorName,
+								},
+								{ label: "Asal gedung", value: inspection.buildingName },
+								{
+									label: "Periode inspeksi",
+									value: `${inspection.period.name} · ${formatEventSchedule(
+										inspection.period.startsAt,
+										inspection.period.endsAt,
+									)}`,
+								},
+							]}
+						/>
+						<p className="text-muted-foreground text-support">
+							Skala penilaian: 1 = Sangat buruk · 2 = Buruk · 3 = Cukup · 4 =
+							Baik · 5 = Sangat baik
+						</p>
 					</div>
-					<div>
-						<span className="block text-muted-foreground text-xs">
-							Asal Gedung
-						</span>
-						<span className="font-semibold text-foreground">
-							{inspection.buildingName}
-						</span>
-					</div>
-					<div className="sm:col-span-2">
-						<span className="block text-muted-foreground text-xs">
-							Periode Inspeksi
-						</span>
-						<span className="font-medium text-foreground">
-							{inspection.period.name} ·{" "}
-							{formatEventSchedule(
-								inspection.period.startsAt,
-								inspection.period.endsAt,
-							)}
-						</span>
-					</div>
-				</div>
-				<p className="text-muted-foreground text-xs">
-					Skala penilaian: 1 = Sangat Buruk · 2 = Buruk · 3 = Cukup · 4 = Baik ·
-					5 = Sangat Baik
-				</p>
+				</BottomSheet>
 			</section>
 			<div className="space-y-4">
 				{!editable && !blocked && (
 					<p
-						className={`rounded-xl border p-3 text-sm ${draft?.finalizedAt ? "border-success/30 bg-success-tint font-medium text-success" : "border-border bg-surface-subtle"}`}
+						className={`rounded-xl border p-3 text-body ${draft?.finalizedAt ? "border-success/30 bg-success-tint font-semibold text-success" : "border-border bg-surface-subtle"}`}
 					>
 						{draft?.finalizedAt
 							? "Laporan ini sudah dikirim dan dikunci."
@@ -662,7 +665,7 @@ function InspectionDraftForm({
 					<form className="space-y-4" onSubmit={submit}>
 						{/* 1. Kondisi kebersihan toilet */}
 						<section className="space-y-3 rounded-xl bg-surface p-4 shadow-[var(--elevation-card)] sm:p-5">
-							<h3 className="font-semibold text-base">
+							<h3 className="text-subtitle">
 								{inspectionCriteria.bathroom}{" "}
 								<span className="text-danger">*</span>
 							</h3>
@@ -677,7 +680,7 @@ function InspectionDraftForm({
 							/>
 							<label
 								htmlFor="desc-bathroom"
-								className="grid gap-1.5 font-medium text-sm"
+								className="grid gap-1.5 text-label"
 							>
 								Deskripsi (opsional)
 								<Textarea
@@ -709,7 +712,7 @@ function InspectionDraftForm({
 
 						{/* 2. Kondisi kebersihan kamar tidur */}
 						<section className="space-y-3 rounded-xl bg-surface p-4 shadow-[var(--elevation-card)] sm:p-5">
-							<h3 className="font-semibold text-base">
+							<h3 className="text-subtitle">
 								{inspectionCriteria.room} <span className="text-danger">*</span>
 							</h3>
 							<StarRating
@@ -721,10 +724,7 @@ function InspectionDraftForm({
 									setRatings((current) => ({ ...current, room: value }))
 								}
 							/>
-							<label
-								htmlFor="desc-room"
-								className="grid gap-1.5 font-medium text-sm"
-							>
+							<label htmlFor="desc-room" className="grid gap-1.5 text-label">
 								Deskripsi (opsional)
 								<Textarea
 									id="desc-room"
@@ -755,7 +755,7 @@ function InspectionDraftForm({
 
 						{/* 3. Aroma ruangan */}
 						<section className="space-y-3 rounded-xl bg-surface p-4 shadow-[var(--elevation-card)] sm:p-5">
-							<h3 className="font-semibold text-base">
+							<h3 className="text-subtitle">
 								{inspectionCriteria.odor} <span className="text-danger">*</span>
 							</h3>
 							<StarRating
@@ -767,10 +767,7 @@ function InspectionDraftForm({
 									setRatings((current) => ({ ...current, odor: value }))
 								}
 							/>
-							<label
-								htmlFor="desc-odor"
-								className="grid gap-1.5 font-medium text-sm"
-							>
+							<label htmlFor="desc-odor" className="grid gap-1.5 text-label">
 								Deskripsi (opsional)
 								<Textarea
 									id="desc-odor"
@@ -800,7 +797,7 @@ function InspectionDraftForm({
 
 						{/* 4. Konflik antar penghuni */}
 						<section className="space-y-3 rounded-xl bg-surface p-4 shadow-[var(--elevation-card)] sm:p-5">
-							<h3 className="font-semibold text-base">
+							<h3 className="text-subtitle">
 								Apakah di kamar tersebut terdapat konflik antar penghuni?{" "}
 								<span className="text-danger">*</span>
 							</h3>
@@ -822,7 +819,7 @@ function InspectionDraftForm({
 											key={String(option.value)}
 											htmlFor={inputId}
 											className={cn(
-												"flex min-h-11 cursor-pointer items-center gap-3 rounded-xl border px-3.5 py-2.5 text-left text-sm transition-colors has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-ring has-[:focus-visible]:outline-offset-2",
+												"flex min-h-11 cursor-pointer items-center gap-3 rounded-xl border px-3.5 py-2.5 text-left text-body transition-colors has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-ring has-[:focus-visible]:outline-offset-2",
 												(!editable || busy) && "pointer-events-none opacity-50",
 												selected
 													? "border-primary bg-primary-tint font-semibold text-foreground"
@@ -858,7 +855,7 @@ function InspectionDraftForm({
 							</fieldset>
 							<label
 								htmlFor="conflict-description"
-								className="grid gap-1.5 font-medium text-sm"
+								className="grid gap-1.5 text-label"
 							>
 								<span>
 									Deskripsi kendala yang terjadi{" "}
@@ -886,7 +883,7 @@ function InspectionDraftForm({
 							</label>
 						</section>
 
-						<p role="status" className="text-muted-foreground text-sm">
+						<p role="status" className="text-body text-muted-foreground">
 							{draft?.score != null
 								? `${draft.finalizedAt ? "Nilai final" : "Nilai draf tersimpan"} ${scoreFormat.format(draft.score)} dari 5.`
 								: "Nilai tersedia setelah ketiga penilaian disimpan."}
@@ -895,7 +892,7 @@ function InspectionDraftForm({
 						{editable && (
 							<div className="space-y-3">
 								{!readyToFinalize && (
-									<div className="flex items-start gap-2 rounded-xl border border-border bg-surface-subtle p-3 text-muted-foreground text-xs">
+									<div className="flex items-start gap-2 rounded-xl border border-border bg-surface-subtle p-3 font-normal text-caption text-muted-foreground">
 										<TriangleAlert
 											aria-hidden="true"
 											className="mt-0.5 size-4 shrink-0 text-warning"
@@ -933,13 +930,13 @@ function InspectionDraftForm({
 									)}
 								</div>
 								{draft && hasUnsavedChanges && readyToFinalize && (
-									<p className="text-muted-foreground text-xs">
+									<p className="font-normal text-caption text-muted-foreground">
 										Simpan perubahan draf terlebih dahulu untuk mengaktifkan
 										kirim laporan.
 									</p>
 								)}
 								{confirmFinalize && (
-									<div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-warning/30 bg-warning-tint p-3 text-sm">
+									<div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-warning/30 bg-warning-tint p-3 text-body">
 										<p className="text-foreground">
 											Laporan yang sudah dikirim tidak dapat diubah lagi. Yakin
 											kirim laporan ini?
@@ -972,7 +969,7 @@ function InspectionDraftForm({
 						{finalize.isSuccess && (
 							<p
 								role="status"
-								className="rounded-xl bg-[var(--success-tint)] p-3 text-sm text-success"
+								className="rounded-xl bg-[var(--success-tint)] p-3 text-body text-success"
 							>
 								Laporan kebersihan kamar berhasil dikirim.
 							</p>
@@ -980,7 +977,7 @@ function InspectionDraftForm({
 						{save.isSuccess && !hasUnsavedChanges && !finalize.isSuccess && (
 							<p
 								role="status"
-								className="rounded-xl bg-[var(--success-tint)] p-3 text-sm text-success"
+								className="rounded-xl bg-[var(--success-tint)] p-3 text-body text-success"
 							>
 								Draf disimpan.
 							</p>

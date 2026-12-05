@@ -14,6 +14,7 @@ import { Textarea } from "@resora/ui/components/textarea";
 import type { inferRouterOutputs } from "@trpc/server";
 import { Check, Copy, X } from "lucide-react";
 import { type ReactNode, useRef, useState } from "react";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { dtErrorMessage } from "./dt-ui";
 
@@ -53,11 +54,11 @@ function DtDialogFrame({
 						<DialogTitle
 							ref={titleRef}
 							tabIndex={-1}
-							className="font-bold text-lg outline-none sm:text-xl"
+							className="text-title outline-none"
 						>
 							{title}
 						</DialogTitle>
-						<DialogDescription className="text-muted-foreground text-xs sm:text-sm">
+						<DialogDescription className="font-normal text-caption text-muted-foreground">
 							{description}
 						</DialogDescription>
 					</div>
@@ -98,17 +99,23 @@ export function DtCredentialsDialog({
 	return (
 		<DtDialogFrame title={title} description={subtitle} onClose={onClose}>
 			<div className="space-y-4">
-				<dl className="grid gap-3 rounded-xl border border-border bg-surface-subtle p-4 text-sm sm:grid-cols-2">
+				<dl className="grid gap-3 rounded-xl border border-border bg-surface-subtle p-4 text-body sm:grid-cols-2">
 					<div>
-						<dt className="text-muted-foreground text-xs">Nama</dt>
+						<dt className="font-normal text-caption text-muted-foreground">
+							Nama
+						</dt>
 						<dd className="font-semibold">{credentials.name}</dd>
 					</div>
 					<div>
-						<dt className="text-muted-foreground text-xs">NIM (Username)</dt>
+						<dt className="font-normal text-caption text-muted-foreground">
+							NIM (Username)
+						</dt>
 						<dd className="font-mono font-semibold">{credentials.nim}</dd>
 					</div>
 					<div className="sm:col-span-2">
-						<dt className="text-muted-foreground text-xs">Email</dt>
+						<dt className="font-normal text-caption text-muted-foreground">
+							Email
+						</dt>
 						<dd className="break-all font-medium">{credentials.email}</dd>
 					</div>
 				</dl>
@@ -155,12 +162,15 @@ export function DtCredentialsDialog({
 						</Button>
 					</div>
 					{copyNote && (
-						<p role="status" className="text-muted-foreground text-xs">
+						<p
+							role="status"
+							className="font-normal text-caption text-muted-foreground"
+						>
 							{copyNote}
 						</p>
 					)}
 				</div>
-				<p className="text-muted-foreground text-xs leading-relaxed">
+				<p className="font-normal text-caption text-muted-foreground">
 					Simpan password ini sebelum menutup dialog. Password tidak disimpan
 					dalam bentuk teks biasa dan tidak dapat dilihat kembali.
 				</p>
@@ -190,7 +200,6 @@ export function RegisterCandidateDialog({
 	}) => Promise<unknown>;
 }) {
 	const [busy, setBusy] = useState(false);
-	const [error, setError] = useState("");
 	const [name, setName] = useState("");
 	const [nim, setNim] = useState("");
 	const [email, setEmail] = useState("");
@@ -214,7 +223,6 @@ export function RegisterCandidateDialog({
 					event.preventDefault();
 					if (busy) return;
 					setBusy(true);
-					setError("");
 					try {
 						await onSubmit({
 							name: name.trim(),
@@ -227,20 +235,12 @@ export function RegisterCandidateDialog({
 						});
 						onClose();
 					} catch (err) {
-						setError(dtErrorMessage(err));
+						toast.error(dtErrorMessage(err));
 					} finally {
 						setBusy(false);
 					}
 				}}
 			>
-				{error && (
-					<p
-						role="alert"
-						className="rounded-xl border border-danger/30 bg-[var(--danger-tint)] p-3 text-danger text-sm"
-					>
-						{error}
-					</p>
-				)}
 				<div className="grid gap-4 sm:grid-cols-2">
 					<div className="space-y-1.5 sm:col-span-2">
 						<Label htmlFor="dt-reg-name">Nama lengkap</Label>
@@ -358,7 +358,6 @@ export function ActivateMembershipDialog({
 	}) => Promise<DtIssuedCredentials>;
 }) {
 	const [busy, setBusy] = useState(false);
-	const [error, setError] = useState("");
 	const [periodName, setPeriodName] = useState(member.periodName);
 	const [startsOn, setStartsOn] = useState(
 		new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Jakarta" }).format(
@@ -385,7 +384,6 @@ export function ActivateMembershipDialog({
 					event.preventDefault();
 					if (busy) return;
 					setBusy(true);
-					setError("");
 					try {
 						await onActivate({
 							membershipId: member.id,
@@ -397,20 +395,12 @@ export function ActivateMembershipDialog({
 							reason: reason.trim(),
 						});
 					} catch (err) {
-						setError(dtErrorMessage(err));
+						toast.error(dtErrorMessage(err));
 					} finally {
 						setBusy(false);
 					}
 				}}
 			>
-				{error && (
-					<p
-						role="alert"
-						className="rounded-xl border border-danger/30 bg-[var(--danger-tint)] p-3 text-danger text-sm"
-					>
-						{error}
-					</p>
-				)}
 				<div className="grid gap-4 sm:grid-cols-2">
 					<div className="space-y-1.5 sm:col-span-2">
 						<Label htmlFor="dt-act-period">Label periode</Label>
@@ -513,7 +503,6 @@ export function UpdateAssignmentDialog({
 	}) => Promise<unknown>;
 }) {
 	const [busy, setBusy] = useState(false);
-	const [error, setError] = useState("");
 	const [buildingId, setBuildingId] = useState(
 		member.buildingId ?? references.buildings[0]?.id ?? "",
 	);
@@ -533,7 +522,6 @@ export function UpdateAssignmentDialog({
 					event.preventDefault();
 					if (busy) return;
 					setBusy(true);
-					setError("");
 					try {
 						await onSubmit({
 							membershipId: member.id,
@@ -543,20 +531,12 @@ export function UpdateAssignmentDialog({
 						});
 						onClose();
 					} catch (err) {
-						setError(dtErrorMessage(err));
+						toast.error(dtErrorMessage(err));
 					} finally {
 						setBusy(false);
 					}
 				}}
 			>
-				{error && (
-					<p
-						role="alert"
-						className="rounded-xl border border-danger/30 bg-[var(--danger-tint)] p-3 text-danger text-sm"
-					>
-						{error}
-					</p>
-				)}
 				<div className="space-y-1.5">
 					<Label htmlFor="dt-assign-bldg">Gedung tugas</Label>
 					<Select
@@ -626,7 +606,6 @@ export function ExtendPeriodDialog({
 	}) => Promise<unknown>;
 }) {
 	const [busy, setBusy] = useState(false);
-	const [error, setError] = useState("");
 	const [periodName, setPeriodName] = useState(member.periodName);
 	const [endsOn, setEndsOn] = useState(member.endsOn ?? "");
 	const [reason, setReason] = useState("");
@@ -644,7 +623,6 @@ export function ExtendPeriodDialog({
 					event.preventDefault();
 					if (busy) return;
 					setBusy(true);
-					setError("");
 					try {
 						await onSubmit({
 							membershipId: member.id,
@@ -654,20 +632,12 @@ export function ExtendPeriodDialog({
 						});
 						onClose();
 					} catch (err) {
-						setError(dtErrorMessage(err));
+						toast.error(dtErrorMessage(err));
 					} finally {
 						setBusy(false);
 					}
 				}}
 			>
-				{error && (
-					<p
-						role="alert"
-						className="rounded-xl border border-danger/30 bg-[var(--danger-tint)] p-3 text-danger text-sm"
-					>
-						{error}
-					</p>
-				)}
 				<div className="space-y-1.5">
 					<Label htmlFor="dt-ext-period">Label periode</Label>
 					<Input
@@ -737,7 +707,6 @@ export function ReasonConfirmDialog({
 	onSubmit: (reason: string) => Promise<unknown>;
 }) {
 	const [busy, setBusy] = useState(false);
-	const [error, setError] = useState("");
 	const [reason, setReason] = useState(defaultReason);
 
 	return (
@@ -753,25 +722,16 @@ export function ReasonConfirmDialog({
 					event.preventDefault();
 					if (busy) return;
 					setBusy(true);
-					setError("");
 					try {
 						await onSubmit(reason.trim());
 						onClose();
 					} catch (err) {
-						setError(dtErrorMessage(err));
+						toast.error(dtErrorMessage(err));
 					} finally {
 						setBusy(false);
 					}
 				}}
 			>
-				{error && (
-					<p
-						role="alert"
-						className="rounded-xl border border-danger/30 bg-[var(--danger-tint)] p-3 text-danger text-sm"
-					>
-						{error}
-					</p>
-				)}
 				<div className="space-y-1.5">
 					<Label htmlFor="dt-confirm-reason">
 						Alasan {requireReason ? "(wajib)" : "(opsional)"}

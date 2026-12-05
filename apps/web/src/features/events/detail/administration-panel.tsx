@@ -35,7 +35,7 @@ export function AdministrationPanel({ view }: { view: EventDetailView }) {
 			/>
 			<CardContent className="space-y-4">
 				{administrativeOptions.length === 0 ? (
-					<p className="text-muted-foreground text-sm">
+					<p className="text-body text-muted-foreground">
 						{event.status === "DRAFT"
 							? "Draft memiliki sesi yang pernah digunakan atau referensi operasional/audit sehingga tidak dapat dihapus."
 							: "Perubahan visibilitas tidak tersedia pada kondisi sesi ini. Sesi aktif tidak dapat disembunyikan."}
@@ -90,7 +90,7 @@ export function AdministrationPanel({ view }: { view: EventDetailView }) {
 					>
 						<label
 							htmlFor="administrative-action"
-							className="block space-y-2 text-sm"
+							className="block space-y-2 text-body"
 						>
 							Tindakan
 							<Select
@@ -114,7 +114,7 @@ export function AdministrationPanel({ view }: { view: EventDetailView }) {
 						</label>
 						<label
 							htmlFor="administrative-reason"
-							className="block space-y-2 text-sm"
+							className="block space-y-2 text-body"
 						>
 							Alasan administratif
 							<Textarea

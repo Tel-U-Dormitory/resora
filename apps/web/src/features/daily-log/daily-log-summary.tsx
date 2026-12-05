@@ -13,6 +13,7 @@ import {
 import type { Route } from "next";
 import { useState } from "react";
 import { toast } from "sonner";
+import { FilterBar } from "@/components/native/filter";
 import {
 	ListGroup,
 	ListMessage,
@@ -21,7 +22,7 @@ import {
 	SectionLabel,
 	StatusDot,
 } from "@/components/native/list";
-import { Page } from "@/components/native/page";
+import { AppBarAction, Page } from "@/components/native/page";
 import { Button } from "@/components/ui/button";
 import { trpc, trpcClient } from "@/utils/trpc";
 import { Field } from "./daily-log-feed";
@@ -95,12 +96,20 @@ export function DailyLogSummary() {
 				result.truncated
 					? `Diekspor ${result.rows.length} baris pertama. Persempit periode untuk sisanya.`
 					: `Diekspor ${result.rows.length} laporan.`,
+				{ description: "Uraian, foto, dan catatan tidak ikut diekspor." },
 			);
 		},
 		onError: (error) => toast.error(dailyLogErrorMessage(error)),
 	});
 
 	const data = summary.data;
+	const periodName =
+		options.data?.periods.find((period) => period.periodId === periodId)
+			?.name ?? "Semua periode";
+	const filterSummary =
+		from || to
+			? `${periodName} · ${from ? shortDate(from) : "…"} – ${to ? shortDate(to) : "…"}`
+			: periodName;
 	const scopeNote =
 		options.data?.oversightScope === "DEPARTMENT"
 			? "Cakupan: laporan departemenmu."
@@ -111,57 +120,68 @@ export function DailyLogSummary() {
 			title="Ringkasan berita acara"
 			subtitle={scopeNote}
 			back="/berita-acara"
+			actions={
+				<AppBarAction
+					label={exporter.isPending ? "Menyiapkan CSV…" : "Ekspor rekap CSV"}
+					icon={<Download aria-hidden="true" />}
+					onClick={() => {
+						if (exporter.isPending) return;
+						if (!data?.total) {
+							toast.info("Belum ada laporan untuk diekspor pada filter ini.");
+							return;
+						}
+						exporter.mutate();
+					}}
+				/>
+			}
 		>
 			<div className="grid gap-5">
-				<div className="grid gap-3 rounded-2xl bg-surface p-4 shadow-[var(--elevation-card)]">
-					<Field label="Periode kepengurusan" id="summary-period">
-						<Select
-							id="summary-period"
-							value={periodId}
-							onChange={(event) => setPeriodId(event.target.value)}
-						>
-							<option value="">Semua periode</option>
-							{options.data?.periods.map((period) => (
-								<option key={period.periodId} value={period.periodId}>
-									{period.name}
-								</option>
-							))}
-						</Select>
-					</Field>
-					<div className="grid grid-cols-2 gap-3">
-						<Field label="Dari tanggal" id="summary-from">
-							<Input
-								id="summary-from"
-								type="date"
-								value={from}
-								max={to || undefined}
-								onChange={(event) => setFrom(event.target.value)}
-							/>
-						</Field>
-						<Field label="Sampai tanggal" id="summary-to">
-							<Input
-								id="summary-to"
-								type="date"
-								value={to}
-								min={from || undefined}
-								onChange={(event) => setTo(event.target.value)}
-							/>
-						</Field>
-					</div>
-					<Button
-						variant="outline"
-						className="h-11"
-						disabled={exporter.isPending || !data?.total}
-						onClick={() => exporter.mutate()}
-						leftIcon={<Download size={16} aria-hidden="true" />}
-					>
-						{exporter.isPending ? "Menyiapkan CSV…" : "Ekspor rekap CSV"}
-					</Button>
-					<p className="text-text-secondary text-xs leading-5">
-						Ekspor berisi tanggal, konteks, jenis, lokasi, ringkasan, penulis
-						dan status. Uraian, foto, dan catatan tidak ikut diekspor.
-					</p>
-				</div>
+				<FilterBar
+					title="Filter ringkasan"
+					activeCount={[periodId, from, to].filter(Boolean).length}
+					onClear={() => {
+						setPeriodId("");
+						setFrom("");
+						setTo("");
+					}}
+					summary={filterSummary}
+					fields={(prefix) => (
+						<>
+							<Field label="Periode kepengurusan" id={`${prefix}-period`}>
+								<Select
+									id={`${prefix}-period`}
+									value={periodId}
+									onChange={(event) => setPeriodId(event.target.value)}
+								>
+									<option value="">Semua periode</option>
+									{options.data?.periods.map((period) => (
+										<option key={period.periodId} value={period.periodId}>
+											{period.name}
+										</option>
+									))}
+								</Select>
+							</Field>
+							<Field label="Dari tanggal" id={`${prefix}-from`}>
+								<Input
+									id={`${prefix}-from`}
+									type="date"
+									value={from}
+									max={to || undefined}
+									onChange={(event) => setFrom(event.target.value)}
+								/>
+							</Field>
+							<Field label="Sampai tanggal" id={`${prefix}-to`}>
+								<Input
+									id={`${prefix}-to`}
+									type="date"
+									value={to}
+									min={from || undefined}
+									onChange={(event) => setTo(event.target.value)}
+								/>
+							</Field>
+						</>
+					)}
+				/>
 
 				{summary.isPending ? (
 					<ListSkeleton rows={4} label="Menghitung ringkasan…" />
@@ -196,7 +216,7 @@ export function DailyLogSummary() {
 										key={code}
 										className="grid gap-1 rounded-2xl bg-surface p-3 shadow-[var(--elevation-card)]"
 									>
-										<span className="font-bold text-foreground text-xl tabular-nums leading-6">
+										<span className="text-foreground text-title tabular-nums">
 											{data.byReviewStatus.find(
 												(row) => row.reviewStatus === code,
 											)?.total ?? 0}
@@ -235,7 +255,7 @@ export function DailyLogSummary() {
 										))}
 									</ListGroup>
 								) : (
-									<p className="text-sm text-text-secondary">
+									<p className="text-body text-text-secondary">
 										Tidak ada laporan berkonteks gedung.
 									</p>
 								)}
@@ -287,4 +307,14 @@ export function DailyLogSummary() {
 			</div>
 		</Page>
 	);
+}
+
+const shortDateFormat = new Intl.DateTimeFormat("id-ID", {
+	day: "numeric",
+	month: "short",
+	timeZone: "UTC",
+});
+
+function shortDate(value: string) {
+	return shortDateFormat.format(new Date(`${value}T00:00:00Z`));
 }

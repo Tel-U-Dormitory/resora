@@ -5,8 +5,10 @@ import {
 	DialogDescription,
 	DialogTitle,
 } from "@resora/ui/components/dialog";
+import { Select } from "@resora/ui/components/select";
 import { X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { toast } from "sonner";
 import type { DashboardFixture, DashboardMetric } from "./dashboard.contracts";
 import { useDashboardPreview } from "./dashboard-preview-context";
 
@@ -29,10 +31,6 @@ export function DashboardExportDialog({
 		) ?? [];
 	const [format, setFormat] = useState<"xlsx" | "pdf">(formats[0] ?? "xlsx");
 	const [pending, setPending] = useState(false);
-	const [message, setMessage] = useState<{
-		kind: "status" | "alert";
-		text: string;
-	} | null>(null);
 	const active = useRef<AbortController | null>(null);
 	useEffect(() => () => active.current?.abort(), []);
 	const changeOpen = (next: boolean) => {
@@ -40,7 +38,6 @@ export function DashboardExportDialog({
 			active.current?.abort();
 			active.current = null;
 			setPending(false);
-			setMessage(null);
 		}
 		onOpenChange(next);
 	};
@@ -56,7 +53,6 @@ export function DashboardExportDialog({
 		const controller = new AbortController();
 		active.current = controller;
 		setPending(true);
-		setMessage(null);
 		try {
 			const { requestDashboardExport, decodePreviewFile } = await import(
 				"./dashboard-preview-export"
@@ -85,19 +81,16 @@ export function DashboardExportDialog({
 			link.download = file.fileName;
 			link.click();
 			setTimeout(() => URL.revokeObjectURL(url), 1000);
-			setMessage({
-				kind: "status",
-				text: `Unduhan contoh ${format.toUpperCase()} dimulai (${file.rowCount} baris ringkasan). Ini data sintetis; tidak ada audit atau laporan operasional yang dibuat.`,
-			});
+			toast.success(
+				`Unduhan contoh ${format.toUpperCase()} dimulai (${file.rowCount} baris ringkasan). Ini data sintetis; tidak ada audit atau laporan operasional yang dibuat.`,
+			);
 		} catch (error) {
 			if (!controller.signal.aborted)
-				setMessage({
-					kind: "alert",
-					text:
-						error instanceof Error
-							? error.message
-							: "Contoh laporan gagal dimuat. Coba kembali.",
-				});
+				toast.error(
+					error instanceof Error
+						? error.message
+						: "Contoh laporan gagal dimuat. Coba kembali.",
+				);
 		} finally {
 			if (active.current === controller) {
 				active.current = null;
@@ -111,10 +104,10 @@ export function DashboardExportDialog({
 				<div className="space-y-5">
 					<div className="flex items-start justify-between gap-3">
 						<div className="space-y-2">
-							<DialogTitle className="font-semibold text-xl">
+							<DialogTitle className="text-title">
 								Ekspor contoh {metric.title.toLowerCase()}
 							</DialogTitle>
-							<DialogDescription className="text-muted-foreground text-sm">
+							<DialogDescription className="text-body text-muted-foreground">
 								Unduh file sintetis untuk meninjau format. File ini bukan
 								laporan operasional dan tidak berisi data anggota nyata.
 							</DialogDescription>
@@ -128,7 +121,7 @@ export function DashboardExportDialog({
 							<X size={18} aria-hidden="true" />
 						</button>
 					</div>
-					<dl className="space-y-3 text-sm">
+					<dl className="space-y-3 text-body">
 						<div>
 							<dt className="text-muted-foreground">Jenis laporan</dt>
 							<dd>Ringkasan {metric.title.toLowerCase()}</dd>
@@ -144,25 +137,27 @@ export function DashboardExportDialog({
 							</dd>
 						</div>
 					</dl>
-					<label className="grid gap-2 text-sm">
+					<div className="grid gap-2 text-body">
 						Periode laporan
-						<select
-							className="min-h-11 w-full rounded-xl border border-border bg-surface px-3"
+						<Select
+							aria-label="Periode laporan"
+							className="w-full"
 							disabled={pending}
 							value={metric.period.label}
 							onChange={() => {}}
 						>
 							<option>{metric.period.label}</option>
-						</select>
-					</label>
-					<p className="text-muted-foreground text-sm">
+						</Select>
+					</div>
+					<p className="text-body text-muted-foreground">
 						Preview hanya menyediakan periode dan cakupan yang tercantum. Filter
 						departemen serta field sensitif menunggu kontrak modul sumber.
 					</p>
-					<label className="grid gap-2 text-sm">
+					<div className="grid gap-2 text-body">
 						Format file
-						<select
-							className="min-h-11 w-full rounded-xl border border-border bg-surface px-3"
+						<Select
+							aria-label="Format file"
+							className="w-full"
 							value={format}
 							disabled={pending}
 							onChange={(event) =>
@@ -174,17 +169,12 @@ export function DashboardExportDialog({
 									{item === "xlsx" ? "Excel (.xlsx)" : "PDF (.pdf)"}
 								</option>
 							))}
-						</select>
-					</label>
-					{message && (
-						<p role={message.kind} className="text-sm">
-							{message.text}
-						</p>
-					)}
+						</Select>
+					</div>
 					<div className="flex flex-wrap gap-3">
 						<button
 							type="button"
-							className="focus-ring min-h-12 rounded-xl bg-primary px-4 font-semibold text-sm text-white"
+							className="focus-ring min-h-12 rounded-xl bg-primary px-4 text-subtitle text-white"
 							disabled={pending || !formats.length}
 							onClick={() => void download()}
 						>
@@ -192,7 +182,7 @@ export function DashboardExportDialog({
 						</button>
 						<button
 							type="button"
-							className="focus-ring min-h-11 rounded-xl border border-border px-4 text-sm"
+							className="focus-ring min-h-11 rounded-xl border border-border px-4 text-body"
 							onClick={() => changeOpen(false)}
 						>
 							{pending ? "Batalkan" : "Tutup"}

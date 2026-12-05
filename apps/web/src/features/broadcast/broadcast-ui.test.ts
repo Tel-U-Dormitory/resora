@@ -31,6 +31,7 @@ function fixture(file: string) {
 	const calls: { operation: string; input: unknown }[] = [];
 	const invalidations: unknown[] = [];
 	const successes: string[] = [];
+	const errors: string[] = [];
 	let failure: unknown;
 	let refreshFailure = false;
 	let pending: Promise<unknown> | undefined;
@@ -133,12 +134,16 @@ function fixture(file: string) {
 		},
 		"@/components/native/page": {
 			AppBarAction: "AppBarAction",
+			AppBarMenu: "AppBarMenu",
 			Fab: "Fab",
 			Page: "Page",
 		},
 		"@/components/empty-state": { EmptyState: "EmptyState" },
 		sonner: {
-			toast: { success: (message: string) => successes.push(message) },
+			toast: {
+				success: (message: string) => successes.push(message),
+				error: (message: string) => errors.push(message),
+			},
 		},
 		"@/components/ui/button": { Button: "Button" },
 		"@/components/ui/icon-action": { IconAction: "IconAction" },
@@ -179,6 +184,7 @@ function fixture(file: string) {
 		calls,
 		invalidations,
 		successes,
+		errors,
 		retries: () => retries,
 		setQuery: (operation: string, result: Record<string, unknown>) => {
 			results[operation] = result;
@@ -207,8 +213,16 @@ function nodes(value: unknown): Element[] {
 	if (Array.isArray(value)) return value.flatMap(nodes);
 	if (!value || typeof value !== "object" || !("props" in value)) return [];
 	const element = value as Element;
+	// AppBarMenu items become MenuItem doubles so tests can find and click them.
+	const menuItems =
+		element.type === "AppBarMenu"
+			? (
+					(element.props.items as Record<string, unknown>[] | undefined) ?? []
+				).map((props) => ({ type: "MenuItem", props }) as unknown as Element)
+			: [];
 	return [
 		element,
+		...menuItems,
 		...nodes(element.props.action),
 		...nodes(element.props.actions),
 		...nodes(element.props.toolbar),
@@ -392,25 +406,25 @@ test("ACTIVE/HISTORY use separate server pagination, clamp after archive/expiry 
 			expect(text(tree)).not.toContain("Buat Pengumuman");
 			expect(
 				nodes(tree).some(
-					(node) => node.type === "IconAction" && node.props.tooltip === "Edit",
+					(node) =>
+						node.type === "MenuItem" && node.props.label === "Edit pengumuman",
 				),
 			).toBe(false);
 			expect(
 				nodes(tree).some(
-					(node) =>
-						node.type === "IconAction" && node.props.tooltip === "Arsipkan",
+					(node) => node.type === "MenuItem" && node.props.label === "Arsipkan",
 				),
 			).toBe(false);
 		} else {
 			expect(
 				nodes(tree).some(
-					(node) => node.type === "IconAction" && node.props.tooltip === "Edit",
+					(node) =>
+						node.type === "MenuItem" && node.props.label === "Edit pengumuman",
 				),
 			).toBe(true);
 			expect(
 				nodes(tree).some(
-					(node) =>
-						node.type === "IconAction" && node.props.tooltip === "Arsipkan",
+					(node) => node.type === "MenuItem" && node.props.label === "Arsipkan",
 				),
 			).toBe(true);
 		}
@@ -425,7 +439,13 @@ test("ACTIVE/HISTORY use separate server pagination, clamp after archive/expiry 
 		expect(button(tree, "Berikutnya").props.disabled).toBe(true);
 		f.setQuery("list", { data: { items: [item], total: 1 } });
 		tree = f.render({ view, canManage: true });
-		click(button(tree, "Baca Selengkapnya"));
+		const readMore = nodes(tree).find(
+			(node) =>
+				node.type === "button" &&
+				String(node.props.className).includes("resora-hit-target"),
+		);
+		if (!readMore) throw Error("Missing card read target");
+		click(readMore);
 		tree = f.render({ view, canManage: true });
 		const dialog = nodes(tree).find((node) => node.type === "BroadcastDialog");
 		expect(dialog?.props.action).toEqual({ kind: "detail", id: item.id });
@@ -558,7 +578,7 @@ test("create succeeds once, retains fields on failure, invalidates only broadcas
 	f.fail(Error("BROADCAST_EXPIRATION_EXCEEDS_SEVEN_DAYS"));
 	await submit(tree);
 	tree = f.render(props, "BroadcastForm");
-	expect(text(tree)).toContain("publikasi pertama");
+	expect(f.errors.join(" ")).toContain("publikasi pertama");
 	expect(closes).toBe(0);
 	expect(
 		nodes(tree).find((node) => node.props.id === "broadcast-title")?.props
@@ -762,7 +782,8 @@ test("inbox search filters only loaded title/content/sender and preserves server
 	expect(text(tree)).toContain("Different");
 	expect(
 		nodes(tree).filter(
-			(node) => node.type === "IconAction" && node.props.tooltip === "Edit",
+			(node) =>
+				node.type === "MenuItem" && node.props.label === "Edit pengumuman",
 		),
 	).toHaveLength(2);
 	click(button(tree, "Berikutnya"));

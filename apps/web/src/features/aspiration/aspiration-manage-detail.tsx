@@ -217,7 +217,7 @@ export function AspirationManageDetail({
 					<section className="space-y-3 rounded-2xl bg-surface p-4 shadow-[var(--elevation-card)]">
 						<div className="flex flex-wrap items-center justify-between gap-2">
 							<span
-								className="n-row-leading !size-auto !rounded-full gap-1.5 px-2.5 py-1 font-semibold text-xs [&_svg]:size-3.5"
+								className="n-row-leading !size-auto !rounded-full gap-1.5 px-2.5 py-1 text-caption [&_svg]:size-3.5"
 								data-tone={categoryTone[data.category]}
 							>
 								{categoryIcon[data.category]}
@@ -227,7 +227,7 @@ export function AspirationManageDetail({
 								{ASPIRATION_STATUS_LABELS[data.status]}
 							</StatusDot>
 						</div>
-						<p className="whitespace-pre-wrap break-words text-[0.9375rem] text-foreground leading-6">
+						<p className="whitespace-pre-wrap break-words text-body text-foreground">
 							{data.body}
 						</p>
 						<DetailList
@@ -239,7 +239,7 @@ export function AspirationManageDetail({
 								{ label: "Diperbarui", value: formatWib(data.updatedAt) },
 							]}
 						/>
-						<p className="flex items-center gap-1.5 text-text-secondary text-xs">
+						<p className="flex items-center gap-1.5 font-normal text-caption text-text-secondary">
 							<EyeOff size={13} aria-hidden="true" />
 							Identitas pengirim tidak disimpan oleh sistem.
 						</p>
@@ -248,7 +248,7 @@ export function AspirationManageDetail({
 					{data.isSensitive && (
 						<p
 							role="status"
-							className="flex gap-2 rounded-xl bg-[var(--danger-tint)] px-3 py-2.5 text-foreground text-sm"
+							className="flex gap-2 rounded-xl bg-[var(--danger-tint)] px-3 py-2.5 text-body text-foreground"
 						>
 							<ShieldAlert
 								size={18}
@@ -262,7 +262,7 @@ export function AspirationManageDetail({
 						</p>
 					)}
 					{data.status === "DITOLAK" && data.rejectionReason && (
-						<p className="rounded-xl bg-surface-subtle px-3 py-2.5 text-sm text-text-secondary">
+						<p className="rounded-xl bg-surface-subtle px-3 py-2.5 text-body text-text-secondary">
 							Ditolak:{" "}
 							{ASPIRATION_REJECTION_LABELS[
 								data.rejectionReason as AspirationRejectionReason
@@ -323,7 +323,7 @@ export function AspirationManageDetail({
 							/>
 						</ListGroup>
 						{!data.isSensitive && data.publicationStatus === "PUBLISHED" && (
-							<p className="text-text-secondary text-xs">
+							<p className="font-normal text-caption text-text-secondary">
 								Tarik dari website dulu sebelum menolak atau menandai sensitif.
 							</p>
 						)}
@@ -337,7 +337,7 @@ export function AspirationManageDetail({
 									{ASPIRATION_PUBLICATION_LABELS[data.publicationStatus]}
 								</StatusDot>
 								{data.publishedAt && data.publicationStatus === "PUBLISHED" && (
-									<span className="text-text-secondary text-xs">
+									<span className="font-normal text-caption text-text-secondary">
 										{formatWib(data.publishedAt)}
 										{data.publishedByName ? ` · ${data.publishedByName}` : ""}
 									</span>
@@ -346,33 +346,35 @@ export function AspirationManageDetail({
 							{data.publicBody ? (
 								<div className="rounded-xl bg-surface-subtle p-3">
 									{data.publicTitle && (
-										<p className="font-semibold text-foreground text-sm">
+										<p className="text-foreground text-subtitle">
 											{data.publicTitle}
 										</p>
 									)}
-									<p className="whitespace-pre-wrap break-words text-foreground text-sm leading-6">
+									<p className="whitespace-pre-wrap break-words text-body text-foreground">
 										{data.publicBody}
 									</p>
 									{data.publicDraftByName && (
-										<p className="mt-2 text-text-secondary text-xs">
+										<p className="mt-2 font-normal text-caption text-text-secondary">
 											Disiapkan oleh {data.publicDraftByName}
 										</p>
 									)}
 								</div>
 							) : (
-								<p className="text-sm text-text-secondary">
+								<p className="text-body text-text-secondary">
 									Belum diajukan. Publikasi adalah langkah terpisah: tulis versi
 									aman tanpa data pribadi, lalu terbitkan.
 								</p>
 							)}
 							{data.publicationStatus === "WITHDRAWN" &&
 								data.withdrawalReason && (
-									<p className="text-text-secondary text-xs">
+									<p className="font-normal text-caption text-text-secondary">
 										Ditarik: {data.withdrawalReason}
 									</p>
 								)}
 							{blockedReason && data.publicationStatus !== "PUBLISHED" ? (
-								<p className="text-text-secondary text-xs">{blockedReason}</p>
+								<p className="font-normal text-caption text-text-secondary">
+									{blockedReason}
+								</p>
 							) : (
 								<div className="flex flex-wrap gap-2">
 									{(data.publicationStatus === "CANDIDATE" ||
@@ -411,14 +413,14 @@ export function AspirationManageDetail({
 										data.publicationStatus !== "PUBLISHED" && (
 											<p
 												id="asp-four-eyes"
-												className="w-full text-text-secondary text-xs"
+												className="w-full font-normal text-caption text-text-secondary"
 											>
 												Kamu yang menyiapkan teks ini. Penerbitan harus
 												dilakukan pengelola lain agar ada pemeriksaan kedua.
 											</p>
 										)}
 									{data.publicationStatus === "PUBLISHED" && (
-										<p className="w-full text-text-secondary text-xs">
+										<p className="w-full font-normal text-caption text-text-secondary">
 											Untuk mengoreksi teks, tarik dari website dulu, sunting,
 											lalu minta pengelola lain menerbitkan ulang.
 										</p>
@@ -556,7 +558,7 @@ export function AspirationManageDetail({
 				}
 			>
 				<fieldset className="space-y-2">
-					<legend className="mb-2 font-semibold text-sm">Alasan</legend>
+					<legend className="mb-2 text-subtitle">Alasan</legend>
 					{ASPIRATION_REJECTION_REASONS.map((code) => (
 						<label
 							key={code}
@@ -575,7 +577,7 @@ export function AspirationManageDetail({
 								onChange={() => setRejectReason(code)}
 								className="size-4 accent-[var(--primary)]"
 							/>
-							<span className="text-sm">
+							<span className="text-body">
 								{ASPIRATION_REJECTION_LABELS[code]}
 							</span>
 						</label>
@@ -671,11 +673,9 @@ export function AspirationManageDetail({
 			>
 				<div className="rounded-xl bg-surface-subtle p-3">
 					{data.publicTitle && (
-						<p className="font-semibold text-sm">{data.publicTitle}</p>
+						<p className="text-subtitle">{data.publicTitle}</p>
 					)}
-					<p className="whitespace-pre-wrap text-sm leading-6">
-						{data.publicBody}
-					</p>
+					<p className="whitespace-pre-wrap text-body">{data.publicBody}</p>
 				</div>
 			</BottomSheet>
 
@@ -723,7 +723,7 @@ function SheetField({
 }) {
 	return (
 		<div className="space-y-1.5">
-			<Label htmlFor={id} className="text-xs">
+			<Label htmlFor={id} className="font-normal text-caption">
 				{label}
 			</Label>
 			{children}

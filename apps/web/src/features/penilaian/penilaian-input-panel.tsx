@@ -5,6 +5,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ClipboardCheck } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { trpc } from "@/utils/trpc";
@@ -39,8 +40,6 @@ export function PenilaianInputPanel({
 	const [deptDrafts, setDeptDrafts] = useState<Record<string, IndicatorDraft>>(
 		{},
 	);
-	const [feedback, setFeedback] = useState("");
-	const [error, setError] = useState("");
 
 	const openForms = useQuery({
 		...trpc.penilaian.forms.myOpenForms.queryOptions(),
@@ -68,48 +67,27 @@ export function PenilaianInputPanel({
 	const submitEvent = useMutation({
 		...trpc.penilaian.submitEventScore.mutationOptions(),
 		onSuccess: () => {
-			setError("");
-			setFeedback("Penilaian event berhasil dikirim.");
+			toast.success("Penilaian event berhasil dikirim.");
 			void queryClient.invalidateQueries();
 		},
 		onError: (err) => {
-			setFeedback("");
-			setError(penilaianErrorMessage(err));
+			toast.error(penilaianErrorMessage(err));
 		},
 	});
 
 	const submitDepartment = useMutation({
 		...trpc.penilaian.submitDepartmentScore.mutationOptions(),
 		onSuccess: () => {
-			setError("");
-			setFeedback("Penilaian departemen berhasil dikirim.");
+			toast.success("Penilaian departemen berhasil dikirim.");
 			void queryClient.invalidateQueries();
 		},
 		onError: (err) => {
-			setFeedback("");
-			setError(penilaianErrorMessage(err));
+			toast.error(penilaianErrorMessage(err));
 		},
 	});
 
 	return (
 		<div className="space-y-6">
-			{feedback && (
-				<p
-					role="status"
-					className="rounded-xl border border-border bg-[var(--success-tint)] px-4 py-3 font-medium text-sm text-success"
-				>
-					{feedback}
-				</p>
-			)}
-			{error && (
-				<p
-					role="alert"
-					className="rounded-xl border border-border bg-[var(--danger-tint)] px-4 py-3 font-medium text-danger text-sm"
-				>
-					{error}
-				</p>
-			)}
-
 			{(openForms.data?.length ?? 0) > 0 && (
 				<Card>
 					<CardContent className="flex flex-wrap items-center justify-between gap-3 p-4">
@@ -118,10 +96,10 @@ export function PenilaianInputPanel({
 								<ClipboardCheck className="size-5" aria-hidden="true" />
 							</span>
 							<div>
-								<p className="font-bold text-foreground text-sm">
+								<p className="text-foreground text-subtitle">
 									{openForms.data?.length} Formulir Penilaian Terbuka
 								</p>
-								<p className="text-muted-foreground text-xs">
+								<p className="font-normal text-caption text-muted-foreground">
 									Isi penilaian rekan SR langsung lewat formulir mobile-native.
 								</p>
 							</div>
@@ -137,10 +115,8 @@ export function PenilaianInputPanel({
 
 			<section className="space-y-3" aria-label="Penilaian Event">
 				<div>
-					<h2 className="font-bold text-base text-foreground">
-						Penilaian Event
-					</h2>
-					<p className="text-muted-foreground text-xs">
+					<h2 className="text-foreground text-subtitle">Penilaian Event</h2>
+					<p className="font-normal text-caption text-muted-foreground">
 						Nilai rekan SR peserta event yang telah dikategorikan HCO (skala
 						0–100, kirim satu kali).
 					</p>
@@ -149,7 +125,7 @@ export function PenilaianInputPanel({
 				{eventTasks.isLoading ? (
 					<Card>
 						<CardContent className="p-5">
-							<p className="text-muted-foreground text-sm">
+							<p className="text-body text-muted-foreground">
 								Memuat daftar tugas penilaian event…
 							</p>
 						</CardContent>
@@ -157,7 +133,7 @@ export function PenilaianInputPanel({
 				) : eventTasks.error ? (
 					<Card>
 						<CardContent className="p-5">
-							<p role="alert" className="text-danger text-sm">
+							<p role="alert" className="text-body text-danger">
 								{penilaianErrorMessage(eventTasks.error)}
 							</p>
 						</CardContent>
@@ -165,7 +141,7 @@ export function PenilaianInputPanel({
 				) : !eventTasks.data?.length ? (
 					<Card>
 						<CardContent className="p-5">
-							<p role="status" className="text-muted-foreground text-sm">
+							<p role="status" className="text-body text-muted-foreground">
 								Belum ada event pada periode ini yang menugaskanmu sebagai
 								penilai.
 							</p>
@@ -190,7 +166,7 @@ export function PenilaianInputPanel({
 									action={
 										!task.canSubmit ? (
 											<span
-												className={`rounded-full border px-2.5 py-1 font-bold text-xs ${penilaianStatusBadgeClass("FINAL")}`}
+												className={`rounded-full border px-2.5 py-1 text-caption ${penilaianStatusBadgeClass("FINAL")}`}
 											>
 												Terkunci (FINAL)
 											</span>
@@ -275,11 +251,11 @@ export function PenilaianInputPanel({
 						/>
 						<CardContent className="pt-0">
 							{departmentTasks.isLoading ? (
-								<p className="text-muted-foreground text-sm">
+								<p className="text-body text-muted-foreground">
 									Memuat daftar anggota departemen…
 								</p>
 							) : departmentTasks.error ? (
-								<p role="alert" className="text-danger text-sm">
+								<p role="alert" className="text-body text-danger">
 									{penilaianErrorMessage(departmentTasks.error)}
 								</p>
 							) : (

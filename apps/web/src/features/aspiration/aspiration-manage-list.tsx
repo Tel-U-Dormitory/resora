@@ -146,8 +146,11 @@ export function AspirationManageList() {
 			}
 		>
 			<div className="grid w-full max-w-6xl gap-4 min-[1200px]:max-w-none min-[1200px]:grid-cols-[minmax(0,1fr)_20rem] min-[1200px]:items-start min-[1200px]:gap-6">
-				<aside className="grid gap-4 min-[1200px]:order-2">
-					<section aria-labelledby="aspiration-summary" className="space-y-2">
+				<aside className="hidden gap-4 min-[1200px]:order-2 min-[1200px]:grid">
+					<section
+						aria-labelledby="aspiration-summary"
+						className="hidden space-y-2 min-[1200px]:block"
+					>
 						<SectionLabel id="aspiration-summary">
 							Ringkasan status
 						</SectionLabel>
@@ -168,10 +171,10 @@ export function AspirationManageList() {
 											: "border-border active:bg-surface-subtle",
 									)}
 								>
-									<span className="font-bold text-foreground text-xl tabular-nums leading-6">
+									<span className="text-foreground text-title tabular-nums">
 										{summary.isPending ? "–" : countByStatus(code)}
 									</span>
-									<span className="truncate text-[0.6875rem] text-text-secondary leading-4">
+									<span className="truncate font-normal text-caption text-text-secondary">
 										{code === "DITINDAKLANJUTI"
 											? "Tindak lanjut"
 											: ASPIRATION_STATUS_LABELS[code]}
@@ -180,7 +183,7 @@ export function AspirationManageList() {
 							))}
 						</div>
 						{summary.data && (
-							<p className="text-text-secondary text-xs leading-5 min-[1200px]:hidden">
+							<p className="font-normal text-caption text-text-secondary min-[1200px]:hidden">
 								{ASPIRATION_CATEGORIES.map(
 									(code) =>
 										`${ASPIRATION_CATEGORY_LABELS[code]} ${countByCategory(code)}`,
@@ -206,7 +209,7 @@ export function AspirationManageList() {
 									);
 									return (
 										<li key={code} className="grid gap-1">
-											<span className="flex items-center justify-between text-sm">
+											<span className="flex items-center justify-between text-body">
 												<span className="text-foreground">
 													{ASPIRATION_CATEGORY_LABELS[code]}
 												</span>
@@ -229,7 +232,7 @@ export function AspirationManageList() {
 										</li>
 									);
 								})}
-								<li className="flex justify-between border-border border-t pt-2.5 text-sm text-text-secondary">
+								<li className="flex justify-between border-border border-t pt-2.5 text-body text-text-secondary">
 									<span>Sensitif · terbit</span>
 									<span className="font-semibold text-foreground tabular-nums">
 										{summary.data.sensitive} · {summary.data.published}
@@ -245,7 +248,7 @@ export function AspirationManageList() {
 						<div className="flex items-center justify-between">
 							<h2
 								id="aspiration-filter-panel"
-								className="font-semibold text-foreground text-sm"
+								className="text-foreground text-subtitle"
 							>
 								Filter
 							</h2>
@@ -303,7 +306,7 @@ export function AspirationManageList() {
 								{activeFilterCount > 0 && (
 									<span
 										aria-hidden="true"
-										className="absolute -top-1 -right-1 flex size-5 items-center justify-center rounded-full bg-primary font-bold text-[0.6875rem] text-primary-foreground"
+										className="absolute -top-1 -right-1 flex size-5 items-center justify-center rounded-full bg-primary text-caption text-primary-foreground"
 									>
 										{activeFilterCount}
 									</span>
@@ -331,6 +334,11 @@ export function AspirationManageList() {
 								onClick={() => setStatus(code)}
 							>
 								{ASPIRATION_STATUS_LABELS[code]}
+								{summary.data && (
+									<span className="tabular-nums opacity-75">
+										{countByStatus(code)}
+									</span>
+								)}
 							</button>
 						))}
 					</fieldset>
@@ -495,7 +503,7 @@ function FilterField({
 }) {
 	return (
 		<div className="space-y-1.5">
-			<Label htmlFor={id} className="text-xs">
+			<Label htmlFor={id} className="font-normal text-caption">
 				{label}
 			</Label>
 			{children}

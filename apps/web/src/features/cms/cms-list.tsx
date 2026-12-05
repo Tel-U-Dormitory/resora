@@ -1,5 +1,6 @@
 "use client";
 
+import { BottomSheet } from "@resora/ui/components/bottom-sheet";
 import { Input } from "@resora/ui/components/input";
 import { Label } from "@resora/ui/components/label";
 import { Select } from "@resora/ui/components/select";
@@ -7,18 +8,29 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
 	ChevronLeft,
 	ChevronRight,
+	FileText,
 	Plus,
 	RefreshCw,
 	RotateCcw,
 	Search,
+	SlidersHorizontal,
 	TriangleAlert,
+	Trophy,
 } from "lucide-react";
-import Link from "next/link";
+import type { Route } from "next";
 import { useDeferredValue, useState } from "react";
 import { toast } from "sonner";
-import { EmptyState } from "@/components/empty-state";
+import {
+	ListGroup,
+	ListMessage,
+	ListRow,
+	ListSkeleton,
+	SectionLabel,
+	StatusDot,
+	type Tone,
+} from "@/components/native/list";
+import { AppBarAction, Fab, Page } from "@/components/native/page";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
 import { IconAction } from "@/components/ui/icon-action";
 import { trpc, trpcClient } from "@/utils/trpc";
 import {
@@ -35,8 +47,6 @@ import {
 } from "./cms-ui";
 
 const PAGE_SIZE = 20;
-const primaryLink =
-	"focus-ring inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-primary px-4 py-2 font-semibold text-sm text-white hover:bg-primary-hover hover:text-white";
 
 // "Jenis" folds section + category into one filter: PRESTASI or an article category.
 type TypeFilter = "" | "PRESTASI" | CmsCategory;
@@ -44,7 +54,7 @@ type TypeFilter = "" | "PRESTASI" | CmsCategory;
 export function StatusPill({ status }: { status: CmsStatus }) {
 	return (
 		<span
-			className={`inline-flex items-center rounded-full border px-2.5 py-0.5 font-semibold text-xs ${statusBadgeClass[status]}`}
+			className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-caption ${statusBadgeClass[status]}`}
 		>
 			{statusLabel(status)}
 		</span>
@@ -57,6 +67,7 @@ export function CmsContentList() {
 	const [type, setType] = useState<TypeFilter>("");
 	const [status, setStatus] = useState<CmsStatus | "">("");
 	const [page, setPage] = useState(0);
+	const [sheetOpen, setSheetOpen] = useState(false);
 	const query = useDeferredValue(search.trim());
 
 	const listQuery = useQuery({
@@ -85,44 +96,45 @@ export function CmsContentList() {
 	const totalPages = Math.max(1, Math.ceil((data?.total ?? 0) / PAGE_SIZE));
 	const hasFilters = Boolean(search || type || status);
 
-	return (
-		<section className="resora-page space-y-5">
-			<header className="flex flex-wrap items-start justify-between gap-3">
-				<div className="space-y-1">
-					<h1 className="font-extrabold text-foreground text-xl sm:text-2xl">
-						CMS Website
-					</h1>
-					<p className="text-muted-foreground text-xs sm:text-sm">
-						Kelola berita, pengumuman, dokumentasi, dan publikasi prestasi untuk
-						website asrama. Hanya konten berstatus Published yang tampil ke
-						publik.
-					</p>
-				</div>
-				<div className="flex w-full items-center justify-end gap-2 sm:w-auto">
-					<IconAction
-						label="Perbarui daftar konten"
-						tooltip="Perbarui"
-						loading={listQuery.isFetching}
-						icon={<RefreshCw size={16} aria-hidden="true" />}
-						onClick={() =>
-							void queryClient.invalidateQueries({
-								queryKey: trpc.cms.pathKey(),
-							})
-						}
-					/>
-					<Link
-						href="/cms/new"
-						className={`${primaryLink} flex-1 sm:flex-initial`}
-					>
-						<Plus size={16} aria-hidden="true" /> Tulis konten
-					</Link>
-				</div>
-			</header>
+	const statusTone: Record<CmsStatus, Tone> = {
+		DRAFT: "neutral",
+		PUBLISHED: "success",
+		UNPUBLISHED: "warning",
+	};
+	const resetFilters = () => {
+		setSearch("");
+		setType("");
+		setStatus("");
+		setPage(0);
+	};
 
+	return (
+		<Page
+			title="CMS Website"
+			subtitle="Berita, pengumuman, dokumentasi, dan prestasi untuk website asrama"
+			actions={
+				<AppBarAction
+					label="Perbarui daftar konten"
+					icon={<RefreshCw aria-hidden="true" />}
+					onClick={() =>
+						void queryClient.invalidateQueries({
+							queryKey: trpc.cms.pathKey(),
+						})
+					}
+				/>
+			}
+			fab={
+				<Fab
+					href="/cms/new"
+					icon={<Plus aria-hidden="true" />}
+					label="Tulis konten"
+				/>
+			}
+		>
 			{data && data.pendingMediaSync > 0 && (
 				<div
 					role="status"
-					className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-[var(--warning-tint)] px-4 py-3 text-sm"
+					className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-[var(--warning-tint)] px-4 py-3 text-body"
 				>
 					<p className="flex items-start gap-2 text-foreground">
 						<TriangleAlert
@@ -147,109 +159,131 @@ export function CmsContentList() {
 				</div>
 			)}
 
-			<Card>
-				<CardContent className="p-3.5 sm:p-4">
-					<div className="flex flex-wrap items-end gap-3">
-						<div className="min-w-52 flex-1 space-y-1.5">
-							<Label htmlFor="cms-search" className="text-xs">
-								Cari judul atau ringkasan
-							</Label>
-							<div className="relative">
-								<Search
-									size={15}
-									aria-hidden="true"
-									className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-muted-foreground"
-								/>
-								<Input
-									id="cms-search"
-									type="search"
-									maxLength={160}
-									placeholder="Cari konten…"
-									value={search}
-									className="pl-9"
-									onChange={(event) => {
-										setSearch(event.target.value);
-										setPage(0);
-									}}
-								/>
-							</div>
-						</div>
-						<div className="w-full space-y-1.5 sm:w-52">
-							<Label htmlFor="cms-filter-type" className="text-xs">
-								Jenis
-							</Label>
-							<Select
-								id="cms-filter-type"
-								value={type}
-								onChange={(event) => {
-									setType(event.target.value as TypeFilter);
-									setPage(0);
-								}}
-							>
-								<option value="">Semua jenis</option>
-								{CMS_CATEGORIES.map((code) => (
-									<option key={code} value={code}>
-										{CMS_CATEGORY_LABELS[code]}
-									</option>
-								))}
-								<option value="PRESTASI">Prestasi</option>
-							</Select>
-						</div>
-						<div className="w-full space-y-1.5 sm:w-40">
-							<Label htmlFor="cms-filter-status" className="text-xs">
-								Status
-							</Label>
-							<Select
-								id="cms-filter-status"
-								value={status}
-								onChange={(event) => {
-									setStatus(event.target.value as CmsStatus | "");
-									setPage(0);
-								}}
-							>
-								<option value="">Semua status</option>
-								{CMS_STATUSES.map((code) => (
-									<option key={code} value={code}>
-										{statusLabel(code)}
-									</option>
-								))}
-							</Select>
-						</div>
-						{hasFilters && (
-							<IconAction
-								label="Reset filter konten"
-								tooltip="Reset filter"
-								icon={<RotateCcw size={15} aria-hidden="true" />}
-								onClick={() => {
-									setSearch("");
-									setType("");
-									setStatus("");
-									setPage(0);
-								}}
-							/>
-						)}
+			<div className="flex flex-col gap-3">
+				<div className="flex items-center gap-2">
+					<div className="relative min-w-0 flex-1">
+						<Search
+							size={16}
+							aria-hidden="true"
+							className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-muted-foreground"
+						/>
+						<Input
+							id="cms-search"
+							type="search"
+							aria-label="Cari judul atau ringkasan konten"
+							maxLength={160}
+							placeholder="Cari judul atau ringkasan…"
+							value={search}
+							className="h-11 rounded-xl pl-9"
+							onChange={(event) => {
+								setSearch(event.target.value);
+								setPage(0);
+							}}
+						/>
 					</div>
-				</CardContent>
-			</Card>
+					<button
+						type="button"
+						className="n-icon-btn relative size-11 rounded-xl border border-border bg-surface"
+						aria-label={type ? "Filter jenis, 1 aktif" : "Filter jenis konten"}
+						onClick={() => setSheetOpen(true)}
+					>
+						<SlidersHorizontal aria-hidden="true" />
+						{type && (
+							<span
+								aria-hidden="true"
+								className="absolute -top-1 -right-1 flex size-5 items-center justify-center rounded-full bg-primary text-caption text-primary-foreground"
+							>
+								1
+							</span>
+						)}
+					</button>
+				</div>
+				<fieldset className="n-chip-row border-0 p-0">
+					<legend className="sr-only">Status konten</legend>
+					{(["", ...CMS_STATUSES] as const).map((code) => (
+						<button
+							key={code || "all"}
+							type="button"
+							className="n-chip"
+							aria-pressed={status === code}
+							onClick={() => {
+								setStatus(code);
+								setPage(0);
+							}}
+						>
+							{code ? statusLabel(code) : "Semua"}
+						</button>
+					))}
+				</fieldset>
+			</div>
+
+			<BottomSheet
+				open={sheetOpen}
+				onOpenChange={setSheetOpen}
+				title="Filter konten"
+				footer={
+					<div className="flex gap-2">
+						{hasFilters && (
+							<Button
+								variant="outline"
+								size="lg"
+								className="flex-1"
+								leftIcon={<RotateCcw className="size-4" />}
+								onClick={() => {
+									resetFilters();
+									setSheetOpen(false);
+								}}
+							>
+								Reset
+							</Button>
+						)}
+						<Button
+							size="lg"
+							className="flex-1"
+							onClick={() => setSheetOpen(false)}
+						>
+							Terapkan
+						</Button>
+					</div>
+				}
+			>
+				<div className="space-y-1.5">
+					<Label htmlFor="cms-filter-type">Jenis</Label>
+					<Select
+						id="cms-filter-type"
+						value={type}
+						onChange={(event) => {
+							setType(event.target.value as TypeFilter);
+							setPage(0);
+						}}
+					>
+						<option value="">Semua jenis</option>
+						{CMS_CATEGORIES.map((code) => (
+							<option key={code} value={code}>
+								{CMS_CATEGORY_LABELS[code]}
+							</option>
+						))}
+						<option value="PRESTASI">Prestasi</option>
+					</Select>
+				</div>
+			</BottomSheet>
 
 			{listQuery.isPending ? (
-				<p role="status" className="text-muted-foreground text-sm">
-					Memuat konten…
-				</p>
+				<ListSkeleton rows={5} label="Memuat konten…" />
 			) : listQuery.isError ? (
-				<Card>
-					<CardContent role="alert" className="space-y-3 p-4">
-						<p className="text-danger text-sm">
-							{cmsErrorMessage(listQuery.error)}
-						</p>
+				<ListMessage
+					alert
+					title="Konten belum bisa dimuat"
+					description={cmsErrorMessage(listQuery.error)}
+					action={
 						<Button variant="outline" onClick={() => void listQuery.refetch()}>
 							Coba lagi
 						</Button>
-					</CardContent>
-				</Card>
+					}
+				/>
 			) : !data?.items.length ? (
-				<EmptyState
-					variant="folder"
+				<ListMessage
+					icon={<FileText />}
 					title={
 						hasFilters ? "Tidak ada konten yang cocok" : "Belum ada konten"
 					}
@@ -259,58 +293,51 @@ export function CmsContentList() {
 							: "Tulis berita, pengumuman, atau publikasi prestasi pertama untuk website asrama."
 					}
 					action={
-						hasFilters ? undefined : (
-							<Link href="/cms/new" className={primaryLink}>
-								<Plus size={16} aria-hidden="true" /> Tulis konten
-							</Link>
-						)
+						hasFilters ? (
+							<Button variant="tonal" size="sm" onClick={resetFilters}>
+								Hapus filter
+							</Button>
+						) : undefined
 					}
 				/>
 			) : (
-				<Card>
-					<CardContent className="p-0">
-						<ul className="divide-y divide-border">
-							{data.items.map((item) => (
-								<li key={item.id}>
-									<Link
-										href={`/cms/${item.id}`}
-										className="focus-ring flex flex-col gap-2 px-4 py-3.5 hover:bg-surface-subtle/60 sm:flex-row sm:items-center sm:justify-between sm:gap-4"
-									>
-										<div className="min-w-0 space-y-1">
-											<p className="truncate font-semibold text-foreground text-sm sm:text-base">
-												{item.title}
-											</p>
-											<p className="text-muted-foreground text-xs">
-												{contentTypeLabel(item.section, item.category)} · Diubah{" "}
-												{formatWib(item.updatedAt)}
-												{item.updatedByName
-													? ` oleh ${item.updatedByName}`
-													: ""}
-											</p>
-										</div>
-										<div className="flex shrink-0 items-center gap-3 text-xs">
-											{item.status === "PUBLISHED" && (
-												<span className="text-muted-foreground">
-													Terbit {formatWib(item.publishedAt)}
-												</span>
-											)}
-											<StatusPill status={item.status} />
-										</div>
-									</Link>
-								</li>
-							))}
-						</ul>
-					</CardContent>
-				</Card>
+				<section aria-labelledby="cms-list-label" className="space-y-2">
+					<SectionLabel id="cms-list-label">{data.total} konten</SectionLabel>
+					<ListGroup label="Daftar konten">
+						{data.items.map((item) => (
+							<ListRow
+								key={item.id}
+								href={`/cms/${item.id}` as Route}
+								leading={
+									item.section === "PRESTASI" ? <Trophy /> : <FileText />
+								}
+								tone={item.section === "PRESTASI" ? "accent" : "primary"}
+								overline={contentTypeLabel(item.section, item.category)}
+								title={item.title}
+								supporting={
+									item.status === "PUBLISHED"
+										? `Terbit ${formatWib(item.publishedAt)}`
+										: `Diubah ${formatWib(item.updatedAt)}${item.updatedByName ? ` oleh ${item.updatedByName}` : ""}`
+								}
+								trailing={
+									<StatusDot tone={statusTone[item.status]}>
+										{statusLabel(item.status)}
+									</StatusDot>
+								}
+								chevron
+							/>
+						))}
+					</ListGroup>
+				</section>
 			)}
 
 			{data && data.total > PAGE_SIZE && (
 				<nav
 					aria-label="Halaman daftar konten"
-					className="flex items-center justify-between gap-3 text-sm"
+					className="flex items-center justify-between gap-3 text-body"
 				>
 					<span className="text-muted-foreground tabular-nums">
-						Halaman {page + 1} dari {totalPages} · {data.total} konten
+						Halaman {page + 1} dari {totalPages}
 					</span>
 					<div className="flex gap-2">
 						<IconAction
@@ -330,6 +357,6 @@ export function CmsContentList() {
 					</div>
 				</nav>
 			)}
-		</section>
+		</Page>
 	);
 }

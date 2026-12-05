@@ -106,13 +106,13 @@ export function DraftEditor(props: DraftEditorProps) {
 		>
 			<div className="grid w-full min-w-0 grid-cols-[minmax(0,1fr)] gap-5">
 				{advancedMode ? (
-					<p className="text-muted-foreground text-sm">
+					<p className="text-body text-muted-foreground">
 						Perubahan administratif memerlukan alasan dan dicatat dalam audit.
 						Field yang tersedia mengikuti status event dan kehadiran terkini.
 					</p>
 				) : (
 					!registrationMode && (
-						<p className="text-muted-foreground text-sm">
+						<p className="text-body text-muted-foreground">
 							Peserta dapat ditinjau setelah draft disimpan.
 						</p>
 					)
@@ -120,13 +120,13 @@ export function DraftEditor(props: DraftEditorProps) {
 				{restoredAt && (
 					<div
 						role="status"
-						className="resora-event-form flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border bg-surface-subtle p-4 text-sm"
+						className="resora-event-form flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border bg-surface-subtle p-4 text-body"
 					>
 						<div className="min-w-0 space-y-1">
 							<p className="font-semibold text-foreground">
 								Draf di perangkat ini dipulihkan. Belum dikirim.
 							</p>
-							<p className="text-muted-foreground text-xs">
+							<p className="font-normal text-caption text-muted-foreground">
 								Disimpan lokal: {formatEventTime(restoredAt)}
 							</p>
 						</div>
@@ -327,7 +327,7 @@ export function DraftEditor(props: DraftEditorProps) {
 							id="event-form-error"
 							tabIndex={-1}
 							role="alert"
-							className="focus-ring scroll-mt-24 rounded-xl border border-destructive/25 bg-destructive/5 p-4 text-sm outline-none"
+							className="focus-ring scroll-mt-24 rounded-xl border border-destructive/25 bg-destructive/5 p-4 text-body outline-none"
 						>
 							<p className="flex items-center gap-2 font-semibold">
 								<AlertCircle className="size-4 shrink-0" aria-hidden="true" />
@@ -358,18 +358,20 @@ export function DraftEditor(props: DraftEditorProps) {
 						<legend className="sr-only">Informasi dan pengaturan event</legend>
 						<Card>
 							<div className="border-border border-b p-5">
-								<h2 className="font-semibold text-base">Informasi event</h2>
-								<p className="mt-1 text-muted-foreground text-sm">
+								<h2 className="text-subtitle">Informasi event</h2>
+								<p className="mt-1 text-body text-muted-foreground">
 									Judul dan deskripsi yang akan dilihat peserta.
 								</p>
 							</div>
 							<CardContent className="grid min-w-0 grid-cols-1 gap-5">
 								<label
 									htmlFor="event-title"
-									className="block min-w-0 font-medium text-sm"
+									className="block min-w-0 text-label"
 								>
 									Judul event{" "}
-									<span className="text-muted-foreground text-xs">(wajib)</span>
+									<span className="font-normal text-caption text-muted-foreground">
+										(wajib)
+									</span>
 									<Input
 										id="event-title"
 										aria-invalid={invalidFieldId === "event-title" || undefined}
@@ -390,10 +392,10 @@ export function DraftEditor(props: DraftEditorProps) {
 								</label>
 								<label
 									htmlFor="event-description"
-									className="block min-w-0 font-medium text-sm"
+									className="block min-w-0 text-label"
 								>
 									Deskripsi{" "}
-									<span className="text-muted-foreground text-xs">
+									<span className="font-normal text-caption text-muted-foreground">
 										(opsional)
 									</span>
 									<Textarea
@@ -430,7 +432,10 @@ export function DraftEditor(props: DraftEditorProps) {
 							/>
 						)}
 						{advancedMode && (
-							<label htmlFor="form-field-3" className="block space-y-2 text-sm">
+							<label
+								htmlFor="form-field-3"
+								className="block space-y-2 text-body"
+							>
 								Alasan perubahan administratif
 								<Textarea
 									id="form-field-3"
@@ -445,7 +450,7 @@ export function DraftEditor(props: DraftEditorProps) {
 						)}
 					</fieldset>
 					<div className="resora-event-form-actions z-10 flex items-center justify-between gap-3 rounded-2xl border border-border bg-surface p-4 shadow-md">
-						<div className="min-w-0 text-sm">
+						<div className="min-w-0 text-body">
 							<p className="font-semibold">
 								{registrationMode
 									? "Draft pendaftaran"
@@ -453,7 +458,7 @@ export function DraftEditor(props: DraftEditorProps) {
 										? `${invitedCount} ${advancedMode ? "calon peserta" : "peserta dipilih"}`
 										: "Perubahan event"}
 							</p>
-							<p className="mt-1 hidden text-muted-foreground text-xs sm:block">
+							<p className="mt-1 hidden font-normal text-caption text-muted-foreground sm:block">
 								{advancedMode
 									? "Perubahan dicatat dalam audit."
 									: "Disimpan sebagai draft. Belum dipublikasikan."}

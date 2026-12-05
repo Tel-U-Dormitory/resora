@@ -69,7 +69,6 @@ export function CommitteeDialog({
 	onSuccess?: () => void;
 }) {
 	const [busy, setBusy] = useState(false);
-	const [error, setError] = useState("");
 	const submitting = useRef(false);
 	const titleRef = useRef<HTMLHeadingElement>(null);
 	return (
@@ -88,11 +87,11 @@ export function CommitteeDialog({
 						<DialogTitle
 							ref={titleRef}
 							tabIndex={-1}
-							className="font-bold text-lg outline-none sm:text-xl"
+							className="text-title outline-none"
 						>
 							{title}
 						</DialogTitle>
-						<DialogDescription className="text-muted-foreground text-xs sm:text-sm">
+						<DialogDescription className="font-normal text-caption text-muted-foreground">
 							{description}
 						</DialogDescription>
 					</div>
@@ -117,11 +116,10 @@ export function CommitteeDialog({
 						const fields = new FormData(event.currentTarget);
 						submitting.current = true;
 						setBusy(true);
-						setError("");
 						try {
 							await onSubmit(fields);
 						} catch (failure) {
-							setError(committeeError(failure));
+							toast.error(committeeError(failure));
 							submitting.current = false;
 							setBusy(false);
 							return;
@@ -142,11 +140,6 @@ export function CommitteeDialog({
 						<fieldset disabled={busy} className="min-w-0 space-y-4">
 							{typeof children === "function" ? children(busy) : children}
 						</fieldset>
-						{error && (
-							<p role="alert" className="text-destructive text-sm">
-								{error}
-							</p>
-						)}
 					</div>
 					<div className="flex shrink-0 flex-wrap justify-end gap-2 border-border border-t bg-popover px-5 pt-3 pb-[max(0.875rem,env(safe-area-inset-bottom,0px))]">
 						<Button

@@ -11,6 +11,7 @@ import { Textarea } from "@resora/ui/components/textarea";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Check, ChevronLeft, ChevronRight, X } from "lucide-react";
 import { useState } from "react";
+import { toast } from "sonner";
 import type { z } from "zod";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -82,8 +83,6 @@ export function PenilaianPointsPanel({
 	const [showMatrix, setShowMatrix] = useState(false);
 	const [attendanceSearch, setAttendanceSearch] = useState("");
 	const [attendancePage, setAttendancePage] = useState(1);
-	const [feedback, setFeedback] = useState("");
-	const [error, setError] = useState("");
 
 	const [fbTargetUserId, setFbTargetUserId] = useState("");
 	const [fbActivityType, setFbActivityType] =
@@ -140,43 +139,37 @@ export function PenilaianPointsPanel({
 	const recordFallback = useMutation({
 		...trpc.penilaian.recordAttendanceFallback.mutationOptions(),
 		onSuccess: () => {
-			setError("");
-			setFeedback("Poin kehadiran fallback berhasil dicatat.");
+			toast.success("Poin kehadiran fallback berhasil dicatat.");
 			setFbActivityTitle("");
 			setFbNotes("");
 			void queryClient.invalidateQueries();
 		},
 		onError: (err) => {
-			setFeedback("");
-			setError(penilaianErrorMessage(err));
+			toast.error(penilaianErrorMessage(err));
 		},
 	});
 
 	const proposeTx = useMutation({
 		...trpc.penilaian.proposePointTransaction.mutationOptions(),
 		onSuccess: () => {
-			setError("");
-			setFeedback("Usulan poin tambahan/pengurangan berhasil diajukan.");
+			toast.success("Usulan poin tambahan/pengurangan berhasil diajukan.");
 			setTxCategory("");
 			setTxReason("");
 			void queryClient.invalidateQueries();
 		},
 		onError: (err) => {
-			setFeedback("");
-			setError(penilaianErrorMessage(err));
+			toast.error(penilaianErrorMessage(err));
 		},
 	});
 
 	const decideTx = useMutation({
 		...trpc.penilaian.decidePointTransaction.mutationOptions(),
 		onSuccess: () => {
-			setError("");
-			setFeedback("Keputusan transaksi poin berhasil disimpan.");
+			toast.success("Keputusan transaksi poin berhasil disimpan.");
 			void queryClient.invalidateQueries();
 		},
 		onError: (err) => {
-			setFeedback("");
-			setError(penilaianErrorMessage(err));
+			toast.error(penilaianErrorMessage(err));
 		},
 	});
 
@@ -199,31 +192,14 @@ export function PenilaianPointsPanel({
 
 	return (
 		<div className="space-y-4">
-			{feedback && (
-				<p
-					role="status"
-					className="rounded-xl border border-border bg-[var(--success-tint)] px-4 py-3 font-medium text-sm text-success"
-				>
-					{feedback}
-				</p>
-			)}
-			{error && (
-				<p
-					role="alert"
-					className="rounded-xl border border-border bg-[var(--danger-tint)] px-4 py-3 font-medium text-danger text-sm"
-				>
-					{error}
-				</p>
-			)}
-
 			<Card>
 				<CardContent className="space-y-4 p-5">
 					<div className="flex flex-wrap items-center justify-between gap-2">
 						<div>
-							<h2 className="font-bold text-base text-foreground">
-								Rekap Poin Kehadiran (RESORA + Fallback)
+							<h2 className="text-foreground text-subtitle">
+								Rekap poin kehadiran
 							</h2>
-							<p className="text-muted-foreground text-xs">
+							<p className="font-normal text-caption text-muted-foreground">
 								Sumber utama berasal dari modul Attendance RESORA; input
 								manual/impor dipakai hanya sebagai fallback.
 							</p>
@@ -231,33 +207,33 @@ export function PenilaianPointsPanel({
 						{canManageRoutine && (
 							<Button
 								type="button"
-								variant="outline"
-								className="min-h-11"
+								variant="tonal"
+								size="sm"
 								onClick={() => setShowMatrix((prev) => !prev)}
 							>
 								{showMatrix
-									? "Tutup Matriks Per-Event"
-									: "Matriks Poin Per-Event (RESORA)"}
+									? "Tutup matriks per kegiatan"
+									: "Matriks per kegiatan"}
 							</Button>
 						)}
 					</div>
 
 					{!canLoadSummary ? (
-						<p role="status" className="text-muted-foreground text-sm">
+						<p role="status" className="text-body text-muted-foreground">
 							Rekap poin kehadiran semua anggota tersedia untuk HCO, Inti, dan
 							SUPERADMIN sebelum finalisasi, serta dibuka setelah periode
 							berstatus FINAL.
 						</p>
 					) : attendanceQuery.isLoading ? (
-						<p className="text-muted-foreground text-sm">
+						<p className="text-body text-muted-foreground">
 							Memuat poin kehadiran…
 						</p>
 					) : attendanceQuery.error ? (
-						<p role="alert" className="text-danger text-sm">
+						<p role="alert" className="text-body text-danger">
 							{penilaianErrorMessage(attendanceQuery.error)}
 						</p>
 					) : !attendanceQuery.data?.length ? (
-						<p role="status" className="text-muted-foreground text-sm">
+						<p role="status" className="text-body text-muted-foreground">
 							Belum ada data poin kehadiran pada periode ini.
 						</p>
 					) : (
@@ -281,11 +257,11 @@ export function PenilaianPointsPanel({
 							);
 							return (
 								<div className="space-y-3">
-									<div className="max-w-xs">
+									<div className="md:max-w-xs">
 										<Input
 											aria-label="Cari NIM atau nama SR pada poin kehadiran"
 											type="search"
-											className="min-h-11"
+											className="h-11 rounded-xl"
 											placeholder="Cari NIM atau nama SR…"
 											value={attendanceSearch}
 											onChange={(event) => {
@@ -298,20 +274,20 @@ export function PenilaianPointsPanel({
 										{visibleRows.map((row) => (
 											<li
 												key={row.userId}
-												className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 rounded-xl bg-surface-subtle px-3.5 py-3"
+												className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 rounded-2xl border border-border bg-surface px-4 py-3 shadow-[var(--elevation-card)]"
 											>
-												<p className="truncate font-semibold text-foreground text-sm">
+												<p className="truncate text-foreground text-subtitle">
 													{row.name}
 												</p>
 												<p className="row-span-2 text-right">
-													<span className="block font-bold text-foreground text-lg tabular-nums leading-tight">
+													<span className="block text-foreground text-title tabular-nums">
 														{formatPenilaianScore(row.totalAttendancePoints)}
 													</span>
-													<span className="text-[0.6875rem] text-muted-foreground">
+													<span className="font-normal text-caption text-muted-foreground">
 														total poin
 													</span>
 												</p>
-												<p className="text-muted-foreground text-xs tabular-nums leading-relaxed">
+												<p className="font-normal text-caption text-muted-foreground tabular-nums">
 													{row.nim} · hadir {row.attendedCount}/{row.eventCount}{" "}
 													· RESORA {formatPenilaianScore(row.resoraPoints)} ·
 													fallback {formatPenilaianScore(row.fallbackPoints)}
@@ -320,9 +296,9 @@ export function PenilaianPointsPanel({
 										))}
 									</ul>
 									<div className="hidden overflow-x-auto md:block">
-										<table className="w-full text-left text-sm">
+										<table className="w-full text-left text-body">
 											<thead>
-												<tr className="border-border border-b text-muted-foreground text-xs">
+												<tr className="border-border border-b font-normal text-caption text-muted-foreground">
 													<th className="px-3 py-2 font-semibold">NIM</th>
 													<th className="px-3 py-2 font-semibold">Nama</th>
 													<th className="px-3 py-2 text-right font-semibold">
@@ -342,7 +318,7 @@ export function PenilaianPointsPanel({
 											<tbody className="divide-y divide-border">
 												{visibleRows.map((row) => (
 													<tr key={row.userId}>
-														<td className="px-3 py-2.5 text-xs tabular-nums">
+														<td className="px-3 py-2.5 font-normal text-caption tabular-nums">
 															{row.nim}
 														</td>
 														<td className="px-3 py-2.5 font-medium">
@@ -357,7 +333,7 @@ export function PenilaianPointsPanel({
 														<td className="px-3 py-2.5 text-right font-bold tabular-nums">
 															{formatPenilaianScore(row.totalAttendancePoints)}
 														</td>
-														<td className="px-3 py-2.5 text-right text-muted-foreground text-xs tabular-nums">
+														<td className="px-3 py-2.5 text-right font-normal text-caption text-muted-foreground tabular-nums">
 															{row.attendedCount} / {row.eventCount}
 														</td>
 													</tr>
@@ -366,7 +342,7 @@ export function PenilaianPointsPanel({
 										</table>
 									</div>
 									{totalPages > 1 && (
-										<div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-xs">
+										<div className="flex flex-wrap items-center justify-between gap-2 pt-1 font-normal text-caption">
 											<p className="text-muted-foreground tabular-nums">
 												Halaman {safePage} dari {totalPages} · {filtered.length}{" "}
 												SR
@@ -416,10 +392,10 @@ export function PenilaianPointsPanel({
 				<Card>
 					<CardContent className="space-y-4 p-5">
 						<div>
-							<h3 className="font-bold text-base text-foreground">
+							<h3 className="text-foreground text-subtitle">
 								Catat Kehadiran Fallback (HCO)
 							</h3>
-							<p className="text-muted-foreground text-xs">
+							<p className="font-normal text-caption text-muted-foreground">
 								Opsi Izin 5K belum diaktifkan sambil menunggu definisi resmi PM.
 							</p>
 						</div>
@@ -427,7 +403,7 @@ export function PenilaianPointsPanel({
 							<div className="space-y-1">
 								<label
 									htmlFor="fb-target"
-									className="block font-medium text-text-secondary text-xs"
+									className="block text-caption text-text-secondary"
 								>
 									Anggota SR
 								</label>
@@ -447,7 +423,7 @@ export function PenilaianPointsPanel({
 							<div className="space-y-1">
 								<label
 									htmlFor="fb-type"
-									className="block font-medium text-text-secondary text-xs"
+									className="block text-caption text-text-secondary"
 								>
 									Kategori Kegiatan
 								</label>
@@ -472,7 +448,7 @@ export function PenilaianPointsPanel({
 							<div className="space-y-1">
 								<label
 									htmlFor="fb-status"
-									className="block font-medium text-text-secondary text-xs"
+									className="block text-caption text-text-secondary"
 								>
 									Status Kehadiran
 								</label>
@@ -497,7 +473,7 @@ export function PenilaianPointsPanel({
 							<div className="space-y-1">
 								<label
 									htmlFor="fb-title"
-									className="block font-medium text-text-secondary text-xs"
+									className="block text-caption text-text-secondary"
 								>
 									Judul Kegiatan
 								</label>
@@ -512,7 +488,7 @@ export function PenilaianPointsPanel({
 							<div className="space-y-1">
 								<label
 									htmlFor="fb-date"
-									className="block font-medium text-text-secondary text-xs"
+									className="block text-caption text-text-secondary"
 								>
 									Tanggal Kegiatan
 								</label>
@@ -525,7 +501,7 @@ export function PenilaianPointsPanel({
 								/>
 							</div>
 							<div className="flex items-end">
-								<p className="w-full rounded-xl border border-border bg-surface-subtle px-3 py-2.5 text-text-secondary text-xs">
+								<p className="w-full rounded-xl border border-border bg-surface-subtle px-3 py-2.5 font-normal text-caption text-text-secondary">
 									Estimasi poin:{" "}
 									<strong className="text-foreground">
 										{fallbackPreview.earnedPoints}
@@ -537,7 +513,7 @@ export function PenilaianPointsPanel({
 						<div className="space-y-1">
 							<label
 								htmlFor="fb-notes"
-								className="block font-medium text-text-secondary text-xs"
+								className="block text-caption text-text-secondary"
 							>
 								Alasan Fallback (Wajib)
 							</label>
@@ -579,10 +555,10 @@ export function PenilaianPointsPanel({
 			<Card>
 				<CardContent className="space-y-4 p-5">
 					<div>
-						<h2 className="font-bold text-base text-foreground">
+						<h2 className="text-foreground text-subtitle">
 							Transaksi Poin Tambahan & Pengurangan
 						</h2>
-						<p className="text-muted-foreground text-xs">
+						<p className="font-normal text-caption text-muted-foreground">
 							Kadep atau SUPERADMIN mengajukan transaksi poin; HCO atau Inti
 							memverifikasi sebelum dihitung pada rekap.
 						</p>
@@ -590,14 +566,14 @@ export function PenilaianPointsPanel({
 
 					{canProposePoints && periodStatus !== "FINAL" && (
 						<div className="space-y-3 rounded-xl border border-border bg-surface-subtle p-4">
-							<h3 className="font-bold text-foreground text-sm">
+							<h3 className="text-foreground text-subtitle">
 								Ajukan Poin Baru
 							</h3>
 							<div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
 								<div className="space-y-1">
 									<label
 										htmlFor="tx-target"
-										className="block font-medium text-text-secondary text-xs"
+										className="block text-caption text-text-secondary"
 									>
 										Anggota SR
 									</label>
@@ -631,7 +607,7 @@ export function PenilaianPointsPanel({
 								<div className="space-y-1">
 									<label
 										htmlFor="tx-type"
-										className="block font-medium text-text-secondary text-xs"
+										className="block text-caption text-text-secondary"
 									>
 										Jenis Transaksi
 									</label>
@@ -649,7 +625,7 @@ export function PenilaianPointsPanel({
 								<div className="space-y-1">
 									<label
 										htmlFor="tx-points"
-										className="block font-medium text-text-secondary text-xs"
+										className="block text-caption text-text-secondary"
 									>
 										Jumlah Poin
 									</label>
@@ -667,7 +643,7 @@ export function PenilaianPointsPanel({
 								<div className="space-y-1">
 									<label
 										htmlFor="tx-date"
-										className="block font-medium text-text-secondary text-xs"
+										className="block text-caption text-text-secondary"
 									>
 										Tanggal Kejadian
 									</label>
@@ -684,7 +660,7 @@ export function PenilaianPointsPanel({
 								<div className="space-y-1">
 									<label
 										htmlFor="tx-category"
-										className="block font-medium text-text-secondary text-xs"
+										className="block text-caption text-text-secondary"
 									>
 										Kategori / Jenis Penghargaan atau Pelanggaran
 									</label>
@@ -699,7 +675,7 @@ export function PenilaianPointsPanel({
 								<div className="space-y-1">
 									<label
 										htmlFor="tx-reason"
-										className="block font-medium text-text-secondary text-xs"
+										className="block text-caption text-text-secondary"
 									>
 										Justifikasi
 									</label>
@@ -740,20 +716,20 @@ export function PenilaianPointsPanel({
 					)}
 
 					{!canLoadTransactions ? (
-						<p role="status" className="text-muted-foreground text-sm">
+						<p role="status" className="text-body text-muted-foreground">
 							Riwayat transaksi poinmu yang disetujui dapat dilihat setelah
 							periode difinalisasi.
 						</p>
 					) : transactionsQuery.isLoading ? (
-						<p className="text-muted-foreground text-sm">
+						<p className="text-body text-muted-foreground">
 							Memuat transaksi poin…
 						</p>
 					) : transactionsQuery.error ? (
-						<p role="alert" className="text-danger text-sm">
+						<p role="alert" className="text-body text-danger">
 							{penilaianErrorMessage(transactionsQuery.error)}
 						</p>
 					) : !transactionsQuery.data?.transactions.length ? (
-						<p role="status" className="text-muted-foreground text-sm">
+						<p role="status" className="text-body text-muted-foreground">
 							Belum ada transaksi poin tercatat pada periode ini.
 						</p>
 					) : (
@@ -761,7 +737,7 @@ export function PenilaianPointsPanel({
 							{transactionsQuery.data.transactions.map((tx) => (
 								<li key={tx.id} className="flex items-center gap-3 px-3.5 py-3">
 									<span
-										className={`grid h-11 min-w-14 shrink-0 place-items-center rounded-xl px-2 font-bold text-sm tabular-nums ${
+										className={`grid h-11 min-w-14 shrink-0 place-items-center rounded-xl px-2 text-subtitle tabular-nums ${
 											tx.transactionType === "ADDITION"
 												? "bg-success-tint text-success"
 												: "bg-danger-tint text-danger"
@@ -772,16 +748,16 @@ export function PenilaianPointsPanel({
 									</span>
 									<div className="min-w-0 flex-1 space-y-0.5">
 										<div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-											<span className="truncate font-semibold text-foreground text-sm">
+											<span className="truncate text-foreground text-subtitle">
 												{tx.targetName ?? tx.targetUserId}
 											</span>
 											<span
-												className={`rounded-full border px-2 py-0.5 font-bold text-[11px] ${penilaianStatusBadgeClass(tx.status)}`}
+												className={`rounded-full border px-2 py-0.5 text-caption ${penilaianStatusBadgeClass(tx.status)}`}
 											>
 												{transactionStatusLabels[tx.status] ?? tx.status}
 											</span>
 										</div>
-										<p className="text-foreground text-xs">
+										<p className="font-normal text-caption text-foreground">
 											<span className="sr-only">
 												{tx.transactionType === "ADDITION"
 													? "Penambahan"
@@ -791,7 +767,7 @@ export function PenilaianPointsPanel({
 											{tx.category}
 										</p>
 										<p
-											className="line-clamp-1 text-muted-foreground text-xs"
+											className="line-clamp-1 font-normal text-caption text-muted-foreground"
 											title={tx.reason}
 										>
 											{tx.reason} · {tx.proposedByName ?? tx.proposedByUserId} ·{" "}

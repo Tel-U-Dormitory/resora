@@ -15,6 +15,7 @@ import {
 	Users,
 } from "lucide-react";
 import { useEffect, useState } from "react";
+import { toast } from "sonner";
 import {
 	ApexChart,
 	baseOptions,
@@ -71,7 +72,9 @@ export function LiveDashboardMetrics({
 	canAccessPenilaian = false,
 	canReadPenilaian = true,
 	canReadViolations = false,
+	actions,
 }: {
+	actions?: React.ReactNode;
 	hero: { name: string; subtitle: string; badge: string };
 	showCleanliness?: boolean;
 	canAccessPenilaian?: boolean;
@@ -80,7 +83,6 @@ export function LiveDashboardMetrics({
 }) {
 	const { fixture, previewMode } = useDashboardPreview();
 	const [personalCsvDownloading, setPersonalCsvDownloading] = useState(false);
-	const [personalCsvError, setPersonalCsvError] = useState<string | null>(null);
 	const [violationRange, setViolationRange] = useState({
 		dateFrom: "",
 		dateTo: "",
@@ -154,7 +156,6 @@ export function LiveDashboardMetrics({
 	const handleDownloadPersonalAssessmentCsv = personalSummaryReady
 		? async () => {
 				try {
-					setPersonalCsvError(null);
 					setPersonalCsvDownloading(true);
 					const result = await trpcClient.penilaian.exportRecapCsv.query({
 						evaluationPeriodId: personalSummaryReady.periodId,
@@ -162,7 +163,7 @@ export function LiveDashboardMetrics({
 					});
 					triggerCsvDownload(result.filename, result.content);
 				} catch (error) {
-					setPersonalCsvError(
+					toast.error(
 						error instanceof Error
 							? error.message
 							: "Rekap pribadi belum dapat diunduh saat ini.",
@@ -770,6 +771,8 @@ export function LiveDashboardMetrics({
 				)}
 			</div>
 
+			{actions}
+
 			<DashboardMetrics
 				tilesHidden={showLive}
 				showCleanliness={showCleanliness}
@@ -781,7 +784,6 @@ export function LiveDashboardMetrics({
 				liveViolationsMetric={liveViolationsMetric}
 				onDownloadPersonalAssessmentCsv={handleDownloadPersonalAssessmentCsv}
 				personalCsvDownloading={personalCsvDownloading}
-				personalCsvError={personalCsvError}
 			/>
 
 			{showLive && previewMode === "personal" && (
@@ -815,11 +817,6 @@ export function LiveDashboardMetrics({
 										/>
 									)}
 								</div>
-								{personalCsvError && (
-									<p role="alert" className="text-danger text-xs">
-										{personalCsvError}
-									</p>
-								)}
 								{personalSummaryReady &&
 								personalSummaryReady.finalScore !== null &&
 								components.length > 0 ? (

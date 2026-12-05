@@ -1,3 +1,4 @@
+export { DashboardActions } from "./dashboard-actions";
 export { DashboardActivities } from "./dashboard-activities";
 export { DashboardCommitteeCard } from "./dashboard-committee-card";
 export { DashboardMetrics } from "./dashboard-metrics";

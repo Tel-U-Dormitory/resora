@@ -21,6 +21,7 @@ import {
 	ChevronLeft,
 	ChevronRight,
 	Eye,
+	Hourglass,
 	KeyRound,
 	MoreHorizontal,
 	Plus,
@@ -30,6 +31,7 @@ import {
 	Search,
 	SlidersHorizontal,
 	UserCheck,
+	Users,
 	UserX,
 	XCircle,
 } from "lucide-react";
@@ -53,9 +55,9 @@ import {
 	StatusDot,
 } from "@/components/native/list";
 import { AppBarAction, Fab, Page } from "@/components/native/page";
+import { StatCard } from "@/components/native/stat";
 import { usePageSubnav, useUrlTab } from "@/components/page-subnav";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
 import { IconAction } from "@/components/ui/icon-action";
 import { trpc, trpcClient } from "@/utils/trpc";
 import {
@@ -332,7 +334,10 @@ export function DtManagerWorkspace() {
 	const renderFilterFields = (prefix: string) => (
 		<>
 			<div className="w-full space-y-1.5 sm:w-40">
-				<Label htmlFor={`${prefix}-period`} className="text-xs">
+				<Label
+					htmlFor={`${prefix}-period`}
+					className="font-normal text-caption"
+				>
 					Periode
 				</Label>
 				<Select
@@ -352,7 +357,7 @@ export function DtManagerWorkspace() {
 				</Select>
 			</div>
 			<div className="w-full space-y-1.5 sm:w-40">
-				<Label htmlFor={`${prefix}-bldg`} className="text-xs">
+				<Label htmlFor={`${prefix}-bldg`} className="font-normal text-caption">
 					Gedung
 				</Label>
 				<Select
@@ -372,7 +377,10 @@ export function DtManagerWorkspace() {
 				</Select>
 			</div>
 			<div className="w-full space-y-1.5 sm:w-40">
-				<Label htmlFor={`${prefix}-status`} className="text-xs">
+				<Label
+					htmlFor={`${prefix}-status`}
+					className="font-normal text-caption"
+				>
 					Status
 				</Label>
 				<Select
@@ -419,13 +427,13 @@ export function DtManagerWorkspace() {
 				/>
 			}
 			toolbar={
-				<fieldset className="n-chip-row resora-subnav-tabs border-0 p-0">
+				<fieldset className="n-segmented resora-subnav-tabs">
 					<legend className="sr-only">Navigasi manajemen Dorm Team</legend>
 					{tabs.map((tab) => (
 						<button
 							key={tab.id}
 							type="button"
-							className="n-chip"
+							className="n-segment"
 							aria-pressed={activeTab === tab.id}
 							onClick={() => setActiveTab(tab.id)}
 						>
@@ -452,46 +460,42 @@ export function DtManagerWorkspace() {
 		>
 			<div className="grid w-full min-w-0 grid-cols-[minmax(0,1fr)] gap-4">
 				{counts && (
-					<dl
+					<section
 						aria-label="Ringkasan keanggotaan Dorm Team"
-						className="grid grid-cols-2 gap-y-3 rounded-xl bg-surface py-3 shadow-[var(--elevation-card)] sm:grid-cols-4 sm:divide-x sm:divide-border"
+						className="n-stat-grid"
 					>
-						{[
-							{ label: "Total tercatat", value: counts.total, tone: "" },
-							{ label: "Aktif", value: counts.active, tone: "text-success" },
-							{
-								label: "Menunggu review",
-								value: counts.candidate,
-								tone: "text-warning",
-							},
-							{
-								label: "Berakhir / Arsip",
-								value: counts.expired + counts.ended + counts.archived,
-								tone: "text-text-secondary",
-							},
-						].map((stat) => (
-							<div key={stat.label} className="min-w-0 px-4 text-center">
-								<dt className="truncate text-muted-foreground text-xs">
-									{stat.label}
-								</dt>
-								<dd
-									className={`mt-0.5 font-bold text-2xl text-foreground tabular-nums ${stat.tone}`}
-								>
-									{stat.value}
-								</dd>
-							</div>
-						))}
-					</dl>
+						<StatCard
+							tone="primary"
+							icon={<Users />}
+							label="Total tercatat"
+							value={counts.total}
+						/>
+						<StatCard
+							tone="success"
+							icon={<UserCheck />}
+							label="Aktif"
+							value={counts.active}
+						/>
+						<StatCard
+							tone="warning"
+							icon={<Hourglass />}
+							label="Menunggu review"
+							value={counts.candidate}
+						/>
+						<StatCard
+							tone="accent"
+							icon={<Archive />}
+							label="Berakhir / arsip"
+							value={counts.expired + counts.ended + counts.archived}
+						/>
+					</section>
 				)}
 
 				{activeTab !== "events" && (
-					<section
-						aria-label="Filter anggota DT"
-						className="rounded-xl bg-surface p-3.5 shadow-[var(--elevation-card)] sm:p-4"
-					>
-						<div className="flex flex-wrap items-end gap-3">
-							<div className="min-w-52 flex-1 space-y-1.5">
-								<Label htmlFor="dt-search" className="text-xs">
+					<section aria-label="Filter anggota DT">
+						<div className="flex items-center gap-2 sm:flex-wrap sm:items-end sm:gap-3">
+							<div className="min-w-0 flex-1">
+								<Label htmlFor="dt-search" className="sr-only">
 									Cari nama / NIM / proker
 								</Label>
 								<div className="relative">
@@ -506,7 +510,7 @@ export function DtManagerWorkspace() {
 										maxLength={100}
 										placeholder="Cari anggota DT…"
 										value={search}
-										className="pl-9"
+										className="h-11 rounded-xl pl-9"
 										onChange={(e) => {
 											setSearch(e.target.value);
 											setPage(0);
@@ -527,7 +531,7 @@ export function DtManagerWorkspace() {
 								>
 									<SlidersHorizontal size={18} aria-hidden="true" />
 									{activeFilterCount > 0 && (
-										<span className="absolute -top-1 -right-1 grid size-5 place-items-center rounded-full bg-primary font-semibold text-[0.6875rem] text-white">
+										<span className="absolute -top-1 -right-1 grid size-5 place-items-center rounded-full bg-primary text-caption text-white">
 											{activeFilterCount}
 										</span>
 									)}
@@ -652,241 +656,234 @@ export function DtManagerWorkspace() {
 				)}
 
 				{activeTab === "members" && (
-					<Card>
-						<CardContent className="space-y-4 p-4">
-							{listQuery.isPending ? (
-								<p role="status" className="text-muted-foreground text-sm">
-									Memuat daftar Dorm Team…
+					<div className="n-panel">
+						{listQuery.isPending ? (
+							<p role="status" className="text-body text-muted-foreground">
+								Memuat daftar Dorm Team…
+							</p>
+						) : listQuery.isError ? (
+							<div role="alert" className="space-y-3">
+								<p className="text-body text-danger">
+									{dtErrorMessage(listQuery.error)}
 								</p>
-							) : listQuery.isError ? (
-								<div role="alert" className="space-y-3">
-									<p className="text-danger text-sm">
-										{dtErrorMessage(listQuery.error)}
-									</p>
-									<Button
-										variant="outline"
-										onClick={() => void listQuery.refetch()}
-									>
-										Coba kembali
-									</Button>
-								</div>
-							) : !listQuery.data?.items.length ? (
-								<EmptyState
-									variant="folder"
-									title="Belum ada anggota Dorm Team"
-									description={
-										search || periodName || buildingId || status
-											? "Tidak ada anggota DT yang sesuai dengan filter pencarian."
-											: "Daftarkan mahasiswa sebagai calon DT untuk memulai pengelolaan."
-									}
-									action={
-										search || periodName || buildingId || status ? (
-											<Button
-												variant="outline"
-												onClick={() => {
-													setSearch("");
-													setPeriodName("");
-													setBuildingId("");
-													setStatus("");
-													setPage(0);
-												}}
-											>
-												Reset filter
-											</Button>
-										) : (
-											<Button onClick={() => setModal({ kind: "register" })}>
-												+ Daftarkan calon DT
-											</Button>
-										)
-									}
-								/>
-							) : (
-								<>
-									<ul
-										aria-label="Daftar anggota Dorm Team"
-										className="n-list md:hidden"
-									>
-										{listQuery.data.items.map((member) => (
-											<li key={member.id} className="n-row-item">
-												<div className="flex items-center">
-													<button
-														type="button"
-														className="n-row min-w-0 flex-1"
-														data-interactive=""
-														onClick={() =>
-															setModal({
-																kind: "detail",
-																membershipId: member.id,
-															})
-														}
+								<Button
+									variant="outline"
+									onClick={() => void listQuery.refetch()}
+								>
+									Coba kembali
+								</Button>
+							</div>
+						) : !listQuery.data?.items.length ? (
+							<EmptyState
+								variant="folder"
+								title="Belum ada anggota Dorm Team"
+								description={
+									search || periodName || buildingId || status
+										? "Tidak ada anggota DT yang sesuai dengan filter pencarian."
+										: "Daftarkan mahasiswa sebagai calon DT untuk memulai pengelolaan."
+								}
+								action={
+									search || periodName || buildingId || status ? (
+										<Button
+											variant="outline"
+											onClick={() => {
+												setSearch("");
+												setPeriodName("");
+												setBuildingId("");
+												setStatus("");
+												setPage(0);
+											}}
+										>
+											Reset filter
+										</Button>
+									) : (
+										<Button onClick={() => setModal({ kind: "register" })}>
+											+ Daftarkan calon DT
+										</Button>
+									)
+								}
+							/>
+						) : (
+							<>
+								<ul
+									aria-label="Daftar anggota Dorm Team"
+									className="n-list md:hidden"
+								>
+									{listQuery.data.items.map((member) => (
+										<li key={member.id} className="n-row-item">
+											<div className="flex items-center">
+												<button
+													type="button"
+													className="n-row min-w-0 flex-1"
+													data-interactive=""
+													onClick={() =>
+														setModal({
+															kind: "detail",
+															membershipId: member.id,
+														})
+													}
+												>
+													<span
+														className="n-row-leading"
+														data-tone={dtStatusTone(member.effectiveStatus)}
+														aria-hidden="true"
 													>
-														<span
-															className="n-row-leading"
-															data-tone={dtStatusTone(member.effectiveStatus)}
-															aria-hidden="true"
-														>
-															<span className="font-semibold text-sm">
-																{memberInitials(member.name)}
-															</span>
+														<span className="text-subtitle">
+															{memberInitials(member.name)}
 														</span>
-														<span className="n-row-text">
-															<span className="n-row-title">{member.name}</span>
-															<span className="n-row-supporting">
-																{[
-																	member.nim,
-																	member.buildingName ?? "Tanpa gedung",
-																	member.workProgram,
-																]
-																	.filter(Boolean)
-																	.join(" · ")}
-															</span>
-															<span className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-muted-foreground text-xs">
-																<StatusDot
-																	tone={dtStatusTone(member.effectiveStatus)}
-																>
-																	{dtStatusLabel(member.effectiveStatus)}
-																</StatusDot>
-																<span>
-																	{formatDtPeriodRange(
-																		member.startsOn,
-																		member.endsOn,
-																	)}
-																</span>
-															</span>
+													</span>
+													<span className="n-row-text">
+														<span className="n-row-title">{member.name}</span>
+														<span className="n-row-supporting">
+															{[
+																member.nim,
+																member.buildingName ?? "Tanpa gedung",
+																member.workProgram,
+															]
+																.filter(Boolean)
+																.join(" · ")}
 														</span>
-													</button>
-													<div className="shrink-0 pr-2">
-														{renderMemberMenu(member)}
-													</div>
-												</div>
-											</li>
-										))}
-									</ul>
-
-									<div className="hidden overflow-x-auto md:block">
-										<table className="w-full border-collapse text-left text-sm">
-											<thead>
-												<tr className="border-border border-b text-muted-foreground text-xs">
-													<th className="px-3 py-2.5 font-semibold">Anggota</th>
-													<th className="px-3 py-2.5 font-semibold">Periode</th>
-													<th className="px-3 py-2.5 font-semibold">
-														Penugasan
-													</th>
-													<th className="px-3 py-2.5 font-semibold">Status</th>
-													<th className="px-3 py-2.5 text-right font-semibold">
-														Aksi
-													</th>
-												</tr>
-											</thead>
-											<tbody className="divide-y divide-border">
-												{listQuery.data.items.map((member) => (
-													<tr key={member.id} className="align-middle">
-														<td className="px-3 py-3">
-															<p className="font-semibold text-foreground">
-																{member.name}
-															</p>
-															<p className="text-muted-foreground text-xs">
-																{member.nim} · {member.email}
-															</p>
-														</td>
-														<td className="px-3 py-3">
-															<p className="font-medium">{member.periodName}</p>
-															<p className="text-muted-foreground text-xs">
+														<span className="flex flex-wrap items-center gap-x-2 gap-y-0.5 font-normal text-caption text-muted-foreground">
+															<StatusDot
+																tone={dtStatusTone(member.effectiveStatus)}
+															>
+																{dtStatusLabel(member.effectiveStatus)}
+															</StatusDot>
+															<span>
 																{formatDtPeriodRange(
 																	member.startsOn,
 																	member.endsOn,
 																)}
-															</p>
-														</td>
-														<td className="px-3 py-3">
-															<p className="font-medium">
-																{member.buildingName ?? "—"}
-															</p>
-															{member.workProgram && (
-																<p className="text-muted-foreground text-xs">
-																	{member.workProgram}
-																</p>
-															)}
-														</td>
-														<td className="px-3 py-3">
-															<span
-																className={`inline-flex rounded-full border px-2.5 py-0.5 font-semibold text-xs ${dtStatusBadgeClass(member.effectiveStatus)}`}
-															>
-																{dtStatusLabel(member.effectiveStatus)}
 															</span>
-														</td>
-														<td className="px-3 py-3">
-															<div className="flex items-center justify-end gap-1">
-																<IconAction
-																	size="sm"
-																	label={`Lihat detail ${member.name}`}
-																	tooltip="Lihat detail"
-																	icon={<Eye size={16} aria-hidden="true" />}
-																	onClick={() =>
-																		setModal({
-																			kind: "detail",
-																			membershipId: member.id,
-																		})
-																	}
-																/>
-																{renderMemberMenu(member)}
-															</div>
-														</td>
-													</tr>
-												))}
-											</tbody>
-										</table>
-									</div>
+														</span>
+													</span>
+												</button>
+												<div className="shrink-0 pr-2">
+													{renderMemberMenu(member)}
+												</div>
+											</div>
+										</li>
+									))}
+								</ul>
 
-									<nav
-										aria-label="Halaman daftar DT"
-										className="flex items-center justify-between gap-3 border-border border-t pt-3"
-									>
-										<span className="text-muted-foreground text-xs tabular-nums">
-											{listQuery.data.total} anggota · Halaman {page + 1} dari{" "}
-											{totalPages}
-										</span>
-										<div className="flex items-center gap-1">
-											<IconAction
-												size="sm"
-												label="Halaman sebelumnya"
-												tooltip="Sebelumnya"
-												disabled={page === 0 || listQuery.isFetching}
-												icon={<ChevronLeft size={16} aria-hidden="true" />}
-												onClick={() => setPage(page - 1)}
-											/>
-											<IconAction
-												size="sm"
-												label="Halaman berikutnya"
-												tooltip="Berikutnya"
-												disabled={
-													(page + 1) * 20 >= listQuery.data.total ||
-													listQuery.isFetching
-												}
-												icon={<ChevronRight size={16} aria-hidden="true" />}
-												onClick={() => setPage(page + 1)}
-											/>
-										</div>
-									</nav>
-								</>
-							)}
-						</CardContent>
-					</Card>
+								<div className="hidden overflow-x-auto md:block">
+									<table className="w-full border-collapse text-left text-body">
+										<thead>
+											<tr className="border-border border-b font-normal text-caption text-muted-foreground">
+												<th className="px-3 py-2.5 font-semibold">Anggota</th>
+												<th className="px-3 py-2.5 font-semibold">Periode</th>
+												<th className="px-3 py-2.5 font-semibold">Penugasan</th>
+												<th className="px-3 py-2.5 font-semibold">Status</th>
+												<th className="px-3 py-2.5 text-right font-semibold">
+													Aksi
+												</th>
+											</tr>
+										</thead>
+										<tbody className="divide-y divide-border">
+											{listQuery.data.items.map((member) => (
+												<tr key={member.id} className="align-middle">
+													<td className="px-3 py-3">
+														<p className="font-semibold text-foreground">
+															{member.name}
+														</p>
+														<p className="font-normal text-caption text-muted-foreground">
+															{member.nim} · {member.email}
+														</p>
+													</td>
+													<td className="px-3 py-3">
+														<p className="font-medium">{member.periodName}</p>
+														<p className="font-normal text-caption text-muted-foreground">
+															{formatDtPeriodRange(
+																member.startsOn,
+																member.endsOn,
+															)}
+														</p>
+													</td>
+													<td className="px-3 py-3">
+														<p className="font-medium">
+															{member.buildingName ?? "—"}
+														</p>
+														{member.workProgram && (
+															<p className="font-normal text-caption text-muted-foreground">
+																{member.workProgram}
+															</p>
+														)}
+													</td>
+													<td className="px-3 py-3">
+														<span
+															className={`inline-flex rounded-full border px-2.5 py-0.5 text-caption ${dtStatusBadgeClass(member.effectiveStatus)}`}
+														>
+															{dtStatusLabel(member.effectiveStatus)}
+														</span>
+													</td>
+													<td className="px-3 py-3">
+														<div className="flex items-center justify-end gap-1">
+															<IconAction
+																size="sm"
+																label={`Lihat detail ${member.name}`}
+																tooltip="Lihat detail"
+																icon={<Eye size={16} aria-hidden="true" />}
+																onClick={() =>
+																	setModal({
+																		kind: "detail",
+																		membershipId: member.id,
+																	})
+																}
+															/>
+															{renderMemberMenu(member)}
+														</div>
+													</td>
+												</tr>
+											))}
+										</tbody>
+									</table>
+								</div>
+
+								<nav
+									aria-label="Halaman daftar DT"
+									className="flex items-center justify-between gap-3 border-border border-t pt-3"
+								>
+									<span className="font-normal text-caption text-muted-foreground tabular-nums">
+										{listQuery.data.total} anggota · Halaman {page + 1} dari{" "}
+										{totalPages}
+									</span>
+									<div className="flex items-center gap-1">
+										<IconAction
+											size="sm"
+											label="Halaman sebelumnya"
+											tooltip="Sebelumnya"
+											disabled={page === 0 || listQuery.isFetching}
+											icon={<ChevronLeft size={16} aria-hidden="true" />}
+											onClick={() => setPage(page - 1)}
+										/>
+										<IconAction
+											size="sm"
+											label="Halaman berikutnya"
+											tooltip="Berikutnya"
+											disabled={
+												(page + 1) * 20 >= listQuery.data.total ||
+												listQuery.isFetching
+											}
+											icon={<ChevronRight size={16} aria-hidden="true" />}
+											onClick={() => setPage(page + 1)}
+										/>
+									</div>
+								</nav>
+							</>
+						)}
+					</div>
 				)}
 
 				{activeTab === "recap" && (
-					<section
-						aria-labelledby="dt-recap-heading"
-						className="grid gap-4 rounded-xl bg-surface p-4 shadow-[var(--elevation-card)] sm:p-5"
-					>
+					<section aria-labelledby="dt-recap-heading" className="n-panel">
 						<div className="space-y-1">
 							<h2
 								id="dt-recap-heading"
-								className="font-semibold text-base text-foreground"
+								className="text-foreground text-subtitle"
 							>
 								Rekap kehadiran & partisipasi DT
 							</h2>
-							<p className="text-muted-foreground text-xs sm:text-sm">
+							<p className="font-normal text-caption text-muted-foreground">
 								Akumulasi undangan event, kehadiran QR/manual, dan keterlibatan
 								kepanitiaan. Skor poin partisipasi belum ditetapkan.
 							</p>
@@ -896,7 +893,7 @@ export function DtManagerWorkspace() {
 							<dl
 								aria-label="Ringkasan rekap partisipasi DT"
 								data-keep-cols=""
-								className="grid grid-cols-3 divide-x divide-border rounded-xl bg-surface-subtle py-2.5"
+								className="grid grid-cols-3 divide-x divide-border rounded-2xl bg-surface py-3 shadow-[var(--elevation-card)] md:bg-surface-subtle md:shadow-none"
 							>
 								{[
 									{ label: "Anggota", value: recapQuery.data.totals.members },
@@ -910,10 +907,10 @@ export function DtManagerWorkspace() {
 									},
 								].map((stat) => (
 									<div key={stat.label} className="min-w-0 px-3 text-center">
-										<dt className="truncate text-muted-foreground text-xs">
+										<dt className="truncate font-normal text-caption text-muted-foreground">
 											{stat.label}
 										</dt>
-										<dd className="mt-0.5 font-bold text-foreground text-lg tabular-nums">
+										<dd className="mt-0.5 text-foreground text-title tabular-nums">
 											{stat.value}
 										</dd>
 									</div>
@@ -957,12 +954,12 @@ export function DtManagerWorkspace() {
 						)}
 
 						{recapQuery.isPending ? (
-							<p role="status" className="text-muted-foreground text-sm">
+							<p role="status" className="text-body text-muted-foreground">
 								Memuat rekap partisipasi DT…
 							</p>
 						) : recapQuery.isError ? (
 							<div role="alert" className="space-y-3">
-								<p className="text-danger text-sm">
+								<p className="text-body text-danger">
 									{dtErrorMessage(recapQuery.error)}
 								</p>
 								<Button
@@ -984,23 +981,23 @@ export function DtManagerWorkspace() {
 									{recapQuery.data.items.map((row) => (
 										<li
 											key={row.membershipId}
-											className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 rounded-xl bg-surface-subtle px-3.5 py-3"
+											className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 rounded-2xl border border-border bg-surface px-4 py-3 shadow-[var(--elevation-card)]"
 										>
-											<p className="truncate font-semibold text-foreground text-sm">
+											<p className="truncate text-foreground text-subtitle">
 												{row.name}
 											</p>
 											<p className="row-span-2 text-right">
-												<span className="block font-bold text-foreground text-lg tabular-nums leading-tight">
+												<span className="block text-foreground text-title tabular-nums">
 													{row.attendance.present}/{row.attendance.invited}
 												</span>
-												<span className="text-[0.6875rem] text-muted-foreground">
+												<span className="font-normal text-caption text-muted-foreground">
 													hadir
 												</span>
 											</p>
-											<p className="truncate text-muted-foreground text-xs">
+											<p className="truncate font-normal text-caption text-muted-foreground">
 												{row.nim} · {dtStatusLabel(row.effectiveStatus)}
 											</p>
-											<p className="col-span-2 text-muted-foreground text-xs tabular-nums">
+											<p className="col-span-2 font-normal text-caption text-muted-foreground tabular-nums">
 												<span
 													className={
 														row.attendance.pending ? "text-warning" : undefined
@@ -1022,9 +1019,9 @@ export function DtManagerWorkspace() {
 									))}
 								</ul>
 								<div className="hidden overflow-x-auto md:block">
-									<table className="w-full border-collapse text-left text-sm">
+									<table className="w-full border-collapse text-left text-body">
 										<thead>
-											<tr className="border-border border-b text-muted-foreground text-xs">
+											<tr className="border-border border-b font-normal text-caption text-muted-foreground">
 												<th className="px-3 py-2 font-semibold">Anggota DT</th>
 												<th className="px-3 py-2 font-semibold">Status</th>
 												<th className="px-3 py-2 text-right font-semibold">
@@ -1049,13 +1046,13 @@ export function DtManagerWorkspace() {
 												<tr key={row.membershipId}>
 													<td className="px-3 py-2.5">
 														<p className="font-semibold">{row.name}</p>
-														<p className="text-muted-foreground text-xs">
+														<p className="font-normal text-caption text-muted-foreground">
 															{row.nim} · {row.periodName}
 														</p>
 													</td>
 													<td className="px-3 py-2.5">
 														<span
-															className={`inline-flex rounded-full border px-2 py-0.5 font-semibold text-xs ${dtStatusBadgeClass(row.effectiveStatus)}`}
+															className={`inline-flex rounded-full border px-2 py-0.5 text-caption ${dtStatusBadgeClass(row.effectiveStatus)}`}
 														>
 															{dtStatusLabel(row.effectiveStatus)}
 														</span>

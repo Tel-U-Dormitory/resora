@@ -13,23 +13,33 @@ import { Spinner } from "./spinner";
  */
 const variants = {
 	primary:
-		"bg-primary text-primary-foreground shadow-2xs hover:bg-primary-hover hover:text-primary-foreground",
+		"bg-primary text-primary-foreground hover:bg-primary-hover hover:text-primary-foreground",
+	tonal: "bg-primary-tint text-primary-text hover:bg-primary-tint/70",
 	secondary: "bg-secondary text-secondary-foreground hover:opacity-90",
 	outline:
-		"border border-border bg-surface text-foreground shadow-2xs hover:border-border-control hover:bg-surface-subtle",
+		"border border-border-control bg-surface text-foreground hover:bg-surface-subtle",
 	ghost: "text-foreground hover:bg-surface-subtle",
-	dark: "bg-ink text-ink-foreground shadow-sm hover:bg-slate-800",
-	danger: "bg-danger text-white shadow-2xs hover:bg-red-700 hover:text-white",
-	link: "text-primary underline-offset-4 hover:underline px-0 h-auto",
+	dark: "bg-ink text-ink-foreground hover:opacity-90",
+	danger: "bg-danger-fill text-white hover:bg-danger-fill/90 hover:text-white",
+	link: "text-primary-text underline-offset-4 hover:underline px-0 h-auto",
 } as const;
 
+/* Heights 32/40/48 (DS v2 §2); radius comes from the pill token. */
 const sizes = {
-	sm: "h-8 px-2.5 text-xs gap-1.5 rounded-lg",
-	md: "h-9 px-3.5 text-sm gap-2 rounded-lg",
-	lg: "h-11 px-5 text-sm gap-2 rounded-xl",
-	icon: "size-9 rounded-lg",
-	"icon-sm": "size-8 rounded-lg",
+	sm: "h-8 px-3.5 text-label gap-1.5",
+	md: "h-10 px-5 text-action gap-2",
+	lg: "h-12 px-6 text-action gap-2",
+	icon: "size-10",
+	"icon-sm": "size-8",
 } as const;
+
+const FILLED = new Set<string>([
+	"primary",
+	"tonal",
+	"secondary",
+	"dark",
+	"danger",
+]);
 
 export type ButtonVariant = keyof typeof variants;
 export type ButtonSize = keyof typeof sizes;
@@ -60,8 +70,12 @@ export function Button({
 	return (
 		<ShadcnButton
 			data-resora-button=""
+			data-variant={variant}
 			variant={
-				variant === "primary" || variant === "dark" || variant === "danger"
+				variant === "primary" ||
+				variant === "dark" ||
+				variant === "danger" ||
+				variant === "tonal"
 					? "default"
 					: variant
 			}
@@ -70,8 +84,14 @@ export function Button({
 			disabled={disabled || loading}
 			aria-busy={loading || undefined}
 			className={cn(
-				"focus-ring inline-flex shrink-0 items-center justify-center whitespace-nowrap font-semibold transition-all duration-200 disabled:pointer-events-none disabled:opacity-50",
+				"focus-ring inline-flex shrink-0 items-center justify-center whitespace-nowrap font-semibold transition-colors duration-150 active:scale-[0.98] disabled:pointer-events-none disabled:opacity-50",
 				variants[variant],
+				// A disabled filled button turns neutral grey so it never reads as
+				// tappable; loading keeps its colour (spinner shows the progress).
+				disabled &&
+					!loading &&
+					FILLED.has(variant) &&
+					"bg-[var(--border)] text-text-secondary hover:bg-[var(--border)] hover:text-text-secondary disabled:opacity-100",
 				sizes[size],
 				fullWidth && "w-full",
 				className,

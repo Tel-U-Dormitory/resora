@@ -169,7 +169,6 @@ export function DashboardMetrics({
 	canAccessPenilaian = false,
 	onDownloadPersonalAssessmentCsv,
 	personalCsvDownloading = false,
-	personalCsvError = null,
 }: {
 	tilesHidden?: boolean;
 	showCleanliness?: boolean;
@@ -179,7 +178,6 @@ export function DashboardMetrics({
 	canAccessPenilaian?: boolean;
 	onDownloadPersonalAssessmentCsv?: (() => Promise<void> | void) | null;
 	personalCsvDownloading?: boolean;
-	personalCsvError?: string | null;
 }) {
 	const { fixture, previewMode, setPreviewMode, canManage, simulateRequests } =
 		useDashboardPreview();
@@ -343,7 +341,6 @@ export function DashboardMetrics({
 					canAccessPenilaian={canAccessPenilaian}
 					onDownloadPersonalAssessmentCsv={onDownloadPersonalAssessmentCsv}
 					personalCsvDownloading={personalCsvDownloading}
-					personalCsvError={personalCsvError}
 					onSelectMetric={openMetricDetail}
 					onBack={closeMetricDetail}
 				/>
@@ -355,7 +352,7 @@ export function DashboardMetrics({
 							className={
 								tilesHidden
 									? "sr-only"
-									: "hidden font-bold text-base sm:text-lg min-[1200px]:block"
+									: "hidden text-subtitle min-[1200px]:block"
 							}
 						>
 							{previewMode === "management"
@@ -398,7 +395,7 @@ export function DashboardMetrics({
 						</p>
 					)}
 					{fixture && (
-						<p className="w-fit max-w-full truncate rounded-lg border border-warning/30 bg-warning/10 px-2.5 py-1 text-muted-foreground text-xs">
+						<p className="w-fit max-w-full truncate rounded-lg border border-warning/30 bg-warning/10 px-2.5 py-1 font-normal text-caption text-muted-foreground">
 							<strong className="text-foreground">Preview sintetis</strong> ·
 							Bukan data nyata
 						</p>
@@ -439,7 +436,6 @@ function DashboardMetricDetailView({
 	canAccessPenilaian = false,
 	onDownloadPersonalAssessmentCsv,
 	personalCsvDownloading = false,
-	personalCsvError = null,
 	onSelectMetric,
 	onBack,
 }: {
@@ -448,7 +444,6 @@ function DashboardMetricDetailView({
 	canAccessPenilaian?: boolean;
 	onDownloadPersonalAssessmentCsv?: (() => Promise<void> | void) | null;
 	personalCsvDownloading?: boolean;
-	personalCsvError?: string | null;
 	onSelectMetric: (metricId: DashboardMetric["id"]) => void;
 	onBack: () => void;
 }) {
@@ -628,10 +623,10 @@ function DashboardMetricDetailView({
 					<span className="sr-only">Kembali ke ringkasan</span>
 				</button>
 				<div className="min-w-0 flex-1">
-					<h1 className="truncate font-bold text-base text-foreground leading-tight">
+					<h1 className="truncate text-foreground text-subtitle">
 						{displayedMetric.title}
 					</h1>
-					<p className="truncate text-muted-foreground text-xs">
+					<p className="truncate font-normal text-caption text-muted-foreground">
 						{scopes[displayedMetric.scope]} · {displayedMetric.period.label}
 					</p>
 				</div>
@@ -645,11 +640,11 @@ function DashboardMetricDetailView({
 						<Icon size={20} aria-hidden="true" />
 					</span>
 					<div className="min-w-0 space-y-0.5">
-						<p className="truncate font-semibold text-muted-foreground text-xs">
+						<p className="truncate text-caption text-muted-foreground">
 							Detail Dashboard · {scopes[displayedMetric.scope]} ·{" "}
 							{displayedMetric.period.label}
 						</p>
-						<h1 className="truncate font-bold text-2xl text-foreground tracking-tight">
+						<h1 className="truncate text-foreground text-headline">
 							{displayedMetric.title}
 						</h1>
 					</div>
@@ -676,11 +671,11 @@ function DashboardMetricDetailView({
 									key={item.id}
 									value={item.id}
 									disabled={isComingSoon}
-									className="snap-start text-xs"
+									className="snap-start font-normal text-caption"
 								>
 									<span>{item.title}</span>
 									{isComingSoon && (
-										<span className="rounded bg-surface px-1.5 py-0.5 font-medium text-[10px] text-muted-foreground">
+										<span className="rounded bg-surface px-1.5 py-0.5 text-caption text-muted-foreground">
 											Segera hadir
 										</span>
 									)}
@@ -699,7 +694,7 @@ function DashboardMetricDetailView({
 							<button
 								type="button"
 								onClick={() => setExportOpen(true)}
-								className="focus-ring inline-flex h-9 items-center justify-center gap-1.5 rounded-lg border border-border bg-surface px-3 font-medium text-foreground text-xs hover:border-border-control hover:bg-surface-subtle"
+								className="focus-ring inline-flex h-9 items-center justify-center gap-1.5 rounded-lg border border-border bg-surface px-3 text-caption text-foreground hover:border-border-control hover:bg-surface-subtle"
 							>
 								<Download size={14} aria-hidden="true" />
 								<span>Ekspor contoh</span>
@@ -710,7 +705,7 @@ function DashboardMetricDetailView({
 								type="button"
 								disabled={personalCsvDownloading}
 								onClick={() => void onDownloadPersonalAssessmentCsv?.()}
-								className="focus-ring inline-flex h-9 items-center justify-center gap-1.5 rounded-lg border border-border bg-surface px-3 font-medium text-foreground text-xs hover:border-border-control hover:bg-surface-subtle disabled:opacity-60"
+								className="focus-ring inline-flex h-9 items-center justify-center gap-1.5 rounded-lg border border-border bg-surface px-3 text-caption text-foreground hover:border-border-control hover:bg-surface-subtle disabled:opacity-60"
 							>
 								<Download size={14} aria-hidden="true" />
 								<span>
@@ -723,18 +718,13 @@ function DashboardMetricDetailView({
 						{moduleHref && (
 							<Link
 								href={moduleHref}
-								className="focus-ring ml-auto inline-flex h-8 items-center justify-center gap-1.5 rounded-lg px-2.5 font-semibold text-link text-xs hover:bg-surface-subtle"
+								className="focus-ring ml-auto inline-flex h-8 items-center justify-center gap-1.5 rounded-lg px-2.5 text-caption text-link hover:bg-surface-subtle"
 							>
 								<span>Buka halaman modul</span>
 								<ArrowRight size={14} aria-hidden="true" />
 							</Link>
 						)}
 					</div>
-					{personalCsvError && (
-						<p role="alert" className="text-danger text-xs">
-							{personalCsvError}
-						</p>
-					)}
 				</div>
 			)}
 
@@ -746,13 +736,13 @@ function DashboardMetricDetailView({
 							key={item.label}
 							className="flex min-w-0 flex-col justify-between gap-1.5 rounded-2xl border border-border bg-surface p-3.5 sm:p-4"
 						>
-							<p className="line-clamp-2 font-medium text-muted-foreground text-xs leading-snug">
+							<p className="line-clamp-2 text-caption text-muted-foreground">
 								{item.label}
 							</p>
-							<p className="font-bold text-foreground text-xl tabular-nums sm:text-2xl">
+							<p className="text-foreground text-title tabular-nums">
 								{numberFormat.format(item.value)}
 								{item.unit && (
-									<span className="ml-1 font-semibold text-muted-foreground text-xs">
+									<span className="ml-1 text-caption text-muted-foreground">
 										{item.unit}
 									</span>
 								)}
@@ -767,7 +757,7 @@ function DashboardMetricDetailView({
 							? "alert"
 							: "status"
 					}
-					className="rounded-2xl border border-border bg-surface p-4 text-muted-foreground text-sm"
+					className="rounded-2xl border border-border bg-surface p-4 text-body text-muted-foreground"
 				>
 					{"message" in state ? state.message : "Data belum tersedia."}
 				</div>
@@ -779,10 +769,10 @@ function DashboardMetricDetailView({
 					<CardContent className="space-y-4 p-4 sm:p-5">
 						<div className="flex flex-wrap items-center justify-between gap-2">
 							<div>
-								<h2 className="font-bold text-foreground text-sm sm:text-base">
+								<h2 className="text-foreground text-subtitle">
 									Distribusi {displayedMetric.title}
 								</h2>
-								<p className="text-muted-foreground text-xs">
+								<p className="font-normal text-caption text-muted-foreground">
 									{displayedMetric.id === "assessment"
 										? assessmentAverage?.unit === "/100"
 											? "Skor rata-rata (skala 0–100) dan komposisi kelengkapan SR"
@@ -801,10 +791,16 @@ function DashboardMetricDetailView({
 								<TabsList
 									aria-label={`Mode tampilan detail ${displayedMetric.title}`}
 								>
-									<TabsTrigger value="chart" className="text-xs">
+									<TabsTrigger
+										value="chart"
+										className="font-normal text-caption"
+									>
 										Grafik
 									</TabsTrigger>
-									<TabsTrigger value="table" className="text-xs">
+									<TabsTrigger
+										value="table"
+										className="font-normal text-caption"
+									>
 										Tabel
 									</TabsTrigger>
 								</TabsList>
@@ -818,13 +814,13 @@ function DashboardMetricDetailView({
 										{assessmentAverage && (
 											<div className="space-y-2 rounded-xl border border-border bg-surface-subtle/60 p-3.5">
 												<div className="flex items-baseline justify-between gap-2">
-													<span className="font-semibold text-foreground text-xs sm:text-sm">
+													<span className="text-caption text-foreground">
 														Skor Rata-rata Nilai SR
 													</span>
-													<span className="font-bold text-base text-foreground tabular-nums">
+													<span className="text-foreground text-subtitle tabular-nums">
 														{numberFormat.format(assessmentAverage.value)}
 														{assessmentAverage.unit === "/100" && (
-															<span className="ml-0.5 font-medium text-muted-foreground text-xs">
+															<span className="ml-0.5 text-caption text-muted-foreground">
 																/100
 															</span>
 														)}
@@ -841,7 +837,7 @@ function DashboardMetricDetailView({
 																}}
 															/>
 														</div>
-														<div className="flex justify-between font-medium text-[11px] text-muted-foreground tabular-nums">
+														<div className="flex justify-between text-caption text-muted-foreground tabular-nums">
 															<span>0</span>
 															<span>50</span>
 															<span>100</span>
@@ -854,10 +850,10 @@ function DashboardMetricDetailView({
 										{totalAssessedPool > 0 && (
 											<div className="space-y-3 rounded-xl border border-border bg-surface-subtle/60 p-3.5">
 												<div className="flex items-baseline justify-between gap-2">
-													<span className="min-w-0 font-semibold text-foreground text-xs sm:text-sm">
+													<span className="min-w-0 text-caption text-foreground">
 														Komposisi Kelengkapan ({totalAssessedPool} SR)
 													</span>
-													<span className="shrink-0 whitespace-nowrap font-bold text-foreground text-xs tabular-nums">
+													<span className="shrink-0 whitespace-nowrap text-caption text-foreground tabular-nums">
 														{numberFormat.format(assessedPct)}% selesai
 													</span>
 												</div>
@@ -880,7 +876,7 @@ function DashboardMetricDetailView({
 													/>
 												</div>
 												<div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-													<div className="flex items-center justify-between gap-2 rounded-lg border border-border bg-surface px-3 py-2 text-xs">
+													<div className="flex items-center justify-between gap-2 rounded-lg border border-border bg-surface px-3 py-2 font-normal text-caption">
 														<span className="flex min-w-0 items-center gap-2 font-medium text-muted-foreground">
 															<span
 																className="size-2.5 shrink-0 rounded-full"
@@ -894,7 +890,7 @@ function DashboardMetricDetailView({
 															{numberFormat.format(assessedPct)}%
 														</span>
 													</div>
-													<div className="flex items-center justify-between gap-2 rounded-lg border border-border bg-surface px-3 py-2 text-xs">
+													<div className="flex items-center justify-between gap-2 rounded-lg border border-border bg-surface px-3 py-2 font-normal text-caption">
 														<span className="flex min-w-0 items-center gap-2 font-medium text-muted-foreground">
 															<span
 																className="size-2.5 shrink-0 rounded-full"
@@ -916,10 +912,10 @@ function DashboardMetricDetailView({
 											breakdownItems.length > 0 && (
 												<div className="space-y-3 rounded-xl border border-border bg-surface-subtle/60 p-3.5">
 													<div className="flex items-baseline justify-between gap-2">
-														<span className="font-semibold text-foreground text-xs sm:text-sm">
+														<span className="text-caption text-foreground">
 															Distribusi Komponen Nilai Pribadi
 														</span>
-														<span className="text-muted-foreground text-xs">
+														<span className="font-normal text-caption text-muted-foreground">
 															Periode berjalan / final
 														</span>
 													</div>
@@ -949,7 +945,7 @@ function DashboardMetricDetailView({
 																);
 																return (
 																	<div key={item.label} className="space-y-1">
-																		<div className="flex items-baseline justify-between gap-2 text-xs">
+																		<div className="flex items-baseline justify-between gap-2 font-normal text-caption">
 																			<span className="font-medium text-foreground">
 																				{item.label}
 																			</span>
@@ -981,11 +977,11 @@ function DashboardMetricDetailView({
 									totalAttendancePool > 0 && (
 										<div className="space-y-3 rounded-xl border border-border bg-surface-subtle/60 p-3.5">
 											<div className="flex items-baseline justify-between gap-2">
-												<span className="min-w-0 font-semibold text-foreground text-xs sm:text-sm">
+												<span className="min-w-0 text-caption text-foreground">
 													Komposisi Kehadiran (
 													{numberFormat.format(totalAttendancePool)} kegiatan)
 												</span>
-												<span className="shrink-0 whitespace-nowrap font-bold text-foreground text-xs tabular-nums">
+												<span className="shrink-0 whitespace-nowrap text-caption text-foreground tabular-nums">
 													{numberFormat.format(presentPct)}% hadir
 												</span>
 											</div>
@@ -1008,7 +1004,7 @@ function DashboardMetricDetailView({
 												/>
 											</div>
 											<div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-												<div className="flex items-center justify-between gap-2 rounded-lg border border-border bg-surface px-3 py-2 text-xs">
+												<div className="flex items-center justify-between gap-2 rounded-lg border border-border bg-surface px-3 py-2 font-normal text-caption">
 													<span className="flex min-w-0 items-center gap-2 font-medium text-muted-foreground">
 														<span
 															className="size-2.5 shrink-0 rounded-full"
@@ -1022,7 +1018,7 @@ function DashboardMetricDetailView({
 														{numberFormat.format(presentPct)}%
 													</span>
 												</div>
-												<div className="flex items-center justify-between gap-2 rounded-lg border border-border bg-surface px-3 py-2 text-xs">
+												<div className="flex items-center justify-between gap-2 rounded-lg border border-border bg-surface px-3 py-2 font-normal text-caption">
 													<span className="flex min-w-0 items-center gap-2 font-medium text-muted-foreground">
 														<span
 															className="size-2.5 shrink-0 rounded-full"
@@ -1047,7 +1043,7 @@ function DashboardMetricDetailView({
 										{tableRows.map((row) => (
 											<div
 												key={row.label}
-												className="flex items-center justify-between gap-3 rounded-lg border border-border bg-surface p-3 text-xs"
+												className="flex items-center justify-between gap-3 rounded-lg border border-border bg-surface p-3 font-normal text-caption"
 											>
 												<div className="min-w-0 space-y-0.5">
 													<p className="font-semibold text-foreground">
@@ -1055,7 +1051,7 @@ function DashboardMetricDetailView({
 													</p>
 													<p className="text-muted-foreground">{row.context}</p>
 												</div>
-												<span className="shrink-0 font-bold text-base text-foreground tabular-nums">
+												<span className="shrink-0 text-foreground text-subtitle tabular-nums">
 													{row.display}
 												</span>
 											</div>
@@ -1065,9 +1061,9 @@ function DashboardMetricDetailView({
 							</div>
 						) : (
 							<div className="overflow-x-auto">
-								<table className="w-full text-left text-sm">
+								<table className="w-full text-left text-body">
 									<thead>
-										<tr className="border-border border-b text-xs">
+										<tr className="border-border border-b font-normal text-caption">
 											<th className="px-3 py-2 font-semibold">Indikator</th>
 											<th className="px-3 py-2 font-semibold">Proporsi</th>
 											<th className="px-3 py-2 text-right font-semibold">
@@ -1079,7 +1075,7 @@ function DashboardMetricDetailView({
 										{tableRows.map((row) => (
 											<tr key={row.label}>
 												<td className="px-3 py-2.5 font-medium">{row.label}</td>
-												<td className="px-3 py-2.5 text-muted-foreground text-xs">
+												<td className="px-3 py-2.5 font-normal text-caption text-muted-foreground">
 													{row.context}
 												</td>
 												<td className="px-3 py-2.5 text-right font-semibold tabular-nums">
@@ -1176,7 +1172,7 @@ function DashboardMetricRequest({
 			{query.error && !denied && (
 				<button
 					type="button"
-					className="focus-ring min-h-11 rounded-xl border border-border bg-surface px-3 text-sm"
+					className="focus-ring min-h-11 rounded-xl border border-border bg-surface px-3 text-body"
 					disabled={query.isFetching}
 					onClick={() => void query.refetch()}
 				>
