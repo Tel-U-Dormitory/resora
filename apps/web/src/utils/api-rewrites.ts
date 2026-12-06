@@ -20,6 +20,10 @@ export function getApiRewrites(upstream: string | undefined) {
 		},
 		{ source: "/trpc/:path*", destination: `${url.origin}/trpc/:path*` },
 		{
+			source: "/api/public/cms/:path*",
+			destination: `${url.origin}/api/public/cms/:path*`,
+		},
+		{
 			source: "/api/admin/database-backup",
 			destination: `${url.origin}/api/admin/database-backup`,
 		},

@@ -12,12 +12,12 @@ import type { ObjectStorage } from "@resora/storage";
 import express, { type Response } from "express";
 
 // Read-only, cookie-less delivery API for the separately hosted landing page.
-// Only PUBLISHED content is returned. A short shared cache keeps publish/unpublish
-// visible quickly (FR-WEB-018) while absorbing public traffic.
-const publicCache = "public, max-age=60, stale-while-revalidate=60";
+// Content is uncached so withdrawal is visible on the next origin request.
+// Taxonomy changes independently and may retain its short shared cache.
+const taxonomyCache = "public, max-age=60, stale-while-revalidate=60";
 
 function sendPublic(res: Response, body: unknown) {
-	res.set("Cache-Control", publicCache);
+	res.set("Cache-Control", "no-store");
 	res.json(body);
 }
 
@@ -50,7 +50,9 @@ export function createPublicCmsRouter(services: {
 		}
 		next();
 	});
-	router.get("/taxonomy", (_req, res) => sendPublic(res, cmsPublicTaxonomy()));
+	router.get("/taxonomy", (_req, res) => {
+		res.set("Cache-Control", taxonomyCache).json(cmsPublicTaxonomy());
+	});
 	router.get("/contents", async (req, res) => {
 		const parsed = cmsPublicListSchema.safeParse(req.query);
 		if (!parsed.success) {
@@ -79,7 +81,7 @@ export function createPublicCmsRouter(services: {
 				: null;
 			if (!content) {
 				// Unpublished and draft content are indistinguishable from missing.
-				res.set("Cache-Control", "public, max-age=30");
+				res.set("Cache-Control", "no-store");
 				res.status(404).json({ code: "NOT_FOUND" });
 				return;
 			}

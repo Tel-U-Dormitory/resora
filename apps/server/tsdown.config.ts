@@ -7,5 +7,7 @@ export default defineConfig({
 	clean: true,
 	deps: {
 		alwaysBundle: [/@resora\/.*/],
+		// Native binaries resolve relative to sharp's package, not the bundle.
+		neverBundle: ["sharp"],
 	},
 });

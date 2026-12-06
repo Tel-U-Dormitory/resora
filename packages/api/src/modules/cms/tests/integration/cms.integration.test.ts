@@ -5,7 +5,11 @@ import { type AuthConfig, createAuth } from "@resora/auth";
 import { getActiveIdentity } from "@resora/auth/sr-access";
 import { createDb } from "@resora/db";
 import { seedOrganization } from "@resora/db/organization";
-import { cmsAudits, cmsPublicRenditions } from "@resora/db/schema/cms";
+import {
+	cmsAudits,
+	cmsContents,
+	cmsPublicRenditions,
+} from "@resora/db/schema/cms";
 import {
 	buildings,
 	srPeriodMemberships,
@@ -18,6 +22,7 @@ import { eq } from "drizzle-orm";
 import { migrate } from "drizzle-orm/node-postgres/migrator";
 import sharp from "sharp";
 import { createSrAccount } from "../../../identity/provisioning/sr-account";
+import { cmsPublicListSchema } from "../../cms.contracts";
 import {
 	cmsContentDetail,
 	completeCmsUpload,
@@ -50,6 +55,7 @@ function fakeStorage() {
 	const privateObjects = new Map<string, Stored>();
 	const publicObjects = new Map<string, Stored>();
 	const state = { failPublicDelete: false };
+	const cacheControls: (string | undefined)[] = [];
 	const storage: ObjectStorage = {
 		createPrivateUploadUrl: async (key, contentType) => ({
 			url: `https://fake.invalid/private/${key}`,
@@ -85,7 +91,9 @@ function fakeStorage() {
 			sourceKey,
 			targetKey,
 			contentType,
+			cacheControl,
 		}) => {
+			cacheControls.push(cacheControl);
 			const item = privateObjects.get(sourceKey);
 			if (!item) throw new Error("missing");
 			publicObjects.set(targetKey, { bytes: item.bytes, contentType });
@@ -99,7 +107,7 @@ function fakeStorage() {
 		},
 		getPublicObjectUrl: (key) => `https://public.invalid/${key}`,
 	};
-	return { storage, privateObjects, publicObjects, state };
+	return { storage, privateObjects, publicObjects, state, cacheControls };
 }
 
 if (!TEST_DB_URL) {
@@ -284,6 +292,9 @@ if (!TEST_DB_URL) {
 		expect(live?.coverImage?.url).toStartWith("https://public.invalid/cms/");
 		expect(JSON.stringify(live)).not.toContain(mediaEditor.userId);
 		expect(r2.publicObjects.size).toBe(1);
+		expect(r2.cacheControls.at(-1)).toBe(
+			"public, max-age=300, must-revalidate",
+		);
 
 		await expect(
 			updateCmsContent(db, r2.storage, mediaEditor, {
@@ -432,5 +443,87 @@ if (!TEST_DB_URL) {
 		const retried = await retryCmsMediaSync(db, r2.storage, mediaEditor);
 		expect(retried.pendingWithdrawal).toBe(0);
 		expect(r2.publicObjects.size).toBe(publicBefore - 1);
+	});
+
+	test("category union uses global pagination/count and announcement fallback stays out of stored data", async () => {
+		const query = cmsPublicListSchema.parse({
+			section: "ARTIKEL",
+			categories: "BERITA,DOKUMENTASI",
+			pageSize: "1",
+		});
+		const before = await listPublishedCmsContents(db, r2.storage, query);
+		const created = [];
+		for (const [index, category] of [
+			"BERITA",
+			"DOKUMENTASI",
+			"PENGUMUMAN",
+		].entries()) {
+			const item = await createCmsContent(db, mediaEditor, {
+				...article,
+				category: category as "BERITA" | "DOKUMENTASI" | "PENGUMUMAN",
+				title: `SIMULASI union ${category}`,
+				summary: null,
+				body: "  Pengumuman\n\n sintetis\t resmi.  ",
+			});
+			await publishCmsContent(db, r2.storage, mediaEditor, {
+				contentId: item.contentId,
+				expectedVersion: item.version,
+			});
+			await db
+				.update(cmsContents)
+				.set({ firstPublishedAt: new Date(`2027-01-0${index + 1}T00:00:00Z`) })
+				.where(eq(cmsContents.id, item.contentId));
+			created.push(item);
+		}
+		await createCmsContent(db, mediaEditor, {
+			...article,
+			title: "SIMULASI draft excluded",
+		});
+		const first = await listPublishedCmsContents(db, r2.storage, query);
+		const second = await listPublishedCmsContents(db, r2.storage, {
+			...query,
+			page: 2,
+		});
+		expect(first.total).toBe(before.total + 2);
+		expect(second.total).toBe(first.total);
+		expect(first.items[0]?.slug).toBe(created[1]?.slug);
+		expect(second.items[0]?.slug).toBe(created[0]?.slug);
+		expect(first.items[0]).not.toHaveProperty("body");
+		expect(first.items[0]).not.toHaveProperty("announcementBody");
+		const notice = created[2];
+		if (!notice) throw new Error("Missing synthetic notice");
+		const notices = await listPublishedCmsContents(db, r2.storage, {
+			section: "ARTIKEL",
+			category: "PENGUMUMAN",
+			page: 1,
+			pageSize: 12,
+		});
+		expect(
+			notices.items.find((item) => item.slug === notice.slug)?.summary,
+		).toBe("Pengumuman sintetis resmi.");
+		expect(
+			(await getPublishedCmsContent(db, r2.storage, notice.slug))?.summary,
+		).toBe("Pengumuman sintetis resmi.");
+		const [stored] = await db
+			.select({ summary: cmsContents.summary })
+			.from(cmsContents)
+			.where(eq(cmsContents.id, notice.contentId));
+		expect(stored?.summary).toBeNull();
+		const oneEmpty = await listPublishedCmsContents(
+			db,
+			r2.storage,
+			cmsPublicListSchema.parse({
+				section: "ARTIKEL",
+				categories: "DOKUMENTASI,ORGANISASI_SR",
+			}),
+		);
+		const documentation = created[1];
+		if (!documentation) throw new Error("Missing synthetic documentation");
+		expect(oneEmpty.items.map((item) => item.slug)).toContain(
+			documentation.slug,
+		);
+		expect(
+			oneEmpty.items.every((item) => item.category === "DOKUMENTASI"),
+		).toBe(true);
 	});
 }

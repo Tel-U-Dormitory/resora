@@ -4,6 +4,12 @@
 **Baseline sumber diperiksa:** 30 November 2026 (WIB), tab `P1-02 Landing Page & CMS` pada [FR Modul Sistem](https://docs.google.com/spreadsheets/d/1oDqX5oEaxT7wscJVUJHIsRL_y6rlSXeiVOiDTx2hr2Y/edit)
 **Status:** implemented dan teruji lokal (CLI + browser lokal dengan data sintetis). Belum UAT, belum migration ke DEV, belum rilis.
 
+**Koreksi 6 Desember 2026:** frontend tetap di repository mandiri
+`landing-page-asrama`, terpisah dari workspace RESORA sesuai arahan terbaru pengguna.
+Integrasi konten inti dan kontrak Fase 6 dipertahankan melalui API; tidak menambah UI publik
+ke sistem utama. Lihat [pemisahan repository](repository-separation.md). Bukti CLI/HTTP
+sebelumnya tidak dianggap pengujian browser/UAT setelah pemindahan.
+
 ## 1. Batas cakupan (arahan pengguna 30 November 2026)
 
 - Landing page publik dibangun sebagai **layanan dan stack terpisah**. RESORA hanya menjadi **CMS dan sistem backend**: halaman editor di RESORA dan API baca publik yang dikonsumsi landing page.
@@ -47,6 +53,7 @@ Isi konten adalah teks biasa; paragraf dipisah satu baris kosong. Landing page m
 
 ## 5. TBD / tindak lanjut
 
+- Kontrak integrasi landing page: lihat [kontrak aktual](landing-page-api-contract.md). Filter gabungan, fallback summary pengumuman, timeout/cache konten, dan cache media baru telah diimplementasikan pada Fase 3; kesiapan staging mengikuti laporan Fase 4.
 - Penerapan migration `20261130021720_cms_foundation` ke DEV memerlukan persetujuan terpisah.
 - Domain kustom bucket publik produksi, target purge cache edge, dan latensi penarikan (PRD §6.4).
 - Job periodik untuk sinkronisasi media yang pending (saat ini dipicu setiap mutasi CMS dan tombol **Sinkronkan ulang**).

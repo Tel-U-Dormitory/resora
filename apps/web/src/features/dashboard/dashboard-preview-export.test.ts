@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+import { fileURLToPath } from "node:url";
 import { dashboardFixtures } from "./dashboard-fixtures";
 import {
 	type DashboardExportRequest,
@@ -94,7 +95,7 @@ test("cancelled and failed export requests do not return a file", async () => {
 test("production bundle omits downloadable synthetic fixture payloads", async () => {
 	const result = await Bun.build({
 		entrypoints: [
-			new URL("./dashboard-preview-export.ts", import.meta.url).pathname,
+			fileURLToPath(new URL("./dashboard-preview-export.ts", import.meta.url)),
 		],
 		target: "browser",
 		define: { "process.env.NODE_ENV": JSON.stringify("production") },

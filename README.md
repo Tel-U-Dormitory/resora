@@ -12,6 +12,13 @@ latest cleanup; small unit tests remain colocated and integration/fixtures have 
 
 ## Features
 
+The public dormitory site lives in the separate `landing-page-asrama` repository.
+RESORA owns the CMS backend/editor and exposes a read-only HTTP API; no landing source
+or dependencies are included in this workspace. See the [API contract](docs/modules/cms/landing-page-api-contract.md),
+[development using application .env](docs/modules/cms/local-development.md), and
+[repository separation](docs/modules/cms/repository-separation.md), and
+[configuration audit](docs/modules/cms/configuration-audit.md).
+
 - **TypeScript** - For type safety and improved developer experience
 - **Next.js** - Full-stack React framework
 - **TailwindCSS** - Utility-first CSS for rapid UI development

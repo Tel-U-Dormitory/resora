@@ -874,6 +874,14 @@ this architecture amendment.
 The public landing page is a separate service and stack; RESORA provides only the
 CMS editor UI and backend ([module PRD](modules/cms/prd.md)).
 
+**Repository correction — 2026-12-06:** the landing frontend stays in the independent
+`landing-page-asrama` repository. RESORA contains no `apps/landing` source or dependency
+importer. Communication is server-to-server HTTP through the public CMS contract, with
+separate package managers, images and deployments. Configuration comes only from each application .env through the existing loader;
+there is no extra launcher/profile or alternate database configuration.
+See the [API contract](modules/cms/landing-page-api-contract.md) and
+[separation report](modules/cms/repository-separation.md).
+
 - **Module:** `packages/api/src/modules/cms` owns the `cms_*` tables (migration
   `20261130021720_cms_foundation`, not applied to any remote database). Editor
   procedures live under the protected tRPC `cms.*` router and recheck
@@ -891,12 +899,21 @@ CMS editor UI and backend ([module PRD](modules/cms/prd.md)).
   and no edge-cache purge yet (TBD).
 - **Public delivery:** `apps/server/src/public-cms.ts` mounts a cookie-less,
   read-only REST API at `/api/public/cms` before the credentialed CORS policy:
-  `GET /taxonomy`, `GET /contents?section=&category=&page=&pageSize=` and
-  `GET /contents/:slug`. CORS `*` without credentials, `Cache-Control:
-  public, max-age=60, stale-while-revalidate=60`; unpublished/draft slugs are
+  `GET /taxonomy`, `GET /contents?section=&category=&categories=&page=&pageSize=` and
+  `GET /contents/:slug`. `category` and CSV `categories` are mutually exclusive;
+  union filtering, stable sorting and pagination/count happen in the database.
+  CORS `*` without credentials; content list/detail/404 use `Cache-Control: no-store`,
+  taxonomy retains `public, max-age=60, stale-while-revalidate=60`. Unpublished/draft slugs are
   indistinguishable 404s; DB failures are sanitized uncached 503s. Responses
   carry only slug, section/category, title, summary, body (plain text),
   public image URL/alt/size and timestamps. Rate limiting belongs at ingress.
+- **Consumer and media:** the separate `landing-page-asrama` consumer uses a server-only repository entry,
+  validated HTTP DTOs, a 5-second timeout and no-store fetch. Summary and detail
+  models are separate. Only news/documentation may appear on `/berita/[slug]`;
+  achievements are list-only. Null announcement summaries receive a plain-text
+  fallback in the public DTO, never a DB rewrite. New versioned public image
+  renditions use `max-age=300,must-revalidate`; older immutable objects/CDN expiry
+  still require separate verification. No new database migration is needed.
 - **Web:** `apps/web/src/features/cms` (`/cms`, `/cms/new`, `/cms/[contentId]`),
   navigation mirrors the `canManageCms` session capability.
 

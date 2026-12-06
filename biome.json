@@ -9,6 +9,7 @@
 		"ignoreUnknown": false,
 		"includes": [
 			"**",
+			"!.claude",
 			"!.agent/skills",
 			"!.codex/skills",
 			"!.private",
