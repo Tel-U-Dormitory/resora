@@ -54,9 +54,19 @@ test("public CMS API: taxonomy is cacheable; invalid input never reads the DB", 
 		"/contents?pageSize=999",
 		"/contents?section=RAHASIA",
 		"/contents/Bad_Slug",
+		"/contents?category=BERITA&categories=DOKUMENTASI",
+		"/contents?categories=BERITA&categories=DOKUMENTASI",
+		"/contents?categories=BERITA,",
 	])
 		expect([400, 404]).toContain((await fetch(`${base}${path}`)).status);
 	expect(reads).toBe(0);
+});
+
+test("missing detail never creates a negative cache entry", async () => {
+	const response = await fetch(`${base}/contents/Bad_Slug`);
+	expect(response.status).toBe(404);
+	expect(response.headers.get("cache-control")).toBe("no-store");
+	expect(await response.json()).toEqual({ code: "NOT_FOUND" });
 });
 
 test("public CMS API: database failure is a sanitized, uncached 503", async () => {

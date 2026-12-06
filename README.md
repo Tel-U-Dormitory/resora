@@ -12,6 +12,13 @@ latest cleanup; small unit tests remain colocated and integration/fixtures have 
 
 ## Features
 
+The public dormitory site now lives in `apps/landing` (imported with approval from
+the separate landing-page repository). It consumes the CMS REST API server-side
+and remains a separately runnable service. See the [API contract](docs/modules/cms/landing-page-api-contract.md),
+[isolated local workflow](docs/modules/cms/local-development.md), and
+[integration verification](docs/modules/cms/integration-phase4.md), and
+[container/deployment preparation](docs/modules/cms/integration-phase5.md).
+
 - **TypeScript** - For type safety and improved developer experience
 - **Next.js** - Full-stack React framework
 - **TailwindCSS** - Utility-first CSS for rapid UI development

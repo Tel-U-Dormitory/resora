@@ -13,6 +13,7 @@
 
 # Build outputs
 /.next/
+/.next-cms-local/
 /out/
 /build/
 /dist/

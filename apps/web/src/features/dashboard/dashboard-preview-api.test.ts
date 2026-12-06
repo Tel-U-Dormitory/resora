@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+import { fileURLToPath } from "node:url";
 import { dashboardFixtures } from "./dashboard-fixtures";
 import {
 	DashboardPreviewError,
@@ -67,8 +68,9 @@ test("unmount/account change can abort slow requests without publishing data", a
 	await expect(request).rejects.toMatchObject({ name: "AbortError" });
 });
 test("production rejects preview transport before reading JSON or running requests", () => {
-	const source = new URL("./dashboard-preview-api.ts", import.meta.url)
-		.pathname;
+	const source = fileURLToPath(
+		new URL("./dashboard-preview-api.ts", import.meta.url),
+	);
 	const child = Bun.spawnSync(
 		[
 			process.execPath,
@@ -134,7 +136,7 @@ test("broadcast preview uses latest active synthetic summaries and excludes expi
 test("production transport bundle excludes JSON fixture payloads", async () => {
 	const result = await Bun.build({
 		entrypoints: [
-			new URL("./dashboard-preview-api.ts", import.meta.url).pathname,
+			fileURLToPath(new URL("./dashboard-preview-api.ts", import.meta.url)),
 		],
 		target: "browser",
 		define: { "process.env.NODE_ENV": JSON.stringify("production") },

@@ -9,9 +9,9 @@ import {
 import type { ObjectStorage } from "@resora/storage";
 import { and, count, eq, inArray, isNotNull, isNull, sql } from "drizzle-orm";
 
-// Keys are fresh per rendition, so a long immutable cache is safe for the object
-// itself; withdrawal deletes the object. Edge-cache purge targets remain TBD (PRD §6.4).
-const publicCacheControl = "public, max-age=31536000, immutable";
+// Fresh rendition keys prevent replacement collisions. Bound caching for new
+// public images; older immutable copies still need separate expiry/purge.
+const publicCacheControl = "public, max-age=300, must-revalidate";
 
 export type MediaSyncResult = {
 	pendingPublish: number;

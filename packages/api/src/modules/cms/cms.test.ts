@@ -7,6 +7,7 @@ import {
 	cmsPublicSlugSchema,
 } from "./cms.contracts";
 import { createCmsSlug } from "./cms.service";
+import { publicCmsSummary } from "./cms-public-summary";
 
 function sr(
 	departmentCode: string,
@@ -110,4 +111,48 @@ test("public list query coerces strings and rejects unknown params", () => {
 	expect(cmsPublicListSchema.safeParse({ pageSize: "500" }).success).toBe(
 		false,
 	);
+});
+
+test("public category union is compatible with single category and rejects ambiguous inputs", () => {
+	expect(
+		cmsPublicListSchema.parse({ categories: "BERITA,DOKUMENTASI,BERITA" })
+			.categories,
+	).toEqual(["BERITA", "DOKUMENTASI"]);
+	expect(cmsPublicListSchema.parse({ category: "BERITA" }).category).toBe(
+		"BERITA",
+	);
+	for (const input of [
+		{ category: "BERITA", categories: "DOKUMENTASI" },
+		{ categories: "" },
+		{ categories: "BERITA," },
+		{ categories: "BERITA,RAHASIA" },
+		{ categories: ["BERITA", "DOKUMENTASI"] },
+	])
+		expect(cmsPublicListSchema.safeParse(input).success).toBe(false);
+});
+
+test("announcement fallback preserves editorial summary and truncates Unicode without splitting characters", () => {
+	const notice = {
+		section: "ARTIKEL",
+		category: "PENGUMUMAN",
+		summary: null,
+		announcementBody: "  Pengumuman\n\n resmi\t asrama  ",
+	};
+	expect(publicCmsSummary(notice)).toBe("Pengumuman resmi asrama");
+	expect(publicCmsSummary({ ...notice, summary: "Ringkasan editor" })).toBe(
+		"Ringkasan editor",
+	);
+	expect(publicCmsSummary({ ...notice, category: "BERITA" })).toBeNull();
+	expect(
+		publicCmsSummary({ ...notice, section: "PRESTASI", category: null }),
+	).toBeNull();
+	const result = publicCmsSummary({
+		...notice,
+		announcementBody: "😀".repeat(401),
+	});
+	expect(Array.from(result ?? "")).toHaveLength(400);
+	expect(result).toBe(`${"😀".repeat(399)}…`);
+	expect(
+		publicCmsSummary({ ...notice, announcementBody: "x".repeat(400) }),
+	).toBe("x".repeat(400));
 });

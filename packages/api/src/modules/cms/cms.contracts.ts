@@ -156,10 +156,19 @@ export const cmsPublicListSchema = z
 	.object({
 		section: sectionSchema.optional(),
 		category: categorySchema.optional(),
+		categories: z
+			.string()
+			.transform((value) => value.split(","))
+			.pipe(z.array(categorySchema).min(1))
+			.transform((values) => [...new Set(values)])
+			.optional(),
 		page: z.coerce.number().int().min(1).max(10_000).default(1),
 		pageSize: z.coerce.number().int().min(1).max(50).default(12),
 	})
-	.strict();
+	.strict()
+	.refine((input) => !(input.category && input.categories), {
+		message: "CMS_CATEGORY_FILTER_CONFLICT",
+	});
 
 export const cmsPublicSlugSchema = z
 	.string()

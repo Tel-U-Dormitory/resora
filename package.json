@@ -49,7 +49,7 @@
 		"test:offline": "bun --no-env-file scripts/test-offline.ts",
 		"test:loadtest": "bun --no-env-file test tests/resora-loadtest/loadtest.test.ts tests/resora-loadtest/provision-dev.test.ts",
 		"verify:pr": "pnpm --filter web exec next typegen && pnpm run check:architecture && pnpm run lint && pnpm run check-types && pnpm run test:offline && pnpm run test:loadtest && pnpm run build",
-		"lint": "biome check .",
+		"lint": "biome check . && pnpm --filter landing run lint",
 		"check": "biome check --write .",
 		"test:backup": "bun --no-env-file test apps/server/src/database-backup.test.ts packages/db/scripts/download-backup.integration.test.ts",
 		"check:architecture": "bun --no-env-file scripts/check-architecture.ts"

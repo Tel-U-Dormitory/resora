@@ -17,6 +17,7 @@ test("Docker context excludes credentials, account CSV and env values without un
 		"temp",
 		"**/.pgpass",
 		"**/pgpass.conf",
+		"**/.next-cms-local",
 	])
 		expect(rules).toContain(pattern);
 	expect(rules.filter((line) => line.startsWith("!"))).toEqual([
@@ -207,7 +208,7 @@ test("CI gates both publications; only main can enter gated production deploymen
 		"pnpm run test:loadtest",
 		"pnpm run build",
 	]);
-	expect(scripts.lint).toBe("biome check .");
+	expect(scripts.lint).toBe("biome check . && pnpm --filter landing run lint");
 	expect(scripts["test:offline"]).toBe(
 		"bun --no-env-file scripts/test-offline.ts",
 	);
