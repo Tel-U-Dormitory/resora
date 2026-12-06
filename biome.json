@@ -9,7 +9,6 @@
 		"ignoreUnknown": false,
 		"includes": [
 			"**",
-			"!apps/landing",
 			"!.claude",
 			"!.agent/skills",
 			"!.codex/skills",

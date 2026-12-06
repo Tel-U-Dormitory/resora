@@ -212,8 +212,13 @@ async function main() {
 	if (command === "web" || command === "landing" || command === "probe") {
 		const landing = command !== "web";
 		const cwd = landing
-			? resolve(root, "apps/landing")
+			? resolve(
+					process.env.LANDING_REPO_PATH ??
+						resolve(root, "../landing-page-asrama"),
+				)
 			: resolve(root, "apps/web");
+		if (landing && !existsSync(resolve(cwd, "package.json")))
+			throw new Error("CMS_LOCAL_LANDING_REPOSITORY_REQUIRED");
 		const env = {
 			...process.env,
 			NODE_ENV: "development",

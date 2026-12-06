@@ -48,8 +48,8 @@ services:
   landing:
     image: resora-cms-landing:container-test
     build:
-      context: .
-      dockerfile: apps/landing/Dockerfile
+      context: ${LANDING_REPO_PATH:?Set the separate landing-page-asrama checkout path}
+      dockerfile: Dockerfile
     init: true
     ports:
       - "127.0.0.1:3202:3002"

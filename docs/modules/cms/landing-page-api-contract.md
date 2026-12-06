@@ -2,9 +2,8 @@
 
 Diperbarui: 6 Desember 2026 (WIB), Fase 3. **Implemented dan diuji lokal;
 belum rilis/staging/UAT.** Keputusan D1–D5 didelegasikan pengguna pada Fase 1.
-Frontend ditambahkan ke `apps/landing` dengan persetujuan pengguna; repository
-asal `landing-page-asrama` tetap utuh. Seluruh perubahan berada pada satu branch
-`feat/cms-landing-page-integration` di resora-v2.
+Frontend berada di repository mandiri `landing-page-asrama`; backend di `resora-v2`.
+Branch integrasi dipakai pada masing-masing repository: `feat/cms-landing-page-integration` di resora-v2.
 
 ## 1. Cakupan dan arsitektur
 
@@ -17,7 +16,7 @@ Landing Next.js server → REST /api/public/cms → DTO publik
 Browser pengunjung → HTML landing + URL gambar publik HTTPS
 ```
 
-Server-only entry: apps/landing/src/features/public-content/source.server.ts.
+Server-only entry: landing-page-asrama/src/features/public-content/source.server.ts.
 Factory transport/validasi cms-client.ts terpisah agar dapat diuji tanpa runtime
 RSC; tidak membaca env atau database sendiri. Aplikasi landing tidak bergantung
 pada package DB/API/backend dan tidak meneruskan cookie editor atau credential R2.
@@ -27,9 +26,9 @@ Bukti backend: [router](../../../apps/server/src/public-cms.ts),
 [DTO/query](../../../packages/api/src/modules/cms/cms-public-read.ts),
 [fallback summary](../../../packages/api/src/modules/cms/cms-public-summary.ts),
 [media](../../../packages/api/src/modules/cms/cms-media-sync.ts).
-Bukti frontend: [adapter](../../../apps/landing/src/features/public-content/cms-client.ts),
-[server-only source](../../../apps/landing/src/features/public-content/source.server.ts),
-[pagination](../../../apps/landing/src/features/public-content/pagination.ts).
+Bukti frontend: [adapter](https://github.com/Tel-U-Dormitory/landing-page-asrama/blob/feat/cms-landing-page-integration/src/features/public-content/cms-client.ts),
+[server-only source](https://github.com/Tel-U-Dormitory/landing-page-asrama/blob/feat/cms-landing-page-integration/src/features/public-content/source.server.ts),
+[pagination](https://github.com/Tel-U-Dormitory/landing-page-asrama/blob/feat/cms-landing-page-integration/src/features/public-content/pagination.ts).
 
 ## 2. Endpoint aktual
 
@@ -224,6 +223,6 @@ masih ditunda pengguna, bukan syarat read API landing.
 
 D1 filter gabungan, D2 fallback summary, D3 empat kandidat unggulan, D4 cache/timeout,
 dan D5 cache media baru telah diimplementasikan dan diuji lokal. D6 penempatan
-frontend diselesaikan melalui apps/landing dengan izin pengguna. Tidak ada schema
+frontend dipertahankan dalam repository mandiri landing-page-asrama sesuai koreksi pengguna. Tidak ada schema
 migration/deploy remote. Baca [workflow lokal](local-development.md),
 [laporan Fase 3](integration-phase3.md) dan [laporan Fase 4](integration-phase4.md).

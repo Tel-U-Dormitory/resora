@@ -1,5 +1,10 @@
 # Laporan Fase 3 — integrasi konten inti CMS
 
+> Koreksi repository: lokasi apps/landing dan command pnpm --filter landing pada laporan
+> ini merupakan snapshot sebelum pemisahan. Source frontend kini di landing-page-asrama.
+> Gunakan [laporan pemisahan](repository-separation.md) untuk lokasi dan command terbaru;
+> hasil tes snapshot ini tidak otomatis menjadi bukti pengujian setelah pemindahan.
+
 Tanggal: 6 Desember 2026 (WIB). Branch: feat/cms-landing-page-integration di
 resora-v2. **Implementasi konten inti dan verifikasi terarah lokal selesai.**
 Belum staging, deployment, atau UAT manual. Hasil gate workspace lengkap dan

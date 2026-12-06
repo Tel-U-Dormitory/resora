@@ -1,5 +1,10 @@
 # Laporan Fase 4 — verifikasi integrasi lokal
 
+> Koreksi repository: lokasi apps/landing dan command pnpm --filter landing pada laporan
+> ini merupakan snapshot sebelum pemisahan. Source frontend kini di landing-page-asrama.
+> Gunakan [laporan pemisahan](repository-separation.md) untuk lokasi dan command terbaru;
+> hasil tes snapshot ini tidak otomatis menjadi bukti pengujian setelah pemindahan.
+
 Tanggal: 6 Desember 2026 (WIB). Branch: feat/cms-landing-page-integration,
 resora-v2. **Keputusan: NOT READY menuju staging.** Integrasi CMS inti lulus
 pengujian terarah/HTTP; gate workspace lengkap dan pemeriksaan manual masih terbuka.

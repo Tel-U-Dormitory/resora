@@ -8,9 +8,9 @@ dibuat di frontend, dan backend menyesuaikan. Kontrak ini menggantikan usulan be
 response pada laporan inspeksi Fase 6. Ini tidak menyatakan API sudah tersedia atau
 mengubah aturan otorisasi/publikasi internal.
 
-Sumber mesin: [OpenAPI 3.1](../../../apps/landing/docs/phase6-public-api.openapi.json).
-Tipe DTO dan mapping konsumen: [phase6-contracts.ts](../../../apps/landing/src/features/public-content/phase6-contracts.ts).
-Source yang dikerjakan adalah apps/landing di resora-v2; repository landing-page-asrama asal tetap utuh.
+Sumber mesin: [OpenAPI 3.1](https://github.com/Tel-U-Dormitory/landing-page-asrama/blob/feat/cms-landing-page-integration/docs/phase6-public-api.openapi.json).
+Tipe DTO dan mapping konsumen: [phase6-contracts.ts](https://github.com/Tel-U-Dormitory/landing-page-asrama/blob/feat/cms-landing-page-integration/src/features/public-content/phase6-contracts.ts).
+Source frontend berada di repository mandiri landing-page-asrama; backend berada di resora-v2.
 
 ## Cakupan dan bukti frontend
 

@@ -51,5 +51,3 @@ local.db-*
 docker-compose.prod.yml
 docker-compose.cms-local.yml
 docker-compose.cms-container-test.yml
-docker-compose.landing.yml
-docker-compose.landing.same-host.yml

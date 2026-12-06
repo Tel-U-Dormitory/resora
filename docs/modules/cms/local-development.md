@@ -22,7 +22,11 @@ Proses lama sempat dihentikan untuk pengalihan development, tetapi proses baru
 dibiarkan terpisah; jangan menggunakan proses itu untuk migration atau seed CMS.
 Konfigurasi database remote yang sudah ada tidak diubah.
 
-Seluruh perubahan tracked berada di resora-v2. Repository asal landing-page-asrama tetap read-only. Pada Fase 3, pengguna menyetujui penambahan source sebagai apps/landing; launcher sekarang menjalankan aplikasi tersebut di branch yang sama.
+Backend/editor berada di resora-v2; frontend berada di repository mandiri landing-page-asrama.
+Launcher landing/probe memakai checkout saudara ../landing-page-asrama secara default,
+atau LANDING_REPO_PATH=/path/landing-page-asrama. Pasang dependency masing-masing:
+pnpm install --frozen-lockfile pada RESORA dan bun install --frozen-lockfile pada landing.
+Tidak ada source frontend di apps/landing atau importer landing pada workspace RESORA.
 Tidak ada adapter CMS, perubahan model konten, atau rendering konten CMS di
 frontend pada Fase 2. Kondisi sebelum Fase 3 adalah konten dinamis kosong tanpa fixture; implementasi terbaru dijelaskan dalam laporan Fase 3.
 

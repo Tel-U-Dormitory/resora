@@ -4,11 +4,11 @@
 **Baseline sumber diperiksa:** 30 November 2026 (WIB), tab `P1-02 Landing Page & CMS` pada [FR Modul Sistem](https://docs.google.com/spreadsheets/d/1oDqX5oEaxT7wscJVUJHIsRL_y6rlSXeiVOiDTx2hr2Y/edit)
 **Status:** implemented dan teruji lokal (CLI + browser lokal dengan data sintetis). Belum UAT, belum migration ke DEV, belum rilis.
 
-**Amendemen 6 Desember 2026:** pengguna mengizinkan penambahan source landing
-ke `apps/landing` pada satu branch, tetap sebagai layanan terpisah. Integrasi
-konten inti terimplementasi dan diuji CLI/HTTP lokal; ini tidak memperbarui status
-UAT/browser lama menjadi klaim pengujian browser integrasi. Lihat
-[Fase 3](integration-phase3.md) dan [Fase 4](integration-phase4.md).
+**Koreksi 6 Desember 2026:** frontend tetap di repository mandiri
+`landing-page-asrama`, terpisah dari workspace RESORA sesuai arahan terbaru pengguna.
+Integrasi konten inti dan kontrak Fase 6 dipertahankan melalui API; tidak menambah UI publik
+ke sistem utama. Lihat [pemisahan repository](repository-separation.md). Bukti CLI/HTTP
+sebelumnya tidak dianggap pengujian browser/UAT setelah pemindahan.
 
 ## 1. Batas cakupan (arahan pengguna 30 November 2026)
 

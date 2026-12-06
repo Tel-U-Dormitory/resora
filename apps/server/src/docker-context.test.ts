@@ -1,7 +1,13 @@
 import { expect, test } from "bun:test";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 
 const root = new URL("../../../", import.meta.url);
+test("landing source and dependency importer stay in their own repository", () => {
+	expect(existsSync(new URL("apps/landing", root))).toBe(false);
+	expect(readFileSync(new URL("pnpm-lock.yaml", root), "utf8")).not.toContain(
+		"  apps/landing:",
+	);
+});
 test("Docker context excludes credentials, account CSV and env values without unignore overrides", () => {
 	const rules = readFileSync(new URL(".dockerignore", root), "utf8")
 		.split(/\r?\n/)
@@ -208,7 +214,7 @@ test("CI gates both publications; only main can enter gated production deploymen
 		"pnpm run test:loadtest",
 		"pnpm run build",
 	]);
-	expect(scripts.lint).toBe("biome check . && pnpm --filter landing run lint");
+	expect(scripts.lint).toBe("biome check .");
 	expect(scripts["test:offline"]).toBe(
 		"bun --no-env-file scripts/test-offline.ts",
 	);

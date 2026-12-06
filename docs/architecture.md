@@ -874,10 +874,13 @@ this architecture amendment.
 The public landing page is a separate service and stack; RESORA provides only the
 CMS editor UI and backend ([module PRD](modules/cms/prd.md)).
 
-**Integration amendment — 2026-12-06:** the user approved importing the existing
-landing source into `apps/landing` on the same integration branch. It remains an
-independently runnable Next.js service and accesses no database directly. The
-original repository is unchanged. See the [current API contract](modules/cms/landing-page-api-contract.md).
+**Repository correction — 2026-12-06:** the landing frontend stays in the independent
+`landing-page-asrama` repository. RESORA contains no `apps/landing` source or dependency
+importer. Communication is server-to-server HTTP through the public CMS contract, with
+separate package managers, images and deployments. Local orchestration may reference
+an external checkout via LANDING_REPO_PATH; that is not a source/workspace import.
+See the [API contract](modules/cms/landing-page-api-contract.md) and
+[separation report](modules/cms/repository-separation.md).
 
 - **Module:** `packages/api/src/modules/cms` owns the `cms_*` tables (migration
   `20261130021720_cms_foundation`, not applied to any remote database). Editor
@@ -904,7 +907,7 @@ original repository is unchanged. See the [current API contract](modules/cms/lan
   indistinguishable 404s; DB failures are sanitized uncached 503s. Responses
   carry only slug, section/category, title, summary, body (plain text),
   public image URL/alt/size and timestamps. Rate limiting belongs at ingress.
-- **Consumer and media:** `apps/landing` uses a server-only repository entry,
+- **Consumer and media:** the separate `landing-page-asrama` consumer uses a server-only repository entry,
   validated HTTP DTOs, a 5-second timeout and no-store fetch. Summary and detail
   models are separate. Only news/documentation may appear on `/berita/[slug]`;
   achievements are list-only. Null announcement summaries receive a plain-text

@@ -1,5 +1,10 @@
 # Fase 5 — container dan kesiapan deployment
 
+> Koreksi repository: lokasi apps/landing dan command pnpm --filter landing pada laporan
+> ini merupakan snapshot sebelum pemisahan. Source frontend kini di landing-page-asrama.
+> Gunakan [laporan pemisahan](repository-separation.md) untuk lokasi dan command terbaru;
+> hasil tes snapshot ini tidak otomatis menjadi bukti pengujian setelah pemindahan.
+
 Tanggal: 6 Desember 2026. Branch: feat/cms-landing-page-integration, resora-v2.
 Status: persiapan dan verifikasi teknis container selesai; gate operasional di bawah tetap terbuka.
 **Deployment production: NOT READY.**

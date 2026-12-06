@@ -1,12 +1,17 @@
 # Fase 6 — kontrak berdasarkan kebutuhan frontend
 
+> Koreksi repository: lokasi apps/landing dan command pnpm --filter landing pada laporan
+> ini merupakan snapshot sebelum pemisahan. Source frontend kini di landing-page-asrama.
+> Gunakan [laporan pemisahan](repository-separation.md) untuk lokasi dan command terbaru;
+> hasil tes snapshot ini tidak otomatis menjadi bukti pengujian setelah pemindahan.
+
 Tanggal: 6 Desember 2026. Branch: feat/cms-landing-page-integration, resora-v2.
 **Kontrak frontend: DONE. Implementasi backend dan integrasi runtime: belum selesai.**
 
 Pengguna mengarahkan agar kontrak API mengikuti landing page, kontrak frontend yang belum
 tersedia dibuat, dan backend menyesuaikan. Dokumen kanoniknya adalah
 [kontrak API Fase 6](landing-page-phase6-api-contract.md), dengan
-[OpenAPI 3.1](../../../apps/landing/docs/phase6-public-api.openapi.json).
+[OpenAPI 3.1](https://github.com/Tel-U-Dormitory/landing-page-asrama/blob/feat/cms-landing-page-integration/docs/phase6-public-api.openapi.json).
 Dokumen ini menggantikan usulan checkpoint inspeksi sebelumnya; tidak lagi menunda bentuk
 kontrak transport untuk menunggu keputusan backend. Policy publikasi/eligibility tetap
 harus dipenuhi sebelum BE membuka data ke internet.
