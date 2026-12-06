@@ -165,7 +165,7 @@ merender sebagai teks, bukan HTML/Markdown. Jangan memakai dangerouslySetInnerHT
 - Pagination mempertahankan kategori, kembali ke page 1 saat berganti tab,
   menormalisasi parameter halaman pengunjung yang salah, dan redirect ke halaman
   terakhir yang tersedia jika melewati akhir. API tetap strict pada query invalid.
-- CMS tidak pernah fallback ke fixtures, termasuk saat PUBLIC_CONTENT_FIXTURES=1.
+- CMS tidak menyediakan sumber fixture atau konfigurasi runtime alternatif.
   Flag tersebut hanya mengatur sumber simulasi fitur di luar CMS yang belum punya API.
 
 ## 7. Cache, media dan error
@@ -209,20 +209,8 @@ tetap HTTP 200 dengan digest/error boundary; itu tidak dijadikan 404 atau konten
 
 ## 8. Konfigurasi dan status
 
-CMS_API_BASE_URL adalah server-only dan menyertakan /api/public/cms. Native lokal
-memakai backend 127.0.0.1:3100, editor 3101 dan landing 3002 (pengecualian port
-3000/3001 disetujui pengguna). Container satu server menggunakan DNS service/network;
-server berbeda memakai endpoint HTTPS routable dari server Next. NEXT_PUBLIC_SITE_URL
-adalah URL landing, sedangkan URL media harus dapat dijangkau browser. Ketiganya
-terpisah. Build tidak membutuhkan CMS aktif. Deployment container belum Fase 3.
-
-Rewrite web RESORA belum meneruskan /api/public/cms; jangan menganggap domain editor
-langsung menyediakan API ini sebelum routing dibuktikan. Jangan membuka CORS
-credentialed untuk koneksi server-to-server. CORS upload R2 test untuk origin 3101
-masih ditunda pengguna, bukan syarat read API landing.
-
-D1 filter gabungan, D2 fallback summary, D3 empat kandidat unggulan, D4 cache/timeout,
-dan D5 cache media baru telah diimplementasikan dan diuji lokal. D6 penempatan
-frontend dipertahankan dalam repository mandiri landing-page-asrama sesuai koreksi pengguna. Tidak ada schema
-migration/deploy remote. Baca [workflow lokal](local-development.md),
-[laporan Fase 3](integration-phase3.md) dan [laporan Fase 4](integration-phase4.md).
+CMS_API_BASE_URL adalah server-only, berasal dari .env landing dan menyertakan
+/api/public/cms. SITE_URL hanya berasal dari .env; tidak memakai NEXT_PUBLIC_ alias
+atau alamat development bawaan. Credential DB/auth/R2 hanya berada pada .env backend
+melalui loader existing. Tidak ada profil database, launcher override atau Compose
+alternatif. Build tidak membutuhkan CMS aktif; koneksi terjadi saat request runtime.

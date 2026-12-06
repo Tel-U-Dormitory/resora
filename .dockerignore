@@ -7,7 +7,6 @@
 **/dist
 **/build
 **/.next
-**/.next-cms-local
 **/.nuxt
 **/.output
 **/.svelte-kit
@@ -49,5 +48,3 @@ local.db-*
 .data
 
 docker-compose.prod.yml
-docker-compose.cms-local.yml
-docker-compose.cms-container-test.yml

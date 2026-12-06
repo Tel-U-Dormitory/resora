@@ -23,7 +23,6 @@ test("Docker context excludes credentials, account CSV and env values without un
 		"temp",
 		"**/.pgpass",
 		"**/pgpass.conf",
-		"**/.next-cms-local",
 	])
 		expect(rules).toContain(pattern);
 	expect(rules.filter((line) => line.startsWith("!"))).toEqual([

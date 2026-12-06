@@ -6,12 +6,6 @@ import type { NextConfig } from "next";
 import { getApiRewrites } from "./src/utils/api-rewrites";
 
 const nextConfig: NextConfig = {
-	// Separate native CMS integration sessions from an existing dev server.
-	distDir:
-		process.env.NODE_ENV === "development" &&
-		process.env.RESORA_CMS_LOCAL === "1"
-			? ".next-cms-local"
-			: ".next",
 	compiler: {
 		styledComponents: true,
 	},

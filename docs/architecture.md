@@ -877,8 +877,8 @@ CMS editor UI and backend ([module PRD](modules/cms/prd.md)).
 **Repository correction — 2026-12-06:** the landing frontend stays in the independent
 `landing-page-asrama` repository. RESORA contains no `apps/landing` source or dependency
 importer. Communication is server-to-server HTTP through the public CMS contract, with
-separate package managers, images and deployments. Local orchestration may reference
-an external checkout via LANDING_REPO_PATH; that is not a source/workspace import.
+separate package managers, images and deployments. Configuration comes only from each application .env through the existing loader;
+there is no extra launcher/profile or alternate database configuration.
 See the [API contract](modules/cms/landing-page-api-contract.md) and
 [separation report](modules/cms/repository-separation.md).
 
