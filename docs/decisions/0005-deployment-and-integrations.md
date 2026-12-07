@@ -10,6 +10,11 @@ resolver and private header handling are specified in the
 [Main Server ingress runbook](../../deploy/traefik/README.md). GitHub Actions
 continues to control RESORA releases. The older NPM notes describe the prior host.
 
+**Main Server F2B releases:** The CI identity sends a bounded release manifest
+through a forced SSH command. Root-owned host code controls Compose, digest
+bootstrap, readiness verification, rollback and retention. See the
+[Main Server deployment runbook](../../deploy/main-server/README.md).
+
 Retain Docker images/Compose for **web and server**, with pnpm installation, Bun 1.3.13 Express runtime and Next.js standalone Node runtime. Supabase managed PostgreSQL is the external default; Docker local PostgreSQL remains optional behind the `local-db` profile. Preserve Varlock; `DATABASE_URL` is Session Pooler, `DIRECT_DB_URL` preferred for reviewed migrations without silently switching after failure. Production configuration targets Rumahweb Ubuntu 24.04 with existing Nginx Proxy Manager on external network `resora-proxy`, domain `telkomdormitory.com`. This does not authorize deployment. University SSO and university/asrama data API integrations are **deferred**; do not make NEED-001 depend on an assumed external API. PM will privately supply the authorized SR CSV before pilot UAT; synthetic accounts until then. Gmail SMTP is planned in Phase 2, display name `RnD SR XIV`, sender address/credentials environment-only.
 
 ## Consequences / gates

@@ -75,7 +75,10 @@ export function createApp(
 		auth: Auth;
 		authConfig?: AuthConfig;
 		authProxySecret?: string;
-		cloudflareIngress?: { internalSessionPort: number };
+		cloudflareIngress?: {
+			internalSessionPort: number;
+			checkReadiness?: () => Promise<void>;
+		};
 		authPerfDiagnosticsEnabled?: boolean;
 		backup?: (signal: AbortSignal) => Promise<DownloadBackup>;
 	},
@@ -126,14 +129,26 @@ export function createApp(
 	app.disable("x-powered-by");
 	app.set("trust proxy", false);
 	if (cloudflare && proxySecret) {
-		app.use((req, res, next) => {
+		app.use(async (req, res, next) => {
 			const token = takeProxyToken(req);
 			delete req.headers["x-resora-client-ip"];
 			// Only the private listener admits this exact, read-only SSR request.
 			if (req.socket.localPort === cloudflare.internalSessionPort) {
-				if (req.method === "GET" && req.path === "/trpc/identity.session")
+				if (req.method === "GET" && req.path === "/trpc/identity.session") {
 					next();
-				else res.sendStatus(404);
+				} else if (
+					req.method === "GET" &&
+					req.path === "/deployment-ready" &&
+					cloudflare.checkReadiness
+				) {
+					res.set("Cache-Control", "no-store");
+					try {
+						await cloudflare.checkReadiness();
+						res.sendStatus(204);
+					} catch {
+						res.sendStatus(503);
+					}
+				} else res.sendStatus(404);
 				return;
 			}
 			if (

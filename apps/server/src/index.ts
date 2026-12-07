@@ -19,7 +19,15 @@ const app = createApp(
 		storage,
 		authConfig: ENV,
 		authProxySecret: ENV.AUTH_PROXY_SECRET,
-		cloudflareIngress: cloudflareIngress ? { internalSessionPort } : undefined,
+		cloudflareIngress: cloudflareIngress
+			? {
+					internalSessionPort,
+					checkReadiness: async () => {
+						const probe = { text: "SELECT 1", query_timeout: 2_000 };
+						await db.$client.query(probe);
+					},
+				}
+			: undefined,
 		backup:
 			ENV.DATABASE_BACKUP_ENABLED === "true"
 				? databaseBackup(db, ENV)

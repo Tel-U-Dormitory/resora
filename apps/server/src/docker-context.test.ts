@@ -288,6 +288,11 @@ test("CI gates both publications; only main can enter gated production deploymen
 			);
 		expect(step["continue-on-error"]).not.toBe(true);
 	}
+	const publishWorkflow = readFileSync(
+		new URL(".github/workflows/docker-publish.yml", root),
+		"utf8",
+	);
+	expect(publishWorkflow).not.toMatch(/\bVPS_(USER|DEPLOY_PATH)\b/);
 	const qualityJob = Object.values(quality.jobs)[0];
 	expect(qualityJob?.name).toBe("CI — Code Quality");
 	expect(

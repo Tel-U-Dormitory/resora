@@ -1071,6 +1071,59 @@ test("the private SSR listener handles only identity.session and strips injected
 	}
 });
 
+test("deployment readiness is available only on the private listener and fails without leaking errors", async () => {
+	const internal = createServer().listen(0, "127.0.0.1");
+	await new Promise<void>((resolve) => internal.once("listening", resolve));
+	const port = (internal.address() as AddressInfo).port;
+	let checks = 0;
+	const secret = "synthetic-cloudflare-proxy-secret-00000000";
+	const app = createApp(
+		{
+			db,
+			auth,
+			authProxySecret: secret,
+			cloudflareIngress: {
+				internalSessionPort: port,
+				checkReadiness: async () => {
+					if (++checks > 1) throw new Error("synthetic-private-driver-error");
+				},
+			},
+		},
+		origin,
+	);
+	internal.on("request", app);
+	const publicListener = app.listen(0, "127.0.0.1");
+	await new Promise<void>((resolve) =>
+		publicListener.once("listening", resolve),
+	);
+	try {
+		const publicPort = (publicListener.address() as AddressInfo).port;
+		const publicPath = `http://127.0.0.1:${publicPort}/deployment-ready`;
+		expect((await fetch(publicPath)).status).toBe(403);
+		expect(
+			(
+				await fetch(publicPath, {
+					headers: {
+						"x-resora-proxy-token": secret,
+						"cf-connecting-ip": "192.0.2.4",
+					},
+				})
+			).status,
+		).toBe(404);
+		const privatePath = `http://127.0.0.1:${port}/deployment-ready`;
+		expect((await fetch(privatePath, { method: "POST" })).status).toBe(404);
+		expect(checks).toBe(0);
+		expect((await fetch(privatePath)).status).toBe(204);
+		const failure = await fetch(privatePath);
+		expect(failure.status).toBe(503);
+		expect(failure.headers.get("cache-control")).toBe("no-store");
+		expect(await failure.text()).toBe("Service Unavailable");
+	} finally {
+		for (const listener of [publicListener, internal])
+			await new Promise<void>((resolve) => listener.close(() => resolve()));
+	}
+});
+
 test("public form HTTP rate limits use authenticated visitor IP rather than the shared proxy socket", async () => {
 	const secret = "synthetic-cloudflare-proxy-secret-00000000";
 	const formDb = {
