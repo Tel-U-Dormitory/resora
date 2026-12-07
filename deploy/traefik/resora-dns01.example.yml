@@ -1,0 +1,11 @@
+# Merge these additions into the existing Coolify proxy service configuration.
+# Preserve its existing command flags, volumes, environment and HTTP-01 resolver.
+services:
+  traefik:
+    command:
+      - --certificatesresolvers.resora-dns01.acme.storage=/traefik/resora-dns-acme.json
+      - --certificatesresolvers.resora-dns01.acme.dnschallenge.provider=cloudflare
+    environment:
+      CF_DNS_API_TOKEN_FILE: /traefik/resora-private/cloudflare-dns-token
+    volumes:
+      - /data/coolify/proxy/resora-private:/traefik/resora-private:ro

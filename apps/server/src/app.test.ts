@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, beforeEach, expect, spyOn, test } from "bun:test";
 import { randomUUID } from "node:crypto";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
-import type { Server } from "node:http";
+import { createServer, request, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -934,4 +934,187 @@ test("authenticated proxy selects its IP and removes the ingress secret before a
 	expect(() =>
 		createApp({ db, auth, authProxySecret: "short" }, origin),
 	).toThrow("AUTH_PROXY_SECRET");
+});
+
+test("Cloudflare API rejects untrusted and duplicate metadata before auth or tRPC", async () => {
+	const secret = "synthetic-cloudflare-proxy-secret-00000000";
+	const token = "x-resora-proxy-token";
+	const visitor = "cf-connecting-ip";
+	const cloudflareIngress = { internalSessionPort: 3002 };
+	expect(() => createApp({ db, auth, cloudflareIngress }, origin)).toThrow(
+		"AUTH_PROXY_SECRET",
+	);
+	const app = createApp(
+		{ db, auth, authProxySecret: secret, cloudflareIngress },
+		origin,
+	);
+	const listener = app.listen(0, "127.0.0.1");
+	await new Promise<void>((resolve) => listener.once("listening", resolve));
+	const url = `http://127.0.0.1:${(listener.address() as AddressInfo).port}`;
+	try {
+		for (const ip of ["192.0.2.4", "2001:db8::4"]) {
+			const response = await fetch(`${url}/api/auth/get-session`, {
+				headers: {
+					[token]: secret,
+					[visitor]: ip,
+					"x-resora-client-ip": "198.51.100.9",
+					"x-forwarded-for": "198.51.100.8",
+					"x-vercel-forwarded-for": "198.51.100.7",
+				},
+			});
+			expect(await response.text()).toBe(ip);
+		}
+		const invalidHeaders: Record<string, string>[] = [
+			{ [visitor]: "192.0.2.4" },
+			{ [token]: "forged", [visitor]: "192.0.2.4" },
+			{ [token]: secret, "x-resora-client-ip": "192.0.2.4" },
+			{ [token]: secret, [visitor]: "bad" },
+			{ [token]: secret, [visitor]: "fe80::1%eth0" },
+			{ [token]: secret, [visitor]: "192.0.2.4, 192.0.2.5" },
+		];
+		for (const headers of invalidHeaders)
+			expect(
+				(
+					await fetch(`${url}/api/auth/get-session`, {
+						headers,
+					})
+				).status,
+			).toBe(403);
+		for (const duplicate of [
+			[visitor, "192.0.2.4"],
+			[token, secret],
+		]) {
+			const status = await new Promise<number | undefined>(
+				(resolve, reject) => {
+					request(
+						`${url}/api/auth/get-session`,
+						{ headers: [token, secret, visitor, "192.0.2.4", ...duplicate] },
+						(response) => {
+							response.resume();
+							resolve(response.statusCode);
+						},
+					)
+						.on("error", reject)
+						.end();
+				},
+			);
+			expect(status).toBe(403);
+		}
+		for (const path of [
+			"/trpc/identity.session",
+			"/trpc/healthCheck",
+			"/api/public/cms/taxonomy",
+			"/api/admin/database-backup",
+		])
+			expect((await fetch(`${url}${path}`)).status).toBe(403);
+		expect(sessions).toBe(0);
+		expect(await (await fetch(url)).text()).toBe("OK");
+		expect(
+			(
+				await fetch(`${url}/trpc/healthCheck`, {
+					headers: { [token]: secret, [visitor]: "192.0.2.4" },
+				})
+			).status,
+		).toBe(200);
+	} finally {
+		await new Promise<void>((resolve) => listener.close(() => resolve()));
+	}
+});
+
+test("the private SSR listener handles only identity.session and strips injected metadata", async () => {
+	const internal = createServer().listen(0, "127.0.0.1");
+	await new Promise<void>((resolve) => internal.once("listening", resolve));
+	try {
+		const port = (internal.address() as AddressInfo).port;
+		const getSession = async ({ headers }: { headers: Headers }) => {
+			expect(headers.get("cookie")).toBe("session=synthetic");
+			expect(headers.get("x-resora-proxy-token")).toBeNull();
+			expect(headers.get("x-resora-client-ip")).toBeNull();
+			return null;
+		};
+		internal.on(
+			"request",
+			createApp(
+				{
+					db,
+					auth: { ...auth, api: { ...auth.api, getSession } } as Auth,
+					authProxySecret: "synthetic-cloudflare-proxy-secret-00000000",
+					cloudflareIngress: { internalSessionPort: port },
+				},
+				origin,
+			),
+		);
+		const url = `http://127.0.0.1:${port}`;
+		const response = await fetch(`${url}/trpc/identity.session?batch=1`, {
+			headers: {
+				cookie: "session=synthetic",
+				"x-resora-proxy-token": "spoof",
+				"x-resora-client-ip": "192.0.2.5",
+			},
+		});
+		expect(response.status).toBe(200);
+		expect(await response.json()).toEqual([{ result: { data: null } }]);
+		for (const path of [
+			"/",
+			"/api/auth/get-session",
+			"/trpc/healthCheck",
+			"/trpc/identity.session,privateData",
+			"/trpc/identity.session/",
+			"/trpc/identity%2esession",
+		])
+			expect((await fetch(`${url}${path}`)).status).toBe(404);
+		expect(
+			(await fetch(`${url}/trpc/identity.session`, { method: "POST" })).status,
+		).toBe(404);
+	} finally {
+		await new Promise<void>((resolve) => internal.close(() => resolve()));
+	}
+});
+
+test("public form HTTP rate limits use authenticated visitor IP rather than the shared proxy socket", async () => {
+	const secret = "synthetic-cloudflare-proxy-secret-00000000";
+	const formDb = {
+		...db,
+		transaction: async (run: (tx: unknown) => unknown) =>
+			run({ select: () => ({ from: () => ({ where: async () => [] }) }) }),
+	} as unknown as Database;
+	identity = null;
+	const app = createApp(
+		{
+			db: formDb,
+			auth,
+			authProxySecret: secret,
+			cloudflareIngress: { internalSessionPort: 3002 },
+		},
+		origin,
+	);
+	const listener = app.listen(0, "127.0.0.1");
+	await new Promise<void>((resolve) => listener.once("listening", resolve));
+	try {
+		const url = new URL(
+			"/trpc/penilaianPublicForm.get",
+			`http://127.0.0.1:${(listener.address() as AddressInfo).port}`,
+		);
+		url.searchParams.set(
+			"input",
+			JSON.stringify({ token: "synthetic_form_token" }),
+		);
+		const read = (ip: string, attempt: number) =>
+			fetch(url, {
+				headers: {
+					"x-resora-proxy-token": secret,
+					"cf-connecting-ip": ip,
+					"x-resora-client-ip": `203.0.113.${attempt + 1}`,
+				},
+			});
+		for (let attempt = 0; attempt < 61; attempt++) {
+			const response = await read("192.0.2.45", attempt);
+			expect(response.status).toBe(attempt < 60 ? 200 : 429);
+			if (attempt === 60)
+				expect(await response.text()).toContain("FORM_RATE_LIMITED");
+		}
+		expect((await read("2001:db8::45", 0)).status).toBe(200);
+	} finally {
+		await new Promise<void>((resolve) => listener.close(() => resolve()));
+	}
 });

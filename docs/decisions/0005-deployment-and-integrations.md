@@ -4,6 +4,12 @@
 
 ## Decision
 
+**Main Server F2A ingress:** The production Compose route uses Coolify's Traefik
+and `coolify` network. Custom Cloudflare origin authentication, the DNS-01
+resolver and private header handling are specified in the
+[Main Server ingress runbook](../../deploy/traefik/README.md). GitHub Actions
+continues to control RESORA releases. The older NPM notes describe the prior host.
+
 Retain Docker images/Compose for **web and server**, with pnpm installation, Bun 1.3.13 Express runtime and Next.js standalone Node runtime. Supabase managed PostgreSQL is the external default; Docker local PostgreSQL remains optional behind the `local-db` profile. Preserve Varlock; `DATABASE_URL` is Session Pooler, `DIRECT_DB_URL` preferred for reviewed migrations without silently switching after failure. Production configuration targets Rumahweb Ubuntu 24.04 with existing Nginx Proxy Manager on external network `resora-proxy`, domain `telkomdormitory.com`. This does not authorize deployment. University SSO and university/asrama data API integrations are **deferred**; do not make NEED-001 depend on an assumed external API. PM will privately supply the authorized SR CSV before pilot UAT; synthetic accounts until then. Gmail SMTP is planned in Phase 2, display name `RnD SR XIV`, sender address/credentials environment-only.
 
 ## Consequences / gates

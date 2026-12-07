@@ -619,6 +619,9 @@ The test-only Docker container was removed after verification. No remote data/ac
 
 ## 9. Rumahweb VPS Compose production (Phase 2; not deployed)
 
+The NPM instructions below document the previous host. For the Main Server's
+production Compose ingress, use the [Coolify/Traefik installation procedure](../deploy/traefik/README.md).
+
 `docker-compose.yml` preserves the local built-container workflow (web localhost:3001,
 API localhost:3000; optional `--profile local-db`). This phase adds no hot reload.
 Web now listens on unprivileged container port 3001 to run as user `node`.
