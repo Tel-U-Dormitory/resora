@@ -1,6 +1,44 @@
 # F3 isolated rehearsal checklist
 
-Start only in an approved disposable Linux environment with an isolated Cloudflare hostname or zone, a matching Coolify/Traefik instance, a dedicated SSH key and host key, and a synthetic database and accounts. Record the exact versions and hostnames. Use expiring scoped credentials distinct from production. Prepare two compatible candidate pairs and one deliberately unhealthy rehearsal candidate, supplied through separately approved digest availability in the engine's fixed repositories. Use the root-owned public-host file for the rehearsal FQDN. Keep production CD disabled and submit manifests only to this isolated receiver.
+Start only in an approved disposable Linux environment with an isolated Cloudflare hostname or zone, a matching Coolify/Traefik instance, a dedicated SSH key and host key, and a synthetic database and accounts. Record the exact versions and hostnames. Use expiring scoped credentials distinct from production. Use the root-owned public-host file for the rehearsal FQDN. Keep production CD disabled and submit manifests only to this isolated receiver.
+
+## Image availability after separate PM approval
+
+1. Record three reviewed, full Git SHAs on rehearsal-only refs. Use the approved F2R code for bootstrap. For rollout, use a separately reviewed descendant with the same schema contract, such as a metadata-only commit that yields a distinct OCI revision. For failure, use a rehearsal-only descendant with one intentional change that returns 503 after the readiness proof is authenticated. Keep the normal web and backend liveness responses so the engine reaches the signed readiness check before rolling back. Hold all three refs outside staging and main.
+2. Obtain explicit approval for a one-off GHCR upload to the two fixed repositories. Use a separately approved builder and short-lived package-write access scoped by the publishing account's package permissions. The rehearsal host gets pull-only access. Run the builds from clean checkouts of the reviewed SHAs with the production Dockerfiles and checked-in synthetic env templates. Use unique reserved rehearsal tags and keep the existing staging/main workflow and production environment outside this operation.
+3. For each pair, set `slot` to `bootstrap`, `rollout`, or `unhealthy` and `metadata_dir` to a private output directory outside the build context. The following examples assume the publishing identity has already authenticated to GHCR.
+
+```sh
+rev=$(git rev-parse HEAD)
+tag="rehearsal-f3-$slot-$rev"
+source=https://github.com/Tel-U-Dormitory/resora
+docker buildx build --platform linux/amd64 -f apps/server/Dockerfile \
+  --secret id=web_env,src=apps/web/.env.example \
+  --secret id=server_env,src=apps/server/.env.example \
+  --label "org.opencontainers.image.source=$source" \
+  --label "org.opencontainers.image.revision=$rev" \
+  --label coolify.managed=true \
+  --tag "ghcr.io/tel-u-dormitory/resora-server:$tag" \
+  --metadata-file "$metadata_dir/server.json" --push .
+docker buildx build --platform linux/amd64 -f apps/web/Dockerfile \
+  --secret id=web_env,src=apps/web/.env.example \
+  --secret id=server_env,src=apps/server/.env.example \
+  --build-arg NEXT_PUBLIC_SERVER_URL=/ \
+  --build-arg API_UPSTREAM_URL=http://server:3000 \
+  --build-arg SERVER_URL=http://server:3000 \
+  --label "org.opencontainers.image.source=$source" \
+  --label "org.opencontainers.image.revision=$rev" \
+  --label coolify.managed=true \
+  --tag "ghcr.io/tel-u-dormitory/resora-web:$tag" \
+  --metadata-file "$metadata_dir/web.json" --push .
+```
+
+4. From each metadata file record `containerimage.digest`. On the rehearsal host, pull both fixed repository references by digest with the pull-only identity. Inspect each image for linux/amd64, the exact OCI revision, and `coolify.managed=true`. Record the local image IDs and both digests. Keep all six exact references available through the cleanup and rollback rehearsal. A partial pair is ineligible.
+5. Write the existing `resora-release-v1 <sha> <run> <web-digest> <server-digest>` manifest for each verified pair. Use run 0 for the authorized host bootstrap, run 1 for rollout and run 2 for the failed rollout on the fresh rehearsal host. Confirm the unhealthy pair fails signed readiness, leaves the successful-run watermark at 1 and restores the rollout pair. Keep the rehearsal manifests and digests out of production deployment inputs.
+
+Publishing rehearsal tags on the fixed packages does not require a branch merge or a production CD run. The engine validates repository, digest and revision, so the operator must keep rehearsal manifests segregated from production approvals. Revoke temporary write access after upload and review tag retirement after F3. [Buildx build metadata](https://docs.docker.com/reference/cli/docker/buildx/build/#metadata-file) · [GHCR package permissions](https://docs.github.com/en/packages/learn-github-packages/about-permissions-for-github-packages)
+
+## Execution and acceptance
 
 | Step | Procedure and acceptance |
 | --- | --- |

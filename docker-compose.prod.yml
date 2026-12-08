@@ -30,6 +30,7 @@ services:
         (Path(`/api/auth`) || PathPrefix(`/api/auth/`) ||
         Path(`/trpc`) || PathPrefix(`/trpc/`) ||
         Path(`/api/public/cms`) || PathPrefix(`/api/public/cms/`) ||
+        Path(`/api/public/aspirasi`) || PathPrefix(`/api/public/aspirasi/`) ||
         Path(`/api/admin/database-backup`))
       traefik.http.routers.resora-prod-api.entrypoints: https
       traefik.http.routers.resora-prod-api.service: resora-prod-web

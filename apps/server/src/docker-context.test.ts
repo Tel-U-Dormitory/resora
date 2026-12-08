@@ -110,6 +110,19 @@ test("production isolates ingress, database and runtime credentials", () => {
 		"traefik.enable": "false",
 	});
 	const labels = config.services.web.labels;
+	const apiRule = labels["traefik.http.routers.resora-prod-api.rule"];
+	const apiGroups = [
+		"/api/auth",
+		"/trpc",
+		"/api/public/cms",
+		"/api/public/aspirasi",
+	];
+	const apiPaths = apiGroups.flatMap((group) => [
+		`Path(\`${group}\`)`,
+		`PathPrefix(\`${group}/\`)`,
+	]);
+	apiPaths.push("Path(`/api/admin/database-backup`)");
+	expect(apiRule).toBe(`Host(\`${publicHost}\`) && (${apiPaths.join(" || ")})`);
 	expect(labels["traefik.enable"]).toBe("true");
 	expect(labels["coolify.managed"]).toBe("false");
 	expect(labels["traefik.docker.network"]).toBe("coolify");

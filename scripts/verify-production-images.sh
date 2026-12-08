@@ -72,6 +72,27 @@ docker network create --internal "$edge" >/dev/null
 trap cleanup EXIT
 compose up -d --no-build --pull never --wait --wait-timeout 120
 
+# A minimal synthetic table exercises the public read projection and visibility
+# filter. Signed readiness separately proves connectivity with SELECT 1.
+compose exec -T db psql -X -v ON_ERROR_STOP=1 -U resora_ci -d resora_ci <<'SQL'
+CREATE TABLE aspirations (
+  id uuid PRIMARY KEY,
+  category text NOT NULL,
+  body text NOT NULL,
+  publication_status text NOT NULL,
+  public_title text,
+  public_body text,
+  published_at timestamptz
+);
+INSERT INTO aspirations VALUES
+  ('00000000-0000-4000-8000-000000000001', 'SARAN', 'Private original text', 'PUBLISHED',
+   'Public fixture title', 'Moderated fixture text', '2026-01-01T00:00:00Z'),
+  ('00000000-0000-4000-8000-000000000002', 'SARAN', 'Private candidate', 'CANDIDATE',
+   'Draft title', 'Draft text', NULL),
+  ('00000000-0000-4000-8000-000000000003', 'SARAN', 'Private withdrawal', 'WITHDRAWN',
+   'Withdrawn title', 'Withdrawn text', '2026-01-01T00:00:00Z');
+SQL
+
 # The client only joins the edge network and has no direct route to Express.
 docker run --rm -i --pull never --network "$edge" --entrypoint node \
   resora-pr-web:verification --input-type=module - <<'JS'
@@ -97,6 +118,43 @@ for (const ip of ["192.0.2.1", "2001:db8::1"]) {
 assert.equal((await get("/trpc/healthCheck", {
   headers: {...ingress, "CF-Connecting-IP": "192.0.2.1,192.0.2.2"},
 })).status, 403);
+
+const aspirationPath = "/api/public/aspirasi";
+const aspirationHeaders = {
+  ...ingress,
+  "CF-Connecting-IP": "192.0.2.1",
+  origin: "https://landing.example.test",
+};
+assert.equal((await get(aspirationPath + "/taxonomy")).status, 403);
+assert.equal((await get(aspirationPath + "/items")).status, 403);
+assert.equal((await get(aspirationPath, {headers: aspirationHeaders})).status, 404);
+for (const path of ["/api/public/aspirasi-preview/taxonomy", "/api/internal/example"]) {
+  assert.equal((await get(path)).status, 404);
+}
+const taxonomy = await get(aspirationPath + "/taxonomy", {headers: aspirationHeaders});
+assert.equal(taxonomy.status, 200);
+assert.equal(taxonomy.headers.get("access-control-allow-origin"), "*");
+assert.equal(taxonomy.headers.get("cache-control"), "public, max-age=60, stale-while-revalidate=60");
+assert.deepEqual((await taxonomy.json()).categories.map(({code}) => code),
+  ["SARAN", "KRITIK", "APRESIASI", "KELUHAN"]);
+const items = await get(aspirationPath + "/items?category=SARAN", {headers: aspirationHeaders});
+assert.equal(items.status, 200);
+assert.equal(items.headers.get("access-control-allow-origin"), "*");
+assert.equal(items.headers.get("access-control-allow-credentials"), null);
+assert.equal(items.headers.get("cache-control"), "public, max-age=60, stale-while-revalidate=60");
+assert.deepEqual(await items.json(), {
+  items: [{
+    id: "00000000-0000-4000-8000-000000000001",
+    category: "SARAN",
+    categoryLabel: "Saran",
+    title: "Public fixture title",
+    body: "Moderated fixture text",
+    publishedAt: "2026-01-01T00:00:00.000Z",
+  }],
+  total: 1,
+});
+assert.equal((await get(aspirationPath + "/items", {method: "POST", headers: aspirationHeaders})).status, 405);
+
 const nonce = Math.floor(Date.now() / 1000) + "." + randomBytes(32).toString("hex");
 const path = "/api/deployment-ready?nonce=" + nonce;
 assert.equal((await get(path)).status, 404);
@@ -121,4 +179,4 @@ assert.deepEqual(await session.json(), [{result: {data: null}}]);
 assert.equal((await fetch(base + "/trpc/healthCheck")).status, 404);
 assert.equal((await fetch(base + "/api/auth/get-session")).status, 404);
 JS
-echo 'Linux standalone public rewrite, private SSR and signed readiness passed'
+echo 'Linux standalone public rewrite, public aspiration fixture, private SSR and signed readiness passed'
