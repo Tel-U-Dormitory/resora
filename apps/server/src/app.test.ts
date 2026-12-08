@@ -1126,10 +1126,29 @@ test("deployment readiness is available only on the private listener and fails w
 
 test("public form HTTP rate limits use authenticated visitor IP rather than the shared proxy socket", async () => {
 	const secret = "synthetic-cloudflare-proxy-secret-00000000";
+	const buckets = new Map<string, number>();
+	let limiterUnavailable = false;
 	const formDb = {
 		...db,
 		transaction: async (run: (tx: unknown) => unknown) =>
-			run({ select: () => ({ from: () => ({ where: async () => [] }) }) }),
+			run({
+				select: () => ({ from: () => ({ where: async () => [] }) }),
+				execute: async (
+					query: Exclude<Parameters<Database["execute"]>[0], string>,
+				) => {
+					if (limiterUnavailable) throw new Error("private database detail");
+					const { sql, params } = query.getSQL().toQuery({
+						escapeName: (name) => name,
+						escapeString: (value) => value,
+						escapeParam: (index) => `$${index + 1}`,
+					});
+					if (!sql.includes("INSERT INTO")) return { rows: [] };
+					const ip = String(params[1]);
+					const count = (buckets.get(ip) ?? 0) + 1;
+					buckets.set(ip, count);
+					return { rows: count <= 60 ? [{ count }] : [] };
+				},
+			}),
 	} as unknown as Database;
 	identity = null;
 	const app = createApp(
@@ -1167,6 +1186,13 @@ test("public form HTTP rate limits use authenticated visitor IP rather than the 
 				expect(await response.text()).toContain("FORM_RATE_LIMITED");
 		}
 		expect((await read("2001:db8::45", 0)).status).toBe(200);
+		expect([...buckets.keys()]).toEqual(["192.0.2.45", "2001:db8::45"]);
+		limiterUnavailable = true;
+		const unavailable = await read("2001:db8::45", 0);
+		expect(unavailable.status).toBe(503);
+		const body = await unavailable.text();
+		expect(body).toContain("FORM_RATE_LIMIT_UNAVAILABLE");
+		expect(body).not.toContain("private database detail");
 	} finally {
 		await new Promise<void>((resolve) => listener.close(() => resolve()));
 	}

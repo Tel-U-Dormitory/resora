@@ -94,20 +94,20 @@ export const penilaianFormsRouter = router({
 
 /** No-login endpoints for external respondents; rate limited per client IP. */
 export const penilaianPublicFormRouter = router({
-	get: publicProcedure.input(publicFormSchema).query(({ ctx, input }) => {
-		enforcePublicFormLimit("read", ctx.clientIp);
+	get: publicProcedure.input(publicFormSchema).query(async ({ ctx, input }) => {
+		await enforcePublicFormLimit(ctx.db, "read", ctx.clientIp);
 		return getPublicForm(ctx.db, input);
 	}),
 	targets: publicProcedure
 		.input(publicTargetsSchema)
-		.query(({ ctx, input }) => {
-			enforcePublicFormLimit("read", ctx.clientIp);
+		.query(async ({ ctx, input }) => {
+			await enforcePublicFormLimit(ctx.db, "read", ctx.clientIp);
 			return getPublicTargets(ctx.db, input);
 		}),
 	submit: publicProcedure
 		.input(submitPublicFormSchema)
-		.mutation(({ ctx, input }) => {
-			enforcePublicFormLimit("submit", ctx.clientIp);
+		.mutation(async ({ ctx, input }) => {
+			await enforcePublicFormLimit(ctx.db, "submit", ctx.clientIp);
 			return submitPublicForm(ctx.db, input);
 		}),
 });

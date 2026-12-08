@@ -7,7 +7,6 @@ import {
 	submitPublicFormSchema,
 } from "./forms.contracts";
 import { effectiveFormStatus, srTargetsInScope } from "./forms.service";
-import { createRateLimiter } from "./public-rate-limit";
 
 const window = {
 	opensAt: "2026-12-01T00:00:00+07:00",
@@ -230,7 +229,7 @@ describe("target scope", () => {
 	});
 });
 
-describe("status and rate limit", () => {
+describe("form status", () => {
 	test("published form past closing time is effectively closed", () => {
 		const form = {
 			status: "PUBLISHED" as const,
@@ -243,15 +242,6 @@ describe("status and rate limit", () => {
 		expect(effectiveFormStatus(form, new Date("2026-12-02T00:00:00Z"))).toBe(
 			"CLOSED",
 		);
-	});
-
-	test("limiter blocks after the limit and resets after the window", () => {
-		const consume = createRateLimiter(2, 1000);
-		expect(consume("ip", 0)).toBe(true);
-		expect(consume("ip", 10)).toBe(true);
-		expect(consume("ip", 20)).toBe(false);
-		expect(consume("other", 20)).toBe(true);
-		expect(consume("ip", 1001)).toBe(true);
 	});
 });
 
