@@ -171,6 +171,9 @@ function fixture(file: string) {
 	};
 	mocks["@/components/ui/button"] = { Button: "Button" };
 	mocks["@/components/empty-state"] = { EmptyState: "EmptyState" };
+	mocks["./excuse-requests"] = {
+		AttendanceExcuseSection: "AttendanceExcuseSection",
+	};
 	mocks["@/lib/auth-client"] = {
 		authClient: { signOut: async () => ({}) },
 	};
