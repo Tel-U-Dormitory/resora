@@ -12,6 +12,7 @@
 		"db:studio": "turbo run db:studio -F @resora/db --",
 		"db:generate": "turbo run db:generate -F @resora/db --",
 		"db:migrate": "pnpm --dir packages/db run db:migrate",
+		"db:migrate:local": "pnpm --dir packages/db run db:migrate:local",
 		"db:check": "pnpm --dir apps/server run db:check",
 		"db:check:direct": "pnpm --dir apps/server run db:check:direct",
 		"db:start": "docker compose up -d postgres",
@@ -34,12 +35,15 @@
 		"org:seed": "pnpm --dir apps/server run org:seed",
 		"system-admin:bootstrap": "pnpm --dir apps/server run system-admin:bootstrap",
 		"auth:reset-link": "pnpm --dir apps/server run auth:reset-link",
+		"test:dashboard": "bun --no-env-file test packages/api/src/modules/dashboard",
 		"test:rbac": "bun test packages/api/src/modules/identity/identity-policy.test.ts packages/api/src/modules/identity/tests/integration/identity-policy.integration.test.ts packages/db/src/organization.integration.test.ts",
 		"test:system-admin": "bun --no-env-file test packages/auth/src/identity-access.test.ts packages/api/src/modules/identity/identity-policy.test.ts packages/api/src/modules/identity/provisioning/system-admin-bootstrap.test.ts packages/api/src/modules/identity/provisioning/tests/integration/system-admin.integration.test.ts",
 		"test:account-lifecycle": "bun --no-env-file test packages/api/src/modules/identity/accounts/account-admin.test.ts packages/api/src/modules/identity/accounts/tests/integration/account-lifecycle.integration.test.ts apps/web/src/features/identity/accounts/account-status.test.ts",
 		"test:committee": "bun --no-env-file test packages/api/src/modules/committee/committee.test.ts packages/api/src/modules/committee/tests/integration/committee.integration.test.ts apps/web/src/features/committee/committee-ui.test.ts packages/db/src/schema/committee.test.ts packages/api/src/modules/identity/identity-policy.test.ts",
 		"test:broadcast": "bun --no-env-file test apps/web/src/features/broadcast/broadcast-ui.test.ts packages/db/src/schema/broadcast.test.ts packages/api/src/modules/broadcast/broadcast.test.ts packages/api/src/modules/broadcast/tests/integration/broadcast.integration.test.ts",
 		"test:ui": "bun test packages/ui/src/components/input-group.test.tsx apps/web/src/utils/server-url.test.ts",
+		"test:daily-log": "bun --no-env-file test packages/api/src/modules/daily-log apps/web/src/features/daily-log apps/web/src/config/navigation.test.ts",
+		"test:aspiration": "bun --no-env-file test packages/api/src/modules/aspiration/aspiration.test.ts apps/server/src/public-aspiration.test.ts apps/web/src/config/navigation.test.ts",
 		"test:attendance": "bun test packages/api/src/modules/attendance/attendance.test.ts packages/api/src/application/internal-events/tests/integration/attendance.integration.test.ts",
 		"test:check-in": "bun --no-env-file test packages/api/src/modules/attendance/check-in/check-in.test.ts packages/api/src/modules/attendance/attendance.test.ts",
 		"test:offline": "bun --no-env-file scripts/test-offline.ts",
@@ -61,5 +65,33 @@
 		"typescript": "catalog:",
 		"varlock": "catalog:"
 	},
-	"packageManager": "pnpm@10.33.4"
+	"packageManager": "pnpm@10.33.4",
+	"workspaces": {
+		"packages": [
+			"apps/*",
+			"packages/*"
+		],
+		"catalog": {
+			"zod": "^4.5.4",
+			"typescript": "^6.0.3",
+			"@types/bun": "^1.4.2",
+			"varlock": "1.18.0",
+			"@trpc/server": "^11.18.0",
+			"better-auth": "1.7.7",
+			"lucide-react": "^1.41.0",
+			"next-themes": "^0.4.6",
+			"react": "^19.2.8",
+			"react-dom": "^19.2.8",
+			"sonner": "^2.0.8",
+			"@trpc/client": "^11.18.0",
+			"@tailwindcss/postcss": "^4.3.3",
+			"@types/react": "^19.2.18",
+			"@types/react-dom": "^19.2.7",
+			"tailwindcss": "^4.3.3",
+			"drizzle-orm": "1.0.0-rc.4"
+		}
+	},
+	"overrides": {
+		"@next/env": "npm:@varlock/nextjs-integration@1.2.2"
+	}
 }

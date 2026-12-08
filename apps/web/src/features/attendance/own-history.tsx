@@ -1,205 +1,235 @@
 "use client";
 
-import { Card, CardContent } from "@resora/ui/components/card";
-import { Skeleton } from "@resora/ui/components/skeleton";
-import { useQuery } from "@tanstack/react-query";
-import {
-	CalendarDays,
-	CheckCheck,
-	ChevronLeft,
-	ChevronRight,
-	Clock3,
-	History,
-} from "lucide-react";
+import { BottomSheet } from "@resora/ui/components/bottom-sheet";
+import { useInfiniteQuery } from "@tanstack/react-query";
+import { CalendarX2, CheckCheck, CircleSlash, Clock3 } from "lucide-react";
 import { useState } from "react";
-import { Button } from "@/components/ui/button";
-import { trpc } from "@/utils/trpc";
 import {
 	eventErrorMessage,
 	formatEventSchedule,
-	StatusBadge,
-} from "../../components/event-feedback";
+	statusMeta,
+} from "@/components/event-feedback";
+import {
+	DetailList,
+	ListGroup,
+	ListMessage,
+	ListRow,
+	ListSkeleton,
+	LoadMore,
+	StatusDot,
+} from "@/components/native/list";
+import { Page, PageBanner } from "@/components/native/page";
+import { Button } from "@/components/ui/button";
+import { trpcClient } from "@/utils/trpc";
+import { AttendanceExcuseSection } from "./excuse-requests";
 
-const checkInFormatter = new Intl.DateTimeFormat("id-ID", {
+type HistoryPage = Awaited<
+	ReturnType<typeof trpcClient.attendance.ownHistory.query>
+>;
+type HistoryItem = HistoryPage["items"][number];
+
+const PAGE_SIZE = 25;
+const dayFormatter = new Intl.DateTimeFormat("id-ID", {
+	weekday: "short",
+	day: "numeric",
+	month: "short",
+	timeZone: "Asia/Jakarta",
+});
+const timeFormatter = new Intl.DateTimeFormat("id-ID", {
 	timeStyle: "short",
 	timeZone: "Asia/Jakarta",
 });
-const checkInDateFormatter = new Intl.DateTimeFormat("id-ID", {
-	dateStyle: "medium",
-	timeZone: "Asia/Jakarta",
-});
 
-export default function OwnHistory() {
-	const [offset, setOffset] = useState(0);
-	const history = useQuery({
-		...trpc.attendance.ownHistory.queryOptions({ offset, limit: 25 }),
+/** "Sen, 2 Des · 08.00" — dense one-line schedule for list rows. */
+export function shortSchedule(startsAt: string) {
+	const start = new Date(startsAt);
+	return `${dayFormatter.format(start)} · ${timeFormatter.format(start)} WIB`;
+}
+
+function timingLabel(item: HistoryItem) {
+	if (item.timingClass === "LATE")
+		return item.lateMinutes == null
+			? "Terlambat"
+			: `Terlambat ${item.lateMinutes} mnt`;
+	if (item.timingClass === "EARLY") return "Lebih awal";
+	if (item.timingClass) return "Tepat waktu";
+	return null;
+}
+
+const presenceIcon = {
+	PRESENT: { icon: CheckCheck, tone: "success" },
+	PENDING: { icon: Clock3, tone: "warning" },
+	ABSENT: { icon: CircleSlash, tone: "danger" },
+} as const;
+
+/**
+ * Personal attendance history as a dense list with incremental loading.
+ * Shared by Profil › Kehadiran and the /attendance/history deep link.
+ */
+export function AttendanceHistoryList({ userId }: { userId: string }) {
+	const [selected, setSelected] = useState<HistoryItem | null>(null);
+	const history = useInfiniteQuery({
+		// Same shape as tRPC personal keys so account isolation stays intact.
+		queryKey: [
+			[`personal:${userId}:v1`],
+			["attendance", "ownHistory"],
+			{ type: "infinite", limit: PAGE_SIZE },
+		],
+		queryFn: ({ pageParam }) =>
+			trpcClient.attendance.ownHistory.query({
+				offset: pageParam,
+				limit: PAGE_SIZE,
+			}),
+		initialPageParam: 0,
+		getNextPageParam: (last) => last.nextOffset ?? undefined,
 		retry: false,
+		staleTime: 0,
+		refetchOnMount: "always",
+		meta: {
+			errorHandledLocally: true,
+			personalResource: "attendance.ownHistory",
+		},
 	});
+	// A failed refresh hides cached rows; a failed "Muat lagi" keeps them.
+	const refreshFailed = Boolean(history.error) && !history.isFetchNextPageError;
+	const items = refreshFailed
+		? []
+		: (history.data?.pages.flatMap((page) => page.items) ?? []);
+
 	return (
-		<section className="resora-page space-y-6">
-			<div className="space-y-2">
-				<h1 className="font-bold text-2xl tracking-tight">Riwayat kehadiran</h1>
-				<p className="text-muted-foreground text-sm">
-					Lihat status dan waktu kehadiran Anda di setiap kegiatan.
-				</p>
-			</div>
-			{history.isPending && (
-				<div role="status" className="space-y-3">
-					<span className="sr-only">Memuat riwayat…</span>
-					{[1, 2, 3].map((id) => (
-						<Skeleton key={id} className="h-28 rounded-2xl" />
-					))}
-				</div>
+		<>
+			{history.fetchStatus === "paused" && (
+				<PageBanner>
+					Kamu sedang offline. Riwayat yang tampil bisa belum terbaru;
+					sambungkan internet untuk memperbarui.
+				</PageBanner>
 			)}
-			{history.error && (
-				<div className="space-y-3">
-					<p role="alert">{eventErrorMessage(history.error)}</p>
-					<Button variant="outline" onClick={() => history.refetch()}>
-						Coba kembali
-					</Button>
-				</div>
-			)}
-			{!history.error && history.data?.items.length === 0 && (
-				<Card className="resora-panel">
-					<CardContent className="space-y-2 py-10 text-center">
-						<History
-							className="mx-auto mb-4 size-8 text-muted-foreground"
-							aria-hidden="true"
+			{history.isPending ? (
+				<ListSkeleton rows={5} label="Memuat riwayat…" />
+			) : refreshFailed ? (
+				<ListMessage
+					alert
+					tone="danger"
+					icon={<CalendarX2 aria-hidden="true" />}
+					title="Riwayat belum bisa dimuat"
+					description={eventErrorMessage(history.error)}
+					action={
+						<Button variant="outline" onClick={() => history.refetch()}>
+							Coba lagi
+						</Button>
+					}
+				/>
+			) : items.length === 0 ? (
+				<ListMessage
+					icon={<CalendarX2 aria-hidden="true" />}
+					title="Belum ada riwayat"
+					description="Kegiatan yang mengundang kamu akan muncul di sini beserta status kehadirannya."
+				/>
+			) : (
+				<>
+					<ListGroup label="Riwayat kehadiran" busy={history.isFetching}>
+						{items.map((item) => {
+							const status = statusMeta(item.presence);
+							const visual =
+								presenceIcon[item.presence as keyof typeof presenceIcon] ??
+								presenceIcon.PENDING;
+							const Icon = visual.icon;
+							return (
+								<ListRow
+									key={item.event.id}
+									leading={<Icon aria-hidden="true" />}
+									tone={visual.tone}
+									title={item.event.title}
+									supporting={shortSchedule(item.event.startsAt)}
+									trailing={
+										<StatusDot tone={status.tone}>
+											{item.attendanceAt
+												? `${status.label} ${timeFormatter.format(new Date(item.attendanceAt))}`
+												: status.label}
+										</StatusDot>
+									}
+									onClick={() => setSelected(item)}
+								/>
+							);
+						})}
+					</ListGroup>
+					{history.hasNextPage && (
+						<LoadMore
+							loading={history.isFetchingNextPage}
+							onClick={() => void history.fetchNextPage()}
 						/>
-						<h2 className="font-semibold">Belum ada riwayat kegiatan</h2>
-						<p className="text-muted-foreground text-sm">
-							Event yang mengundang Anda akan tampil di sini beserta status
-							kehadirannya.
+					)}
+					{history.error && (
+						<p role="alert" className="n-message-desc px-1">
+							{eventErrorMessage(history.error)}
 						</p>
-					</CardContent>
-				</Card>
-			)}
-			{!history.error && Boolean(history.data?.items.length) && (
-				<Card
-					className="resora-panel gap-0 py-0"
-					aria-busy={history.isFetching}
-				>
-					<div className="hidden grid-cols-[minmax(0,1fr)_220px_130px] gap-6 border-border border-b bg-muted/30 px-6 py-3 font-medium text-muted-foreground text-xs lg:grid">
-						<span>Kegiatan</span>
-						<span>Check-in · WIB</span>
-						<span>Status</span>
-					</div>
-					<CardContent className="divide-y divide-border px-4 sm:px-6">
-						{history.data?.items.map((item) => (
-							<article
-								key={item.event.id}
-								className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-4 py-5 sm:py-6 lg:grid-cols-[minmax(0,1fr)_220px_130px] lg:items-center lg:gap-6"
-							>
-								<div className="min-w-0 space-y-2.5">
-									<h2 className="break-words font-semibold text-base leading-snug">
-										{item.event.title}
-									</h2>
-									<p className="flex items-start gap-2 text-muted-foreground text-xs leading-relaxed sm:text-sm">
-										<CalendarDays
-											className="mt-0.5 size-4 shrink-0"
-											aria-hidden="true"
-										/>
-										<span>
-											{formatEventSchedule(
-												item.event.startsAt,
-												item.event.endsAt,
-											)}
-										</span>
-									</p>
-								</div>
-								<div className="col-start-2 row-start-1 self-start lg:col-start-3 lg:self-center">
-									<StatusBadge status={item.presence} />
-								</div>
-								<div className="col-span-2 flex items-start gap-3 rounded-xl bg-muted/40 p-3.5 lg:col-span-1 lg:col-start-2 lg:row-start-1 lg:bg-transparent lg:p-0">
-									{item.attendanceAt ? (
-										<CheckCheck
-											className="mt-0.5 size-4 shrink-0 text-success"
-											aria-hidden="true"
-										/>
-									) : (
-										<Clock3
-											className="mt-0.5 size-4 shrink-0 text-muted-foreground"
-											aria-hidden="true"
-										/>
-									)}
-									<div className="min-w-0 space-y-1">
-										<p className="text-sm">
-											<span className="text-muted-foreground lg:sr-only">
-												Check-in{" "}
-											</span>
-											{item.attendanceAt ? (
-												<>
-													<time
-														dateTime={item.attendanceAt}
-														className="font-semibold tabular-nums"
-													>
-														{checkInFormatter.format(
-															new Date(item.attendanceAt),
-														)}
-													</time>
-													<span className="text-muted-foreground"> WIB</span>
-												</>
-											) : (
-												<span className="text-muted-foreground">
-													Belum tercatat
-												</span>
-											)}
-										</p>
-										{item.attendanceAt && (
-											<p className="text-muted-foreground text-xs">
-												{checkInDateFormatter.format(
-													new Date(item.attendanceAt),
-												)}
-											</p>
-										)}
-										{item.timingClass && (
-											<p
-												className={`text-xs ${item.timingClass === "LATE" ? "text-warning" : "text-muted-foreground"}`}
-											>
-												{item.timingClass === "LATE"
-													? `Terlambat ${item.lateMinutes} menit setelah toleransi`
-													: item.timingClass === "EARLY"
-														? "Datang lebih awal"
-														: "Tepat waktu"}
-											</p>
-										)}
-									</div>
-								</div>
-							</article>
-						))}
-					</CardContent>
-				</Card>
+					)}
+				</>
 			)}
 
-			{(offset > 0 || history.data?.nextOffset != null) && (
-				<nav
-					aria-label="Halaman riwayat"
-					className="flex flex-wrap items-center justify-between gap-3 border-border border-t pt-4"
-				>
-					<p className="text-muted-foreground text-xs">
-						Halaman {Math.floor(offset / 25) + 1}
-					</p>
-					<div className="flex gap-2">
-						<Button
-							variant="outline"
-							disabled={offset === 0 || history.isFetching}
-							onClick={() => setOffset(Math.max(0, offset - 25))}
-						>
-							<ChevronLeft size={16} aria-hidden="true" /> Sebelumnya
-						</Button>
-						<Button
-							variant="outline"
-							disabled={history.data?.nextOffset == null || history.isFetching}
-							onClick={() => {
-								if (history.data?.nextOffset != null)
-									setOffset(history.data.nextOffset);
-							}}
-						>
-							Berikutnya <ChevronRight size={16} aria-hidden="true" />
-						</Button>
-					</div>
-				</nav>
-			)}
-		</section>
+			<BottomSheet
+				open={selected !== null}
+				onOpenChange={(open) => {
+					if (!open) setSelected(null);
+				}}
+				title={selected?.event.title ?? "Detail kehadiran"}
+			>
+				{selected && (
+					<DetailList
+						items={[
+							{
+								label: "Status",
+								value: (
+									<StatusDot tone={statusMeta(selected.presence).tone}>
+										{statusMeta(selected.presence).label}
+									</StatusDot>
+								),
+							},
+							{
+								label: "Check-in",
+								value: selected.attendanceAt
+									? `${timeFormatter.format(new Date(selected.attendanceAt))} WIB`
+									: "Belum tercatat",
+							},
+							{
+								label: "Ketepatan",
+								value: timingLabel(selected) ?? "—",
+							},
+							{
+								label: "Metode",
+								value:
+									selected.source === "QR"
+										? "Scan QR"
+										: selected.source === "MANUAL"
+											? "Dicatat manual"
+											: "Belum tercatat",
+							},
+							{
+								label: "Jadwal",
+								value: formatEventSchedule(
+									selected.event.startsAt,
+									selected.event.endsAt,
+								),
+							},
+							{
+								label: "Status kegiatan",
+								value: statusMeta(selected.event.status).label,
+							},
+						]}
+					/>
+				)}
+			</BottomSheet>
+		</>
+	);
+}
+
+export default function OwnHistory({ userId }: { userId: string }) {
+	return (
+		<Page title="Riwayat kehadiran" back="/profile">
+			<div className="space-y-6">
+				<AttendanceHistoryList userId={userId} />
+				<AttendanceExcuseSection />
+			</div>
+		</Page>
 	);
 }

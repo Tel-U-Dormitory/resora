@@ -13,11 +13,14 @@ import {
 	eventMetadataSchema,
 	eventVisibilitySchema,
 	exportCsvSchema,
+	listEventExcusesSchema,
 	manualCorrectSchema,
 	manualInsertSchema,
 	ownHistorySchema,
 	pointsRecapSchema,
+	reviewExcuseRequestSchema,
 	setScoringModeSchema,
+	submitExcuseRequestSchema,
 } from "../contracts/attendance";
 import { protectedProcedure, router } from "../index";
 import {
@@ -25,12 +28,17 @@ import {
 	checkIn,
 	exportCsv,
 	exportPointsCsv,
+	listEventExcuseRequests,
+	listMyExcuseRequests,
 	manualCorrect,
 	manualInsert,
+	ownAttendanceDashboardSummary,
 	ownHistory,
 	pointsPeriods,
 	pointsRecap,
 	recap,
+	reviewExcuseRequest,
+	submitExcuseRequest,
 } from "../modules/attendance/attendance.public";
 import {
 	deletedDraftHistory,
@@ -38,6 +46,9 @@ import {
 } from "../modules/events/events.public";
 
 export const attendanceRouter = router({
+	ownDashboardSummary: protectedProcedure.query(({ ctx }) =>
+		ownAttendanceDashboardSummary(ctx.db, ctx.identity),
+	),
 	pointsPeriods: protectedProcedure.query(({ ctx }) =>
 		pointsPeriods(ctx.db, ctx.identity),
 	),
@@ -95,6 +106,24 @@ export const attendanceRouter = router({
 	ownHistory: protectedProcedure
 		.input(ownHistorySchema)
 		.query(({ ctx, input }) => ownHistory(ctx.db, ctx.identity, input)),
+	submitExcuseRequest: protectedProcedure
+		.input(submitExcuseRequestSchema)
+		.mutation(({ ctx, input }) =>
+			submitExcuseRequest(ctx.db, ctx.identity, input),
+		),
+	listMyExcuseRequests: protectedProcedure.query(({ ctx }) =>
+		listMyExcuseRequests(ctx.db, ctx.identity),
+	),
+	listEventExcuseRequests: protectedProcedure
+		.input(listEventExcusesSchema)
+		.query(({ ctx, input }) =>
+			listEventExcuseRequests(ctx.db, ctx.identity, input),
+		),
+	reviewExcuseRequest: protectedProcedure
+		.input(reviewExcuseRequestSchema)
+		.mutation(({ ctx, input }) =>
+			reviewExcuseRequest(ctx.db, ctx.identity, input),
+		),
 	checkIn: protectedProcedure
 		.input(checkInSchema)
 		.mutation(({ ctx, input }) => {

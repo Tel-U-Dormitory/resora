@@ -1,0 +1,1 @@
+ALTER TABLE "activity_registration_configs" ADD COLUMN "waiting_list_enabled" boolean DEFAULT false NOT NULL;

@@ -17,6 +17,8 @@ RUN --mount=type=secret,id=web_env,target=/app/apps/web/.env.local --mount=type=
 RUN mkdir -p apps/web/public
 
 FROM node:24-slim AS runner
+# Coolify 4.7.10 excludes this image from its repository-reference cleanup.
+LABEL coolify.managed="true"
 WORKDIR /app
 ENV NODE_ENV=production
 

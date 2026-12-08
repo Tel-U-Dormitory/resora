@@ -2,7 +2,10 @@ import { expect, test } from "bun:test";
 import type { ActiveSrIdentity } from "@resora/auth/sr-access";
 import type { Database } from "@resora/db";
 import { setAccountPermissionSchema } from "./account-permissions";
-import { canManageManualAttendance } from "./identity.public";
+import {
+	canManageManualAttendance,
+	canManageManualEvaluation,
+} from "./identity.public";
 import {
 	canManageBroadcast,
 	canManageCommittee,
@@ -26,14 +29,27 @@ const identity: ActiveSrIdentity = {
 	buildingId: "building",
 	isSuperadmin: false,
 };
-test("single typed HCO catalog and strict management inputs reject arbitrary privileges/ownership", () => {
-	expect(permissionCatalog).toHaveLength(1);
+test("typed HCO catalog and strict management inputs reject arbitrary privileges/ownership", () => {
+	expect(permissionCatalog).toHaveLength(2);
 	expect(permissionCatalog[0]).toMatchObject({
 		code: "ATTENDANCE_MANUAL_MANAGE",
 		category: "HCO",
 		categoryLabel: "HCO",
 		eligibleDepartment: "HCO",
 	});
+	expect(permissionCatalog[1]).toMatchObject({
+		code: "EVALUATION_MANUAL_MANAGE",
+		category: "HCO",
+		categoryLabel: "HCO",
+		eligibleDepartment: "HCO",
+	});
+	expect(
+		setAccountPermissionSchema.safeParse({
+			userId: "synthetic",
+			permissionCode: "EVALUATION_MANUAL_MANAGE",
+			enabled: true,
+		}).success,
+	).toBe(true);
 	for (const permissionCode of ["SUPERADMIN", "ABSENSI", "UNKNOWN"])
 		expect(
 			setAccountPermissionSchema.safeParse({
@@ -115,5 +131,14 @@ test("grant lookup fails closed on database failure; non-HCO and intrinsic acces
 	).toBe(false);
 	expect(
 		await canManageManualAttendance(db, { ...identity, positionCode: "KADEP" }),
+	).toBe(true);
+	await expect(canManageManualEvaluation(db, identity)).rejects.toThrow(
+		"synthetic database unavailable",
+	);
+	expect(
+		await canManageManualEvaluation(db, { ...identity, departmentCode: "RND" }),
+	).toBe(false);
+	expect(
+		await canManageManualEvaluation(db, { ...identity, positionCode: "KADEP" }),
 	).toBe(true);
 });

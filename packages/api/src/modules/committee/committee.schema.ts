@@ -1,7 +1,39 @@
-import { committeePositionCodes } from "@resora/db/schema/committee";
 import { z } from "zod";
 
 const name = z.string().trim().min(1).max(150);
+export const committeePositionCodeSchema = z
+	.string()
+	.trim()
+	.regex(/^[A-Z0-9_]{2,32}$/, "COMMITTEE_POSITION_CODE_INVALID")
+	.refine(
+		(code) => code !== "SUPERADMIN" && code !== "KETUM",
+		"COMMITTEE_POSITION_CODE_RESERVED",
+	);
+
+export const committeeEvaluationScopeSchema = z.enum([
+	"ALL_COMMITTEE",
+	"OWN_DIVISION",
+	"PEER_DIVISION",
+	"NONE",
+]);
+
+export const upsertPositionCatalogSchema = z
+	.object({
+		code: committeePositionCodeSchema,
+		label: z.string().trim().min(1).max(80),
+		evaluationScope: committeeEvaluationScopeSchema.default("PEER_DIVISION"),
+		sortOrder: z.number().int().min(0).max(1000).default(100),
+		isActive: z.boolean().default(true),
+	})
+	.strict();
+
+export const togglePositionCatalogSchema = z
+	.object({
+		code: committeePositionCodeSchema,
+		isActive: z.boolean(),
+	})
+	.strict();
+
 export const committeeIdSchema = z.object({ committeeId: z.uuid() }).strict();
 export const committeeFieldsSchema = z
 	.object({
@@ -29,10 +61,10 @@ export const memberIdSchema = committeeIdSchema.extend({
 });
 export const memberSchema = memberIdSchema.extend({
 	divisionId: z.uuid(),
-	positionCode: z.enum(committeePositionCodes),
+	positionCode: committeePositionCodeSchema,
 });
 export const addMembersSchema = divisionIdSchema.extend({
-	positionCode: memberSchema.shape.positionCode,
+	positionCode: committeePositionCodeSchema,
 	userIds: z
 		.array(memberIdSchema.shape.userId.refine((id) => id.trim().length > 0))
 		.min(1)

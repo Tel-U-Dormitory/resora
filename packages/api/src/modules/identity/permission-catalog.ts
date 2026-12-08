@@ -4,7 +4,10 @@ import {
 	canManageInternalEvent,
 } from "./identity-policy";
 
-export const permissionCodes = ["ATTENDANCE_MANUAL_MANAGE"] as const;
+export const permissionCodes = [
+	"ATTENDANCE_MANUAL_MANAGE",
+	"EVALUATION_MANUAL_MANAGE",
+] as const;
 export type PermissionCode = (typeof permissionCodes)[number];
 export const permissionCatalog = [
 	{
@@ -14,6 +17,15 @@ export const permissionCatalog = [
 		label: "Input & Koreksi Absensi Manual",
 		description:
 			"Mengizinkan input dan koreksi kehadiran manual serta akses audit terkait.",
+		eligibleDepartment: "HCO",
+	},
+	{
+		code: permissionCodes[1],
+		category: "HCO",
+		categoryLabel: "HCO",
+		label: "Input, Edit Manual & Konfigurasi Penilaian SR",
+		description:
+			"Mengizinkan input/koreksi nilai manual, konfigurasi awal periode/jabatan/bobot, dan moderasi komentar pada modul Penilaian SR.",
 		eligibleDepartment: "HCO",
 	},
 ] as const;

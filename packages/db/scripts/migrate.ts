@@ -58,24 +58,34 @@ export async function migrationPreflight(
 			identity.rows[0]?.role !== target.role
 		)
 			throw new MigrationError("CONNECTED_DATABASE_IDENTITY_MISMATCH");
-		const table = await client.query<{ present: boolean; named: boolean }>(
-			"SELECT to_regclass('drizzle.__drizzle_migrations') IS NOT NULL AS present, EXISTS (SELECT 1 FROM pg_attribute WHERE attrelid=to_regclass('drizzle.__drizzle_migrations') AND attname='name' AND NOT attisdropped) AS named",
-		);
-		const meta = table.rows[0];
-		if (!meta) throw new MigrationError("MIGRATION_HISTORY_UNREADABLE");
-		const rows = meta.present
-			? (
-					await client.query<{ hash: string; name?: string | null }>(
-						meta.named
-							? "SELECT hash,name FROM drizzle.__drizzle_migrations ORDER BY id"
-							: "SELECT hash FROM drizzle.__drizzle_migrations ORDER BY id",
-					)
-				).rows
-			: [];
-		if (!rows.length) {
-			// Managed Supabase schemas and extension members are not RESORA objects.
-			const state = await client.query<{ populated: boolean }>(
-				`SELECT EXISTS (
+		return await inspectMigrationHistory(client, local);
+	} finally {
+		await client.query("ROLLBACK");
+	}
+}
+
+export async function inspectMigrationHistory(
+	client: PoolClient,
+	local: LocalMigrations,
+) {
+	const table = await client.query<{ present: boolean; named: boolean }>(
+		"SELECT to_regclass('drizzle.__drizzle_migrations') IS NOT NULL AS present, EXISTS (SELECT 1 FROM pg_attribute WHERE attrelid=to_regclass('drizzle.__drizzle_migrations') AND attname='name' AND NOT attisdropped) AS named",
+	);
+	const meta = table.rows[0];
+	if (!meta) throw new MigrationError("MIGRATION_HISTORY_UNREADABLE");
+	const rows = meta.present
+		? (
+				await client.query<{ hash: string; name?: string | null }>(
+					meta.named
+						? "SELECT hash,name FROM drizzle.__drizzle_migrations ORDER BY id"
+						: "SELECT hash FROM drizzle.__drizzle_migrations ORDER BY id",
+				)
+			).rows
+		: [];
+	if (!rows.length) {
+		// Managed Supabase schemas and extension members are not RESORA objects.
+		const state = await client.query<{ populated: boolean }>(
+			`SELECT EXISTS (
 			 SELECT 1 FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
 			 WHERE n.nspname IN ('public','drizzle') AND c.relkind IN ('r','p','v','m','f','S')
 				 AND NOT ($1::boolean AND n.nspname='drizzle' AND c.relname IN ('__drizzle_migrations','__drizzle_migrations_id_seq'))
@@ -85,17 +95,12 @@ export async function migrationPreflight(
 			 UNION ALL SELECT 1 FROM pg_type t JOIN pg_namespace n ON n.oid=t.typnamespace
 			 WHERE n.nspname IN ('public','drizzle') AND t.typtype IN ('e','d') AND NOT EXISTS (SELECT 1 FROM pg_depend d WHERE d.classid='pg_type'::regclass AND d.objid=t.oid AND d.deptype='e')
 				) AS populated`,
-				[meta.present],
-			);
-			if (state.rows[0]?.populated !== false)
-				throw new MigrationError(
-					"APPLICATION_SCHEMA_WITHOUT_MIGRATION_HISTORY",
-				);
-		}
-		return pendingMigrations(local, rows, meta.named);
-	} finally {
-		await client.query("ROLLBACK");
+			[meta.present],
+		);
+		if (state.rows[0]?.populated !== false)
+			throw new MigrationError("APPLICATION_SCHEMA_WITHOUT_MIGRATION_HISTORY");
 	}
+	return pendingMigrations(local, rows, meta.named);
 }
 
 export function migrationChild(

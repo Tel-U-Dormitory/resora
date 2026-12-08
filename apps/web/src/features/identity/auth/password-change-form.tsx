@@ -5,11 +5,11 @@ import { Label } from "@resora/ui/components/label";
 import { Eye, EyeOff } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { authClient } from "@/lib/auth-client";
-import { queryClient, trpc } from "@/utils/trpc";
+import { clearClientCache, queryClient, trpc } from "@/utils/trpc";
 
 export default function PasswordChangeForm({
 	mandatory = true,
@@ -24,7 +24,6 @@ export default function PasswordChangeForm({
 	const [showNewPassword, setShowNewPassword] = useState(false);
 	const [showConfirmation, setShowConfirmation] = useState(false);
 	const [pending, setPending] = useState(false);
-	const [success, setSuccess] = useState(false);
 	const [error, setError] = useState<{
 		field: "current" | "new" | "confirmation" | "form";
 		message: string;
@@ -37,16 +36,14 @@ export default function PasswordChangeForm({
 		>
 			<CardHeader className="pb-2">
 				{mandatory ? (
-					<h1 className="text-center font-bold text-3xl tracking-tight">
-						Ganti password
-					</h1>
+					<h1 className="text-center text-headline">Ganti password</h1>
 				) : (
-					<h2 className="font-bold text-lg tracking-tight">Keamanan akun</h2>
+					<h2 className="text-title">Keamanan akun</h2>
 				)}
-				<p className="mt-3 text-muted-foreground text-sm">
+				<p className="mt-3 text-body text-muted-foreground">
 					{mandatory
 						? "Ganti password awal untuk mengakses RESORA."
-						: "Ganti password Anda. Sesi di perangkat lain akan diakhiri."}
+						: "Ganti password kamu. Sesi di perangkat lain akan diakhiri."}
 				</p>
 			</CardHeader>
 			<CardContent>
@@ -57,7 +54,6 @@ export default function PasswordChangeForm({
 					onSubmit={async (event) => {
 						event.preventDefault();
 						if (pending) return;
-						setSuccess(false);
 						if (!currentPassword) {
 							setError({
 								field: "current",
@@ -96,21 +92,19 @@ export default function PasswordChangeForm({
 							});
 							if (result.error) {
 								if (result.error.status === 401) {
-									queryClient.clear();
+									clearClientCache();
 									router.replace("/login?reason=session");
 									router.refresh();
 									return;
 								}
-								setError({
-									field: "form",
-									message:
-										result.error.status === 429
-											? "Terlalu banyak percobaan. Tunggu satu menit."
-											: "Password belum berhasil diganti. Periksa password saat ini dan coba kembali.",
-								});
+								toast.error(
+									result.error.status === 429
+										? "Terlalu banyak percobaan. Tunggu satu menit."
+										: "Password belum berhasil diganti. Periksa password saat ini dan coba kembali.",
+								);
 								return;
 							}
-							if (mandatory) queryClient.clear();
+							if (mandatory) clearClientCache();
 							else
 								await queryClient.invalidateQueries({
 									queryKey: trpc.identity.pathKey(),
@@ -119,25 +113,24 @@ export default function PasswordChangeForm({
 								trpc.identity.session.queryOptions(),
 							);
 							if (!identity || identity.mustChangePassword) {
-								setError({
-									field: "form",
-									message:
-										"Perubahan belum dapat dikonfirmasi. Silakan masuk kembali.",
-								});
+								toast.error(
+									"Perubahan belum dapat dikonfirmasi. Silakan masuk kembali.",
+								);
 								return;
 							}
 							setCurrentPassword("");
 							setNewPassword("");
 							setConfirmation("");
 							if (mandatory) router.replace("/dashboard");
-							else setSuccess(true);
+							else
+								toast.success(
+									"Password berhasil diganti. Sesi di perangkat lain telah diakhiri.",
+								);
 							router.refresh();
 						} catch {
-							setError({
-								field: "form",
-								message:
-									"Layanan tidak tersedia. Perubahan belum dapat dikonfirmasi; silakan masuk kembali sebelum mencoba ulang.",
-							});
+							toast.error(
+								"Layanan tidak tersedia. Perubahan belum dapat dikonfirmasi; silakan masuk kembali sebelum mencoba ulang.",
+							);
 						} finally {
 							setPending(false);
 						}
@@ -191,7 +184,7 @@ export default function PasswordChangeForm({
 							<p
 								id="current-password-error"
 								role="alert"
-								className="text-destructive text-sm"
+								className="text-body text-destructive"
 							>
 								{error.message}
 							</p>
@@ -245,7 +238,7 @@ export default function PasswordChangeForm({
 							<p
 								id="new-password-error"
 								role="alert"
-								className="text-destructive text-sm"
+								className="text-body text-destructive"
 							>
 								{error.message}
 							</p>
@@ -299,25 +292,12 @@ export default function PasswordChangeForm({
 							<p
 								id="confirmation-error"
 								role="alert"
-								className="text-destructive text-sm"
+								className="text-body text-destructive"
 							>
 								{error.message}
 							</p>
 						)}
 					</div>
-					{error?.field === "form" && (
-						<p role="alert" className="text-destructive">
-							{error.message}
-						</p>
-					)}
-					{success && (
-						<p
-							role="status"
-							className="rounded-lg bg-muted p-3 text-foreground text-sm"
-						>
-							Password berhasil diganti. Sesi di perangkat lain telah diakhiri.
-						</p>
-					)}
 					<Button
 						type="submit"
 						disabled={pending}

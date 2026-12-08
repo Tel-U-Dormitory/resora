@@ -13,5 +13,10 @@ export default async function LoginPage({
 		redirect(
 			session.requiresPasswordChange ? "/change-password" : "/dashboard",
 		);
-	return <LoginForm expired={(await searchParams).reason === "session"} />;
+	return (
+		<LoginForm
+			expired={(await searchParams).reason === "session"}
+			appVersion={process.env.NEXT_PUBLIC_APP_VERSION}
+		/>
+	);
 }

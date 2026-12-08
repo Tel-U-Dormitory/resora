@@ -7,7 +7,7 @@ import {
 	eventAuditLogs,
 	eventDeletionAudits,
 	events,
-} from "@resora/db/schema/attendance";
+} from "@resora/db/schema/events";
 import { getTableName } from "drizzle-orm";
 import { getTableConfig } from "drizzle-orm/pg-core";
 import {

@@ -34,3 +34,13 @@ test("native and Vercel entrypoints use the same opt-in typed diagnostic switch"
 	);
 	expect(turbo.globalEnv).toContain("AUTH_PERF_DIAGNOSTICS_ENABLED");
 });
+
+test("both runtimes pass shared optional object storage to Express", () => {
+	for (const path of ["src/index.ts", "src/vercel-app.ts"]) {
+		const source = readFileSync(new URL(path, root), "utf8");
+		expect(source).toMatch(
+			/import \{[^}]*\bstorage\b[^}]*\} from "\.\/services"/,
+		);
+		expect(source).toMatch(/createApp\(\s*\{[^}]*\bstorage,/);
+	}
+});

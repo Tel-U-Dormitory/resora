@@ -1,5 +1,5 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
-import { dirname, relative, resolve } from "node:path";
+import { posix, relative, resolve, sep } from "node:path";
 import ts from "typescript";
 
 export type SourceMap = Map<string, string>;
@@ -9,6 +9,7 @@ const aliases: Record<string, string> = {
 	"@resora/api": "packages/api/src",
 	"@resora/db": "packages/db/src",
 	"@resora/auth": "packages/auth/src",
+	"@resora/storage": "packages/storage/src",
 	"@resora/ui": "packages/ui/src",
 	"@/": "apps/web/src/",
 };
@@ -68,7 +69,10 @@ export function imports(path: string, source: string) {
 function target(path: string, specifier: string, sources: SourceMap) {
 	let base: string | undefined;
 	if (specifier.startsWith("."))
-		base = relative("/", resolve("/", dirname(path), specifier));
+		base = posix.relative(
+			"/",
+			posix.resolve("/", posix.dirname(path), specifier),
+		);
 	else
 		for (const [alias, replacement] of Object.entries(aliases)) {
 			if (
@@ -88,19 +92,37 @@ function target(path: string, specifier: string, sources: SourceMap) {
 		`${base}/index.tsx`,
 	].find((p) => sources.has(p));
 }
-const eventTables = new Set([
-	"events",
-	"eventParticipants",
-	"eventAuditLogs",
-	"eventDeletionAudits",
-	"RosterCriteria",
-	"EventVisibility",
-	"EventEditAuditState",
-]);
+// Schema files are named after their owner; Better Auth provider and password
+// recovery tables are Identity infrastructure.
+function schemaOwner(schemaFile: string) {
+	return ["auth", "identity", "password-reset"].includes(schemaFile)
+		? "identity"
+		: schemaFile;
+}
+// Who may touch persistence: an owning module, the DB composition root, operator
+// scripts and Identity's auth infrastructure. Everything else is ownerless and
+// must go through a module's public operations.
+function persistenceRole(path: string): string | null {
+	const module = domain(path);
+	if (module) return module;
+	if (
+		path.startsWith("packages/db/src/") ||
+		path.startsWith("apps/server/src/scripts/")
+	)
+		return "*";
+	if (path.startsWith("packages/auth/src/")) return "identity";
+	return null;
+}
+// The only sanctioned cross-owner read (ADR 0006): authentication resolves an
+// active DT actor before any module code runs. Read-only; see the ADR follow-up.
+const crossOwnerReads = new Set(["packages/auth/src/sr-access.ts#dt"]);
 function toServerEntry(specifier: string) {
 	return /(?:^|\/)server(?:\.ts)?$/.test(specifier);
 }
 const tableOwners: Record<string, string> = {
+	activity_registration_configs: "activity",
+	activity_registrations: "activity",
+	activity_registration_sessions: "activity",
 	events: "events",
 	event_participants: "events",
 	event_audit_logs: "events",
@@ -113,6 +135,28 @@ const tableOwners: Record<string, string> = {
 	committee_divisions: "committee",
 	committee_members: "committee",
 	broadcasts: "broadcast",
+	aspirations: "aspiration",
+	aspiration_notes: "aspiration",
+	aspiration_audits: "aspiration",
+	aspiration_submission_counters: "aspiration",
+	daily_logs: "daily-log",
+	daily_log_media: "daily-log",
+	daily_log_upload_intents: "daily-log",
+	daily_log_notes: "daily-log",
+	daily_log_audits: "daily-log",
+	cms_contents: "cms",
+	cms_media: "cms",
+	cms_upload_intents: "cms",
+	cms_content_media: "cms",
+	cms_public_renditions: "cms",
+	cms_audits: "cms",
+	clean_dorm_floors: "clean-dorm",
+	clean_dorm_rooms: "clean-dorm",
+	clean_dorm_periods: "clean-dorm",
+	clean_dorm_room_targets: "clean-dorm",
+	clean_dorm_inspections: "clean-dorm",
+	clean_dorm_media: "clean-dorm",
+	clean_dorm_upload_intents: "clean-dorm",
 	user: "identity",
 	account: "identity",
 	session: "identity",
@@ -127,6 +171,28 @@ const tableOwners: Record<string, string> = {
 	system_privileges: "identity",
 	user_permission_grants: "identity",
 	account_audit_logs: "identity",
+	password_reset_audit: "identity",
+	rate_limit: "identity",
+	violations_reports: "violations",
+	violations_audits: "violations",
+	violations_upload_intents: "violations",
+	violations_offenders: "violations",
+	evaluation_periods: "penilaian",
+	evaluation_period_events: "penilaian",
+	evaluation_event_scores: "penilaian",
+	evaluation_department_scores: "penilaian",
+	evaluation_gform_responses: "penilaian",
+	evaluation_attendance_fallbacks: "penilaian",
+	evaluation_point_transactions: "penilaian",
+	evaluation_result_snapshots: "penilaian",
+	evaluation_audits: "penilaian",
+	evaluation_forms: "penilaian",
+	evaluation_form_questions: "penilaian",
+	evaluation_form_responses: "penilaian",
+	public_form_rate_limits: "penilaian",
+	dt_memberships: "dt",
+	dt_assignment_histories: "dt",
+	dt_audits: "dt",
 };
 function explicitSqlTables(path: string, source: string) {
 	const result = new Set<string>();
@@ -174,12 +240,18 @@ export function violations(sources: SourceMap) {
 		if (isTestSource(path)) continue;
 		const from = domain(path);
 		const application = path.startsWith("packages/api/src/application/");
+		const role = persistenceRole(path);
+		const mayAccess = (tableOwner: string | undefined, key: string) =>
+			role === "*" ||
+			(role !== null && role === tableOwner) ||
+			crossOwnerReads.has(`${path}#${key}`);
 		for (const table of explicitSqlTables(path, source)) {
-			if (application || (from && tableOwners[table] !== from))
+			if (!mayAccess(tableOwners[table], tableOwners[table] ?? table))
 				errors.add(`${path} -> ${table}: foreign SQL table access`);
 		}
 
 		const feature = owner(path, featureRoot);
+		const compositionRoot = path.startsWith("packages/api/src/routers/");
 		for (const item of imports(path, source)) {
 			const to = target(path, item.specifier, sources);
 			if (item.runtime && to) links.set(path, [...(links.get(path) ?? []), to]);
@@ -187,10 +259,14 @@ export function violations(sources: SourceMap) {
 				errors.add(`${path} -> ${to}: production import of test support`);
 			const other = to ? domain(to) : null;
 			if (other && from !== other) {
-				if (!/\.(public|contracts)\.ts$/.test(to ?? ""))
-					errors.add(`${path} -> ${to}: private module import`);
-				if (from && !to?.endsWith(".contracts.ts"))
-					graph.set(from, new Set([...(graph.get(from) ?? []), other]));
+				// Routers are transport, mounted only by the composition root; module
+				// collaboration goes through `.public` operations or `.contracts` data.
+				const allowed = to?.endsWith(".router.ts")
+					? compositionRoot
+					: /\.(public|contracts)\.ts$/.test(to ?? "");
+				if (!allowed) errors.add(`${path} -> ${to}: private module import`);
+				// Contract imports count too: a cycle through shared types is still a cycle.
+				if (from) graph.set(from, new Set([...(graph.get(from) ?? []), other]));
 			}
 			const otherFeature = to ? owner(to, featureRoot) : null;
 			if (feature && otherFeature && feature !== otherFeature) {
@@ -207,26 +283,17 @@ export function violations(sources: SourceMap) {
 				!/\/(public|server)\.ts$/.test(to ?? "")
 			)
 				errors.add(`${path} -> ${to}: private feature import`);
-			if (from && to?.startsWith("packages/db/src/schema/")) {
-				const schema = to.split("/").at(-1)?.replace(".ts", "");
-				for (const name of item.names) {
-					const expected =
-						schema === "attendance"
-							? eventTables.has(name)
-								? "events"
-								: "attendance"
-							: schema === "auth" || schema === "identity"
-								? "identity"
-								: schema;
-					if (from !== expected)
+			if (to?.startsWith("packages/db/src/schema/")) {
+				const schema = to.split("/").at(-1)?.replace(".ts", "") ?? "";
+				const expected = schemaOwner(schema);
+				if (application)
+					errors.add(`${path} -> ${to}: application persistence access`);
+				else if (role === null)
+					errors.add(`${path} -> ${to}: ownerless persistence access`);
+				else if (!mayAccess(expected, schema))
+					for (const name of item.names)
 						errors.add(`${path} -> ${to}#${name}: foreign table access`);
-				}
 			}
-			if (
-				path.startsWith("packages/api/src/application/") &&
-				to?.startsWith("packages/db/src/schema/")
-			)
-				errors.add(`${path} -> ${to}: application persistence access`);
 		}
 	}
 	for (const start of graph.keys()) {
@@ -262,6 +329,7 @@ export function violations(sources: SourceMap) {
 				if (
 					item.runtime &&
 					(/^(node:|@resora\/(db|auth)(\/|$))/.test(item.specifier) ||
+						item.specifier === "@resora/storage" ||
 						item.specifier === "@trpc/server" ||
 						item.specifier === "next/headers" ||
 						item.specifier === "server-only" ||
@@ -289,13 +357,17 @@ export function repositorySources(root: string): SourceMap {
 			)
 				visit(path);
 			else if (entry.isFile() && /\.tsx?$/.test(path))
-				sources.set(relative(root, path), readFileSync(path, "utf8"));
+				sources.set(
+					relative(root, path).split(sep).join("/"),
+					readFileSync(path, "utf8"),
+				);
 		}
 	}
 	for (const part of [
 		"packages/api/src",
 		"packages/db/src",
 		"packages/auth/src",
+		"packages/storage/src",
 		"packages/ui/src",
 		"apps/web/src",
 		"apps/server/src",

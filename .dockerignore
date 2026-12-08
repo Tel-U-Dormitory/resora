@@ -1,5 +1,8 @@
 **/node_modules
 .git
+**/.claude
+**/.codex
+**/.agents
 
 **/dist
 **/build

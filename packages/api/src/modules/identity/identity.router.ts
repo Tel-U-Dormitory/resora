@@ -36,6 +36,12 @@ import {
 	updateAccountSchema,
 } from "./accounts/account-admin.schema";
 import {
+	createDitmawaAccount,
+	createDitmawaAccountSchema,
+	resetDitmawaPassword,
+	resetDitmawaPasswordSchema,
+} from "./accounts/account-ditmawa";
+import {
 	assignPeriod,
 	createPeriod,
 	extendPeriod,
@@ -46,14 +52,25 @@ import {
 	createPeriodSchema,
 	extendPeriodSchema,
 } from "./accounts/account-period.schema";
-import { canManageManualAttendance } from "./identity.public";
 import {
+	canAccessPersonalSr,
+	canManageCms,
+	canManageDt,
+	canManageManualAttendance,
+	isValidSrAssignment,
+} from "./identity.public";
+import {
+	canAccessDailyLog,
+	canManageAspiration,
 	canManageBroadcast,
 	canManageCommittee,
 	canManageEventScoring,
 	canManageInternalEvent,
 	canOperateGeneralActivity,
 	canReadAttendancePoints,
+	canSubmitAspiration,
+	canWriteDailyLog,
+	dailyLogOversight,
 	hasSuperadminPrivilege,
 } from "./identity-policy";
 
@@ -108,7 +125,34 @@ export const identityRouter = router({
 		.mutation(({ ctx, input }) =>
 			createAccount(ctx.db, ctx.identity, ctx.authConfig, input),
 		),
+	createDitmawaAccount: protectedProcedure
+		.input(createDitmawaAccountSchema)
+		.mutation(({ ctx, input }) =>
+			createDitmawaAccount(ctx.db, ctx.identity, ctx.authConfig, input),
+		),
+	resetDitmawaPassword: protectedProcedure
+		.input(resetDitmawaPasswordSchema)
+		.mutation(({ ctx, input }) =>
+			resetDitmawaPassword(ctx.db, ctx.identity, ctx.authConfig, input),
+		),
 	profile: protectedProcedure.query(async ({ ctx }) => {
+		if (ctx.identity.actor === "DITMAWA") {
+			const [profile] = await ctx.db
+				.select({ name: user.name, email: user.email })
+				.from(user)
+				.where(eq(user.id, ctx.session.user.id));
+			if (!profile)
+				throw new TRPCError({
+					code: "UNAUTHORIZED",
+					message: "Authentication required",
+				});
+			return {
+				...profile,
+				actor: "DITMAWA" as const,
+				username: ctx.identity.nim,
+				isActive: ctx.identity.isActive,
+			};
+		}
 		if (ctx.identity.actor === "SYSTEM_ADMIN") {
 			const [profile] = await ctx.db
 				.select({ name: user.name, email: user.email })
@@ -120,6 +164,24 @@ export const identityRouter = router({
 				actor: "SYSTEM_ADMIN" as const,
 				username: ctx.identity.username,
 				isActive: ctx.identity.isActive,
+			};
+		}
+		if (ctx.identity.actor === "DT") {
+			const [profile] = await ctx.db
+				.select({ name: user.name, email: user.email })
+				.from(user)
+				.where(eq(user.id, ctx.identity.userId));
+			if (!profile) throw new TRPCError({ code: "UNAUTHORIZED" });
+			return {
+				...profile,
+				actor: "DT" as const,
+				nim: ctx.identity.nim,
+				isActive: ctx.identity.isActive,
+				periodName: ctx.identity.periodName,
+				startsOn: ctx.identity.startsOn,
+				endsOn: ctx.identity.endsOn,
+				building: ctx.identity.buildingName ?? null,
+				workProgram: ctx.identity.workProgram ?? null,
 			};
 		}
 		const [profile] = await ctx.db
@@ -150,16 +212,46 @@ export const identityRouter = router({
 	}),
 	session: publicProcedure.query(async ({ ctx }) => {
 		if (!ctx.session) return null;
-		const identity = await getActiveIdentity(ctx.db, ctx.session.user.id);
+		const identity = await (ctx.loadIdentity?.() ??
+			getActiveIdentity(ctx.db, ctx.session.user.id));
 		if (!identity) return null;
 		return {
 			userId: identity.userId,
 			...(identity.actor === "SR"
 				? { actor: "SR" as const, nim: identity.nim }
-				: { actor: "SYSTEM_ADMIN" as const, username: identity.username }),
+				: identity.actor === "DT"
+					? { actor: "DT" as const, nim: identity.nim }
+					: identity.actor === "DITMAWA"
+						? { actor: "DITMAWA" as const, nim: identity.nim }
+						: {
+								actor: "SYSTEM_ADMIN" as const,
+								username: identity.username,
+							}),
 			mustChangePassword: identity.mustChangePassword,
 			requiresPasswordChange: requiresPasswordChange(identity),
 			name: ctx.session.user.name,
+			departmentCode: identity.actor === "SR" ? identity.departmentCode : null,
+			positionCode: identity.actor === "SR" ? identity.positionCode : null,
+			buildingId: identity.actor === "SR" ? identity.buildingId : null,
+			dtMembership:
+				identity.actor === "DT"
+					? {
+							membershipId: identity.membershipId,
+							periodName: identity.periodName,
+							startsOn: identity.startsOn,
+							endsOn: identity.endsOn,
+							buildingCode: identity.buildingCode,
+							buildingName: identity.buildingName,
+							workProgram: identity.workProgram,
+						}
+					: null,
+			canAccessPenilaianWorkspace:
+				hasSuperadminPrivilege(identity) ||
+				(canAccessPersonalSr(identity) &&
+					isValidSrAssignment(identity.departmentCode, identity.positionCode) &&
+					(identity.departmentCode === "HCO" ||
+						identity.departmentCode === "INTI" ||
+						identity.positionCode === "KADEP")),
 			canManageInternalEvents: canManageInternalEvent(identity),
 			canManageBroadcast: canManageBroadcast(identity),
 			canManageCommittee: canManageCommittee(identity),
@@ -170,6 +262,13 @@ export const identityRouter = router({
 				identity,
 			),
 			canOperateGeneralActivity: canOperateGeneralActivity(identity),
+			canManageDt: canManageDt(identity),
+			canManageCms: canManageCms(identity),
+			canSubmitAspiration: canSubmitAspiration(identity),
+			canManageAspiration: canManageAspiration(identity),
+			canAccessDailyLog: canAccessDailyLog(identity),
+			canWriteDailyLog: canWriteDailyLog(identity),
+			canOverseeDailyLog: dailyLogOversight(identity) !== null,
 			isSuperadmin: hasSuperadminPrivilege(identity),
 		};
 	}),

@@ -3,10 +3,10 @@ import {
 	eventAuditLogs,
 	eventDeletionAudits,
 	events,
-} from "@resora/db/schema/attendance";
+} from "@resora/db/schema/events";
 import { TRPCError } from "@trpc/server";
 import { eq } from "drizzle-orm";
-import type { EventDraft } from "../../contracts/attendance";
+import type { EventDetails } from "./event.inputs";
 import type { EventAuditEvidence, EventFact } from "./event.types";
 import {
 	eventFactFields,
@@ -30,7 +30,7 @@ export async function changeAttendanceScoringMode(
 export async function amendPublishedConfiguration(
 	db: Db,
 	eventId: string,
-	draft: EventDraft,
+	draft: EventDetails,
 	rosterChanged: boolean,
 ) {
 	await db
@@ -118,7 +118,7 @@ export async function recordDraftDeletion(
 
 export async function createInternalDraft(
 	db: Db,
-	draft: EventDraft,
+	draft: EventDetails,
 	actorUserId: string,
 ) {
 	return await db
@@ -139,7 +139,7 @@ export async function createInternalDraft(
 export async function replaceDraftDetails(
 	db: Db,
 	eventId: string,
-	draft: EventDraft,
+	draft: EventDetails,
 ) {
 	await db
 		.update(events)

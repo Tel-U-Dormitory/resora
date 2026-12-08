@@ -1,0 +1,47 @@
+.resora-committee {
+	min-width: 0;
+}
+:is(.resora-committee, .resora-committee-dialog)
+	:is(h1, h2, h3, p, span, label, legend, a, button, summary) {
+	min-width: 0;
+	overflow-wrap: break-word;
+}
+:is(.resora-committee, .resora-committee-dialog) :is(button, a) {
+	max-width: 100%;
+	transition-property: background-color, border-color, color, box-shadow;
+}
+@media (max-width: 1023px), (pointer: coarse) {
+	:is(.resora-committee, .resora-committee-dialog)
+		button:not([data-resora-icon-action]) {
+		height: auto;
+		min-height: 44px;
+	}
+}
+.resora-committee [data-slot="card"] {
+	padding-block: 0;
+}
+.resora-committee [data-slot="card-content"] {
+	padding: 1rem;
+}
+.resora-committee-list ul.grid {
+	grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
+}
+.resora-committee-detail ul.grid {
+	grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+}
+.resora-committee-dialog {
+	min-width: 0;
+}
+.resora-committee-dialog :is(form, fieldset, ul, li, input, select, textarea) {
+	min-width: 0;
+	max-width: 100%;
+}
+.resora-committee-dialog input:not([type="checkbox"]) {
+	font-size: max(1rem, 16px);
+}
+.resora-committee-dialog ul {
+	overscroll-behavior: contain;
+}
+.resora-committee-dialog [data-slot="label"] {
+	line-height: 1.5;
+}

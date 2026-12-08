@@ -6,13 +6,9 @@ import { createAuth } from "@resora/auth";
 import { getActiveSr } from "@resora/auth/sr-access";
 import { createDb, type Database } from "@resora/db";
 import { seedOrganization } from "@resora/db/organization";
-import {
-	attendanceSessions,
-	eventParticipants,
-	events,
-	qrChallenges,
-} from "@resora/db/schema/attendance";
+import { attendanceSessions, qrChallenges } from "@resora/db/schema/attendance";
 import { account, user } from "@resora/db/schema/auth";
+import { eventParticipants, events } from "@resora/db/schema/events";
 import {
 	buildings,
 	srPeriodMemberships,

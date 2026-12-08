@@ -1,10 +1,11 @@
-import type { VisibilityAction } from "../../contracts/attendance";
+import type { VisibilityAction } from "./event.inputs";
 
 import type { EventFact, RosterCriteria } from "./events.public";
 
 export function sameRoster(left: RosterCriteria, right: RosterCriteria) {
 	const normalize = (criteria: RosterCriteria) => ({
 		allSr: criteria.allSr,
+		allDt: Boolean(criteria.allDt),
 		inti: criteria.inti,
 		kadep: criteria.kadep,
 		departments: [...new Set(criteria.departments)].sort(),
@@ -29,4 +30,32 @@ export function visibilityActions(
 	if (event.visibility === "HIDDEN") actions.push("UNHIDE");
 	if (closed) actions.push("ARCHIVE");
 	return actions;
+}
+
+export function isDtScopedCriteria(
+	criteria: Pick<
+		RosterCriteria,
+		| "allSr"
+		| "inti"
+		| "kadep"
+		| "departments"
+		| "allDt"
+		| "individuals"
+		| "include"
+	>,
+	organizationContext: string | null | undefined,
+	dtUserIds: ReadonlySet<string>,
+) {
+	if ((organizationContext ?? "SR") !== "SR") return false;
+	if (
+		criteria.allSr ||
+		criteria.inti ||
+		criteria.kadep ||
+		criteria.departments.length > 0
+	) {
+		return false;
+	}
+	const explicit = [...criteria.individuals, ...criteria.include];
+	if (!explicit.every((id) => dtUserIds.has(id))) return false;
+	return Boolean(criteria.allDt || explicit.length > 0);
 }

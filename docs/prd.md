@@ -36,10 +36,50 @@ RESORA is an integrated digital platform for operations and services related to 
 
 ## 2. Governance and sources of truth
 
+**PM-approved UI/UX direction (2026-11-26):** [Design System](design-system.md) is the canonical frontend authority for authenticated pages, excluding `/` and `/login`. Its linked specifications record the approved mobile/tablet navigation, scanner and draft-recovery requirements. Specifically, the 2026-10-16 radial quick-action menu and theme “system” option are superseded: the mobile/tablet shell is Beranda, Inbox, Profil, Apps plus a separate Scan QR action; initial theme is light with explicit user choice. SYSTEM_ADMIN remains ineligible for SR check-in. The scanner diagnostic success API projection and persistence for sensitive module drafts require the linked TBD/API gates. Documentation/specification precedes implementation. New UX flow changes require PM confirmation and updates to affected module requirements before implementation; goals, eligibility and server-enforced permissions remain governed here. Local visual verification has standing PM authorization; final UAT/sign-off remains with PM.
+
 - The Project Manager (PM) sets sequencing, resolves cross-module conflicts, and approves release. Owners affected by a feature must validate their workflow, permissions, and data access before stakeholder UAT or rollout.
 - The RESORA master workbook is the register of **NEED IDs, official FR IDs, priority labels, ownership, dependencies, and decisions**. The synchronized 2026-10-11 baseline has **12 NEEDs, FR-001–FR-134 (134 FRs), and 27 backlog items**. Historical priority/release labels do **not** automatically constitute approved MVP scope.
 - This system-wide PRD covers product-wide rules and capability boundaries. Individual module PRDs describe approved feature behavior; acceptance documents describe testable outcomes; Architecture describes technical realization; ADRs preserve decisions and rationale.
 - Change control requires aligning the master FR, affected PRD, acceptance criteria, Architecture/data-model references, and ADR before development of the changed feature. Never use a stale module document to override a later explicit PM decision.
+
+**Additional module baseline reviewed 2026-11-24 and updated 2026-11-27:** The PM identified P1 as
+reviewed/final for the upcoming modules in [FR Modul Sistem](https://docs.google.com/spreadsheets/d/1oDqX5oEaxT7wscJVUJHIsRL_y6rlSXeiVOiDTx2hr2Y/edit).
+P1-01 through P1-03 and P1-04 Dashboard RESORA were read; this supplements the historical master register above and
+does not renumber its NEED/FR IDs or reopen implemented attendance behavior.
+Within P1, only Approved rows are implementation candidates; Pending/Rejected rows
+remain excluded. Execution mapping is in the [RSA board](https://telkomdormitory.atlassian.net/jira/software/projects/RSA/boards/1/backlog),
+not inferred from Jira's priority field (the inspected P1 items use Medium).
+Arahan PM 25 November 2026: backlog/status kerja dikelola di spreadsheet PM dan
+koordinasi proyek/persetujuan melalui WA. Jira hanya referensi item backlog;
+status atau komentar Jira tidak menjadi gate persetujuan. Solusi teknis yang
+tidak mengubah proses bisnis didelegasikan kepada Nafi/Codex sesuai Architecture.
+Keputusan proses bisnis yang belum jelas tetap diputuskan PM.
+
+| Reviewed tab | Decision snapshot | Jira epic |
+| --- | --- | --- |
+| P1-01 Penilaian & Analitik | 36 Approved (`FR-EVAL-001`–`035`, `037`), 1 Pending (`FR-EVAL-036`) — updated 2026-11-27 | [RSA-5](https://telkomdormitory.atlassian.net/browse/RSA-5) |
+| P1-02 Landing Page & CMS | 29 Approved, 1 Rejected (FR-WEB-013) | [RSA-6](https://telkomdormitory.atlassian.net/browse/RSA-6) |
+| P1-03 Pelanggaran | 20 Approved, 1 Pending (FR-VIOL-006), 6 Rejected (007/008/009/015/016/020) | [RSA-7](https://telkomdormitory.atlassian.net/browse/RSA-7) |
+| P1-04 Dashboard RESORA | 9 Approved (FR-DASH-001–009) | Not specified in the source tab |
+| P2-04 Manajemen DT | 22 FR (`FR-DT-001`–`022`) — arahan implementasi MVP (2026-11-28): pengelola = Departemen `ADAPTIF`, role = aktor `DT` | Not specified in the source tab |
+
+Detail P2-04 MVP mengikuti [PRD modul Manajemen DT](modules/dt/prd.md), dengan hak akses DT terhadap modul PX (`FR-DT-015`–`017`) dan skor poin partisipasi (`FR-DT-012`) tetap dikecualikan dari MVP.
+
+Detail P1-01 mengikuti [PRD modul Penilaian & Analitik](modules/penilaian/prd.md), diturunkan dari tab `P1-01 Penilaian & Analitik` (37 FR, diperbarui PM 2026-11-27) serta *Pedoman Pembuatan Website Penilaian Senior Resident (SR)* (2026-11-27).
+
+Detail P1-03 mengikuti [PRD modul Pelanggaran](modules/pelanggaran/prd.md), diturunkan dari spreadsheet backlog PM yang diperiksa 2026-11-25.
+
+P1-04 adalah satu modul frontend untuk overview utama. Modul ini mengambil ringkasan berizin dari API modul sumber dan menautkan ke halaman detailnya; tidak ada backend agregator dashboard khusus yang disetujui. Pelanggaran mempertahankan analitik RSA-26 sendiri dan menyediakan data sumber tersebut. Tab yang diperiksa belum mencantumkan Jira untuk modul Dashboard RESORA.
+
+Source discrepancies are recorded, not silently resolved: RSA-7's prose says
+21 Approved/5 Rejected although its own rejected list and the sheet yield 20/6;
+FR-WEB-015 is Approved but has a stale Rejected dependency note (tracked by
+[RSA-29](https://telkomdormitory.atlassian.net/browse/RSA-29)). Three P2 Prestasi rows
+(FR-ACH-001–003) say Approved, but the PM's current instruction does not authorize
+implementation of P2. Pending P2 publication proposals and PX editorial roles do
+not override Approved P1 CMS publication rules. Ask for a decision before implementing
+those affected future integrations; preserve the original source records.
 
 **Decision terminology**
 
@@ -174,6 +214,55 @@ Implementasi, kontrak API, migration dan verifikasi dijelaskan di [Architecture 
 
 Alur B2: dashboard menampilkan tiga pengumuman aktif terbaru; `Lihat Semua` menuju `/broadcasts` dengan pagination 10 item, dan History berada di `/broadcasts/history`. Detail lengkap dibuka melalui dialog. Tombol Create memakai capability session backend, sedangkan Edit/Archive mengikuti capability record. Form mendukung link opsional dan expiry WIB; archive memerlukan konfirmasi, History read-only. Setelah perubahan, hanya data Broadcast yang diperbarui tanpa reload aplikasi. Masa berlaku, ownership, eligibility, dan otorisasi tetap mengikuti B1. Konfirmasi penerapan migration DEV dan UAT keyboard/mobile/role pada B3 diperlukan sebelum release.
 
+### 6.4 Upcoming P1 files and publication — reviewed 2026-11-24
+
+This records approved planning scope, not delivered modules. Cloudflare R2 is the
+PM-selected object-storage provider; technical realization is specified in
+[Architecture §10.3](architecture.md#103-cloudflare-r2-object-storage--foundation-2026-11-24).
+
+- **Pelanggaran:** FR-VIOL-003 requires name, NIM, date, description and exactly
+  one KTM photo when creating a report. Identity is entered manually; no student
+  directory or verification/approval workflow is introduced. The photo is private;
+  all authorized active SR who can read the report and legitimate SUPERADMIN may
+  access it after server authorization. Report edits/deletion follow
+  FR-VIOL-014/025–027, including reasons, audit and soft delete. Soft-deleting a
+  report does not authorize destruction of its KTM evidence. Retention, access to
+  the photo after report deletion, and replacement-history policy remain TBD.
+- **CMS:** FR-CMS-002/006/009/010 require images, selection/upload and authorized
+  draft preview. Only published content and explicitly published media are public;
+  draft/internal files remain private. Unpublish must withdraw public media access
+  as well as the page. CMS is the P1 publication entry for Prestasi
+  (FR-WEB-016/FR-CMS-011), without requiring P2 Akademik integration or exposing
+  internal achievement evidence. FR-CMS-012 approves automatic web publication
+  after HCO/SUPERADMIN approval of appropriate PX content, without a second Media
+  publication step; building the PX modules themselves is outside P1.
+- **Penilaian:** FR-EVAL-015–018 approve file import, validation, preview and
+  duplicate handling; FR-EVAL-021 approves export. They do not require permanent
+  retention of the original import/export files. File formats, limits and any
+  retention of source files must be decided before the affected implementation.
+- **CMS implementation (2026-11-30):** the landing page is a separate service;
+  RESORA implements the CMS and backend only. Editor permission is decided as all
+  active MEDIA SR plus SUPERADMIN; see the [CMS module PRD](modules/cms/prd.md).
+- **Aspirasi Anonim implementation (2026-11-30):** PX-02 is implemented; the
+  open actor questions were decided by best practice at the user's direction
+  (submit: active SR + DT; manage: HCO + SUPERADMIN; publication is
+  maker-checker). Decisions D1–D9 are in the [Aspirasi module PRD](modules/aspirasi/prd.md).
+- **Berita Acara Harian implementation (2026-11-30):** PX-03 internal reports
+  (FR-LOG-001..018, 023, 024) are implemented as a social-feed style module at
+  `/berita-acara`. Actors marked "perlu ACC" were decided by best practice
+  (write: active SR; oversight: Pimpinan SR/INTI + SUPERADMIN for all, KADEP for
+  own department; DT pending). Public publication FR-LOG-019..022 stays pending.
+  Decisions D1–D10 are in the [Berita Acara module PRD](modules/berita-acara/prd.md).
+- **Remaining decisions:** permitted file formats/size/count by purpose (KTM count
+  is already one), retention and purge authority,
+  public-profile fields/source, publication cache withdrawal target and backup
+  RPO/RTO remain TBD. Existing HCO threshold/access questions remain tracked by
+  RSA-27/28; category remains Pending under RSA-31. Do not invent these policies.
+
+R2 bucket/credential configuration, database schema changes, remote operations and
+deployment still require the explicit implementation approval specified in the
+source and repository governance. This documentation update performs none of them.
+
 ## 7. Current delivery scope, milestones and implementation state
 
 The earlier plan identifies **2026-10-18 as a target for a controlled NEED-001 pilot**. Treat this as a **planning target**, not evidence that release is feasible or approved; reassess scope, readiness and UAT against actual team capacity before committing.
@@ -279,7 +368,6 @@ Official reference for SR attendance: **FR-086 and FR-119–FR-130**. Core depen
 | `docs/modules/need-001/prd.md`                        | Detailed HCO/SR attendance behavior; must use the revised version aligned with this PRD.                                                           |
 | `docs/modules/need-001/acceptance-tests.md`           | NEED-001 roster/session scenarios and historical identity test evidence; unbuilt domain scenarios await implementation/UAT.                                                  |
 | `docs/modules/need-001/resora-need-001-data-model.md` | Canonical roster-builder and session-based domain proposal; Phase 4 internal binding is implemented; future Activity binding and listed later policy gates remain open. |
-| `docs/modules/need-001/roadmap.md`                    | Sequencing and module work plan.                                                                                                                   |
 | `docs/decisions/`                                     | ADR and historical decisions; obsolete assumptions must be superseded explicitly.                                                                  |
 | `docs/setup.md`                                       | Verified local setup and technical commands.                                                                                                       |
 | `AGENTS.md`                                           | Repository assistant/developer instructions.                                                                                                       |
@@ -288,3 +376,9 @@ Official reference for SR attendance: **FR-086 and FR-119–FR-130**. Core depen
 **Handover rule:** The PRD, detailed NEED PRD, Architecture, FR Master and acceptance tests must agree before beginning attendance-domain migrations or event feature implementation. A document update does not change source code or authorize deployment.
 
 **Phase 4 PM FINAL (2026-10-11):** roster/schedule and center/radius/late-grace/QR TTL are immutable after publication; only title/description may change. HCO manages internal events regardless of creator; non-HCO can view only published events inviting them. INTI and explicit SUPERADMIN grant no HCO operational bypass. No cancel/reopen/republish, scanner, attendance record or export is delivered in this phase.
+
+## 17. Snapshot user flow frontend terimplementasi — 6 Desember 2026
+
+[Peta user flow frontend](frontend-user-flows.md) mengindeks penelusuran seluruh 49 file halaman pada **`resora-v2`**, termasuk route dinamis, mode aktor, validasi, state kegagalan/kosong, hasil aksi, preview sintetis dan batas implementasi. Flow detail ditambahkan langsung pada PRD modul terkait: [Identitas/Akun/Navigasi](modules/identity/prd.md), [Events/Committee/Activity/Attendance/Broadcast](modules/need-001/prd.md), [Penilaian](modules/penilaian/prd.md), [Formulir](modules/penilaian/forms-prd.md), [DT](modules/dt/prd.md), [Aspirasi](modules/aspirasi/prd.md), [Berita Acara](modules/berita-acara/prd.md), [CMS](modules/cms/prd.md), [Pelanggaran](modules/pelanggaran/prd.md), [Clean-Dorm](modules/clean-dorm/prd.md), [Dashboard RESORA](modules/dashboard/prd.md), dan [Dashboard Ditmawa](modules/dashboard/ditmawa-prd.md).
+
+Snapshot ini adalah observasi kode frontend, **bukan perubahan persetujuan bisnis, bukti runtime/UAT, atau rilis**. Kebutuhan historis dan Pending/TBD tetap dipertahankan; perbedaan dengan implementasi dicatat pada bagian snapshot masing-masing. Tidak ada perubahan kode, lingkungan, kredensial, database, schema, atau data. Browser dan transaksi API tidak dijalankan untuk pembaruan dokumentasi ini.

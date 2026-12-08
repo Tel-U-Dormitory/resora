@@ -3,10 +3,25 @@
 import { Input } from "@resora/ui/components/input";
 import { Label } from "@resora/ui/components/label";
 import { useQuery } from "@tanstack/react-query";
-import Link from "next/link";
+import {
+	ChevronLeft,
+	ChevronRight,
+	Plus,
+	Search,
+	UsersRound,
+} from "lucide-react";
+import type { Route } from "next";
 import { useEffect, useState } from "react";
+import { EmptyState } from "@/components/empty-state";
+import {
+	ListGroup,
+	ListRow,
+	ListSkeleton,
+	SectionLabel,
+} from "@/components/native/list";
+import { Fab, Page } from "@/components/native/page";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
+import { IconAction } from "@/components/ui/icon-action";
 import { trpc, trpcClient } from "@/utils/trpc";
 import { CommitteeDialog, CommitteeFields } from "./committee-dialog";
 import { committeeError } from "./committee-ui";
@@ -30,26 +45,35 @@ export default function CommitteeList() {
 		}
 	}, [data, page]);
 	return (
-		<section className="resora-page space-y-6">
-			<div className="flex flex-wrap items-start justify-between gap-4">
-				<div className="space-y-2">
-					<h1 className="font-bold text-2xl tracking-tight">
-						Kelola kepanitiaan
-					</h1>
-					<p className="text-muted-foreground text-sm">
-						Kelola divisi dinamis dan penugasan anggota Senior Resident.
-					</p>
-				</div>
-				<Button onClick={() => setCreating(true)}>Tambah kepanitiaan</Button>
-			</div>
-			<Card>
-				<CardContent className="space-y-4">
-					<div className="max-w-lg space-y-2">
-						<Label htmlFor="committee-search">Cari nama kepanitiaan</Label>
+		<Page
+			title="Kelola kepanitiaan"
+			subtitle="Divisi dinamis dan penugasan anggota Senior Resident"
+			className="resora-committee resora-committee-list"
+			fab={
+				<Fab
+					icon={<Plus aria-hidden="true" />}
+					label="Tambah kepanitiaan"
+					onClick={() => setCreating(true)}
+				/>
+			}
+		>
+			<div className="grid w-full min-w-0 grid-cols-[minmax(0,1fr)] gap-4">
+				<div className="md:max-w-lg">
+					<Label htmlFor="committee-search" className="sr-only">
+						Cari nama kepanitiaan
+					</Label>
+					<div className="relative">
+						<Search
+							size={15}
+							aria-hidden="true"
+							className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-muted-foreground"
+						/>
 						<Input
 							id="committee-search"
 							type="search"
 							maxLength={150}
+							placeholder="Cari kepanitiaan…"
+							className="h-11 rounded-xl pl-9"
 							value={search}
 							onChange={(event) => {
 								setSearch(event.target.value);
@@ -57,77 +81,100 @@ export default function CommitteeList() {
 							}}
 						/>
 					</div>
-					{query.isPending ? (
-						<p role="status">Memuat kepanitiaan…</p>
-					) : query.isError ? (
-						<div role="alert" className="space-y-3">
-							<p>{committeeError(query.error)}</p>
-							<Button variant="outline" onClick={() => void query.refetch()}>
-								Coba kembali
-							</Button>
-						</div>
-					) : (
-						data && (
-							<>
-								<p className="text-muted-foreground text-sm">
-									{data.total} kepanitiaan ditemukan.
-								</p>
-								{!data.committees.length ? (
-									<p>Belum ada kepanitiaan yang sesuai.</p>
-								) : (
-									<ul className="grid gap-4 md:grid-cols-2">
-										{data.committees.map((row) => (
-											<li
-												key={row.id}
-												className="min-w-0 space-y-3 rounded-xl border border-border p-4"
+				</div>
+				{query.fetchStatus === "paused" && (
+					<p role="status">
+						Koneksi terputus. Sambungkan internet untuk memperbarui daftar
+						kepanitiaan.
+					</p>
+				)}
+				{query.isPending ? (
+					<ListSkeleton rows={3} label="Memuat kepanitiaan…" />
+				) : query.isError ? (
+					<div role="alert" className="space-y-3">
+						<p>{committeeError(query.error)}</p>
+						<Button variant="outline" onClick={() => void query.refetch()}>
+							Coba kembali
+						</Button>
+					</div>
+				) : (
+					data && (
+						<>
+							<SectionLabel>{data.total} kepanitiaan</SectionLabel>
+							{!data.committees.length ? (
+								<EmptyState
+									variant="folder"
+									title="Belum ada kepanitiaan yang sesuai."
+									description={
+										search
+											? "Ubah kata pencarian atau hapus pencarian untuk melihat semua kepanitiaan."
+											: "Mulai buat kepanitiaan untuk mengatur divisi dan anggota Senior Resident."
+									}
+									action={
+										search ? (
+											<Button variant="outline" onClick={() => setSearch("")}>
+												Hapus pencarian
+											</Button>
+										) : (
+											<Button
+												leftIcon={<Plus size={16} aria-hidden="true" />}
+												onClick={() => setCreating(true)}
 											>
-												<h2 className="break-words font-semibold">
-													{row.name}
-												</h2>
-												<p className="line-clamp-3 whitespace-pre-wrap break-words text-muted-foreground text-sm">
-													{row.description || "Belum ada deskripsi."}
-												</p>
-												<p className="text-sm">
-													{row.divisionCount} divisi · {row.memberCount} anggota
-												</p>
-												<Link
-													className="focus-ring inline-flex min-h-11 items-center rounded-lg px-2 font-semibold text-primary text-sm hover:underline"
-													href={`/committees/${row.id}`}
-												>
-													Lihat dan kelola
-												</Link>
-											</li>
-										))}
-									</ul>
-								)}
+												Tambah kepanitiaan
+											</Button>
+										)
+									}
+								/>
+							) : (
+								<ListGroup label="Daftar kepanitiaan">
+									{data.committees.map((row) => (
+										<ListRow
+											key={row.id}
+											href={`/committees/${row.id}` as Route}
+											leading={<UsersRound />}
+											tone="accent"
+											title={row.name}
+											supporting={`${row.divisionCount} divisi · ${row.memberCount} anggota`}
+											chevron
+										/>
+									))}
+								</ListGroup>
+							)}
+							{data.total > 20 && (
 								<nav
 									aria-label="Halaman kepanitiaan"
-									className="flex flex-wrap items-center justify-between gap-3"
+									className="flex flex-wrap items-center justify-between gap-3 border-border border-t pt-3"
 								>
-									<Button
-										variant="outline"
-										disabled={page === 0 || query.isFetching}
-										onClick={() => setPage(page - 1)}
-									>
-										Sebelumnya
-									</Button>
-									<span className="text-sm">
+									<span className="font-normal text-caption text-muted-foreground tabular-nums">
 										Halaman {page + 1} dari{" "}
 										{Math.max(1, Math.ceil(data.total / 20))}
 									</span>
-									<Button
-										variant="outline"
-										disabled={(page + 1) * 20 >= data.total || query.isFetching}
-										onClick={() => setPage(page + 1)}
-									>
-										Berikutnya
-									</Button>
+									<div className="flex items-center gap-1">
+										<IconAction
+											size="sm"
+											label="Halaman sebelumnya"
+											tooltip="Sebelumnya"
+											disabled={page === 0 || query.isFetching}
+											icon={<ChevronLeft size={16} aria-hidden="true" />}
+											onClick={() => setPage(page - 1)}
+										/>
+										<IconAction
+											size="sm"
+											label="Halaman berikutnya"
+											tooltip="Berikutnya"
+											disabled={
+												(page + 1) * 20 >= data.total || query.isFetching
+											}
+											icon={<ChevronRight size={16} aria-hidden="true" />}
+											onClick={() => setPage(page + 1)}
+										/>
+									</div>
 								</nav>
-							</>
-						)
-					)}
-				</CardContent>
-			</Card>
+							)}
+						</>
+					)
+				)}
+			</div>
 			{creating && (
 				<CommitteeDialog
 					title="Tambah kepanitiaan"
@@ -143,6 +190,6 @@ export default function CommitteeList() {
 					<CommitteeFields />
 				</CommitteeDialog>
 			)}
-		</section>
+		</Page>
 	);
 }

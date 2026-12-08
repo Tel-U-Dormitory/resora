@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 
 import { getApiRewrites } from "./api-rewrites";
 
-test("same-origin proxy covers auth, tRPC and the explicit backup endpoint", () => {
+test("same-origin proxy exposes only auth, tRPC, the public read APIs and the explicit backup endpoint", () => {
 	expect(getApiRewrites("https://api.example.test/")).toEqual([
 		{
 			source: "/api/auth/:path*",
@@ -11,6 +11,14 @@ test("same-origin proxy covers auth, tRPC and the explicit backup endpoint", () 
 		{
 			source: "/trpc/:path*",
 			destination: "https://api.example.test/trpc/:path*",
+		},
+		{
+			source: "/api/public/cms/:path*",
+			destination: "https://api.example.test/api/public/cms/:path*",
+		},
+		{
+			source: "/api/public/aspirasi/:path*",
+			destination: "https://api.example.test/api/public/aspirasi/:path*",
 		},
 		{
 			source: "/api/admin/database-backup",

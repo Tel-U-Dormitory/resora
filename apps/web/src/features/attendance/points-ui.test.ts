@@ -32,11 +32,22 @@ function load(file: string, modules: Record<string, unknown>) {
 		(name: string) =>
 			modules[name] ?? {
 				Button: "Button",
+				IconAction: "IconAction",
+				InfoTip: "InfoTip",
+				BottomSheet: "BottomSheet",
+				FilterButton: "FilterButton",
 				Card: "Card",
 				CardContent: "CardContent",
 				Select: "Select",
 				Checkbox: "Checkbox",
 				Input: "Input",
+				Page: "Page",
+				AppBarAction: "AppBarAction",
+				Fab: "Fab",
+				ListGroup: "ListGroup",
+				ListRow: "ListRow",
+				ListSkeleton: "ListSkeleton",
+				ListMessage: "ListMessage",
 				default: "Link",
 			},
 		exports,
@@ -48,15 +59,31 @@ function nodes(value: unknown): Node[] {
 	if (Array.isArray(value)) return value.flatMap(nodes);
 	if (!value || typeof value !== "object" || !("children" in value)) return [];
 	const node = value as Node;
-	return [node, ...node.children.flatMap(nodes)];
+	// Native shell components take actions/FAB/trailing content as props.
+	const slots = [
+		"actions",
+		"toolbar",
+		"fab",
+		"trailing",
+		"action",
+		"footer",
+	].flatMap((key) => nodes(node.props[key]));
+	return [node, ...slots, ...node.children.flatMap(nodes)];
 }
 function text(value: unknown): string {
 	if (typeof value === "string" || typeof value === "number")
 		return String(value);
 	if (Array.isArray(value)) return value.map(text).join(" ");
-	return value && typeof value === "object" && "children" in value
-		? text((value as Node).children)
-		: "";
+	if (!value || typeof value !== "object" || !("children" in value)) return "";
+	const node = value as Node;
+	// Native components render these props as visible or accessible text.
+	const slots = ["title", "supporting", "label", "actions", "fab"].map((key) =>
+		text(node.props[key]),
+	);
+	const menu = Array.isArray(node.props.menu)
+		? (node.props.menu as { label: string }[]).map((item) => item.label)
+		: [];
+	return [...slots, ...menu, text(node.children)].join(" ");
 }
 function report(periodId = "period-a", count = 16) {
 	return {
@@ -190,6 +217,7 @@ function fixture() {
 		content: string;
 		filename: string;
 	}>();
+	const toasts: string[] = [];
 	const scope = {
 		react: {
 			useState: (initial: unknown) => {
@@ -212,6 +240,12 @@ function fixture() {
 		},
 		"@resora/api/modules/attendance/points.contracts": presentation,
 		"@/components/event-feedback": { eventErrorMessage: () => "safe error" },
+		sonner: {
+			toast: {
+				success: (message: string) => toasts.push(message),
+				error: (message: string) => toasts.push(message),
+			},
+		},
 		"@/utils/participant-page": { participantPage },
 		"@/utils/trpc": {
 			trpc: {
@@ -263,8 +297,16 @@ function fixture() {
 				Select: "Select",
 				Checkbox: "Checkbox",
 				Button: "Button",
+				IconAction: "IconAction",
+				InfoTip: "InfoTip",
+				BottomSheet: "BottomSheet",
+				FilterButton: "FilterButton",
 				Card: "Card",
 				CardContent: "CardContent",
+				Tabs: "Tabs",
+				TabsList: "TabsList",
+				TabsTrigger: "TabsTrigger",
+				TabsContent: "TabsContent",
 			},
 		exports,
 		React,
@@ -284,7 +326,10 @@ function fixture() {
 	};
 	const button = (tree: Node, label: string) => {
 		const found = nodes(tree).find(
-			(node) => node.type === "Button" && text(node.children) === label,
+			(node) =>
+				(node.type === "Button" && text(node.children).trim() === label) ||
+				(node.type === "IconAction" &&
+					(node.props.tooltip === label || node.props.label === label)),
 		);
 		if (!found) throw Error(`Button missing: ${label}`);
 		return found;
@@ -306,6 +351,7 @@ function fixture() {
 		button,
 		link,
 		observed: () => ({ retries, downloads, removed, revoked }),
+		toasts,
 	};
 }
 
@@ -365,7 +411,11 @@ test("matrix uses F2 summaries, locale numbers, distinct headers and explicit nu
 		nodes(tree).filter((n) => n.type === "th" && n.props.scope === "row"),
 	).toHaveLength(15);
 	for (const event of f.recap.data.events)
-		expect(text(tree)).toContain(presentation.pointsEventHeading(event));
+		expect(text(tree)).toContain(
+			presentation
+				.pointsEventDisplayHeadings(f.recap.data.events)
+				.get(event.eventId) ?? "missing",
+		);
 	expect(
 		nodes(tree).find(
 			(n) => n.props["aria-label"] === "Matriks poin kehadiran SR",
@@ -441,7 +491,7 @@ test("export uses the applied event IDs and server filename, ignores search/page
 	await saving;
 	expect(f.link.download).toBe("server-period.csv");
 	expect(f.observed()).toMatchObject({ downloads: 1, removed: 1, revoked: 1 });
-	expect(text(f.render())).toContain("seluruh anggota periode disiapkan");
+	expect(f.toasts.join(" ")).toContain("seluruh anggota periode disiapkan");
 });
 
 test("failed export retains selected period/search, reports no success and unlocks retry", async () => {
@@ -457,7 +507,7 @@ test("failed export retains selected period/search, reports no success and unloc
 	expect(f.observed().downloads).toBe(0);
 	expect(f.state[0]).toBe("period-a");
 	expect(f.state[1]).toBe("00015");
-	expect(text(f.render())).toContain("safe error");
+	expect(f.toasts).toContain("safe error");
 	expect(f.button(f.render(), "Export CSV Semua SR").props.disabled).toBe(
 		false,
 	);
@@ -471,7 +521,10 @@ test("direct route and event-list entry use backend session capability, never st
 			{ canReadAttendancePoints: false, canManageEventScoring: true },
 			"/dashboard",
 		],
-		[{ canReadAttendancePoints: true, canManageEventScoring: false }, null],
+		[
+			{ canReadAttendancePoints: true, canManageEventScoring: false },
+			"/penilaian?tab=points",
+		],
 	] as const) {
 		const module = load("../../app/(authenticated)/events/points/page.tsx", {
 			"next/navigation": {
@@ -480,11 +533,9 @@ test("direct route and event-list entry use backend session capability, never st
 				},
 			},
 			"@/features/identity/server": { getSrSession: async () => session },
-			"@/features/attendance/public": { PointsRecap: "PointsRecap" },
 		});
-		const page = module.default as () => Promise<Node>;
-		if (expected) await expect(page()).rejects.toThrow(expected);
-		else expect((await page()).type).toBe("PointsRecap");
+		const page = module.default as () => Promise<void>;
+		await expect(page()).rejects.toThrow(expected);
 	}
 	const module = load("../events/event-list.tsx", {
 		react: { useState: (value: unknown) => [value, () => {}] },
@@ -501,9 +552,9 @@ test("direct route and event-list entry use backend session capability, never st
 		},
 	});
 	const list = module.default as (props: { canReadPoints: boolean }) => Node;
-	expect(text(list({ canReadPoints: true }))).toContain("Rekap Poin Kehadiran");
+	expect(text(list({ canReadPoints: true }))).toContain("Rekap poin kehadiran");
 	expect(text(list({ canReadPoints: false }))).not.toContain(
-		"Rekap Poin Kehadiran",
+		"Rekap poin kehadiran",
 	);
 });
 
@@ -522,7 +573,7 @@ test("event filter keeps draft choices separate, reveals archives without select
 	const f = fixture();
 	f.select("period-a");
 	let tree = f.render();
-	expect(text(tree)).toContain("Filter Event Penilaian");
+	expect(text(tree)).toContain("Filter event penilaian");
 	expect(recapInput(f)).toEqual({ periodId: "period-a" });
 	expect(
 		nodes(tree).filter(
@@ -552,7 +603,7 @@ test("event filter keeps draft choices separate, reveals archives without select
 	f.pending.resolve({ content: "synthetic CSV", filename: "synthetic.csv" });
 	await downloading;
 	tree = f.render();
-	(f.button(tree, "Terapkan Filter").props.onClick as () => void)();
+	(f.button(tree, "Terapkan filter").props.onClick as () => void)();
 	tree = f.render();
 	expect(recapInput(f)).toEqual({
 		periodId: "period-a",
@@ -582,7 +633,7 @@ test("reset/empty selections apply explicitly, preserve SR rows, refresh and res
 	(f.button(tree, "Kosongkan").props.onClick as () => void)();
 	tree = f.render();
 	expect(recapInput(f)).toEqual({ periodId: "period-a" });
-	(f.button(tree, "Terapkan Filter").props.onClick as () => void)();
+	(f.button(tree, "Terapkan filter").props.onClick as () => void)();
 	tree = f.render();
 	expect(recapInput(f)).toEqual({ periodId: "period-a", selectedEventIds: [] });
 	f.recap.data.events = [];
@@ -599,7 +650,7 @@ test("reset/empty selections apply explicitly, preserve SR rows, refresh and res
 	(f.button(tree, "Reset default").props.onClick as () => void)();
 	tree = f.render();
 	expect(recapInput(f)).toEqual({ periodId: "period-a", selectedEventIds: [] });
-	(f.button(tree, "Terapkan Filter").props.onClick as () => void)();
+	(f.button(tree, "Terapkan filter").props.onClick as () => void)();
 	tree = f.render();
 	expect(recapInput(f)).toEqual({ periodId: "period-a" });
 	f.select("period-b");
@@ -616,7 +667,7 @@ test("ineligible-selection errors retain draft and block export; reset/apply can
 	let tree = f.render();
 	checkbox(tree, "points-event-event-b", false);
 	tree = f.render();
-	(f.button(tree, "Terapkan Filter").props.onClick as () => void)();
+	(f.button(tree, "Terapkan filter").props.onClick as () => void)();
 	f.recap.error = Error("event became ineligible");
 	tree = f.render();
 	expect(text(tree)).toContain("safe error");
@@ -628,10 +679,10 @@ test("ineligible-selection errors retain draft and block export; reset/apply can
 	expect(f.state[3]).toEqual(["event-a"]);
 	(f.button(tree, "Reset default").props.onClick as () => void)();
 	tree = f.render();
-	(f.button(tree, "Terapkan Filter").props.onClick as () => void)();
+	(f.button(tree, "Terapkan filter").props.onClick as () => void)();
 	tree = f.render();
 	expect(recapInput(f)).toEqual({ periodId: "period-a" });
-	(f.button(tree, "Terapkan Filter").props.onClick as () => void)();
+	(f.button(tree, "Terapkan filter").props.onClick as () => void)();
 	expect(f.observed().retries).toBe(1);
 });
 
@@ -639,3 +690,91 @@ function requiredNode<T>(value: T | undefined): T {
 	if (value === undefined) throw Error("FIXTURE_VALUE_REQUIRED");
 	return value;
 }
+
+test("event list searches its authorized response and paginates without changing server visibility", () => {
+	const state: unknown[] = [];
+	let cursor = 0;
+	const inputs: unknown[] = [];
+	const module = load("../events/event-list.tsx", {
+		react: {
+			useState: (initial: unknown) => {
+				const i = cursor++;
+				if (!(i in state)) state[i] = initial;
+				return [
+					state[i],
+					(value: unknown) => {
+						state[i] = value;
+					},
+				];
+			},
+		},
+		"next/navigation": {
+			useSearchParams: () => new URLSearchParams("view=manage"),
+		},
+		"@tanstack/react-query": {
+			useQuery: () => ({
+				data: {
+					canManage: true,
+					isSuperadmin: false,
+					events: Array.from({ length: 27 }, (_, i) => ({
+						id: String(i),
+						title: `Kegiatan ${i}`,
+						description: i === 26 ? "Pencarian khusus" : "Informasi",
+						status: "PUBLISHED",
+						visibility: "VISIBLE",
+						startsAt: "2026-11-26T00:00:00Z",
+						endsAt: "2026-11-26T01:00:00Z",
+					})),
+				},
+			}),
+		},
+		"@/utils/trpc": {
+			trpc: {
+				attendance: {
+					list: {
+						queryOptions: (input: unknown) => {
+							inputs.push(input);
+							return {};
+						},
+					},
+				},
+			},
+		},
+		"../../components/event-feedback": {
+			formatEventSchedule: () => "Jadwal WIB",
+			StatusBadge: "StatusBadge",
+		},
+	});
+	const render = () => {
+		cursor = 0;
+		return (module.default as (props: object) => Node)({ canReadPoints: true });
+	};
+	let tree = render();
+	expect(nodes(tree).filter((node) => node.type === "ListRow")).toHaveLength(
+		25,
+	);
+	const next = nodes(tree).find(
+		(node) =>
+			(node.type === "Button" && text(node).trim() === "Berikutnya") ||
+			(node.type === "IconAction" &&
+				(node.props.tooltip === "Berikutnya" ||
+					node.props.label === "Halaman berikutnya")),
+	);
+	if (!next) throw Error("Missing next");
+	(next.props.onClick as () => void)();
+	tree = render();
+	expect(nodes(tree).filter((node) => node.type === "ListRow")).toHaveLength(2);
+	const search = nodes(tree).find((node) => node.props.id === "event-search");
+	if (!search) throw Error("Missing search");
+	(search.props.onChange as (event: unknown) => void)({
+		target: { value: "KHUSUS" },
+	});
+	tree = render();
+	expect(nodes(tree).filter((node) => node.type === "ListRow")).toHaveLength(1);
+	expect(text(tree)).toContain("Kegiatan 26");
+	expect(
+		inputs.every(
+			(input) => JSON.stringify(input) === '{"visibility":"NON_ARCHIVED"}',
+		),
+	).toBe(true);
+});

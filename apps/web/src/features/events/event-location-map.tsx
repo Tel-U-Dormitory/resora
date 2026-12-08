@@ -102,7 +102,7 @@ export default function EventLocationMap({
 				>
 					+ Perbesar
 				</Button>
-				<span className="col-span-2 text-muted-foreground text-xs leading-relaxed">
+				<span className="col-span-2 font-normal text-caption text-muted-foreground">
 					Gunakan tombol, scroll, atau cubit peta untuk mengatur zoom.
 				</span>
 			</fieldset>
@@ -113,7 +113,7 @@ export default function EventLocationMap({
 				className="relative z-0 h-80 w-full rounded-lg border border-border"
 			/>
 			{tileError && (
-				<p role="alert" className="text-destructive text-sm">
+				<p role="alert" className="text-body text-destructive">
 					Peta gagal dimuat. Periksa koneksi internet. Pilihan lokasi saat ini
 					tetap tersimpan.
 				</p>

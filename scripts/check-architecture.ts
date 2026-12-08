@@ -10,4 +10,6 @@ if (actual.length) {
 	console.error(actual.join("\n"));
 	process.exit(1);
 }
-console.info("Architecture checks passed (no exceptions).");
+console.info(
+	"Architecture checks passed (one sanctioned read: auth -> dt_memberships, ADR 0006).",
+);

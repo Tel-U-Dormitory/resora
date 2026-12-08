@@ -1,9 +1,6 @@
 import type { z } from "zod";
-import type {
-	rosterSchema,
-	sessionConfigSchema,
-} from "../../contracts/attendance";
 import type { CommitteePosition } from "../committee/committee.contracts";
+import type { rosterSchema } from "./event.inputs";
 
 export type RosterCriteria = z.output<typeof rosterSchema>;
 export type EventVisibility = "VISIBLE" | "HIDDEN" | "ARCHIVED";
@@ -45,7 +42,14 @@ export type EventEditAuditState = {
 	startsAt: string;
 	endsAt: string;
 	rosterCriteria?: RosterCriteria;
-	session?: z.output<typeof sessionConfigSchema>;
+	// Audit snapshot of the session configuration at edit time (owned by Attendance).
+	session?: {
+		centerLat: number;
+		centerLng: number;
+		geofenceRadiusM: number;
+		lateGraceMinutes: number;
+		qrTtlMinutes: number;
+	};
 	participants?: {
 		count: number;
 		addedUserIds?: string[];

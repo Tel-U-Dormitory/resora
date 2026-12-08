@@ -1,0 +1,54 @@
+/* Personal pages share the authenticated tokens, without organization aggregates. */
+.resora-profile {
+	width: 100%;
+}
+.resora-profile :is(h1, h2, h3, p, dd, dt, a, summary, button) {
+	overflow-wrap: break-word;
+	min-width: 0;
+}
+@media (max-width: 1023px), (pointer: coarse) {
+	.resora-profile :is(button:not([data-resora-icon-action]), a) {
+		max-width: 100%;
+		min-height: 44px;
+	}
+}
+.resora-profile [data-slot="card"] {
+	padding-block: 0;
+}
+.resora-profile :is([data-slot="card-content"], [data-slot="card-header"]) {
+	padding: 1rem;
+}
+.resora-profile [data-slot="card-header"] {
+	padding-bottom: 0;
+}
+.resora-profile [data-slot="avatar"] {
+	width: min(3.5rem, 56px);
+	height: min(3.5rem, 56px);
+	flex-shrink: 0;
+}
+.resora-profile-security [data-slot="card"] {
+	border: 0;
+	box-shadow: none;
+}
+.resora-profile fieldset {
+	grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+}
+.resora-history {
+	width: 100%;
+}
+.resora-history :is(h1, h2, h3, p, dd, dt, a, summary, button, span, time) {
+	min-width: 0;
+	overflow-wrap: break-word;
+}
+@media (max-width: 1023px), (pointer: coarse) {
+	.resora-history :is(a, button:not([data-resora-icon-action])) {
+		max-width: 100%;
+		min-height: 2.5rem;
+	}
+}
+.resora-history nav > div {
+	flex-wrap: wrap;
+}
+.resora-history-status > span {
+	font-size: var(--type-caption);
+}

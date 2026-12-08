@@ -1,14 +1,36 @@
 "use client";
 
-import { Card, CardContent } from "@resora/ui/components/card";
+import { Input } from "@resora/ui/components/input";
+import { Label } from "@resora/ui/components/label";
 import { Select } from "@resora/ui/components/select";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowRight, CalendarDays, Plus } from "lucide-react";
+import {
+	BarChart3,
+	CalendarDays,
+	ChevronLeft,
+	ChevronRight,
+	ClipboardList,
+	History,
+	Plus,
+	Search,
+} from "lucide-react";
+import type { Route } from "next";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useState } from "react";
+import { EmptyState } from "@/components/empty-state";
+import { FilterBar } from "@/components/native/filter";
+import {
+	ListGroup,
+	ListMessage,
+	ListRow,
+	ListSkeleton,
+	SectionLabel,
+	StatusDot,
+} from "@/components/native/list";
+import { Fab, Page } from "@/components/native/page";
 import { Button } from "@/components/ui/button";
-import { Skeleton } from "@/components/ui/skeleton";
+import { IconAction } from "@/components/ui/icon-action";
 import { trpc } from "@/utils/trpc";
 import {
 	eventErrorMessage,
@@ -26,10 +48,16 @@ const visibilityFilters = [
 
 export default function EventList({
 	canReadPoints = false,
+	canCreateRegistration = false,
+	canViewRegistrationHistory = false,
 }: {
 	canReadPoints?: boolean;
+	canCreateRegistration?: boolean;
+	canViewRegistrationHistory?: boolean;
 } = {}) {
 	const params = useSearchParams();
+	const [search, setSearch] = useState("");
+	const [page, setPage] = useState(0);
 	const [visibility, setVisibility] =
 		useState<(typeof visibilityFilters)[number][0]>("NON_ARCHIVED");
 	const query = useQuery({
@@ -40,172 +68,354 @@ export default function EventList({
 		retry: false,
 		meta: { errorHandledLocally: true },
 	});
-	const management = query.data?.canManage && params.get("view") === "manage";
-	const events =
-		query.data?.events.filter(
-			(event) =>
-				management ||
-				(event.status === "PUBLISHED" && event.visibility === "VISIBLE"),
-		) ?? [];
-	return (
-		<section className="resora-page space-y-6">
-			<div className="flex flex-wrap items-start justify-between gap-4">
-				<div className="space-y-2">
-					<h1 className="font-bold text-2xl tracking-tight">
-						{management ? "Kelola event internal" : "Event internal SR"}
-					</h1>
-					<p className="text-muted-foreground text-sm">
-						{management
-							? "Atur kegiatan dan kehadiran Senior Resident."
-							: "Kegiatan yang mengundang Anda."}
-					</p>
-				</div>
-				{management && (
-					<Link
-						href="/events/new"
-						className="focus-ring inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-primary px-4 py-2.5 font-semibold text-primary-foreground text-sm hover:bg-primary-hover sm:w-auto"
-					>
-						<Plus size={18} aria-hidden="true" />
-						Buat event
-					</Link>
-				)}
-			</div>
-			{management && canReadPoints && (
-				<Link
-					href="/events/points"
-					className="focus-ring inline-flex min-h-11 items-center rounded-xl border border-border px-4 py-2 font-semibold text-sm hover:bg-muted"
-				>
-					Rekap Poin Kehadiran
-				</Link>
-			)}
-			{management && query.data?.isSuperadmin && (
-				<label
-					htmlFor="event-visibility"
-					className="block max-w-xs space-y-2 text-sm"
-				>
-					Visibilitas event
-					<Select
-						id="event-visibility"
-						value={visibility}
-						disabled={query.isFetching}
-						onChange={(event) =>
-							setVisibility(event.target.value as typeof visibility)
-						}
-					>
-						{visibilityFilters.map(([value, label]) => (
-							<option key={value} value={value}>
-								{label}
-							</option>
-						))}
-					</Select>
-				</label>
-			)}
-			{(query.isPending || query.isPlaceholderData) && (
-				<div role="status" className="grid gap-3">
-					<span className="sr-only">Memuat event…</span>
-					{[1, 2, 3, 4].map((id) => (
-						<Skeleton key={id} className="h-48 w-full rounded-xl" />
-					))}
-				</div>
-			)}
-			{query.error && (
-				<Card className="resora-panel">
-					<CardContent className="space-y-4">
-						<p role="alert" className="text-destructive text-sm">
-							{eventErrorMessage(query.error)}
-						</p>
-						<div className="flex flex-wrap items-center gap-4">
-							<Button
-								variant="outline"
-								disabled={query.isFetching}
-								loading={query.isFetching}
-								onClick={() => query.refetch()}
-							>
-								{query.isFetching ? "Memuat event…" : "Coba kembali"}
-							</Button>
-							<Link
-								className="focus-ring rounded-md text-primary text-sm underline"
-								href="/login?reason=session"
-							>
-								Periksa sesi
-							</Link>
-						</div>
-					</CardContent>
-				</Card>
-			)}
-			{query.data &&
-				!query.error &&
-				!query.isPlaceholderData &&
-				events.length === 0 && (
-					<Card className="resora-panel">
-						<CardContent className="flex flex-col items-center gap-3 py-12 text-center">
-							<span className="rounded-2xl bg-primary-soft p-4 text-primary">
-								<CalendarDays size={28} aria-hidden="true" />
-							</span>
-							<h2 className="font-semibold text-lg">Belum ada event</h2>
-							<p className="max-w-md text-muted-foreground text-sm">
-								{management && visibility !== "NON_ARCHIVED"
-									? "Tidak ada event yang sesuai dengan filter visibilitas ini."
-									: management
-										? "Mulai dengan membuat draft event, lalu pilih peserta yang ingin diundang."
-										: "Event akan muncul di sini setelah Anda menerima undangan."}
-							</p>
-						</CardContent>
-					</Card>
-				)}
-			{!query.error && !query.isPlaceholderData && events.length > 0 && (
-				<Card className="resora-panel gap-0 py-0" aria-busy={query.isFetching}>
-					<div className="hidden grid-cols-[minmax(0,1fr)_180px_140px] items-center gap-6 border-border border-b bg-muted/30 px-6 py-3 font-medium text-muted-foreground text-xs lg:grid">
-						<span>Kegiatan & jadwal</span>
-						<span>Status</span>
-						<span className="text-right">Detail kegiatan</span>
-					</div>
-					<CardContent className="divide-y divide-border px-4 sm:px-6">
-						{events.map((event) => (
-							<article
-								key={event.id}
-								className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-4 py-5 sm:py-6 lg:grid-cols-[minmax(0,1fr)_180px_140px] lg:items-center lg:gap-6"
-							>
-								<div className="min-w-0 space-y-2.5">
-									<h2 className="break-words font-semibold text-base leading-snug">
-										<Link
-											className="focus-ring rounded-md transition-colors hover:text-primary"
-											href={`/events/${event.id}`}
-										>
-											{event.title}
-										</Link>
-									</h2>
-									<p className="flex items-start gap-2 text-muted-foreground text-xs leading-relaxed sm:text-sm">
-										<CalendarDays
-											className="mt-0.5 size-4 shrink-0"
-											aria-hidden="true"
-										/>
-										<span>
-											{formatEventSchedule(event.startsAt, event.endsAt)}
-										</span>
-									</p>
-								</div>
-								<div className="flex max-w-36 flex-col items-end gap-2 self-start lg:max-w-none lg:items-start lg:self-center">
-									<StatusBadge status={event.status} />
-									{event.visibility !== "VISIBLE" && (
-										<StatusBadge status={event.visibility} />
-									)}
-								</div>
-								<Link
-									className="focus-ring col-span-2 inline-flex min-h-11 items-center justify-between gap-2 rounded-xl bg-muted/40 px-3.5 font-medium text-sm transition-colors hover:bg-muted lg:col-span-1"
-									href={`/events/${event.id}`}
-									aria-label={`Lihat detail ${event.title}`}
-								>
-									Lihat detail
-									<ArrowRight size={16} data-action-arrow aria-hidden="true" />
-								</Link>
-							</article>
-						))}
-					</CardContent>
-				</Card>
-			)}
-
-			{management && query.data?.isSuperadmin && <DeletedDraftHistory />}
-		</section>
+	const dtManageView =
+		Boolean(query.data?.canManageDtEvents) && params.get("view") === "dt";
+	const management = Boolean(
+		(query.data?.canManage && params.get("view") === "manage") || dtManageView,
 	);
+	const eligibleEvents =
+		query.data?.events.filter((event) => {
+			if (dtManageView) {
+				return Boolean((event as { isDtScoped?: boolean }).isDtScoped);
+			}
+			return (
+				management ||
+				(event.status === "PUBLISHED" && event.visibility === "VISIBLE")
+			);
+		}) ?? [];
+	const keyword = search.trim().toLocaleLowerCase("id-ID");
+	const matching = eligibleEvents.filter(
+		(event) =>
+			!keyword ||
+			`${event.title} ${event.description ?? ""}`
+				.toLocaleLowerCase("id-ID")
+				.includes(keyword),
+	);
+	// Invitees read the list as an agenda: running, then nearest upcoming,
+	// then most recent past. Managers keep the server order.
+	const now = Date.now();
+	const ordered = management ? matching : orderAsAgenda(matching, now);
+	const lastPage = Math.max(0, Math.ceil(ordered.length / 25) - 1);
+	const currentPage = Math.min(page, lastPage);
+	const events = ordered.slice(currentPage * 25, (currentPage + 1) * 25);
+	const title = dtManageView
+		? "Absensi & kegiatan DT"
+		: management
+			? "Kelola kegiatan"
+			: "Kegiatan";
+	const subtitle = dtManageView
+		? "Kegiatan dan sesi absensi QR Dorm Team"
+		: management
+			? "Atur kegiatan dan kehadiran Senior Resident"
+			: "Kegiatan yang mengundang kamu";
+	const createHref = dtManageView ? "/events/new?scope=dt" : "/events/new";
+	const createLabel = dtManageView ? "Buat absensi DT" : "Buat event";
+	const searchField = (
+		<div className="relative min-w-0">
+			<Search
+				size={16}
+				aria-hidden="true"
+				className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-muted-foreground"
+			/>
+			<Input
+				id="event-search"
+				type="search"
+				aria-label="Cari judul atau deskripsi kegiatan"
+				placeholder="Cari kegiatan…"
+				value={search}
+				className="h-11 rounded-xl bg-surface pl-9"
+				onChange={(event) => {
+					setSearch(event.target.value);
+					setPage(0);
+				}}
+			/>
+		</div>
+	);
+	return (
+		<Page
+			title={title}
+			subtitle={subtitle}
+			className="resora-events resora-events-list"
+			menu={[
+				...(management && canReadPoints
+					? [
+							{
+								label: "Rekap poin kehadiran",
+								href: "/penilaian?tab=points" as Route,
+								icon: <BarChart3 aria-hidden="true" />,
+							},
+						]
+					: []),
+				...(canViewRegistrationHistory
+					? [
+							{
+								label: "Riwayat pendaftaran saya",
+								href: "/events?view=registration-history" as Route,
+								icon: <History aria-hidden="true" />,
+							},
+						]
+					: []),
+				...(canCreateRegistration && !dtManageView
+					? [
+							{
+								label: "Kelola pendaftaran",
+								href: "/events?view=registration" as Route,
+								icon: <ClipboardList aria-hidden="true" />,
+							},
+						]
+					: []),
+			]}
+			fab={
+				management ? (
+					<Fab
+						href={createHref}
+						icon={<Plus aria-hidden="true" />}
+						label={createLabel}
+					/>
+				) : undefined
+			}
+		>
+			<div className="grid w-full min-w-0 grid-cols-[minmax(0,1fr)] gap-3">
+				{management && query.data?.isSuperadmin ? (
+					<FilterBar
+						title="Filter kegiatan"
+						activeCount={visibility !== "NON_ARCHIVED" ? 1 : 0}
+						onClear={() => {
+							setVisibility("NON_ARCHIVED");
+							setPage(0);
+						}}
+						search={searchField}
+						fields={(prefix) => (
+							<div className="space-y-1.5">
+								<Label htmlFor={`${prefix}-event-visibility`}>
+									Visibilitas
+								</Label>
+								<Select
+									id={`${prefix}-event-visibility`}
+									value={visibility}
+									disabled={query.isFetching}
+									onChange={(event) => {
+										setVisibility(event.target.value as typeof visibility);
+										setPage(0);
+									}}
+								>
+									{visibilityFilters.map(([value, label]) => (
+										<option key={value} value={value}>
+											{label}
+										</option>
+									))}
+								</Select>
+							</div>
+						)}
+					/>
+				) : (
+					searchField
+				)}
+				{query.fetchStatus === "paused" && (
+					<p
+						role="status"
+						className="font-normal text-caption text-muted-foreground"
+					>
+						Koneksi terputus. Daftar yang sudah dimuat bisa belum terbaru.
+					</p>
+				)}
+				{(query.isPending || query.isPlaceholderData) && (
+					<ListSkeleton rows={5} label="Memuat event…" />
+				)}
+				{query.error && (
+					<ListMessage
+						alert
+						tone="danger"
+						title="Kegiatan gagal dimuat"
+						description={eventErrorMessage(query.error)}
+						action={
+							<div className="flex flex-wrap items-center justify-center gap-4">
+								<Button
+									variant="outline"
+									disabled={query.isFetching}
+									loading={query.isFetching}
+									onClick={() => query.refetch()}
+								>
+									{query.isFetching ? "Memuat event…" : "Coba kembali"}
+								</Button>
+								<Link
+									className="focus-ring rounded-md text-body text-primary underline"
+									href="/login?reason=session"
+								>
+									Periksa sesi
+								</Link>
+							</div>
+						}
+					/>
+				)}
+				{query.data &&
+					!query.error &&
+					!query.isPlaceholderData &&
+					events.length === 0 && (
+						<div className="rounded-xl bg-surface p-2 shadow-[var(--elevation-card)]">
+							<EmptyState
+								variant="calendar"
+								title={
+									keyword
+										? "Tidak ada kegiatan yang cocok"
+										: "Belum ada kegiatan"
+								}
+								description={
+									keyword
+										? "Ubah kata pencarian atau hapus pencarian untuk melihat daftar semula."
+										: management && visibility !== "NON_ARCHIVED"
+											? "Tidak ada event yang sesuai dengan filter visibilitas ini."
+											: management
+												? "Mulai dengan membuat draft event, lalu pilih peserta yang ingin diundang."
+												: "Kegiatan akan muncul di sini setelah kamu menerima undangan."
+								}
+								action={
+									keyword ? (
+										<Button variant="outline" onClick={() => setSearch("")}>
+											Hapus pencarian
+										</Button>
+									) : undefined
+								}
+							/>
+						</div>
+					)}
+				{!query.error &&
+					!query.isPlaceholderData &&
+					events.length > 0 &&
+					!management &&
+					agendaSections(events, now).map((section) => (
+						<div key={section.key} className="space-y-2">
+							<SectionLabel>{section.label}</SectionLabel>
+							<ListGroup
+								label={`Kegiatan ${section.label.toLowerCase()}`}
+								busy={query.isFetching}
+							>
+								{section.events.map((event) => (
+									<ListRow
+										key={event.id}
+										href={`/events/${event.id}` as Route}
+										leading={<CalendarDays />}
+										tone={section.key === "past" ? "neutral" : "accent"}
+										title={event.title}
+										supporting={formatEventSchedule(
+											event.startsAt,
+											event.endsAt,
+										)}
+										trailing={
+											section.key === "live" ? (
+												<StatusDot tone="success">Berlangsung</StatusDot>
+											) : undefined
+										}
+										chevron
+									/>
+								))}
+							</ListGroup>
+						</div>
+					))}
+				{!query.error &&
+					!query.isPlaceholderData &&
+					events.length > 0 &&
+					management && (
+						<ListGroup label="Daftar kegiatan" busy={query.isFetching}>
+							{events.map((event) => (
+								<ListRow
+									key={event.id}
+									href={`/events/${event.id}` as Route}
+									leading={<CalendarDays />}
+									tone="accent"
+									title={event.title}
+									supporting={formatEventSchedule(event.startsAt, event.endsAt)}
+									trailing={
+										management && (
+											<span className="flex flex-col items-end gap-1">
+												<StatusBadge status={event.status} />
+												{event.visibility !== "VISIBLE" && (
+													<StatusBadge status={event.visibility} />
+												)}
+											</span>
+										)
+									}
+									chevron
+								/>
+							))}
+						</ListGroup>
+					)}
+
+				{management && query.data?.isSuperadmin && <DeletedDraftHistory />}
+				{!query.error &&
+					!query.isPending &&
+					!query.isPlaceholderData &&
+					matching.length > 25 && (
+						<nav
+							aria-label="Halaman kegiatan"
+							className="flex flex-wrap items-center justify-between gap-3"
+						>
+							<p className="font-normal text-caption text-muted-foreground tabular-nums">
+								Halaman {currentPage + 1} dari {lastPage + 1} ·{" "}
+								{matching.length} kegiatan
+							</p>
+							<div className="flex items-center gap-1">
+								<IconAction
+									size="sm"
+									label="Halaman sebelumnya"
+									tooltip="Sebelumnya"
+									disabled={currentPage === 0 || query.isFetching}
+									icon={<ChevronLeft size={16} aria-hidden="true" />}
+									onClick={() => setPage(currentPage - 1)}
+								/>
+								<IconAction
+									size="sm"
+									label="Halaman berikutnya"
+									tooltip="Berikutnya"
+									disabled={currentPage === lastPage || query.isFetching}
+									icon={<ChevronRight size={16} aria-hidden="true" />}
+									onClick={() => setPage(currentPage + 1)}
+								/>
+							</div>
+						</nav>
+					)}
+			</div>
+		</Page>
+	);
+}
+
+type AgendaEvent = { startsAt: string | Date; endsAt: string | Date };
+
+function agendaKey(event: AgendaEvent, now: number) {
+	const start = new Date(event.startsAt).getTime();
+	const end = new Date(event.endsAt).getTime();
+	if (start <= now && now <= end) return "live" as const;
+	return start > now ? ("upcoming" as const) : ("past" as const);
+}
+
+function orderAsAgenda<T extends AgendaEvent>(events: T[], now: number) {
+	const rank = { live: 0, upcoming: 1, past: 2 };
+	return [...events].sort((a, b) => {
+		const ka = agendaKey(a, now);
+		const kb = agendaKey(b, now);
+		if (ka !== kb) return rank[ka] - rank[kb];
+		const sa = new Date(a.startsAt).getTime();
+		const sb = new Date(b.startsAt).getTime();
+		return ka === "past" ? sb - sa : sa - sb;
+	});
+}
+
+function agendaSections<T extends AgendaEvent>(events: T[], now: number) {
+	const labels = {
+		live: "Sedang berlangsung",
+		upcoming: "Akan datang",
+		past: "Sudah lewat",
+	};
+	const sections: { key: keyof typeof labels; label: string; events: T[] }[] =
+		[];
+	for (const event of events) {
+		const key = agendaKey(event, now);
+		let section = sections.find((item) => item.key === key);
+		if (!section) {
+			section = { key, label: labels[key], events: [] };
+			sections.push(section);
+		}
+		section.events.push(event);
+	}
+	return sections;
 }
