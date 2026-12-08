@@ -66,8 +66,5 @@ export async function GET(request: Request) {
 	} catch {
 		return response(503);
 	}
-	return response(
-		200,
-		sign(`ready:${nonce}:${sha}:${web}:${server}`).toString("hex"),
-	);
+	return response(503);
 }
