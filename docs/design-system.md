@@ -5,7 +5,7 @@ Status: **arah dan persyaratan PM disetujui; spesifikasi turunan terdokumentasi;
 
 ## 1. Otoritas, cakupan, dan perubahan
 
-Dokumen ini adalah sumber normatif pusat untuk seluruh halaman **setelah login**. `/` dan `/login` di luar refactor ini; perubahan shared token/komponen harus diisolasi agar tidak mengubah kedua halaman itu tanpa persetujuan PM. Semua arahan visual frontend lama, termasuk Google AI Studio/RESORA Red, Geist/Inter, Figma lama, dan larangan bottom navbar, **superseded**. Riwayatnya berada di [arsip](design/history/design-system-before-2026-11-26.md).
+Dokumen ini adalah sumber normatif pusat untuk seluruh halaman **setelah login**. `/` dan `/login` di luar refactor ini; perubahan shared token/komponen harus diisolasi agar tidak mengubah kedua halaman itu tanpa persetujuan PM. Semua arahan visual frontend lama, termasuk Google AI Studio/RESORA Red, Geist/Inter, Figma lama, dan larangan bottom navbar, **superseded**.
 
 **WAJIB** berarti acceptance requirement; **REKOMENDASI** adalah default yang dapat disesuaikan dengan bukti; **OPSIONAL** hanya digunakan bila bermanfaat. Aturan tanpa penanda lain dalam bagian normatif adalah WAJIB. Angka token yang ditetapkan desainer di bawah adalah baseline teknis turunan dari delegasi PM, bukan klaim bahwa PM meninjau setiap nilai. Perubahan alur/interaksi pengguna di luar keputusan PM yang dicatat di sini tetap memerlukan konfirmasi PM, sekalipun tujuan fitur tidak berubah.
 

@@ -36,7 +36,9 @@ export default function AccountPermissionsDialog({
 	userId: string;
 	onClose: () => void;
 }) {
-	const [desired, setDesired] = useState<boolean | null>(null);
+	const [desiredByCode, setDesiredByCode] = useState<Record<string, boolean>>(
+		{},
+	);
 	const [confirm, setConfirm] = useState(false);
 	const [pending, setPending] = useState(false);
 	const submitting = useRef(false);
@@ -53,13 +55,32 @@ export default function AccountPermissionsDialog({
 		query.isFetchedAfterMount && query.data?.target.userId === userId
 			? query.data
 			: undefined;
+	const permissionList =
+		data?.permissions && data.permissions.length > 0
+			? data.permissions
+			: data?.permission
+				? [data.permission]
+				: [];
+	const permByCode = new Map<string, (typeof permissionList)[number]>(
+		permissionList.map((p) => [p.code, p]),
+	);
 	const permission = data?.permission;
-	const selected = desired ?? permission?.explicit ?? false;
-	const changed = Boolean(permission && selected !== permission.explicit);
+	const getSelected = (code: string) =>
+		desiredByCode[code] ?? permByCode.get(code)?.explicit ?? false;
+	const changedItems = permissionList.filter(
+		(item) => getSelected(item.code) !== item.explicit,
+	);
+	const hasRevocation = changedItems.some(
+		(item) => !getSelected(item.code) && item.explicit,
+	);
 	const canSave = Boolean(
 		data &&
-			changed &&
-			(!selected || (permission?.eligibleForGrant && data.catalog.length > 0)),
+			changedItems.length > 0 &&
+			changedItems.every(
+				(item) =>
+					!getSelected(item.code) ||
+					(item.eligibleForGrant && data.catalog.length > 0),
+			),
 	);
 	const groups = new Map<string, NonNullable<typeof data>["catalog"]>();
 	for (const entry of data?.catalog ?? []) {
@@ -67,11 +88,11 @@ export default function AccountPermissionsDialog({
 		group.push(entry);
 		groups.set(entry.category, group);
 	}
-	const cleanup = Boolean(
-		permission?.explicit && (!data?.catalog.length || permission.intrinsic),
+	const cleanupItems = permissionList.filter(
+		(item) => item.explicit && (!data?.catalog.length || item.intrinsic),
 	);
-	const select = (checked: boolean) => {
-		setDesired(checked);
+	const selectCode = (code: string, checked: boolean) => {
+		setDesiredByCode((prev) => ({ ...prev, [code]: checked }));
 		setConfirm(false);
 	};
 	return (
@@ -102,24 +123,35 @@ export default function AccountPermissionsDialog({
 					onSubmit={async (event) => {
 						event.preventDefault();
 						if (submitting.current || !canSave) return;
-						if (!selected && permission?.explicit && !confirm) {
+						if (hasRevocation && !confirm) {
 							setConfirm(true);
 							return;
 						}
 						submitting.current = true;
 						setPending(true);
 						try {
-							const result =
-								await trpcClient.identity.setAccountPermission.mutate({
-									userId,
-									permissionCode: data.permission.code,
-									enabled: selected,
-								});
-							queryClient.setQueryData(options.queryKey, result);
-							setDesired(null);
+							let latestResult: Awaited<
+								ReturnType<
+									typeof trpcClient.identity.setAccountPermission.mutate
+								>
+							> | null = null;
+							let anyChanged = false;
+							for (const item of changedItems) {
+								latestResult =
+									await trpcClient.identity.setAccountPermission.mutate({
+										userId,
+										permissionCode: item.code,
+										enabled: getSelected(item.code),
+									});
+								if (latestResult.changed) anyChanged = true;
+							}
+							if (latestResult) {
+								queryClient.setQueryData(options.queryKey, latestResult);
+							}
+							setDesiredByCode({});
 							setConfirm(false);
 							toast.success(
-								result.changed
+								anyChanged
 									? "Hak akses berhasil diperbarui."
 									: "Status izin sudah sesuai dengan data terbaru.",
 							);
@@ -160,89 +192,105 @@ export default function AccountPermissionsDialog({
 					{Array.from(groups, ([category, entries]) => (
 						<fieldset
 							key={category}
-							className="space-y-3 rounded-xl border p-4"
+							className="space-y-4 rounded-xl border p-4"
 							disabled={pending}
 						>
 							<legend className="px-1 font-semibold">
 								{entries[0]?.categoryLabel}
 							</legend>
-							{entries.map((entry) => (
-								<div key={entry.code} className="space-y-2">
-									<div className="flex items-start gap-3">
-										<Checkbox
-											id={`permission-${entry.code}`}
-											checked={permission?.intrinsic || selected}
-											disabled={
-												pending ||
-												permission?.intrinsic ||
-												(!permission?.eligibleForGrant && !permission?.explicit)
-											}
-											onCheckedChange={select}
-										/>
-										<div className="min-w-0 space-y-1">
-											<Label htmlFor={`permission-${entry.code}`}>
-												{entry.label}
-											</Label>
-											<p className="text-body text-muted-foreground">
-												{entry.description}
-											</p>
+							{entries.map((entry) => {
+								const item = permByCode.get(entry.code) ?? permission;
+								const selected = getSelected(entry.code);
+								return (
+									<div key={entry.code} className="space-y-2">
+										<div className="flex items-start gap-3">
+											<Checkbox
+												id={`permission-${entry.code}`}
+												checked={item?.intrinsic || selected}
+												disabled={
+													pending ||
+													item?.intrinsic ||
+													(!item?.eligibleForGrant && !item?.explicit)
+												}
+												onCheckedChange={(checked) =>
+													selectCode(entry.code, Boolean(checked))
+												}
+											/>
+											<div className="min-w-0 space-y-1">
+												<Label htmlFor={`permission-${entry.code}`}>
+													{entry.label}
+												</Label>
+												<p className="text-body text-muted-foreground">
+													{entry.description}
+												</p>
+											</div>
 										</div>
-									</div>
-									{permission?.intrinsic ? (
-										<p className="text-body">Izin bawaan jabatan</p>
-									) : (
-										<p className="text-body">
-											Izin eksplisit:{" "}
-											{permission?.explicit ? "Diberikan" : "Belum diberikan"}
-										</p>
-									)}
-									<p className="text-body text-muted-foreground">
-										Akses efektif saat ini:{" "}
-										{permission?.effective ? "Aktif" : "Tidak aktif"}
-									</p>
-									{!permission?.eligibleForGrant && !permission?.intrinsic && (
+										{item?.intrinsic ? (
+											<p className="text-body">Izin bawaan jabatan</p>
+										) : (
+											<p className="text-body">
+												Izin eksplisit:{" "}
+												{item?.explicit ? "Diberikan" : "Belum diberikan"}
+											</p>
+										)}
 										<p className="text-body text-muted-foreground">
-											{data.target.isActive
-												? "Akun belum memenuhi syarat periode aktif, penugasan, atau akses operasional."
-												: "Akun tidak aktif."}{" "}
-											Grant baru tidak tersedia; izin eksplisit yang tersimpan
-											tetap dapat dicabut.
+											Akses efektif saat ini:{" "}
+											{item?.effective ? "Aktif" : "Tidak aktif"}
 										</p>
-									)}
-								</div>
-							))}
+										{!item?.eligibleForGrant && !item?.intrinsic && (
+											<p className="text-body text-muted-foreground">
+												{data.target.isActive
+													? "Akun belum memenuhi syarat periode aktif, penugasan, atau akses operasional."
+													: "Akun tidak aktif."}{" "}
+												Grant baru tidak tersedia; izin eksplisit yang tersimpan
+												tetap dapat dicabut.
+											</p>
+										)}
+									</div>
+								);
+							})}
 						</fieldset>
 					))}
-					{cleanup && (
-						<fieldset
-							className="space-y-2 rounded-xl border p-4"
-							disabled={pending}
-						>
-							<legend className="px-1 font-semibold">
-								{permission?.intrinsic
-									? "Izin eksplisit tersimpan"
-									: "Izin lama tidak berlaku"}
-							</legend>
-							<div className="flex items-start gap-3">
-								<Checkbox
-									id="old-permission"
-									checked={selected}
-									disabled={pending}
-									onCheckedChange={select}
-								/>
-								<Label htmlFor="old-permission">{data.permission.label}</Label>
-							</div>
-							<p className="text-body text-muted-foreground">
-								Grant tersimpan dapat dicabut.{" "}
-								{permission?.intrinsic
-									? "Izin bawaan jabatan tetap berlaku."
-									: "Grant ini tidak memberi akses di departemen saat ini; dapat berlaku lagi jika akun kembali eligible di HCO."}
-							</p>
-						</fieldset>
-					)}
+					{cleanupItems.map((item, idx) => {
+						const controlId =
+							idx === 0 ? "old-permission" : `old-permission-${item.code}`;
+						return (
+							<fieldset
+								key={`cleanup-${item.code}`}
+								className="space-y-2 rounded-xl border p-4"
+								disabled={pending}
+							>
+								<legend className="px-1 font-semibold">
+									{item.intrinsic
+										? "Izin eksplisit tersimpan"
+										: "Izin lama tidak berlaku"}
+								</legend>
+								<div className="flex items-start gap-3">
+									<Checkbox
+										id={controlId}
+										checked={getSelected(item.code)}
+										disabled={pending}
+										onCheckedChange={(checked) =>
+											selectCode(item.code, Boolean(checked))
+										}
+									/>
+									<Label htmlFor={controlId}>{item.label}</Label>
+								</div>
+								<p className="text-body text-muted-foreground">
+									Grant tersimpan dapat dicabut.{" "}
+									{item.intrinsic
+										? "Izin bawaan jabatan tetap berlaku."
+										: "Grant ini tidak memberi akses di departemen saat ini; dapat berlaku lagi jika akun kembali eligible di HCO."}
+								</p>
+							</fieldset>
+						);
+					})}
 					{confirm && (
 						<div className="space-y-2 rounded-xl border p-4" role="alert">
-							<p>{`Cabut izin ${data.permission.label} dari ${data.target.name}?`}</p>
+							<p>{`Cabut izin ${changedItems
+								.filter((i) => !getSelected(i.code) && i.explicit)
+								.map((i) => i.label)
+								.join(", ")} dari ${data.target.name}?`}</p>
 							<p className="text-body text-muted-foreground">
 								Akses melalui grant ini dicabut pada operasi backend berikutnya
 								tanpa perlu logout. Izin bawaan jabatan tetap berlaku.

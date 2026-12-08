@@ -380,6 +380,27 @@ export async function canManageManualAttendance(
 	return rows.length > 0;
 }
 
+export async function canManageManualEvaluation(
+	db: Database | DatabaseTransaction,
+	identity: ActiveIdentity | null | undefined,
+	lock = false,
+) {
+	if (canManageInternalAttendanceManually(identity)) return true;
+	if (!identity || !eligibleForManualGrant(identity)) return false;
+	const query = db
+		.select({ userId: userPermissionGrants.userId })
+		.from(userPermissionGrants)
+		.where(
+			and(
+				eq(userPermissionGrants.userId, identity.userId),
+				eq(userPermissionGrants.permissionCode, "EVALUATION_MANUAL_MANAGE"),
+				isNull(userPermissionGrants.revokedAt),
+			),
+		);
+	const rows = await (lock ? query.for("share") : query);
+	return rows.length > 0;
+}
+
 // Manual insertion needs an active eligible target, not completion of their first login.
 export async function getActiveSrCandidate(
 	db: Database | DatabaseTransaction,

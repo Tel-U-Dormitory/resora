@@ -30,7 +30,6 @@ import { trpc, trpcClient } from "@/utils/trpc";
 import { useDebouncedValue } from "@/utils/use-debounced-value";
 import { ViolationsSectionNav } from "./violations-section-nav";
 import {
-	formatViolationDate,
 	VIOLATION_TYPE_LABELS,
 	VIOLATION_TYPES,
 	type ViolationType,
@@ -231,23 +230,25 @@ export function ViolationsList({
 						</>
 					)}
 
-					<section aria-labelledby="violation-list-label" className="space-y-2">
-						<SectionLabel
-							id="violation-list-label"
-							action={
-								hasAnyFilter ? (
-									<button
-										type="button"
-										className="n-text-action"
-										onClick={resetAll}
-									>
-										Reset filter
-									</button>
-								) : undefined
-							}
-						>
-							{list.isSuccess ? `${total} laporan` : "Laporan"}
-						</SectionLabel>
+					<section aria-labelledby="violation-list-label">
+						<div className="mb-3">
+							<SectionLabel
+								id="violation-list-label"
+								action={
+									hasAnyFilter ? (
+										<button
+											type="button"
+											className="n-text-action"
+											onClick={resetAll}
+										>
+											Reset filter
+										</button>
+									) : undefined
+								}
+							>
+								{list.isSuccess ? `${total} laporan` : "Laporan"}
+							</SectionLabel>
+						</div>
 						{list.isPending ? (
 							<ListSkeleton rows={5} label="Memuat laporan…" />
 						) : list.isError ? (
@@ -292,46 +293,22 @@ export function ViolationsList({
 								<ListGroup label="Daftar laporan" busy={list.isFetching}>
 									{rows.map((row) => {
 										const type = violationTypeLabel(row.violationType);
-										const date = row.incidentDate
-											? formatViolationDate(row.incidentDate)
-											: "Tanggal disamarkan";
 										return (
 											<ListRow
 												key={row.id}
 												href={`/violations/${row.id}` as Route}
 												leading={row.deletedAt ? <Trash2 /> : <ClipboardList />}
 												tone={row.deletedAt ? "neutral" : "danger"}
-												overline={[row.publicCode, type]
-													.filter(Boolean)
-													.join(" · ")}
-												title={row.studentName ?? "Data laporan disamarkan"}
+												title={
+													<span className="block truncate">
+														{row.studentName ?? "Data laporan disamarkan"}
+													</span>
+												}
 												supporting={
-													<span className="grid gap-0.5">
-														<span>
-															{row.studentNim && (
-																<span className="tabular-nums">
-																	{row.studentNim} ·{" "}
-																</span>
-															)}
-															{row.recordedBuildingName} ·{" "}
-															<span className="whitespace-nowrap">{date}</span>
-															{row.offenderCode &&
-															(row.offenderReportCount ?? 1) > 1
-																? ` · ${row.offenderReportCount}× tercatat`
-																: ""}
-														</span>
-														{row.deletedAt ? (
-															<span className="line-clamp-2">
-																Dihapus oleh {row.deletedByName ?? "pelapor"}:{" "}
-																{row.deleteReason ?? "-"}
-															</span>
-														) : (
-															row.description && (
-																<span className="line-clamp-1">
-																	{row.description}
-																</span>
-															)
-														)}
+													<span className="block truncate">
+														{[type, row.recordedBuildingName]
+															.filter(Boolean)
+															.join(" · ")}
 													</span>
 												}
 												trailing={

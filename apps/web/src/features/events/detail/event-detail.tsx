@@ -27,7 +27,10 @@ import {
 import { AppBarAction, Page } from "@/components/native/page";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
-import { EventRecap } from "@/features/attendance/public";
+import {
+	EventExcuseSubmitCard,
+	EventRecap,
+} from "@/features/attendance/public";
 import {
 	ParticipantRegistrationCard,
 	RegistrationSettingsLink,
@@ -98,9 +101,14 @@ export default function EventDetail({
 					title="Kegiatan gagal dimuat"
 					description={eventErrorMessage(detail.error)}
 					action={
-						<Button variant="outline" onClick={() => void detail.refetch()}>
-							Coba kembali
-						</Button>
+						<div className="flex flex-wrap gap-2">
+							<Button variant="outline" onClick={() => void detail.refetch()}>
+								Coba kembali
+							</Button>
+							<Link href="/attendance/history">
+								<Button variant="ghost">Riwayat Kehadiran &amp; Izin</Button>
+							</Link>
+						</div>
 					}
 				/>
 			</Page>
@@ -381,6 +389,15 @@ export default function EventDetail({
 				)}
 				{showSummary && event.status !== "DRAFT" && (
 					<EventEvaluationCard eventId={eventId} />
+				)}
+				{showSummary && event.status !== "DRAFT" && (
+					<EventExcuseSubmitCard
+						eventId={eventId}
+						isPastEvent={
+							event.status === "CLOSED" ||
+							new Date(event.endsAt).getTime() <= Date.now()
+						}
+					/>
 				)}
 				{showManage && canManage && event.status === "PUBLISHED" && (
 					<div className="grid items-stretch gap-6 xl:grid-cols-2">

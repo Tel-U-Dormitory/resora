@@ -33,6 +33,7 @@ function load(file: string, modules: Record<string, unknown>) {
 			modules[name] ?? {
 				Button: "Button",
 				IconAction: "IconAction",
+				InfoTip: "InfoTip",
 				BottomSheet: "BottomSheet",
 				FilterButton: "FilterButton",
 				Card: "Card",
@@ -297,6 +298,7 @@ function fixture() {
 				Checkbox: "Checkbox",
 				Button: "Button",
 				IconAction: "IconAction",
+				InfoTip: "InfoTip",
 				BottomSheet: "BottomSheet",
 				FilterButton: "FilterButton",
 				Card: "Card",

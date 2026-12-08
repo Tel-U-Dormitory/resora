@@ -1,0 +1,1 @@
+ALTER TABLE "clean_dorm_rooms" ADD COLUMN "inactive_reason" text;

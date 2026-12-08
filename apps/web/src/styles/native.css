@@ -1178,6 +1178,7 @@
 		/* In-flow card on desktop: stack below the sticky top bar (z 30) and
 		 * the sidebar (z 20) instead of painting over them while scrolling. */
 		position: relative;
+		top: auto;
 		z-index: 0;
 		isolation: isolate;
 		overflow: hidden;

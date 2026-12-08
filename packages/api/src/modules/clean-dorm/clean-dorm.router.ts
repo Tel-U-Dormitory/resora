@@ -3,17 +3,22 @@ import {
 	cleanDormCompleteUploadInput,
 	cleanDormUploadIntentInput,
 	createPeriodInput,
+	createRoomInput,
 	finalizeInspectionInput,
 	inspectionTargetInput,
 	periodTargetsInput,
 	saveInspectionDraftInput,
 	updatePeriodInput,
+	updateRoomInput,
 } from "./clean-dorm.contracts";
 import {
 	createPeriod,
+	createRoom,
+	initDefaultRooms,
 	management,
 	periodTargets,
 	updatePeriod,
+	updateRoom,
 	workspace,
 } from "./clean-dorm.service";
 import {
@@ -80,5 +85,18 @@ export const cleanDormRouter = router({
 		.input(updatePeriodInput)
 		.mutation(({ ctx, input }) =>
 			updatePeriod(ctx.db, ctx.identity.userId, input),
+		),
+	initDefaultRooms: protectedProcedure.mutation(({ ctx }) =>
+		initDefaultRooms(ctx.db, ctx.identity.userId),
+	),
+	createRoom: protectedProcedure
+		.input(createRoomInput)
+		.mutation(({ ctx, input }) =>
+			createRoom(ctx.db, ctx.identity.userId, input),
+		),
+	updateRoom: protectedProcedure
+		.input(updateRoomInput)
+		.mutation(({ ctx, input }) =>
+			updateRoom(ctx.db, ctx.identity.userId, input),
 		),
 });

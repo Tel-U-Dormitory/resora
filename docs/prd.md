@@ -64,11 +64,11 @@ Keputusan proses bisnis yang belum jelas tetap diputuskan PM.
 | P1-04 Dashboard RESORA | 9 Approved (FR-DASH-001–009) | Not specified in the source tab |
 | P2-04 Manajemen DT | 22 FR (`FR-DT-001`–`022`) — arahan implementasi MVP (2026-11-28): pengelola = Departemen `ADAPTIF`, role = aktor `DT` | Not specified in the source tab |
 
-Detail P2-04 MVP mengikuti [PRD modul Manajemen DT](modules/dt/prd.md) dan [rencana fase MVP](modules/dt/roadmap.md), dengan dependensi PX (`FR-DT-015`–`017`) dan skor poin partisipasi (`FR-DT-012`) tetap dikecualikan dari MVP.
+Detail P2-04 MVP mengikuti [PRD modul Manajemen DT](modules/dt/prd.md), dengan hak akses DT terhadap modul PX (`FR-DT-015`–`017`) dan skor poin partisipasi (`FR-DT-012`) tetap dikecualikan dari MVP.
 
-Detail P1-01 mengikuti [PRD modul Penilaian & Analitik](modules/penilaian/prd.md) dan [rencana fase eksekusi](modules/penilaian/roadmap.md), diturunkan dari tab `P1-01 Penilaian & Analitik` (37 FR, diperbarui PM 2026-11-27) serta *Pedoman Pembuatan Website Penilaian Senior Resident (SR)* (2026-11-27); dokumen tersebut menetapkan baseline persyaratan dan paket keputusan D01–D10 sebelum implementasi runtime F1–F8 pada branch `feat/modul-penilaian-sr`.
+Detail P1-01 mengikuti [PRD modul Penilaian & Analitik](modules/penilaian/prd.md), diturunkan dari tab `P1-01 Penilaian & Analitik` (37 FR, diperbarui PM 2026-11-27) serta *Pedoman Pembuatan Website Penilaian Senior Resident (SR)* (2026-11-27).
 
-Detail P1-03 mengikuti [PRD modul Pelanggaran](modules/pelanggaran/prd.md), diturunkan dari spreadsheet backlog PM yang diperiksa 2026-11-25. [Rencana fase dan prompt Codex](modules/pelanggaran/roadmap.md) memisahkan pekerjaan Nafi, handoff tim, dan gate persetujuan; dokumen tersebut bukan bukti implementasi atau rilis.
+Detail P1-03 mengikuti [PRD modul Pelanggaran](modules/pelanggaran/prd.md), diturunkan dari spreadsheet backlog PM yang diperiksa 2026-11-25.
 
 P1-04 adalah satu modul frontend untuk overview utama. Modul ini mengambil ringkasan berizin dari API modul sumber dan menautkan ke halaman detailnya; tidak ada backend agregator dashboard khusus yang disetujui. Pelanggaran mempertahankan analitik RSA-26 sendiri dan menyediakan data sumber tersebut. Tab yang diperiksa belum mencantumkan Jira untuk modul Dashboard RESORA.
 
@@ -368,7 +368,6 @@ Official reference for SR attendance: **FR-086 and FR-119–FR-130**. Core depen
 | `docs/modules/need-001/prd.md`                        | Detailed HCO/SR attendance behavior; must use the revised version aligned with this PRD.                                                           |
 | `docs/modules/need-001/acceptance-tests.md`           | NEED-001 roster/session scenarios and historical identity test evidence; unbuilt domain scenarios await implementation/UAT.                                                  |
 | `docs/modules/need-001/resora-need-001-data-model.md` | Canonical roster-builder and session-based domain proposal; Phase 4 internal binding is implemented; future Activity binding and listed later policy gates remain open. |
-| `docs/modules/need-001/roadmap.md`                    | Sequencing and module work plan.                                                                                                                   |
 | `docs/decisions/`                                     | ADR and historical decisions; obsolete assumptions must be superseded explicitly.                                                                  |
 | `docs/setup.md`                                       | Verified local setup and technical commands.                                                                                                       |
 | `AGENTS.md`                                           | Repository assistant/developer instructions.                                                                                                       |
@@ -377,3 +376,9 @@ Official reference for SR attendance: **FR-086 and FR-119–FR-130**. Core depen
 **Handover rule:** The PRD, detailed NEED PRD, Architecture, FR Master and acceptance tests must agree before beginning attendance-domain migrations or event feature implementation. A document update does not change source code or authorize deployment.
 
 **Phase 4 PM FINAL (2026-10-11):** roster/schedule and center/radius/late-grace/QR TTL are immutable after publication; only title/description may change. HCO manages internal events regardless of creator; non-HCO can view only published events inviting them. INTI and explicit SUPERADMIN grant no HCO operational bypass. No cancel/reopen/republish, scanner, attendance record or export is delivered in this phase.
+
+## 17. Snapshot user flow frontend terimplementasi — 6 Desember 2026
+
+[Peta user flow frontend](frontend-user-flows.md) mengindeks penelusuran seluruh 49 file halaman pada **`resora-v2`**, termasuk route dinamis, mode aktor, validasi, state kegagalan/kosong, hasil aksi, preview sintetis dan batas implementasi. Flow detail ditambahkan langsung pada PRD modul terkait: [Identitas/Akun/Navigasi](modules/identity/prd.md), [Events/Committee/Activity/Attendance/Broadcast](modules/need-001/prd.md), [Penilaian](modules/penilaian/prd.md), [Formulir](modules/penilaian/forms-prd.md), [DT](modules/dt/prd.md), [Aspirasi](modules/aspirasi/prd.md), [Berita Acara](modules/berita-acara/prd.md), [CMS](modules/cms/prd.md), [Pelanggaran](modules/pelanggaran/prd.md), [Clean-Dorm](modules/clean-dorm/prd.md), [Dashboard RESORA](modules/dashboard/prd.md), dan [Dashboard Ditmawa](modules/dashboard/ditmawa-prd.md).
+
+Snapshot ini adalah observasi kode frontend, **bukan perubahan persetujuan bisnis, bukti runtime/UAT, atau rilis**. Kebutuhan historis dan Pending/TBD tetap dipertahankan; perbedaan dengan implementasi dicatat pada bagian snapshot masing-masing. Tidak ada perubahan kode, lingkungan, kredensial, database, schema, atau data. Browser dan transaksi API tidak dijalankan untuk pembaruan dokumentasi ini.

@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, expect, spyOn, test } from "bun:test";
 import type { ActiveIdentity } from "@resora/auth/sr-access";
 import type { Database } from "@resora/db";
+import { DEFAULT_COMMITTEE_POSITION_CATALOG } from "@resora/db/schema/committee";
+import * as committeePublic from "../committee/committee.public";
 import * as eventsPublic from "../events/events.public";
 import * as identityPublic from "../identity/identity.public";
 import {
@@ -54,9 +56,20 @@ let liveSpy: ReturnType<typeof spyOn>;
 let eventSpy: ReturnType<typeof spyOn>;
 let inviteSpy: ReturnType<typeof spyOn>;
 let rosterSpy: ReturnType<typeof spyOn>;
+let catalogSpy: ReturnType<typeof spyOn>;
 
 beforeEach(() => {
 	liveIdentity = rndMember;
+	catalogSpy = spyOn(
+		committeePublic,
+		"readCommitteePositionCatalog",
+	).mockResolvedValue(
+		DEFAULT_COMMITTEE_POSITION_CATALOG.map((item) => ({
+			...item,
+			isSystemDefault: true,
+			isActive: true,
+		})),
+	);
 	liveSpy = spyOn(
 		identityPublic,
 		"getLiveOperationalIdentity",
@@ -66,6 +79,7 @@ beforeEach(() => {
 			id: eventId,
 			title: "Rapat Besar",
 			status: "CLOSED",
+			endsAt: new Date("2026-01-01T00:00:00Z"),
 		} as unknown as Awaited<ReturnType<typeof eventsPublic.readEvent>>[number],
 	]);
 	inviteSpy = spyOn(eventsPublic, "invitationSnapshots").mockResolvedValue([
@@ -130,6 +144,7 @@ afterEach(() => {
 	eventSpy.mockRestore();
 	inviteSpy.mockRestore();
 	rosterSpy.mockRestore();
+	catalogSpy.mockRestore();
 });
 
 test("configurePeriodEvent enforces KADEP HCO governance and rejects DRAFT events", async () => {
@@ -273,6 +288,28 @@ test("submitEventEvaluation blocks self-evaluation, non-roster targets, duplicat
 		code: "BAD_REQUEST",
 		message: "TARGET_NOT_IN_EVENT_ROSTER",
 	});
+
+	// Pedoman §3: scoring opens only after the event has ended.
+	selectCall = 0;
+	eventSpy.mockResolvedValueOnce([
+		{
+			id: eventId,
+			title: "Rapat Besar",
+			status: "PUBLISHED",
+			endsAt: new Date(Date.now() + 86_400_000),
+		} as unknown as Awaited<ReturnType<typeof eventsPublic.readEvent>>[number],
+	]);
+	await expect(
+		submitEventEvaluation(okDb, rndMember, {
+			evaluationPeriodId: periodId,
+			periodEventId,
+			targetUserId: rndSekdep.userId,
+			commitment: 90,
+			teamwork: 85,
+			attitude: 90,
+			contribution: 95,
+		}),
+	).rejects.toMatchObject({ code: "CONFLICT", message: "EVENT_NOT_FINISHED" });
 });
 
 test("submitDepartmentEvaluation rejects SEKDEP and enforces D03 evaluator rules", async () => {

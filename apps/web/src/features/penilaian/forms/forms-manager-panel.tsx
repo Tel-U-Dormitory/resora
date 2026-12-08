@@ -15,9 +15,12 @@ import {
 	Eye,
 	FilePlus2,
 	Globe,
+	ListChecks,
 	Lock,
 	Plus,
+	RefreshCw,
 	Send,
+	Settings2,
 	Share2,
 	Trash2,
 	Users,
@@ -25,16 +28,23 @@ import {
 import { useState } from "react";
 import { toast } from "sonner";
 import {
+	DetailList,
 	ListGroup,
 	ListMessage,
 	ListRow,
 	ListSkeleton,
-	SectionLabel,
 	Segmented,
 	StatusDot,
 } from "@/components/native/list";
 import { Button } from "@/components/ui/button";
 import { trpc } from "@/utils/trpc";
+import { ConfirmSheet } from "../confirm-sheet";
+import {
+	DataCard,
+	PenilaianCallout,
+	PenilaianStack,
+	PenilaianSurface,
+} from "../penilaian-shared";
 import { penilaianErrorMessage } from "../penilaian-ui";
 import { FormFillSection } from "./form-fill-section";
 import { FormResultsPanel } from "./form-results-panel";
@@ -79,6 +89,10 @@ export function FormsManagerPanel({
 		initial: FormQuestionInput | null;
 	}>({ open: false, index: null, initial: null });
 	const [previewOpen, setPreviewOpen] = useState(false);
+	const [confirmPublish, setConfirmPublish] = useState(false);
+	const [confirmTemplate, setConfirmTemplate] = useState<
+		"SR_MABA" | "EXTERNAL_ASUS_DITMAWA" | null
+	>(null);
 	const [previewAnswers, setPreviewAnswers] = useState<
 		Record<string, number | string>
 	>({});
@@ -116,6 +130,7 @@ export function FormsManagerPanel({
 	const publishMutation = useMutation({
 		...trpc.penilaian.forms.publish.mutationOptions(),
 		onSuccess: () => {
+			setConfirmPublish(false);
 			toast.success("Formulir dipublikasikan dan siap diisi.");
 			void queryClient.invalidateQueries({
 				queryKey: trpc.penilaian.pathKey(),
@@ -127,6 +142,7 @@ export function FormsManagerPanel({
 	const closeMutation = useMutation({
 		...trpc.penilaian.forms.close.mutationOptions(),
 		onSuccess: () => {
+			setConfirmAction(null);
 			toast.success("Formulir ditutup.");
 			void queryClient.invalidateQueries({
 				queryKey: trpc.penilaian.pathKey(),
@@ -138,6 +154,7 @@ export function FormsManagerPanel({
 	const deleteMutation = useMutation({
 		...trpc.penilaian.forms.remove.mutationOptions(),
 		onSuccess: () => {
+			setConfirmAction(null);
 			toast.success("Draft formulir dihapus.");
 			setSelectedFormId(null);
 			void queryClient.invalidateQueries({
@@ -175,12 +192,12 @@ export function FormsManagerPanel({
 				await navigator.share({ title, url });
 				return;
 			} catch {
-				// User cancelled share or share failed — fall back to copy.
+				// Fall back to clipboard copy.
 			}
 		}
 		try {
 			await navigator.clipboard.writeText(url);
-			toast.success(`Tautan publik disalin: ${url}`);
+			toast.success("Tautan publik disalin.");
 		} catch {
 			toast.success(`Tautan publik: ${url}`);
 		}
@@ -203,21 +220,24 @@ export function FormsManagerPanel({
 		}
 		if (detailQuery.error || !form) {
 			return (
-				<div className="space-y-3">
-					<Button
-						type="button"
-						variant="outline"
-						onClick={() => setSelectedFormId(null)}
-					>
-						<ArrowLeft className="mr-1.5 size-4" aria-hidden="true" />
-						Kembali ke daftar
-					</Button>
+				<PenilaianStack>
+					<div>
+						<Button
+							type="button"
+							variant="outline"
+							size="sm"
+							leftIcon={<ArrowLeft className="size-4" aria-hidden="true" />}
+							onClick={() => setSelectedFormId(null)}
+						>
+							Kembali ke Daftar
+						</Button>
+					</div>
 					<ListMessage
 						alert
 						title="Gagal memuat detail formulir"
 						description={penilaianErrorMessage(detailQuery.error)}
 					/>
-				</div>
+				</PenilaianStack>
 			);
 		}
 
@@ -229,26 +249,25 @@ export function FormsManagerPanel({
 		const pubErrors = publishErrors(form, questionInputs);
 
 		return (
-			<div className="space-y-4">
-				<div className="flex flex-wrap items-center justify-between gap-2">
-					<button
+			<PenilaianStack>
+				<div>
+					<Button
 						type="button"
-						onClick={() => {
-							setSelectedFormId(null);
-						}}
-						className="inline-flex min-h-10 items-center gap-1.5 rounded-lg px-2 text-subtitle text-text-secondary hover:bg-surface-hover"
+						variant="ghost"
+						size="sm"
+						leftIcon={<ArrowLeft className="size-4" aria-hidden="true" />}
+						onClick={() => setSelectedFormId(null)}
 					>
-						<ArrowLeft className="size-4" aria-hidden="true" />
-						Daftar formulir
-					</button>
+						Kembali ke Daftar
+					</Button>
 				</div>
 
-				<section className="space-y-2 rounded-2xl border border-border bg-surface p-4">
-					<div className="flex flex-wrap items-start justify-between gap-2">
-						<div>
+				<PenilaianSurface className="space-y-4">
+					<div className="flex flex-wrap items-start justify-between gap-3">
+						<div className="min-w-0 space-y-1">
 							<h2 className="text-foreground text-title">{form.title}</h2>
 							{form.description && (
-								<p className="mt-0.5 text-body text-text-secondary">
+								<p className="text-body text-text-secondary">
 									{form.description}
 								</p>
 							)}
@@ -256,180 +275,121 @@ export function FormsManagerPanel({
 						<StatusDot tone={statusMeta.tone}>{statusMeta.label}</StatusDot>
 					</div>
 
-					<div className="flex flex-wrap gap-x-4 gap-y-1 font-normal text-caption text-text-secondary">
-						<span>
-							Audiens:{" "}
-							<strong className="text-foreground">
-								{FORM_ROLE_LABELS[form.respondentRole]}
-							</strong>
-						</span>
-						<span>
-							Cakupan:{" "}
-							<strong className="text-foreground">
-								{FORM_SCOPE_LABELS[form.targetScope]}
-							</strong>
-						</span>
-						<span>
-							Komponen:{" "}
-							<strong className="text-foreground">
-								{FORM_COMPONENT_LABELS[form.linkedComponent]}
-							</strong>
-						</span>
-						<span>
-							Siklus{" "}
-							<strong className="text-foreground">{form.cycleNumber}</strong>
-						</span>
-						<span>
-							Jendela: {formatFormDateTime(form.opensAt)} –{" "}
-							{formatFormDateTime(form.closesAt)}
-						</span>
-					</div>
+					<DetailList
+						items={[
+							{
+								label: "Responden & cakupan",
+								value: `${FORM_ROLE_LABELS[form.respondentRole]} · ${FORM_SCOPE_LABELS[form.targetScope]}`,
+							},
+							{
+								label: "Komponen & siklus",
+								value: `${FORM_COMPONENT_LABELS[form.linkedComponent]} · Siklus ${form.cycleNumber}`,
+							},
+							{
+								label: "Jendela pengisian",
+								value: `${formatFormDateTime(form.opensAt)} – ${formatFormDateTime(form.closesAt)}`,
+							},
+						]}
+					/>
 
 					{form.audience === "EXTERNAL" && form.publicToken && (
-						<p className="break-all rounded-lg bg-surface-subtle px-3 py-2 font-mono font-normal text-caption text-text-secondary">
-							Tautan publik: {buildPublicFormPath(form.publicToken)}
-						</p>
-					)}
-
-					{/* Secondary actions: one compact row, scrolls sideways on small screens. */}
-					<div className="-mx-1 flex gap-2 overflow-x-auto px-1 pt-1 pb-0.5 [scrollbar-width:none]">
-						<Button
-							className="shrink-0"
-							type="button"
-							size="sm"
-							variant="outline"
-							onClick={() => {
-								setPreviewAnswers({});
-								setPreviewOpen(true);
-							}}
-						>
-							<Eye className="mr-1.5 size-4" aria-hidden="true" />
-							Pratinjau
-						</Button>
-
-						{form.audience === "EXTERNAL" && form.publicToken && (
-							<>
+						<div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-surface-subtle px-3.5 py-2.5">
+							<p className="min-w-0 flex-1 truncate font-mono text-caption text-text-secondary">
+								{buildPublicFormPath(form.publicToken)}
+							</p>
+							<div className="flex shrink-0 items-center gap-1.5">
 								<Button
-									className="shrink-0"
 									type="button"
 									size="sm"
 									variant="outline"
+									leftIcon={<Copy className="size-3.5" aria-hidden="true" />}
 									onClick={() => void copyPublicLink(form.publicToken ?? "")}
 								>
-									<Copy className="mr-1.5 size-4" aria-hidden="true" />
-									Salin tautan
+									Salin Tautan
 								</Button>
 								<Button
-									className="shrink-0"
 									type="button"
 									size="sm"
 									variant="outline"
+									leftIcon={<Share2 className="size-3.5" aria-hidden="true" />}
 									onClick={() =>
 										void sharePublicLink(form.publicToken ?? "", form.title)
 									}
 								>
-									<Share2 className="mr-1.5 size-4" aria-hidden="true" />
-									Bagikan
+									Bagikan Tautan
 								</Button>
-							</>
-						)}
+							</div>
+						</div>
+					)}
 
-						{form.status !== "CLOSED" && !periodFinal && (
+					<div className="flex flex-wrap items-center justify-between gap-2 border-border border-t pt-3">
+						<div className="flex flex-wrap items-center gap-2">
 							<Button
-								className="shrink-0"
 								type="button"
 								size="sm"
 								variant="outline"
+								leftIcon={<Eye className="size-4" aria-hidden="true" />}
 								onClick={() => {
-									setEditingForm(form);
-									setSettingsOpen(true);
+									setPreviewAnswers({});
+									setPreviewOpen(true);
 								}}
 							>
-								<Edit3 className="mr-1.5 size-4" aria-hidden="true" />
-								Edit info
+								Pratinjau Soal
 							</Button>
-						)}
+							{form.status !== "CLOSED" && !periodFinal && (
+								<Button
+									type="button"
+									size="sm"
+									variant="outline"
+									leftIcon={<Edit3 className="size-4" aria-hidden="true" />}
+									onClick={() => {
+										setEditingForm(form);
+										setSettingsOpen(true);
+									}}
+								>
+									Ubah Info & Jadwal
+								</Button>
+							)}
+						</div>
+
+						<div className="flex flex-wrap items-center gap-2">
+							{(isPublished || (isDraft && !form.hasResponses)) && (
+								<Button
+									type="button"
+									size="sm"
+									variant="ghost"
+									className="text-danger hover:bg-[var(--danger-tint)] hover:text-danger"
+									leftIcon={
+										isPublished ? (
+											<Lock className="size-4" aria-hidden="true" />
+										) : (
+											<Trash2 className="size-4" aria-hidden="true" />
+										)
+									}
+									onClick={() =>
+										setConfirmAction(isPublished ? "close" : "delete")
+									}
+								>
+									{isPublished ? "Tutup Formulir" : "Hapus Draft"}
+								</Button>
+							)}
+							{isDraft && !periodFinal && (
+								<Button
+									type="button"
+									size="sm"
+									leftIcon={<Send className="size-4" aria-hidden="true" />}
+									disabled={publishMutation.isPending || pubErrors.length > 0}
+									onClick={() => setConfirmPublish(true)}
+								>
+									Publikasikan
+								</Button>
+							)}
+						</div>
 					</div>
-
-					{/* Lifecycle: one primary action; irreversible steps need a second tap. */}
-					{isDraft && !periodFinal && (
-						<Button
-							type="button"
-							className="min-h-11 w-full"
-							disabled={publishMutation.isPending || pubErrors.length > 0}
-							onClick={() => publishMutation.mutate({ formId: form.id })}
-						>
-							<Send className="mr-1.5 size-4" aria-hidden="true" />
-							{publishMutation.isPending ? "Mempublikasikan…" : "Publikasikan"}
-						</Button>
-					)}
-
-					{(isPublished || (isDraft && !form.hasResponses)) &&
-						(confirmAction ? (
-							<div
-								role="alertdialog"
-								aria-label="Konfirmasi tindakan"
-								className="space-y-2 rounded-xl border border-border bg-[var(--danger-tint)] p-3"
-							>
-								<p className="font-normal text-caption text-danger">
-									{confirmAction === "close"
-										? "Formulir yang ditutup tidak bisa dibuka lagi dan tidak menerima respons baru."
-										: "Draft formulir beserta pertanyaannya akan dihapus permanen."}
-								</p>
-								<div className="flex gap-2">
-									<Button
-										type="button"
-										size="sm"
-										variant="danger"
-										disabled={
-											closeMutation.isPending || deleteMutation.isPending
-										}
-										onClick={() => {
-											if (confirmAction === "close")
-												closeMutation.mutate({ formId: form.id });
-											else deleteMutation.mutate({ formId: form.id });
-											setConfirmAction(null);
-										}}
-									>
-										{confirmAction === "close" ? "Ya, tutup" : "Ya, hapus"}
-									</Button>
-									<Button
-										type="button"
-										size="sm"
-										variant="ghost"
-										onClick={() => setConfirmAction(null)}
-									>
-										Batal
-									</Button>
-								</div>
-							</div>
-						) : (
-							<Button
-								type="button"
-								size="sm"
-								variant="ghost"
-								className="text-danger"
-								disabled={closeMutation.isPending || deleteMutation.isPending}
-								onClick={() =>
-									setConfirmAction(isPublished ? "close" : "delete")
-								}
-							>
-								{isPublished ? (
-									<Lock className="mr-1.5 size-4" aria-hidden="true" />
-								) : (
-									<Trash2 className="mr-1.5 size-4" aria-hidden="true" />
-								)}
-								{closeMutation.isPending
-									? "Menutup…"
-									: isPublished
-										? "Tutup formulir"
-										: "Hapus draft"}
-							</Button>
-						))}
-				</section>
+				</PenilaianSurface>
 
 				<Segmented
-					label="Navigasi detail formulir"
+					label="Bagian detail formulir"
 					value={detailTab}
 					onChange={setDetailTab}
 					options={[
@@ -443,19 +403,15 @@ export function FormsManagerPanel({
 				/>
 
 				{detailTab === "questions" && (
-					<div className="space-y-3">
+					<div className="space-y-4">
 						{isDraft && pubErrors.length > 0 && (
-							<div
-								role="status"
-								className="rounded-xl border border-border bg-[var(--warning-tint)] px-4 py-3 font-normal text-caption text-warning"
-							>
-								<p className="font-semibold">Syarat sebelum publikasi:</p>
+							<PenilaianCallout tone="warning" title="Syarat sebelum publikasi">
 								<ul className="mt-1 list-disc pl-4">
 									{pubErrors.map((msg) => (
 										<li key={msg}>{msg}</li>
 									))}
 								</ul>
-							</div>
+							</PenilaianCallout>
 						)}
 
 						{isDraft && (
@@ -463,6 +419,7 @@ export function FormsManagerPanel({
 								<Button
 									type="button"
 									size="sm"
+									leftIcon={<Plus className="size-4" aria-hidden="true" />}
 									onClick={() =>
 										setQuestionEditor({
 											open: true,
@@ -471,32 +428,41 @@ export function FormsManagerPanel({
 										})
 									}
 								>
-									<Plus className="mr-1.5 size-4" aria-hidden="true" />
-									Tambah pertanyaan
+									Tambah Pertanyaan
 								</Button>
 								<Button
 									type="button"
 									size="sm"
 									variant="outline"
+									leftIcon={
+										<ListChecks className="size-3.5" aria-hidden="true" />
+									}
 									disabled={saveQuestionsMutation.isPending}
 									onClick={() =>
-										persistQuestions(buildScaleTemplateQuestions("SR_MABA"))
+										form.questions.length
+											? setConfirmTemplate("SR_MABA")
+											: persistQuestions(buildScaleTemplateQuestions("SR_MABA"))
 									}
 								>
-									20 skala (GForm SR/Maba)
+									Templat 20 Skala (SR/Maba)
 								</Button>
 								<Button
 									type="button"
 									size="sm"
 									variant="outline"
+									leftIcon={
+										<ListChecks className="size-3.5" aria-hidden="true" />
+									}
 									disabled={saveQuestionsMutation.isPending}
 									onClick={() =>
-										persistQuestions(
-											buildScaleTemplateQuestions("EXTERNAL_ASUS_DITMAWA"),
-										)
+										form.questions.length
+											? setConfirmTemplate("EXTERNAL_ASUS_DITMAWA")
+											: persistQuestions(
+													buildScaleTemplateQuestions("EXTERNAL_ASUS_DITMAWA"),
+												)
 									}
 								>
-									10 skala (Eksternal)
+									Templat 10 Skala (Eksternal)
 								</Button>
 							</div>
 						)}
@@ -504,30 +470,34 @@ export function FormsManagerPanel({
 						{!form.questions.length ? (
 							<ListMessage
 								title="Belum ada pertanyaan"
-								description="Tambahkan pertanyaan manual atau pakai kerangka cepat di atas."
+								description="Tambahkan pertanyaan manual atau pakai templat cepat di atas."
 							/>
 						) : (
-							<div className="space-y-2">
+							<div className="space-y-2.5">
 								{form.questions.map((q, index) => (
-									<div
+									<PenilaianSurface
 										key={q.id}
-										className="flex items-start gap-2 rounded-2xl border border-border bg-surface p-3.5"
+										className="flex items-start gap-3 p-3.5 sm:p-4"
+										padded={false}
 									>
-										<div className="min-w-0 flex-1">
+										<span className="mt-0.5 grid size-7 shrink-0 place-items-center rounded-lg bg-surface-subtle text-caption text-text-secondary tabular-nums">
+											{index + 1}
+										</span>
+										<div className="min-w-0 flex-1 space-y-0.5">
 											<p className="text-foreground text-subtitle">
-												{index + 1}. {q.title}
+												{q.title}
 												{q.required && (
 													<span className="ml-1 text-danger">*</span>
 												)}
 											</p>
-											<p className="mt-0.5 font-normal text-caption text-text-secondary">
+											<p className="font-normal text-caption text-text-secondary">
 												{FORM_QUESTION_KIND_LABELS[q.kind]}
 												{q.kind === "CHOICE" && q.options
 													? ` · ${q.options.join(", ")}`
 													: ""}
 											</p>
 											{q.description && (
-												<p className="mt-1 font-normal text-caption text-text-secondary">
+												<p className="pt-0.5 font-normal text-caption text-text-secondary">
 													{q.description}
 												</p>
 											)}
@@ -537,7 +507,7 @@ export function FormsManagerPanel({
 											<div className="flex shrink-0 items-center gap-0.5">
 												<button
 													type="button"
-													className="n-icon-btn"
+													className="n-icon-btn disabled:cursor-not-allowed disabled:opacity-40"
 													aria-label={`Naikkan pertanyaan ${index + 1}`}
 													disabled={
 														index === 0 || saveQuestionsMutation.isPending
@@ -552,7 +522,7 @@ export function FormsManagerPanel({
 												</button>
 												<button
 													type="button"
-													className="n-icon-btn"
+													className="n-icon-btn disabled:cursor-not-allowed disabled:opacity-40"
 													aria-label={`Turunkan pertanyaan ${index + 1}`}
 													disabled={
 														index === form.questions.length - 1 ||
@@ -580,7 +550,7 @@ export function FormsManagerPanel({
 												</button>
 												<button
 													type="button"
-													className="n-icon-btn text-danger"
+													className="n-icon-btn text-danger hover:bg-[var(--danger-tint)] hover:text-danger disabled:cursor-not-allowed disabled:opacity-40"
 													aria-label={`Hapus pertanyaan ${index + 1}`}
 													disabled={saveQuestionsMutation.isPending}
 													onClick={() =>
@@ -593,7 +563,7 @@ export function FormsManagerPanel({
 												</button>
 											</div>
 										)}
-									</div>
+									</PenilaianSurface>
 								))}
 							</div>
 						)}
@@ -617,6 +587,69 @@ export function FormsManagerPanel({
 						periodFinal={periodFinal}
 					/>
 				)}
+
+				{/* Confirmation sheets */}
+				<ConfirmSheet
+					open={confirmPublish}
+					title="Publikasikan Formulir?"
+					description={form.title}
+					confirmLabel="Ya, Publikasikan"
+					busy={publishMutation.isPending}
+					onCancel={() => setConfirmPublish(false)}
+					onConfirm={() => publishMutation.mutate({ formId: form.id })}
+				>
+					<p className="text-body text-foreground">
+						Responden langsung dapat mengisi sesuai jadwal. Daftar pertanyaan
+						terkunci setelah formulir dipublikasikan.
+					</p>
+				</ConfirmSheet>
+
+				<ConfirmSheet
+					open={confirmAction !== null}
+					title={confirmAction === "close" ? "Tutup Formulir?" : "Hapus Draft?"}
+					description={form.title}
+					confirmLabel={
+						confirmAction === "close" ? "Ya, Tutup" : "Ya, Hapus Permanen"
+					}
+					danger
+					busy={closeMutation.isPending || deleteMutation.isPending}
+					onCancel={() => setConfirmAction(null)}
+					onConfirm={() => {
+						if (confirmAction === "close") {
+							closeMutation.mutate({ formId: form.id });
+						} else if (confirmAction === "delete") {
+							deleteMutation.mutate({ formId: form.id });
+						}
+					}}
+				>
+					<p className="text-body text-foreground">
+						{confirmAction === "close"
+							? "Formulir yang ditutup tidak dapat dibuka kembali dan berhenti menerima respons baru."
+							: "Draft formulir beserta seluruh pertanyaannya akan dihapus permanen."}
+					</p>
+				</ConfirmSheet>
+
+				<ConfirmSheet
+					open={confirmTemplate !== null}
+					title="Ganti Semua Pertanyaan?"
+					confirmLabel="Ya, Ganti"
+					danger
+					busy={saveQuestionsMutation.isPending}
+					onCancel={() => setConfirmTemplate(null)}
+					onConfirm={() => {
+						if (!confirmTemplate) return;
+						persistQuestions(buildScaleTemplateQuestions(confirmTemplate));
+						setConfirmTemplate(null);
+					}}
+				>
+					<p className="text-body text-foreground">
+						{form.questions.length} pertanyaan yang ada akan diganti kerangka{" "}
+						{confirmTemplate === "SR_MABA"
+							? "20 skala (SR/Maba)"
+							: "10 skala (Eksternal)"}
+						.
+					</p>
+				</ConfirmSheet>
 
 				{questionEditor.open && (
 					<QuestionEditorSheet
@@ -669,11 +702,11 @@ export function FormsManagerPanel({
 						}}
 					/>
 				)}
-			</div>
+			</PenilaianStack>
 		);
 	}
 
-	// ── List view (FORM-01) ──
+	// ── List view ──
 	const forms = listQuery.data ?? [];
 	const locked = periodStatus === "FINAL";
 	const openCreate = () => {
@@ -682,110 +715,189 @@ export function FormsManagerPanel({
 	};
 
 	return (
-		<div className="space-y-4">
-			<div className="flex flex-wrap items-center justify-between gap-3">
-				<div>
-					<h2 className="text-foreground text-subtitle">
-						Formulir Penilaian Kustom
-					</h2>
-					<p className="font-normal text-caption text-text-secondary">
-						Buat instrumen penilaian Sesama SR atau Eksternal
-						(Maba/ASUS/Ditmawa).
-					</p>
-				</div>
-				{/* One primary action: the empty state carries it when there are no forms. */}
-				{!locked && forms.length > 0 && (
-					<Button type="button" onClick={openCreate}>
-						<FilePlus2 className="mr-1.5 size-4" aria-hidden="true" />
-						Buat formulir
-					</Button>
-				)}
-			</div>
-
+		<PenilaianStack>
 			{locked && forms.length > 0 && (
-				<p
-					role="status"
-					className="rounded-xl border border-border bg-[var(--warning-tint)] px-4 py-3 font-normal text-caption text-warning"
-				>
+				<PenilaianCallout tone="warning">
 					Periode ini berstatus FINAL. Pembuatan formulir baru, publikasi, dan
 					pengecualian respons dikunci.
-				</p>
+				</PenilaianCallout>
 			)}
 
-			{listQuery.isLoading ? (
-				<ListSkeleton rows={3} label="Memuat daftar formulir…" />
-			) : listQuery.error ? (
-				<ListMessage
-					alert
-					title="Gagal memuat daftar formulir"
-					description={penilaianErrorMessage(listQuery.error)}
-					action={
-						<Button variant="outline" onClick={() => void listQuery.refetch()}>
-							Coba lagi
+			<DataCard
+				title="Formulir Penilaian"
+				tip="Buat instrumen penilaian Sesama SR atau tautan publik untuk Maba, ASUS, dan Ditmawa."
+				actions={
+					!locked && forms.length > 0 ? (
+						<Button
+							type="button"
+							size="sm"
+							leftIcon={<FilePlus2 className="size-4" aria-hidden="true" />}
+							onClick={openCreate}
+						>
+							Buat Formulir
 						</Button>
-					}
-				/>
-			) : !forms.length ? (
-				<ListMessage
-					icon={<FilePlus2 aria-hidden="true" />}
-					title="Belum ada formulir pada periode ini"
-					description={
-						locked
-							? "Periode ini sudah FINAL, jadi formulir baru tidak bisa dibuat. Pilih periode yang masih terbuka."
-							: "Buat formulir pertama untuk mulai mengumpulkan penilaian SR atau eksternal."
-					}
-					action={
-						locked ? undefined : (
-							<Button type="button" onClick={openCreate}>
-								<FilePlus2 className="mr-1.5 size-4" aria-hidden="true" />
-								Buat formulir
-							</Button>
-						)
-					}
-				/>
-			) : (
-				<>
-					<SectionLabel>Daftar formulir ({forms.length})</SectionLabel>
-					<ListGroup label="Daftar formulir penilaian">
-						{forms.map((item) => {
-							const meta = FORM_STATUS_META[item.status];
-							// Dense one-line meta; the title keeps the row's width.
-							const supporting = [
-								item.audience === "SR"
-									? "Sesama SR"
-									: `Publik · ${item.respondentRole === "MABA" ? "Maba" : FORM_ROLE_LABELS[item.respondentRole]}`,
-								`${item.questionCount} soal`,
-								`${item.responseCount} respons`,
-							].join(" · ");
+					) : undefined
+				}
+			>
+				{listQuery.isLoading ? (
+					<div className="p-4 sm:p-5">
+						<ListSkeleton rows={3} label="Memuat daftar formulir…" />
+					</div>
+				) : listQuery.error ? (
+					<div className="p-4 sm:p-5">
+						<ListMessage
+							alert
+							title="Gagal memuat daftar formulir"
+							description={penilaianErrorMessage(listQuery.error)}
+							action={
+								<Button
+									variant="outline"
+									size="sm"
+									leftIcon={
+										<RefreshCw className="size-3.5" aria-hidden="true" />
+									}
+									onClick={() => void listQuery.refetch()}
+								>
+									Coba lagi
+								</Button>
+							}
+						/>
+					</div>
+				) : !forms.length ? (
+					<div className="p-4 sm:p-5">
+						<ListMessage
+							icon={<FilePlus2 aria-hidden="true" />}
+							title="Belum ada formulir pada periode ini"
+							description={
+								locked
+									? "Periode sudah FINAL. Pilih periode terbuka untuk membuat formulir."
+									: "Buat formulir pertama untuk mulai mengumpulkan penilaian rekan SR atau eksternal."
+							}
+							action={
+								locked ? undefined : (
+									<Button
+										type="button"
+										leftIcon={
+											<FilePlus2 className="size-4" aria-hidden="true" />
+										}
+										onClick={openCreate}
+									>
+										Buat Formulir
+									</Button>
+								)
+							}
+						/>
+					</div>
+				) : (
+					<>
+						<div className="px-4 pb-4 md:hidden">
+							<ListGroup label="Daftar formulir penilaian">
+								{forms.map((item) => {
+									const meta = FORM_STATUS_META[item.status];
+									const supporting = [
+										item.audience === "SR"
+											? "Sesama SR"
+											: `Publik · ${item.respondentRole === "MABA" ? "Maba" : FORM_ROLE_LABELS[item.respondentRole]}`,
+										`${item.questionCount} soal`,
+										`${item.responseCount} respons`,
+									].join(" · ");
 
-							return (
-								<ListRow
-									key={item.id}
-									leading={
-										item.audience === "EXTERNAL" ? (
-											<Globe aria-hidden="true" />
-										) : (
-											<Users aria-hidden="true" />
-										)
-									}
-									tone={meta.tone}
-									title={item.title}
-									supporting={supporting}
-									trailing={
-										<StatusDot tone={meta.tone}>{meta.label}</StatusDot>
-									}
-									chevron
-									onClick={() => {
-										setDetailTab("questions");
-										setConfirmAction(null);
-										setSelectedFormId(item.id);
-									}}
-								/>
-							);
-						})}
-					</ListGroup>
-				</>
-			)}
+									return (
+										<ListRow
+											key={item.id}
+											leading={
+												item.audience === "EXTERNAL" ? (
+													<Globe aria-hidden="true" />
+												) : (
+													<Users aria-hidden="true" />
+												)
+											}
+											tone={meta.tone}
+											title={item.title}
+											supporting={supporting}
+											trailing={
+												<StatusDot tone={meta.tone}>{meta.label}</StatusDot>
+											}
+											chevron
+											onClick={() => {
+												setDetailTab("questions");
+												setConfirmAction(null);
+												setSelectedFormId(item.id);
+											}}
+										/>
+									);
+								})}
+							</ListGroup>
+						</div>
+
+						<div className="hidden overflow-x-auto border-border border-t md:block">
+							<table className="w-full text-left text-body">
+								<thead>
+									<tr className="border-border border-b bg-surface-subtle/50 text-caption text-text-secondary">
+										<th className="px-5 py-3 font-semibold">Judul Formulir</th>
+										<th className="px-3 py-3 font-semibold">Audiens</th>
+										<th className="px-3 py-3 text-right font-semibold">Soal</th>
+										<th className="px-3 py-3 text-right font-semibold">
+											Respons
+										</th>
+										<th className="px-3 py-3 font-semibold">Status</th>
+										<th className="px-5 py-3 text-right font-semibold">Aksi</th>
+									</tr>
+								</thead>
+								<tbody className="divide-y divide-border">
+									{forms.map((item) => {
+										const meta = FORM_STATUS_META[item.status];
+										return (
+											<tr
+												key={item.id}
+												className="transition-colors hover:bg-surface-hover"
+											>
+												<td className="px-5 py-3 font-semibold text-foreground">
+													{item.title}
+												</td>
+												<td className="px-3 py-3 font-normal text-caption text-text-secondary">
+													{item.audience === "SR"
+														? "Sesama SR"
+														: `Publik · ${item.respondentRole === "MABA" ? "Maba" : FORM_ROLE_LABELS[item.respondentRole]}`}
+												</td>
+												<td className="px-3 py-3 text-right font-normal text-caption text-text-secondary tabular-nums">
+													{item.questionCount}
+												</td>
+												<td className="px-3 py-3 text-right font-semibold text-foreground tabular-nums">
+													{item.responseCount}
+												</td>
+												<td className="px-3 py-3">
+													<StatusDot tone={meta.tone}>{meta.label}</StatusDot>
+												</td>
+												<td className="px-5 py-3 text-right">
+													<Button
+														type="button"
+														size="sm"
+														variant="outline"
+														leftIcon={
+															<Settings2
+																className="size-3.5"
+																aria-hidden="true"
+															/>
+														}
+														onClick={() => {
+															setDetailTab("questions");
+															setConfirmAction(null);
+															setSelectedFormId(item.id);
+														}}
+													>
+														Kelola Formulir
+													</Button>
+												</td>
+											</tr>
+										);
+									})}
+								</tbody>
+							</table>
+						</div>
+					</>
+				)}
+			</DataCard>
 
 			{settingsOpen && (
 				<FormSettingsSheet
@@ -796,13 +908,13 @@ export function FormsManagerPanel({
 					existing={editingForm}
 					onSaved={(id) => {
 						toast.success(
-							"Formulir dibuat. Tambahkan pertanyaan sebelum publikasi.",
+							"Formulir dibuat. Lengkapi pertanyaan lalu publikasikan.",
 						);
 						setDetailTab("questions");
 						setSelectedFormId(id);
 					}}
 				/>
 			)}
-		</div>
+		</PenilaianStack>
 	);
 }

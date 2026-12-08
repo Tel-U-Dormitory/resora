@@ -13,7 +13,13 @@ import {
 import type { officialDepartments } from "../organization";
 import type { attendanceSessions } from "./attendance";
 import { user } from "./auth";
-import { committeePositionCodes, committees } from "./committee";
+import { committees } from "./committee";
+
+export type EventActivityClassification =
+	| "REGULAR_EVENT"
+	| "RAPAT_ALL_PANITIA"
+	| "RAPAT_DEPARTEMEN"
+	| "SIDAK";
 
 export type RosterCriteria = {
 	allSr: boolean;
@@ -47,6 +53,10 @@ export const events = pgTable(
 		attendanceScoringMode: text(
 			"attendance_scoring_mode",
 		).$type<AttendanceScoringMode>(),
+		activityClassification: text("activity_classification")
+			.$type<EventActivityClassification>()
+			.notNull()
+			.default("REGULAR_EVENT"),
 		startsAt: timestamp("starts_at", { withTimezone: true }).notNull(),
 		endsAt: timestamp("ends_at", { withTimezone: true }).notNull(),
 		rosterCriteria: jsonb("roster_criteria").$type<RosterCriteria>().notNull(),
@@ -82,6 +92,10 @@ export const events = pgTable(
 			sql`${t.attendanceScoringMode} IN ('INCLUDED', 'EXCLUDED')`,
 		),
 		check(
+			"events_activity_classification",
+			sql`${t.activityClassification} IN ('REGULAR_EVENT', 'RAPAT_ALL_PANITIA', 'RAPAT_DEPARTEMEN', 'SIDAK')`,
+		),
+		check(
 			"events_visibility",
 			sql`${t.visibility} IN ('VISIBLE', 'HIDDEN', 'ARCHIVED')`,
 		),
@@ -113,9 +127,7 @@ export const eventParticipants = pgTable(
 		buildingCode: text("snapshot_building_code").notNull(),
 		buildingName: text("snapshot_building_name").notNull(),
 		committeeDivision: text("snapshot_committee_division"),
-		committeePosition: text("snapshot_committee_position").$type<
-			(typeof committeePositionCodes)[number]
-		>(),
+		committeePosition: text("snapshot_committee_position"),
 		invitedAt: timestamp("invited_at", { withTimezone: true })
 			.defaultNow()
 			.notNull(),
@@ -124,7 +136,7 @@ export const eventParticipants = pgTable(
 		primaryKey({ columns: [t.eventId, t.userId] }),
 		check(
 			"event_participants_committee_snapshot",
-			sql`(${t.committeeDivision} IS NULL AND ${t.committeePosition} IS NULL) OR (${t.committeeDivision} IS NOT NULL AND length(btrim(${t.committeeDivision})) > 0 AND ${t.committeePosition} IS NOT NULL AND ${t.committeePosition} IN (${sql.raw(committeePositionCodes.map((code) => `'${code}'`).join(", "))}))`,
+			sql`(${t.committeeDivision} IS NULL AND ${t.committeePosition} IS NULL) OR (${t.committeeDivision} IS NOT NULL AND length(btrim(${t.committeeDivision})) > 0 AND ${t.committeePosition} IS NOT NULL AND ${t.committeePosition} ~ '^[A-Z0-9_]{2,32}$')`,
 		),
 		index("event_participants_user_event_idx").on(t.userId, t.eventId),
 	],

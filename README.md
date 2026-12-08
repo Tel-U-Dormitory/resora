@@ -6,18 +6,14 @@ The current implementation follows an enforced modular monolith with Identity,
 Events, Committee, Attendance and Broadcast. See [current architecture](docs/architecture.md),
 [data ownership](docs/module-data-ownership.md) and [ADR 0006](docs/decisions/0006-modular-monolith.md).
 Run `pnpm check:architecture` to verify boundaries. The structural refactor preserves
-existing business behavior and requires no new database migration. See the
-[folder/test conventions and phase evidence](docs/modular-maintainability.md) for the
-latest cleanup; small unit tests remain colocated and integration/fixtures have dedicated folders.
+existing business behavior and requires no new database migration; small unit tests remain colocated and integration/fixtures have dedicated folders.
 
 ## Features
 
 The public dormitory site lives in the separate `landing-page-asrama` repository.
 RESORA owns the CMS backend/editor and exposes a read-only HTTP API; no landing source
-or dependencies are included in this workspace. See the [API contract](docs/modules/cms/landing-page-api-contract.md),
-[development using application .env](docs/modules/cms/local-development.md), and
-[repository separation](docs/modules/cms/repository-separation.md), and
-[configuration audit](docs/modules/cms/configuration-audit.md).
+or dependencies are included in this workspace. See the [API contract](docs/modules/cms/landing-page-api-contract.md) and
+[development using application .env](docs/modules/cms/local-development.md).
 
 - **TypeScript** - For type safety and improved developer experience
 - **Next.js** - Full-stack React framework
@@ -43,7 +39,7 @@ pnpm install --frozen-lockfile
 
 Workspace packages, the shared dependency catalog, the Varlock `@next/env` override and native build-script allowlist live in `pnpm-workspace.yaml`. Commit `pnpm-lock.yaml`; do not run `bun install`. Bun remains the backend runtime and smoke-test runner.
 
-If PowerShell blocks the Corepack `.ps1` shim, use `pnpm.cmd` without changing execution policy. See [migration verification and compatibility notes](docs/pnpm-migration.md).
+If PowerShell blocks the Corepack `.ps1` shim, use `pnpm.cmd` without changing execution policy.
 
 ## Database Setup
 

@@ -12,12 +12,12 @@
 
 - [FR Modul Sistem — Tab P1-01 Penilaian & Analitik](https://docs.google.com/spreadsheets/d/1oDqX5oEaxT7wscJVUJHIsRL_y6rlSXeiVOiDTx2hr2Y/edit#gid=0): `A1:G38` (diperbarui 27 November 2026) sebagai sumber keputusan `FR-EVAL-001` s.d. `FR-EVAL-037` (**36 Approved, 1 Pending, 0 Rejected**).
 - [Pedoman Pembuatan Website Penilaian Senior Resident (SR)](https://docs.google.com/document/d/1u197d9Oc9rMYkhFSkvo6Gv_DOCrQfMyiJhn9FeKyg8o/edit) (27 November 2026): acuan resmi rumus perhitungan, bobot komponen, indikator, aturan kehadiran, penambahan/pengurangan poin, evaluasi eksternal, dan struktur rekapitulasi yang dirujuk oleh kolom *Catatan Review PM*.
-- [FR Modul Sistem — Tab P1-04 Dashboard RESORA](https://docs.google.com/spreadsheets/d/1oDqX5oEaxT7wscJVUJHIsRL_y6rlSXeiVOiDTx2hr2Y/edit#gid=103) (`FR-DASH-001` s.d. `FR-DASH-009`, khususnya `FR-DASH-003`) serta [kontrak discovery Dashboard](../dashboard/DASH-01-discovery.md) dan [kesiapan integrasi DASH-05](../dashboard/DASH-05-integration.md) untuk batas penyediaan ringkasan penilaian ke Dashboard Utama RESORA.
+- [FR Modul Sistem — Tab P1-04 Dashboard RESORA](https://docs.google.com/spreadsheets/d/1oDqX5oEaxT7wscJVUJHIsRL_y6rlSXeiVOiDTx2hr2Y/edit#gid=103) (`FR-DASH-001` s.d. `FR-DASH-009`, khususnya `FR-DASH-003`) dan [PRD Dashboard](../dashboard/prd.md) untuk batas penyediaan ringkasan penilaian ke Dashboard Utama RESORA.
 - [FR Modul Sistem — Tab P3-01 Penilaian Sesama SR & P3-02 Penilaian Maba ke SR](https://docs.google.com/spreadsheets/d/1oDqX5oEaxT7wscJVUJHIsRL_y6rlSXeiVOiDTx2hr2Y/edit#gid=301): seluruh baris berstatus **Pending** (scope P3). Kuesioner in-app sesama SR dan survei in-app Maba **bukan** scope P1-01; pada P1-01, penilaian GForm SR/Maba masuk melalui fitur **impor file respons GForm** (`FR-EVAL-015`, `FR-EVAL-033`).
 - [PRD sistem](../../prd.md), [Technical Architecture](../../architecture.md), [Data Ownership](../../module-data-ownership.md), [ADR 0006](../../decisions/0006-modular-monolith.md), dan [Design System RESORA v1.1](../../design-system.md) berlaku penuh untuk autentikasi, otorisasi server-side, isolasi tabel domain, dan standar UI/UX.
 - Referensi backlog Jira: Epic [RSA-5](https://telkomdormitory.atlassian.net/browse/RSA-5) beserta item terkait yang tercatat pada arsitektur/dokumen proyek ([RSA-11](https://telkomdormitory.atlassian.net/browse/RSA-11) impor penilaian, [RSA-13](https://telkomdormitory.atlassian.net/browse/RSA-13) analitik/ringkasan penilaian, [RSA-15](https://telkomdormitory.atlassian.net/browse/RSA-15) ekspor penilaian, serta [RSA-27](https://telkomdormitory.atlassian.net/browse/RSA-27) dan [RSA-28](https://telkomdormitory.atlassian.net/browse/RSA-28) untuk keputusan ambang batas & hak akses HCO). Sesuai arahan PM 25 November 2026, sumber kebenaran keputusan persyaratan adalah spreadsheet PM dan koordinasi WA; Jira berfungsi sebagai referensi item backlog.
 
-PRD ini mendefinisikan perilaku bisnis, rumus perhitungan yang telah disahkan, matriks hak akses, dan batas persetujuan. Rencana fase implementasi, urutan kerja, dan prompt per fase berada di [roadmap.md](roadmap.md).
+PRD ini mendefinisikan perilaku bisnis, rumus perhitungan yang telah disahkan, matriks hak akses, dan batas persetujuan.
 
 ---
 
@@ -85,19 +85,22 @@ Berdasarkan tab `P1-01 Penilaian & Analitik` yang diperbarui PM pada **27 Novemb
 | `FR-EVAL-031` | Kirim penilaian event untuk setiap SR yang tercantum pada roster event | PIC, Kadiv, Wakadiv, dan anggota yang terlibat sebagai evaluator eligible | **Approved** | RSA-5 · Wajib menilai seluruh target roster selain diri sendiri; 4 indikator 0–100 |
 | `FR-EVAL-032` | Kirim penilaian departemen untuk anggota departemen pada periode triwulanan | Kadiv (penilai); anggota departemen terkait (target); HCO (pengelola periode) | **Approved** | RSA-5 · Hanya Kadiv; Sekdep bukan penilai; 4 indikator 0–100 |
 | `FR-EVAL-033` | Impor dan rekap respons GForm SR/Maba untuk penilaian SR dalam gedung yang sama | HCO (impor/kelola); SR dan Maba (responden eksternal); SR (target) | **Approved** | RSA-11 · 20 soal skala 1–5 tiap 3 bln; simpan respons individual lengkap; impor file, bukan form in-app |
-| `FR-EVAL-034` | Gunakan Attendance RESORA sebagai sumber utama poin kehadiran dengan fallback input manual/impor | HCO (pengelola); modul Attendance RESORA (sumber utama); SR (subjek) | **Approved** | RSA-5 · Rapat All Panitia/Event seluruh SR (maks 10), sebagian panitia (maks 6; faktor 0,6), Sidak (configurable); 5K pending |
+| `FR-EVAL-034` | Gunakan Attendance RESORA dan izin 5K/Non-5K/Terlambat terverifikasi sebagai sumber poin kehadiran otomatis | HCO (verifikasi izin & input manual di Kelola Event); modul Attendance RESORA (sumber utama); SR (subjek) | **Approved (Diperbarui 8 Des 2026)** | Pedoman §7.4 · Rapat All Panitia/Event seluruh SR (maks 10), sebagian panitia (maks 6; faktor 0,6), Sidak (configurable). Input kehadiran manual hanya di Kelola Event; Penilaian membaca hasil otomatis & izin `APPROVED` (izin ditolak/pending tetap dihitung tidak hadir/terlambat tanpa izin). |
 | `FR-EVAL-035` | Ajukan dan setujui transaksi penambahan atau pengurangan poin SR | Kadiv (pengaju); HCO/Inti (verifikator & penyetuju); SR (penerima) | **Approved** | RSA-5 · Hanya transaksi disetujui HCO/Inti yang masuk total poin bersih |
 | `FR-EVAL-036` | Kirim dan kelola komentar/masukan penilaian yang anonim terhadap SR yang dinilai | SR/responden (pemberi); HCO & SUPERADMIN (lihat identitas & isi); SR target (tidak melihat) | **Approved (Rilis 27/11)** | Akses baca komentar & identitas penilai disetujui untuk **HCO aktif dan SUPERADMIN** (D07); moderasi komentar anonim mandiri tetap tidak dibuka. |
 | `FR-EVAL-037` | Finalisasi hasil penilaian KPI per periode dan kelola pembukaan revisi | HCO (finalisasi & buka revisi); Inti (lihat pra-final); role lain (hasil final sesuai matriks) | **Approved** | RSA-5 · Finalisasi diblokir jika belum lengkap; revisi pasca-final wajib alasan, versi baru, dan audit |
 
 ### Di luar scope implementasi (Out of Scope & Guardrails)
 
-1. **`FR-EVAL-036` (Pending):** Fitur pengiriman dan moderasi komentar anonim mandiri serta kebijakan pengecualian `SUPERADMIN` atas komentar masih **Pending**. Komentar/feedback yang terbawa dari impor GForm (`FR-EVAL-033`) atau form penilaian hanya boleh disimpan secara internal dan hanya dapat dibaca oleh **HCO**; jangan membuka UI komentar anonim mandiri atau mengekspos komentar ke role lain (termasuk SUPERADMIN) sebelum keputusan PM keluar.
-2. **Kuesioner In-App P3-01 & P3-02 (Pending):** Pembuatan kuesioner in-app penilaian sesama SR (`FR-PEER-001`–`024`) dan survei in-app Maba ke SR (`FR-MABA-001`–`024`) berada di tab P3 yang seluruhnya **Pending**. Untuk P1-01, respons GForm SR/Maba (20 soal) dan GForm Eksternal ASUS/Ditmawa (10 soal) diproses melalui **impor file** oleh HCO (`FR-EVAL-015`, `FR-EVAL-033`).
-3. **Ambang kinerja pribadi (`FR-EVAL-028` / `RSA-27`):** Nilai ambang (*threshold*) "memenuhi standar / perlu peningkatan" belum ditetapkan HCO/PM. Sistem harus menyiapkan dukungan konfigurasi/tampilan status bila ambang resmi telah dikonfigurasi oleh HCO, tetapi **dilarang mengarang angka threshold default atau melabeli status kinerja SR secara otomatis** ketika ambang belum ditetapkan.
-4. **Definisi Izin 5K (`FR-EVAL-008`, `FR-EVAL-034`):** Definisi resmi alasan 5K belum diberikan oleh HCO/PM. Jangan mengaktifkan pemetaan otomatis status izin 5K sebelum ketentuan resmi dikunci.
-5. **Pembobotan Evaluasi Eksternal (`FR-EVAL-010`):** Belum ada bobot resmi untuk evaluasi ASUS/Ditmawa; nilainya (rentang 10–50) wajib tetap terpisah dan tidak boleh dimasukkan ke total nilai kinerja berbobot.
-6. **Login Aktor Eksternal (`MAHASISWA`, `ASUS`, `DITMAWA`):** Sesuai [PRD Sistem §3](../../prd.md#3-primary-actors-and-permission-model), mekanisme login untuk `MAHASISWA`, `ASUS`, dan `DITMAWA` masih *Deferred*. Jangan membangun sistem autentikasi baru untuk mahasiswa atau pihak eksternal di modul ini.
+1. **`FR-EVAL-036` (Komentar Penilaian — Terimplementasi):** HCO aktif dan `SUPERADMIN` berhak membaca/memoderasi komentar (`listCommentsForModeration`, `moderateComment`), dan pemberi komentar melihat komentar anonim yang dikirimnya (`ownAnonymousComments`). SR target tetap tidak melihat komentar atau identitas penilai.
+2. **Kuesioner In-App P3-01 & P3-02 (`evaluation_forms` — Terimplementasi):** Formulir penilaian in-app (`/penilaian/isi`, `/f/[token]`, `penilaian.forms.*`) sudah terimplementasi di DB dan API sebagai jalur pelengkap di samping impor Google Form / Google Sheets (`evaluation_sheet_sources`).
+3. **Ambang kinerja pribadi (`FR-EVAL-028` / `RSA-27`):** Nilai ambang (*threshold*) "memenuhi standar / perlu peningkatan" dikonfigurasi per periode; bila belum ditetapkan, sistem tidak mengarang angka default atau melabeli status kinerja SR secara otomatis.
+4. **Definisi & Tata Kelola Izin 5K (`FR-EVAL-008`, `FR-EVAL-034`, Diperbarui 8 Des 2026):** Pengajuan izin (`LATE_EXCUSED`, `ABSENT_5K`, `ABSENT_NON_5K`) dilakukan SR di modul Absensi (`/attendance/history` atau via tombol **Izin** di `/scan`) dan Detail Event (`/events/[eventId]`); izin pasca-event (`CLOSED` atau melewati `endsAt`) dibatasi khusus `ABSENT_5K` kategori darurat/kemalangan (`Kecelakaan / Kemalangan`, `Keluarga / Kedukaan`, `Kesehatan / Sakit`, `Kondisi Darurat`). Verifikasi Setujui/Tolak oleh HCO dilakukan **hanya** di **Kelola Event → Tab Kehadiran**. Daftar label 5K dapat disesuaikan HCO di Konfigurasi Awal Penilaian.
+5. **Pemisahan Modul & Pembaruan Otomatisasi (8 Des 2026):**
+   - **Orkestrator Penilaian:** Modul Penilaian tidak menyediakan approval izin maupun input kehadiran manual baru (keduanya ditangani di Kelola Event / Absensi); Penilaian menangani konfigurasi periode/triwulan (`generateQuarterlyPeriods` otomatis mengisi jadwal default 6 instrumen), master jabatan `committee_position_catalog`, relasi penilai otomatis, transaksi poin, input/edit nilai manual (`EVALUATION_MANUAL_MANAGE`), moderasi komentar, dan rekap periode/tahunan.
+   - **Penutupan Event (`CLOSED`):** Event yang ditutup HCO (`CLOSED`) langsung membuka jendela penilaian rekan event (`eventEnded = true`), dan indikator langkah 3 **Alur & Pantau** hanya berstatus `Lengkap` bila `upcomingEvents === 0`.
+6. **Pembobotan Evaluasi Eksternal (`FR-EVAL-010`):** Belum ada bobot resmi untuk evaluasi ASUS/Ditmawa; nilainya (rentang 10–50) wajib tetap terpisah dan tidak boleh dimasukkan ke total nilai kinerja berbobot.
+7. **Login Aktor Eksternal (`MAHASISWA`, `ASUS`, `DITMAWA`):** Sesuai [PRD Sistem §3](../../prd.md#3-primary-actors-and-permission-model), mekanisme login untuk `MAHASISWA`, `ASUS`, dan `DITMAWA` masih *Deferred*. Jangan membangun sistem autentikasi baru untuk mahasiswa atau pihak eksternal di modul ini.
 
 ---
 
@@ -113,7 +116,7 @@ Semua pemeriksaan hak akses wajib ditegakkan di server (*server-enforced authori
 | **Inti** | `actor = 'SR'` aktif, tenure `ACTIVE`, `departmentCode = 'INTI'` (`KETUM`, `WAKETUM`, `SEKRETARIS`, `BENDAHARA`) | Melihat status dan hasil pra-final maupun final lintas SR (tanpa identitas penilai/komentar), serta menyetujui transaksi poin tambahan/pengurangan (`FR-EVAL-035`). |
 | **KADEP / Kadiv** | `actor = 'SR'` aktif, tenure `ACTIVE`, `positionCode = 'KADEP'` pada departemen non-INTI (atau `committeePosition = 'KADEP'` pada konteks kepanitiaan event) | Sesuai keputusan PM di [PRD Sistem §3](../../prd.md#3-primary-actors-and-permission-model), `KADEP` menggantikan istilah lama `KADIV` untuk jabatan struktural departemen. Sebagai penilai departemen (`FR-EVAL-032`) dan pengaju poin (`FR-EVAL-035`), hanya `KADEP` struktural yang berwenang; `SEKDEP` tidak menjadi penilai departemen. |
 | **Sekdep** | `actor = 'SR'` aktif, tenure `ACTIVE`, `positionCode = 'SEKDEP'` | Tidak menilai evaluasi departemen (`FR-EVAL-006`, `032`). Hanya dapat melihat penilaian event yang dikirimnya sendiri serta hasil akhir pribadinya sebagai SR setelah final. |
-| **Evaluator Event (`PIC, Kadiv, Wakadiv, Anggota terlibat`)** | Peserta aktif dalam snapshot roster event (`event_participants`) sesuai peran kepanitiaan/keterlibatan | Menilai seluruh SR lain pada roster event tersebut (`FR-EVAL-003`, `031`) dan melihat penilaian yang dikirimnya sendiri. Pemetaan kode jabatan kepanitiaan (`PIC1`, `PIC2`, `PJ`, `KADEP`, `SEKDEP`, `ANGGOTA`) diatur pada keputusan D02. |
+| **Evaluator Event (`PIC, Kadiv, Wakadiv, Anggota terlibat`)** | Peserta aktif dalam snapshot roster event (`event_participants`) sesuai peran kepanitiaan/keterlibatan | Menilai seluruh SR lain pada roster event tersebut (`FR-EVAL-003`, `031`) dan melihat penilaian yang dikirimnya sendiri. Master jabatan kepanitiaan dikelola di `committee_position_catalog` (`PIC`, `KADIV`, `SEKRE`, `BENDAHARA`, `ANGGOTA`) dengan `evaluationScope` (`ALL_ROSTER` / `DIVISION_MEMBERS` / `NONE`). |
 | **Pimpinan SR** | Disebut pada `FR-EVAL-002`–`009`, `012`–`013`, `022`–`026`, `030` | `FR-EVAL-026` menetapkan: *"Pemetaan role Pimpinan SR ke MOD-07 harus diverifikasi"*. Tidak ada kode jabatan/aktor `PIMPINAN_SR` di database Identity. Sampai PM memverifikasi D06, jangan membuat role/privilege baru di luar `INTI` dan `KADEP` yang sudah sah. |
 | **SR Aktif** | `actor = 'SR'` aktif dengan assignment valid | Melihat rekap dan detail komponen **diri sendiri hanya setelah periode berstatus `FINAL`** (`FR-EVAL-002`, `027`), tanpa identitas penilai, tanpa komentar, dan tanpa respons individual. |
 | **Ditmawa / ASUS** | `actor = 'DITMAWA' | 'ASUS'` (login *Deferred* di PRD Sistem §3) | Hanya berhak atas **agregat final** (`FR-EVAL-002`, `022`, `025`, `026`, `030`), bukan detail individual SR. Karena login Ditmawa/ASUS belum diaktifkan pada pilot SR, penyampaian laporan agregat final dilakukan melalui ekspor berizin oleh HCO/Inti sampai onboarding aktor eksternal disetujui (lihat D06). |
@@ -129,9 +132,9 @@ Semua pemeriksaan hak akses wajib ditegakkan di server (*server-enforced authori
 | Impor & pratinjau GForm SR/Maba & Eksternal (`FR-EVAL-015`–`018`, `033`) | **Ya** | Ditolak (hanya lihat hasil) | Ditolak | Ditolak | Ditolak | **Ya** |
 | Ajukan transaksi poin tambahan/pengurangan (`FR-EVAL-035`) | Lihat & verifikasi (atau ajukan jika KADEP HCO) | Lihat & verifikasi | **Ya** (ajukan; lihat pengajuan sendiri) | Ditolak | Ditolak | **Ya** |
 | Setujui / tolak transaksi poin tambahan/pengurangan (`FR-EVAL-035`) | **Ya** | **Ya** | Ditolak (kecuali KADEP HCO) | Ditolak | Ditolak | **Ya** |
-| Lihat hasil & kelengkapan **Pra-Final** (`FR-EVAL-002`, `011`, `020`, `029`, `037`) | **Ya** (seluruh SR) | **Ya** (seluruh SR, tanpa identitas penilai/komentar) | **Ditolak** (hanya kiriman penilaian yang dibuat sendiri) | **Ditolak** (hanya kiriman penilaian yang dibuat sendiri) | **Ditolak** | **Ya** (tanpa komentar sampai D07 diputuskan) |
-| Lihat hasil, rincian komponen, & dashboard analitik **Setelah Final** (`FR-EVAL-002`, `012`, `022`–`027`, `030`) | **Ya** (seluruh SR detail) | **Ya** (seluruh SR detail, tanpa identitas penilai/komentar) | **Ya** (seluruh SR detail sesuai `FR-EVAL-026`/`030`, tanpa identitas penilai/komentar) | Hanya kiriman sendiri & hasil pribadi sebagai SR | **Hanya hasil pribadi sendiri** (tanpa identitas penilai, komentar, atau respons individual) | **Ya** (lintas periode, tanpa komentar sampai D07 diputuskan) |
-| Lihat identitas mentah pemberi penilaian / responden & isi komentar (`FR-EVAL-002`, `030`, `033`, `036`) | **Ya** (hanya HCO) | **Ditolak** | **Ditolak** | **Ditolak** | **Ditolak** | **Pending (D07)** — ditahan sampai keputusan PM |
+| Lihat hasil & kelengkapan **Pra-Final** (`FR-EVAL-002`, `011`, `020`, `029`, `037`) | **Ya** (seluruh SR) | **Ya** (seluruh SR, tanpa identitas penilai/komentar) | **Ditolak** (hanya kiriman penilaian yang dibuat sendiri) | **Ditolak** (hanya kiriman penilaian yang dibuat sendiri) | **Ditolak** | **Ya** |
+| Lihat hasil, rincian komponen, & dashboard analitik **Setelah Final** (`FR-EVAL-002`, `012`, `022`–`027`, `030`) | **Ya** (seluruh SR detail) | **Ya** (seluruh SR detail, tanpa identitas penilai/komentar) | **Ya** (seluruh SR detail sesuai `FR-EVAL-026`/`030`, tanpa identitas penilai/komentar) | Hanya kiriman sendiri & hasil pribadi sebagai SR | **Hanya hasil pribadi sendiri** (tanpa identitas penilai, komentar, atau respons individual) | **Ya** (lintas periode) |
+| Lihat identitas mentah pemberi penilaian / responden & isi/moderasi komentar (`FR-EVAL-002`, `030`, `033`, `036`) | **Ya** | **Ditolak** | **Ditolak** | **Ditolak** | **Ditolak** (hanya lihat komentar anonim yang dikirim sendiri) | **Ya** |
 | Koreksi nilai dengan alasan, finalisasi periode, & buka revisi berversi (`FR-EVAL-019`, `020`, `037`) | **Ya** (dengan alasan & audit atomik) | Ditolak | Ditolak | Ditolak | Ditolak | **Ya** (dengan alasan & audit atomik) |
 | Ekspor rekap penilaian (`FR-EVAL-021`) | Sesuai scope baca HCO | Sesuai scope baca Inti (tanpa identitas penilai/komentar) | Sesuai scope baca KADEP setelah final (tanpa identitas penilai/komentar) | Sesuai scope baca sendiri | Hanya rekap pribadi setelah final | Sesuai scope baca SUPERADMIN |
 
@@ -168,7 +171,7 @@ Semua pemeriksaan hak akses wajib ditegakkan di server (*server-enforced authori
    - `Kontribusi` (0–100): keaktifan dan kontribusi terhadap keberhasilan kegiatan.
    - Penilai memberikan skor langsung dalam rentang integer/numerik `0–100` untuk masing-masing indikator (bukan pengurangan dari 100).
 3. **Evaluator & Target:**
-   - Penilai event terdiri dari **PIC, Kadiv, Wakadiv, dan anggota yang terlibat** (`FR-EVAL-003`, `031`).
+   - Penilai event ditentukan berdasarkan `committee_position_catalog.evaluationScope` (default: `PIC`, `KADIV`, `SEKRE`, `BENDAHARA`, `ANGGOTA`) pada roster kepanitiaan event (`FR-EVAL-003`, `031`).
    - Target penilaian adalah seluruh SR yang tercantum dalam roster event tersebut.
    - Setiap evaluator eligible **wajib** menilai seluruh target pada roster event **kecuali dirinya sendiri** (*self-evaluation* ditolak server).
    - Pengiriman ganda untuk kombinasi `(periode, event, evaluator, target)` yang sama ditolak (`FR-EVAL-018`, `031`).
@@ -247,16 +250,13 @@ Semua pemeriksaan hak akses wajib ditegakkan di server (*server-enforced authori
      - Terlambat tanpa izin, maksimal 15 menit: `7` (atau `4,2`)
      - Terlambat melebihi 15 menit dengan izin: `6` (atau `3,6`)
      - Terlambat melebihi 15 menit tanpa izin: `5` (atau `3,0`)
-     - Izin dengan alasan 5K: `4` (atau `2,4`) — **Status: Pending / Ditahan** karena definisi 5K belum diberikan (`FR-EVAL-008`, `034`).
+     - Izin dengan alasan 5K: `4` (atau `2,4`) — aktif memakai `ABSENT_5K` + `custom5kCategories` yang dapat dikonfigurasi HCO.
      - Izin di luar alasan 5K: `3` (atau `1,8`)
      - Alfa tanpa keterangan: `0`
    - Total poin kehadiran bersifat akumulatif ($\sum \text{Poin Kegiatan}$), tanpa batas maksimal total, tidak dikonversi ke persentase, dan terpisah dari nilai berbobot.
-3. **Batas Arsitektur & Hasil Inspeksi Commit Origin `attendance-points` (20–21 November 2026):**
-   - Inspeksi terhadap commit `origin` sekitar 6–7 hari lalu (`1881017`, `b9a0908`, `38de793`, `3c1489e`, `3537b58`, `99bfe6f`, `8cdb30e` pada `feat/attendance-points-event-filter` serta `3389451`, `88aff3c`, `b521701` pada `fix/attendance-points-uat`) menunjukkan bahwa fitur **Rekap Poin Kehadiran SR (F1–F3)** sudah di-merge ke `dev` di modul `attendance` & `events`:
-     - `events.attendanceScoringMode` (`INCLUDED` | `EXCLUDED` | `null`) dikelola oleh `KADEP HCO` / `SUPERADMIN` dengan audit otomatis.
-     - `attendance.pointsRecap` & `exportPointsCsv` (dapat diakses seluruh HCO aktif dan `SUPERADMIN`) menghitung akumulasi poin dari event `CLOSED` dalam rentang `sr_periods` memakai aturan maksimal `10` (jika `organizationContext = 'SR'` dan `allSr = true` tanpa `exclude`) atau `6` (`0.6`, termasuk kepanitiaan) dengan skor `EARLY`/`ON_TIME` (`10`/`6`), `LATE <= 15m` setelah *grace* (`7`/`4.2`), `LATE > 15m` (`5`/`3`), dan `ABSENT` (`0`).
-   - **Celah terhadap Pedoman §7 & `FR-EVAL-008`/`034`:** Implementasi F1–F3 di `attendance` belum mencakup status *"terlambat dengan izin"* (`8`/`4.8` & `6`/`3.6`), *"izin di luar 5K"* (`3`/`1.8`), *"izin 5K"* (`4`/`2.4` — definisi 5K masih pending), maupun kegiatan **Sidak** dengan poin maksimal dinamis yang diatur Admin/HCO, serta belum memuat komponen Penilaian Kinerja Berbobot (Event Tahunan/Bulanan/Mingguan, Departemen, GForm, Eksternal, Poin Tambahan/Pengurangan, Finalisasi).
-   - **Penyesuaian:** Modul `penilaian` tetap mempertahankan `attendance.pointsRecap` F1–F3 sebagai **sumber utama** poin kehadiran dari modul Attendance RESORA tanpa merusak perilaku atau tes Attendance yang sudah berjalan, dan menambahkan entri fallback manual/impor teraudit di `penilaian` (termasuk dukungan jenis kegiatan `RAPAT_ALL_PANITIA`, `EVENT_BESAR`, `EVENT_SEBAGIAN`, `SIDAK` dengan `maxPoints` terkonfigurasi serta status izin non-5K; status `5K` tetap ditahan sampai definisi 5K disahkan).
+3. **Implementasi Terkini (8 Desember 2026):**
+   - Modul `attendance` & `events` mengelola `events.attendanceScoringMode` (`INCLUDED` | `EXCLUDED` | `null`), pengajuan izin (`attendance_excuse_requests`: `LATE_EXCUSED`, `ABSENT_5K`, `ABSENT_NON_5K`), verifikasi izin + input kehadiran manual oleh HCO di **Kelola Event → Tab Kehadiran**, serta `attendance.pointsRecap` & `exportPointsCsv`.
+   - Modul `penilaian` membaca `attendance.pointsRecap` & izin terverifikasi (`APPROVED`) dari Attendance sebagai sumber utama poin kehadiran otomatis, serta mendukung input/koreksi skor manual teraudit (`upsertManualScore` dengan izin `EVALUATION_MANUAL_MANAGE`), `generateQuarterlyPeriods`, sinkronisasi Google Sheets (`evaluation_sheet_sources`), dan rekap tahunan (`annualRecap`).
 
 ### 5.7 Transaksi penambahan dan pengurangan poin SR — `FR-EVAL-009`, `035`
 
@@ -311,8 +311,8 @@ Semua pemeriksaan hak akses wajib ditegakkan di server (*server-enforced authori
 3. **Ekspor Rekap Penilaian (`FR-EVAL-021`, `RSA-15`):**
    - Setiap role yang memiliki hak baca dapat mengekspor rekap penilaian **hanya untuk cakupan baris (SR) dan kolom (field) yang identik dengan hak baca tampilan role tersebut**.
    - Server melakukan pemfilteran baris dan proyeksi kolom sebelum membentuk file ekspor (CSV/XLSX); identitas penilai, ID responden mentah, dan komentar anonim dilarang masuk ke file ekspor untuk role selain yang berwenang.
-4. **Kontrak Sumber untuk P1-04 Dashboard Utama RESORA (`FR-DASH-003`, `DASH-01`, `DASH-05`):**
-   - Sesuai arsitektur P1-04 ([PRD Sistem §2](../../prd.md#2-governance-and-sources-of-truth) & [DASH-01](../dashboard/DASH-01-discovery.md)), Dashboard Utama RESORA adalah satu modul **frontend** yang mengonsumsi ringkasan berizin dari API modul sumber dan **tidak menghitung ulang skor atau persentase kelengkapan di frontend**.
+4. **Kontrak Sumber untuk P1-04 Dashboard Utama RESORA (`FR-DASH-003`):**
+   - Sesuai arsitektur P1-04 ([PRD Sistem §2](../../prd.md#2-governance-and-sources-of-truth)), Dashboard Utama RESORA adalah satu modul **frontend** yang mengonsumsi ringkasan berizin dari API modul sumber dan **tidak menghitung ulang skor atau persentase kelengkapan di frontend**.
    - Modul Penilaian menyediakan endpoint ringkasan sumber yang mengembalikan:
      - **Mode Personal (SR aktif):** `finalScore` (nilai akhir pribadi jika periode aktif sudah `FINAL`; status `not_assessed` / `unavailable` jika belum final) dan `completionPercentage` untuk periode evaluasi aktif.
      - **Mode Manajemen (HCO, Inti, KADEP, SUPERADMIN sesuai aturan pra-final/final):** `averageScore` (rata-rata nilai SR), `completionPercentage` (persentase kelengkapan), `assessedCount` (jumlah SR sudah lengkap dinilai), `unassessedCount` (jumlah SR belum lengkap dinilai), serta label `periodName` periode evaluasi aktif.
@@ -351,7 +351,7 @@ Sesuai arahan PM 25–27 November 2026:
 | **D06** | **Pemetaan role `Pimpinan SR` (`FR-EVAL-026`) dan penyampaian agregat final `Ditmawa` tanpa login eksternal** (`FR-EVAL-002`, `022`, `025`, `026`, `030`) | **TBD — Verifikasi PM** | 1. `FR-EVAL-026` mencatat: *"Pemetaan role Pimpinan SR ke MOD-07 harus diverifikasi"*. Pada kamus organisasi RESORA (`packages/db/src/organization.ts`), kepemimpinan SR direpresentasikan oleh departemen `INTI` (`KETUM`, `WAKETUM`, `SEKRETARIS`, `BENDAHARA`) dan posisi `KADEP` di 7 departemen lain. Sampai PM menetapkan definisi berbeda, cakupan Pimpinan SR dipetakan ke `INTI` (pra-final & final) dan `KADEP` (setelah final).<br>2. Karena login `DITMAWA` masih *Deferred* di PRD Sistem §3, akses agregat final bagi Ditmawa dipenuhi melalui fitur ekspor/laporan agregat final oleh HCO/Inti tanpa membuka akun login `DITMAWA` baru. |
 | **D07** | **Visibilitas komentar evaluasi bagi `SUPERADMIN` dan visibilitas ID responden mentah di luar HCO** (`FR-EVAL-030`, `033`, `036`) | **Terkunci (27/11/2026)** | Identitas responden/penilai dan komentar disimpan di database serta hanya dapat dibaca oleh **HCO aktif dan SUPERADMIN** (disetujui pada konfirmasi rilis 27/11/2026). Fitur moderasi komentar anonim mandiri tidak dibuka pada rilis awal ini. |
 | **D08** | **Nilai ambang batas (*threshold*) status kinerja pribadi (`FR-EVAL-028` / `RSA-27`)** | **Terkunci (Default `NULL`, 27/11/2026)** | Kolom/pengaturan ambang opsional (`nullable`) pada konfigurasi periode evaluasi dapat diatur oleh Kadep HCO / SUPERADMIN per periode. Default periode baru dibiarkan `NULL` sehingga UI/API tidak melabeli kinerja SR sebelum ambang resmi diisi. |
-| **D09** | **Denominator persentase kelengkapan (`completionPercentage`) dan pemilihan periode evaluasi aktif untuk kartu Dashboard Utama RESORA (`FR-DASH-003`)** | **Butuh Konfirmasi Teknis/PM** | [DASH-01](../dashboard/DASH-01-discovery.md) mencatat bahwa Pedoman tidak mendefinisikan denominator persentase kelengkapan pada kartu Dashboard.<br>**Usulan:**<br>- Untuk satu SR (Mode Personal): persentase komponen wajib yang telah lengkap untuk SR tersebut pada periode evaluasi aktif.<br>- Untuk organisasi (Mode Manajemen): `assessedCount / totalPeriodSrRoster * 100` (proporsi SR dalam roster periode evaluasi aktif yang seluruh komponen wajibnya telah lengkap), dengan `assessedCount` = jumlah SR lengkap dan `unassessedCount` = jumlah SR belum lengkap. |
+| **D09** | **Denominator persentase kelengkapan (`completionPercentage`) dan pemilihan periode evaluasi aktif untuk kartu Dashboard Utama RESORA (`FR-DASH-003`)** | **Butuh Konfirmasi Teknis/PM** | Pedoman tidak mendefinisikan denominator persentase kelengkapan pada kartu Dashboard.<br>**Usulan:**<br>- Untuk satu SR (Mode Personal): persentase komponen wajib yang telah lengkap untuk SR tersebut pada periode evaluasi aktif.<br>- Untuk organisasi (Mode Manajemen): `assessedCount / totalPeriodSrRoster * 100` (proporsi SR dalam roster periode evaluasi aktif yang seluruh komponen wajibnya telah lengkap), dengan `assessedCount` = jumlah SR lengkap dan `unassessedCount` = jumlah SR belum lengkap. |
 | **D10** | **Lingkungan UAT, data sintetis, dan otorisasi migrasi database remote** | **Gate Operasional** | Seluruh pengujian unit dan integrasi menggunakan data SR/penilaian sintetis. Penerapan migrasi Drizzle ke database Development/Staging atau deployment Production tetap memerlukan otorisasi eksplisit per tindakan/lingkungan sesuai `AGENTS.md` §3. |
 
 ---
@@ -382,3 +382,136 @@ Sesuai arahan PM 25–27 November 2026:
 3. Untuk fase frontend yang berdampak visual, verifikasi browser lokal dengan data sintetis wajib dijalankan mengikuti otorisasi tetap PM (2026-11-26) dan kontrak verifikasi [Design System RESORA](../../design-system.md).
 4. Struktur navigasi & titik masuk UI (28/11/2026): workspace `/penilaian` ditempatkan pada grup sidebar `Departemen · <kode>` bagi aktor berwenang (`HCO`, `INTI`, `KADEP`, `SUPERADMIN`) dan menggabungkan `Rekap poin kehadiran` (`/events/points` → `/penilaian?tab=points`); pengisian penilaian peer event (`FR-EVAL-031`) tersemat langsung pada halaman `/events/[eventId]`; SR non-HCO membaca rincian skor, grafik komponen, dan mengunduh rekap CSV pribadi setelah `FINAL` melalui Dashboard Personal (`/dashboard`).
 5. Dokumen PRD ini tidak mengotorisasi penerapan migrasi ke database remote (Development/Staging/Production) atau deployment tanpa persetujuan eksplisit untuk tindakan dan lingkungan terkait.
+
+
+## 10. User flow frontend terimplementasi (6 Desember 2026)
+
+Bagian ini merekam perilaku kode frontend `resora-v2` pada saat penelusuran statis, bukan perubahan keputusan bisnis, hasil UAT, atau klaim rilis. Nama capability di bawah merupakan respons API yang dipakai UI; menyembunyikan kontrol di frontend bukan pengganti otorisasi server. Seluruh query/mutasi yang disebut terhubung ke tRPC, bukan data demonstrasi. Browser, pengiriman nilai, impor, dan perubahan data tidak dijalankan dalam penelusuran ini.
+
+### 10.1 Masuk, memilih periode, dan navigasi workspace
+
+**Aktor/titik masuk:** SR atau SUPERADMIN melalui `/penilaian`. [Guard halaman](../../../apps/web/src/app/(authenticated)/penilaian/page.tsx) mengarahkan tanpa sesi ke `/login?reason=session`, akun wajib ganti password ke `/change-password`, dan aktor selain SR tanpa SUPERADMIN ke `/dashboard`.
+
+1. Pengguna membuka halaman; UI mengambil capability dan daftar periode. Selama keduanya dimuat tampil skeleton; bila salah satunya gagal tampil “Modul penilaian gagal dimuat” beserta pesan kesalahan.
+2. Periode pilihan pengguna dipakai jika masih ada dalam daftar; jika belum memilih, UI menggunakan periode aktif, lalu periode pertama, lalu keadaan tanpa periode. Pemilih menampilkan nama dan penanda Aktif; badge menampilkan status dan versi.
+3. Tab `recap` **Rekap Pribadi** dan `input` **Input Penilaian** hanya ada untuk `isSr`; **Poin & Kehadiran** selalu ada dalam workspace. **Analitik & Rekap SR** tersedia jika ada periode dan `canViewPreFinal`, atau `canViewAllFinal` ketika periode FINAL. **Formulir** memerlukan `canManageRoutine`; **Kelola & Impor** memerlukan `canManageGovernance` atau `canManageRoutine`. Tab tersinkron dengan parameter URL `tab`.
+4. Pengguna mengetuk **Jadwal penilaian** untuk membuka bottom sheet berisi lima komponen, bobot, rentang tanggal atau catatan frekuensi. Tanpa periode, selain pada tab kelola tampil petunjuk agar Kadep HCO/SUPERADMIN membuat periode.
+5. Pergantian periode mengubah parameter pengambilan data panel. Panel kelola dan Formulir diinisialisasi ulang untuk periode terpilih.
+
+**Sumber:** [workspace](../../../apps/web/src/features/penilaian/workspace.tsx).
+
+### 10.2 Membaca rekap pribadi dan mencetak
+
+1. SR memilih **Rekap Pribadi**; UI meminta rekap dirinya pada periode terpilih. Loading mempunyai pesan tersendiri; error menawarkan **Muat ulang**.
+2. `BELUM_TERSEDIA` menampilkan arahan menghubungi HCO. `BELUM_FINAL` menampilkan periode/versi dan pemberitahuan hasil masih diproses; angka rekap tidak dirender. FINAL tanpa snapshot untuk pengguna menampilkan “Belum ada rekap untukmu” dan saran memilih periode lain/menghubungi HCO.
+3. Jika snapshot FINAL tersedia, pengguna membaca identitas/departemen/gedung, total nilai berbobot, poin kehadiran, poin penyesuaian bersih, evaluasi eksternal, lima komponen, status kelengkapan dan komponen yang kurang. Label standar hanya tampil jika threshold dan status tersedia.
+4. Rincian dari respons API memperlihatkan riwayat event dan indikatornya, penilaian departemen per triwulan, fallback kehadiran, serta transaksi penambahan/pengurangan poin. Komponen yang belum tersedia tidak dibuat menjadi angka nol oleh flow ini.
+5. **Cetak / Simpan PDF** memanggil dialog cetak browser (`window.print`); penyimpanan PDF mengikuti kemampuan browser. Panel ini tidak menyediakan tombol unduh CSV pribadi; flow Dashboard Personal didokumentasikan di modul Dashboard.
+
+**Sumber:** [panel rekap](../../../apps/web/src/features/penilaian/penilaian-recap-panel.tsx).
+
+### 10.3 Mengisi nilai peer event
+
+**Titik masuk:** **Input Penilaian** pada `/penilaian?tab=input`, atau kartu “Penilaian Kinerja Rekan Event” di `/events/[eventId]`.
+
+1. Pada workspace, UI memuat tugas event, judul/kategori/bobot, wajib atau tidak, dan jumlah rekan yang sudah dinilai. Daftar kosong menyatakan belum ada event yang menugaskan pengguna; loading/error ditampilkan pada area tugas.
+2. Pengguna memilih rekan pada daftar. Bila target lebih dari lima, tersedia pencarian nama/NIM/subjudul dan filter **Semua / Belum dinilai / Sudah**; daftar dibagi sepuluh target per halaman. Pencarian/filter mengembalikan halaman pertama; hasil tidak cocok memiliki pesan tersendiri.
+3. Bottom sheet target yang belum dinilai memuat Komitmen, Teamwork, Sikap, Kontribusi dengan nilai awal masing-masing **85**, serta catatan opsional. Perubahan angka dibulatkan dan dibatasi UI ke 0–100; catatan kosong tidak dikirim.
+4. Pengguna menekan **Kirim Nilai Event**. Kontrol dikunci saat pending atau `canSubmit` false. Hasil sukses memunculkan toast dan memuat ulang query Penilaian; target berubah menjadi Sudah. Sheet target yang telah memiliki submission menampilkan empat nilai tersimpan tanpa tombol kirim/edit.
+5. Penolakan API tampil melalui toast; draft masih berada pada state komponen. Tidak ada penyimpanan draft respons ke storage atau dialog konfirmasi kedua sebelum kirim.
+6. Pada detail event, kartu hanya dirender ketika respons menyatakan `isEvaluatable` dan memiliki target. Loading, data tidak tersedia, atau event tidak dapat dinilai tidak menampilkan kartu; kegagalan query ini tidak mempunyai panel error khusus. `canSubmit` false diberi badge Terkunci (FINAL) dan input/kirim dinonaktifkan.
+
+**Sumber:** [input](../../../apps/web/src/features/penilaian/penilaian-input-panel.tsx), [daftar dan sheet target](../../../apps/web/src/features/penilaian/penilaian-target-list.tsx), [kartu detail event](../../../apps/web/src/features/penilaian/event-evaluation-card.tsx).
+
+### 10.4 Mengisi nilai departemen dan menuju formulir
+
+1. Area **Penilaian Departemen (25%)** hanya dirender untuk `canEvaluateDepartment`. Pengguna memilih Triwulan 1–4; UI memuat target untuk periode dan triwulan tersebut, disertai keadaan loading/error.
+2. Pengguna memilih target yang diberikan API lalu mengisi empat indikator dan catatan dengan mekanisme sheet, pencarian, status, serta pembatasan yang sama seperti §10.3. Draft dibedakan berdasarkan triwulan dan target.
+3. **Kirim Nilai Departemen** mengirim target, periode, triwulan, indikator dan catatan opsional. Sukses memperbarui query dan menampilkan status terkirim; kegagalan tampil melalui toast. Tanpa target berwenang tampil penjelasan bahwa tidak ada target departemen untuk pengguna.
+4. Jika query formulir terbuka menghasilkan data, bagian atas tab input menampilkan jumlah formulir dan **Buka Formulir** menuju `/penilaian/isi`. Flow pengisian kustom lengkap ada di [PRD Formulir §11](forms-prd.md#11-user-flow-frontend-terimplementasi-6-desember-2026).
+
+**Sumber:** [input penilaian](../../../apps/web/src/features/penilaian/penilaian-input-panel.tsx).
+
+### 10.5 Poin kehadiran dan matriks per kegiatan
+
+1. Pengguna memilih **Poin & Kehadiran**. Ringkasan semua anggota diminta bila `canViewPreFinal` atau periode FINAL; selain itu UI menjelaskan kapan rekap tersedia.
+2. Loading, kesalahan, dan belum ada poin dibedakan. Data tersedia dapat dicari berdasarkan nama/NIM dan dipaginasi 15 anggota per halaman; baris menampilkan total, sumber RESORA/fallback, serta jumlah hadir/event.
+3. Pengelola rutin dapat membuka/menutup **Matriks per kegiatan**, yang menyematkan komponen rekap Attendance. Flow filter dan ekspor matriks mengikuti modul Attendance; matriks ini bukan perhitungan skor baru oleh UI Penilaian.
+
+**Sumber:** [panel poin](../../../apps/web/src/features/penilaian/penilaian-points-panel.tsx).
+
+### 10.6 Mencatat kehadiran fallback manual
+
+**Prasyarat UI:** `canManageRoutine` dan periode bukan FINAL.
+
+1. Pilih anggota, kategori kegiatan (Rapat All Panitia, Event Besar, Event Sebagian, atau Sidak), status kehadiran, judul, tanggal, dan alasan fallback.
+2. UI menampilkan estimasi poin menurut kategori/status dan maksimum Sidak periode. Status yang tersedia mencakup tepat waktu, ragam keterlambatan/izin, izin di luar 5K, dan alfa; opsi izin 5K belum dibuka.
+3. **Simpan Kehadiran Fallback** nonaktif tanpa anggota, judul, alasan, atau saat pending. Tombol mengirim `MANUAL_FALLBACK`; sukses membersihkan judul/alasan dan memperbarui query. Error tampil melalui toast; isian tetap dapat diperbaiki.
+4. Walaupun copy menyebut “manual/impor”, panel ini menyediakan formulir manual; tidak ada unggahan file fallback pada frontend yang ditelusuri.
+
+**Sumber:** [fallback](../../../apps/web/src/features/penilaian/penilaian-points-panel.tsx).
+
+### 10.7 Mengajukan, membaca, dan memutuskan transaksi poin
+
+1. `canProposePoints` pada periode bukan FINAL membuka **Ajukan Poin Baru**. Pilih SR, penambahan/pengurangan, jumlah poin, tanggal, kategori dan justifikasi. Jika opsi roster belum tersedia, UI menyediakan isian User ID SR, bukan pemilih akun baru.
+2. **Kirim Usulan Poin** nonaktif ketika target/kategori/justifikasi kosong, jumlah tidak positif, atau pending. Atribut angka memberi rentang 0,5–1.000 dan langkah 0,5; validasi akhir tetap pada API.
+3. Sukses menampilkan toast, membersihkan kategori/justifikasi, dan menyegarkan query. Daftar transaksi memuat target, tanda +/- dan poin, status, kategori, alasan, pengaju dan tanggal. Loading, error, kosong, atau belum boleh membaca transaksi memiliki tampilan sendiri.
+4. Daftar diminta untuk pembaca pra-final, pengaju, atau saat FINAL. `canApprovePoints` dapat mengetuk **Setujui** atau **Tolak** hanya pada PENDING dan periode bukan FINAL. Aksi langsung mengirim keputusan tanpa dialog alasan tambahan; kedua kontrol nonaktif selama pending.
+5. Setelah API berhasil, daftar dimuat ulang dan toast keputusan ditampilkan. Tidak ada flow edit atau pembatalan usulan pada panel ini.
+
+**Sumber:** [transaksi poin](../../../apps/web/src/features/penilaian/penilaian-points-panel.tsx).
+
+### 10.8 Analitik, filter, detail SR, audit dan ekspor
+
+1. Pembaca yang mendapat tab **Analitik & Rekap SR** membuka panel analitik periode. Query analitik/rekap secara konkret memakai `canViewAllFinal` sebagai kondisi enabled; visibilitas tab sendiri juga mempertimbangkan `canViewPreFinal` (§10.1). UI bergantung pada kombinasi capability API, tidak menentukan sendiri bahwa setiap role selalu menerima data.
+2. Pengguna membaca rata-rata/minimum/maksimum, kelengkapan, distribusi skor, perbandingan departemen dan tabel rekap. Pilihan filter departemen/gedung berasal dari agregat tanpa filter agar opsinya tidak menyusut. Pencarian nama/NIM dan filter departemen/gedung menjadi input query server; daftar hasil dibagi 15 baris per halaman.
+3. Ketuk baris pada mobile atau **Lihat detail** pada tabel untuk membuka dialog SR. Dialog memuat identitas, komponen berbobot, total, threshold bila tersedia, riwayat indikator event/departemen, fallback, transaksi dan komponen belum lengkap. Loading dan error detail tampil di dialog.
+4. Detail identitas evaluator dan komentar hanya dirender jika `evaluatorDetails` dikirim API. Pembaca pra-final juga mendapat daftar audit terbaru, maksimum 15 entri, jika data tersedia, berisi waktu WIB, aksi, pelaku/target dan alasan.
+5. **Ekspor CSV** menawarkan **Ekspor Rekap CSV** dan **Ekspor Agregat Departemen**. Keduanya meminta file API dengan filter aktif, kemudian memicu unduhan; error menghasilkan toast. **Cetak / Simpan PDF** membuka dialog cetak browser, bukan generator PDF server.
+6. Loading/error analitik atau rekap mengganti panel dengan pesan; bila respons belum tersedia panel mengembalikan tampilan kosong. Error query audit dan opsi filter tidak memiliki panel pemulihan khusus pada komponen ini.
+
+**Sumber:** [panel analitik](../../../apps/web/src/features/penilaian/penilaian-analytics-panel.tsx).
+
+### 10.9 Membuat, mengaktifkan dan mengonfigurasi periode evaluasi
+
+**Prasyarat UI:** **Kelola & Impor → Periode**, `canManageGovernance`.
+
+1. Pengguna memilih periode menjabat SR dari API, mengisi nama periode evaluasi, maksimum Sidak (awal 10), ambang opsional, dan opsi aktifkan langsung (awal dicentang).
+2. **Buat Periode Evaluasi** nonaktif sebelum tenure/nama ada atau selama pending. Sukses mengosongkan nama, memilih periode yang baru dibuat dan menyegarkan data. Nilai ambang kosong dikirim `null`.
+3. Untuk periode yang belum aktif, **Tetapkan sebagai Periode Aktif** mengirim aksi langsung dan dinonaktifkan selama pending. Sukses memperbarui penanda aktif.
+4. Pengguna mengubah maksimum Sidak/ambang dan menulis alasan konfigurasi. **Atur Jadwal Instrumen** membuka editor tanggal mulai/selesai serta catatan frekuensi untuk Tahunan, Bulanan, Mingguan, Departemen, dan GForm.
+5. **Simpan Konfigurasi & Jadwal Periode** memerlukan alasan nonkosong dan tidak pending. Sukses membersihkan alasan; gagal menampilkan toast. Kontrol konfigurasi ini tidak disembunyikan berdasarkan FINAL pada frontend; hasil penerimaan perubahan tetap ditentukan API.
+
+**Sumber:** [panel kelola](../../../apps/web/src/features/penilaian/penilaian-admin-panel.tsx).
+
+### 10.10 Mengategorikan event penilaian
+
+1. Pengelola rutin membuka **Kelola & Impor → Kategori event** untuk periode terpilih. Pengguna menyaring **Belum** (default) atau **Semua**; UI menampilkan judul/status event dan kategori yang sudah terpasang.
+2. Pilih Tahunan 25%, Bulanan 10%, atau Mingguan 10%, lalu atur **Wajib**. Event baru secara lokal mulai dari Bulanan dan Wajib.
+3. **Simpan** per event mengirim kategori/wajib dan periode. Pilihan/tombol nonaktif saat FINAL, dan tombol simpan juga saat pending. Sukses menyegarkan data dan memberikan toast; filter Belum dapat menghilangkan event yang baru selesai dikategorikan. Jika semuanya sudah terpasang tampil pesan “Semua event sudah dikategorikan”.
+
+**Sumber:** [kategori event](../../../apps/web/src/features/penilaian/penilaian-admin-panel.tsx).
+
+### 10.11 Impor GForm CSV melalui pratinjau dan konfirmasi
+
+1. Pengelola rutin memilih **Kelola & Impor → Impor**, jenis **SR & Maba (20 soal)** atau **Eksternal ASUS/Ditmawa (10 soal)**, siklus 1–12, serta referensi sumber.
+2. **Unduh Template CSV** menghasilkan template sesuai sumber. Pengguna memilih file `.csv` atau menempelkan isi CSV; frontend membaca file sebagai teks. Pemilihan/penyuntingan konten atau jenis sumber menghapus pratinjau sebelumnya. Tidak ada pemilih XLSX pada implementasi ini.
+3. **Preview Validasi CSV** nonaktif ketika teks kosong atau pending. Parser lokal membuat baris; jika tidak terbaca tampil toast yang menyebut header template. API mengembalikan jumlah valid/invalid/duplikat dan alasan tiap baris; tabel menampilkan maksimum 50 baris pratinjau.
+4. Pengguna memeriksa hasil dan dapat mencentang **Lewati baris duplikat saat impor**. **Konfirmasi & Simpan Impor** hanya tampil setelah pratinjau; nonaktif pada FINAL, ada invalid, duplikat belum disetujui untuk dilewati, atau pending.
+5. Konfirmasi mengirim baris hasil parsing, sumber/siklus/referensi dan pilihan duplikat. Sukses menampilkan jumlah tersimpan/dilewati, membersihkan teks/baris/pratinjau, dan menyegarkan jumlah respons tersimpan. Error melalui toast mempertahankan konteks untuk perbaikan.
+
+**Sumber:** [impor frontend](../../../apps/web/src/features/penilaian/penilaian-admin-panel.tsx).
+
+### 10.12 Memeriksa kelengkapan, finalisasi, membuka revisi dan koreksi
+
+1. Pada **Periode**, pengelola governance dengan data kelengkapan membaca jumlah SR lengkap/belum lengkap dan status kesiapan; rincian dapat dibuka untuk maksimum delapan SR belum lengkap beserta komponen yang kurang.
+2. Jika periode belum FINAL, **Finalisasi Periode** hanya aktif ketika API menyatakan `SIAP_DIFINALISASI` dan tidak pending. Alasan kosong diganti catatan default oleh frontend. Aksi langsung dikirim; tidak ada dialog konfirmasi kedua. Sukses menampilkan toast snapshot dibekukan dan memperbarui status.
+3. Pada FINAL, tombol berubah menjadi **Buka Revisi (Versi Berikutnya)**; alasan nonkosong wajib dan tombol nonaktif saat pending. Sukses menampilkan versi dari API dan menyegarkan data.
+4. Saat bukan FINAL, area **Koreksi Skor Ber-Audit** memuat pilihan record event/departemen. Memilih record mengisi otomatis empat skor sebelumnya; pengguna mengubah indikator 0–100 dan menulis alasan.
+5. **Terapkan Koreksi Skor** memerlukan record dan alasan, serta tidak pending; sukses menghapus pilihan record/alasan dan memperbarui query. Kesalahan seluruh mutasi governance ditampilkan lewat toast. Tidak ada editor koreksi skor GForm di panel ini.
+
+**Sumber:** [governance dan koreksi](../../../apps/web/src/features/penilaian/penilaian-admin-panel.tsx).
+
+### 10.13 Batas bukti dan pemulihan state
+
+Flow di atas membuktikan keterhubungan kontrol/handler pada sumber, bukan keberhasilan transaksi, kepatuhan privasi DTO, tampilan responsif, aksesibilitas, atau status produksi. Mayoritas draft input berada dalam state React dan dapat hilang setelah reload/unmount; tidak ada flow pemulihan draft penilaian yang dinyatakan terimplementasi di sini. Error query yang tidak mempunyai tampilan khusus tidak dicatat sebagai fitur retry. Requirement CSV/XLSX, persetujuan P3, definisi 5K, dan keputusan bisnis TBD tetap dibaca pada bagian persyaratan masing-masing.

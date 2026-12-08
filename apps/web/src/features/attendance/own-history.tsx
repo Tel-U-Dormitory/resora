@@ -21,6 +21,7 @@ import {
 import { Page, PageBanner } from "@/components/native/page";
 import { Button } from "@/components/ui/button";
 import { trpcClient } from "@/utils/trpc";
+import { AttendanceExcuseSection } from "./excuse-requests";
 
 type HistoryPage = Awaited<
 	ReturnType<typeof trpcClient.attendance.ownHistory.query>
@@ -225,7 +226,10 @@ export function AttendanceHistoryList({ userId }: { userId: string }) {
 export default function OwnHistory({ userId }: { userId: string }) {
 	return (
 		<Page title="Riwayat kehadiran" back="/profile">
-			<AttendanceHistoryList userId={userId} />
+			<div className="space-y-6">
+				<AttendanceHistoryList userId={userId} />
+				<AttendanceExcuseSection />
+			</div>
 		</Page>
 	);
 }

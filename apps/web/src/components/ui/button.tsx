@@ -14,14 +14,17 @@ import { Spinner } from "./spinner";
 const variants = {
 	primary:
 		"bg-primary text-primary-foreground hover:bg-primary-hover hover:text-primary-foreground",
-	tonal: "bg-primary-tint text-primary-text hover:bg-primary-tint/70",
-	secondary: "bg-secondary text-secondary-foreground hover:opacity-90",
+	tonal:
+		"bg-primary-tint text-primary-text hover:bg-[color-mix(in_srgb,var(--primary)_22%,var(--surface))] hover:text-primary-text",
+	secondary:
+		"bg-secondary text-secondary-foreground hover:bg-secondary/90 hover:text-secondary-foreground",
 	outline:
-		"border border-border-control bg-surface text-foreground hover:bg-surface-subtle",
-	ghost: "text-foreground hover:bg-surface-subtle",
-	dark: "bg-ink text-ink-foreground hover:opacity-90",
+		"border border-border-control bg-surface text-foreground hover:bg-surface-subtle hover:text-foreground dark:bg-surface dark:hover:bg-surface-subtle",
+	ghost:
+		"text-foreground hover:bg-surface-subtle hover:text-foreground dark:hover:bg-surface-subtle",
+	dark: "bg-ink text-ink-foreground hover:bg-ink/90 hover:text-ink-foreground",
 	danger: "bg-danger-fill text-white hover:bg-danger-fill/90 hover:text-white",
-	link: "text-primary-text underline-offset-4 hover:underline px-0 h-auto",
+	link: "text-primary-text underline-offset-4 hover:underline hover:text-primary-text px-0 h-auto",
 } as const;
 
 /* Heights 32/40/48 (DS v2 §2); radius comes from the pill token. */
@@ -67,6 +70,8 @@ export function Button({
 	type = "button",
 	...props
 }: ButtonProps) {
+	const isIconOnly = size === "icon" || size === "icon-sm";
+
 	return (
 		<ShadcnButton
 			data-resora-button=""
@@ -98,9 +103,19 @@ export function Button({
 			)}
 			{...props}
 		>
-			{loading ? <Spinner /> : leftIcon}
-			{children}
-			{!loading && rightIcon}
+			{isIconOnly ? (
+				loading ? (
+					<Spinner />
+				) : (
+					children
+				)
+			) : (
+				<>
+					{loading ? <Spinner /> : leftIcon}
+					{children}
+					{!loading && rightIcon}
+				</>
+			)}
 		</ShadcnButton>
 	);
 }

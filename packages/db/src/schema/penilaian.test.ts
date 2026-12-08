@@ -10,6 +10,7 @@ import {
 	evaluationPeriods,
 	evaluationPointTransactions,
 	evaluationResultSnapshots,
+	evaluationSheetSources,
 } from "./penilaian";
 
 test("Penilaian owns isolated evaluation_* tables with RLS and constraints", () => {
@@ -23,6 +24,7 @@ test("Penilaian owns isolated evaluation_* tables with RLS and constraints", () 
 		evaluationPointTransactions,
 		evaluationResultSnapshots,
 		evaluationAudits,
+		evaluationSheetSources,
 	];
 
 	for (const table of tables) {
@@ -33,6 +35,10 @@ test("Penilaian owns isolated evaluation_* tables with RLS and constraints", () 
 
 	const periods = getTableConfig(evaluationPeriods);
 	expect(periods.columns.map((c) => c.name)).toContain("performance_threshold");
+	expect(periods.columns.map((c) => c.name)).toContain("weights_config");
+	expect(periods.columns.map((c) => c.name)).toContain("starts_on");
+	expect(periods.columns.map((c) => c.name)).toContain("ends_on");
+	expect(periods.columns.map((c) => c.name)).toContain("period_kind");
 	expect(
 		periods.columns.find((c) => c.name === "performance_threshold")?.notNull,
 	).toBe(false);

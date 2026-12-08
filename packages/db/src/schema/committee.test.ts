@@ -4,6 +4,7 @@ import { createDb } from "../index";
 import {
 	committeeDivisions,
 	committeeMembers,
+	committeePositionCatalog,
 	committeePositionCodes,
 	committees,
 } from "./committee";
@@ -24,7 +25,12 @@ test("committee schema keeps structural identity and attendance separate", () =>
 	]);
 	expect(committees.description.default).toBe("");
 	expect(committees.createdAt.getSQLType()).toBe("timestamp with time zone");
-	for (const table of [committees, committeeDivisions, committeeMembers]) {
+	for (const table of [
+		committees,
+		committeeDivisions,
+		committeeMembers,
+		committeePositionCatalog,
+	]) {
 		expect(getTableConfig(table).enableRLS).toBe(true);
 		for (const fk of getTableConfig(table).foreignKeys)
 			expect(fk.onDelete).not.toBe("cascade");
@@ -54,19 +60,16 @@ test("one membership and an exact same-committee composite division FK are enfor
 			fk.reference().foreignColumns.some((c) => c.name === "user_id"),
 		),
 	).toBe(true);
-	const positionCheck = config.checks[0];
-	if (!positionCheck) throw Error("Missing committee position constraint");
-	const sql = new PgDialect().sqlToQuery(positionCheck.value).sql;
-	for (const code of committeePositionCodes) expect(sql).toContain(`'${code}'`);
+	const positionFk = config.foreignKeys.find(
+		(fk) => fk.reference().foreignTable === committeePositionCatalog,
+	);
+	expect(positionFk).toBeDefined();
 	expect(committeePositionCodes).toEqual([
-		"ANGGOTA",
-		"SEKDEP",
-		"KADEP",
+		"PIC",
+		"KADIV",
 		"SEKRE",
 		"BENDAHARA",
-		"PIC1",
-		"PIC2",
-		"PJ",
+		"ANGGOTA",
 	]);
 });
 

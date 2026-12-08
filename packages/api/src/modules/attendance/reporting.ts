@@ -8,6 +8,7 @@ import {
 import { TRPCError } from "@trpc/server";
 import { and, desc, eq, inArray } from "drizzle-orm";
 import type { z } from "zod";
+import { readCommitteePositionCatalog } from "../committee/committee.public";
 import { getAllDtUserIds } from "../dt/dt.public";
 import {
 	isDtScopedCriteria,
@@ -111,6 +112,15 @@ export async function recap(
 					context.session.lateGraceMinutes,
 				),
 			}));
+			const positionLabels =
+				context.event.organizationContext === "COMMITTEE"
+					? Object.fromEntries(
+							(await readCommitteePositionCatalog(tx, false)).map((item) => [
+								item.code,
+								item.label,
+							]),
+						)
+					: undefined;
 			return {
 				event: {
 					...context.event,
@@ -119,6 +129,7 @@ export async function recap(
 						context.event.organizationContext === "COMMITTEE"
 							? context.event.committeeName
 							: null,
+					...(positionLabels ? { positionLabels } : {}),
 				},
 				canManual: await canManageManualAttendance(tx, identity),
 				counts: {

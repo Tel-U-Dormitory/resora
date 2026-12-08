@@ -402,7 +402,10 @@ a.resora-menu-item:hover {
 	background: var(--primary);
 }
 @media (min-width: 1200px) {
-	.resora-shell[data-menu="open"] .resora-subnav-tabs {
+	.resora-shell .resora-subnav-tabs {
+		display: none;
+	}
+	.resora-shell .n-appbar-toolbar:has(> .resora-subnav-tabs:only-child) {
 		display: none;
 	}
 }

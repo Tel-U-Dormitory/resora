@@ -12,7 +12,7 @@ import {
 	evaluationResultSnapshots,
 } from "@resora/db/schema/penilaian";
 import { TRPCError } from "@trpc/server";
-import { and, desc, eq } from "drizzle-orm";
+import { and, asc, desc, eq, inArray } from "drizzle-orm";
 import type { z } from "zod";
 import { csvCell } from "../../utils/csv";
 import { readEvents } from "../events/events.public";
@@ -28,6 +28,7 @@ import type {
 	recapFilterSchema,
 } from "./penilaian.contracts";
 import {
+	annualRecapSchema,
 	evaluationAuditHistorySchema as auditSchema,
 	evaluationDashboardSummarySchema as dashboardSchema,
 	memberDetailSchema as detailSchema,
@@ -624,7 +625,10 @@ export async function getEvaluationMemberDetail(
 			);
 			if (!member) fail("NOT_FOUND", "EVALUATION_MEMBER_NOT_FOUND");
 
-			const includeSensitive = canViewCommentsAndEvaluatorIdentity(live);
+			// Nobody, HCO included, sees who evaluated them or their raw comments.
+			const includeSensitive =
+				canViewCommentsAndEvaluatorIdentity(live) &&
+				member.userId !== live.userId;
 			const detailed = await loadMemberDetailedBreakdown(tx, {
 				evaluationPeriodId: period.id,
 				targetUserId: member.userId,
@@ -1116,6 +1120,16 @@ export async function getEvaluationDashboardSummary(
 	);
 }
 
+const EVALUATOR_SUBMISSION_ACTIONS = new Set([
+	"EVENT_SCORE_SUBMITTED",
+	"DEPARTMENT_SCORE_SUBMITTED",
+]);
+
+/** Score submissions reveal who evaluated whom (D07: HCO/SUPERADMIN only). */
+export function isEvaluatorSubmissionAudit(action: string) {
+	return EVALUATOR_SUBMISSION_ACTIONS.has(action);
+}
+
 export async function listEvaluationAudits(
 	db: Database,
 	identity: ActiveIdentity,
@@ -1128,7 +1142,7 @@ export async function listEvaluationAudits(
 	return db.transaction(
 		async (tx) => {
 			const live = await readOperationalIdentity(tx, identity.userId);
-			if (!canViewPreFinalResults(live))
+			if (!live || !canViewPreFinalResults(live))
 				fail("FORBIDDEN", "EVALUATION_AUDIT_ACCESS_DENIED");
 
 			const rows = await tx
@@ -1152,13 +1166,191 @@ export async function listEvaluationAudits(
 				]),
 			);
 
-			return rows.map((row) => ({
-				...row,
-				actorName: names.get(row.actorUserId) ?? null,
-				targetName: row.targetUserId
-					? (names.get(row.targetUserId) ?? null)
-					: null,
-			}));
+			const canSeeEvaluators = canViewCommentsAndEvaluatorIdentity(live);
+			return rows.map((row) => {
+				const hideEvaluator =
+					isEvaluatorSubmissionAudit(row.action) &&
+					(!canSeeEvaluators || row.targetUserId === live.userId);
+				return {
+					...row,
+					actorUserId: hideEvaluator ? null : row.actorUserId,
+					actorName: hideEvaluator
+						? null
+						: (names.get(row.actorUserId) ?? null),
+					evaluatorHidden: hideEvaluator,
+					beforeState: hideEvaluator ? null : row.beforeState,
+					afterState: hideEvaluator ? null : row.afterState,
+					targetName: row.targetUserId
+						? (names.get(row.targetUserId) ?? null)
+						: null,
+				};
+			});
+		},
+		{ isolationLevel: "repeatable read", accessMode: "read only" },
+	);
+}
+
+/**
+ * Rekap Tahunan (1 Kepengurusan): aggregates finalized evaluation_result_snapshots
+ * across all periods belonging to the same srPeriodId.
+ */
+export async function getAnnualEvaluationRecap(
+	db: Database,
+	identity: ActiveIdentity,
+	input: z.input<typeof annualRecapSchema>,
+) {
+	if (!canReadPenilaianModule(identity))
+		fail("FORBIDDEN", "EVALUATION_ACCESS_DENIED");
+	const { srPeriodId } = annualRecapSchema.parse(input);
+
+	return db.transaction(
+		async (tx) => {
+			const live = await readOperationalIdentity(tx, identity.userId);
+			if (!live || !canReadPenilaianModule(live))
+				fail("FORBIDDEN", "EVALUATION_ACCESS_DENIED");
+
+			const canSeeAll = canViewFinalAllMembers(live);
+			const periods = await tx
+				.select({
+					id: evaluationPeriods.id,
+					name: evaluationPeriods.name,
+					periodKind: evaluationPeriods.periodKind,
+					quarterNumber: evaluationPeriods.quarterNumber,
+					startsOn: evaluationPeriods.startsOn,
+					endsOn: evaluationPeriods.endsOn,
+					status: evaluationPeriods.status,
+					version: evaluationPeriods.version,
+					finalizedAt: evaluationPeriods.finalizedAt,
+				})
+				.from(evaluationPeriods)
+				.where(eq(evaluationPeriods.srPeriodId, srPeriodId))
+				.orderBy(
+					asc(evaluationPeriods.quarterNumber),
+					asc(evaluationPeriods.startsOn),
+					asc(evaluationPeriods.createdAt),
+				);
+
+			const finalizedPeriods = periods.filter((p) => p.status === "FINAL");
+			const finalizedIds = finalizedPeriods.map((p) => p.id);
+
+			const snapshots = finalizedIds.length
+				? await tx
+						.select()
+						.from(evaluationResultSnapshots)
+						.where(
+							and(
+								inArray(
+									evaluationResultSnapshots.evaluationPeriodId,
+									finalizedIds,
+								),
+								canSeeAll
+									? undefined
+									: eq(evaluationResultSnapshots.targetUserId, live.userId),
+							),
+						)
+				: [];
+
+			const versionByPeriod = new Map(
+				finalizedPeriods.map((p) => [p.id, p.version]),
+			);
+			const currentSnapshots = snapshots.filter(
+				(s) => s.version === versionByPeriod.get(s.evaluationPeriodId),
+			);
+
+			const memberMap = new Map<
+				string,
+				{
+					userId: string;
+					nim: string;
+					name: string;
+					departmentCode: string;
+					positionCode: string;
+					buildingCode: string;
+					buildingName: string;
+					periodScores: Array<{
+						evaluationPeriodId: string;
+						periodName: string;
+						quarterNumber: number | null;
+						totalWeightedScore: number;
+						attendancePointsTotal: number;
+						netAdjustmentPoints: number;
+					}>;
+					cumulativeWeightedScore: number;
+					averageWeightedScore: number;
+					cumulativeAttendancePoints: number;
+					cumulativeNetAdjustmentPoints: number;
+				}
+			>();
+
+			const periodMetaById = new Map(finalizedPeriods.map((p) => [p.id, p]));
+			for (const snap of currentSnapshots) {
+				const pMeta = periodMetaById.get(snap.evaluationPeriodId);
+				if (!pMeta) continue;
+				const entry = memberMap.get(snap.targetUserId) ?? {
+					userId: snap.targetUserId,
+					nim: snap.snapshotNim,
+					name: snap.snapshotName,
+					departmentCode: snap.snapshotDepartmentCode,
+					positionCode: snap.snapshotPositionCode,
+					buildingCode: snap.snapshotBuildingCode,
+					buildingName: snap.snapshotBuildingName,
+					periodScores: [],
+					cumulativeWeightedScore: 0,
+					averageWeightedScore: 0,
+					cumulativeAttendancePoints: 0,
+					cumulativeNetAdjustmentPoints: 0,
+				};
+				entry.periodScores.push({
+					evaluationPeriodId: snap.evaluationPeriodId,
+					periodName: pMeta.name,
+					quarterNumber: pMeta.quarterNumber,
+					totalWeightedScore: roundDisplay(snap.totalWeightedScore) ?? 0,
+					attendancePointsTotal: roundDisplay(snap.attendancePointsTotal) ?? 0,
+					netAdjustmentPoints: roundDisplay(snap.netAdjustmentPoints) ?? 0,
+				});
+				entry.cumulativeWeightedScore += snap.totalWeightedScore;
+				entry.cumulativeAttendancePoints += snap.attendancePointsTotal;
+				entry.cumulativeNetAdjustmentPoints += snap.netAdjustmentPoints;
+				memberMap.set(snap.targetUserId, entry);
+			}
+
+			const members = [...memberMap.values()]
+				.map((m) => ({
+					...m,
+					cumulativeWeightedScore: roundDisplay(m.cumulativeWeightedScore) ?? 0,
+					averageWeightedScore:
+						m.periodScores.length > 0
+							? (roundDisplay(
+									m.cumulativeWeightedScore / m.periodScores.length,
+								) ?? 0)
+							: 0,
+					cumulativeAttendancePoints:
+						roundDisplay(m.cumulativeAttendancePoints) ?? 0,
+					cumulativeNetAdjustmentPoints:
+						roundDisplay(m.cumulativeNetAdjustmentPoints) ?? 0,
+				}))
+				.sort(
+					(a, b) =>
+						b.cumulativeWeightedScore - a.cumulativeWeightedScore ||
+						a.name.localeCompare(b.name, "id"),
+				);
+
+			return {
+				srPeriodId,
+				totalPeriods: periods.length,
+				finalizedPeriodsCount: finalizedPeriods.length,
+				periods: periods.map((p) => ({
+					id: p.id,
+					name: p.name,
+					periodKind: p.periodKind,
+					quarterNumber: p.quarterNumber,
+					startsOn: p.startsOn,
+					endsOn: p.endsOn,
+					status: p.status,
+					finalizedAt: p.finalizedAt?.toISOString() ?? null,
+				})),
+				members,
+			};
 		},
 		{ isolationLevel: "repeatable read", accessMode: "read only" },
 	);

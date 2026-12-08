@@ -247,7 +247,7 @@ export function ViolationDetail({
 					: undefined
 			}
 		>
-			<div className="grid w-full max-w-3xl gap-5">
+			<div className="grid w-full max-w-3xl gap-6">
 				{detail.isPending ? (
 					<ListSkeleton rows={4} label="Memuat detail laporan…" />
 				) : detail.isError ? (
@@ -264,19 +264,30 @@ export function ViolationDetail({
 				) : (
 					d && (
 						<>
-							<section className="grid gap-1.5 px-1">
-								<StatusDot tone={d.deletedAt ? "neutral" : "success"}>
-									{d.deletedAt ? "Dihapus" : "Aktif"}
-								</StatusDot>
-								<h2 className="break-words text-foreground text-title">
+							<section className="rounded-2xl border border-border/60 bg-surface p-5 shadow-[var(--elevation-card)]">
+								<div className="flex items-center justify-between gap-3">
+									<span className="font-semibold text-caption text-muted-foreground uppercase tracking-wide">
+										{violationTypeLabel(d.violationType)}
+									</span>
+									<StatusDot tone={d.deletedAt ? "neutral" : "success"}>
+										{d.deletedAt ? "Dihapus" : "Aktif"}
+									</StatusDot>
+								</div>
+								<h2 className="mt-2 break-words text-foreground text-title">
 									{d.studentName ?? "Data disamarkan"}
 								</h2>
-								<p className="text-body text-muted-foreground">
-									{[d.studentNim, violationTypeLabel(d.violationType)]
-										.filter(Boolean)
-										.join(" · ")}
+								<p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-body text-muted-foreground">
+									{d.studentNim && (
+										<span className="tabular-nums">{d.studentNim}</span>
+									)}
+									{d.studentNim && d.recordedBuildingName && (
+										<span aria-hidden="true">·</span>
+									)}
+									{d.recordedBuildingName && (
+										<span>{d.recordedBuildingName}</span>
+									)}
 								</p>
-								<p className="text-muted-foreground text-support">
+								<p className="mt-3 border-border/60 border-t pt-3 text-caption text-muted-foreground">
 									Dicatat {formatViolationDate(d.recordedAt)} oleh{" "}
 									{d.reporterName ?? "pelapor"}
 								</p>
@@ -285,7 +296,7 @@ export function ViolationDetail({
 							{d.deletedAt && (
 								<div
 									role="status"
-									className="rounded-2xl bg-surface-subtle px-4 py-3 text-body text-foreground"
+									className="rounded-2xl border border-border/60 bg-surface-subtle px-4 py-3 text-body text-foreground"
 								>
 									Dihapus oleh {d.deletedByName ?? "pelapor"} karena{" "}
 									{d.deleteReason ?? "-"} · {formatViolationDate(d.deletedAt)}
@@ -294,36 +305,44 @@ export function ViolationDetail({
 
 							<section
 								aria-labelledby="violation-chronology"
-								className="grid gap-2"
+								className="grid gap-2.5"
 							>
 								<SectionLabel id="violation-chronology">Kronologi</SectionLabel>
-								<p className="whitespace-pre-wrap break-words rounded-2xl bg-surface p-4 text-body shadow-[var(--elevation-card)]">
+								<p className="whitespace-pre-wrap break-words rounded-2xl border border-border/60 bg-surface p-5 text-body leading-relaxed shadow-[var(--elevation-card)]">
 									{d.description ?? "Informasi laporan disamarkan."}
 								</p>
 							</section>
 
-							<ListGroup label="Rincian laporan">
-								<ListRow
-									leading={<Info />}
-									tone="info"
-									title="Rincian laporan"
-									supporting={`${d.recordedBuildingName ?? "Gedung disamarkan"}${d.incidentDate ? ` · ${formatViolationDate(d.incidentDate)}` : ""}`}
-									onClick={() => setSheet("info")}
-									chevron
-								/>
-								<ListRow
-									leading={<IdCard />}
-									tone="primary"
-									title="Bukti KTM"
-									supporting={
-										d.ktm?.url
-											? "Ketuk untuk melihat foto"
-											: "Bukti tidak tersedia"
-									}
-									onClick={d.ktm?.url ? () => setSheet("ktm") : undefined}
-									chevron={Boolean(d.ktm?.url)}
-								/>
-							</ListGroup>
+							<section
+								aria-labelledby="violation-related-info"
+								className="grid gap-2.5"
+							>
+								<SectionLabel id="violation-related-info">
+									Informasi terkait
+								</SectionLabel>
+								<ListGroup label="Rincian laporan">
+									<ListRow
+										leading={<Info />}
+										tone="info"
+										title="Rincian laporan"
+										supporting={`${d.recordedBuildingName ?? "Gedung disamarkan"}${d.incidentDate ? ` · ${formatViolationDate(d.incidentDate)}` : ""}`}
+										onClick={() => setSheet("info")}
+										chevron
+									/>
+									<ListRow
+										leading={<IdCard />}
+										tone="primary"
+										title="Bukti KTM"
+										supporting={
+											d.ktm?.url
+												? "Ketuk untuk melihat foto"
+												: "Bukti tidak tersedia"
+										}
+										onClick={d.ktm?.url ? () => setSheet("ktm") : undefined}
+										chevron={Boolean(d.ktm?.url)}
+									/>
+								</ListGroup>
+							</section>
 
 							<BottomSheet
 								open={sheet === "info"}

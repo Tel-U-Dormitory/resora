@@ -51,6 +51,14 @@ type Editor =
 	| { kind: "division" | "deleteDivision"; division: Division }
 	| { kind: "member" | "removeMember"; member: Member };
 
+function resolvePositionLabel(committee: Detail, code: string) {
+	return (
+		committee.positionCatalog?.find((item) => item.code === code)?.label ??
+		committeePositionLabels[code] ??
+		code
+	);
+}
+
 function MemberFields({
 	committee,
 	member,
@@ -92,7 +100,7 @@ function MemberFields({
 				>
 					{committee.positions.map((code) => (
 						<option key={code} value={code}>
-							{committeePositionLabels[code]}
+							{resolvePositionLabel(committee, code)}
 						</option>
 					))}
 				</Select>
@@ -560,7 +568,7 @@ export default function CommitteeDetail({
 											supporting={
 												!member.eligible
 													? "Tidak memenuhi syarat penugasan baru"
-													: `${committeePositionLabels[member.positionCode]} · NIM ${member.nim}${member.actorType === "DT" && member.buildingName ? ` · ${member.buildingName}` : ""}`
+													: `${resolvePositionLabel(data, member.positionCode)} · NIM ${member.nim}${member.actorType === "DT" && member.buildingName ? ` · ${member.buildingName}` : ""}`
 											}
 											trailing={
 												<AppBarMenu

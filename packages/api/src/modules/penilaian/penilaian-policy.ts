@@ -1,3 +1,10 @@
+import {
+	DEFAULT_EVALUATION_RULES_CONFIG,
+	DEFAULT_EVALUATION_WEIGHTS_CONFIG,
+	type EvaluationRulesConfig,
+	type EvaluationWeightsConfig,
+} from "@resora/db/schema/penilaian";
+import type { CommitteeEvaluationScope } from "../committee/committee.public";
 import type {
 	ActiveIdentity,
 	ActiveSrIdentity,
@@ -97,6 +104,33 @@ export function canReadPenilaianModule(identity: Identity) {
 // - KADEP (including KADEP HCO): assessed by INTI.
 // - INTI members: assessed by fellow INTI (non-self).
 // - SEKDEP and ANGGOTA never evaluate department scores.
+type SrAssignment = { departmentCode: string; positionCode: string };
+
+/**
+ * Pure D03 rule shared by authorization and HCO monitoring.
+ * - "primary": the evaluator who is expected to fill the evaluation
+ *   (own KADEP; KADEP HCO for HCO members; INTI for KADEP; fellow INTI for INTI).
+ * - "manager": KADEP HCO, who may also fill it as pengelola (Pedoman §4.1).
+ */
+export function departmentEvaluatorRole(
+	evaluator: SrAssignment,
+	target: SrAssignment,
+): "primary" | "manager" | null {
+	const evaluatorIsInti = evaluator.departmentCode === "INTI";
+	const evaluatorIsKadepHco =
+		evaluator.departmentCode === "HCO" && evaluator.positionCode === "KADEP";
+	if (target.departmentCode === "INTI" || target.positionCode === "KADEP")
+		return evaluatorIsInti ? "primary" : null;
+	if (target.departmentCode === "HCO")
+		return evaluatorIsKadepHco ? "primary" : null;
+	if (
+		evaluator.positionCode === "KADEP" &&
+		evaluator.departmentCode === target.departmentCode
+	)
+		return "primary";
+	return evaluatorIsKadepHco ? "manager" : null;
+}
+
 export function canEvaluateDepartmentTarget(
 	evaluator: Identity,
 	target: {
@@ -107,19 +141,214 @@ export function canEvaluateDepartmentTarget(
 ) {
 	if (!hasValidSr(evaluator)) return false;
 	if (evaluator.userId === target.userId) return false;
+	return departmentEvaluatorRole(evaluator, target) !== null;
+}
 
-	if (target.departmentCode === "INTI") {
-		return isIntiMember(evaluator);
-	}
-	if (target.positionCode === "KADEP") {
-		return isIntiMember(evaluator);
-	}
-	if (target.departmentCode === "HCO") {
-		return isKadepHco(evaluator);
-	}
+export type EventRosterParticipant = {
+	userId: string;
+	committeeDivision: string | null;
+	committeePosition: string | null;
+};
+
+export const DEFAULT_POSITION_SCOPES: Readonly<
+	Record<string, CommitteeEvaluationScope>
+> = {
+	PIC: "ALL_COMMITTEE",
+	KADIV: "OWN_DIVISION",
+	SEKRE: "PEER_DIVISION",
+	BENDAHARA: "PEER_DIVISION",
+	ANGGOTA: "PEER_DIVISION",
+};
+
+function resolveScopeForPosition(
+	positionCode: string | null,
+	scopeByCode?: ReadonlyMap<string, CommitteeEvaluationScope>,
+): CommitteeEvaluationScope {
+	if (!positionCode) return "PEER_DIVISION";
+	const normalized = positionCode.trim().toUpperCase();
 	return (
-		(isStructuralKadep(evaluator) &&
-			evaluator.departmentCode === target.departmentCode) ||
-		isKadepHco(evaluator)
+		scopeByCode?.get(normalized) ??
+		DEFAULT_POSITION_SCOPES[normalized] ??
+		"PEER_DIVISION"
 	);
+}
+
+/**
+ * Automated event evaluator routing (Pedoman §3.4–§3.6 + HCO position catalog).
+ * - Committee events route targets strictly by position scope and division:
+ *   PIC (ALL_COMMITTEE) -> all other committee members;
+ *   KADIV (OWN_DIVISION) -> all other members in same division (+ optional peers);
+ *   SEKRE/BENDAHARA/ANGGOTA (PEER_DIVISION) -> same-division peers/Kadiv (when enabled).
+ * - Non-committee SR events default to all-participants peer evaluation (non-self).
+ */
+export function resolveEventEvaluatorTargets(
+	evaluatorUserId: string,
+	roster: readonly EventRosterParticipant[],
+	scopeByCode?: ReadonlyMap<string, CommitteeEvaluationScope>,
+	rules: Partial<EvaluationRulesConfig> = DEFAULT_EVALUATION_RULES_CONFIG,
+): {
+	targetUserIds: string[];
+	roleScope: CommitteeEvaluationScope | "GENERAL_PARTICIPANT";
+	positionCode: string | null;
+	divisionName: string | null;
+} {
+	const evaluator = roster.find((member) => member.userId === evaluatorUserId);
+	if (!evaluator) {
+		return {
+			targetUserIds: [],
+			roleScope: "NONE",
+			positionCode: null,
+			divisionName: null,
+		};
+	}
+
+	const isCommitteeStructured = roster.some((member) =>
+		Boolean(member.committeePosition && member.committeeDivision),
+	);
+	const others = roster.filter((member) => member.userId !== evaluatorUserId);
+
+	if (!isCommitteeStructured || !evaluator.committeePosition) {
+		return {
+			targetUserIds: others.map((member) => member.userId),
+			roleScope: "GENERAL_PARTICIPANT",
+			positionCode: evaluator.committeePosition,
+			divisionName: evaluator.committeeDivision,
+		};
+	}
+
+	const scope = resolveScopeForPosition(
+		evaluator.committeePosition,
+		scopeByCode,
+	);
+	const peerSameDivision =
+		rules.committeePeerSameDivision ??
+		DEFAULT_EVALUATION_RULES_CONFIG.committeePeerSameDivision;
+	const kadivPeers =
+		rules.kadivEvaluatesPeers ??
+		DEFAULT_EVALUATION_RULES_CONFIG.kadivEvaluatesPeers;
+
+	let targets: EventRosterParticipant[] = [];
+	if (scope === "ALL_COMMITTEE") {
+		targets = others;
+	} else if (scope === "OWN_DIVISION") {
+		targets = others.filter((member) => {
+			if (
+				evaluator.committeeDivision &&
+				member.committeeDivision === evaluator.committeeDivision
+			) {
+				return true;
+			}
+			if (kadivPeers && member.committeePosition) {
+				const memberScope = resolveScopeForPosition(
+					member.committeePosition,
+					scopeByCode,
+				);
+				return (
+					memberScope === "OWN_DIVISION" || memberScope === "ALL_COMMITTEE"
+				);
+			}
+			return false;
+		});
+	} else if (scope === "PEER_DIVISION") {
+		targets = peerSameDivision
+			? others.filter(
+					(member) =>
+						Boolean(evaluator.committeeDivision) &&
+						member.committeeDivision === evaluator.committeeDivision,
+				)
+			: [];
+	}
+
+	return {
+		targetUserIds: targets.map((member) => member.userId),
+		roleScope: scope,
+		positionCode: evaluator.committeePosition,
+		divisionName: evaluator.committeeDivision,
+	};
+}
+
+export function buildEventEvaluationMatrix(
+	roster: readonly EventRosterParticipant[],
+	scopeByCode?: ReadonlyMap<string, CommitteeEvaluationScope>,
+	rules: Partial<EvaluationRulesConfig> = DEFAULT_EVALUATION_RULES_CONFIG,
+) {
+	const targetsByEvaluator = new Map<string, string[]>();
+	const evaluatorsByTarget = new Map<string, string[]>();
+
+	for (const member of roster) {
+		evaluatorsByTarget.set(member.userId, []);
+	}
+
+	for (const evaluator of roster) {
+		const { targetUserIds } = resolveEventEvaluatorTargets(
+			evaluator.userId,
+			roster,
+			scopeByCode,
+			rules,
+		);
+		targetsByEvaluator.set(evaluator.userId, targetUserIds);
+		for (const targetId of targetUserIds) {
+			const list = evaluatorsByTarget.get(targetId) ?? [];
+			list.push(evaluator.userId);
+			evaluatorsByTarget.set(targetId, list);
+		}
+	}
+
+	return { targetsByEvaluator, evaluatorsByTarget };
+}
+
+export function isCustomEvaluationWeights(
+	weights: EvaluationWeightsConfig | null | undefined,
+): boolean {
+	if (!weights) return false;
+	const eps = 1e-6;
+	return (
+		Math.abs(weights.annual - DEFAULT_EVALUATION_WEIGHTS_CONFIG.annual) > eps ||
+		Math.abs(weights.monthly - DEFAULT_EVALUATION_WEIGHTS_CONFIG.monthly) >
+			eps ||
+		Math.abs(weights.weekly - DEFAULT_EVALUATION_WEIGHTS_CONFIG.weekly) > eps ||
+		Math.abs(
+			weights.department - DEFAULT_EVALUATION_WEIGHTS_CONFIG.department,
+		) > eps ||
+		Math.abs(weights.gform - DEFAULT_EVALUATION_WEIGHTS_CONFIG.gform) > eps
+	);
+}
+
+/** Splits an ISO YYYY-MM-DD SR tenure range into 4 contiguous quarters (T1-T4). */
+export function splitSrPeriodIntoQuarters(
+	startsOn: string,
+	endsOn: string,
+	srPeriodName: string,
+) {
+	const start = new Date(`${startsOn}T00:00:00.000Z`);
+	const end = new Date(`${endsOn}T00:00:00.000Z`);
+	const dayMs = 86_400_000;
+	const totalDays = Math.max(
+		4,
+		Math.floor((end.getTime() - start.getTime()) / dayMs) + 1,
+	);
+	const labels = ["Triwulan I", "Triwulan II", "Triwulan III", "Triwulan IV"];
+	const quarters: Array<{
+		name: string;
+		quarterNumber: number;
+		startsOn: string;
+		endsOn: string;
+	}> = [];
+
+	for (let i = 0; i < 4; i++) {
+		const startOffset = Math.floor((i * totalDays) / 4);
+		const endOffset =
+			i === 3 ? totalDays - 1 : Math.floor(((i + 1) * totalDays) / 4) - 1;
+		const qStart = new Date(start.getTime() + startOffset * dayMs);
+		const qEnd = new Date(
+			start.getTime() + Math.max(startOffset, endOffset) * dayMs,
+		);
+		quarters.push({
+			name: `Evaluasi ${labels[i]} ${srPeriodName}`,
+			quarterNumber: i + 1,
+			startsOn: qStart.toISOString().slice(0, 10),
+			endsOn: qEnd.toISOString().slice(0, 10),
+		});
+	}
+	return quarters;
 }

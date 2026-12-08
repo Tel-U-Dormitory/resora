@@ -36,6 +36,7 @@ export function fixture() {
 			committeeId: null,
 			snapshotCommitteeName: null,
 			attendanceScoringMode: null,
+			activityClassification: "REGULAR_EVENT",
 			id: eventId,
 			...draft,
 			startsAt: new Date(draft.startsAt),

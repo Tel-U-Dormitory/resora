@@ -22,7 +22,7 @@ Actual packages: `apps/web` (Next.js, port 3001), `apps/server` (Express, port 3
 
 Enable the pnpm shim using `corepack enable pnpm`; Turbo requires `pnpm` on PATH, even when launched through `corepack pnpm`. On Windows without permission to write to the Node installation directory, use `corepack enable --install-directory "$env:APPDATA\npm" pnpm` and ensure that directory is on PATH. Package installation uses `pnpm install --frozen-lockfile`. The root `postinstall` still generates all three Varlock schemas. `pnpm-workspace.yaml` owns `apps/*`, `packages/*`, the unchanged catalog ranges and the Next/Varlock override. Bun is retained for Express, TypeScript DB scripts and `pnpm run test:smoke`; Next.js builds/run scripts use Node.
 
-If PowerShell blocks the `.ps1` shim, use `pnpm.cmd` instead; no execution-policy change is needed. [pnpm migration verification](pnpm-migration.md) records package-resolution, build and runtime results.
+If PowerShell blocks the `.ps1` shim, use `pnpm.cmd` instead; no execution-policy change is needed.
 
 ## 3. Supabase Development environment and connectivity
 
@@ -310,7 +310,7 @@ Changed files:
 - Database: `packages/db/.env.schema`, `packages/db/drizzle.config.ts`, `packages/db/package.json`, `packages/db/src/index.ts`, `packages/db/src/connectivity.ts`, `packages/db/src/connectivity.test.ts`, `packages/db/scripts/check-migration.ts`, `packages/db/scripts/session-pooler.ts`, and the generated migration SQL/snapshot below.
 - Docs: `docs/setup.md`, `docs/architecture.md`.
 
-Varlock also regenerated the ignored `src/env.ts` files. No dependencies or secret env values were changed. Unrelated edits in `AGENTS.md` and `docs/modules/need-001/roadmap.md` were left untouched.
+Varlock also regenerated the ignored `src/env.ts` files. No dependencies or secret env values were changed. Unrelated edits in `AGENTS.md` were left untouched.
 
 | Commands executed | Result |
 | --- | --- |
@@ -1050,9 +1050,7 @@ bind PostgreSQL to loopback only and use its own unused port, synthetic credenti
 and no persistent/application volume. Stop that container after testing. Do not
 weaken target guards to accommodate an operational database.
 
-See [ADR 0006](decisions/0006-modular-monolith.md), the [ownership matrix](module-data-ownership.md)
-and [phase verification record](modular-refactor.md). Browser UAT and release approval
-remain separate from CLI verification.
+See [ADR 0006](decisions/0006-modular-monolith.md) and the [ownership matrix](module-data-ownership.md). Browser UAT and release approval remain separate from CLI verification.
 
 ### Maintainability follow-up (2026-11-06)
 
@@ -1076,5 +1074,4 @@ The following six opt-in suites were executed on isolated loopback PostgreSQL 17
 Keep each suite's target-name, empty/migrated state and actual host/port guards intact.
 Check-in/Event-admin expect the migration chain applied to their dedicated scratch
 database first; the other four initialize verified empty targets themselves. Do not
-point these commands at the normal application database. Relocation alone does not
-mean all other opt-in suites were executed; see the [phase evidence](modular-maintainability.md).
+point these commands at the normal application database.

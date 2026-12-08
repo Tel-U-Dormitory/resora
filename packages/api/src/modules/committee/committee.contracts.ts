@@ -1,12 +1,15 @@
-export const committeePositionLabels = {
-	ANGGOTA: "Anggota",
-	SEKDEP: "Sekdep",
-	KADEP: "Kadep",
-	SEKRE: "Sekre",
+export const committeePositionLabels: Record<string, string> = {
+	PIC: "PIC / Ketua Pelaksana",
+	KADIV: "Kepala Divisi",
+	SEKRE: "Sekretaris",
 	BENDAHARA: "Bendahara",
-	PIC1: "PIC 1",
-	PIC2: "PIC 2",
-	PJ: "PJ",
-} as const;
+	ANGGOTA: "Anggota",
+	// Legacy aliases for historical snapshots
+	KADEP: "Kepala Divisi",
+	SEKDEP: "Sekretaris",
+	PIC1: "PIC / Ketua Pelaksana",
+	PIC2: "PIC / Ketua Pelaksana",
+	PJ: "PIC / Ketua Pelaksana",
+};
 
-export type CommitteePosition = keyof typeof committeePositionLabels;
+export type CommitteePosition = string;

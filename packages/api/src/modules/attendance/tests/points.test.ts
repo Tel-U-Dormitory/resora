@@ -383,6 +383,7 @@ test("points query uses one read-only snapshot and bounded bulk reads with expli
 		"events",
 		"event_participants",
 		"attendance_sessions",
+		"attendance_excuse_requests",
 	]);
 	const filter = f.state.filters.find((row) => row.table === "events");
 	expect(filter?.sql).toContain("Asia/Jakarta");

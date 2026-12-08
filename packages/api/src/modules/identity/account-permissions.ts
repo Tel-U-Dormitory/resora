@@ -8,7 +8,7 @@ import {
 	userProfiles,
 } from "@resora/db/schema/identity";
 import { TRPCError } from "@trpc/server";
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq, inArray, sql } from "drizzle-orm";
 import { z } from "zod";
 import { databaseNow } from "../../utils/database";
 import { getLiveOperationalIdentity } from "./identity.public";
@@ -53,27 +53,33 @@ async function readPermissions(tx: DatabaseTransaction, userId: string) {
 		.where(eq(user.id, userId));
 	if (!target)
 		throw new TRPCError({ code: "NOT_FOUND", message: "ACCOUNT_NOT_FOUND" });
-	const [grant] = await tx
+	const grants = await tx
 		.select()
 		.from(userPermissionGrants)
 		.where(
 			and(
 				eq(userPermissionGrants.userId, userId),
-				eq(userPermissionGrants.permissionCode, permissionCodes[0]),
+				inArray(userPermissionGrants.permissionCode, [...permissionCodes]),
 			),
 		);
-	const explicit = Boolean(grant && !grant.revokedAt);
-	return {
-		target,
-		catalog: applicablePermissions(target.departmentCode),
-		permission: {
-			code: permissionCodes[0],
-			label: permissionCatalog[0].label,
-			description: permissionCatalog[0].description,
+	const grantByCode = new Map(grants.map((g) => [g.permissionCode, g]));
+	const permissions = permissionCatalog.map((item) => {
+		const grant = grantByCode.get(item.code);
+		const explicit = Boolean(grant && !grant.revokedAt);
+		return {
+			code: item.code,
+			label: item.label,
+			description: item.description,
 			...manualPermissionState(live, explicit),
 			grantedAt: grant?.grantedAt ?? null,
 			revokedAt: grant?.revokedAt ?? null,
-		},
+		};
+	});
+	return {
+		target,
+		catalog: applicablePermissions(target.departmentCode),
+		permission: permissions[0]!,
+		permissions,
 	};
 }
 
@@ -115,12 +121,20 @@ export async function setAccountPermission(
 		);
 		requireAdmin(await getLiveOperationalIdentity(tx, identity.userId));
 		const before = await readPermissions(tx, data.userId);
-		if (data.enabled && before.permission.intrinsic)
+		const targetPermission = before.permissions.find(
+			(item) => item.code === data.permissionCode,
+		);
+		if (!targetPermission)
+			throw new TRPCError({
+				code: "BAD_REQUEST",
+				message: "PERMISSION_CODE_INVALID",
+			});
+		if (data.enabled && targetPermission.intrinsic)
 			throw new TRPCError({
 				code: "BAD_REQUEST",
 				message: "PERMISSION_ALREADY_INTRINSIC",
 			});
-		if (data.enabled && !before.permission.eligibleForGrant)
+		if (data.enabled && !targetPermission.eligibleForGrant)
 			throw new TRPCError({
 				code: "BAD_REQUEST",
 				message: "PERMISSION_TARGET_INELIGIBLE",
@@ -172,7 +186,7 @@ export async function setAccountPermission(
 				: "ACCOUNT_PERMISSION_REVOKED",
 			details: {
 				permissionCode: data.permissionCode,
-				before: { active: before.permission.explicit },
+				before: { active: targetPermission.explicit },
 				after: { active: data.enabled },
 			},
 			createdAt: now,

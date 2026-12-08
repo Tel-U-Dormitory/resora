@@ -16,15 +16,19 @@ import {
 // this file only composes the cross-owner shapes and re-exports for the router.
 
 export {
+	attendanceExcuseKindSchema,
 	auditHistorySchema,
 	type CheckInInput,
 	checkInSchema,
 	exportCsvSchema,
+	listEventExcusesSchema,
 	manualCorrectSchema,
 	manualInsertSchema,
 	ownHistorySchema,
 	pointsRecapSchema,
+	reviewExcuseRequestSchema,
 	sessionConfigSchema,
+	submitExcuseRequestSchema,
 } from "../modules/attendance/attendance.public";
 export {
 	administrativeHistorySchema,

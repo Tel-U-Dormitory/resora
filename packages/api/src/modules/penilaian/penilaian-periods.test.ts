@@ -35,6 +35,7 @@ let liveIdentity: ActiveIdentity = hcoKadep;
 let liveSpy: ReturnType<typeof spyOn>;
 let readSpy: ReturnType<typeof spyOn>;
 let periodSpy: ReturnType<typeof spyOn>;
+let manualEvalSpy: ReturnType<typeof spyOn>;
 
 beforeEach(() => {
 	liveIdentity = hcoKadep;
@@ -44,6 +45,10 @@ beforeEach(() => {
 	readSpy = spyOn(identity, "readOperationalIdentity").mockImplementation(
 		async () => liveIdentity,
 	);
+	manualEvalSpy = spyOn(
+		identity,
+		"canManageManualEvaluation",
+	).mockResolvedValue(false);
 	periodSpy = spyOn(identity, "readSrPeriod").mockResolvedValue({
 		id: "11111111-1111-4111-8111-111111111111",
 		name: "SR 14",
@@ -56,6 +61,7 @@ afterEach(() => {
 	liveSpy.mockRestore();
 	readSpy.mockRestore();
 	periodSpy.mockRestore();
+	manualEvalSpy.mockRestore();
 });
 
 test("createEvaluationPeriod rejects non-KADEP HCO and creates audited period for KADEP HCO", async () => {

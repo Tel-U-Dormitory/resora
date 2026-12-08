@@ -128,3 +128,86 @@ Migrasi `20261202003825_clean_dorm_recording_and_media` gagal pada database baru
 sudah menghapus constraint `clean_dorm_inspections_ratings_range`, sehingga `DROP CONSTRAINT` berikutnya error.
 Ini sudah ada di `dev-local` sebelum branch ini dan tidak diubah di sini (migrasi terapan tidak boleh diedit);
 verifikasi lokal memakai salinan yang ditambal (`IF EXISTS`) di luar repo. Perlu migrasi perbaikan oleh pemilik Clean-Dorm.
+
+## 10. User flow frontend terimplementasi (6 Desember 2026)
+
+Bagian ini adalah observasi statis kode `resora-v2`, melengkapi status/kebutuhan di atas tanpa mengubah keputusan PM. Tidak dilakukan browser, akses database, login akun, ekspor, atau UAT pada penelusuran ini. Bukti lama di §6–7 tetap bukti historis, bukan pengujian yang dijalankan ulang.
+
+Sumber: [pemilihan dashboard](../../../apps/web/src/features/identity/server/sr-dashboard.tsx), [Beranda Ditmawa](../../../apps/web/src/features/dashboard/ditmawa-dashboard.tsx), [halaman detail](../../../apps/web/src/features/dashboard/ditmawa-pages.tsx), [periode dan komponen state](../../../apps/web/src/features/dashboard/ditmawa-ui.tsx), [layout khusus Ditmawa](../../../apps/web/src/app/(authenticated)/ditmawa/layout.tsx), [slug route](../../../apps/web/src/app/(authenticated)/ditmawa/[halaman]/page.tsx).
+
+### DIT-FE-01 — Masuk dan membaca Beranda
+
+1. Ditmawa memakai `/login` bersama dan mengganti password ketika diwajibkan. Pembuatan akun dilakukan SUPERADMIN; detail ada pada [PRD Identitas](../identity/prd.md).
+2. Buka `/dashboard`; server membaca aktor sesi dan merender dashboard Ditmawa. Tidak ada switch Personal/Manajemen pada dashboard ini.
+3. Baca salam dan badge `Ditmawa · Pengawas Institusi`, lalu pilih periode SR bila tersedia. Overview diambil setelah state pilihan periode siap pada browser.
+4. Tile menampilkan SR aktif, kegiatan pada periode, rasio kehadiran, rata-rata nilai final SR, pelanggaran aktif dan skor kebersihan terbaru. Klik tile membuka halaman agregat terkait; tidak membuka editor modul sumber.
+5. Grafik Beranda menampilkan kehadiran per departemen, pelanggaran per jenis, kinerja final per departemen dan kebersihan per gedung. `Lihat detail` membuka halaman rincian masing-masing.
+6. `Kegiatan terbaru` dan `Berita acara terbaru` menampilkan ringkasan; `Lihat semua` membuka daftar agregat. Itemnya sendiri bukan tautan ke detail kegiatan/berita acara operasional.
+7. Saat memuat tampil skeleton; nilai belum tersedia tampil kosong/`—`, bukan dianggap nol. SectionResult non-ready menjelaskan empty/unavailable/coming_soon/error per sumber. Kegagalan request overview menampilkan alert `Ringkasan tidak dapat dimuat` dengan instruksi reload, bukan tombol retry khusus.
+
+### DIT-FE-02 — Navigasi, periode, dan gerbang akses
+
+1. Dari rail desktop atau Apps mobile pilih Organisasi, Kegiatan SR, Kehadiran & poin, Kinerja SR, Pelanggaran MABA, Kebersihan kamar, atau Berita acara harian. Profil tetap tersedia; Inbox/Portal DT tidak ditampilkan untuk Ditmawa.
+2. `/ditmawa/<halaman>` memeriksa sesi dan rotasi password; selain aktor DITMAWA kembali `/dashboard`. Slug di luar tujuh halaman yang dikenal menghasilkan 404.
+3. Setiap halaman memiliki breadcrumb Beranda, judul, penjelasan cakupan/privasi dan badge `Hanya baca · data agregat`. Tidak ada aksi simpan/edit/hapus data operasional.
+4. Pilihan `Periode SR` disimpan pada sessionStorage per tab browser dan dipakai lintas halaman periodik. Jika id tersimpan tak lagi ditemukan pada daftar periode yang berhasil dimuat, frontend menghapus pilihan itu dan kembali mengikuti periode current dari API.
+5. Picker memakai skeleton saat loading; bila daftar kosong atau tidak mendapat data ready, picker dapat tidak tampil. Tidak ada date-range bebas atau pencarian periode.
+6. Organisasi menggunakan keanggotaan saat ini; Kinerja memakai periode evaluasi dari modul; Kebersihan memakai periode inspeksi sendiri. Ketiganya tidak mengikuti picker periode SR. Perbedaan ini ditulis pada scope note halaman.
+
+### DIT-FE-03 — Struktur organisasi (`/ditmawa/organisasi`)
+
+1. Pilih tile SR aktif atau menu Struktur organisasi.
+2. Baca jumlah SR aktif, jumlah departemen, serta jumlah ketua departemen tercatat. Ini hitungan, bukan daftar nama ketua.
+3. Bandingkan grafik SR aktif per departemen dan tabel departemen/jumlah SR aktif/jumlah ketua.
+4. Tidak ada drill-down identitas anggota, pengelolaan jabatan, pencarian orang, atau daftar program kerja. Jika section tidak ready, area data menampilkan state sumber.
+
+### DIT-FE-04 — Kegiatan SR (`/ditmawa/kegiatan`)
+
+1. Pilih tile kegiatan atau `Lihat semua`, lalu pilih periode SR.
+2. Baca total kegiatan, selesai dan berjalan/terjadwal. Tabel memuat judul, waktu mulai WIB, status dan penyelenggara (atau `—`).
+3. Gunakan Sebelumnya/Berikutnya bila lebih dari satu halaman; permintaan menggunakan 10 item per halaman. Tombol batas dan tombol selama query fetching disabled.
+4. Jika periode pilihan berbeda dari periode pada state pagination terakhir, halaman efektif menjadi 1. Jika pengguna kembali ke periode pada state pagination itu tanpa memakai pager pada periode lain, nomor halaman lama dapat muncul kembali (misalnya A halaman 3 → B halaman 1 → A halaman 3). `placeholderData` mempertahankan data query sebelumnya saat permintaan baru berlangsung; jangan menganggap baris langsung sudah sesuai periode baru sebelum respons diterima.
+5. Baris tabel tidak membuka event detail, peserta, QR, lokasi atau dokumentasi; tidak ada CTA buat event. Kembali lewat breadcrumb/menu.
+
+### DIT-FE-05 — Kehadiran dan poin (`/ditmawa/kehadiran`)
+
+1. Pilih tile Rasio kehadiran atau menu Kehadiran & poin, lalu periode SR.
+2. Baca jumlah kegiatan berpoin, peserta, rasio hadir beserta jumlah hadir/tidak, dan poin terkumpul dibanding maksimum.
+3. Bandingkan grafik hadir/tidak hadir per departemen dan tabel departemen, hadir, tidak hadir, rasio serta poin. Rasio memakai hadir/(hadir+tidak hadir); pembagi nol tampil `—`.
+4. Tidak ada detail individu, koreksi presensi manual, transaksi penyesuaian poin, scan QR, atau ekspor pada halaman ini. Flow operasional tersebut milik modul sumber.
+
+### DIT-FE-06 — Kinerja SR (`/ditmawa/kinerja`)
+
+1. Pilih tile rata-rata final atau menu Kinerja; baca periode evaluasi dan tanggal finalisasi yang diberikan sumber. Tidak ada picker periode SR pada halaman.
+2. Baca rata-rata final, SR dinilai dibanding anggota, jumlah memenuhi standar dan perlu peningkatan.
+3. Lihat grafik serta tabel rata-rata per departemen dan jumlah dinilai.
+4. Hanya hasil final agregat yang dibaca; tidak ada daftar nilai individu, komentar rahasia, respons formulir mentah, input penilai atau finalisasi periode di sini. Belum ada final/data → state sumber, bukan angka contoh.
+
+### DIT-FE-07 — Pelanggaran MABA (`/ditmawa/pelanggaran`)
+
+1. Pilih tile/menu Pelanggaran, lalu periode SR.
+2. Baca total laporan aktif, jenis terbanyak dan gedung terbanyak. Frontend mengurutkan data per jenis/gedung menurut jumlah menurun.
+3. Lihat donut per jenis, bar per gedung dan tabel jenis/jumlah/porsi. Porsi dihitung dari jumlah jenis terhadap total aktif; pembagi nol tampil `—`.
+4. Halaman tidak menyediakan pencarian pelanggar, identitas pelapor/pelanggar, kronologi, foto KTM, status penanganan atau aksi laporan. Detail pada `/violations/*` bukan tujuan klik baris agregat ini.
+
+### DIT-FE-08 — Kebersihan kamar (`/ditmawa/kebersihan`)
+
+1. Pilih tile/menu Kebersihan; frontend memilih periode inspeksi pertama yang dikembalikan sumber, terlepas dari picker periode SR.
+2. Jika terdapat lebih dari satu periode inspeksi, pilih melalui dropdown lokal. Pilihan mengganti data yang ditampilkan dari response yang sama; tidak disimpan lintas halaman oleh hook periode SR.
+3. Baca kamar target, terinspeksi beserta cakupan, dan rata-rata skala 1–5.
+4. Grafik hanya memuat gedung dengan averageScore bukan null. Tabel tetap memuat semua gedung target, jumlah kamar, jumlah terinspeksi, cakupan dan skor; gedung belum dinilai ditulis `Belum dinilai`.
+5. Jika belum ada gedung berskor, tampil pemberitahuan skor muncul setelah inspeksi final. Tidak ada label kamar, identitas penghuni, media inspeksi atau tombol isi/ubah laporan.
+
+### DIT-FE-09 — Berita acara harian (`/ditmawa/berita-acara`)
+
+1. Pilih `Lihat semua` berita acara atau menu terkait, lalu pilih periode SR.
+2. Baca arsip berisi tanggal kegiatan WIB, konteks gedung/departemen, jenis kegiatan dan ringkasan.
+3. Gunakan paginasi 10 item; tombol batas/fetching disabled. Periode yang berbeda dari state pagination terakhir memakai halaman efektif 1; kembali ke periode tersimpan tanpa memakai pager periode lain dapat memulihkan nomor halaman lama, sama seperti daftar kegiatan. Data sebelumnya dapat tetap tampak selama query baru berlangsung.
+4. Tidak ada tautan baca body lengkap, nama penulis, lampiran atau komentar dari item arsip ini. Pembatasan tersebut berbeda dari feed operasional SR.
+
+### DIT-FE-10 — Fitur mendatang dan batas error aktual
+
+- Timeline Google Calendar, Isu sosial MABA dan Evaluasi eksternal tampil `Segera hadir`; menu disabled dan panel Beranda hanya menjelaskan status. Tidak ada flow OAuth kalender, assignment evaluator, input nilai eksternal atau pengelolaan isu sosial.
+- Ekspor PDF/Excel, izin granular dan assignment pengawasan belum mempunyai kontrol pada UI ini. Keberadaan endpoint query atau kebutuhan PRD tidak menjadi bukti flow ekspor tersedia.
+- `SectionNotice` menangani state yang **dikembalikan** API. Halaman detail belum mempunyai cabang `query.isError` atau retry sendiri; jika request transport gagal sebelum memberi data, `SectionNotice` dengan section undefined dapat tetap menampilkan skeleton. Ini batas implementasi yang perlu dibedakan dari state error per sumber pada respons sukses.
+- Nilai KPI null ditampilkan `—`; nol yang datang sebagai nilai ready tetap nol. Tabel/grafik dibentuk dari response aktual, bukan fixture preview Dashboard RESORA.

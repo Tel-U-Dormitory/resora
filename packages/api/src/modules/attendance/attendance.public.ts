@@ -2,17 +2,27 @@
 // locks and revalidates live Identity before writes; reuse the SAME transaction.
 
 export {
+	attendanceExcuseKindSchema,
 	auditHistorySchema,
 	type CheckInInput,
 	checkInSchema,
 	exportCsvSchema,
+	listEventExcusesSchema,
 	manualCorrectSchema,
 	manualInsertSchema,
 	ownHistorySchema,
 	pointsRecapSchema,
+	reviewExcuseRequestSchema,
 	type SessionConfig,
 	sessionConfigSchema,
+	submitExcuseRequestSchema,
 } from "./attendance.inputs";
+export {
+	listEventExcuseRequests,
+	listMyExcuseRequests,
+	reviewExcuseRequest,
+	submitExcuseRequest,
+} from "./attendance-excuse.service";
 export { readAttendanceAggregate } from "./attendance-oversight";
 export { checkIn } from "./check-in/check-in";
 export {

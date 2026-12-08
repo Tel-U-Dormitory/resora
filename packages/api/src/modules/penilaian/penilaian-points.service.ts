@@ -296,6 +296,11 @@ export async function proposePointTransaction(
 		if (period.status === "FINAL")
 			fail("CONFLICT", "EVALUATION_PERIOD_FINALIZED");
 
+		// Pedoman §8/§15: a transaction needs an independent decision, so nobody
+		// proposes points for themselves.
+		if (data.targetUserId === live.userId)
+			fail("FORBIDDEN", "POINT_SELF_TRANSACTION_NOT_ALLOWED");
+
 		const roster = await readSrPeriodEvaluationRoster(tx, period.srPeriodId);
 		if (!roster.some((member) => member.userId === data.targetUserId))
 			fail("NOT_FOUND", "TARGET_SR_NOT_IN_PERIOD_ROSTER");
@@ -385,6 +390,12 @@ export async function decidePointTransaction(
 		if (!existing) fail("NOT_FOUND", "POINT_TRANSACTION_NOT_FOUND");
 		if (existing.status !== "PENDING")
 			fail("CONFLICT", "POINT_TRANSACTION_ALREADY_DECIDED");
+		// The proposer and the affected SR never verify the same transaction.
+		if (
+			existing.proposedByUserId === live.userId ||
+			existing.targetUserId === live.userId
+		)
+			fail("FORBIDDEN", "POINT_SELF_DECISION_NOT_ALLOWED");
 
 		const decidedAt = new Date();
 		const [updated] = await tx

@@ -61,9 +61,9 @@ Seluruh 22 FR pada tab `P2-04 Manajemen DT` dipetakan ke cakupan **MVP** atau **
 | `FR-DT-012` | Lihat rekap kehadiran dan partisipasi anggota DT | **Ya (MVP)** | Rekap per anggota DT: jumlah diundang, hadir (`EARLY`/`ON_TIME`/`LATE`), pending, absen, dan daftar kepanitiaan | **Tanpa skor poin partisipasi** (belum disepakati) |
 | `FR-DT-013` | Tambahkan anggota DT ke kepanitiaan event | **Ya (MVP)** | Reuse modul `committee`: `committee.candidates` menampilkan kandidat `SR` dan `DT` aktif (dengan penanda peran `SR`/`DT`); `committee_members` mendukung `DT` | Jabatan panitia tidak memberi hak akses sistem tambahan |
 | `FR-DT-014` | Lihat event dan kepanitiaan yang diikuti DT | **Ya (MVP)** | Tampil pada halaman detail DT (`ADAPTIF`) dan workspace/portal DT (`/dt`) untuk diri sendiri | Hanya event `PUBLISHED`/`CLOSED` yang mengundang DT dan kepanitiaan tempat DT terdaftar |
-| `FR-DT-015` | Akses modul berita acara harian sesuai hak akses DT | **Di luar MVP (Dependensi PX)** | Tidak dibuat menu/form berita acara fiktif | Menunggu persetujuan & pembangunan modul `PX-03 Berita Acara SR Harian` |
-| `FR-DT-016` | Buat atau ikut mengelola catatan harian hanya jika diberi kewenangan | **Di luar MVP (Dependensi PX)** | Ditunda hingga `PX-03` disahkan | Menunggu keputusan kewenangan draft vs submit penuh |
-| `FR-DT-017` | Kirim aspirasi anonim melalui fitur yang diperuntukkan bagi DT | **Di luar MVP (Dependensi PX)** | Tidak dibuat form aspirasi fiktif | Menunggu modul `PX-02 Aspirasi Anonim` |
+| `FR-DT-015` | Akses modul berita acara harian sesuai hak akses DT | **Di luar MVP (Dependensi PX)** | Menu sidebar DT tampil sebagai `"Segera hadir"` (`#berita-acara-harian`); akses DT ke `/berita-acara` belum diaktifkan | Menunggu keputusan kewenangan DT atas modul Berita Acara Harian (`PX-03`) |
+| `FR-DT-016` | Buat atau ikut mengelola catatan harian hanya jika diberi kewenangan | **Di luar MVP (Dependensi PX)** | Ditunda hingga keputusan kewenangan DT disahkan | Menunggu keputusan kewenangan draft vs submit penuh |
+| `FR-DT-017` | Kirim aspirasi anonim melalui fitur yang diperuntukkan bagi DT | **Di luar MVP (Dependensi PX)** | Menu sidebar DT tampil sebagai `"Segera hadir"` (`#aspirasi-anonim`); akses DT ke `/aspirasi` masih dinonaktifkan di navigasi | Menunggu aktivasi menu `PX-02 Aspirasi Anonim` untuk DT |
 | `FR-DT-018` | Lihat status aktif atau berakhirnya keanggotaan DT sendiri | **Ya (MVP)** | `DT` aktif melihat status keanggotaan aktif, masa berlaku, penugasan, dan riwayat periode terdahulu di `/dt` & `/profile`. Jika seluruh keanggotaan berakhir, layar login menampilkan pesan khusus bahwa masa keanggotaan DT telah berakhir | Mantan DT tanpa keanggotaan aktif tidak diberi sesi login |
 | `FR-DT-019` | Cabut akses khusus DT saat masa keanggotaannya berakhir | **Ya (MVP)** | Otomatis di server (`getActiveIdentity` mengecek `status = 'ACTIVE'` & tanggal `startsOn..endsOn` WIB) + pencabutan sesi segera saat Adaptif mengakhiri/mengarsipkan keanggotaan | Revalidasi setiap request dan sesi |
 | `FR-DT-020` | Arsipkan riwayat DT yang sudah tidak aktif tanpa menghapus data historis | **Ya (MVP)** | Pengelola DT dapat mengarsipkan (`ARCHIVED`) keanggotaan berstatus `ENDED` atau melewati `endsOn`; data histori absensi, kepanitiaan, penugasan, dan audit tetap tersimpan | Tidak ada penghapusan fisik |
@@ -72,7 +72,7 @@ Seluruh 22 FR pada tab `P2-04 Manajemen DT` dipetakan ke cakupan **MVP** atau **
 
 ### Di luar scope MVP (Guardrails)
 
-1. **Modul PX (`FR-DT-015`, `016`, `017`):** Berita acara harian (`PX-03`) dan aspirasi anonim (`PX-02`) belum dibangun; jangan menambahkan rute, tombol, atau form dummy untuk keduanya.
+1. **Modul PX (`FR-DT-015`, `016`, `017`):** Modul Berita Acara Harian (`PX-03`) dan Aspirasi Anonim (`PX-02`) sudah tersedia di backend/web, tetapi entri navigasinya untuk DT (dan SR) saat ini dinonaktifkan dengan badge `"Segera hadir"`; akses DT ke fitur tersebut belum diaktifkan.
 2. **Skor poin partisipasi DT (`FR-DT-012`):** Catatan FR menyatakan *"Skor poin partisipasi belum disepakati"*. Rekap MVP menampilkan jumlah kehadiran, status ketepatan waktu, dan keterlibatan kepanitiaan **tanpa** rumus skor poin otomatis.
 3. **Validasi wajib penghuni aktif (`FR-DT-002`):** RESORA belum memiliki direktori master mahasiswa/penghuni. Pendaftaran calon DT menggunakan input manual tervalidasi tanpa validasi ke master mahasiswa.
 4. **Penilaian Kinerja SR (`penilaian` / P1-01) & Broadcast SR (`broadcast`):** `DT` adalah pembantu bawahan SR, bukan subjek evaluasi KPI SR (`sr_profiles` / `sr_period_memberships`) dan tidak otomatis memperoleh hak baca pengumuman internal SR (`canReadBroadcast`) maupun `Pelanggaran`/`Penilaian SR`.
@@ -98,7 +98,7 @@ Semua otorisasi ditegakkan di server pada setiap prosedur tRPC dan pemeriksaan i
 
 ### 5.1 Pendaftaran Calon & Pembuatan Identitas (`FR-DT-002`)
 
-1. Pengelola DT (`ADAPTIF` / `SUPERADMIN`) mengisi nama lengkap, NIM (username unik), email unik, serta opsional label periode (mis. `"2026/2027"`), penugasan awal (`departmentCode`, `buildingId`, `workProgram`), dan catatan pendaftaran.
+1. Pengelola DT (`ADAPTIF` / `SUPERADMIN`) mengisi nama lengkap, NIM (username unik), email unik, serta opsional label periode (mis. `"2026/2027"`), penugasan awal (`buildingId`, `workProgram`; `department_code` tetap `NULL` untuk DT), dan catatan pendaftaran.
 2. Jika NIM belum terdaftar pada tabel `user`:
    - Buat akun Better Auth dengan kredensial acak ter-hash (belum diaktifkan untuk login karena status masih `CANDIDATE`), `user_profiles.actor = 'DT'`, `isActive = true`, `mustChangePassword = true`.
    - Buat baris `dt_memberships` berstatus `CANDIDATE`.
@@ -169,3 +169,118 @@ Semua otorisasi ditegakkan di server pada setiap prosedur tRPC dan pemeriksaan i
 | `AC08` | Pengelola kepanitiaan (`HCO`/`SUPERADMIN`) dapat mencari dan menambahkan `DT` aktif ke kepanitiaan event | `FR-DT-013` |
 | `AC09` | `DT` aktif dapat melihat event yang mengundangnya (kepanitiaan/flag DT), melakukan check-in QR + geofence, melihat riwayat absensi sendiri, dan tidak bisa mengakses event internal khusus SR; `ADAPTIF` melihat rekap partisipasi DT tanpa skor poin fiktif | `FR-DT-009`–`012`, `014` |
 | `AC10` | Tidak ada fitur `PX-02`/`PX-03` fiktif atau rumus poin DT tak disetujui yang disisipkan; seluruh check arsitektur, typecheck, lint, dan uji UI lokal lolos | Guardrails & Design System |
+
+
+## 8. User flow frontend terimplementasi (6 Desember 2026)
+
+Bagian ini merupakan snapshot hasil baca kode frontend `resora-v2`, bukan perubahan persetujuan bisnis, hasil transaksi nyata, UAT atau rilis. Flow memakai query/mutasi tRPC yang terhubung ke modul DT dan modul terkait; tidak memakai data demonstrasi. Pembatasan tombol/halaman menjelaskan perilaku frontend dan tidak menggantikan otorisasi API.
+
+### 8.1 Masuk sebagai pengelola atau anggota DT
+
+1. Pengguna membuka `/dt`. Tanpa sesi diarahkan ke `/login?reason=session`; wajib ganti password diarahkan ke `/change-password`.
+2. Guard menerima `actor === DT` atau `canManageDt`/SUPERADMIN; pengguna lain menuju `/dashboard`.
+3. Jika memiliki capability mengelola, workspace menampilkan **Manajemen Dorm Team**; jika hanya anggota DT, tampil **Portal Dorm Team**. Bila kedua flag ada, workspace pengelola diprioritaskan.
+4. Login dan perubahan password memakai flow Identity bersama. Portal tidak menyediakan pendaftaran mandiri calon; calon didaftarkan melalui workspace pengelola.
+
+**Sumber:** [guard halaman](../../../apps/web/src/app/(authenticated)/dt/page.tsx), [pemilih workspace](../../../apps/web/src/features/dt/workspace.tsx).
+
+### 8.2 Daftar anggota, pencarian, filter dan pagination
+
+**Aktor/titik masuk:** pengelola `/dt?tab=members`, tab **Daftar & Kelola DT**.
+
+1. UI memuat referensi gedung dan daftar anggota, serta ringkasan total tercatat, aktif, menunggu review, dan berakhir/arsip. Baris berisi nama/NIM, periode, gedung/proker dan status efektif.
+2. Pengguna mencari nama/NIM/proker dan menyaring **Periode**, **Gedung**, **Status**. Setiap perubahan mengembalikan halaman pertama dan menjadi payload query server; hasil dipaginasi 20 anggota per halaman.
+3. Pada mobile, **Buka filter** membuka bottom sheet. Perubahan filter langsung mengubah state/query; **Selesai** menutup sheet, bukan commit filter terpisah. **Hapus** di sheet membersihkan periode/gedung/status; **Reset filter DT** di luar sheet juga membersihkan pencarian.
+4. Loading, gagal dengan **Coba kembali**, belum ada anggota, dan tidak ada hasil filter ditangani. Empty state tanpa filter menawarkan pendaftaran calon; dengan filter menawarkan reset. Tombol halaman sebelumnya/berikutnya dinonaktifkan pada batas dan saat daftar mengambil data.
+5. **Perbarui data DT** menginvalidasi query DT dan Attendance untuk memuat keadaan terbaru.
+6. Klik baris anggota pada mobile atau **Lihat detail** pada desktop membuka dialog detail (§8.4). Menu **Tindakan** dibedakan menurut status efektif (§8.3–8.8).
+
+**Batas implementasi:** filter dan form penugasan yang terlihat memakai gedung/proker, bukan pemilih departemen; requirement departemen pada bagian sebelumnya tidak otomatis berarti kontrol tersebut sudah tersedia.
+
+**Sumber:** [workspace pengelola](../../../apps/web/src/features/dt/dt-manager-workspace.tsx).
+
+### 8.3 Mendaftarkan calon, mengaktifkan dan menolak calon
+
+1. **Daftarkan calon DT** membuka dialog. Isi nama lengkap (maksimum 120), NIM (64), email (255), label periode (100), gedung tugas, proker opsional (200), dan catatan opsional (500). Nama/NIM/email/periode/gedung memakai field required dan email memakai validasi email browser.
+2. **Daftarkan calon** mengirim isian yang dirapikan. Saat busy, pengiriman ganda dan penutupan dialog dicegah; **Batal** dapat digunakan sebelum submit. Sukses menutup dialog, menyegarkan daftar dan menampilkan toast calon terdaftar. Gagal menampilkan pesan terpetakan dan mempertahankan isian.
+3. Untuk CANDIDATE, menu menampilkan **Aktifkan keanggotaan** dan **Tolak calon**. Aktivasi membuka dialog dengan label periode, tanggal mulai (awal hari Jakarta saat ini), tanggal akhir, gedung, proker dan alasan keputusan; field inti wajib diisi.
+4. **Aktifkan & buat password** mengirim data ke API. Penentuan tanggal/kelayakan akhir mengikuti respons server. Sukses menutup dialog aktivasi dan membuka kredensial nama/NIM/email/password sementara (§8.7), lalu memuat ulang data.
+5. **Tolak calon** membuka konfirmasi beralasan yang menjelaskan akun tidak diaktifkan. Pengguna mengisi alasan wajib, lalu menegaskan **Tolak calon**; sukses menutup dialog dan menyegarkan status. **Batal** tidak mengirim perubahan.
+6. Kesalahan yang dipetakan UI mencakup NIM milik aktor lain, email terpakai, calon/aktif sudah ada, gedung tidak valid dan status bukan calon. Ini jalur pesan error dari API, bukan klaim validasi unik lokal saat mengetik.
+
+**Sumber:** [panggilan aksi](../../../apps/web/src/features/dt/dt-manager-workspace.tsx), [dialog pendaftaran/aktivasi/alasan](../../../apps/web/src/features/dt/dt-dialogs.tsx), [pemetaan error](../../../apps/web/src/features/dt/dt-ui.ts).
+
+### 8.4 Membaca detail anggota, kepanitiaan, periode dan audit
+
+1. Membuka detail memanggil `dt.detail` berdasarkan membership. Dialog awal memuat loading; jika gagal, tampil error dan **Coba kembali**. Tombol tutup mengembalikan pengguna ke daftar tanpa mengubah filter.
+2. Pengguna membaca nama/NIM/email, status, label/rentang periode, gedung, proker, catatan pendaftaran bila ada, serta ringkasan diundang/hadir/pending/absen.
+3. Pindah tab **Panitia**, **Penugasan**, **Periode**, atau **Audit** dalam dialog. Panitia menampilkan nama kepanitiaan, divisi dan posisi; penugasan menampilkan gedung/proker, rentang efektif dan alasan; periode menampilkan histori masa berlaku/status; audit menampilkan waktu, aksi, pelaku dan alasan.
+4. Panitia dan penugasan kosong mempunyai pesan khusus. Tab riwayat ini menampilkan data baca, tanpa tombol mengedit/menghapus audit atau membuka detail kepanitiaan dari barisnya.
+
+**Sumber:** [dialog detail anggota](../../../apps/web/src/features/dt/dt-member-detail-dialog.tsx).
+
+### 8.5 Mengubah penugasan dan memperpanjang periode
+
+1. Pada ACTIVE, **Ubah penugasan** membuka dialog dengan gedung dan proker saat ini. Pilih gedung wajib, proker opsional maksimum 200, dan alasan perubahan wajib maksimum 500.
+2. **Simpan penugasan** mengirim perubahan; busy mencegah submit ulang/penutupan. Sukses menutup dialog, memperbarui daftar dan memberi toast; error mempertahankan dialog agar diperbaiki. Tidak ada input departemen/tanggal efektif manual pada form frontend ini.
+3. ACTIVE dan EXPIRED memperoleh **Perpanjang periode**. Dialog menampilkan tanggal akhir lama, label periode, tanggal akhir baru dan alasan wajib. **Perpanjang periode** mengirim permintaan, kemudian refresh/toast bila sukses.
+4. UI memetakan penolakan tanggal yang tidak lebih akhir atau status yang tidak dapat diperpanjang dari API. Menampilkan menu untuk EXPIRED tidak menjadi bukti bahwa semua permintaan status tersebut pasti diterima server.
+
+**Sumber:** [menu status](../../../apps/web/src/features/dt/dt-manager-workspace.tsx), [dialog penugasan/perpanjangan](../../../apps/web/src/features/dt/dt-dialogs.tsx).
+
+### 8.6 Mengakhiri dan mengarsipkan keanggotaan
+
+1. ACTIVE mendapat **Akhiri keanggotaan**. Dialog menjelaskan pencabutan akses/sesi tanpa menghapus riwayat. Pengguna wajib mengisi alasan dan menekan **Akhiri keanggotaan**; **Batal** menutup tanpa mutasi.
+2. Sukses menampilkan toast keanggotaan diakhiri/sesi dicabut dan memuat ulang daftar. Hasil yang diterangkan mengikuti respons sukses API; penelusuran ini tidak melakukan pencabutan sesi nyata.
+3. EXPIRED, ENDED dan REJECTED mendapat **Arsipkan riwayat**. Konfirmasi menjelaskan riwayat periode/penugasan/absensi dipertahankan. Alasan opsional dengan nilai awal pengarsipan, dan nilai default tetap dikirim jika kosong.
+4. Sukses mengubah tampilan berdasarkan query terbaru. ARCHIVED tidak mendapat menu lifecycle pada daftar. Error status tidak sesuai ditampilkan sebagai toast; dialog tetap terbuka. Tidak ada tombol hapus permanen keanggotaan pada flow ini.
+
+**Sumber:** [lifecycle pengelola](../../../apps/web/src/features/dt/dt-manager-workspace.tsx), [konfirmasi alasan](../../../apps/web/src/features/dt/dt-dialogs.tsx).
+
+### 8.7 Reset password dan kredensial sementara oleh pengelola DT
+
+1. Pada ACTIVE, pilih **Reset password**. Konfirmasi menjelaskan sesi aktif akan dicabut dan anggota wajib mengganti password ketika login. Kolom alasan bersifat opsional/default; handler reset ini mengirim membership ID, tidak meneruskan isi alasan ke mutasi.
+2. **Reset password** menunggu API; jika berhasil membuka dialog kredensial sementara, menyegarkan data dan menutup konfirmasi. Error ditampilkan melalui toast.
+3. Dialog kredensial hasil aktivasi/reset memperlihatkan nama, NIM sebagai username, email dan password sementara read-only. **Salin** memakai clipboard; sukses menampilkan Tersalin dan petunjuk pembagian privat, gagal menawarkan salin manual.
+4. **Selesai** menghapus dialog dari state. UI menyatakan password tampil sekali dan tidak bisa dilihat kembali melalui dialog ini; tidak ada pengiriman email/WA otomatis atau penyimpanan credential alternatif oleh flow frontend.
+
+**Sumber:** [handler reset/aktivasi](../../../apps/web/src/features/dt/dt-manager-workspace.tsx), [dialog kredensial](../../../apps/web/src/features/dt/dt-dialogs.tsx).
+
+### 8.8 Event DT dan rekap partisipasi pengelola
+
+1. Tab **Absensi & Event DT** (`tab=events`) mengambil daftar nonarsip dari Attendance dan hanya menampilkan item `isDtScoped`. Loading, error dengan retry, dan belum ada event dibedakan.
+2. Baris menampilkan judul, jadwal/status, serta penanda “Kepanitiaan HCO · QR DT” untuk item eksternal yang ditandai. Pilih baris menuju `/events/[eventId]` untuk pengelolaan/detail bersama.
+3. **Buat absensi DT** menuju `/events/new?scope=dt`; flow penyusunan, publikasi, QR dan rekap event mengikuti modul Events/Attendance, tidak dibuat ulang di portal DT.
+4. Tab **Rekap Partisipasi** (`tab=recap`) memakai pencarian/filter yang sama dengan daftar anggota untuk query rekap. Pengguna membaca total anggota, hadir/undangan dan jumlah penugasan panitia; bila ada undangan tampil diagram hadir/pending/tidak hadir dan persentase hadir.
+5. Baris rekap menampilkan anggota/NIM, status/periode, diundang/hadir/pending/tidak hadir dan jumlah panitia; tidak ada aksi detail/ekspor pada baris rekap ini. Loading, error dengan retry dan hasil kosong ditampilkan. Copy secara eksplisit menyatakan skor poin partisipasi belum ditetapkan.
+
+**Sumber:** [tab event dan rekap](../../../apps/web/src/features/dt/dt-manager-workspace.tsx).
+
+### 8.9 Portal pribadi anggota DT
+
+1. Anggota membuka `/dt` dan UI meminta `dt.myPortal`. Loading memakai skeleton; gagal/tanpa data menampilkan **Portal DT gagal dimuat** dengan **Coba kembali**.
+2. Jika ada keanggotaan aktif, pengguna melihat periode/rentang berlaku, gedung, proker dan status. Ringkasan menunjukkan undangan, hadir, belum absen, dan jumlah kepanitiaan.
+3. Tab **Kegiatan & Kepanitiaan** (`tab=participation`) menampilkan event terundang dengan status Hadir/Belum absen/Tidak hadir. Pilih event menuju detail bersama; **Semua** menuju `/events`. Jika belum diundang, UI menjelaskan kegiatan DT/kepanitiaan akan tampil di sini.
+4. Bagian kepanitiaan menunjukkan nama/divisi/posisi sebagai informasi, tanpa tautan detail pada baris. Daftar kosong memiliki pesan belum tergabung.
+5. Tab **Riwayat Periode & Penugasan** (`tab=history`) menampilkan semua periode/status serta riwayat gedung/proker, mulai/akhir efektif dan alasan; penugasan kosong memiliki pesan khusus.
+6. Menu app bar menyediakan **Riwayat kehadiran** ke `/attendance/history` dan **Scan QR** ke `/scan`. Mekanisme kamera/lokasi/check-in mengikuti flow Attendance bersama. Portal tidak menyediakan perubahan penugasan/keanggotaan mandiri maupun skor poin DT.
+
+**Sumber:** [portal anggota](../../../apps/web/src/features/dt/dt-portal-workspace.tsx).
+
+### 8.10 Akun DT pada administrasi akun: cari, edit, arsip dan reset
+
+**Aktor/titik masuk:** SUPERADMIN melalui `/admin/users`, kategori **Akun DT**. Layout admin mengarahkan pengguna non-SUPERADMIN ke dashboard. Ini flow pemeliharaan akun Identity/DT yang berbeda dari arsip keanggotaan pada §8.6.
+
+1. Pilih **Akun DT**; UI mengambil snapshot akun DT dan referensi gedung, disimpan dalam cache sesi query tanpa refetch otomatis saat fokus/reconnect. Cari nama/NIM/email secara lokal, filter gedung dan status aktif/nonaktif, lalu gunakan pagination 20 akun per halaman. **Perbarui data akun DT** memuat snapshot baru.
+2. Loading/error dengan **Coba kembali** serta tidak ada hasil ditangani. Hasil kosong berfilter menawarkan **Hapus filter**; tanpa filter menawarkan **Daftarkan di Kelola DT**. FAB **Kelola keanggotaan DT** menuju `/dt`; pembuatan calon tidak dilakukan pada panel akun ini.
+3. **Edit data akun DT** membuka modal nama, email, status aktif, serta gedung hanya untuk membership ACTIVE/CANDIDATE. Nama wajib maksimum 200, email wajib bertipe email, dan gedung wajib ketika field itu tersedia. NIM tidak dapat diubah dari modal ini.
+4. **Simpan perubahan** mengirim data beserta `expectedUpdatedAt` snapshot; UI mencegah submit ganda dan menonaktifkan kontrol selama pending. Sukses menyegarkan query admin/DT, menutup modal dan memberi toast; konflik/kesalahan API tampil via toast untuk pemulihan pengguna.
+5. Ikon **Arsipkan akun DT** hanya menjalankan aksi jika akun aktif; akun yang sudah diarsipkan diberi penanda nonaktif. Dialog **Nonaktifkan akun DT?** menjelaskan sesi dicabut dan riwayat disimpan, serta dapat diaktifkan kembali melalui Edit. Konfirmasi **Nonaktifkan akun DT** mengirim versi snapshot, kemudian refresh/toast. Ini penonaktifan akun, bukan penghapusan riwayat membership.
+6. **Reset password sementara** membuka konfirmasi yang menjelaskan sesi berakhir dan kewajiban ganti password. **Reset password** memanggil API berdasarkan user ID; sukses menampilkan password sementara read-only, **Salin**, dan **Selesai**. Password dihapus dari state saat modal ditutup. Jika clipboard gagal, label tidak berubah menjadi Tersalin; input tetap tersedia untuk salin manual.
+7. Kesalahan reset/update/archive menampilkan toast; UI tidak otomatis menyatakan akun aktif pasti boleh login ketika masa membership sudah berakhir. Kelayakan akses tetap ditentukan server.
+
+**Sumber:** [layout admin](../../../apps/web/src/app/(authenticated)/admin/users/layout.tsx), [kategori akun](../../../apps/web/src/features/identity/accounts/account-list.tsx), [panel Akun DT](../../../apps/web/src/features/identity/accounts/account-dt-panel.tsx).
+
+### 8.11 Batas verifikasi dan cakupan yang belum menjadi flow frontend
+
+Semua flow ini diperiksa dari route, state, kontrol, handler dan pesan di kode. Tidak ada browser, login, reset password, pengiriman credential, database, perubahan environment atau data nyata yang dijalankan. Ketepatan tampilan/perangkat, otorisasi lintas akun dan keberhasilan mutasi belum dibuktikan runtime. Form daftar/penugasan tidak menyediakan pemilih departemen; rekap tidak menyediakan skor poin partisipasi atau ekspor; integrasi PX dan keputusan bisnis di luar MVP tetap mengikuti guardrail PRD. Field dialog berada pada state komponen, tanpa flow pemulihan draft setelah reload yang dinyatakan terimplementasi.
