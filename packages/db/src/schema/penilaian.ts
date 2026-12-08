@@ -8,6 +8,7 @@ import {
 	integer,
 	jsonb,
 	pgTable,
+	primaryKey,
 	text,
 	timestamp,
 	uniqueIndex,
@@ -16,6 +17,22 @@ import {
 import { user } from "./auth";
 import { events } from "./events";
 import { srPeriods } from "./identity";
+
+export const publicFormRateLimits = pgTable(
+	"public_form_rate_limits",
+	{
+		kind: text("kind").notNull(),
+		clientKey: text("client_key").notNull(),
+		count: integer("count").notNull(),
+		expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+	},
+	(t) => [
+		primaryKey({ columns: [t.kind, t.clientKey] }),
+		index("public_form_rate_limits_expiry_idx").on(t.kind, t.expiresAt),
+		check("public_form_rate_limits_kind", sql`${t.kind} IN ('read', 'submit')`),
+		check("public_form_rate_limits_count", sql`${t.count} BETWEEN 1 AND 60`),
+	],
+).enableRLS();
 
 export type EvaluationScheduleWindow = {
 	startsOn: string | null;

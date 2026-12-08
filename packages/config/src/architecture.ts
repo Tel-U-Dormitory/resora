@@ -189,6 +189,7 @@ const tableOwners: Record<string, string> = {
 	evaluation_forms: "penilaian",
 	evaluation_form_questions: "penilaian",
 	evaluation_form_responses: "penilaian",
+	public_form_rate_limits: "penilaian",
 	dt_memberships: "dt",
 	dt_assignment_histories: "dt",
 	dt_audits: "dt",

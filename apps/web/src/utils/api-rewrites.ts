@@ -24,6 +24,10 @@ export function getApiRewrites(upstream: string | undefined) {
 			destination: `${url.origin}/api/public/cms/:path*`,
 		},
 		{
+			source: "/api/public/aspirasi/:path*",
+			destination: `${url.origin}/api/public/aspirasi/:path*`,
+		},
+		{
 			source: "/api/admin/database-backup",
 			destination: `${url.origin}/api/admin/database-backup`,
 		},
