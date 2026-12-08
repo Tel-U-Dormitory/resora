@@ -72,9 +72,15 @@ docker network create --internal "$edge" >/dev/null
 trap cleanup EXIT
 compose up -d --no-build --pull never --wait --wait-timeout 120
 
-# A minimal synthetic table exercises the public read projection and visibility
-# filter. Signed readiness separately proves connectivity with SELECT 1.
+# The disposable schema supports production Auth rate limiting and public
+# aspiration reads. Signed readiness separately tests SELECT 1 connectivity.
 compose exec -T db psql -X -v ON_ERROR_STOP=1 -U resora_ci -d resora_ci <<'SQL'
+CREATE TABLE rate_limit (
+  id text PRIMARY KEY,
+  key text NOT NULL UNIQUE,
+  count integer NOT NULL,
+  last_request bigint NOT NULL
+);
 CREATE TABLE aspirations (
   id uuid PRIMARY KEY,
   category text NOT NULL,
@@ -113,7 +119,7 @@ const ingress = {"x-resora-proxy-token": "ci-only-synthetic-proxy-token-00000000
 for (const ip of ["192.0.2.1", "2001:db8::1"]) {
   const headers = {...ingress, "CF-Connecting-IP": ip, "X-Forwarded-For": "192.0.2.99"};
   assert.equal((await get("/trpc/healthCheck", {headers})).status, 200);
-  assert.equal((await get("/api/auth/get-session", {headers})).status, 200);
+  assert.equal((await get("/api/auth/get-session", {headers})).status, 200, "trusted auth session request");
 }
 assert.equal((await get("/trpc/healthCheck", {
   headers: {...ingress, "CF-Connecting-IP": "192.0.2.1,192.0.2.2"},
@@ -166,6 +172,10 @@ const pair = ["a".repeat(40), "sha256:" + "b".repeat(64), "sha256:" + "c".repeat
 assert.equal(await reply.text(), sign(["ready", nonce, ...pair].join(":")));
 assert.equal((await get(path, options)).status, 404);
 JS
+
+session_buckets=$(compose exec -T db psql -X -At -v ON_ERROR_STOP=1 -U resora_ci -d resora_ci \
+  -c "SELECT count(*) FROM rate_limit WHERE key LIKE '%|/get-session'")
+[[ $session_buckets = 2 ]] || { echo 'Expected distinct IPv4 and IPv6 auth rate-limit buckets'; exit 1; }
 
 # Dashboard SSR succeeds only if the private identity query reached Express.
 logs=$(compose logs --no-color server)
