@@ -435,7 +435,7 @@ Remove-Item Env:RESORA_PROVISION_WEB_SMOKE
 
 ## 8. Vercel deployment preparation (Phase 8A; not deployed)
 
-Historical/optional preparation. The current production target is the Rumahweb VPS
+Historical Vercel preparation. The previous production target was the Rumahweb VPS
 configuration in section 9; the Vercel-specific settings below do not apply to VPS Compose.
 
 Current target: two Vercel Projects from this repository, `resora-web` (Root Directory `apps/web`, Next.js) and `resora-api` (Root Directory `apps/server`, Express). Enable **Include source files outside of the Root Directory in the Build Step** for both projects so pnpm workspace packages are available. Select Node.js **24.x**; each app pins that major in `engines`. Repository `vercel.json` files select the framework, `pnpm install --frozen-lockfile` and `pnpm run build`. Leave Output Directory at the framework default; do not set API output to `dist`. The native Express builder discovers `apps/server/app.mjs`, which imports generated `./dist/app.mjs` with an explicit ESM path and exports `createApp()` without opening a listener. `src/vercel-app.ts` is the bundle source; root bridge is not a tsdown input. Function packaging explicitly includes `dist/**` and `.env.schema`; the bridge sets the API working directory before Varlock loads. The existing Bun `src/index.ts`/`dist/index.mjs` listener and Dockerfiles remain available. No adapter or Vercel SDK is added to domain code. See [native Express](https://vercel.com/docs/frameworks/backend/express), [monorepos](https://vercel.com/docs/monorepos) and [Node.js versions](https://vercel.com/docs/functions/runtimes/node-js/node-js-versions).
@@ -617,7 +617,10 @@ Verification for this update:
 
 The test-only Docker container was removed after verification. No remote data/account mutation was performed. Browser/visual testing was not run; keyboard focus/return, tooltip hover, clipboard permissions, mobile sizing, dark theme and the complete administrator workflow still require manual UAT. Local commits remain on `feat/admin-account-lifecycle`, without push.
 
-## 9. Rumahweb VPS Compose production (Phase 2; not deployed)
+## 9. Rumahweb VPS Compose production (historical Phase 2)
+
+The NPM instructions below document the previous host. For the Main Server's
+production Compose ingress, use the [Coolify/Traefik installation procedure](../deploy/traefik/README.md).
 
 `docker-compose.yml` preserves the local built-container workflow (web localhost:3001,
 API localhost:3000; optional `--profile local-db`). This phase adds no hot reload.
@@ -733,7 +736,7 @@ database connection, NPM/VPS configuration, login/UAT, migration or deployment w
 performed. These checks do not clear the client-IP/rate-limiter go-live blocker.
 
 
-## 10. Client IP and auth limiter (Phase 3; operator verification pending)
+## 10. Client IP and auth limiter (historical NPM Phase 3)
 
 ### Investigated request paths
 
@@ -849,7 +852,7 @@ before clearing the go-live gate. No VPS/NPM settings have been changed here.
   remains pending PM review and approved operator execution.
 
 
-## 11. CI/CD production (Phase 2; implementation local, activation pending)
+## 11. Main Server CI/CD
 
 PM approved rebuilding production images from `main` and treating an approved
 merge as authorization for automatic deployment. This supersedes the old policy
@@ -862,8 +865,8 @@ landing page. These instructions do not execute a deployment or migration.
 
 | Workflow | Trigger | Result |
 | --- | --- | --- |
-| `CI — Code Quality` | PR to dev/staging/main, or reusable `workflow_call` | Frozen install, Next typegen, architecture checks, lint, typecheck, offline tests, offline load-test harness, application build |
-| `CI — Docker Build` | PR to staging | Read-only verification builds; no registry login |
+| `CI — Code Quality` | PR to dev/staging/main, or reusable `workflow_call` | Frozen install, deployment shell syntax, and `verify:pr` including offline ingress and release-engine tests |
+| `CI — Docker Build` | PR to dev/staging | Build and load each Linux image once, validate Compose and run isolated standalone verification |
 | `CD — Publish Images` | Push staging/main | Reuse Code Quality for the exact push SHA, then publish server and web |
 | `deploy` job in the publish workflow | Successful pair on main only | Enter production environment; connect to VPS only when `CD_ENABLED=true` |
 
@@ -884,163 +887,23 @@ See [GitHub concurrency](https://docs.github.com/en/actions/how-tos/write-workfl
 
 `CD_ENABLED` is intentionally checked at **step level**, after the job enters the
 environment: environment-level variables are not available for job scheduling.
-Absent/false means no checkout, SSH key use, archive upload, or VPS connection.
+Absent/false means the runner skips checkout, SSH key use and the connection.
 The environment must restrict deployments to main. Protect main with required
 Code Quality, PR review and restricted bypass/direct pushes; staging also requires
 Docker Build. Select real check names from Actions, not only workflow names.
 
-### PM setup (manual)
+### Main Server onboarding and activation
 
-Environment `production`:
+The [Main Server runbook](../deploy/main-server/README.md) defines the restricted
+SSH receiver, host-owned engine and Compose template, first-release bootstrap,
+readiness proof, rollback and targeted retention. The runner sends only the
+versioned manifest for the exact published pair.
 
-| Kind | Name | Value |
-| --- | --- | --- |
-| Secret | `VPS_SSH_KEY` | Dedicated deployment private key |
-| Variable | `VPS_HOST` | VPS IP or DNS hostname, without scheme/user/port |
-| Variable | `VPS_PORT` | SSH port |
-| Variable | `VPS_USER` | Deployment account, e.g. resora-deploy |
-| Variable | `VPS_DEPLOY_PATH` | Existing absolute path, e.g. /opt/resora; letters/digits/slash/underscore/hyphen only |
-| Variable | `VPS_KNOWN_HOSTS` | Complete known_hosts line verified against provider-console host fingerprint |
-| Variable | `CD_ENABLED` | Keep false through setup, baseline adoption and review |
-
-The deploy account needs Bash, Docker Compose with `--wait`,
-`--wait-timeout`, `--no-env-resolution`, `--no-path-resolution`, coreutils, tar,
-flock, curl, Docker access, and write access to deployment root. Docker access
-is effectively root privilege. Private GHCR packages need an operator-managed
-classic PAT with read:packages, saved using `docker login --password-stdin` as
-that account; authorize organization SSO when required. Renew it before expiry.
-Never put that token in Compose or copy the workflow GITHUB_TOKEN to the VPS.
-Verify package Actions access allows this repository to publish both packages.
-
-Runtime input files stay at `<root>/.private/production/{web,server}.env`, directory
-0700, files 0600 owned by the deploy account. Copy approved existing production
-values; do not rotate signing/proxy secrets just to enable CD. `AUTH_PROXY_SECRET`
-must match NPM, origins must be the RESORA subdomain, and schema must already be
-compatible. No migration, seed, restore or provisioning runs during deployment.
-The ingress token previously exposed during setup must be rotated in NPM and
-backend in a separately supervised operation before CD activation; do not record
-its value here. Re-bootstrap/update recovery snapshots after credential rotation
-so rollback does not restore a revoked credential.
-
-Verify network `resora-proxy`, existing NPM route/alias `resora-prod-web:3001`, TLS,
-DNS registration/verification and the section 10 client-IP headers. Do not expose
-backend ports or replace NPM. HTTPS checks use normal DNS and certificate checks,
-never `--resolve` or `-k`. The apex need not serve RESORA.
-
-### Adopt the existing healthy stack before enabling CD
-
-1. Keep `CD_ENABLED=false`. Upload the reviewed `scripts/deploy-prod.sh` to a
-   deploy-user-readable location such as `/opt/resora/deploy-prod.sh`, using the
-   verified SSH host key. Do not deploy new containers in this step.
-2. Confirm the live project is `resora-prod`, with healthy containers named
-   `resora-prod-web-1` and `resora-prod-server-1`. Inspect labels for the actual
-   standalone Compose path. Do not adopt a different stack or a multi-file
-   deployment without reviewing its effective configuration.
-3. Ensure the deploy user can traverse/read the existing Compose directory, its
-   Compose file, any interpolation `.env`, and synthetic `apps/*/.env.example`.
-   If needed, an administrator grants read/traverse on those specific files;
-   never recursively loosen permissions on production secrets.
-4. Verify persistent runtime input files match the approved live configuration.
-   Bootstrap freezes the source Compose interpolation and snapshots these runtime
-   files locally. Do not edit original Compose or runtime inputs during adoption.
-5. Record the live SHA and both RepoDigests with `docker inspect` / `docker image
-   inspect`. Run the command below with the actual values. Digests are registry
-   references, not assumed to equal image IDs on every image format.
-
-```sh
-# On VPS as deployment user; replace placeholders before execution.
-bash /opt/resora/deploy-prod.sh bootstrap /opt/resora \
-  /opt/resora/resora-prod '<live-full-sha>' \
-  'sha256:<live-web-digest>' 'sha256:<live-server-digest>' 0
-bash /opt/resora/deploy-prod.sh status /opt/resora
-```
-
-Bootstrap verifies the live standalone source path, tag/SHA, both digest-resolved
-image IDs, container health, HTTPS `/` and `/trpc/healthCheck`. It snapshots config
-and runtime files and writes initial state; it does **not** recreate containers.
-The deployment user must already have both digest-addressed images locally.
-Bootstrap refuses existing state. If it fails, keep CD disabled and resolve the
-specific discrepancy rather than deleting state or forcing adoption.
-
-### Rollout, recovery and manual rollback
-
-The runner sends only Compose, the deployment script and two synthetic templates;
-no Git checkout or build happens on VPS. Upload uses verified SSH, a temporary key
-file deleted on exit, and no shell interpolation of unvalidated inputs. Receiver
-holds `.upload.lock`; all host deploy/bootstrap/rollback commands share
-`.deploy.lock` via flock. Locks fail fast. Do not bypass them with direct Compose
-commands during CD transactions.
-
-The host checks baseline drift, local fallback images and a conservative free-space
-floor of 6 GiB before pulling. This floor is an estimate for current image sizes,
-not a guarantee against disk exhaustion. Both images are pulled by digest before
-container replacement. Each release saves its own Compose, digest override and
-SHA; runtime env snapshots are under `.private/releases/<release>/production`,
-0600, linked locally from the release directory. Build templates remain synthetic.
-These private snapshots must never be uploaded as workflow artifacts/backups to
-unapproved destinations. Env changes affect the next release; rollback restores
-its recorded env too. External NPM/DB changes are not reverted.
-
-Rollout uses project `resora-prod`, `up -d --no-build --pull never --wait` with
-180-second health timeout, followed by image-ID checks and HTTPS checks requiring
-200 on `/` and `/trpc/healthCheck`. These are liveness/routing checks, not proof of
-login, database readiness, UAT, or schema compatibility. There can be brief downtime
-and mixed FE/BE versions during recreate: adjacent releases must be compatible.
-
-Current/previous/watermark are committed together through one atomic state-file
-rename only after success. Failure after rollout starts restores the current
-release, checks health/HTTPS, and still fails the Actions run. Failed recovery
-keeps a `pending` marker and blocks new changes. SIGTERM/INT trigger recovery;
-SIGKILL/reboot leaves the marker for recovery before the next deploy/rollback.
-`status` reports the marker without changing containers. The SSH receiver ignores
-HUP and writes host-side `deploy-<run>.log` so a disconnected client does not break
-rollout output; the process may finish after Actions ends. Check state before retry.
-
-```sh
-# Read status; does not recreate services.
-bash /opt/resora/deploy-prod.sh status /opt/resora
-# Separately authorized manual rollback; no pull/build/migration.
-bash /opt/resora/deploy-prod.sh rollback /opt/resora
-```
-
-Rollback swaps current/previous while keeping the highest successful workflow
-number. A subsequent retry of an older/equal run is rejected. If a pending marker
-exists, rollback first recovers current, then attempts the requested previous
-release. Without a previous release, it stops. If recovery fails, inspect local
-logs privately and resolve missing images/configuration before proceeding.
-
-### Activation, retention and acceptance
-
-After local/PR checks, merge with CD disabled and verify quality/publication succeed
-and deploy reports disabled. Adopt the baseline, verify same-origin API/auth and
-approved NPM/schema/UAT gates, then set `CD_ENABLED=true`. This changes permission
-for a future main push; changing the variable alone does not dispatch a run.
-Disabling it prevents later runs, not a remote transaction already in progress.
-No SSH, GitHub settings change, release, migration or live rollback was performed
-by local implementation verification.
-
-Cleanup is deliberately manual. Retain current and previous release directories,
-their private env snapshots, all referenced FE/BE digest images, and any pending
-candidate. Under the SAME `.deploy.lock`, review image references and remove only
-explicit superseded RESORA images with `docker image rm` without force. Then remove
-only corresponding unprotected release/env directories and old host logs. Do not
-prune NPM, volumes, or global unused images. `image prune -a` can remove a tagged
-rollback image not referenced by a container. Keep private GHCR release digests
-available as well; Docker layer sharing means advertised sizes are not additive.
-
-Before calling CD released: demonstrate real main quality/pair publishing, disabled
-and staging non-deployment, host lock contention, healthy rollout, failed-candidate
-rollback, client disconnect recovery and retained-image rollback on an approved
-non-production environment; supervise the first production rollout. CLI mock tests
-do not establish real GitHub permissions, registry behavior or VPS recovery.
-
-Local verification (2026-11-09, rebased onto current dev): 469 offline tests passed across 59 files, including
-21 Docker/CD contract and mocked deployment tests. Backend `tsc --noEmit`, repository
-Biome, architecture checks, Bash syntax and `git diff --check` passed. Real Compose validated candidate,
-frozen baseline and digest overrides using synthetic runtime files. HTTP fixtures
-required permission to bind local loopback outside the sandbox. Local Bun was
-1.4.3; CI remains pinned to 1.3.13. No image build, remote Actions run, VPS access,
-database operation or production rollout/rollback was performed during this work.
+Keep `CD_ENABLED=false` through review, bootstrap and approved integration tests.
+The new host requires a reviewed schema-compatible image pair, verified ingress,
+Linux standalone-image checks, and demonstrated rollback-image retention.
+Enabling the variable permits a subsequent main run to deploy. Disabling it
+blocks future runs while any host transaction already in progress completes.
 
 ### Password recovery (SMTP and manual fallback)
 

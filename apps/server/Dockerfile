@@ -11,6 +11,8 @@ ENV NODE_ENV=production
 RUN --mount=type=secret,id=web_env,target=/app/apps/web/.env.local --mount=type=secret,id=server_env,target=/app/apps/server/.env.local pnpm --filter server run build
 
 FROM node:24-trixie-slim AS runner
+# Coolify 4.7.10 excludes this image from its repository-reference cleanup.
+LABEL coolify.managed="true"
 # Native PostgreSQL utilities are required for verified custom-format downloads.
 RUN apt-get update && apt-get install -y --no-install-recommends postgresql-client-17 && rm -rf /var/lib/apt/lists/*
 COPY --from=bun-runtime /usr/local/bin/bun /usr/local/bin/bun

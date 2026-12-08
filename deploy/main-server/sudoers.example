@@ -1,0 +1,2 @@
+Defaults:resora-deploy env_reset, !setenv
+resora-deploy ALL=(root) NOPASSWD: NOSETENV: /usr/local/libexec/resora/deploy ""

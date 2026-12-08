@@ -9,6 +9,9 @@
 *.yaml text eol=lf
 *.yml text eol=lf
 .gitattributes text eol=lf
+scripts/deploy-prod*.sh text eol=lf
+scripts/verify-production-images.sh text eol=lf
+deploy/main-server/*.sh text eol=lf
 
 # Preserve generator-owned files and applied migration artifacts byte-for-byte.
 apps/server/src/env.ts -text
