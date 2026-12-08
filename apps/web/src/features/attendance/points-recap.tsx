@@ -11,13 +11,21 @@ import { Checkbox } from "@resora/ui/components/checkbox";
 import { Input } from "@resora/ui/components/input";
 import { Select } from "@resora/ui/components/select";
 import { useQuery } from "@tanstack/react-query";
-import { ChevronLeft, ChevronRight, Download, RefreshCw } from "lucide-react";
+import {
+	ChevronLeft,
+	ChevronRight,
+	Download,
+	RefreshCw,
+	Search,
+	X,
+} from "lucide-react";
 import { useRef, useState } from "react";
 import { toast } from "sonner";
 import { eventErrorMessage } from "@/components/event-feedback";
 import { FilterButton } from "@/components/native/filter";
 import { Button } from "@/components/ui/button";
 import { IconAction } from "@/components/ui/icon-action";
+import { InfoTip } from "@/components/ui/info-tip";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { participantPage } from "@/utils/participant-page";
 import { trpc, trpcClient } from "@/utils/trpc";
@@ -30,7 +38,11 @@ const identityColumns = [
 	"Gedung (saat ini)",
 ];
 
-export default function PointsRecap() {
+export default function PointsRecap({
+	onClose,
+}: {
+	onClose?: () => void;
+} = {}) {
 	const [periodId, setPeriodId] = useState("");
 	const [search, setSearch] = useState("");
 	const [appliedEventIds, setAppliedEventIds] = useState<string[] | undefined>(
@@ -136,15 +148,31 @@ export default function PointsRecap() {
 	return (
 		<section
 			aria-labelledby="points-recap-title"
-			className="resora-events resora-points min-w-0 space-y-6"
+			className="resora-events resora-points min-w-0 space-y-4"
 		>
-			<div className="space-y-1">
-				<h2 id="points-recap-title" className="text-foreground text-subtitle">
-					Matriks poin kehadiran per event
-				</h2>
-				<p className="text-body text-muted-foreground">
-					Akumulasi poin kehadiran berdasarkan kegiatan yang telah selesai.
-				</p>
+			<div className="flex flex-wrap items-center justify-between gap-3">
+				<div className="flex min-w-0 items-center gap-1.5">
+					<h2 id="points-recap-title" className="text-foreground text-subtitle">
+						Matriks poin kehadiran per event
+					</h2>
+					<InfoTip label="Info matriks poin kehadiran">
+						Akumulasi poin kehadiran berdasarkan kegiatan yang telah selesai.
+						Departemen dan gedung adalah data saat ini, bukan riwayat penugasan
+						pada periode ini; undangan dan penilaian memakai snapshot
+						masing-masing event. CSV selalu mencakup seluruh anggota periode.
+					</InfoTip>
+				</div>
+				{onClose && (
+					<Button
+						type="button"
+						variant="outline"
+						size="sm"
+						leftIcon={<X className="size-4" aria-hidden="true" />}
+						onClick={onClose}
+					>
+						Tutup Rincian
+					</Button>
+				)}
 			</div>
 			{periods.isPending && <p role="status">Memuat periode SR…</p>}
 			{periods.error && (
@@ -338,69 +366,62 @@ export default function PointsRecap() {
 					)}
 					{report && (
 						<>
-							<div className="space-y-2 text-body">
-								<p>
-									{report.participants.length} SR ·{" "}
-									{
-										report.events.filter(
-											(event) => event.scoringMode === "INCLUDED",
-										).length
-									}{" "}
-									event dinilai ·{" "}
-									{
-										report.events.filter((event) => event.scoringMode === null)
-											.length
-									}{" "}
-									event belum dinilai.
-								</p>
-								<p className="text-muted-foreground">
-									Departemen dan gedung adalah data saat ini, bukan riwayat
-									penugasan pada periode ini. Undangan dan penilaian memakai
-									snapshot masing-masing event.
-								</p>
-								{partial && (
-									<p
-										role="status"
-										className="rounded-lg border border-warning/30 bg-warning/10 p-3"
-									>
-										Rekap belum lengkap. Total poin hanya mencakup skor yang
-										diketahui dan belum merupakan penilaian final.
-									</p>
-								)}
-								{report.events.length === 0 && (
-									<p>
-										{appliedEventIds?.length === 0
-											? "Tidak ada event dipilih."
-											: "Belum ada event CLOSED yang memenuhi filter pada periode ini."}{" "}
-										Angka nol menunjukkan tidak ada event yang dihitung, bukan
-										penilaian final.
-									</p>
-								)}
-							</div>
-							{report.participants.length === 0 ? (
-								<p>Belum ada anggota SR pada periode ini.</p>
-							) : (
-								<>
-									<label
-										htmlFor="points-search"
-										className="block max-w-sm space-y-2 text-body"
-									>
-										Cari NIM atau nama
-										<Input
-											id="points-search"
-											value={search}
-											onChange={(event) => {
-												setSearch(event.target.value);
-												setPage(1);
-											}}
-										/>
-									</label>
-									<div className="flex flex-wrap items-center justify-between gap-3">
-										<p className="text-body text-muted-foreground">
-											{visible.matching} hasil dari {report.participants.length}{" "}
-											SR. CSV selalu mencakup seluruh anggota periode. Geser
-											tabel untuk melihat semua event.
-										</p>
+							<div className="flex flex-wrap items-center justify-between gap-2.5">
+								<div className="flex flex-wrap items-center gap-2 font-normal text-caption text-text-secondary tabular-nums">
+									<span>
+										{visible.matching !== report.participants.length
+											? `${visible.matching} dari ${report.participants.length} SR`
+											: `${report.participants.length} SR`}
+										{" · "}
+										{
+											report.events.filter(
+												(event) => event.scoringMode === "INCLUDED",
+											).length
+										}{" "}
+										dinilai ·{" "}
+										{
+											report.events.filter(
+												(event) => event.scoringMode === null,
+											).length
+										}{" "}
+										belum dinilai
+									</span>
+									{partial && (
+										<span
+											role="status"
+											className="inline-flex items-center gap-1 rounded-full bg-[var(--warning-tint)] px-2.5 py-0.5 font-semibold text-caption text-warning"
+										>
+											Belum lengkap
+											<InfoTip label="Info rekap belum lengkap">
+												Rekap belum lengkap. Total poin hanya mencakup skor yang
+												diketahui dan belum merupakan penilaian final.
+											</InfoTip>
+										</span>
+									)}
+								</div>
+
+								<div className="flex flex-wrap items-center gap-2">
+									{report.participants.length > 0 && (
+										<div className="relative w-full sm:w-64">
+											<Search
+												aria-hidden="true"
+												className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-text-secondary"
+											/>
+											<Input
+												id="points-search"
+												type="search"
+												aria-label="Cari NIM atau nama"
+												placeholder="Cari NIM atau nama…"
+												className="pl-9"
+												value={search}
+												onChange={(event) => {
+													setSearch(event.target.value);
+													setPage(1);
+												}}
+											/>
+										</div>
+									)}
+									{report.participants.length > 0 && (
 										<Tabs
 											value={mobileView}
 											onValueChange={(value) =>
@@ -423,7 +444,22 @@ export default function PointsRecap() {
 												</TabsTrigger>
 											</TabsList>
 										</Tabs>
-									</div>
+									)}
+								</div>
+							</div>
+							{report.events.length === 0 && (
+								<p className="font-normal text-caption text-text-secondary">
+									{appliedEventIds?.length === 0
+										? "Tidak ada event dipilih."
+										: "Belum ada event CLOSED yang memenuhi filter pada periode ini."}{" "}
+									Angka nol menunjukkan tidak ada event yang dihitung, bukan
+									penilaian final.
+								</p>
+							)}
+							{report.participants.length === 0 ? (
+								<p>Belum ada anggota SR pada periode ini.</p>
+							) : (
+								<>
 									<section
 										aria-label="Ringkasan poin per SR"
 										className={`resora-points-cards grid gap-2.5 ${mobileView === "matrix" ? "hidden" : ""}`}
@@ -447,9 +483,9 @@ export default function PointsRecap() {
 										aria-label="Matriks poin kehadiran SR"
 										// biome-ignore lint/a11y/noNoninteractiveTabindex: Keyboard access is required for horizontal scrolling.
 										tabIndex={0}
-										className={`focus-ring overflow-x-auto rounded-xl border border-border ${mobileView === "cards" ? "hidden min-[1200px]:block" : ""}`}
+										className={`focus-ring overflow-x-auto rounded-xl border border-border bg-surface ${mobileView === "cards" ? "hidden min-[1200px]:block" : ""}`}
 									>
-										<table className="w-max min-w-full border-collapse text-left text-body">
+										<table className="w-max min-w-full border-separate border-spacing-0 text-left text-body [&_tbody_td]:border-border [&_tbody_td]:border-b [&_tbody_th]:border-border [&_tbody_th]:border-b [&_tbody_tr:last-child_td]:border-b-0 [&_tbody_tr:last-child_th]:border-b-0">
 											<caption className="sr-only">
 												Rekap {report.period.name}; — berarti tidak diundang, 0
 												berarti tidak hadir pada event yang dinilai.
@@ -460,7 +496,13 @@ export default function PointsRecap() {
 														<th
 															key={column}
 															scope="col"
-															className={`min-w-28 whitespace-normal border-border border-b p-3 align-top ${index === 0 ? "sticky left-0 z-10 bg-muted shadow-[1px_0_0_var(--border)]" : ""}`}
+															className={`whitespace-normal border-border border-b p-3 align-top leading-snug ${
+																index === 0
+																	? "sticky left-0 z-20 min-w-32 border-r bg-muted"
+																	: index === 1
+																		? "min-w-44"
+																		: "min-w-28"
+															}`}
 														>
 															{column}
 														</th>
@@ -469,7 +511,7 @@ export default function PointsRecap() {
 														<th
 															key={event.eventId}
 															scope="col"
-															className="min-w-52 max-w-60 whitespace-normal break-words border-border border-b p-3 align-top"
+															className="w-52 min-w-52 max-w-52 whitespace-normal break-words border-border border-b p-3 align-top leading-snug"
 														>
 															{matrixHeadings.get(event.eventId)}
 														</th>
@@ -478,7 +520,7 @@ export default function PointsRecap() {
 														<th
 															key={label}
 															scope="col"
-															className="min-w-28 whitespace-normal border-border border-b p-3 align-top"
+															className="min-w-28 whitespace-normal border-border border-b p-3 align-top leading-snug"
 														>
 															{label}
 														</th>
@@ -487,19 +529,18 @@ export default function PointsRecap() {
 											</thead>
 											<tbody>
 												{visible.rows.map((row) => (
-													<tr
-														key={row.userId}
-														className="border-border border-b last:border-b-0"
-													>
+													<tr key={row.userId} className="group">
 														<th
 															scope="row"
-															className="sticky left-0 z-10 whitespace-nowrap bg-surface p-3 font-medium shadow-[1px_0_0_var(--border)]"
+															className="sticky left-0 z-10 min-w-32 whitespace-nowrap border-r bg-surface p-3 font-medium group-hover:bg-surface-hover"
 														>
 															{row.nim || "—"}
 														</th>
-														<td className="min-w-40 p-3">{row.name}</td>
-														<td className="p-3">{row.currentDepartmentCode}</td>
-														<td className="min-w-36 p-3">
+														<td className="min-w-44 p-3">{row.name}</td>
+														<td className="min-w-28 whitespace-nowrap p-3">
+															{row.currentDepartmentCode}
+														</td>
+														<td className="min-w-32 whitespace-nowrap p-3">
 															{row.currentBuildingName ??
 																row.currentBuildingCode ??
 																"—"}
@@ -509,7 +550,7 @@ export default function PointsRecap() {
 															return (
 																<td
 																	key={cell.eventId}
-																	className="p-3 tabular-nums"
+																	className="w-52 min-w-52 max-w-52 p-3 tabular-nums"
 																>
 																	{typeof value === "number"
 																		? numbers.format(value)

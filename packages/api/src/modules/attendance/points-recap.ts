@@ -1,6 +1,7 @@
 import type { ActiveIdentity } from "@resora/auth/sr-access";
 import type { Database, DatabaseTransaction } from "@resora/db";
 import {
+	attendanceExcuseRequests,
 	attendanceRecords,
 	attendanceSessions,
 } from "@resora/db/schema/attendance";
@@ -20,6 +21,7 @@ import {
 	readSrPeriodRoster,
 } from "../identity/identity.public";
 import { pointsRecapSchema } from "./attendance.inputs";
+import type { ApprovedExcuseRow } from "./attendance-excuse.service";
 import { pointsCsv } from "./points-csv";
 import {
 	attendancePoints,
@@ -43,6 +45,8 @@ type Cell = {
 		| "ON_TIME"
 		| "LATE"
 		| "ABSENT"
+		| "EXCUSED_5K"
+		| "EXCUSED_NON_5K"
 		| "NOT_INVITED"
 		| "UNKNOWN";
 	scoringStatus: "SCORED" | "UNCLASSIFIED" | "UNSCORABLE" | "NOT_INVITED";
@@ -56,6 +60,7 @@ export function aggregateAttendancePoints(
 	roster: Awaited<ReturnType<typeof readSrPeriodRoster>>,
 	invitations: Snapshot[],
 	attendance: SessionAttendance[],
+	approvedExcuses: readonly ApprovedExcuseRow[] = [],
 ) {
 	const events = sourceEvents.filter(
 		(event) => event.scoringMode === "INCLUDED" || event.scoringMode === null,
@@ -66,6 +71,10 @@ export function aggregateAttendancePoints(
 		if (!row.record) continue;
 		if (!records.has(row.eventId)) records.set(row.eventId, new Map());
 		records.get(row.eventId)?.set(row.record.userId, row.record);
+	}
+	const excuseByEventUser = new Map<string, ApprovedExcuseRow["excuseKind"]>();
+	for (const row of approvedExcuses) {
+		excuseByEventUser.set(`${row.eventId}:${row.userId}`, row.excuseKind);
 	}
 	const snapshots = new Map<string, Map<string, Snapshot>>();
 	for (const invitation of invitations) {
@@ -108,6 +117,7 @@ export function aggregateAttendancePoints(
 					event,
 					sessions.get(eventId) ?? null,
 					records.get(eventId)?.get(person.userId) ?? null,
+					excuseByEventUser.get(`${eventId}:${person.userId}`) ?? null,
 				);
 				if (event.scoringMode === null) {
 					unclassifiedCount++;
@@ -127,7 +137,12 @@ export function aggregateAttendancePoints(
 				if (result.points === null) scoringStatus = "PARTIAL";
 				else {
 					totalTenths += Math.round(result.points * 10);
-					if (result.attendanceStatus === "ABSENT") absentCount++;
+					if (
+						result.attendanceStatus === "ABSENT" ||
+						result.attendanceStatus === "EXCUSED_5K" ||
+						result.attendanceStatus === "EXCUSED_NON_5K"
+					)
+						absentCount++;
 					else attendedCount++;
 				}
 				return {
@@ -160,6 +175,7 @@ export async function readPeriodAttendancePoints(
 	selectedEventIds?: string[],
 	onlyUserId?: string,
 	knownPeriod?: Awaited<ReturnType<typeof readSrPeriod>>,
+	dateRange?: { startsOn: string; endsOn: string },
 ) {
 	const period = knownPeriod ?? (await readSrPeriod(tx, periodId));
 	if (!period)
@@ -169,11 +185,9 @@ export async function readPeriodAttendancePoints(
 	const roster = onlyUserId
 		? periodRoster.filter((row) => row.userId === onlyUserId)
 		: periodRoster;
-	const eligibleEvents = await closedEventsForScoring(
-		tx,
-		period.startsOn,
-		period.endsOn,
-	);
+	const rangeStart = dateRange?.startsOn ?? period.startsOn;
+	const rangeEnd = dateRange?.endsOn ?? period.endsOn;
+	const eligibleEvents = await closedEventsForScoring(tx, rangeStart, rangeEnd);
 	const eligibleIds = new Set(eligibleEvents.map((event) => event.eventId));
 	if (selectedEventIds?.some((id) => !eligibleIds.has(id)))
 		throw new TRPCError({
@@ -215,6 +229,23 @@ export async function readPeriodAttendancePoints(
 					)
 					.where(inArray(attendanceSessions.internalEventId, eventIds))
 			: [];
+	const approvedExcuses =
+		eventIds.length && userIds.length
+			? await tx
+					.select({
+						eventId: attendanceExcuseRequests.eventId,
+						userId: attendanceExcuseRequests.userId,
+						excuseKind: attendanceExcuseRequests.excuseKind,
+					})
+					.from(attendanceExcuseRequests)
+					.where(
+						and(
+							inArray(attendanceExcuseRequests.eventId, eventIds),
+							inArray(attendanceExcuseRequests.userId, userIds),
+							eq(attendanceExcuseRequests.status, "APPROVED"),
+						),
+					)
+			: [];
 	return {
 		period: { ...period, timeZone: "Asia/Jakarta" as const },
 		availableEvents: eligibleEvents.map(
@@ -226,7 +257,13 @@ export async function readPeriodAttendancePoints(
 				visibility,
 			}),
 		),
-		...aggregateAttendancePoints(events, roster, invitations, attendance),
+		...aggregateAttendancePoints(
+			events,
+			roster,
+			invitations,
+			attendance,
+			approvedExcuses,
+		),
 	};
 }
 

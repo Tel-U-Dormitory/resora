@@ -2,7 +2,7 @@
 
 > Frontend design authority: [Design System](design-system.md) and its linked specifications. The 2026-11-26 baseline is a documentation target; no runtime architecture or dependency migration is implied. Record future library/dependency/architecture changes here or in the relevant ADR.
 
-> **2026-11-06 modular refactor:** [ADR 0006](decisions/0006-modular-monolith.md) governs current module ownership and public contracts. Earlier phase folder listings are historical. Business behavior is unchanged; see the [original execution record](modular-refactor.md) and [maintainability follow-up](modular-maintainability.md).
+> **2026-11-06 modular refactor:** [ADR 0006](decisions/0006-modular-monolith.md) governs current module ownership and public contracts. Earlier phase folder listings are historical. Business behavior is unchanged.
 
 **Document type:** System-wide Technical Architecture  
 **Version:** 0.4.0 — implemented modular structure, 2026-11-06
@@ -880,7 +880,7 @@ importer. Communication is server-to-server HTTP through the public CMS contract
 separate package managers, images and deployments. Configuration comes only from each application .env through the existing loader;
 there is no extra launcher/profile or alternate database configuration.
 See the [API contract](modules/cms/landing-page-api-contract.md) and
-[separation report](modules/cms/repository-separation.md).
+`landing-page-asrama`.
 
 - **Module:** `packages/api/src/modules/cms` owns the `cms_*` tables (migration
   `20261130021720_cms_foundation`, not applied to any remote database). Editor
@@ -948,7 +948,7 @@ See the [API contract](modules/cms/landing-page-api-contract.md) and
 - [NEED-001 module PRD](modules/need-001/prd.md): current HCO internal attendance, composable roster and single-session requirements; INTI/session binding and configuration freeze are final; future lifecycle extensions remain out of scope.
 - [NEED-001 acceptance scenarios](modules/need-001/acceptance-tests.md): active roster/session specifications aligned; dated identity test evidence retained; unbuilt domain tests await implementation.
 - [NEED-001 data model](modules/need-001/resora-need-001-data-model.md): current roster/session/contextual eligibility proposal; event-reference storage and policy gates must be reviewed before Phase 4. Identity migrations remain intact.
-- [NEED-001 roadmap](modules/need-001/roadmap.md): implementation sequencing, not release approval.
+- [NEED-001 PRD](modules/need-001/prd.md): approved behavior and user flows.
 - [ADRs](decisions/README.md), especially attendance-related ADR: active roster/session decisions synchronized while dated Phase 2–3 history is preserved.
 - [Setup and operations](setup.md): run commands, environment requirements, actual migration verification and deployment instructions.
 - `AGENTS.md`: agent/developer execution guidelines, subordinate to business decisions and repository safety gates.
@@ -1097,7 +1097,7 @@ The Attendance event form loads Leaflet only in the browser, with OpenStreetMap 
 
 **Pre-refactor implementation snapshot (2026-10-19; visual rules superseded 2026-11-26):** The authenticated AppShell owns `.resora-workspace`, isolating workspace CSS from welcome/login. At the snapshot it used Geist, Lucide, shadcn-backed compatibility APIs, a white sidebar and RESORA red; the theme provider supported light/dark/system. These statements describe existing code at that date, not the approved target. For all future visual, typography, icon, token, responsive navigation and theme decisions, follow the [canonical Design System](design-system.md). Keep public `/` and `/login` isolated. Technical facts that remain relevant are the AppShell boundary, existing theme provider and component/API implementation; evaluate actual code before changing libraries or architecture. No specific primitive library is mandatory by this historical paragraph.
 
-The dashboard stays a server component, uses the existing verified session and shows navigation according to SR/HCO/SUPERADMIN capabilities; it does not invent analytics or introduce polling. Dashboard content is limited to one greeting, a primary action and compact links; account identifiers are in a closed native details element. The event list shows title/status/schedule and a detail link, without summary metric cards or duplicated descriptions. Sidebar destinations are grouped into global SR features, HCO department operations and SUPERADMIN administration; creation actions remain in their management pages. Database backup is collapsed by default, with warnings still shown before its action becomes available. Account rows stack into name/NIM/status below 640px, with email/organization behind a native details element, and remain a complete table on wider screens; other wide operational tables retain their existing overflow containers. New workspace controls have at least 44px mobile targets. Source/CLI verification does not replace keyboard, screen-reader and responsive visual UAT at 375/768/1024/1440px in light/dark modes. See the separate [frontend complexity audit](reviews/frontend-ponytail-audit.md) for unapplied cleanup proposals.
+The dashboard stays a server component, uses the existing verified session and shows navigation according to SR/HCO/SUPERADMIN capabilities; it does not invent analytics or introduce polling. Dashboard content is limited to one greeting, a primary action and compact links; account identifiers are in a closed native details element. The event list shows title/status/schedule and a detail link, without summary metric cards or duplicated descriptions. Sidebar destinations are grouped into global SR features, HCO department operations and SUPERADMIN administration; creation actions remain in their management pages. Database backup is collapsed by default, with warnings still shown before its action becomes available. Account rows stack into name/NIM/status below 640px, with email/organization behind a native details element, and remain a complete table on wider screens; other wide operational tables retain their existing overflow containers. New workspace controls have at least 44px mobile targets. Source/CLI verification does not replace keyboard, screen-reader and responsive visual UAT at 375/768/1024/1440px in light/dark modes.
 
 ### Sidebar groups and icon rail (2026-10-19)
 
@@ -1115,7 +1115,7 @@ Dashboard, event list and own attendance history reuse the existing shared shadc
 
 Web Card, Button and Skeleton compatibility components now delegate to the existing shared shadcn primitives, preserving their public props, form button type, loading/disabled behavior and legacy content spacing. Profile and sidebar use the shared shadcn Avatar. Operational pages share the 72rem page container, with centered narrow account forms and an intentionally dark camera preview for QR contrast. Workspace cards use a 16px radius, controls use 12px corners, main actions retain 44px mobile targets, and labels use 14px text. Welcome/login layouts are preserved; login inherits the shared Button implementation.
 
-Navigation links use native anchors/Next Link with shadcn buttonVariants rather than Base UI Button render anchors; sidebar and dropdown use their dedicated navigation/menu primitives. Existing backend capability gates, query contracts and operational actions are preserved. The source audit and remaining UAT checklist are in [Frontend UI consistency audit](reviews/frontend-ui-consistency-audit.md).
+Navigation links use native anchors/Next Link with shadcn buttonVariants rather than Base UI Button render anchors; sidebar and dropdown use their dedicated navigation/menu primitives. Existing backend capability gates, query contracts and operational actions are preserved.
 
 ### Event editor interaction (2026-10-19)
 
@@ -1355,7 +1355,7 @@ commit fails, frontend integration, UAT and release remain unverified.
 ### Penilaian & Analitik — planning and domain boundary baseline (2026-11-27)
 
 Requirements and decision gates are documented in [PRD modul Penilaian](modules/penilaian/prd.md)
-and [roadmap fase F0–F8](modules/penilaian/roadmap.md) from the 2026-11-27 PM update
+from the 2026-11-27 PM update
 to `P1-01 Penilaian & Analitik` (36 Approved, 1 Pending `FR-EVAL-036`) and the
 2026-11-27 *Pedoman Pembuatan Website Penilaian Senior Resident (SR)*.
 

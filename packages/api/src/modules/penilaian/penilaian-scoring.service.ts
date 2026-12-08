@@ -1,5 +1,5 @@
 import type { ActiveIdentity } from "@resora/auth/sr-access";
-import type { Database } from "@resora/db";
+import type { Database, DatabaseTransaction } from "@resora/db";
 import {
 	evaluationAudits,
 	evaluationDepartmentScores,
@@ -8,8 +8,9 @@ import {
 	evaluationPeriods,
 } from "@resora/db/schema/penilaian";
 import { TRPCError } from "@trpc/server";
-import { and, asc, desc, eq } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, ne } from "drizzle-orm";
 import type { z } from "zod";
+import { readCommitteePositionCatalog } from "../committee/committee.public";
 import {
 	invitationSnapshots,
 	invitationSnapshotsForEvents,
@@ -18,6 +19,7 @@ import {
 	readEvents,
 } from "../events/events.public";
 import {
+	canManageManualEvaluation,
 	getLiveOperationalIdentity,
 	readOperationalIdentity,
 	readSrPeriod,
@@ -30,18 +32,118 @@ import {
 	listDepartmentTasksSchema,
 	submitDepartmentEvaluationSchema,
 	submitEventEvaluationSchema,
+	upsertManualEvaluationScoreSchema,
 } from "./penilaian.contracts";
 import {
 	canEvaluateDepartmentTarget,
 	canManagePeriodGovernance,
 	canManageRoutineEvaluation,
+	resolveEventEvaluatorTargets,
 } from "./penilaian-policy";
+
+/**
+ * Pedoman §3: an event is assessed on what happened, so peer scores open only
+ * once the event has ended.
+ */
+export function hasEventEnded(endsAt: Date, now = new Date(), status?: string) {
+	return status === "CLOSED" || endsAt.getTime() <= now.getTime();
+}
 
 function fail(
 	code: "FORBIDDEN" | "NOT_FOUND" | "BAD_REQUEST" | "CONFLICT",
 	message: string,
 ): never {
 	throw new TRPCError({ code, message });
+}
+
+/**
+ * Published/closed events of the SR tenure that have SR participants, with
+ * their category if HCO already placed them in this evaluation period.
+ */
+export async function loadCandidateEvents(
+	tx: DatabaseTransaction,
+	period: {
+		id: string;
+		srPeriodId: string;
+		startsOn?: string | null;
+		endsOn?: string | null;
+	},
+) {
+	const evaluationPeriodId = period.id;
+	const srPeriod = await readSrPeriod(tx, period.srPeriodId);
+	if (!srPeriod) fail("NOT_FOUND", "SR_PERIOD_NOT_FOUND");
+	const rangeStart = period.startsOn ?? srPeriod.startsOn;
+	const rangeEnd = period.endsOn ?? srPeriod.endsOn;
+
+	const [events, configured] = await Promise.all([
+		listEvaluatableEvents(tx, rangeStart, rangeEnd),
+		tx
+			.select({
+				id: evaluationPeriodEvents.id,
+				eventId: evaluationPeriodEvents.eventId,
+				category: evaluationPeriodEvents.category,
+				isMandatory: evaluationPeriodEvents.isMandatory,
+				evaluationClosesAt: evaluationPeriodEvents.evaluationClosesAt,
+			})
+			.from(evaluationPeriodEvents)
+			.where(eq(evaluationPeriodEvents.evaluationPeriodId, evaluationPeriodId)),
+	]);
+	const configuredByEventId = new Map(
+		configured.map((row) => [row.eventId, row]),
+	);
+	// Pedoman §13.2: one event has one evaluation record, so an event already
+	// placed in another evaluation period cannot be weighted again here.
+	const elsewhere = events.length
+		? await tx
+				.select({
+					eventId: evaluationPeriodEvents.eventId,
+					periodName: evaluationPeriods.name,
+				})
+				.from(evaluationPeriodEvents)
+				.innerJoin(
+					evaluationPeriods,
+					eq(evaluationPeriods.id, evaluationPeriodEvents.evaluationPeriodId),
+				)
+				.where(
+					and(
+						inArray(
+							evaluationPeriodEvents.eventId,
+							events.map((event) => event.eventId),
+						),
+						ne(evaluationPeriodEvents.evaluationPeriodId, evaluationPeriodId),
+					),
+				)
+		: [];
+	const otherPeriodByEventId = new Map(
+		elsewhere.map((row) => [row.eventId, row.periodName]),
+	);
+
+	// Only events with SR participants are SR performance events; Dorm Team
+	// activities are excluded (they are not evaluated in this module).
+	const rosters = Map.groupBy(
+		await invitationSnapshotsForEvents(
+			tx,
+			events.map((event) => event.eventId),
+		),
+		(member) => member.eventId,
+	);
+	const result = [];
+	for (const event of events) {
+		const roster = rosters.get(event.eventId) ?? [];
+		const srParticipantCount = roster.filter(
+			(member) => member.positionCode !== "DT",
+		).length;
+		const configured = configuredByEventId.get(event.eventId) ?? null;
+		if (srParticipantCount === 0 && !configured) continue;
+		result.push({
+			...event,
+			srParticipantCount,
+			eventEnded: hasEventEnded(event.endsAt, undefined, event.status),
+			otherPeriodName: otherPeriodByEventId.get(event.eventId) ?? null,
+			configured,
+		});
+	}
+	return result;
 }
 
 export async function listCandidateEventsForPeriod(
@@ -61,37 +163,15 @@ export async function listCandidateEventsForPeriod(
 				.select({
 					id: evaluationPeriods.id,
 					srPeriodId: evaluationPeriods.srPeriodId,
+					startsOn: evaluationPeriods.startsOn,
+					endsOn: evaluationPeriods.endsOn,
 					status: evaluationPeriods.status,
 				})
 				.from(evaluationPeriods)
 				.where(eq(evaluationPeriods.id, evaluationPeriodId));
 			if (!period) fail("NOT_FOUND", "EVALUATION_PERIOD_NOT_FOUND");
 
-			const srPeriod = await readSrPeriod(tx, period.srPeriodId);
-			if (!srPeriod) fail("NOT_FOUND", "SR_PERIOD_NOT_FOUND");
-
-			const [events, configured] = await Promise.all([
-				listEvaluatableEvents(tx, srPeriod.startsOn, srPeriod.endsOn),
-				tx
-					.select({
-						id: evaluationPeriodEvents.id,
-						eventId: evaluationPeriodEvents.eventId,
-						category: evaluationPeriodEvents.category,
-						isMandatory: evaluationPeriodEvents.isMandatory,
-					})
-					.from(evaluationPeriodEvents)
-					.where(
-						eq(evaluationPeriodEvents.evaluationPeriodId, evaluationPeriodId),
-					),
-			]);
-			const configuredByEventId = new Map(
-				configured.map((row) => [row.eventId, row]),
-			);
-
-			return events.map((event) => ({
-				...event,
-				configured: configuredByEventId.get(event.eventId) ?? null,
-			}));
+			return loadCandidateEvents(tx, period);
 		},
 		{ isolationLevel: "repeatable read", accessMode: "read only" },
 	);
@@ -102,14 +182,16 @@ export async function configurePeriodEvent(
 	identity: ActiveIdentity,
 	input: z.input<typeof configurePeriodEventSchema>,
 ) {
-	if (!canManagePeriodGovernance(identity))
+	if (!canManageRoutineEvaluation(identity))
 		fail("FORBIDDEN", "HCO_KADEP_OR_SUPERADMIN_REQUIRED");
 	const data = configurePeriodEventSchema.parse(input);
 
 	return db.transaction(async (tx) => {
 		const live = await getLiveOperationalIdentity(tx, identity.userId);
-		if (!canManagePeriodGovernance(live))
-			fail("FORBIDDEN", "HCO_KADEP_OR_SUPERADMIN_REQUIRED");
+		const allowed =
+			canManagePeriodGovernance(live) ||
+			(await canManageManualEvaluation(tx, live, true));
+		if (!allowed) fail("FORBIDDEN", "HCO_KADEP_OR_SUPERADMIN_REQUIRED");
 
 		const [period] = await tx
 			.select({
@@ -141,6 +223,29 @@ export async function configurePeriodEvent(
 				),
 			)
 			.for("update");
+		if (!existing) {
+			const [elsewhere] = await tx
+				.select({ id: evaluationPeriodEvents.id })
+				.from(evaluationPeriodEvents)
+				.where(
+					and(
+						eq(evaluationPeriodEvents.eventId, data.eventId),
+						ne(
+							evaluationPeriodEvents.evaluationPeriodId,
+							data.evaluationPeriodId,
+						),
+					),
+				)
+				.limit(1);
+			if (elsewhere) fail("CONFLICT", "EVENT_IN_OTHER_PERIOD");
+		}
+
+		const closesAt =
+			data.evaluationClosesAt !== undefined
+				? data.evaluationClosesAt
+					? new Date(data.evaluationClosesAt)
+					: null
+				: (existing?.evaluationClosesAt ?? null);
 
 		const [saved] = existing
 			? await tx
@@ -148,6 +253,7 @@ export async function configurePeriodEvent(
 					.set({
 						category: data.category,
 						isMandatory: data.isMandatory,
+						evaluationClosesAt: closesAt,
 						configuredByUserId: identity.userId,
 					})
 					.where(eq(evaluationPeriodEvents.id, existing.id))
@@ -159,6 +265,7 @@ export async function configurePeriodEvent(
 						eventId: data.eventId,
 						category: data.category,
 						isMandatory: data.isMandatory,
+						evaluationClosesAt: closesAt,
 						configuredByUserId: identity.userId,
 					})
 					.returning();
@@ -212,23 +319,34 @@ export async function listMyEventEvaluationTasks(
 				.select({
 					id: evaluationPeriods.id,
 					status: evaluationPeriods.status,
+					evaluatorRulesConfig: evaluationPeriods.evaluatorRulesConfig,
 				})
 				.from(evaluationPeriods)
 				.where(eq(evaluationPeriods.id, evaluationPeriodId));
 			if (!period) fail("NOT_FOUND", "EVALUATION_PERIOD_NOT_FOUND");
 
-			const periodEvents = await tx
-				.select({
-					periodEventId: evaluationPeriodEvents.id,
-					eventId: evaluationPeriodEvents.eventId,
-					category: evaluationPeriodEvents.category,
-					isMandatory: evaluationPeriodEvents.isMandatory,
-				})
-				.from(evaluationPeriodEvents)
-				.where(
-					eq(evaluationPeriodEvents.evaluationPeriodId, evaluationPeriodId),
-				)
-				.orderBy(asc(evaluationPeriodEvents.createdAt));
+			const [periodEvents, positionCatalog] = await Promise.all([
+				tx
+					.select({
+						periodEventId: evaluationPeriodEvents.id,
+						eventId: evaluationPeriodEvents.eventId,
+						category: evaluationPeriodEvents.category,
+						isMandatory: evaluationPeriodEvents.isMandatory,
+						evaluationClosesAt: evaluationPeriodEvents.evaluationClosesAt,
+					})
+					.from(evaluationPeriodEvents)
+					.where(
+						eq(evaluationPeriodEvents.evaluationPeriodId, evaluationPeriodId),
+					)
+					.orderBy(asc(evaluationPeriodEvents.createdAt)),
+				readCommitteePositionCatalog(tx, false),
+			]);
+			const scopeByCode = new Map(
+				positionCatalog.map((item) => [item.code, item.evaluationScope]),
+			);
+			const labelByCode = new Map(
+				positionCatalog.map((item) => [item.code, item.label]),
+			);
 
 			const submitted = await tx
 				.select({
@@ -272,13 +390,19 @@ export async function listMyEventEvaluationTasks(
 				)
 					continue;
 				const roster = rosters.get(pe.eventId) ?? [];
-				const isParticipant = roster.some(
-					(member) => member.userId === live.userId,
+				const routing = resolveEventEvaluatorTargets(
+					live.userId,
+					roster,
+					scopeByCode,
+					period.evaluatorRulesConfig,
 				);
-				if (!isParticipant) continue;
+				if (routing.roleScope === "NONE" && routing.targetUserIds.length === 0)
+					continue;
+				const allowedTargetSet = new Set(routing.targetUserIds);
+				if (allowedTargetSet.size === 0) continue;
 
 				const targets = roster
-					.filter((member) => member.userId !== live.userId)
+					.filter((member) => allowedTargetSet.has(member.userId))
 					.map((member) => ({
 						userId: member.userId,
 						nim: member.nim,
@@ -290,13 +414,23 @@ export async function listMyEventEvaluationTasks(
 							submittedMap.get(`${pe.periodEventId}:${member.userId}`) ?? null,
 					}));
 
+				const evaluatorRoleLabel = routing.positionCode
+					? `${labelByCode.get(routing.positionCode) ?? routing.positionCode}${routing.divisionName ? ` · ${routing.divisionName}` : ""}`
+					: "Peserta Event";
+
 				tasks.push({
 					periodEventId: pe.periodEventId,
 					eventId: pe.eventId,
 					title: event.title,
 					category: pe.category,
 					isMandatory: pe.isMandatory,
-					canSubmit: period.status !== "FINAL",
+					endsAt: event.endsAt.toISOString(),
+					evaluationClosesAt: pe.evaluationClosesAt?.toISOString() ?? null,
+					eventEnded: hasEventEnded(event.endsAt, undefined, event.status),
+					canSubmit:
+						period.status !== "FINAL" &&
+						hasEventEnded(event.endsAt, undefined, event.status),
+					evaluatorRoleLabel,
 					targets,
 				});
 			}
@@ -331,10 +465,12 @@ export async function getEventEvaluationTaskForEvent(
 				.select({
 					evaluationPeriodId: evaluationPeriods.id,
 					periodStatus: evaluationPeriods.status,
+					evaluatorRulesConfig: evaluationPeriods.evaluatorRulesConfig,
 					isActive: evaluationPeriods.isActive,
 					periodEventId: evaluationPeriodEvents.id,
 					category: evaluationPeriodEvents.category,
 					isMandatory: evaluationPeriodEvents.isMandatory,
+					evaluationClosesAt: evaluationPeriodEvents.evaluationClosesAt,
 				})
 				.from(evaluationPeriodEvents)
 				.innerJoin(
@@ -351,8 +487,24 @@ export async function getEventEvaluationTaskForEvent(
 			const entry = matched[0];
 			if (!entry) return { isEvaluatable: false as const };
 
-			const roster = await invitationSnapshots(tx, eventId);
-			if (!roster.some((member) => member.userId === live.userId)) {
+			const [roster, positionCatalog] = await Promise.all([
+				invitationSnapshots(tx, eventId),
+				readCommitteePositionCatalog(tx, false),
+			]);
+			const scopeByCode = new Map(
+				positionCatalog.map((item) => [item.code, item.evaluationScope]),
+			);
+			const labelByCode = new Map(
+				positionCatalog.map((item) => [item.code, item.label]),
+			);
+			const routing = resolveEventEvaluatorTargets(
+				live.userId,
+				roster,
+				scopeByCode,
+				entry.evaluatorRulesConfig,
+			);
+			const allowedTargetSet = new Set(routing.targetUserIds);
+			if (allowedTargetSet.size === 0) {
 				return { isEvaluatable: false as const };
 			}
 
@@ -386,9 +538,17 @@ export async function getEventEvaluationTaskForEvent(
 				periodEventId: entry.periodEventId,
 				category: entry.category,
 				isMandatory: entry.isMandatory,
-				canSubmit: entry.periodStatus !== "FINAL",
+				endsAt: event.endsAt.toISOString(),
+				evaluationClosesAt: entry.evaluationClosesAt?.toISOString() ?? null,
+				eventEnded: hasEventEnded(event.endsAt, undefined, event.status),
+				canSubmit:
+					entry.periodStatus !== "FINAL" &&
+					hasEventEnded(event.endsAt, undefined, event.status),
+				evaluatorRoleLabel: routing.positionCode
+					? `${labelByCode.get(routing.positionCode) ?? routing.positionCode}${routing.divisionName ? ` · ${routing.divisionName}` : ""}`
+					: "Peserta Event",
 				targets: roster
-					.filter((member) => member.userId !== live.userId)
+					.filter((member) => allowedTargetSet.has(member.userId))
 					.map((member) => ({
 						userId: member.userId,
 						nim: member.nim,
@@ -424,6 +584,7 @@ export async function submitEventEvaluation(
 			.select({
 				id: evaluationPeriods.id,
 				status: evaluationPeriods.status,
+				evaluatorRulesConfig: evaluationPeriods.evaluatorRulesConfig,
 			})
 			.from(evaluationPeriods)
 			.where(eq(evaluationPeriods.id, data.evaluationPeriodId))
@@ -450,8 +611,13 @@ export async function submitEventEvaluation(
 		const [event] = await readEvent(tx, periodEvent.eventId);
 		if (!event || (event.status !== "PUBLISHED" && event.status !== "CLOSED"))
 			fail("CONFLICT", "EVENT_NOT_PUBLISHED");
+		if (!hasEventEnded(event.endsAt, undefined, event.status))
+			fail("CONFLICT", "EVENT_NOT_FINISHED");
 
-		const roster = await invitationSnapshots(tx, periodEvent.eventId);
+		const [roster, positionCatalog] = await Promise.all([
+			invitationSnapshots(tx, periodEvent.eventId),
+			readCommitteePositionCatalog(tx, false),
+		]);
 		const evaluatorInRoster = roster.some(
 			(member) => member.userId === live.userId,
 		);
@@ -460,6 +626,18 @@ export async function submitEventEvaluation(
 		);
 		if (!evaluatorInRoster) fail("FORBIDDEN", "EVALUATOR_NOT_IN_EVENT_ROSTER");
 		if (!targetInRoster) fail("BAD_REQUEST", "TARGET_NOT_IN_EVENT_ROSTER");
+		const scopeByCode = new Map(
+			positionCatalog.map((item) => [item.code, item.evaluationScope]),
+		);
+		const routing = resolveEventEvaluatorTargets(
+			live.userId,
+			roster,
+			scopeByCode,
+			period.evaluatorRulesConfig,
+		);
+		if (!routing.targetUserIds.includes(data.targetUserId)) {
+			fail("FORBIDDEN", "EVENT_TARGET_OUT_OF_ROLE_SCOPE");
+		}
 
 		const [existing] = await tx
 			.select({ id: evaluationEventScores.id })
@@ -545,6 +723,8 @@ export async function listMyDepartmentEvaluationTasks(
 				.select({
 					id: evaluationPeriods.id,
 					srPeriodId: evaluationPeriods.srPeriodId,
+					startsOn: evaluationPeriods.startsOn,
+					endsOn: evaluationPeriods.endsOn,
 					status: evaluationPeriods.status,
 				})
 				.from(evaluationPeriods)
@@ -715,5 +895,212 @@ export async function submitDepartmentEvaluation(
 		});
 
 		return inserted;
+	});
+}
+
+/**
+ * Manual score input/override by Kadep HCO, SUPERADMIN, or HCO member granted
+ * EVALUATION_MANUAL_MANAGE. Always records mandatory reason + audit trail.
+ */
+export async function upsertManualEvaluationScore(
+	db: Database,
+	identity: ActiveIdentity,
+	input: z.input<typeof upsertManualEvaluationScoreSchema>,
+) {
+	if (!canManageRoutineEvaluation(identity))
+		fail("FORBIDDEN", "EVALUATION_MANUAL_MANAGE_REQUIRED");
+	const data = upsertManualEvaluationScoreSchema.parse(input);
+
+	return db.transaction(async (tx) => {
+		const live = await getLiveOperationalIdentity(tx, identity.userId);
+		const allowed =
+			canManagePeriodGovernance(live) ||
+			(await canManageManualEvaluation(tx, live, true));
+		if (!live || !allowed)
+			fail("FORBIDDEN", "EVALUATION_MANUAL_MANAGE_REQUIRED");
+
+		const [period] = await tx
+			.select({
+				id: evaluationPeriods.id,
+				srPeriodId: evaluationPeriods.srPeriodId,
+				status: evaluationPeriods.status,
+			})
+			.from(evaluationPeriods)
+			.where(eq(evaluationPeriods.id, data.evaluationPeriodId))
+			.for("update");
+		if (!period) fail("NOT_FOUND", "EVALUATION_PERIOD_NOT_FOUND");
+		if (period.status === "FINAL")
+			fail("CONFLICT", "EVALUATION_PERIOD_FINALIZED");
+
+		if (data.targetKind === "EVENT") {
+			const periodEventId = data.periodEventId!;
+			const [periodEvent] = await tx
+				.select({
+					id: evaluationPeriodEvents.id,
+					eventId: evaluationPeriodEvents.eventId,
+				})
+				.from(evaluationPeriodEvents)
+				.where(
+					and(
+						eq(evaluationPeriodEvents.id, periodEventId),
+						eq(evaluationPeriodEvents.evaluationPeriodId, period.id),
+					),
+				);
+			if (!periodEvent) fail("NOT_FOUND", "EVALUATION_PERIOD_EVENT_NOT_FOUND");
+
+			const [existing] = await tx
+				.select()
+				.from(evaluationEventScores)
+				.where(
+					and(
+						eq(evaluationEventScores.periodEventId, periodEventId),
+						eq(evaluationEventScores.evaluatorUserId, live.userId),
+						eq(evaluationEventScores.targetUserId, data.targetUserId),
+					),
+				);
+
+			const [saved] = existing
+				? await tx
+						.update(evaluationEventScores)
+						.set({
+							commitment: data.commitment,
+							teamwork: data.teamwork,
+							attitude: data.attitude,
+							contribution: data.contribution,
+							comment: data.comment ?? existing.comment,
+							isManualOverride: true,
+							overrideReason: data.reason,
+							enteredByUserId: live.userId,
+						})
+						.where(eq(evaluationEventScores.id, existing.id))
+						.returning()
+				: await tx
+						.insert(evaluationEventScores)
+						.values({
+							evaluationPeriodId: period.id,
+							periodEventId,
+							evaluatorUserId: live.userId,
+							targetUserId: data.targetUserId,
+							commitment: data.commitment,
+							teamwork: data.teamwork,
+							attitude: data.attitude,
+							contribution: data.contribution,
+							comment: data.comment ?? null,
+							isManualOverride: true,
+							overrideReason: data.reason,
+							enteredByUserId: live.userId,
+						})
+						.returning();
+
+			await tx.insert(evaluationAudits).values({
+				evaluationPeriodId: period.id,
+				targetUserId: data.targetUserId,
+				entityType: "MANUAL_SCORE",
+				entityId: saved?.id ?? null,
+				actorUserId: live.userId,
+				action: existing
+					? "MANUAL_EVENT_SCORE_UPDATED"
+					: "MANUAL_EVENT_SCORE_CREATED",
+				reason: data.reason,
+				beforeState: existing
+					? {
+							commitment: existing.commitment,
+							teamwork: existing.teamwork,
+							attitude: existing.attitude,
+							contribution: existing.contribution,
+						}
+					: null,
+				afterState: {
+					periodEventId,
+					commitment: data.commitment,
+					teamwork: data.teamwork,
+					attitude: data.attitude,
+					contribution: data.contribution,
+				},
+			});
+
+			return { kind: "EVENT" as const, id: saved!.id };
+		}
+
+		const quarterNumber = data.quarterNumber!;
+		const roster = await readSrPeriodEvaluationRoster(tx, period.srPeriodId);
+		const target = roster.find((member) => member.userId === data.targetUserId);
+		if (!target) fail("NOT_FOUND", "TARGET_SR_NOT_IN_PERIOD_ROSTER");
+
+		const [existing] = await tx
+			.select()
+			.from(evaluationDepartmentScores)
+			.where(
+				and(
+					eq(evaluationDepartmentScores.evaluationPeriodId, period.id),
+					eq(evaluationDepartmentScores.quarterNumber, quarterNumber),
+					eq(evaluationDepartmentScores.evaluatorUserId, live.userId),
+					eq(evaluationDepartmentScores.targetUserId, data.targetUserId),
+				),
+			);
+
+		const [saved] = existing
+			? await tx
+					.update(evaluationDepartmentScores)
+					.set({
+						commitment: data.commitment,
+						teamwork: data.teamwork,
+						attitude: data.attitude,
+						contribution: data.contribution,
+						comment: data.comment ?? existing.comment,
+						isManualOverride: true,
+						overrideReason: data.reason,
+						enteredByUserId: live.userId,
+					})
+					.where(eq(evaluationDepartmentScores.id, existing.id))
+					.returning()
+			: await tx
+					.insert(evaluationDepartmentScores)
+					.values({
+						evaluationPeriodId: period.id,
+						quarterNumber,
+						evaluatorUserId: live.userId,
+						targetUserId: data.targetUserId,
+						targetDepartmentCode: target.currentDepartmentCode,
+						targetPositionCode: target.currentPositionCode,
+						commitment: data.commitment,
+						teamwork: data.teamwork,
+						attitude: data.attitude,
+						contribution: data.contribution,
+						comment: data.comment ?? null,
+						isManualOverride: true,
+						overrideReason: data.reason,
+						enteredByUserId: live.userId,
+					})
+					.returning();
+
+		await tx.insert(evaluationAudits).values({
+			evaluationPeriodId: period.id,
+			targetUserId: data.targetUserId,
+			entityType: "MANUAL_SCORE",
+			entityId: saved?.id ?? null,
+			actorUserId: live.userId,
+			action: existing
+				? "MANUAL_DEPARTMENT_SCORE_UPDATED"
+				: "MANUAL_DEPARTMENT_SCORE_CREATED",
+			reason: data.reason,
+			beforeState: existing
+				? {
+						commitment: existing.commitment,
+						teamwork: existing.teamwork,
+						attitude: existing.attitude,
+						contribution: existing.contribution,
+					}
+				: null,
+			afterState: {
+				quarterNumber,
+				commitment: data.commitment,
+				teamwork: data.teamwork,
+				attitude: data.attitude,
+				contribution: data.contribution,
+			},
+		});
+
+		return { kind: "DEPARTMENT" as const, id: saved!.id };
 	});
 }

@@ -79,3 +79,41 @@ export const ownHistorySchema = z
 	})
 	.strict()
 	.default({ limit: 25, offset: 0 });
+
+export const attendanceExcuseKindSchema = z.enum([
+	"LATE_EXCUSED",
+	"ABSENT_5K",
+	"ABSENT_NON_5K",
+]);
+
+export const submitExcuseRequestSchema = z
+	.object({
+		eventId: z.uuid(),
+		excuseKind: attendanceExcuseKindSchema,
+		category5k: z.string().trim().min(1).max(80).nullable().optional(),
+		reason: z.string().trim().min(3).max(1000),
+		evidenceUrl: z.url().max(500).nullable().optional(),
+	})
+	.strict()
+	.refine(
+		(v) =>
+			(v.excuseKind === "ABSENT_5K" && Boolean(v.category5k?.trim())) ||
+			v.excuseKind !== "ABSENT_5K",
+		{ message: "EXCUSE_5K_CATEGORY_REQUIRED" },
+	);
+
+export const listEventExcusesSchema = z
+	.object({
+		eventId: z.uuid().optional(),
+		status: z.enum(["PENDING", "APPROVED", "REJECTED"]).optional(),
+	})
+	.strict()
+	.default({});
+
+export const reviewExcuseRequestSchema = z
+	.object({
+		excuseId: z.uuid(),
+		decision: z.enum(["APPROVED", "REJECTED"]),
+		reviewNote: z.string().trim().min(1).max(500).nullable().optional(),
+	})
+	.strict();

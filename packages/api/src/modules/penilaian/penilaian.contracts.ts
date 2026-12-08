@@ -101,10 +101,43 @@ export const evaluationSchedulesSchema = z
 	})
 	.strict();
 
+export const evaluationWeightsConfigSchema = z
+	.object({
+		annual: z.number().finite().min(0).max(2),
+		monthly: z.number().finite().min(0).max(2),
+		weekly: z.number().finite().min(0).max(2),
+		department: z.number().finite().min(0).max(2),
+		gform: z.number().finite().min(0).max(2),
+	})
+	.strict();
+
+export const evaluationRulesConfigSchema = z
+	.object({
+		allowPostDeadlinePartial: z.boolean().default(true),
+		committeePeerSameDivision: z.boolean().default(true),
+		kadivEvaluatesPeers: z.boolean().default(false),
+		custom5kCategories: z
+			.array(plainEvaluationText(1, 80))
+			.min(1)
+			.max(15)
+			.default([
+				"Kesehatan / Sakit",
+				"Keluarga / Kedukaan",
+				"Kuliah / Akademik",
+				"Kegiatan Kampus Resmi",
+				"Kondisi Darurat",
+			]),
+	})
+	.strict();
+
 export const createEvaluationPeriodSchema = z
 	.object({
 		srPeriodId: z.uuid(),
 		name: plainEvaluationText(1, 120),
+		periodKind: z.enum(["QUARTERLY", "CUSTOM"]).default("QUARTERLY"),
+		quarterNumber: z.number().int().min(1).max(12).nullable().default(null),
+		startsOn: isoDate.nullable().optional(),
+		endsOn: isoDate.nullable().optional(),
 		isActive: z.boolean().default(true),
 		sidakMaxPoints: z.number().finite().positive().max(100).default(10),
 		performanceThreshold: z
@@ -115,6 +148,40 @@ export const createEvaluationPeriodSchema = z
 			.nullable()
 			.default(null),
 		schedules: evaluationSchedulesSchema.optional(),
+		weightsConfig: evaluationWeightsConfigSchema.optional(),
+		evaluatorRulesConfig: evaluationRulesConfigSchema.optional(),
+	})
+	.strict()
+	.refine(
+		(v) =>
+			(!v.startsOn && !v.endsOn) ||
+			(Boolean(v.startsOn) && Boolean(v.endsOn) && v.startsOn! <= v.endsOn!),
+		{ message: "EVALUATION_DATE_RANGE_INVALID" },
+	);
+
+export const generateQuarterlyPeriodsSchema = z
+	.object({
+		srPeriodId: z.uuid(),
+		setFirstActive: z.boolean().default(true),
+		weightsConfig: evaluationWeightsConfigSchema.optional(),
+		evaluatorRulesConfig: evaluationRulesConfigSchema.optional(),
+		quarters: z
+			.array(
+				z
+					.object({
+						name: plainEvaluationText(1, 120),
+						quarterNumber: z.number().int().min(1).max(12),
+						startsOn: isoDate,
+						endsOn: isoDate,
+					})
+					.strict()
+					.refine((q) => q.startsOn <= q.endsOn, {
+						message: "EVALUATION_DATE_RANGE_INVALID",
+					}),
+			)
+			.min(1)
+			.max(12)
+			.optional(),
 	})
 	.strict();
 
@@ -122,6 +189,10 @@ export const updateEvaluationPeriodConfigSchema = z
 	.object({
 		evaluationPeriodId: z.uuid(),
 		name: plainEvaluationText(1, 120).optional(),
+		periodKind: z.enum(["QUARTERLY", "CUSTOM"]).optional(),
+		quarterNumber: z.number().int().min(1).max(12).nullable().optional(),
+		startsOn: isoDate.nullable().optional(),
+		endsOn: isoDate.nullable().optional(),
 		sidakMaxPoints: z.number().finite().positive().max(100).optional(),
 		performanceThreshold: z
 			.number()
@@ -131,6 +202,8 @@ export const updateEvaluationPeriodConfigSchema = z
 			.nullable()
 			.optional(),
 		schedules: evaluationSchedulesSchema.optional(),
+		weightsConfig: evaluationWeightsConfigSchema.optional(),
+		evaluatorRulesConfig: evaluationRulesConfigSchema.optional(),
 		reason: plainEvaluationText(1, 500).default(
 			"Pembaruan konfigurasi periode",
 		),
@@ -139,9 +212,15 @@ export const updateEvaluationPeriodConfigSchema = z
 	.refine(
 		(value) =>
 			value.name !== undefined ||
+			value.periodKind !== undefined ||
+			value.quarterNumber !== undefined ||
+			value.startsOn !== undefined ||
+			value.endsOn !== undefined ||
 			value.sidakMaxPoints !== undefined ||
 			value.performanceThreshold !== undefined ||
-			value.schedules !== undefined,
+			value.schedules !== undefined ||
+			value.weightsConfig !== undefined ||
+			value.evaluatorRulesConfig !== undefined,
 		{ message: "EVALUATION_PERIOD_UPDATE_EMPTY" },
 	);
 
@@ -177,11 +256,34 @@ export const configurePeriodEventSchema = z
 		eventId: z.uuid(),
 		category: evaluationEventCategorySchema,
 		isMandatory: z.boolean().default(true),
+		evaluationClosesAt: z.iso.datetime().nullable().optional(),
 		reason: plainEvaluationText(1, 500).default(
 			"Penetapan event penilaian periode",
 		),
 	})
 	.strict();
+
+export const upsertManualEvaluationScoreSchema = z
+	.object({
+		evaluationPeriodId: z.uuid(),
+		targetKind: z.enum(["EVENT", "DEPARTMENT"]),
+		periodEventId: z.uuid().optional(),
+		quarterNumber: z.number().int().min(1).max(12).optional(),
+		targetUserId: z.string().trim().min(1).max(128),
+		commitment: indicatorScoreSchema,
+		teamwork: indicatorScoreSchema,
+		attitude: indicatorScoreSchema,
+		contribution: indicatorScoreSchema,
+		comment: plainEvaluationText(1, 2000, true).nullable().optional(),
+		reason: plainEvaluationText(3, 500),
+	})
+	.strict()
+	.refine(
+		(v) =>
+			(v.targetKind === "EVENT" && Boolean(v.periodEventId)) ||
+			(v.targetKind === "DEPARTMENT" && Boolean(v.quarterNumber)),
+		{ message: "MANUAL_EVALUATION_TARGET_INCOMPLETE" },
+	);
 
 export const submitEventEvaluationSchema = z
 	.object({
@@ -263,13 +365,14 @@ export const attendanceActivityTypeSchema = z.enum([
 	"SIDAK",
 ]);
 
-// IZIN_5K intentionally omitted until 5K definition is approved (FR-EVAL-008/034).
+// Pedoman §7.4 complete 8-status attendance point table (includes IZIN_5K = 4).
 export const attendanceFallbackStatusSchema = z.enum([
 	"HADIR_TEPAT_WAKTU",
 	"TERLAMBAT_DENGAN_IZIN",
 	"TERLAMBAT_TANPA_IZIN_MAX_15",
 	"TERLAMBAT_DENGAN_IZIN_LEBIH_15",
 	"TERLAMBAT_TANPA_IZIN_LEBIH_15",
+	"IZIN_5K",
 	"IZIN_DI_LUAR_5K",
 	"ALFA",
 ]);
@@ -283,6 +386,7 @@ export const ATTENDANCE_STATUS_BASE_10: Record<
 	TERLAMBAT_TANPA_IZIN_MAX_15: 7,
 	TERLAMBAT_DENGAN_IZIN_LEBIH_15: 6,
 	TERLAMBAT_TANPA_IZIN_LEBIH_15: 5,
+	IZIN_5K: 4,
 	IZIN_DI_LUAR_5K: 3,
 	ALFA: 0,
 };
@@ -501,3 +605,71 @@ export function parseGformCsv(
 		};
 	});
 }
+
+export const sheetColumnMappingSchema = z
+	.object({
+		respondentKeyColumn: plainEvaluationText(1, 120),
+		respondentRoleColumn: plainEvaluationText(1, 120).nullable().default(null),
+		defaultRespondentRole: z.enum(["SR", "MABA", "ASUS", "DITMAWA"]),
+		targetNimColumn: plainEvaluationText(1, 120),
+		buildingCodeColumn: plainEvaluationText(1, 120).nullable().default(null),
+		questionColumns: z.array(plainEvaluationText(1, 120)).max(20).default([]),
+		commentColumn: plainEvaluationText(1, 120).nullable().default(null),
+	})
+	.strict();
+
+export const upsertSheetSourceSchema = z
+	.object({
+		id: z.uuid().optional(),
+		evaluationPeriodId: z.uuid(),
+		sourceType: gformSourceTypeSchema,
+		cycleNumber: z.number().int().min(1).max(12).default(1),
+		label: plainEvaluationText(1, 120),
+		spreadsheetUrl: z.url().max(600),
+		columnMapping: sheetColumnMappingSchema,
+		isActive: z.boolean().default(true),
+	})
+	.strict();
+
+export const deleteSheetSourceSchema = z
+	.object({
+		sheetSourceId: z.uuid(),
+	})
+	.strict();
+
+export const previewSheetSourceSchema = z
+	.object({
+		sheetSourceId: z.uuid(),
+		maxPreviewRows: z.number().int().min(1).max(200).default(50),
+	})
+	.strict();
+
+export const syncSheetSourceSchema = z
+	.object({
+		sheetSourceId: z.uuid(),
+		skipDuplicates: z.boolean().default(true),
+	})
+	.strict();
+
+export const listModerationCommentsSchema = z
+	.object({
+		evaluationPeriodId: z.uuid(),
+		status: z.enum(["VISIBLE", "HIDDEN"]).optional(),
+	})
+	.strict();
+
+export const moderateCommentSchema = z
+	.object({
+		evaluationPeriodId: z.uuid(),
+		sourceKind: z.enum(["EVENT_SCORE", "DEPARTMENT_SCORE", "GFORM_RESPONSE"]),
+		recordId: z.uuid(),
+		status: z.enum(["VISIBLE", "HIDDEN"]),
+		reason: plainEvaluationText(3, 500),
+	})
+	.strict();
+
+export const annualRecapSchema = z
+	.object({
+		srPeriodId: z.uuid(),
+	})
+	.strict();

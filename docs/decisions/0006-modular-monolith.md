@@ -1,7 +1,6 @@
 # ADR 0006 — enforced modular monolith
 
-Status: Accepted direction by user request, 2026-11-06. Implementation and verification
-are recorded separately in `docs/modular-refactor.md` and `docs/modular-maintainability.md`. This supersedes earlier
+Status: Accepted direction by user request, 2026-11-06. This supersedes earlier
 technical folder examples, not business decisions in the PRDs.
 
 ## Decision

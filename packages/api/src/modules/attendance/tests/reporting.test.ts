@@ -425,7 +425,10 @@ test("Phase 4 recap exposes historical committee snapshots, nullable guests and 
 	});
 	expect(
 		eventAssignment(result.event, result.participants[0] ?? participant),
-	).toMatchObject({ divisionLabel: "Acara lama", positionLabel: "PIC 1" });
+	).toMatchObject({
+		divisionLabel: "Acara lama",
+		positionLabel: "PIC / Ketua Pelaksana",
+	});
 	const filtered = filterRecapParticipants(result.event, result.participants, {
 		division: "Acara lama",
 		position: "PIC1",
@@ -545,8 +548,8 @@ test("Phase 4 snapshot filters combine division, position, participant type and 
 			{ value: "Konsumsi", label: "Konsumsi" },
 		],
 		positions: [
-			{ value: "PIC1", label: "PIC 1" },
-			{ value: "SEKRE", label: "Sekre" },
+			{ value: "PIC1", label: "PIC / Ketua Pelaksana" },
+			{ value: "SEKRE", label: "Sekretaris" },
 		],
 	});
 	expect(filterRecapParticipants(event, rows)).toEqual([...rows]);

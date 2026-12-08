@@ -1,9 +1,18 @@
 "use client";
 
 import { BottomSheet } from "@resora/ui/components/bottom-sheet";
+import { Input } from "@resora/ui/components/input";
 import { Textarea } from "@resora/ui/components/textarea";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { BarChart3, ShieldAlert, UserRound } from "lucide-react";
+import {
+	Ban,
+	BarChart3,
+	RefreshCw,
+	RotateCcw,
+	Search,
+	ShieldAlert,
+	UserRound,
+} from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import {
@@ -11,11 +20,18 @@ import {
 	ListMessage,
 	ListRow,
 	ListSkeleton,
-	SectionLabel,
 	StatusDot,
 } from "@/components/native/list";
 import { Button } from "@/components/ui/button";
 import { trpc } from "@/utils/trpc";
+import {
+	FieldGroup,
+	MetricTile,
+	PenilaianCallout,
+	PenilaianSection,
+	PenilaianStack,
+	PenilaianSurface,
+} from "../penilaian-shared";
 import { formatPenilaianScore, penilaianErrorMessage } from "../penilaian-ui";
 import { formatBuildingLabel, formatFormDateTime } from "./forms-ui";
 
@@ -31,6 +47,7 @@ export function FormResultsPanel({
 	periodFinal: boolean;
 }) {
 	const queryClient = useQueryClient();
+	const [targetSearch, setTargetSearch] = useState("");
 	const [selectedTargetId, setSelectedTargetId] = useState<string | null>(null);
 	const [exclusionModal, setExclusionModal] = useState<{
 		responseId: string;
@@ -95,7 +112,12 @@ export function FormResultsPanel({
 				title="Gagal memuat hasil"
 				description={penilaianErrorMessage(resultsQuery.error)}
 				action={
-					<Button variant="outline" onClick={() => void resultsQuery.refetch()}>
+					<Button
+						variant="outline"
+						size="sm"
+						leftIcon={<RefreshCw className="size-3.5" aria-hidden="true" />}
+						onClick={() => void resultsQuery.refetch()}
+					>
 						Coba lagi
 					</Button>
 				}
@@ -104,6 +126,14 @@ export function FormResultsPanel({
 	}
 
 	const summary = resultsQuery.data;
+	const needle = targetSearch.trim().toLowerCase();
+	const filteredTargets = summary.targets.filter(
+		(t) =>
+			!needle ||
+			t.name.toLowerCase().includes(needle) ||
+			(t.departmentName ?? "").toLowerCase().includes(needle) ||
+			(t.buildingName ?? "").toLowerCase().includes(needle),
+	);
 	const selectedTarget = summary.targets.find(
 		(t) => t.userId === activeTargetId,
 	);
@@ -111,83 +141,106 @@ export function FormResultsPanel({
 		excludeMutation.isPending || restoreMutation.isPending;
 
 	return (
-		<div className="space-y-4">
+		<PenilaianStack>
 			<div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
-				{[
-					["Respons valid", summary.responseCount],
-					["Responden", summary.respondentCount],
-					["Target dinilai", summary.targetsWithResponses],
-					["Dikecualikan", summary.excludedCount],
-				].map(([label, val]) => (
-					<div
-						key={String(label)}
-						className="rounded-2xl border border-border bg-surface p-3"
-					>
-						<p className="font-normal text-caption text-text-secondary">
-							{label}
-						</p>
-						<p className="mt-0.5 text-foreground text-title tabular-nums">
-							{val}
-						</p>
-					</div>
-				))}
+				<MetricTile label="Respons valid" value={summary.responseCount} />
+				<MetricTile label="Responden" value={summary.respondentCount} />
+				<MetricTile
+					label="Target dinilai"
+					value={summary.targetsWithResponses}
+				/>
+				<MetricTile
+					label="Dikecualikan"
+					value={summary.excludedCount}
+					tone={summary.excludedCount > 0 ? "danger" : "neutral"}
+				/>
 			</div>
 
-			<SectionLabel>Pilih target SR ({summary.targets.length})</SectionLabel>
-			{!summary.targets.length ? (
-				<ListMessage
-					icon={<BarChart3 aria-hidden="true" />}
-					title="Belum ada target"
-					description="Belum ada SR aktif pada roster periode ini."
-				/>
-			) : (
-				<ListGroup label="Daftar target SR">
-					{summary.targets.map((target) => {
-						const selected = target.userId === activeTargetId;
-						const sub = [
-							formatBuildingLabel(target.buildingName, target.buildingCode),
-							target.departmentName,
-						]
-							.filter(Boolean)
-							.join(" · ");
-						return (
-							<ListRow
-								key={target.userId}
-								leading={<UserRound aria-hidden="true" />}
-								tone={selected ? "primary" : "neutral"}
-								title={target.name}
-								supporting={sub || undefined}
-								meta={
-									mode === "results"
-										? target.averageScaleTotal !== null
-											? `Rata-rata ${formatPenilaianScore(target.averageScaleTotal)}`
-											: "Belum ada skor"
-										: `${target.responseCount} respons`
-								}
-								trailing={
-									<StatusDot
-										tone={target.responseCount > 0 ? "success" : "neutral"}
-									>
-										{target.responseCount}
-									</StatusDot>
-								}
-								onClick={() => {
-									setSelectedTargetId(target.userId);
-								}}
+			<PenilaianSection title={`Pilih Target SR (${summary.targets.length})`}>
+				{!summary.targets.length ? (
+					<ListMessage
+						icon={<BarChart3 aria-hidden="true" />}
+						title="Belum ada target"
+						description="Belum ada SR aktif pada roster periode ini."
+					/>
+				) : (
+					<div className="space-y-3">
+						{summary.targets.length > 6 && (
+							<div className="relative sm:max-w-xs">
+								<Search
+									aria-hidden="true"
+									className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-text-secondary"
+								/>
+								<Input
+									aria-label="Cari target SR"
+									type="search"
+									className="pl-9"
+									placeholder="Cari nama, departemen, atau gedung…"
+									value={targetSearch}
+									onChange={(e) => setTargetSearch(e.target.value)}
+								/>
+							</div>
+						)}
+
+						{filteredTargets.length === 0 ? (
+							<ListMessage
+								title="Target tidak ditemukan"
+								description="Coba kata kunci lain."
 							/>
-						);
-					})}
-				</ListGroup>
-			)}
+						) : (
+							<ListGroup label="Daftar target SR">
+								{filteredTargets.map((target) => {
+									const selected = target.userId === activeTargetId;
+									const sub = [
+										formatBuildingLabel(
+											target.buildingName,
+											target.buildingCode,
+										),
+										target.departmentName,
+									]
+										.filter(Boolean)
+										.join(" · ");
+									return (
+										<ListRow
+											key={target.userId}
+											leading={<UserRound aria-hidden="true" />}
+											tone={selected ? "primary" : "neutral"}
+											title={target.name}
+											supporting={sub || undefined}
+											meta={
+												mode === "results"
+													? target.averageScaleTotal !== null
+														? `Rata-rata ${formatPenilaianScore(target.averageScaleTotal)}`
+														: "Belum ada skor"
+													: `${target.responseCount} respons`
+											}
+											trailing={
+												<StatusDot
+													tone={
+														target.responseCount > 0 ? "success" : "neutral"
+													}
+												>
+													{target.responseCount}
+												</StatusDot>
+											}
+											onClick={() => setSelectedTargetId(target.userId)}
+										/>
+									);
+								})}
+							</ListGroup>
+						)}
+					</div>
+				)}
+			</PenilaianSection>
 
 			{selectedTarget && (
-				<section className="space-y-3">
-					<SectionLabel>
-						{mode === "results"
-							? `Rincian pertanyaan · ${selectedTarget.name}`
-							: `Respons individual · ${selectedTarget.name}`}
-					</SectionLabel>
-
+				<PenilaianSection
+					title={
+						mode === "results"
+							? `Rincian Pertanyaan · ${selectedTarget.name}`
+							: `Respons Individual · ${selectedTarget.name}`
+					}
+				>
 					{targetDetailQuery.isLoading ? (
 						<ListSkeleton rows={3} label="Memuat detail target…" />
 					) : targetDetailQuery.error || !targetDetailQuery.data ? (
@@ -197,12 +250,9 @@ export function FormResultsPanel({
 							description={penilaianErrorMessage(targetDetailQuery.error)}
 						/>
 					) : mode === "results" ? (
-						<div className="space-y-2.5">
+						<div className="space-y-3">
 							{targetDetailQuery.data.perQuestion.map((q, index) => (
-								<div
-									key={q.id}
-									className="rounded-2xl border border-border bg-surface p-3.5"
-								>
+								<PenilaianSurface key={q.id} className="space-y-2.5">
 									<div className="flex items-start justify-between gap-2">
 										<p className="text-foreground text-subtitle">
 											{index + 1}. {q.title}
@@ -212,15 +262,15 @@ export function FormResultsPanel({
 										</span>
 									</div>
 									{q.kind === "SCALE_5" && (
-										<div className="mt-2 space-y-1.5">
-											<p className="text-[var(--primary-text)] text-caption">
+										<div className="space-y-2">
+											<p className="text-caption text-primary-text">
 												Rata-rata: {formatPenilaianScore(q.average)} / 5
 											</p>
 											<div className="grid grid-cols-5 gap-1.5 text-center font-normal text-caption">
 												{(q.distribution ?? []).map((cnt, idx) => (
 													<div
 														key={idx}
-														className="rounded-lg bg-surface-subtle py-1.5"
+														className="rounded-xl bg-surface-subtle py-2"
 													>
 														<p className="text-text-secondary">
 															Skala {idx + 1}
@@ -234,13 +284,13 @@ export function FormResultsPanel({
 										</div>
 									)}
 									{q.kind === "CHOICE" && (
-										<div className="mt-2 space-y-1">
+										<div className="space-y-1.5">
 											{(q.options ?? []).map((opt, idx) => (
 												<div
 													key={`${q.id}-opt-${idx}`}
-													className="flex items-center justify-between rounded-lg bg-surface-subtle px-2.5 py-1.5 font-normal text-caption"
+													className="flex items-center justify-between rounded-xl bg-surface-subtle px-3 py-2 font-normal text-caption"
 												>
-													<span>{opt}</span>
+													<span className="text-foreground">{opt}</span>
 													<span className="font-bold tabular-nums">
 														{q.distribution?.[idx] ?? 0}
 													</span>
@@ -248,7 +298,7 @@ export function FormResultsPanel({
 											))}
 										</div>
 									)}
-								</div>
+								</PenilaianSurface>
 							))}
 						</div>
 					) : !canViewComments ? (
@@ -263,25 +313,22 @@ export function FormResultsPanel({
 							description="Target ini belum menerima respons pada formulir ini."
 						/>
 					) : (
-						<div className="space-y-2.5">
+						<div className="space-y-3">
 							{targetDetailQuery.data.responses.map((resp) => (
-								<div
-									key={resp.id}
-									className="space-y-2 rounded-2xl border border-border bg-surface p-3.5"
-								>
+								<PenilaianSurface key={resp.id} className="space-y-3">
 									<div className="flex flex-wrap items-start justify-between gap-2">
 										<div className="min-w-0">
 											<p className="text-foreground text-subtitle">
 												{resp.respondentName}
 											</p>
 											<p className="font-normal text-caption text-text-secondary">
-												NIM/Kunci: {resp.respondentKey} ·{" "}
+												{resp.respondentKey} ·{" "}
 												{formatFormDateTime(resp.submittedAt)}
 											</p>
 										</div>
 										<div className="flex items-center gap-2">
 											{resp.scaleTotal !== null && (
-												<span className="rounded-lg bg-surface-subtle px-2 py-1 text-caption tabular-nums">
+												<span className="rounded-md bg-surface-subtle px-2 py-0.5 text-caption text-foreground tabular-nums">
 													Skor {resp.scaleTotal}
 												</span>
 											)}
@@ -292,12 +339,12 @@ export function FormResultsPanel({
 									</div>
 
 									{resp.excluded && (
-										<p className="rounded-lg bg-[var(--danger-tint)] px-3 py-2 font-normal text-caption text-danger">
+										<PenilaianCallout tone="danger">
 											Alasan pengecualian: {resp.excluded.reason}
-										</p>
+										</PenilaianCallout>
 									)}
 
-									<div className="space-y-1 border-border border-t pt-2 font-normal text-caption">
+									<div className="space-y-1.5 border-border border-t pt-2.5 font-normal text-caption">
 										{targetDetailQuery.data.perQuestion.map((q) => {
 											const val = resp.answers[q.id];
 											if (val === undefined) return null;
@@ -306,11 +353,11 @@ export function FormResultsPanel({
 													? (q.options?.[val] ?? String(val))
 													: String(val);
 											return (
-												<div key={q.id} className="flex gap-2">
+												<div key={q.id} className="flex gap-3">
 													<span className="min-w-0 flex-1 text-text-secondary">
-														{q.title}:
+														{q.title}
 													</span>
-													<span className="font-medium text-foreground">
+													<span className="font-semibold text-foreground">
 														{display}
 													</span>
 												</div>
@@ -318,11 +365,18 @@ export function FormResultsPanel({
 										})}
 									</div>
 
-									<div className="flex justify-end pt-1">
+									<div className="flex justify-end border-border border-t pt-2.5">
 										<Button
 											type="button"
 											size="sm"
 											variant="outline"
+											leftIcon={
+												resp.excluded ? (
+													<RotateCcw className="size-3.5" aria-hidden="true" />
+												) : (
+													<Ban className="size-3.5" aria-hidden="true" />
+												)
+											}
 											disabled={periodFinal}
 											onClick={() => {
 												setReason("");
@@ -333,14 +387,16 @@ export function FormResultsPanel({
 												});
 											}}
 										>
-											{resp.excluded ? "Pulihkan respons" : "Kecualikan"}
+											{resp.excluded
+												? "Pulihkan Respons"
+												: "Kecualikan Respons"}
 										</Button>
 									</div>
-								</div>
+								</PenilaianSurface>
 							))}
 						</div>
 					)}
-				</section>
+				</PenilaianSection>
 			)}
 
 			<BottomSheet
@@ -357,10 +413,11 @@ export function FormResultsPanel({
 						: undefined
 				}
 				footer={
-					<>
+					<div className="grid grid-cols-2 gap-2">
 						<Button
 							type="button"
 							variant="outline"
+							size="lg"
 							disabled={mutationPending}
 							onClick={() => setExclusionModal(null)}
 						>
@@ -368,7 +425,9 @@ export function FormResultsPanel({
 						</Button>
 						<Button
 							type="button"
+							size="lg"
 							variant={exclusionModal?.exclude ? "danger" : "primary"}
+							loading={mutationPending}
 							disabled={mutationPending || !reason.trim()}
 							onClick={() => {
 								if (!exclusionModal) return;
@@ -380,34 +439,22 @@ export function FormResultsPanel({
 								else restoreMutation.mutate(payload);
 							}}
 						>
-							{mutationPending
-								? "Menyimpan…"
-								: exclusionModal?.exclude
-									? "Kecualikan"
-									: "Pulihkan"}
+							{exclusionModal?.exclude ? "Kecualikan" : "Pulihkan"}
 						</Button>
-					</>
+					</div>
 				}
 			>
-				<div className="space-y-3">
-					<div className="space-y-1.5">
-						<label
-							htmlFor="exclusion-reason"
-							className="text-caption text-foreground"
-						>
-							Alasan wajib
-						</label>
-						<Textarea
-							id="exclusion-reason"
-							rows={3}
-							maxLength={500}
-							value={reason}
-							onChange={(e) => setReason(e.target.value)}
-							placeholder="Contoh: NIM tidak sesuai atau pengisian asal-asalan"
-						/>
-					</div>
-				</div>
+				<FieldGroup htmlFor="exclusion-reason" label="Alasan (Wajib)">
+					<Textarea
+						id="exclusion-reason"
+						rows={3}
+						maxLength={500}
+						value={reason}
+						onChange={(e) => setReason(e.target.value)}
+						placeholder="Contoh: NIM tidak sesuai atau pengisian asal-asalan"
+					/>
+				</FieldGroup>
 			</BottomSheet>
-		</div>
+		</PenilaianStack>
 	);
 }

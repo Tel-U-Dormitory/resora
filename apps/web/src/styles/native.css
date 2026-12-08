@@ -1176,6 +1176,8 @@
 	.n-appbar,
 	.n-appbar[data-scrolled] {
 		position: relative;
+		top: auto;
+		z-index: 0;
 		isolation: isolate;
 		overflow: hidden;
 		margin: 0 0 0.5rem;

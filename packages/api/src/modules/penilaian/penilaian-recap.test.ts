@@ -1,7 +1,9 @@
 import { afterEach, beforeEach, expect, spyOn, test } from "bun:test";
 import type { ActiveIdentity } from "@resora/auth/sr-access";
 import type { Database } from "@resora/db";
+import { DEFAULT_COMMITTEE_POSITION_CATALOG } from "@resora/db/schema/committee";
 import * as attendancePublic from "../attendance/attendance.public";
+import * as committeePublic from "../committee/committee.public";
 import * as eventsPublic from "../events/events.public";
 import * as identityPublic from "../identity/identity.public";
 import { calculatePeriodEvaluations } from "./penilaian-calculator";
@@ -257,8 +259,24 @@ let rosterSpy: ReturnType<typeof spyOn>;
 let attSpy: ReturnType<typeof spyOn>;
 let eventSpy: ReturnType<typeof spyOn>;
 let inviteSpy: ReturnType<typeof spyOn>;
+let catalogSpy: ReturnType<typeof spyOn>;
+let manualEvalSpy: ReturnType<typeof spyOn>;
 
 beforeEach(() => {
+	catalogSpy = spyOn(
+		committeePublic,
+		"readCommitteePositionCatalog",
+	).mockResolvedValue(
+		DEFAULT_COMMITTEE_POSITION_CATALOG.map((item) => ({
+			...item,
+			isSystemDefault: true,
+			isActive: true,
+		})),
+	);
+	manualEvalSpy = spyOn(
+		identityPublic,
+		"canManageManualEvaluation",
+	).mockResolvedValue(false);
 	liveSpy = spyOn(
 		identityPublic,
 		"getLiveOperationalIdentity",
@@ -307,6 +325,8 @@ afterEach(() => {
 	attSpy.mockRestore();
 	eventSpy.mockRestore();
 	inviteSpy.mockRestore();
+	catalogSpy.mockRestore();
+	manualEvalSpy.mockRestore();
 });
 
 test("finalizeEvaluationPeriod blocks incomplete periods and openRevision increments version", async () => {

@@ -1,4 +1,8 @@
 import {
+	DEFAULT_EVALUATION_WEIGHTS_CONFIG,
+	type EvaluationWeightsConfig,
+} from "@resora/db/schema/penilaian";
+import {
 	EVALUATION_WEIGHTS,
 	type EvaluationReadinessStatus,
 } from "./penilaian.contracts";
@@ -38,6 +42,9 @@ export type PeriodEventConfigInput = {
 	category: "ANNUAL" | "MONTHLY" | "WEEKLY";
 	isMandatory: boolean;
 	rosterUserIds: string[];
+	evaluationClosesAt?: Date | null;
+	/** Per-target expected evaluator userIds computed by committee/division policy. */
+	expectedEvaluatorsByTarget?: ReadonlyMap<string, readonly string[]>;
 };
 
 export type RosterTargetInput = {
@@ -59,6 +66,8 @@ export type MemberEventBreakdown = {
 	isMandatory: boolean;
 	expectedEvaluators: number;
 	submittedEvaluators: number;
+	missingEvaluatorUserIds: string[];
+	isPartialAfterDeadline: boolean;
 	rawAverage: number | null;
 	weightedScore: number | null;
 	isComplete: boolean;
@@ -108,6 +117,9 @@ function sumKnown(values: Array<number | null>): number {
 export function calculatePeriodEvaluations(params: {
 	periodStatus: "OPEN" | "FINAL" | "REVISING";
 	performanceThreshold: number | null;
+	weightsConfig?: EvaluationWeightsConfig;
+	allowPostDeadlinePartial?: boolean;
+	now?: Date;
 	roster: RosterTargetInput[];
 	periodEvents: PeriodEventConfigInput[];
 	eventScores: EventScoreInput[];
@@ -119,6 +131,16 @@ export function calculatePeriodEvaluations(params: {
 	>;
 	adjustmentsByUserId: Map<string, { additions: number; deductions: number }>;
 }) {
+	const weights = params.weightsConfig ?? DEFAULT_EVALUATION_WEIGHTS_CONFIG;
+	const allowPostDeadlinePartial = params.allowPostDeadlinePartial ?? true;
+	const now = params.now ?? new Date();
+	const weightByCategory: Record<"ANNUAL" | "MONTHLY" | "WEEKLY", number> = {
+		ANNUAL: weights.annual ?? EVALUATION_WEIGHTS.ANNUAL,
+		MONTHLY: weights.monthly ?? EVALUATION_WEIGHTS.MONTHLY,
+		WEEKLY: weights.weekly ?? EVALUATION_WEIGHTS.WEEKLY,
+	};
+	const departmentWeight = weights.department ?? EVALUATION_WEIGHTS.DEPARTMENT;
+	const gformWeight = weights.gform ?? EVALUATION_WEIGHTS.GFORM;
 	const eventRosterSets = new Map(
 		params.periodEvents.map((pe) => [
 			pe.periodEventId,
@@ -158,12 +180,32 @@ export function calculatePeriodEvaluations(params: {
 			const rosterSet = eventRosterSets.get(pe.periodEventId);
 			if (!rosterSet?.has(target.userId)) continue;
 
-			const expectedEvaluators = Math.max(0, rosterSet.size - 1);
+			const expectedList = pe.expectedEvaluatorsByTarget?.get(target.userId);
+			const expectedEvaluators = expectedList
+				? expectedList.length
+				: Math.max(0, rosterSet.size - 1);
 			const submitted =
 				eventScoresByKey.get(`${pe.periodEventId}::${target.userId}`) ?? [];
+			const submittedEvaluatorSet = new Set(
+				submitted.map((item) => item.evaluatorUserId),
+			);
+			const missingEvaluatorUserIds = expectedList
+				? expectedList.filter((id) => !submittedEvaluatorSet.has(id))
+				: [...rosterSet].filter(
+						(id) => id !== target.userId && !submittedEvaluatorSet.has(id),
+					);
+			const isPastDeadline =
+				pe.evaluationClosesAt instanceof Date &&
+				now.getTime() > pe.evaluationClosesAt.getTime();
+			const isPartialAfterDeadline =
+				allowPostDeadlinePartial &&
+				isPastDeadline &&
+				submitted.length >= 1 &&
+				submitted.length < expectedEvaluators;
 			const hasValidEvaluators =
-				expectedEvaluators > 0 && submitted.length >= expectedEvaluators;
-			const weight = EVALUATION_WEIGHTS[pe.category];
+				expectedEvaluators > 0 &&
+				(submitted.length >= expectedEvaluators || isPartialAfterDeadline);
+			const weight = weightByCategory[pe.category];
 
 			if (hasValidEvaluators) {
 				const rawAverage =
@@ -179,12 +221,14 @@ export function calculatePeriodEvaluations(params: {
 					isMandatory: pe.isMandatory,
 					expectedEvaluators,
 					submittedEvaluators: submitted.length,
+					missingEvaluatorUserIds,
+					isPartialAfterDeadline,
 					rawAverage,
 					weightedScore,
 					isComplete: true,
 				});
 			} else {
-				if (pe.isMandatory) {
+				if (pe.isMandatory && expectedEvaluators > 0) {
 					missingComponents.push(`Event ${pe.category}: ${pe.title}`);
 				}
 				eventBreakdowns.push({
@@ -196,9 +240,11 @@ export function calculatePeriodEvaluations(params: {
 					isMandatory: pe.isMandatory,
 					expectedEvaluators,
 					submittedEvaluators: submitted.length,
+					missingEvaluatorUserIds,
+					isPartialAfterDeadline: false,
 					rawAverage: null,
 					weightedScore: null,
-					isComplete: false,
+					isComplete: expectedEvaluators === 0,
 				});
 			}
 		}
@@ -235,7 +281,7 @@ export function calculatePeriodEvaluations(params: {
 			departmentScoreAverage =
 				quarterMeans.reduce((sum, val) => sum + val, 0) / quarterMeans.length;
 			departmentWeighted = quarterMeans.reduce(
-				(sum, val) => sum + val * EVALUATION_WEIGHTS.DEPARTMENT,
+				(sum, val) => sum + val * departmentWeight,
 				0,
 			);
 		}
@@ -262,7 +308,7 @@ export function calculatePeriodEvaluations(params: {
 			gformScoreAverage =
 				cycleMeans.reduce((sum, val) => sum + val, 0) / cycleMeans.length;
 			gformWeighted = cycleMeans.reduce(
-				(sum, val) => sum + val * EVALUATION_WEIGHTS.GFORM,
+				(sum, val) => sum + val * gformWeight,
 				0,
 			);
 		}

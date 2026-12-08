@@ -7,13 +7,13 @@ import type {
 import { BottomSheet } from "@resora/ui/components/bottom-sheet";
 import { Checkbox } from "@resora/ui/components/checkbox";
 import { Input } from "@resora/ui/components/input";
-import { Label } from "@resora/ui/components/label";
 import { Select } from "@resora/ui/components/select";
 import { Textarea } from "@resora/ui/components/textarea";
 import { Plus, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { FieldGroup } from "../penilaian-shared";
 import { FORM_QUESTION_KIND_LABELS } from "./forms-ui";
 
 export function QuestionEditorSheet({
@@ -68,27 +68,27 @@ export function QuestionEditorSheet({
 			onOpenChange={onOpenChange}
 			title={initial ? "Edit Pertanyaan" : "Tambah Pertanyaan"}
 			footer={
-				<>
+				<div className="grid grid-cols-2 gap-2">
 					<Button
 						type="button"
 						variant="outline"
+						size="lg"
 						onClick={() => onOpenChange(false)}
 					>
 						Batal
 					</Button>
-					<Button type="submit" form="question-editor-form">
-						Simpan Pertanyaan
+					<Button type="submit" form="question-editor-form" size="lg">
+						Simpan
 					</Button>
-				</>
+				</div>
 			}
 		>
 			<form
 				id="question-editor-form"
 				onSubmit={handleSubmit}
-				className="space-y-3.5"
+				className="space-y-4"
 			>
-				<div className="space-y-1.5">
-					<Label htmlFor="q-kind">Jenis pertanyaan</Label>
+				<FieldGroup htmlFor="q-kind" label="Jenis Pertanyaan">
 					<Select
 						id="q-kind"
 						value={kind}
@@ -102,10 +102,9 @@ export function QuestionEditorSheet({
 							),
 						)}
 					</Select>
-				</div>
+				</FieldGroup>
 
-				<div className="space-y-1.5">
-					<Label htmlFor="q-title">Pertanyaan</Label>
+				<FieldGroup htmlFor="q-title" label="Pertanyaan">
 					<Input
 						id="q-title"
 						value={title}
@@ -114,10 +113,9 @@ export function QuestionEditorSheet({
 						maxLength={300}
 						required
 					/>
-				</div>
+				</FieldGroup>
 
-				<div className="space-y-1.5">
-					<Label htmlFor="q-desc">Keterangan tambahan (opsional)</Label>
+				<FieldGroup htmlFor="q-desc" label="Keterangan Tambahan (Opsional)">
 					<Textarea
 						id="q-desc"
 						rows={2}
@@ -126,12 +124,12 @@ export function QuestionEditorSheet({
 						placeholder="Panduan penilaian atau contoh"
 						maxLength={500}
 					/>
-				</div>
+				</FieldGroup>
 
 				{kind === "CHOICE" && (
-					<div className="space-y-2">
+					<div className="space-y-2.5">
 						<div className="flex items-center justify-between">
-							<Label>Opsi pilihan (2–10)</Label>
+							<p className="text-foreground text-label">Opsi Pilihan (2–10)</p>
 							{options.length < 10 && (
 								<button
 									type="button"
@@ -141,7 +139,7 @@ export function QuestionEditorSheet({
 									}
 								>
 									<Plus className="size-4" aria-hidden="true" />
-									Tambah opsi
+									Tambah Opsi
 								</button>
 							)}
 						</div>
@@ -178,19 +176,17 @@ export function QuestionEditorSheet({
 					</div>
 				)}
 
-				<div className="flex min-h-11 items-center gap-2.5 rounded-xl border border-border bg-surface-subtle px-3 py-2 text-body">
+				<label
+					htmlFor="q-required"
+					className="flex min-h-11 cursor-pointer items-center gap-3 rounded-xl bg-surface-subtle px-3.5 py-2.5 text-body text-foreground"
+				>
 					<Checkbox
 						id="q-required"
 						checked={required}
 						onCheckedChange={(checked) => setRequired(Boolean(checked))}
 					/>
-					<Label
-						htmlFor="q-required"
-						className="flex-1 cursor-pointer font-medium text-foreground"
-					>
-						Pertanyaan wajib dijawab
-					</Label>
-				</div>
+					<span>Pertanyaan wajib dijawab</span>
+				</label>
 			</form>
 		</BottomSheet>
 	);

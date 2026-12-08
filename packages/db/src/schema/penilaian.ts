@@ -33,6 +33,53 @@ export type EvaluationPeriodSchedules = {
 };
 
 export type EvaluationPeriodStatus = "OPEN" | "FINAL" | "REVISING";
+export type EvaluationPeriodKind = "QUARTERLY" | "CUSTOM";
+export type EvaluationWeightsConfig = {
+	annual: number;
+	monthly: number;
+	weekly: number;
+	department: number;
+	gform: number;
+};
+export type EvaluationRulesConfig = {
+	allowPostDeadlinePartial: boolean;
+	committeePeerSameDivision: boolean;
+	kadivEvaluatesPeers: boolean;
+	custom5kCategories: string[];
+};
+export type EvaluationCommentModerationStatus = "VISIBLE" | "HIDDEN";
+export type EvaluationSheetSyncStatus = "NEVER" | "SUCCESS" | "FAILED";
+export type EvaluationSheetColumnMapping = {
+	respondentKeyColumn: string;
+	respondentRoleColumn: string | null;
+	defaultRespondentRole: "SR" | "MABA" | "ASUS" | "DITMAWA";
+	targetNimColumn: string;
+	buildingCodeColumn: string | null;
+	questionColumns: string[];
+	commentColumn: string | null;
+};
+
+export const DEFAULT_EVALUATION_WEIGHTS_CONFIG: EvaluationWeightsConfig = {
+	annual: 0.25,
+	monthly: 0.1,
+	weekly: 0.1,
+	department: 0.25,
+	gform: 0.5,
+};
+
+export const DEFAULT_EVALUATION_RULES_CONFIG: EvaluationRulesConfig = {
+	allowPostDeadlinePartial: true,
+	committeePeerSameDivision: true,
+	kadivEvaluatesPeers: false,
+	custom5kCategories: [
+		"Kesehatan / Sakit",
+		"Keluarga / Kedukaan",
+		"Kuliah / Akademik",
+		"Kegiatan Kampus Resmi",
+		"Kondisi Darurat",
+	],
+};
+
 export type EvaluationEventCategory = "ANNUAL" | "MONTHLY" | "WEEKLY";
 export type EvaluationGformSourceType = "SR_MABA" | "EXTERNAL_ASUS_DITMAWA";
 export type EvaluationAttendanceActivityType =
@@ -46,6 +93,7 @@ export type EvaluationAttendanceStatus =
 	| "TERLAMBAT_TANPA_IZIN_MAX_15"
 	| "TERLAMBAT_DENGAN_IZIN_LEBIH_15"
 	| "TERLAMBAT_TANPA_IZIN_LEBIH_15"
+	| "IZIN_5K"
 	| "IZIN_DI_LUAR_5K"
 	| "ALFA";
 export type EvaluationPointTransactionType = "ADDITION" | "DEDUCTION";
@@ -77,6 +125,13 @@ export const evaluationPeriods = pgTable(
 			.notNull()
 			.references(() => srPeriods.id),
 		name: text("name").notNull(),
+		periodKind: text("period_kind")
+			.$type<EvaluationPeriodKind>()
+			.notNull()
+			.default("QUARTERLY"),
+		quarterNumber: integer("quarter_number"),
+		startsOn: date("starts_on", { mode: "string" }),
+		endsOn: date("ends_on", { mode: "string" }),
 		status: text("status")
 			.$type<EvaluationPeriodStatus>()
 			.notNull()
@@ -84,6 +139,14 @@ export const evaluationPeriods = pgTable(
 		version: integer("version").notNull().default(1),
 		isActive: boolean("is_active").notNull().default(false),
 		schedules: jsonb("schedules").$type<EvaluationPeriodSchedules>().notNull(),
+		weightsConfig: jsonb("weights_config")
+			.$type<EvaluationWeightsConfig>()
+			.notNull()
+			.default(DEFAULT_EVALUATION_WEIGHTS_CONFIG),
+		evaluatorRulesConfig: jsonb("evaluator_rules_config")
+			.$type<EvaluationRulesConfig>()
+			.notNull()
+			.default(DEFAULT_EVALUATION_RULES_CONFIG),
 		sidakMaxPoints: doublePrecision("sidak_max_points").notNull().default(10),
 		// Null until HCO configures an official performance threshold (FR-EVAL-028 / D08).
 		performanceThreshold: doublePrecision("performance_threshold"),
@@ -108,6 +171,18 @@ export const evaluationPeriods = pgTable(
 		check(
 			"evaluation_periods_status_valid",
 			sql`${t.status} IN ('OPEN', 'FINAL', 'REVISING')`,
+		),
+		check(
+			"evaluation_periods_kind_valid",
+			sql`${t.periodKind} IN ('QUARTERLY', 'CUSTOM')`,
+		),
+		check(
+			"evaluation_periods_quarter_valid",
+			sql`${t.quarterNumber} IS NULL OR ${t.quarterNumber} BETWEEN 1 AND 12`,
+		),
+		check(
+			"evaluation_periods_date_range_valid",
+			sql`(${t.startsOn} IS NULL AND ${t.endsOn} IS NULL) OR (${t.startsOn} IS NOT NULL AND ${t.endsOn} IS NOT NULL AND ${t.startsOn} <= ${t.endsOn})`,
 		),
 		check("evaluation_periods_version_valid", sql`${t.version} > 0`),
 		check(
@@ -142,6 +217,9 @@ export const evaluationPeriodEvents = pgTable(
 			.references(() => events.id),
 		category: text("category").$type<EvaluationEventCategory>().notNull(),
 		isMandatory: boolean("is_mandatory").notNull().default(true),
+		evaluationClosesAt: timestamp("evaluation_closes_at", {
+			withTimezone: true,
+		}),
 		configuredByUserId: text("configured_by_user_id")
 			.notNull()
 			.references(() => user.id),
@@ -190,6 +268,20 @@ export const evaluationEventScores = pgTable(
 		attitude: doublePrecision("attitude").notNull(),
 		contribution: doublePrecision("contribution").notNull(),
 		comment: text("comment"),
+		isManualOverride: boolean("is_manual_override").notNull().default(false),
+		overrideReason: text("override_reason"),
+		enteredByUserId: text("entered_by_user_id").references(() => user.id),
+		commentModerationStatus: text("comment_moderation_status")
+			.$type<EvaluationCommentModerationStatus>()
+			.notNull()
+			.default("VISIBLE"),
+		commentModeratedByUserId: text("comment_moderated_by_user_id").references(
+			() => user.id,
+		),
+		commentModeratedAt: timestamp("comment_moderated_at", {
+			withTimezone: true,
+		}),
+		commentModerationReason: text("comment_moderation_reason"),
 		submittedAt: timestamp("submitted_at", { withTimezone: true })
 			.defaultNow()
 			.notNull(),
@@ -240,6 +332,20 @@ export const evaluationDepartmentScores = pgTable(
 		attitude: doublePrecision("attitude").notNull(),
 		contribution: doublePrecision("contribution").notNull(),
 		comment: text("comment"),
+		isManualOverride: boolean("is_manual_override").notNull().default(false),
+		overrideReason: text("override_reason"),
+		enteredByUserId: text("entered_by_user_id").references(() => user.id),
+		commentModerationStatus: text("comment_moderation_status")
+			.$type<EvaluationCommentModerationStatus>()
+			.notNull()
+			.default("VISIBLE"),
+		commentModeratedByUserId: text("comment_moderated_by_user_id").references(
+			() => user.id,
+		),
+		commentModeratedAt: timestamp("comment_moderated_at", {
+			withTimezone: true,
+		}),
+		commentModerationReason: text("comment_moderation_reason"),
 		submittedAt: timestamp("submitted_at", { withTimezone: true })
 			.defaultNow()
 			.notNull(),
@@ -299,6 +405,17 @@ export const evaluationGformResponses = pgTable(
 		answers: jsonb("answers").$type<number[]>().notNull(),
 		totalScore: integer("total_score").notNull(),
 		comment: text("comment"),
+		commentModerationStatus: text("comment_moderation_status")
+			.$type<EvaluationCommentModerationStatus>()
+			.notNull()
+			.default("VISIBLE"),
+		commentModeratedByUserId: text("comment_moderated_by_user_id").references(
+			() => user.id,
+		),
+		commentModeratedAt: timestamp("comment_moderated_at", {
+			withTimezone: true,
+		}),
+		commentModerationReason: text("comment_moderation_reason"),
 		importedByUserId: text("imported_by_user_id")
 			.notNull()
 			.references(() => user.id),
@@ -377,7 +494,7 @@ export const evaluationAttendanceFallbacks = pgTable(
 		),
 		check(
 			"evaluation_attendance_fallbacks_status_valid",
-			sql`${t.attendanceStatus} IN ('HADIR_TEPAT_WAKTU', 'TERLAMBAT_DENGAN_IZIN', 'TERLAMBAT_TANPA_IZIN_MAX_15', 'TERLAMBAT_DENGAN_IZIN_LEBIH_15', 'TERLAMBAT_TANPA_IZIN_LEBIH_15', 'IZIN_DI_LUAR_5K', 'ALFA')`,
+			sql`${t.attendanceStatus} IN ('HADIR_TEPAT_WAKTU', 'TERLAMBAT_DENGAN_IZIN', 'TERLAMBAT_TANPA_IZIN_MAX_15', 'TERLAMBAT_DENGAN_IZIN_LEBIH_15', 'TERLAMBAT_TANPA_IZIN_LEBIH_15', 'IZIN_5K', 'IZIN_DI_LUAR_5K', 'ALFA')`,
 		),
 		check(
 			"evaluation_attendance_fallbacks_points_valid",
@@ -539,7 +656,7 @@ export const evaluationAudits = pgTable(
 	(t) => [
 		check(
 			"evaluation_audits_entity_valid",
-			sql`${t.entityType} IN ('PERIOD', 'PERIOD_EVENT', 'EVENT_SCORE', 'DEPARTMENT_SCORE', 'GFORM_IMPORT', 'ATTENDANCE_FALLBACK', 'POINT_TRANSACTION', 'FINALIZATION', 'FORM', 'FORM_RESPONSE')`,
+			sql`${t.entityType} IN ('PERIOD', 'PERIOD_EVENT', 'EVENT_SCORE', 'DEPARTMENT_SCORE', 'GFORM_IMPORT', 'ATTENDANCE_FALLBACK', 'POINT_TRANSACTION', 'FINALIZATION', 'FORM', 'FORM_RESPONSE', 'SHEET_SOURCE', 'POSITION_CATALOG', 'COMMENT_MODERATION', 'MANUAL_SCORE')`,
 		),
 		check(
 			"evaluation_audits_nonblank",
@@ -689,6 +806,17 @@ export const evaluationFormResponses = pgTable(
 		excludedAt: timestamp("excluded_at", { withTimezone: true }),
 		excludedByUserId: text("excluded_by_user_id").references(() => user.id),
 		exclusionReason: text("exclusion_reason"),
+		commentModerationStatus: text("comment_moderation_status")
+			.$type<EvaluationCommentModerationStatus>()
+			.notNull()
+			.default("VISIBLE"),
+		commentModeratedByUserId: text("comment_moderated_by_user_id").references(
+			() => user.id,
+		),
+		commentModeratedAt: timestamp("comment_moderated_at", {
+			withTimezone: true,
+		}),
+		commentModerationReason: text("comment_moderation_reason"),
 		submittedAt: timestamp("submitted_at", { withTimezone: true })
 			.defaultNow()
 			.notNull(),
@@ -718,6 +846,66 @@ export const evaluationFormResponses = pgTable(
 	],
 ).enableRLS();
 
+export const evaluationSheetSources = pgTable(
+	"evaluation_sheet_sources",
+	{
+		id: uuid("id").defaultRandom().primaryKey(),
+		evaluationPeriodId: uuid("evaluation_period_id")
+			.notNull()
+			.references(() => evaluationPeriods.id),
+		sourceType: text("source_type")
+			.$type<EvaluationGformSourceType>()
+			.notNull(),
+		cycleNumber: integer("cycle_number").notNull().default(1),
+		label: text("label").notNull(),
+		spreadsheetUrl: text("spreadsheet_url").notNull(),
+		spreadsheetId: text("spreadsheet_id").notNull(),
+		sheetGid: text("sheet_gid"),
+		columnMapping: jsonb("column_mapping")
+			.$type<EvaluationSheetColumnMapping>()
+			.notNull(),
+		isActive: boolean("is_active").notNull().default(true),
+		lastSyncedAt: timestamp("last_synced_at", { withTimezone: true }),
+		lastSyncStatus: text("last_sync_status")
+			.$type<EvaluationSheetSyncStatus>()
+			.notNull()
+			.default("NEVER"),
+		lastSyncSummary: jsonb("last_sync_summary").$type<Record<
+			string,
+			unknown
+		> | null>(),
+		configuredByUserId: text("configured_by_user_id")
+			.notNull()
+			.references(() => user.id),
+		createdAt: timestamp("created_at", { withTimezone: true })
+			.defaultNow()
+			.notNull(),
+		updatedAt: timestamp("updated_at", { withTimezone: true })
+			.defaultNow()
+			.$onUpdate(() => new Date())
+			.notNull(),
+	},
+	(t) => [
+		check(
+			"evaluation_sheet_sources_type_valid",
+			sql`${t.sourceType} IN ('SR_MABA', 'EXTERNAL_ASUS_DITMAWA')`,
+		),
+		check("evaluation_sheet_sources_cycle_valid", sql`${t.cycleNumber} >= 1`),
+		check(
+			"evaluation_sheet_sources_text_nonblank",
+			sql`length(btrim(${t.label})) > 0 AND length(btrim(${t.spreadsheetUrl})) > 0 AND length(btrim(${t.spreadsheetId})) > 0`,
+		),
+		check(
+			"evaluation_sheet_sources_sync_status_valid",
+			sql`${t.lastSyncStatus} IN ('NEVER', 'SUCCESS', 'FAILED')`,
+		),
+		index("evaluation_sheet_sources_period_idx").on(
+			t.evaluationPeriodId,
+			t.sourceType,
+		),
+	],
+).enableRLS();
+
 export const penilaianRelations = defineRelationsPart(
 	{
 		evaluationPeriods,
@@ -729,6 +917,7 @@ export const penilaianRelations = defineRelationsPart(
 		evaluationPointTransactions,
 		evaluationResultSnapshots,
 		evaluationAudits,
+		evaluationSheetSources,
 		srPeriods,
 		events,
 		user,

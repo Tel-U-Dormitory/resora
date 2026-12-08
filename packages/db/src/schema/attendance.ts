@@ -176,6 +176,77 @@ export const attendanceAuditLogs = pgTable(
 		),
 	],
 );
+export type AttendanceExcuseKind =
+	| "LATE_EXCUSED"
+	| "ABSENT_5K"
+	| "ABSENT_NON_5K";
+export type AttendanceExcuseStatus = "PENDING" | "APPROVED" | "REJECTED";
+
+export const attendanceExcuseRequests = pgTable(
+	"attendance_excuse_requests",
+	{
+		id: uuid("id").defaultRandom().primaryKey(),
+		eventId: uuid("event_id")
+			.notNull()
+			.references(() => events.id),
+		userId: text("user_id")
+			.notNull()
+			.references(() => user.id),
+		excuseKind: text("excuse_kind").$type<AttendanceExcuseKind>().notNull(),
+		category5k: text("category_5k"),
+		reason: text("reason").notNull(),
+		evidenceUrl: text("evidence_url"),
+		status: text("status")
+			.$type<AttendanceExcuseStatus>()
+			.notNull()
+			.default("PENDING"),
+		submittedAt: timestamp("submitted_at", { withTimezone: true })
+			.notNull()
+			.defaultNow(),
+		reviewedByUserId: text("reviewed_by_user_id").references(() => user.id),
+		reviewedAt: timestamp("reviewed_at", { withTimezone: true }),
+		reviewNote: text("review_note"),
+		updatedAt: timestamp("updated_at", { withTimezone: true })
+			.notNull()
+			.defaultNow()
+			.$onUpdate(() => new Date()),
+	},
+	(t) => [
+		unique("attendance_excuse_requests_event_user_unique").on(
+			t.eventId,
+			t.userId,
+		),
+		index("attendance_excuse_requests_event_status_idx").on(
+			t.eventId,
+			t.status,
+		),
+		index("attendance_excuse_requests_user_time_idx").on(
+			t.userId,
+			t.submittedAt.desc(),
+		),
+		check(
+			"attendance_excuse_requests_kind_valid",
+			sql`${t.excuseKind} IN ('LATE_EXCUSED', 'ABSENT_5K', 'ABSENT_NON_5K')`,
+		),
+		check(
+			"attendance_excuse_requests_status_valid",
+			sql`${t.status} IN ('PENDING', 'APPROVED', 'REJECTED')`,
+		),
+		check(
+			"attendance_excuse_requests_reason_nonblank",
+			sql`length(btrim(${t.reason})) > 0`,
+		),
+		check(
+			"attendance_excuse_requests_category5k_consistent",
+			sql`(${t.excuseKind} = 'ABSENT_5K' AND ${t.category5k} IS NOT NULL AND length(btrim(${t.category5k})) > 0) OR (${t.excuseKind} <> 'ABSENT_5K' AND ${t.category5k} IS NULL)`,
+		),
+		check(
+			"attendance_excuse_requests_review_consistent",
+			sql`(${t.status} = 'PENDING' AND ${t.reviewedByUserId} IS NULL AND ${t.reviewedAt} IS NULL) OR (${t.status} IN ('APPROVED', 'REJECTED') AND ${t.reviewedByUserId} IS NOT NULL AND ${t.reviewedAt} IS NOT NULL)`,
+		),
+	],
+).enableRLS();
+
 export const attendanceRelations = defineRelationsPart(
 	{
 		events,
@@ -184,6 +255,7 @@ export const attendanceRelations = defineRelationsPart(
 		qrChallenges,
 		attendanceRecords,
 		attendanceAuditLogs,
+		attendanceExcuseRequests,
 		eventAuditLogs,
 		eventDeletionAudits,
 		user,
@@ -298,6 +370,23 @@ export const attendanceRelations = defineRelationsPart(
 				from: r.eventDeletionAudits.actorUserId,
 				to: r.user.id,
 				optional: false,
+			}),
+		},
+		attendanceExcuseRequests: {
+			event: r.one.events({
+				from: r.attendanceExcuseRequests.eventId,
+				to: r.events.id,
+				optional: false,
+			}),
+			participant: r.one.user({
+				from: r.attendanceExcuseRequests.userId,
+				to: r.user.id,
+				optional: false,
+			}),
+			reviewer: r.one.user({
+				from: r.attendanceExcuseRequests.reviewedByUserId,
+				to: r.user.id,
+				optional: true,
 			}),
 		},
 	}),

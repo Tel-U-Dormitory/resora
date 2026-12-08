@@ -2,7 +2,7 @@
 
 **Modul induk:** P1-01 Penilaian & Analitik (`penilaian`) — kapabilitas baru `forms`  
 **Sumber:** tab `P3-01 Penilaian Sesama SR` (`FR-PEER-001`–`024`) dan `P3-02 Penilaian Maba ke SR` (`FR-MABA-001`–`024`) pada [FR Modul Sistem](https://docs.google.com/spreadsheets/d/1oDqX5oEaxT7wscJVUJHIsRL_y6rlSXeiVOiDTx2hr2Y/edit), dibaca 29 November 2026; [PRD Penilaian](prd.md); [Architecture](../../architecture.md); [ADR 0006](../../decisions/0006-modular-monolith.md); [spesifikasi mobile-native](../../design/mobile-native-spec.md).  
-**Status dokumen:** **Draft — arah disetujui pengguna 29 November 2026 (D-F1, D-F2, D-F6); D-F3–D-F5 default sementara, akan disesuaikan.** Baris P3 di spreadsheet masih **Pending** sampai PM memperbarui sumbernya. Dokumen ini bukan bukti implementasi, UAT, migrasi remote, atau rilis.
+**Status dokumen:** **Terimplementasi (MVP)** — `evaluation_forms`, `evaluation_form_questions`, `evaluation_form_responses`, route `/penilaian/isi`, dan tautan publik `/f/[token]` sudah terimplementasi pada DB, API (`penilaian.forms.*`), dan frontend. UAT produksi tetap memerlukan persetujuan PM terpisah.
 
 ---
 
@@ -190,7 +190,7 @@ Desktop memakai komponen yang sama dengan lebar konten maksimal.
 - **Tabel baru (prefiks `evaluation_` sesuai PRD Penilaian §6):**
   - `evaluation_forms` (periode, judul, deskripsi, audiens, cakupan, komponen, siklus, status, jendela waktu, token publik, pembuat).
   - `evaluation_form_questions` (formulir, urutan, jenis, judul, deskripsi, wajib, opsi).
-  - `evaluation_form_responses` (formulir, kunci responden, identitas responden, target, gedung, jawaban jsonb, total skala, status dikecualikan + alasan).
+  - `evaluation_form_responses` (formulir, kunci responden, identitas responden, target, gedung, jawaban jsonb, `gform_response_id` untuk deduplikasi impor GForm, total skala, status dikecualikan + alasan, serta kolom moderasi komentar `comment_moderation_status` / `comment_moderated_by_user_id` / `comment_moderated_at` / `comment_moderation_reason`).
   - Audit memakai `evaluation_audits` yang ada.
 - **Integrasi komponen:** respons tertaut ditulis ke `evaluation_gform_responses` dengan `sourceReference = form:<id>`. Kolom asal (`IMPORT`/`FORM`) ditambahkan, dan `imported_by_user_id` menjadi nullable untuk asal `FORM`. Migrasi lokal saja; penerapan ke database remote butuh ACC terpisah (D10).
 - **Identitas:** roster, gedung, dan nama SR dibaca lewat `identity.public.ts` (`readSrPeriodEvaluationRoster`, `getActiveBuildings`, `getLiveOperationalIdentity`). Tanpa query langsung ke tabel Identity.
@@ -222,3 +222,110 @@ Desktop memakai komponen yang sama dengan lebar konten maksimal.
 | **AC-F4** | Respons tertaut muncul di rekap P1-01 dengan total dan rata-rata yang sama seperti bila diimpor. Pengecualian respons mengubah rekap secara atomik dan tercatat di audit. Respons ditolak bila periode `FINAL`. |
 | **AC-F5** | Identitas responden dan komentar hanya terlihat oleh HCO dan SUPERADMIN. Tidak ada di DTO SR, dashboard, maupun endpoint publik. |
 | **AC-F6** | Layar isi formulir dan kelola formulir lolos verifikasi browser lokal pada 375px dan desktop: target sentuh, navigasi ke pertanyaan kosong, state kosong/memuat/error, dan gaya visual existing tidak berubah. |
+
+
+## 11. User flow frontend terimplementasi (6 Desember 2026)
+
+Snapshot ini berasal dari penelusuran statis frontend `resora-v2`. Status Draft/Pending dan keputusan PM pada bagian sebelumnya tetap berlaku; keberadaan UI/API tidak mengubah persetujuan P3, tidak membuktikan UAT atau rilis. Komponen pengelola, pengisian SR dan pengisian publik terhubung ke query/mutasi tRPC. Hanya **Pratinjau** pengelola merupakan simulasi lokal yang tidak mengirim respons.
+
+### 11.1 Titik masuk dan daftar formulir pengelola
+
+**Aktor:** pengguna dengan capability `canManageRoutine`; **rute:** `/penilaian?tab=forms`, setelah guard sesi/password dan pemilihan periode pada [PRD induk §10.1](prd.md#101-masuk-memilih-periode-dan-navigasi-workspace).
+
+1. Buka **Formulir**; UI memuat daftar untuk periode terpilih dengan judul, audiens, jumlah soal/respons, dan status Draft/Terbuka/Ditutup.
+2. Loading tampil sebagai skeleton; error memiliki **Coba lagi**. Jika belum ada formulir, empty state menawarkan **Buat formulir** saat periode belum FINAL; saat FINAL pengguna diminta memilih periode terbuka.
+3. Pada daftar berisi data, **Buat formulir** berada di bagian atas bila bukan FINAL. Pilih satu baris untuk membuka detail internal pada workspace yang sama; tidak ada rute detail formulir terpisah.
+4. Detail memiliki tab **Pertanyaan**, **Hasil**, dan **Respons** serta tombol kembali ke daftar. Jika pemuatan detail gagal, tampil pesan dan **Kembali ke daftar**.
+
+**Sumber:** [workspace](../../../apps/web/src/features/penilaian/workspace.tsx), [pengelola formulir](../../../apps/web/src/features/penilaian/forms/forms-manager-panel.tsx).
+
+### 11.2 Membuat dan mengubah informasi formulir
+
+1. **Buat formulir** membuka bottom sheet. Isi judul (maksimum 160 karakter), deskripsi opsional (1.000), audiens SR login atau eksternal publik, peran responden, cakupan target, siklus 1–12, komponen tertaut, waktu buka dan tutup. Default formulir baru: SR, segedung, tidak ditautkan, siklus pertama, jendela sekitar tujuh hari.
+2. Audiens SR mengunci peran menjadi SR. Eksternal menyediakan Maba/ASUS/Ditmawa dan tidak menyediakan cakupan sedepartemen. Memilih komponen SR/Maba menyesuaikan cakupan segedung dan peran SR/Maba; komponen eksternal menyesuaikan audiens/peran ASUS atau Ditmawa.
+3. Aturan kombinasi serta waktu tutup setelah waktu buka ditampilkan sebagai pesan validasi. Judul kosong ditolak saat submit; tombol simpan nonaktif saat validasi kombinasi gagal atau sedang menyimpan.
+4. Setelah API sukses, sheet tutup, daftar dimuat ulang, dan detail formulir baru dibuka untuk menambah pertanyaan. Error menampilkan toast dan sheet tetap dapat diperbaiki.
+5. Pada detail **Edit info** tersedia selama status bukan CLOSED dan periode bukan FINAL. Untuk DRAFT seluruh pengaturan dapat diubah. Untuk PUBLISHED, UI mengunci audiens/peran/cakupan/siklus/komponen/waktu buka; judul, deskripsi dan waktu tutup masih bisa diubah. **Batal** menutup tanpa mengirim mutasi.
+
+**Sumber:** [editor info](../../../apps/web/src/features/penilaian/forms/form-settings-sheet.tsx), [aturan yang dipakai editor](../../../packages/api/src/modules/penilaian/forms/forms.contracts.ts).
+
+### 11.3 Menambah, mengedit, mengurutkan dan menghapus pertanyaan
+
+**Prasyarat UI:** formulir DRAFT.
+
+1. Pada **Pertanyaan**, **Tambah pertanyaan** membuka sheet dengan jenis Skala 1–5, Pilihan tunggal, Teks pendek, atau Paragraf/komentar. Isi pertanyaan (maksimum 300), keterangan opsional (500) dan opsi wajib.
+2. Jenis Pilihan menyediakan dua opsi awal, tambah sampai sepuluh, dan penghapusan opsi. Saat menyimpan, judul wajib nonkosong dan pilihan perlu minimal dua opsi nonkosong; pelanggaran menghasilkan toast, tanpa penyimpanan.
+3. **Simpan Pertanyaan** menambah atau mengganti item lalu mengirim seluruh daftar pertanyaan ke API. Sheet editor ditutup setelah menyerahkan draft ke handler; jika mutasi gagal toast ditampilkan, tanpa klaim perubahan sudah tersimpan.
+4. Tombol naik/turun memindah satu posisi dan langsung menyimpan daftar; batas pertama/terakhir dan pending menonaktifkan arah terkait. **Edit** memuat nilai item ke sheet. **Hapus pertanyaan** langsung menyimpan daftar tanpa item itu, tanpa konfirmasi kedua.
+5. Tombol **20 skala (GForm SR/Maba)** atau **10 skala (Eksternal)** mengganti seluruh daftar dengan kerangka skala wajib, bukan menambahkan ke daftar lama. Judul indikator pada kerangka merupakan teks awal yang dapat diedit.
+6. Sukses penyimpanan menampilkan toast dan refresh data. Jika daftar kosong, UI mengarahkan untuk menambah manual atau memakai kerangka. Saat bukan DRAFT, kontrol perubahan pertanyaan tidak ditampilkan. Kontrol pertanyaan memeriksa DRAFT; penguncian FINAL tidak diterapkan seragam pada semua tombol editor ini, sehingga validasi server tetap menentukan penerimaan.
+
+**Sumber:** [pengelola pertanyaan](../../../apps/web/src/features/penilaian/forms/forms-manager-panel.tsx), [sheet pertanyaan](../../../apps/web/src/features/penilaian/forms/question-editor-sheet.tsx), [kerangka skala](../../../apps/web/src/features/penilaian/forms/forms-ui.ts).
+
+### 11.4 Pratinjau, publikasi, tutup dan hapus draft
+
+1. **Pratinjau** membuka sheet dengan contoh target SR dan pertanyaan saat ini. Jawaban dimulai kosong; **Uji Validasi Kirim** menggunakan aturan pertanyaan wajib, lalu hanya menampilkan toast simulasi valid. Tidak ada respons yang dikirim ke server.
+2. Pada DRAFT, UI menampilkan **Syarat sebelum publikasi** bila belum valid. Minimal satu pertanyaan dan pilihan minimal dua opsi diperlukan. Komponen SR/Maba perlu tepat 20 skala wajib; komponen eksternal tepat 10 skala wajib, selain validasi pengaturan.
+3. **Publikasikan** hanya muncul pada DRAFT dan periode bukan FINAL; nonaktif bila syarat belum terpenuhi atau pending. Setelah API sukses, status/detail dimuat ulang dan toast menyatakan formulir siap diisi.
+4. PUBLISHED menawarkan **Tutup formulir**. Klik pertama membuka peringatan bahwa formulir tidak dapat dibuka kembali; **Ya, tutup** mengirim mutasi, **Batal** membatalkan. Tidak ada flow buka ulang pada UI.
+5. DRAFT tanpa respons menawarkan **Hapus draft** dengan konfirmasi permanen **Ya, hapus**. Sukses menghapus pilihan detail dan kembali ke daftar. Tombol konfirmasi nonaktif selama mutasi.
+6. FINAL mengunci pembuatan/publikasi serta pengecualian respons. Namun tombol lifecycle tutup/hapus memeriksa status/keberadaan respons tanpa kondisi FINAL eksplisit pada komponennya; jangan menganggap semua aksi detail hilang hanya karena banner FINAL tampil.
+
+**Sumber:** [lifecycle dan pratinjau](../../../apps/web/src/features/penilaian/forms/forms-manager-panel.tsx), [validasi publikasi](../../../packages/api/src/modules/penilaian/forms/forms.contracts.ts).
+
+### 11.5 Menyalin dan membagikan tautan publik
+
+1. Untuk formulir eksternal yang mempunyai `publicToken`, detail menampilkan path `/f/[token]` serta **Salin tautan** dan **Bagikan**. Alamat penuh memakai origin browser saat ini.
+2. **Salin tautan** mencoba clipboard; jika tidak tersedia, toast menampilkan tautan untuk disalin manual.
+3. **Bagikan** mencoba dialog berbagi bawaan perangkat. Bila dibatalkan/gagal/tidak tersedia, UI beralih ke clipboard, lalu menampilkan tautan jika clipboard gagal. Ini merupakan kemampuan UI pengguna; penelusuran dokumentasi ini tidak membagikan tautan atau menghubungi pihak lain.
+
+**Sumber:** [aksi tautan](../../../apps/web/src/features/penilaian/forms/forms-manager-panel.tsx).
+
+### 11.6 Pengisian SR: daftar formulir → target → isi → kembali ke target
+
+**Rute:** `/penilaian/isi`; guard mengharuskan aktor SR, sesi valid, dan password telah diganti. SUPERADMIN non-SR tidak mendapatkan jalur ini hanya dari grant admin.
+
+1. SR membuka halaman langsung atau melalui **Buka Formulir** di tab Input Penilaian. UI memuat formulir terbuka, progres target sudah dinilai/total, sisa waktu dan status Selesai. Loading, error dengan **Coba lagi**, dan belum ada formulir terbuka dibedakan.
+2. Pilih formulir untuk memuat tugas/target. UI menampilkan progres, tanggal tutup, segmen **Belum / Sudah**, kelompok departemen dan penanda target berikutnya. Jika target lebih dari sepuluh, tersedia pencarian nama; pencarian melintasi kedua segmen dan mendahulukan target belum selesai.
+3. Target kosong, nama tidak cocok, semua selesai, atau belum ada yang dinilai mempunyai pesan masing-masing. Jika formulir tidak lagi `open`, tampil banner ditutup/FINAL dan target tidak dapat dibuka untuk mengisi.
+4. Pilih target belum dinilai untuk membuka layar **Isi Penilaian**, identitas target, pertanyaan dan bar progres. Target yang sudah selesai menjadi informasi tanpa aksi mengirim ulang.
+5. Isi jawaban lalu **Kirim Penilaian** dengan validasi §11.8. Selama submit tombol menampilkan Mengirim; kegagalan API ditampilkan melalui toast dan jawaban tetap di state agar dapat dicoba lagi.
+6. Sukses menampilkan nama target pada toast, menghapus jawaban, kembali ke daftar target dan menandai target belum selesai berikutnya. Query di-refresh untuk progres terbaru; pengguna memilih target selanjutnya sendiri.
+7. Tombol kembali dari pengisian menghapus jawaban lokal dan kembali ke target. Kembali dari target menghapus pilihan formulir/filter. Tidak ada draft tersimpan lintas reload, dialog pemulihan draft, atau editor respons setelah kirim pada flow ini.
+
+**Sumber:** [guard SR](../../../apps/web/src/app/(authenticated)/penilaian/isi/page.tsx), [workspace pengisian SR](../../../apps/web/src/features/penilaian/forms/sr-forms-workspace.tsx).
+
+### 11.7 Pengisian eksternal: token → identitas → gedung → SR → isi → terkirim
+
+**Rute publik:** `/f/[token]`, di luar layout login. Pemegang tautan tidak membuat akun eksternal dalam flow ini.
+
+1. Saat dibuka, UI meminta formulir berdasarkan token. Loading, error dengan retry, `NOT_FOUND` (tautan tidak valid/belum terbit), `NOT_YET` (jadwal buka), dan formulir ditutup memiliki layar khusus. Hanya `OPEN` meneruskan pengisian.
+2. Responden mengisi **NIM** 3–32 karakter dan **Nama lengkap** 2–120; **Lanjut Pilih Gedung** memvalidasi panjang dan menampilkan pesan pada area identitas bila gagal. Ini validasi input, bukan verifikasi identitas kampus. Field honeypot tersembunyi ikut diteruskan hanya bila terisi.
+3. Pilih salah satu gedung dari API. **Ubah identitas** kembali ke tahap pertama; tanpa gedung tampil pesan belum ada data.
+4. UI memuat target SR pada gedung. Loading, error dengan retry dan tidak ada SR ditampilkan; **Ganti gedung** kembali ke pilihan gedung. Daftar menunjukkan nama target dan gedung, tanpa menambahkan NIM SR ke tampilan target.
+5. Pilih SR untuk membuka pertanyaan, kemudian kirim melalui validasi bersama. Payload membawa token, identitas yang diketik, gedung, target, dan jawaban. Error melalui toast mempertahankan layar pengisian; sukses membuka **Penilaian Terkirim** dengan nama responden dan target.
+6. Layar selesai menawarkan **Nilai SR lain di gedung ini** atau **Ganti gedung**. Identitas tetap dipakai; jawaban/target dibersihkan. Target yang telah dikirim dalam sesi komponen ditandai Terkirim dan tidak dapat dipilih lagi.
+7. Penanda terkirim hanya state sesi halaman, bukan riwayat permanen di browser; setelah reload frontend tidak mengklaim sudah mengetahui semua kiriman terdahulu. Deduplikasi/kelayakan sebenarnya tetap tanggung jawab API. Tidak ada verifikasi akun, CAPTCHA atau draft publik yang ditambahkan oleh flow frontend ini.
+
+**Sumber:** [route publik](../../../apps/web/src/app/f/[token]/page.tsx), [flow publik](../../../apps/web/src/features/penilaian/forms/public-form-flow.tsx).
+
+### 11.8 Pola pertanyaan, validasi wajib dan feedback kirim bersama
+
+1. UI menampilkan target dan pertanyaan berurutan; tipe skala berupa pilihan 1–5, pilihan tunggal berupa opsi, teks pendek maksimum 200 karakter, dan paragraf maksimum 2.000. Teks memperlihatkan penghitung karakter; pertanyaan wajib diberi penanda.
+2. Bar bawah menampilkan jumlah terjawab/total, jumlah wajib, progres, dan **Kirim Penilaian**. Tombol nonaktif saat tidak ada pertanyaan atau ketika submit pending.
+3. Jika pertanyaan wajib belum lengkap, submit berhenti, pesan menyebut jumlah yang kurang, setiap pertanyaan ditandai beserta pesan wajib, dan halaman menggulir ke pertanyaan pertama yang kurang. Mengisi pertanyaan menghapus penanda kekurangannya.
+4. Handler lokal menggunakan daftar `missing` dari kontrak bersama untuk mencegah kirim; tidak menampilkan seluruh kemungkinan `invalid` dari kontrak sebagai validasi UI terpisah. Validasi API tetap dibutuhkan meskipun kontrol pilihan membatasi input normal.
+5. Jawaban hanya state komponen. Tombol kirim dikunci saat pending, tetapi semua field jawaban tidak secara seragam dikunci oleh `isSubmitting`; tidak ada klaim autosave atau penyimpanan jawaban sampai API sukses.
+
+**Sumber:** [komponen pengisian](../../../apps/web/src/features/penilaian/forms/form-fill-section.tsx), [kontrak jawaban](../../../packages/api/src/modules/penilaian/forms/forms.contracts.ts).
+
+### 11.9 Hasil per target, respons individual, pengecualian dan pemulihan
+
+1. Pengelola membuka tab **Hasil** atau **Respons**. Ringkasan memuat jumlah respons valid, responden, target dinilai, serta dikecualikan. Pilih target untuk meminta rinciannya; target pertama dipilih otomatis bila belum memilih.
+2. **Hasil** menampilkan rata-rata total skala pada daftar dan rincian tiap pertanyaan: jumlah jawaban, rata-rata/distribusi skala 1–5, atau distribusi opsi pilihan. Tidak ada angka/distribusi fiktif untuk target kosong.
+3. **Respons** hanya menampilkan identitas/komentar ketika `canViewComments`; tanpa capability tampil Akses dibatasi. Untuk respons yang diberikan API, UI memperlihatkan nama/kunci responden, waktu, skor skala, status aktif/dikecualikan, alasan pengecualian, dan jawaban per pertanyaan.
+4. Klik **Kecualikan** atau **Pulihkan respons** membuka bottom sheet alasan. Alasan wajib (maksimum 500) dan tombol nonaktif ketika kosong/pending; **Batal** menutup tanpa mutasi. FINAL menonaktifkan tombol pembuka aksi.
+5. Konfirmasi memanggil mutasi pengecualian/pemulihan sesuai kondisi respons. Sukses menutup sheet, membersihkan alasan, memberikan toast dan memuat ulang rekap; error menampilkan toast tanpa mengubah status menjadi berhasil.
+6. Ringkasan memiliki loading/error dengan retry; detail target memiliki loading/error; target tidak ada atau respons belum ada memiliki empty state. Pembatasan UI ini bukan bukti bahwa server selalu menghapus data sensitif dari DTO; penelusuran tidak melakukan audit keamanan atau transaksi nyata.
+
+**Sumber:** [hasil dan respons](../../../apps/web/src/features/penilaian/forms/form-results-panel.tsx).

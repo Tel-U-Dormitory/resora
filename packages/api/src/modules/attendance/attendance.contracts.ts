@@ -11,6 +11,7 @@ export const nonCommitteeLabel = "Non-Panitia / Undangan";
 export type ReportingContext = {
 	organizationContext?: "SR" | "COMMITTEE";
 	committeeName?: string | null;
+	positionLabels?: Record<string, string>;
 };
 export type OrganizationSnapshot = {
 	departmentCode: string;
@@ -49,7 +50,8 @@ export function eventAssignment(
 			? (row.committeeDivision ?? "")
 			: nonCommitteeLabel,
 		positionLabel: isCommitteeMember
-			? ((committeePositionLabels as Record<string, string>)[position] ??
+			? (event.positionLabels?.[position] ??
+				(committeePositionLabels as Record<string, string>)[position] ??
 				position)
 			: nonCommitteeLabel,
 	};

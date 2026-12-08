@@ -1,15 +1,20 @@
 "use client";
 
-import { Printer } from "lucide-react";
-import { ListMessage } from "@/components/native/list";
+import { useQuery } from "@tanstack/react-query";
+import { Clock, MessageSquareQuote, Printer, RefreshCw } from "lucide-react";
+import { useState } from "react";
+import { ListMessage, ListSkeleton, StatusDot } from "@/components/native/list";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
-import { IconAction } from "@/components/ui/icon-action";
+import { trpc } from "@/utils/trpc";
 import {
-	formatPenilaianScore,
-	penilaianErrorMessage,
-	penilaianStatusBadgeClass,
-} from "./penilaian-ui";
+	FilterPills,
+	MetricTile,
+	MissingComponentsList,
+	PenilaianSection,
+	PenilaianStack,
+	PenilaianSurface,
+} from "./penilaian-shared";
+import { formatPenilaianScore, penilaianErrorMessage } from "./penilaian-ui";
 
 type DetailedRecapBreakdown = {
 	eventHistory: Array<{
@@ -114,83 +119,72 @@ type OwnRecapData =
 	  };
 
 export function PenilaianRecapPanel({
+	evaluationPeriodId,
 	data,
 	isLoading,
 	error,
 	onRetry,
 }: {
+	evaluationPeriodId?: string;
 	data: OwnRecapData | undefined;
 	isLoading: boolean;
 	error: unknown;
 	onRetry: () => void;
 }) {
+	const [detailTab, setDetailTab] = useState<"events" | "dept" | "points">(
+		"events",
+	);
+	const commentsQuery = useQuery({
+		...trpc.penilaian.ownAnonymousComments.queryOptions({
+			evaluationPeriodId: evaluationPeriodId ?? "",
+		}),
+		enabled: Boolean(evaluationPeriodId) && data?.status === "FINAL",
+		retry: false,
+		meta: { errorHandledLocally: true },
+	});
+
 	if (isLoading) {
-		return (
-			<Card>
-				<CardContent className="space-y-3 p-5">
-					<p className="text-body text-muted-foreground">
-						Memuat rekap penilaian pribadi…
-					</p>
-				</CardContent>
-			</Card>
-		);
+		return <ListSkeleton rows={4} label="Memuat rekap penilaian pribadi…" />;
 	}
 
 	if (error) {
 		return (
-			<Card>
-				<CardContent className="space-y-3 p-5">
-					<p role="alert" className="text-danger text-label">
-						{penilaianErrorMessage(error)}
-					</p>
-					<Button type="button" variant="outline" onClick={onRetry}>
-						Muat ulang
+			<ListMessage
+				alert
+				title="Rekap pribadi gagal dimuat"
+				description={penilaianErrorMessage(error)}
+				action={
+					<Button
+						type="button"
+						variant="outline"
+						size="sm"
+						leftIcon={<RefreshCw className="size-3.5" aria-hidden="true" />}
+						onClick={onRetry}
+					>
+						Muat Ulang
 					</Button>
-				</CardContent>
-			</Card>
+				}
+			/>
 		);
 	}
 
 	if (!data || data.status === "BELUM_TERSEDIA") {
 		return (
-			<Card>
-				<CardContent className="space-y-2 p-5">
-					<h2 className="text-foreground text-subtitle">
-						Rekap Penilaian Pribadi
-					</h2>
-					<p role="status" className="text-body text-muted-foreground">
-						Periode evaluasi belum tersedia. Hubungi HCO untuk membuat dan
-						mengaktifkan periode penilaian.
-					</p>
-				</CardContent>
-			</Card>
+			<ListMessage
+				title="Rekap belum tersedia"
+				description="Periode evaluasi belum tersedia. Hubungi HCO untuk mengaktifkan periode penilaian."
+			/>
 		);
 	}
 
 	if (data.status === "BELUM_FINAL") {
 		return (
-			<Card>
-				<CardContent className="space-y-3 p-5">
-					<div className="flex flex-wrap items-center justify-between gap-2">
-						<div>
-							<h2 className="text-foreground text-subtitle">
-								{data.period.name}
-							</h2>
-							<p className="font-normal text-caption text-muted-foreground">
-								Versi {data.period.version}
-							</p>
-						</div>
-						<span className="rounded-full border border-border bg-[var(--warning-tint)] px-3 py-1 text-caption text-warning">
-							Belum Final
-						</span>
-					</div>
-					<p role="status" className="text-body text-muted-foreground">
-						Hasil penilaian periode ini masih diproses oleh HCO dan belum
-						difinalisasi. Kamu tetap dapat mengisi penilaian event atau
-						departemen pada tab Input Penilaian.
-					</p>
-				</CardContent>
-			</Card>
+			<ListMessage
+				icon={<Clock aria-hidden="true" />}
+				tone="warning"
+				title={`${data.period.name} belum difinalisasi`}
+				description="Hasil penilaian pribadimu akan tampil di sini setelah HCO memfinalisasi periode ini."
+			/>
 		);
 	}
 
@@ -199,175 +193,183 @@ export function PenilaianRecapPanel({
 		return (
 			<ListMessage
 				title="Belum ada rekap untukmu"
-				description={`Data penilaianmu belum tercatat pada snapshot final ${data.period.name}. Pilih periode lain di atas, atau hubungi HCO bila kamu seharusnya sudah dinilai.`}
+				description={`Data penilaianmu belum tercatat pada snapshot final ${data.period.name}.`}
 			/>
 		);
 	}
 
 	const kpiComponents = [
-		{ label: "Event Tahunan", weight: "25%", value: recap.annualWeighted },
-		{ label: "Event Bulanan", weight: "10%", value: recap.monthlyWeighted },
-		{ label: "Event Mingguan", weight: "10%", value: recap.weeklyWeighted },
+		{ label: "Event Tahunan", hint: "Bobot 25%", value: recap.annualWeighted },
+		{ label: "Event Bulanan", hint: "Bobot 10%", value: recap.monthlyWeighted },
+		{ label: "Event Mingguan", hint: "Bobot 10%", value: recap.weeklyWeighted },
 		{
-			label: "Penilaian Departemen",
-			weight: "25%",
+			label: "Departemen",
+			hint: "Bobot 25%",
 			value: recap.departmentWeighted,
 		},
-		{ label: "GForm SR & Maba", weight: "50%", value: recap.gformWeighted },
+		{ label: "GForm SR/Maba", hint: "Bobot 50%", value: recap.gformWeighted },
 	];
 
 	return (
-		<div className="space-y-4">
-			<Card>
-				<CardContent className="space-y-4 p-5">
-					<div className="flex flex-wrap items-start justify-between gap-3">
-						<div className="space-y-1">
-							<p className="text-caption text-muted-foreground uppercase tracking-wide">
-								Rekap Final · {data.period.name} (v{data.period.version})
-							</p>
-							<h2 className="text-foreground text-title">
-								{recap.name} · {recap.nim}
-							</h2>
-							<p className="text-body text-muted-foreground">
-								{recap.departmentCode} · {recap.positionCode} ·{" "}
-								{recap.buildingName}
-							</p>
-						</div>
+		<PenilaianStack>
+			{/* Hero Score Summary */}
+			<PenilaianSurface className="space-y-4">
+				<div className="flex flex-wrap items-start justify-between gap-3">
+					<div className="min-w-0 space-y-1">
 						<div className="flex flex-wrap items-center gap-2">
-							<IconAction
-								icon={Printer}
-								label="Cetak / Simpan PDF"
-								tooltip="Cetak atau simpan PDF"
-								className="print:hidden"
-								onClick={() => window.print()}
-							/>
-							<span
-								className={`rounded-full border px-3 py-1 text-caption ${penilaianStatusBadgeClass("FINAL")}`}
-							>
-								Final
-							</span>
+							<StatusDot tone="success">
+								Final · v{data.period.version}
+							</StatusDot>
 							{recap.thresholdStatus &&
 								data.period.performanceThreshold !== null && (
-									<span
-										className={`rounded-full border px-3 py-1 text-caption ${penilaianStatusBadgeClass(recap.thresholdStatus)}`}
+									<StatusDot
+										tone={
+											recap.thresholdStatus === "MEMENUHI_STANDAR"
+												? "success"
+												: "danger"
+										}
 									>
 										{recap.thresholdStatus === "MEMENUHI_STANDAR"
 											? `Memenuhi Standar (≥ ${formatPenilaianScore(data.period.performanceThreshold)})`
 											: `Perlu Peningkatan (< ${formatPenilaianScore(data.period.performanceThreshold)})`}
-									</span>
+									</StatusDot>
 								)}
 						</div>
+						<h2 className="text-foreground text-title">
+							{recap.name} · {recap.nim}
+						</h2>
+						<p className="font-normal text-caption text-text-secondary">
+							{recap.departmentCode} · {recap.positionCode} ·{" "}
+							{recap.buildingName}
+						</p>
 					</div>
 
-					<div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-						<div className="rounded-xl border border-border bg-surface-subtle p-4">
-							<p className="text-caption text-muted-foreground">
-								Total Nilai Berbobot
-							</p>
-							<p className="mt-1 text-foreground text-metric tabular-nums">
-								{formatPenilaianScore(recap.totalWeightedScore)}
-							</p>
-							<p className="mt-1 font-normal text-caption text-muted-foreground">
-								Tanpa pembatasan batas atas 100
-							</p>
-						</div>
+					<Button
+						type="button"
+						variant="outline"
+						size="sm"
+						className="print:hidden"
+						leftIcon={<Printer className="size-4" aria-hidden="true" />}
+						onClick={() => window.print()}
+					>
+						Cetak / PDF
+					</Button>
+				</div>
 
-						<div className="rounded-xl border border-border bg-surface-subtle p-4">
-							<p className="text-caption text-muted-foreground">
-								Poin Kehadiran
-							</p>
-							<p className="mt-1 text-foreground text-metric tabular-nums">
-								{formatPenilaianScore(recap.attendancePointsTotal)}
-							</p>
-							<p className="mt-1 font-normal text-caption text-muted-foreground">
-								Poin kehadiran periode berjalan
-							</p>
-						</div>
+				<div className="grid grid-cols-2 gap-2.5 lg:grid-cols-4">
+					<MetricTile
+						label="Total Nilai Berbobot"
+						tip="Penjumlahan seluruh komponen berbobot tanpa batas maksimum 100."
+						value={formatPenilaianScore(recap.totalWeightedScore)}
+						tone="primary"
+					/>
+					<MetricTile
+						label="Poin Kehadiran"
+						tip="Akumulasi poin Attendance RESORA dan fallback/sidak; terpisah dari total berbobot."
+						value={formatPenilaianScore(recap.attendancePointsTotal)}
+					/>
+					<MetricTile
+						label="Poin +/- Bersih"
+						tip="Selisih transaksi penambahan dan pengurangan poin yang disetujui."
+						value={
+							recap.netAdjustmentPoints > 0
+								? `+${formatPenilaianScore(recap.netAdjustmentPoints)}`
+								: formatPenilaianScore(recap.netAdjustmentPoints)
+						}
+						tone={
+							recap.netAdjustmentPoints > 0
+								? "success"
+								: recap.netAdjustmentPoints < 0
+									? "danger"
+									: "neutral"
+						}
+					/>
+					<MetricTile
+						label="Evaluasi Eksternal"
+						tip="Rata-rata penilaian ASUS / Ditmawa (10 soal skala 1–5, maks 50); terpisah dari total berbobot."
+						value={
+							recap.externalScoreAverage !== null
+								? `${formatPenilaianScore(recap.externalScoreAverage)} / 50`
+								: "—"
+						}
+					/>
+				</div>
+			</PenilaianSurface>
 
-						<div className="rounded-xl border border-border bg-surface-subtle p-4">
-							<p className="text-caption text-muted-foreground">
-								Poin Tambahan / Pengurangan
-							</p>
-							<p className="mt-1 text-foreground text-metric tabular-nums">
-								{recap.netAdjustmentPoints > 0
-									? `+${formatPenilaianScore(recap.netAdjustmentPoints)}`
-									: formatPenilaianScore(recap.netAdjustmentPoints)}
-							</p>
-							<p className="mt-1 font-normal text-caption text-muted-foreground">
-								Akumulasi transaksi disetujui
-							</p>
-						</div>
-
-						<div className="rounded-xl border border-border bg-surface-subtle p-4">
-							<p className="text-caption text-muted-foreground">
-								Evaluasi Eksternal (ASUS/Ditmawa)
-							</p>
-							<p className="mt-1 text-foreground text-metric tabular-nums">
-								{recap.externalScoreAverage !== null
-									? `${formatPenilaianScore(recap.externalScoreAverage)} / 50`
-									: "—"}
-							</p>
-							<p className="mt-1 font-normal text-caption text-muted-foreground">
-								10 soal skala 1–5 · terpisah dari Total Nilai
-							</p>
-						</div>
-					</div>
-				</CardContent>
-			</Card>
-
-			<Card>
-				<CardContent className="space-y-3 p-5">
-					<h3 className="text-foreground text-subtitle">
-						Rincian Komponen Penilaian
-					</h3>
+			{/* 5 Weighted Components */}
+			<PenilaianSection title="Komponen Nilai Berbobot">
+				<PenilaianSurface className="space-y-3">
 					<div className="grid grid-cols-2 gap-2.5 lg:grid-cols-5">
 						{kpiComponents.map((item) => (
-							<div
+							<MetricTile
 								key={item.label}
-								className="rounded-xl border border-border bg-surface p-3.5"
-							>
-								<div className="flex items-center justify-between gap-2">
-									<span className="text-caption text-muted-foreground">
-										{item.label}
-									</span>
-									<span className="rounded bg-surface-subtle px-1.5 py-0.5 text-caption text-text-secondary">
-										{item.weight}
-									</span>
-								</div>
-								<p className="mt-2 text-foreground text-title tabular-nums">
-									{formatPenilaianScore(item.value)}
-								</p>
-							</div>
+								label={item.label}
+								value={formatPenilaianScore(item.value)}
+								hint={item.hint}
+							/>
 						))}
 					</div>
 					{!recap.isComplete && recap.missingComponents.length > 0 && (
-						<p role="status" className="text-caption text-warning">
-							Komponen belum lengkap: {recap.missingComponents.join(", ")}
-						</p>
+						<details className="overflow-hidden rounded-xl border border-warning/30 bg-[var(--warning-tint)]">
+							<summary className="flex cursor-pointer list-none items-center justify-between gap-2 px-3.5 py-2.5 font-semibold text-caption text-warning">
+								<span>
+									Kurang {recap.missingComponents.length} komponen wajib
+								</span>
+								<span className="font-normal underline">Lihat rincian</span>
+							</summary>
+							<div className="border-warning/20 border-t px-3 py-2.5">
+								<MissingComponentsList
+									items={recap.missingComponents}
+									compact
+								/>
+							</div>
+						</details>
 					)}
-				</CardContent>
-			</Card>
+				</PenilaianSurface>
+			</PenilaianSection>
 
+			{/* Detailed Breakdown — focused via Segmented control */}
 			{recap.detailed && (
-				<>
-					{recap.detailed.eventHistory.length > 0 && (
-						<Card>
-							<CardContent className="space-y-3 p-5">
-								<h3 className="text-foreground text-subtitle">
-									Riwayat & Rincian Indikator per Event
-								</h3>
-								<ul className="grid gap-2 md:hidden">
+				<PenilaianSection title="Rincian Penilaian">
+					<div className="print:hidden">
+						<FilterPills
+							label="Pilih rincian nilai"
+							value={detailTab}
+							onChange={setDetailTab}
+							options={[
+								{
+									value: "events",
+									label: `Event (${recap.detailed.eventHistory.length})`,
+								},
+								{
+									value: "dept",
+									label: `Departemen (${recap.detailed.departmentQuarters.length})`,
+								},
+								{ value: "points", label: "Kehadiran & Poin" },
+							]}
+						/>
+					</div>
+
+					{detailTab === "events" && (
+						<PenilaianSurface>
+							{recap.detailed.eventHistory.length === 0 ? (
+								<ListMessage
+									title="Belum ada riwayat event"
+									description="Nilai event yang diikuti pada periode ini akan tampil di sini."
+								/>
+							) : (
+								<div className="space-y-2.5">
 									{recap.detailed.eventHistory.map((evt) => (
-										<li
+										<div
 											key={evt.periodEventId}
-											className="rounded-xl border border-border bg-surface-subtle p-3"
+											className="space-y-2.5 rounded-xl bg-surface-subtle p-3.5"
 										>
 											<div className="flex items-start justify-between gap-3">
 												<div className="min-w-0">
 													<p className="text-foreground text-subtitle">
 														{evt.title}
 													</p>
-													<p className="mt-0.5 font-normal text-caption text-muted-foreground">
+													<p className="font-normal text-caption text-text-secondary">
 														{evt.category === "ANNUAL"
 															? "Tahunan (25%)"
 															: evt.category === "MONTHLY"
@@ -381,12 +383,12 @@ export function PenilaianRecapPanel({
 													<p className="text-foreground text-title tabular-nums">
 														{formatPenilaianScore(evt.weightedScore)}
 													</p>
-													<p className="font-normal text-caption text-muted-foreground">
+													<p className="font-normal text-caption text-text-secondary">
 														berbobot
 													</p>
 												</div>
 											</div>
-											<dl className="mt-2.5 grid grid-cols-5 gap-1 border-border border-t pt-2.5 text-center">
+											<dl className="grid grid-cols-5 gap-1 border-border border-t pt-2.5 text-center">
 												{(
 													[
 														["Komitmen", evt.indicators?.commitment],
@@ -397,7 +399,7 @@ export function PenilaianRecapPanel({
 													] as const
 												).map(([label, value]) => (
 													<div key={label} className="min-w-0">
-														<dt className="truncate font-normal text-caption text-muted-foreground">
+														<dt className="truncate font-normal text-caption text-text-secondary">
 															{label}
 														</dt>
 														<dd className="text-caption text-foreground tabular-nums">
@@ -406,194 +408,152 @@ export function PenilaianRecapPanel({
 													</div>
 												))}
 											</dl>
-										</li>
+										</div>
 									))}
-								</ul>
-								<div className="hidden overflow-x-auto md:block">
-									<table className="w-full text-left font-normal text-caption">
-										<thead>
-											<tr className="border-border border-b text-muted-foreground">
-												<th className="py-2 pr-3">Event</th>
-												<th className="px-2 py-2">Kategori</th>
-												<th className="px-2 py-2 text-right">Komitmen</th>
-												<th className="px-2 py-2 text-right">Teamwork</th>
-												<th className="px-2 py-2 text-right">Sikap</th>
-												<th className="px-2 py-2 text-right">Kontribusi</th>
-												<th className="px-2 py-2 text-right">Rata-rata</th>
-												<th className="py-2 pl-2 text-right">Berbobot</th>
-											</tr>
-										</thead>
-										<tbody className="divide-y divide-border">
-											{recap.detailed.eventHistory.map((evt) => (
-												<tr key={evt.periodEventId}>
-													<td className="py-2 pr-3 font-medium text-foreground">
-														{evt.title}
-														<span className="ml-1.5 font-normal text-caption text-muted-foreground">
-															({evt.submittedEvaluators}/
-															{evt.expectedEvaluators} penilai)
-														</span>
-													</td>
-													<td className="px-2 py-2">
-														{evt.category === "ANNUAL"
-															? "Tahunan (25%)"
-															: evt.category === "MONTHLY"
-																? "Bulanan (10%)"
-																: "Mingguan (10%)"}
-													</td>
-													<td className="px-2 py-2 text-right tabular-nums">
-														{formatPenilaianScore(evt.indicators?.commitment)}
-													</td>
-													<td className="px-2 py-2 text-right tabular-nums">
-														{formatPenilaianScore(evt.indicators?.teamwork)}
-													</td>
-													<td className="px-2 py-2 text-right tabular-nums">
-														{formatPenilaianScore(evt.indicators?.attitude)}
-													</td>
-													<td className="px-2 py-2 text-right tabular-nums">
-														{formatPenilaianScore(evt.indicators?.contribution)}
-													</td>
-													<td className="px-2 py-2 text-right tabular-nums">
-														{formatPenilaianScore(evt.rawAverage)}
-													</td>
-													<td className="py-2 pl-2 text-right font-semibold tabular-nums">
-														{formatPenilaianScore(evt.weightedScore)}
-													</td>
-												</tr>
-											))}
-										</tbody>
-									</table>
 								</div>
-							</CardContent>
-						</Card>
+							)}
+						</PenilaianSurface>
 					)}
 
-					<div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-						{recap.detailed.departmentQuarters.length > 0 && (
-							<Card>
-								<CardContent className="space-y-3 p-5">
-									<h3 className="text-foreground text-subtitle">
-										Rincian Penilaian Departemen (25%)
-									</h3>
-									<div className="space-y-2">
-										{recap.detailed.departmentQuarters.map((q) => (
-											<div
-												key={q.quarterNumber}
-												className="rounded-xl border border-border bg-surface-subtle p-3 font-normal text-caption"
-											>
-												<div className="flex items-center justify-between font-semibold text-foreground">
-													<span>Kuartal {q.quarterNumber}</span>
-													<span className="tabular-nums">
-														Rata-rata {formatPenilaianScore(q.rawAverage)} ·
-														Berbobot {formatPenilaianScore(q.weightedScore)}
-													</span>
-												</div>
-												<p className="mt-1 text-muted-foreground tabular-nums">
-													Komitmen {formatPenilaianScore(q.commitment)} ·
-													Teamwork {formatPenilaianScore(q.teamwork)} · Sikap{" "}
-													{formatPenilaianScore(q.attitude)} · Kontribusi{" "}
-													{formatPenilaianScore(q.contribution)}
+					{detailTab === "dept" && (
+						<PenilaianSurface>
+							{recap.detailed.departmentQuarters.length === 0 ? (
+								<ListMessage
+									title="Belum ada nilai departemen"
+									description="Rincian penilaian per triwulan akan tampil di sini."
+								/>
+							) : (
+								<div className="space-y-2.5">
+									{recap.detailed.departmentQuarters.map((q) => (
+										<div
+											key={q.quarterNumber}
+											className="space-y-2 rounded-xl bg-surface-subtle p-3.5"
+										>
+											<div className="flex items-center justify-between gap-2">
+												<p className="text-foreground text-subtitle">
+													Triwulan {q.quarterNumber}
+												</p>
+												<p className="text-caption text-foreground tabular-nums">
+													Rata-rata {formatPenilaianScore(q.rawAverage)} ·
+													Berbobot {formatPenilaianScore(q.weightedScore)}
 												</p>
 											</div>
-										))}
-									</div>
-								</CardContent>
-							</Card>
-						)}
-
-						<Card>
-							<CardContent className="space-y-3 p-5">
-								<h3 className="text-foreground text-subtitle">
-									Detail Kehadiran & Penyesuaian Poin
-								</h3>
-								<div className="grid grid-cols-2 gap-2 font-normal text-caption">
-									<div className="rounded-lg border border-border bg-surface-subtle p-2.5">
-										Poin Kehadiran RESORA:{" "}
-										<strong className="tabular-nums">
-											{formatPenilaianScore(
-												recap.detailed.resoraAttendancePoints,
-											)}
-										</strong>
-									</div>
-									<div className="rounded-lg border border-border bg-surface-subtle p-2.5">
-										Poin Fallback / Sidak:{" "}
-										<strong className="tabular-nums">
-											{formatPenilaianScore(
-												recap.detailed.fallbackAttendancePoints,
-											)}
-										</strong>
-									</div>
-									<div className="rounded-lg border border-border bg-surface-subtle p-2.5">
-										Tambahan Disetujui:{" "}
-										<strong className="text-success tabular-nums">
-											+
-											{formatPenilaianScore(
-												recap.detailed.approvedAdditionPoints,
-											)}
-										</strong>
-									</div>
-									<div className="rounded-lg border border-border bg-surface-subtle p-2.5">
-										Pengurangan Disetujui:{" "}
-										<strong className="text-danger tabular-nums">
-											-
-											{formatPenilaianScore(
-												recap.detailed.approvedDeductionPoints,
-											)}
-										</strong>
-									</div>
+											<p className="font-normal text-caption text-text-secondary tabular-nums">
+												Komitmen {formatPenilaianScore(q.commitment)} · Teamwork{" "}
+												{formatPenilaianScore(q.teamwork)} · Sikap{" "}
+												{formatPenilaianScore(q.attitude)} · Kontribusi{" "}
+												{formatPenilaianScore(q.contribution)}
+											</p>
+										</div>
+									))}
 								</div>
+							)}
+						</PenilaianSurface>
+					)}
 
-								{recap.detailed.fallbackEntries.length > 0 && (
-									<div className="space-y-1.5">
-										<p className="text-caption text-muted-foreground">
-											Riwayat Kehadiran Fallback / Sidak
-										</p>
-										<ul className="space-y-1 font-normal text-caption">
-											{recap.detailed.fallbackEntries.map((fb) => (
-												<li
-													key={fb.id}
-													className="flex items-center justify-between rounded-lg border border-border px-2.5 py-1.5"
-												>
-													<span>
-														{fb.activityTitle} ({fb.activityDate})
-													</span>
-													<span className="font-semibold tabular-nums">
-														{formatPenilaianScore(fb.earnedPoints)} /{" "}
-														{formatPenilaianScore(fb.maxPoints)}
-													</span>
-												</li>
-											))}
-										</ul>
-									</div>
-								)}
+					{detailTab === "points" && (
+						<PenilaianSurface className="space-y-4">
+							<div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+								<MetricTile
+									label="Kehadiran RESORA"
+									value={formatPenilaianScore(
+										recap.detailed.resoraAttendancePoints,
+									)}
+								/>
+								<MetricTile
+									label="Fallback / Sidak"
+									value={formatPenilaianScore(
+										recap.detailed.fallbackAttendancePoints,
+									)}
+								/>
+								<MetricTile
+									label="Tambahan"
+									value={`+${formatPenilaianScore(recap.detailed.approvedAdditionPoints)}`}
+									tone="success"
+								/>
+								<MetricTile
+									label="Pengurangan"
+									value={`-${formatPenilaianScore(recap.detailed.approvedDeductionPoints)}`}
+									tone="danger"
+								/>
+							</div>
 
-								{recap.detailed.pointTransactions.length > 0 && (
-									<div className="space-y-1.5">
-										<p className="text-caption text-muted-foreground">
-											Riwayat Transaksi Poin
-										</p>
-										<ul className="space-y-1 font-normal text-caption">
-											{recap.detailed.pointTransactions.map((pt) => (
-												<li
-													key={pt.id}
-													className="flex items-center justify-between gap-2 rounded-lg border border-border px-2.5 py-1.5"
-												>
-													<span className="truncate">
-														{pt.category}: {pt.reason} ({pt.occurredOn})
-													</span>
-													<span className="shrink-0 font-semibold tabular-nums">
-														{pt.transactionType === "ADDITION" ? "+" : "-"}
-														{formatPenilaianScore(pt.points)}
-													</span>
-												</li>
-											))}
-										</ul>
-									</div>
-								)}
-							</CardContent>
-						</Card>
-					</div>
-				</>
+							{recap.detailed.fallbackEntries.length > 0 && (
+								<div className="space-y-2">
+									<p className="text-foreground text-label">
+										Riwayat Kehadiran Fallback / Sidak
+									</p>
+									<ul className="space-y-1.5 font-normal text-caption">
+										{recap.detailed.fallbackEntries.map((fb) => (
+											<li
+												key={fb.id}
+												className="flex items-center justify-between gap-2 rounded-xl bg-surface-subtle px-3.5 py-2.5"
+											>
+												<span className="text-foreground">
+													{fb.activityTitle} ({fb.activityDate})
+												</span>
+												<span className="font-semibold text-foreground tabular-nums">
+													{formatPenilaianScore(fb.earnedPoints)} /{" "}
+													{formatPenilaianScore(fb.maxPoints)}
+												</span>
+											</li>
+										))}
+									</ul>
+								</div>
+							)}
+
+							{recap.detailed.pointTransactions.length > 0 && (
+								<div className="space-y-2">
+									<p className="text-foreground text-label">
+										Riwayat Transaksi Poin
+									</p>
+									<ul className="space-y-1.5 font-normal text-caption">
+										{recap.detailed.pointTransactions.map((pt) => (
+											<li
+												key={pt.id}
+												className="flex items-center justify-between gap-2 rounded-xl bg-surface-subtle px-3.5 py-2.5"
+											>
+												<span className="truncate text-foreground">
+													{pt.category}: {pt.reason} ({pt.occurredOn})
+												</span>
+												<span className="shrink-0 font-semibold text-foreground tabular-nums">
+													{pt.transactionType === "ADDITION" ? "+" : "−"}
+													{formatPenilaianScore(pt.points)}
+												</span>
+											</li>
+										))}
+									</ul>
+								</div>
+							)}
+						</PenilaianSurface>
+					)}
+				</PenilaianSection>
 			)}
-		</div>
+
+			{(commentsQuery.data?.length ?? 0) > 0 && (
+				<PenilaianSection
+					title="Masukan & Komentar Anonim"
+					description="Kritik, saran, dan apresiasi terverifikasi untuk Anda. Identitas pemberi komentar tidak ditampilkan (Pedoman §9)."
+				>
+					<PenilaianSurface className="space-y-2.5">
+						{(commentsQuery.data ?? []).map((item) => (
+							<div
+								key={item.id}
+								className="rounded-xl bg-surface-subtle px-3.5 py-2.5"
+							>
+								<div className="mb-1 flex items-center gap-1.5 text-caption text-muted-foreground">
+									<MessageSquareQuote
+										className="size-3.5 text-primary"
+										aria-hidden="true"
+									/>
+									<span>{item.sourceLabel}</span>
+								</div>
+								<p className="text-body text-foreground">“{item.comment}”</p>
+							</div>
+						))}
+					</PenilaianSurface>
+				</PenilaianSection>
+			)}
+		</PenilaianStack>
 	);
 }

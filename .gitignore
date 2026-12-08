@@ -67,3 +67,6 @@ temp
 
 # Local synthetic browser QA evidence (summaries are versioned in docs/reviews).
 /output/
+
+# Dump database lokal (jangan pernah di-commit)
+.backup/

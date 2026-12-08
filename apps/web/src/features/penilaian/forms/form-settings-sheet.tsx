@@ -9,14 +9,16 @@ import {
 } from "@resora/api/modules/penilaian/forms.contracts";
 import { BottomSheet } from "@resora/ui/components/bottom-sheet";
 import { Input } from "@resora/ui/components/input";
-import { Label } from "@resora/ui/components/label";
 import { Select } from "@resora/ui/components/select";
 import { Textarea } from "@resora/ui/components/textarea";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { ChevronDown, ChevronUp } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 import { trpc } from "@/utils/trpc";
+import { FieldGroup, PenilaianCallout } from "../penilaian-shared";
 import { penilaianErrorMessage } from "../penilaian-ui";
 import {
 	FORM_AUDIENCE_LABELS,
@@ -41,6 +43,63 @@ export type EditableFormValues = {
 	opensAt: string;
 	closesAt: string;
 };
+
+type FormPresetId =
+	| "SR_BUILDING"
+	| "MABA_BUILDING"
+	| "EXTERNAL_ASUS"
+	| "CUSTOM";
+
+const FORM_PRESETS: Array<{
+	id: FormPresetId;
+	label: string;
+	hint: string;
+	config?: {
+		audience: FormAudience;
+		respondentRole: FormRespondentRole;
+		targetScope: FormTargetScope;
+		linkedComponent: FormLinkedComponent;
+	};
+}> = [
+	{
+		id: "SR_BUILDING",
+		label: "Sesama SR Segedung (50%)",
+		hint: "SR login menilai rekan segedung · masuk komponen GForm 50%",
+		config: {
+			audience: "SR",
+			respondentRole: "SR",
+			targetScope: "BUILDING",
+			linkedComponent: "SR_MABA",
+		},
+	},
+	{
+		id: "MABA_BUILDING",
+		label: "Maba ke SR Segedung (50%)",
+		hint: "Tautan publik untuk Maba · masuk komponen GForm 50%",
+		config: {
+			audience: "EXTERNAL",
+			respondentRole: "MABA",
+			targetScope: "BUILDING",
+			linkedComponent: "SR_MABA",
+		},
+	},
+	{
+		id: "EXTERNAL_ASUS",
+		label: "Eksternal ASUS / Ditmawa",
+		hint: "Tautan publik 10 soal · tampil terpisah dari total KPI",
+		config: {
+			audience: "EXTERNAL",
+			respondentRole: "ASUS",
+			targetScope: "ALL",
+			linkedComponent: "EXTERNAL_ASUS_DITMAWA",
+		},
+	},
+	{
+		id: "CUSTOM",
+		label: "Formulir Kustom",
+		hint: "Atur audiens, cakupan, dan tautan komponen secara manual",
+	},
+];
 
 function defaultWindow() {
 	const now = new Date();
@@ -69,6 +128,11 @@ export function FormSettingsSheet({
 	const defaults = defaultWindow();
 	const isPublished = existing?.status === "PUBLISHED";
 
+	const [preset, setPreset] = useState<FormPresetId>(
+		existing ? "CUSTOM" : "SR_BUILDING",
+	);
+	const [showAdvanced, setShowAdvanced] = useState(Boolean(existing));
+
 	const [title, setTitle] = useState(existing?.title ?? "");
 	const [description, setDescription] = useState(existing?.description ?? "");
 	const [audience, setAudience] = useState<FormAudience>(
@@ -81,7 +145,7 @@ export function FormSettingsSheet({
 		existing?.targetScope ?? "BUILDING",
 	);
 	const [linkedComponent, setLinkedComponent] = useState<FormLinkedComponent>(
-		existing?.linkedComponent ?? "NONE",
+		existing?.linkedComponent ?? "SR_MABA",
 	);
 	const [cycleNumber, setCycleNumber] = useState(existing?.cycleNumber ?? 1);
 	const [opensLocal, setOpensLocal] = useState(
@@ -114,6 +178,20 @@ export function FormSettingsSheet({
 		},
 		onError: (err) => toast.error(penilaianErrorMessage(err)),
 	});
+
+	const applyPreset = (id: FormPresetId) => {
+		setPreset(id);
+		const picked = FORM_PRESETS.find((p) => p.id === id);
+		if (picked?.config) {
+			setAudience(picked.config.audience);
+			setRespondentRole(picked.config.respondentRole);
+			setTargetScope(picked.config.targetScope);
+			setLinkedComponent(picked.config.linkedComponent);
+			setShowAdvanced(false);
+		} else {
+			setShowAdvanced(true);
+		}
+	};
 
 	const handleAudienceChange = (next: FormAudience) => {
 		setAudience(next);
@@ -213,14 +291,15 @@ export function FormSettingsSheet({
 			title={existing ? "Edit Info Formulir" : "Buat Formulir Penilaian"}
 			description={
 				isPublished
-					? "Formulir sudah dibuka. Hanya judul, deskripsi, dan waktu tutup yang dapat diubah."
-					: "Atur audiens, cakupan target, dan komponen penilaian."
+					? "Formulir sudah dibuka. Hanya judul, deskripsi, dan waktu ditutup yang dapat diubah."
+					: "Pilih jenis formulir agar aturan komponen terisi otomatis."
 			}
 			footer={
-				<>
+				<div className="grid grid-cols-2 gap-2">
 					<Button
 						type="button"
 						variant="outline"
+						size="lg"
 						onClick={() => onOpenChange(false)}
 						disabled={isPending}
 					>
@@ -229,109 +308,85 @@ export function FormSettingsSheet({
 					<Button
 						type="submit"
 						form="form-settings-editor"
+						size="lg"
+						loading={isPending}
 						disabled={isPending || validationErrors.length > 0}
 					>
-						{isPending ? "Menyimpan…" : existing ? "Simpan" : "Buat Formulir"}
+						{existing ? "Simpan" : "Buat Formulir"}
 					</Button>
-				</>
+				</div>
 			}
 		>
 			<form
 				id="form-settings-editor"
 				onSubmit={handleSubmit}
-				className="space-y-3.5"
+				className="space-y-4"
 			>
-				<div className="space-y-1.5">
-					<Label htmlFor="form-title">Judul formulir</Label>
+				{!existing && (
+					<div className="space-y-2">
+						<p className="text-foreground text-label">1. Jenis Formulir</p>
+						<div className="grid gap-2">
+							{FORM_PRESETS.map((item) => {
+								const active = preset === item.id;
+								return (
+									<button
+										key={item.id}
+										type="button"
+										aria-pressed={active}
+										onClick={() => applyPreset(item.id)}
+										className={cn(
+											"flex items-center justify-between gap-3 rounded-xl border px-3.5 py-2.5 text-left transition-colors",
+											active
+												? "border-primary bg-primary-tint text-primary-text"
+												: "border-border bg-surface-subtle text-foreground hover:border-border-control hover:bg-surface",
+										)}
+									>
+										<div className="min-w-0">
+											<p className="text-label">{item.label}</p>
+											<p className="font-normal text-caption opacity-80">
+												{item.hint}
+											</p>
+										</div>
+										<span
+											className={cn(
+												"size-4 shrink-0 rounded-full border-2",
+												active
+													? "border-primary bg-primary"
+													: "border-border-control",
+											)}
+											aria-hidden="true"
+										/>
+									</button>
+								);
+							})}
+						</div>
+					</div>
+				)}
+
+				<FieldGroup htmlFor="form-title" label="Judul Formulir">
 					<Input
 						id="form-title"
 						value={title}
 						onChange={(e) => setTitle(e.target.value)}
-						placeholder="Contoh: Penilaian Sesama SR Triwulan 1"
+						placeholder="Contoh: Penilaian Rekan Segedung Triwulan 1"
 						maxLength={160}
 						required
 					/>
-				</div>
+				</FieldGroup>
 
-				<div className="space-y-1.5">
-					<Label htmlFor="form-desc">Deskripsi (opsional)</Label>
+				<FieldGroup htmlFor="form-desc" label="Petunjuk Singkat (Opsional)">
 					<Textarea
 						id="form-desc"
 						rows={2}
 						value={description}
 						onChange={(e) => setDescription(e.target.value)}
-						placeholder="Petunjuk singkat untuk responden"
+						placeholder="Instruksi singkat untuk responden sebelum mengisi"
 						maxLength={1000}
 					/>
-				</div>
+				</FieldGroup>
 
-				<div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-					<div className="space-y-1.5">
-						<Label htmlFor="form-audience">Audiens</Label>
-						<Select
-							id="form-audience"
-							value={audience}
-							disabled={isPublished}
-							onChange={(e) =>
-								handleAudienceChange(e.target.value as FormAudience)
-							}
-						>
-							{(["SR", "EXTERNAL"] as const).map((val) => (
-								<option key={val} value={val}>
-									{FORM_AUDIENCE_LABELS[val]}
-								</option>
-							))}
-						</Select>
-					</div>
-
-					<div className="space-y-1.5">
-						<Label htmlFor="form-role">Peran responden</Label>
-						<Select
-							id="form-role"
-							value={respondentRole}
-							disabled={isPublished || audience === "SR"}
-							onChange={(e) =>
-								handleRoleChange(e.target.value as FormRespondentRole)
-							}
-						>
-							{audience === "SR" ? (
-								<option value="SR">{FORM_ROLE_LABELS.SR}</option>
-							) : (
-								(["MABA", "ASUS", "DITMAWA"] as const).map((val) => (
-									<option key={val} value={val}>
-										{FORM_ROLE_LABELS[val]}
-									</option>
-								))
-							)}
-						</Select>
-					</div>
-				</div>
-
-				<div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-					<div className="space-y-1.5">
-						<Label htmlFor="form-scope">Cakupan target SR</Label>
-						<Select
-							id="form-scope"
-							value={targetScope}
-							disabled={isPublished}
-							onChange={(e) =>
-								setTargetScope(e.target.value as FormTargetScope)
-							}
-						>
-							{(["BUILDING", "DEPARTMENT", "ALL"] as const)
-								.filter(
-									(val) => !(audience === "EXTERNAL" && val === "DEPARTMENT"),
-								)
-								.map((val) => (
-									<option key={val} value={val}>
-										{FORM_SCOPE_LABELS[val]}
-									</option>
-								))}
-						</Select>
-					</div>
-
-					<div className="space-y-1.5">
-						<Label htmlFor="form-cycle">Siklus ke-</Label>
+				<div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+					<FieldGroup htmlFor="form-cycle" label="Siklus / Triwulan">
 						<Input
 							id="form-cycle"
 							type="number"
@@ -345,62 +400,150 @@ export function FormSettingsSheet({
 								)
 							}
 						/>
-					</div>
-				</div>
+					</FieldGroup>
 
-				<div className="space-y-1.5">
-					<Label htmlFor="form-component">Tautan komponen penilaian</Label>
-					<Select
-						id="form-component"
-						value={linkedComponent}
-						disabled={isPublished}
-						onChange={(e) =>
-							handleComponentChange(e.target.value as FormLinkedComponent)
-						}
-					>
-						{(["NONE", "SR_MABA", "EXTERNAL_ASUS_DITMAWA"] as const).map(
-							(val) => (
-								<option key={val} value={val}>
-									{FORM_COMPONENT_LABELS[val]}
-								</option>
-							),
-						)}
-					</Select>
-				</div>
-
-				<div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-					<div className="space-y-1.5">
-						<Label htmlFor="form-opens">Waktu buka</Label>
+					<FieldGroup htmlFor="form-opens" label="Waktu Dibuka">
 						<Input
 							id="form-opens"
+							aria-label="Waktu dibuka formulir"
 							type="datetime-local"
 							disabled={isPublished}
 							value={opensLocal}
 							onChange={(e) => setOpensLocal(e.target.value)}
 							required
 						/>
-					</div>
-					<div className="space-y-1.5">
-						<Label htmlFor="form-closes">Waktu tutup</Label>
+					</FieldGroup>
+
+					<FieldGroup htmlFor="form-closes" label="Waktu Ditutup">
 						<Input
 							id="form-closes"
+							aria-label="Waktu ditutup formulir"
 							type="datetime-local"
 							value={closesLocal}
 							onChange={(e) => setClosesLocal(e.target.value)}
 							required
 						/>
-					</div>
+					</FieldGroup>
+				</div>
+
+				{/* Advanced configuration: collapsed by default when using a preset */}
+				<div className="space-y-3 rounded-xl bg-surface-subtle p-3.5">
+					<button
+						type="button"
+						className="flex w-full items-center justify-between gap-2 text-left text-foreground text-label"
+						onClick={() => setShowAdvanced((v) => !v)}
+					>
+						<span>
+							Pengaturan Lanjutan ({FORM_ROLE_LABELS[respondentRole]} ·{" "}
+							{FORM_SCOPE_LABELS[targetScope]})
+						</span>
+						{showAdvanced ? (
+							<ChevronUp className="size-4 text-text-secondary" />
+						) : (
+							<ChevronDown className="size-4 text-text-secondary" />
+						)}
+					</button>
+
+					{showAdvanced && (
+						<div className="space-y-3 border-border border-t pt-3">
+							<div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+								<FieldGroup htmlFor="form-audience" label="Audiens">
+									<Select
+										id="form-audience"
+										value={audience}
+										disabled={isPublished}
+										onChange={(e) =>
+											handleAudienceChange(e.target.value as FormAudience)
+										}
+									>
+										{(["SR", "EXTERNAL"] as const).map((val) => (
+											<option key={val} value={val}>
+												{FORM_AUDIENCE_LABELS[val]}
+											</option>
+										))}
+									</Select>
+								</FieldGroup>
+
+								<FieldGroup htmlFor="form-role" label="Peran Responden">
+									<Select
+										id="form-role"
+										value={respondentRole}
+										disabled={isPublished || audience === "SR"}
+										onChange={(e) =>
+											handleRoleChange(e.target.value as FormRespondentRole)
+										}
+									>
+										{audience === "SR" ? (
+											<option value="SR">{FORM_ROLE_LABELS.SR}</option>
+										) : (
+											(["MABA", "ASUS", "DITMAWA"] as const).map((val) => (
+												<option key={val} value={val}>
+													{FORM_ROLE_LABELS[val]}
+												</option>
+											))
+										)}
+									</Select>
+								</FieldGroup>
+							</div>
+
+							<div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+								<FieldGroup htmlFor="form-scope" label="Cakupan Target SR">
+									<Select
+										id="form-scope"
+										value={targetScope}
+										disabled={isPublished}
+										onChange={(e) =>
+											setTargetScope(e.target.value as FormTargetScope)
+										}
+									>
+										{(["BUILDING", "DEPARTMENT", "ALL"] as const)
+											.filter(
+												(val) =>
+													!(audience === "EXTERNAL" && val === "DEPARTMENT"),
+											)
+											.map((val) => (
+												<option key={val} value={val}>
+													{FORM_SCOPE_LABELS[val]}
+												</option>
+											))}
+									</Select>
+								</FieldGroup>
+
+								<FieldGroup
+									htmlFor="form-component"
+									label="Tautan Komponen"
+									tip="Menentukan apakah skor formulir otomatis masuk ke komponen GForm 50%, Evaluasi Eksternal, atau rekap formulir saja."
+								>
+									<Select
+										id="form-component"
+										value={linkedComponent}
+										disabled={isPublished}
+										onChange={(e) =>
+											handleComponentChange(
+												e.target.value as FormLinkedComponent,
+											)
+										}
+									>
+										{(
+											["NONE", "SR_MABA", "EXTERNAL_ASUS_DITMAWA"] as const
+										).map((val) => (
+											<option key={val} value={val}>
+												{FORM_COMPONENT_LABELS[val]}
+											</option>
+										))}
+									</Select>
+								</FieldGroup>
+							</div>
+						</div>
+					)}
 				</div>
 
 				{validationErrors.length > 0 && (
-					<div
-						role="status"
-						className="rounded-xl border border-border bg-[var(--warning-tint)] px-3.5 py-2.5 font-normal text-caption text-warning"
-					>
+					<PenilaianCallout tone="warning">
 						{validationErrors.map((msg) => (
 							<p key={msg}>{msg}</p>
 						))}
-					</div>
+					</PenilaianCallout>
 				)}
 			</form>
 		</BottomSheet>

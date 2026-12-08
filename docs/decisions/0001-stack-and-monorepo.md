@@ -18,4 +18,4 @@ Laravel from older planning sheets is superseded. Do not use Prisma unless a new
 
 VPS provider, CI, automated backups, root DNS and specific environment settings.
 
-**Synchronization (2026-10-10):** Bun remains the runtime; pnpm replaces Bun package management. Supabase integration and pnpm installation/build configuration are implemented; see [setup](../setup.md) and [verification](../pnpm-migration.md) for evidence and unresolved checks.
+**Synchronization (2026-10-10):** Bun remains the runtime; pnpm replaces Bun package management. Supabase integration and pnpm installation/build configuration are implemented; see [setup](../setup.md) for setup and migration details.

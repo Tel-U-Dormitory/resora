@@ -23,7 +23,7 @@ Sheet menandai beberapa aktor/kebijakan sebagai "perlu ACC". Atas arahan penggun
 
 | FR | Implementasi |
 | --- | --- |
-| 001, 003 | `/aspirasi` (menu "Aspirasi Anonim" untuk SR/DT). Form: jenis, tujuan, isi (10–2000 karakter). |
+| 001, 003 | Route `/aspirasi` terimplementasi (form: jenis, tujuan, isi 10–2000 karakter); pada navigasi sidebar SR dan DT saat ini dinonaktifkan dengan badge `"Segera hadir"` (`#aspirasi-anonim`), namun tetap dapat diakses lewat URL langsung. |
 | 002 | Pemilih jenis 2×2 dengan ikon dan petunjuk. |
 | 004, 021 | Ringkasan privasi di atas form + bottom sheet "Kebijakan privasi & moderasi"; centang persetujuan wajib (`acknowledgedPolicy: true` divalidasi server). |
 | 005 | Layar konfirmasi tanpa menjanjikan tindak lanjut; tidak ada nomor/ID yang dikembalikan ke pengirim. |
@@ -62,3 +62,68 @@ Setiap klaim di sheet kebijakan (`aspiration-submit.tsx` → `PolicyContent`) ha
 - Kebijakan retensi/purge sistem (D9) mengikuti keputusan PRD §6.4.
 - Penerapan migration ke DEV memerlukan persetujuan terpisah.
 - UAT PM, uji perangkat nyata, dan pemeriksaan dark mode manual.
+
+## 6. User flow frontend terimplementasi (6 Desember 2026)
+
+Bagian ini merekam hasil penelusuran statis kode frontend `resora-v2`, bukan rancangan baru, pengujian browser, bukti layanan tersedia pada suatu environment, atau persetujuan rilis. Status kebutuhan dan keputusan di atas tetap berlaku. Penyebutan izin mengacu pada gate halaman dan respons API yang dipakai UI; otorisasi tetap harus ditegakkan server.
+
+### 6.1 Masuk modul dan pembagian akses
+
+1. Pengguna membuka `/aspirasi`. Halaman memeriksa sesi; tanpa sesi diarahkan ke `/login?reason=session`, dan kewajiban mengganti password menuju `/change-password`.
+2. Pemegang `canSubmitAspiration` mendapat formulir kirim. Bila hanya memiliki `canManageAspiration`, halaman mengarahkan ke `/aspirasi/kelola`; tanpa keduanya kembali ke `/dashboard`.
+3. Pengirim yang juga pengelola dapat menekan aksi **Kelola aspirasi masuk**. Halaman daftar dan detail pengelolaan memerlukan `canManageAspiration`; akses langsung tanpa izin kembali ke dashboard.
+4. URL detail `/aspirasi/kelola/[aspirationId]` memvalidasi bentuk UUID sebelum merender detail; ID tidak valid menghasilkan halaman tidak ditemukan.
+
+Sumber: [halaman pengiriman](../../../apps/web/src/app/(authenticated)/aspirasi/page.tsx), [halaman kelola](../../../apps/web/src/app/(authenticated)/aspirasi/kelola/page.tsx), [gate detail](../../../apps/web/src/app/(authenticated)/aspirasi/kelola/[aspirationId]/page.tsx).
+
+### 6.2 Membaca kebijakan dan mengirim aspirasi
+
+1. Pengguna melihat ringkasan anonimitas dan tombol **Kebijakan**. Tombol membuka sheet berisi tanpa identitas, penanganan manual, publikasi terpisah, alasan login, batas anonimitas dan ketiadaan tindak lanjut pribadi. **Mengerti** menutup sheet; membaca sheet tidak otomatis mencentang persetujuan.
+2. UI memuat `submissionContext` untuk pilihan gedung dan kuota. Selama menunggu tampil skeleton; kegagalan menggantikan formulir dengan pesan **Formulir tidak dapat dimuat** dan **Coba lagi**.
+3. Pengguna memilih satu jenis: Saran, Kritik, Apresiasi, atau Keluhan; memilih tujuan **Seluruh asrama (umum)** atau satu gedung dari API; lalu menulis isi 10–2.000 karakter. Tujuan awal adalah umum, tanpa jenis terpilih. Penghitung panjang dan petunjuk menghindari nama/NIM/kamar/HP tampil dekat isian.
+4. Pengguna mencentang persetujuan kebijakan. **Kirim aspirasi** nonaktif sebelum dicentang atau ketika `remainingToday` nol. UI menampilkan sisa kiriman, atau pesan batas 3 per hari tercapai.
+5. Saat dikirim, isi di-trim. Jenis kosong, isi di bawah 10 karakter atau persetujuan kosong menampilkan error dekat isian dan memindahkan fokus ke kesalahan pertama; request belum dikirim. Batas atas isi dibatasi `maxLength`.
+6. Request `aspiration.submit` mengirim jenis, isi, tujuan (`null` untuk umum) dan persetujuan. Tombol menampilkan proses kirim. Sukses memunculkan toast **Aspirasi kamu sudah diterima** beserta sisa kuota dan penjelasan tidak ada kabar pribadi, mengosongkan seluruh formulir, memperbarui konteks kuota, lalu menggulir ke atas.
+7. Tidak ada halaman pelacakan, nomor aspirasi, riwayat pribadi, atau tautan detail untuk pengirim. Kegagalan menampilkan toast dan mempertahankan isian untuk diperbaiki/dicoba kembali; pesan khusus tersedia untuk jeda satu menit, kuota, gedung tidak valid, akun tidak berhak dan koneksi terputus. Jeda satu menit muncul sebagai hasil penolakan API, bukan penghitung mundur lokal.
+
+Sumber: [form dan kebijakan](../../../apps/web/src/features/aspiration/aspiration-submit.tsx), [pesan error](../../../apps/web/src/features/aspiration/aspiration-ui.ts).
+
+### 6.3 Menelusuri daftar dan ringkasan pengelola
+
+1. Pada `/aspirasi/kelola`, pengelola melihat daftar dan chip **Semua / Masuk / Ditinjau / Ditindaklanjuti / Selesai / Ditolak**. Ringkasan status, distribusi jenis, jumlah sensitif dan terbit berada di panel desktop; jumlah per status juga dapat tampil pada chip setelah summary dimuat.
+2. Ketik pencarian isi/kode (maksimal 160 karakter). Nilai di-trim dan di-debounce sebelum mengambil ulang daftar. Chip status langsung menyaring daftar; tombol kartu status desktop menyalakan/mematikan filter status itu.
+3. Filter tambahan terdiri atas jenis, tujuan (termasuk umum), status publikasi, sensitif/tidak, dan rentang tanggal. Di desktop ≥1.200 px, perubahan panel langsung dipakai. Di layar lebih kecil, **Filter** menyalin filter aktif ke draft sheet: **Hapus** mengosongkan draft, **Terapkan** menyimpan draft dan menutup, sedangkan menutup sheet tanpa menerapkan tidak mengganti filter aktif. Rentang mulai setelah akhir menonaktifkan **Terapkan**.
+4. **Reset filter** menghapus pencarian, status dan seluruh filter tambahan; **Hapus** di panel desktop hanya menghapus filter tambahan. Aksi **Perbarui daftar aspirasi** mengambil ulang daftar sekaligus summary.
+5. Daftar dimuat 20 item per pengambilan; **Muat lagi** menambahkan halaman berikut hingga total terpenuhi. Setiap baris memuat cuplikan, jenis, tujuan, waktu, status, serta penanda sensitif/publikasi bila ada. Ketuk baris untuk detail.
+6. Loading memakai skeleton; error daftar menyediakan **Coba lagi**; kosong dibedakan menjadi **Belum ada aspirasi masuk** dan **Tidak ada aspirasi yang cocok**. Summary diminta terpisah dari daftar dan bukan ringkasan berdasarkan filter daftar.
+
+Sumber: [daftar, filter dan summary](../../../apps/web/src/features/aspiration/aspiration-manage-list.tsx).
+
+### 6.4 Detail, transisi tindak lanjut, dan penolakan
+
+1. Detail menampilkan kode, waktu masuk, isi asli, jenis, tujuan, waktu pembaruan, status tindak lanjut dan publikasi, tanpa field identitas pengirim. Skeleton ditampilkan selama memuat; error/not found API menjadi pesan detail beserta **Coba lagi**.
+2. Pengelola menekan aksi sesuai `allowedTransitions` dari API. Pemetaan kontrak saat ini: Masuk → Ditinjau/Ditolak; Ditinjau → Ditindaklanjuti/Selesai/Ditolak; Ditindaklanjuti → Selesai/Ditinjau; Selesai → Ditindaklanjuti; Ditolak → Ditinjau. Aksi selain penolakan langsung mengirim perubahan.
+3. **Tolak aspirasi** membuka sheet alasan: Spam atau berulang (awal), Menyerang pribadi/melanggar privasi, atau Tidak relevan dengan asrama. Menutup sheet membatalkan; konfirmasi mengirim status Ditolak dan alasan. Laporan terbit harus ditarik dahulu sehingga tombol tolak nonaktif selama `PUBLISHED`.
+4. Selama mutasi, aksi perubahan dinonaktifkan. Sukses menampilkan toast, menutup sheet dan memperbarui detail, daftar dan summary. Mutasi membawa `expectedVersion`; konflik menampilkan pesan untuk memuat ulang dan memicu refresh. Kegagalan tidak dianggap perubahan berhasil.
+
+Sumber: [detail dan mutasi](../../../apps/web/src/features/aspiration/aspiration-manage-detail.tsx), [transisi kontrak](../../../packages/api/src/modules/aspiration/aspiration.contracts.ts).
+
+### 6.5 Penanda sensitif, catatan internal, dan riwayat
+
+1. **Tandai sensitif** pada aspirasi biasa membuka sheet dengan catatan opsional maksimal 300 karakter. Konfirmasi menandai sensitif; setelah sukses tampil peringatan penanganan internal beserta catatan. Menekan penanda yang sudah aktif langsung melepasnya tanpa sheet konfirmasi kedua.
+2. Penanda sensitif baru tidak dapat diterapkan selama aspirasi masih terbit; UI menjelaskan agar menarik dari website lebih dahulu. Aspirasi sensitif atau ditolak menampilkan alasan publikasi diblokir.
+3. Pengelola membaca catatan internal beserta nama pengelola dan waktu. Isi catatan baru maksimal 1.000 karakter; **Tambah catatan** nonaktif untuk isi kosong setelah trim. Pengiriman sukses mengosongkan isian, memperbarui detail dan menampilkan toast; gagal mempertahankan teks.
+4. Riwayat memperlihatkan aksi moderasi, aktor dan waktu, termasuk perubahan status sebelum → sesudah, perubahan sensitif dan alasan penarikan. Entri pengiriman menyebut **Pengirim anonim**. Tidak tersedia edit/hapus catatan, hapus aspirasi permanen, atau membuka identitas dari UI ini.
+
+Sumber: [kontrol sensitif, catatan dan riwayat](../../../apps/web/src/features/aspiration/aspiration-manage-detail.tsx), [format riwayat](../../../apps/web/src/features/aspiration/aspiration-ui.ts).
+
+### 6.6 Menyiapkan, menerbitkan, membatalkan, dan menarik publikasi
+
+1. Pada aspirasi yang aman dan belum terbit, **Ajukan publikasi** atau **Sunting teks** membuka sheet. Judul awal memakai teks publik lama (atau kosong); isi memakai teks publik lama atau isi asli. Pengelola menghapus detail identitas dan menyusun versi publik terpisah.
+2. Judul opsional: kosong atau minimal 3, maksimal 120 karakter. Isi publik 10–2.000 karakter setelah trim. **Simpan sebagai calon publikasi** nonaktif sampai valid; sukses menyimpan kandidat dan memberi tahu bahwa pengelola lain perlu memeriksa serta menerbitkan.
+3. Pada `CANDIDATE` atau `WITHDRAWN`, **Terbitkan** membuka konfirmasi yang hanya memperlihatkan judul/isi publik. Bila `preparedByViewer`, tombol nonaktif dan UI menjelaskan pemeriksaan oleh pengelola lain. Konfirmasi pengelola lain mengirim publish; sukses memperbarui status menjadi terbit menurut respons berikutnya.
+4. **Batalkan pengajuan** pada kandidat/ditarik langsung mengirim discard, tanpa sheet alasan. **Sunting teks** tersedia selama belum terbit. Aspirasi sensitif/ditolak menyembunyikan kelompok aksi tersebut dan menampilkan alasan blokir.
+5. Pada `PUBLISHED`, pengelola melihat waktu/penerbit dan **Tarik dari website**. Sheet mewajibkan alasan 3–300 karakter; konfirmasi nonaktif di bawah batas minimum. Sukses menampilkan status ditarik/alasan. UI menyatakan dampak cache sekitar 1–2 menit; latensi aktual tidak diukur dalam penelusuran ini.
+6. Untuk koreksi konten yang sudah terbit, flow UI ialah tarik → sunting teks publik → minta pengelola lain menerbitkan ulang. Isi asli, tujuan, catatan dan riwayat tidak menjadi pratinjau publik. Rendering website publik berada di repository landing page terpisah dan tidak diuji di sini.
+
+Sumber: [sheet publikasi](../../../apps/web/src/features/aspiration/aspiration-manage-detail.tsx).

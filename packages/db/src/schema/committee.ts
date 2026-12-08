@@ -1,8 +1,10 @@
 import { defineRelationsPart, sql } from "drizzle-orm";
 import {
+	boolean,
 	check,
 	foreignKey,
 	index,
+	integer,
 	pgTable,
 	primaryKey,
 	text,
@@ -14,16 +16,98 @@ import {
 import { user } from "./auth";
 import { srProfiles, userProfiles } from "./identity";
 
+export type CommitteeEvaluationScope =
+	| "ALL_COMMITTEE"
+	| "OWN_DIVISION"
+	| "PEER_DIVISION"
+	| "NONE";
+
 export const committeePositionCodes = [
-	"ANGGOTA",
-	"SEKDEP",
-	"KADEP",
+	"PIC",
+	"KADIV",
 	"SEKRE",
 	"BENDAHARA",
-	"PIC1",
-	"PIC2",
-	"PJ",
+	"ANGGOTA",
 ] as const;
+
+export const DEFAULT_COMMITTEE_POSITION_CATALOG: ReadonlyArray<{
+	code: (typeof committeePositionCodes)[number];
+	label: string;
+	evaluationScope: CommitteeEvaluationScope;
+	sortOrder: number;
+}> = [
+	{
+		code: "PIC",
+		label: "PIC / Ketua Pelaksana",
+		evaluationScope: "ALL_COMMITTEE",
+		sortOrder: 10,
+	},
+	{
+		code: "KADIV",
+		label: "Kepala Divisi",
+		evaluationScope: "OWN_DIVISION",
+		sortOrder: 20,
+	},
+	{
+		code: "SEKRE",
+		label: "Sekretaris",
+		evaluationScope: "PEER_DIVISION",
+		sortOrder: 30,
+	},
+	{
+		code: "BENDAHARA",
+		label: "Bendahara",
+		evaluationScope: "PEER_DIVISION",
+		sortOrder: 40,
+	},
+	{
+		code: "ANGGOTA",
+		label: "Anggota",
+		evaluationScope: "PEER_DIVISION",
+		sortOrder: 50,
+	},
+];
+
+export const committeePositionCatalog = pgTable(
+	"committee_position_catalog",
+	{
+		code: text("code").primaryKey(),
+		label: text("label").notNull(),
+		evaluationScope: text("evaluation_scope")
+			.$type<CommitteeEvaluationScope>()
+			.notNull()
+			.default("PEER_DIVISION"),
+		sortOrder: integer("sort_order").notNull().default(100),
+		isSystemDefault: boolean("is_system_default").notNull().default(false),
+		isActive: boolean("is_active").notNull().default(true),
+		createdByUserId: text("created_by_user_id").references(() => user.id),
+		createdAt: timestamp("created_at", { withTimezone: true })
+			.defaultNow()
+			.notNull(),
+		updatedAt: timestamp("updated_at", { withTimezone: true })
+			.defaultNow()
+			.$onUpdate(() => new Date())
+			.notNull(),
+	},
+	(t) => [
+		check(
+			"committee_position_catalog_code_valid",
+			sql`${t.code} ~ '^[A-Z0-9_]{2,32}$'`,
+		),
+		check(
+			"committee_position_catalog_label_nonblank",
+			sql`length(btrim(${t.label})) > 0`,
+		),
+		check(
+			"committee_position_catalog_scope_valid",
+			sql`${t.evaluationScope} IN ('ALL_COMMITTEE', 'OWN_DIVISION', 'PEER_DIVISION', 'NONE')`,
+		),
+		index("committee_position_catalog_active_sort_idx").on(
+			t.isActive,
+			t.sortOrder,
+		),
+	],
+).enableRLS();
 
 export const committees = pgTable(
 	"committees",
@@ -82,8 +166,8 @@ export const committeeMembers = pgTable(
 			.references(() => userProfiles.userId),
 		divisionId: uuid("division_id").notNull(),
 		positionCode: text("position_code")
-			.$type<(typeof committeePositionCodes)[number]>()
-			.notNull(),
+			.notNull()
+			.references(() => committeePositionCatalog.code),
 	},
 	(t) => [
 		primaryKey({ columns: [t.committeeId, t.userId] }),
@@ -94,7 +178,7 @@ export const committeeMembers = pgTable(
 		}),
 		check(
 			"committee_members_position_code",
-			sql`${t.positionCode} IN ('ANGGOTA', 'SEKDEP', 'KADEP', 'SEKRE', 'BENDAHARA', 'PIC1', 'PIC2', 'PJ')`,
+			sql`length(btrim(${t.positionCode})) > 0`,
 		),
 		index("committee_members_user_idx").on(t.userId),
 		index("committee_members_division_idx").on(t.committeeId, t.divisionId),
@@ -106,6 +190,7 @@ export const committeeRelations = defineRelationsPart(
 		committees,
 		committeeDivisions,
 		committeeMembers,
+		committeePositionCatalog,
 		user,
 		userProfiles,
 		srProfiles,
@@ -137,6 +222,12 @@ export const committeeRelations = defineRelationsPart(
 				to: r.committeeMembers.divisionId,
 			}),
 		},
+		committeePositionCatalog: {
+			members: r.many.committeeMembers({
+				from: r.committeePositionCatalog.code,
+				to: r.committeeMembers.positionCode,
+			}),
+		},
 		committeeMembers: {
 			committee: r.one.committees({
 				from: r.committeeMembers.committeeId,
@@ -146,6 +237,11 @@ export const committeeRelations = defineRelationsPart(
 			division: r.one.committeeDivisions({
 				from: r.committeeMembers.divisionId,
 				to: r.committeeDivisions.id,
+				optional: false,
+			}),
+			position: r.one.committeePositionCatalog({
+				from: r.committeeMembers.positionCode,
+				to: r.committeePositionCatalog.code,
 				optional: false,
 			}),
 			profile: r.one.userProfiles({

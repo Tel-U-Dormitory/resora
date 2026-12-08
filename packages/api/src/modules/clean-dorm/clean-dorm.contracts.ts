@@ -156,3 +156,22 @@ export const finalizeInspectionInput = inspectionTargetInput
 		version: z.number().int().positive(),
 	})
 	.strict();
+
+export const createRoomInput = z
+	.object({
+		floorId: id,
+		label: z.string().trim().min(1).max(40),
+	})
+	.strict();
+
+export const updateRoomInput = z
+	.object({
+		roomId: id,
+		label: z.string().trim().min(1).max(40).optional(),
+		isActive: z.boolean().optional(),
+		inactiveReason: z.string().trim().min(1).max(120).nullable().optional(),
+	})
+	.strict()
+	.refine((v) => v.label !== undefined || v.isActive !== undefined, {
+		message: "Perubahan kamar diperlukan.",
+	});

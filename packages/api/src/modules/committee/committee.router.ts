@@ -9,8 +9,10 @@ import {
 	listCommitteesSchema,
 	memberIdSchema,
 	memberSchema,
+	togglePositionCatalogSchema,
 	updateCommitteeSchema,
 	updateDivisionSchema,
+	upsertPositionCatalogSchema,
 } from "./committee.schema";
 import {
 	addMembers,
@@ -20,11 +22,14 @@ import {
 	deleteCommittee,
 	deleteDivision,
 	listCommittees,
+	listPositionCatalog,
 	ownCommitteeMemberships,
 	removeMember,
 	saveDivision,
 	saveMember,
+	togglePositionCatalog,
 	updateCommittee,
+	upsertPositionCatalog,
 } from "./committee.service";
 
 export const committeeRouter = router({
@@ -85,4 +90,17 @@ export const committeeRouter = router({
 	removeMember: protectedProcedure
 		.input(memberIdSchema)
 		.mutation(({ ctx, input }) => removeMember(ctx.db, ctx.identity, input)),
+	listPositionCatalog: protectedProcedure.query(({ ctx }) =>
+		listPositionCatalog(ctx.db, ctx.identity),
+	),
+	upsertPositionCatalog: protectedProcedure
+		.input(upsertPositionCatalogSchema)
+		.mutation(({ ctx, input }) =>
+			upsertPositionCatalog(ctx.db, ctx.identity, input),
+		),
+	togglePositionCatalog: protectedProcedure
+		.input(togglePositionCatalogSchema)
+		.mutation(({ ctx, input }) =>
+			togglePositionCatalog(ctx.db, ctx.identity, input),
+		),
 });

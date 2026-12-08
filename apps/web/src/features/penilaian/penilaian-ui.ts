@@ -40,6 +40,62 @@ export function formatTargetSubtitle(input: {
 	return input.departmentCode;
 }
 
+export type ParsedMissingComponent = {
+	kind: "event" | "department" | "gform" | "other";
+	badge: string;
+	title: string;
+};
+
+const EVENT_CATEGORY_BADGE: Record<string, string> = {
+	ANNUAL: "Event Tahunan · 25%",
+	MONTHLY: "Event Bulanan · 10%",
+	WEEKLY: "Event Mingguan · 10%",
+};
+
+export function parseMissingComponent(raw: string): ParsedMissingComponent {
+	const trimmed = raw.trim();
+	const eventMatch = /^Event\s+(ANNUAL|MONTHLY|WEEKLY)\s*:\s*(.+)$/i.exec(
+		trimmed,
+	);
+	if (eventMatch) {
+		const category = (eventMatch[1] ?? "").toUpperCase();
+		return {
+			kind: "event",
+			badge: EVENT_CATEGORY_BADGE[category] ?? "Event",
+			title: (eventMatch[2] ?? "").trim(),
+		};
+	}
+	if (/penilaian departemen/i.test(trimmed)) {
+		return {
+			kind: "department",
+			badge: "Departemen · 25%",
+			title: "Penilaian dari Kadep / Inti belum masuk",
+		};
+	}
+	if (/gform|formulir/i.test(trimmed)) {
+		return {
+			kind: "gform",
+			badge: "Formulir · 50%",
+			title: "Nilai formulir / GForm segedung belum masuk",
+		};
+	}
+	return {
+		kind: "other",
+		badge: "Komponen Wajib",
+		title: trimmed,
+	};
+}
+
+export function formatPeriodDisplayName(name: string): string {
+	const cleaned = name
+		.replace(
+			/\s*\((?:aktif|berjalan|final|terbuka|revisi(?:\s+terbuka)?|ditutup)\)\s*$/i,
+			"",
+		)
+		.trim();
+	return cleaned || name.trim();
+}
+
 export function formatPeriodStatusLabel(
 	status:
 		| "OPEN"
@@ -116,6 +172,16 @@ export function triggerCsvDownload(filename: string, content: string): void {
 }
 
 const errorMessages: Record<string, string> = {
+	EVENT_NOT_FINISHED:
+		"Event belum selesai. Penilaian rekan dibuka setelah event berakhir.",
+	EVENT_IN_OTHER_PERIOD:
+		"Event ini sudah dikategorikan di periode penilaian lain, jadi tidak boleh dihitung dua kali.",
+	POINT_SELF_TRANSACTION_NOT_ALLOWED:
+		"Kamu tidak dapat mengajukan poin untuk dirimu sendiri.",
+	POINT_SELF_DECISION_NOT_ALLOWED:
+		"Pengajuan poin yang kamu buat sendiri atau yang menyangkut dirimu harus diputuskan pengurus HCO lain.",
+	SELF_CORRECTION_NOT_ALLOWED:
+		"Kamu tidak dapat mengoreksi nilai milikmu sendiri.",
 	EVALUATION_ACCESS_DENIED: "Kamu belum memiliki akses ke modul Penilaian SR.",
 	HCO_REQUIRED:
 		"Aksi ini hanya dapat dilakukan oleh pengurus HCO aktif atau SUPERADMIN.",
@@ -288,4 +354,21 @@ export function formatAuditActionLabel(action: string) {
 	if (known) return known;
 	const words = action.toLowerCase().split("_").filter(Boolean).join(" ");
 	return words ? words[0].toUpperCase() + words.slice(1) : action;
+}
+
+const lockDateFormatter = new Intl.DateTimeFormat("id-ID", {
+	dateStyle: "medium",
+	timeStyle: "short",
+});
+
+/** Explains why an event evaluation cannot be submitted yet (or anymore). */
+export function eventLockMessage(task: {
+	canSubmit: boolean;
+	eventEnded: boolean;
+	endsAt: string;
+}) {
+	if (task.canSubmit) return undefined;
+	if (!task.eventEnded)
+		return `Penilaian dibuka setelah event selesai (${lockDateFormatter.format(new Date(task.endsAt))}).`;
+	return "Periode sudah final. Nilai tidak dapat dikirim lagi.";
 }

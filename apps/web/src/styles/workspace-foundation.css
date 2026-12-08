@@ -279,9 +279,9 @@ body:has(.resora-workspace) {
 	stroke: currentColor;
 }
 :root:has(.resora-workspace)
-	:is(button, [data-slot="button"]):disabled:not(.bg-transparent):not(
-		[class^="n-"]
-	) {
+	:is(button, [data-slot="button"]):disabled:not([aria-busy="true"]):not(
+		.bg-transparent
+	):not([class^="n-"]) {
 	background: var(--surface-subtle);
 	color: var(--text-secondary);
 	opacity: 1;
@@ -510,6 +510,8 @@ body:has(.resora-workspace) {
 	font-size: 0.875rem;
 	font-weight: 600;
 	color: var(--heading);
+}
+.resora-workspace main#workspace-content table th:not([class*="bg-"]) {
 	background: transparent;
 }
 .resora-workspace main#workspace-content table td {

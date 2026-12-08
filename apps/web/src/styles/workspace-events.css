@@ -54,9 +54,10 @@
 	max-width: 100%;
 	overscroll-behavior-inline: contain;
 }
-.resora-points table :is(th, td) {
+.resora-points table :is(th, td),
+.resora-workspace main#workspace-content .resora-points table :is(th, td) {
 	white-space: normal;
-	overflow-wrap: break-word;
+	overflow-wrap: anywhere;
 	word-break: normal;
 }
 @media (max-width: 767px) {

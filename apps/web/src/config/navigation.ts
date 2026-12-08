@@ -33,12 +33,13 @@ export type SidebarNavHref =
 	| "/scan"
 	| "/attendance/history"
 	| "/kebersihan-kamar"
+	| "/kebersihan-kamar/periode"
 	| "/events?view=manage"
 	| "/committees"
 	| "/penilaian"
 	| "/penilaian/isi"
 	| "/pelanggaran"
-	| "/violations/dashboard"
+	| "/violations"
 	| "/events?view=registration"
 	| "/events?view=registration-history"
 	| "/dt"
@@ -284,23 +285,31 @@ export function getSidebarGroups({
 						href: "/attendance/history",
 						icon: "history",
 					},
-					{
-						title: "Isi Formulir Penilaian",
-						href: "/penilaian/isi",
-						icon: "peerReview",
-					},
+					// Every active SR has evaluation tasks and their own recap; the
+					// management entry lives under the department group.
+					canAccessPenilaianWorkspace
+						? {
+								title: "Isi Formulir Penilaian",
+								href: "/penilaian/isi",
+								icon: "peerReview",
+							}
+						: {
+								title: "Penilaian Saya",
+								href: "/penilaian",
+								icon: "peerReview",
+							},
 				] as SidebarNavItem[])
 			: []),
 		...(isSr || isSuperadmin
 			? ([
 					{
 						title: "Pelanggaran",
-						href: "/violations/dashboard",
+						href: "/violations",
 						icon: "violations",
 						children: [
-							{ title: "Dashboard rekap", href: "/violations/dashboard" },
 							{ title: "Laporan aktif", href: "/violations" },
 							{ title: "Riwayat hapus", href: "/violations/history" },
+							{ title: "Dashboard rekap", href: "/violations/dashboard" },
 						],
 					},
 				] as SidebarNavItem[])
@@ -314,11 +323,21 @@ export function getSidebarGroups({
 					},
 					{
 						title: "Pendaftaran Event",
-						href: "/events?view=registration-history",
+						href: "#pendaftaran-event",
 						icon: "registration",
+						disabled: true,
+						badge: "Segera hadir",
 					},
 				] as SidebarNavItem[])
-			: []),
+			: isSuperadmin
+				? ([
+						{
+							title: "Kebersihan Kamar",
+							href: "/kebersihan-kamar/periode",
+							icon: "cleanliness",
+						},
+					] as SidebarNavItem[])
+				: []),
 		...(isSr || isSuperadmin
 			? ([
 					{
@@ -335,8 +354,8 @@ export function getSidebarGroups({
 						disabled: true,
 						badge: "Segera hadir",
 					},
-					canAccessDailyLog ? dailyLogItem : dailyLogPlaceholder,
-					canSubmitAspiration ? aspirationItem : aspirationPlaceholder,
+					dailyLogPlaceholder,
+					aspirationPlaceholder,
 					{
 						title: "Proyek Event",
 						href: "#proyek-event",
@@ -359,8 +378,10 @@ export function getSidebarGroups({
 				},
 				{
 					title: "Pendaftaran Event",
-					href: "/events?view=registration-history",
+					href: "#pendaftaran-event",
 					icon: "registration",
+					disabled: true,
+					badge: "Segera hadir",
 				},
 				{
 					title: "Berita Acara Harian",
@@ -369,7 +390,7 @@ export function getSidebarGroups({
 					disabled: true,
 					badge: "Segera hadir",
 				},
-				canSubmitAspiration ? aspirationItem : aspirationPlaceholder,
+				aspirationPlaceholder,
 			]
 		: [];
 
@@ -453,8 +474,10 @@ export function getSidebarGroups({
 								? ([
 										{
 											title: "Kelola pendaftaran",
-											href: "/events?view=registration",
+											href: "#kelola-pendaftaran",
 											icon: "registration",
+											disabled: true,
+											badge: "Segera hadir",
 										},
 									] as SidebarNavItem[])
 								: []),
@@ -546,7 +569,7 @@ export function isSidebarLinkActive(
 	dtEventsView = false,
 	registrationView: "manage" | "history" | null = null,
 ) {
-	if (href === "/violations/dashboard")
+	if (href === "/violations")
 		return (
 			pathname === "/violations" ||
 			pathname.startsWith("/violations/") ||

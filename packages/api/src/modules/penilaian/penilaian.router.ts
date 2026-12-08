@@ -2,34 +2,44 @@ import { z } from "zod";
 import { protectedProcedure, router } from "../../index";
 import { penilaianFormsRouter } from "./forms/forms.router";
 import {
+	annualRecapSchema,
 	configurePeriodEventSchema,
 	confirmGformImportSchema,
 	correctEvaluationScoreSchema,
 	createEvaluationPeriodSchema,
 	decidePointTransactionSchema,
+	deleteSheetSourceSchema,
 	evaluationAuditHistorySchema,
 	evaluationDashboardSummarySchema,
 	evaluationPeriodIdSchema,
 	eventEvaluationTaskSchema,
 	finalizeEvaluationPeriodSchema,
+	generateQuarterlyPeriodsSchema,
 	listAttendancePointsSchema,
 	listDepartmentTasksSchema,
 	listGformImportsSchema,
+	listModerationCommentsSchema,
 	listPointTransactionsSchema,
 	memberDetailSchema,
+	moderateCommentSchema,
 	openEvaluationRevisionSchema,
 	ownRecapSchema,
 	previewGformImportSchema,
+	previewSheetSourceSchema,
 	proposePointTransactionSchema,
 	recapFilterSchema,
 	recordAttendanceFallbackSchema,
 	setActiveEvaluationPeriodSchema,
 	submitDepartmentEvaluationSchema,
 	submitEventEvaluationSchema,
+	syncSheetSourceSchema,
 	updateEvaluationPeriodConfigSchema,
+	upsertManualEvaluationScoreSchema,
+	upsertSheetSourceSchema,
 } from "./penilaian.contracts";
 import {
 	exportEvaluationRecapCsv,
+	getAnnualEvaluationRecap,
 	getEvaluationAnalytics,
 	getEvaluationDashboardSummary,
 	getEvaluationMemberDetail,
@@ -38,12 +48,18 @@ import {
 	listEvaluationAudits,
 } from "./penilaian-analytics.service";
 import {
+	listCommentsForModeration,
+	listOwnAnonymousComments,
+	moderateComment,
+} from "./penilaian-comments.service";
+import {
 	confirmGformImport,
 	listGformImports,
 	previewGformImport,
 } from "./penilaian-import.service";
 import {
 	createEvaluationPeriod,
+	generateQuarterlyPeriods,
 	getPenilaianCapabilities,
 	listEvaluationPeriods,
 	listSrTenureOptions,
@@ -61,6 +77,7 @@ import {
 import {
 	correctEvaluationScore,
 	finalizeEvaluationPeriod,
+	getEvaluationMonitoring,
 	getPeriodCompletenessStatus,
 	listCorrectableScores,
 	openEvaluationRevision,
@@ -73,7 +90,15 @@ import {
 	listMyEventEvaluationTasks,
 	submitDepartmentEvaluation,
 	submitEventEvaluation,
+	upsertManualEvaluationScore,
 } from "./penilaian-scoring.service";
+import {
+	deleteSheetSource,
+	listSheetSources,
+	previewSheetSource,
+	syncSheetSource,
+	upsertSheetSource,
+} from "./penilaian-sheets.service";
 
 export const penilaianRouter = router({
 	forms: penilaianFormsRouter,
@@ -90,6 +115,11 @@ export const penilaianRouter = router({
 		.input(createEvaluationPeriodSchema)
 		.mutation(({ ctx, input }) =>
 			createEvaluationPeriod(ctx.db, ctx.identity, input),
+		),
+	generateQuarterlyPeriods: protectedProcedure
+		.input(generateQuarterlyPeriodsSchema)
+		.mutation(({ ctx, input }) =>
+			generateQuarterlyPeriods(ctx.db, ctx.identity, input),
 		),
 	updatePeriodConfig: protectedProcedure
 		.input(updateEvaluationPeriodConfigSchema)
@@ -136,6 +166,50 @@ export const penilaianRouter = router({
 		.mutation(({ ctx, input }) =>
 			submitDepartmentEvaluation(ctx.db, ctx.identity, input),
 		),
+	upsertManualScore: protectedProcedure
+		.input(upsertManualEvaluationScoreSchema)
+		.mutation(({ ctx, input }) =>
+			upsertManualEvaluationScore(ctx.db, ctx.identity, input),
+		),
+	listSheetSources: protectedProcedure
+		.input(evaluationPeriodIdSchema)
+		.query(({ ctx, input }) => listSheetSources(ctx.db, ctx.identity, input)),
+	upsertSheetSource: protectedProcedure
+		.input(upsertSheetSourceSchema)
+		.mutation(({ ctx, input }) =>
+			upsertSheetSource(ctx.db, ctx.identity, input),
+		),
+	deleteSheetSource: protectedProcedure
+		.input(deleteSheetSourceSchema)
+		.mutation(({ ctx, input }) =>
+			deleteSheetSource(ctx.db, ctx.identity, input),
+		),
+	previewSheetSource: protectedProcedure
+		.input(previewSheetSourceSchema)
+		.mutation(({ ctx, input }) =>
+			previewSheetSource(ctx.db, ctx.identity, input),
+		),
+	syncSheetSource: protectedProcedure
+		.input(syncSheetSourceSchema)
+		.mutation(({ ctx, input }) => syncSheetSource(ctx.db, ctx.identity, input)),
+	listCommentsForModeration: protectedProcedure
+		.input(listModerationCommentsSchema)
+		.query(({ ctx, input }) =>
+			listCommentsForModeration(ctx.db, ctx.identity, input),
+		),
+	moderateComment: protectedProcedure
+		.input(moderateCommentSchema)
+		.mutation(({ ctx, input }) => moderateComment(ctx.db, ctx.identity, input)),
+	ownAnonymousComments: protectedProcedure
+		.input(evaluationPeriodIdSchema)
+		.query(({ ctx, input }) =>
+			listOwnAnonymousComments(ctx.db, ctx.identity, input),
+		),
+	annualRecap: protectedProcedure
+		.input(annualRecapSchema)
+		.query(({ ctx, input }) =>
+			getAnnualEvaluationRecap(ctx.db, ctx.identity, input),
+		),
 	previewGformImport: protectedProcedure
 		.input(previewGformImportSchema)
 		.mutation(({ ctx, input }) =>
@@ -178,6 +252,11 @@ export const penilaianRouter = router({
 		.input(listPointTransactionsSchema)
 		.query(({ ctx, input }) =>
 			listPointTransactions(ctx.db, ctx.identity, input),
+		),
+	monitoring: protectedProcedure
+		.input(evaluationPeriodIdSchema)
+		.query(({ ctx, input }) =>
+			getEvaluationMonitoring(ctx.db, ctx.identity, input),
 		),
 	completenessStatus: protectedProcedure
 		.input(evaluationPeriodIdSchema)

@@ -13,6 +13,7 @@ import { useRef, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { PenilaianCallout, PenilaianSurface } from "../penilaian-shared";
 import { countAnsweredQuestions } from "./forms-ui";
 
 export type RenderableFormQuestion = {
@@ -100,75 +101,72 @@ export function FormFillSection({
 			ref={containerRef}
 			onSubmit={handleSubmit}
 			noValidate
-			className="space-y-3 pb-24"
+			className="space-y-4 pb-24"
 		>
-			<div className="rounded-2xl border border-border bg-surface p-4">
+			<PenilaianSurface className="space-y-1.5">
 				<p className="text-caption text-text-secondary uppercase tracking-wider">
 					SR yang dinilai
 				</p>
-				<h2 className="mt-0.5 text-foreground text-subtitle">{targetName}</h2>
+				<h2 className="text-foreground text-title">{targetName}</h2>
 				{targetMeta && (
-					<p className="mt-0.5 font-normal text-caption text-text-secondary">
+					<p className="font-normal text-caption text-text-secondary">
 						{targetMeta}
 					</p>
 				)}
 				{formTitle && (
-					<p className="mt-2 border-border border-t pt-2 text-caption text-foreground">
+					<p className="mt-2 border-border border-t pt-2.5 text-foreground text-label">
 						{formTitle}
 					</p>
 				)}
 				{formDescription && (
-					<p className="mt-1 whitespace-pre-line font-normal text-caption text-text-secondary">
+					<p className="whitespace-pre-line font-normal text-caption text-text-secondary">
 						{formDescription}
 					</p>
 				)}
-			</div>
+			</PenilaianSurface>
 
 			{validationMessage && (
-				<p
-					role="alert"
-					className="rounded-xl border border-border bg-[var(--danger-tint)] px-4 py-3 text-danger text-label"
-				>
+				<PenilaianCallout tone="danger" alert>
 					{validationMessage}
-				</p>
+				</PenilaianCallout>
 			)}
 
-			{questions.map((question, index) => {
-				const isMissing = missingIds.includes(question.id);
-				const current = answers[question.id];
-				return (
-					<section
-						key={question.id}
-						data-question-id={question.id}
-						aria-invalid={isMissing || undefined}
-						className={cn(
-							"rounded-2xl border bg-surface p-4 transition-colors",
-							isMissing
-								? "border-danger ring-2 ring-danger/20"
-								: "border-border",
-						)}
-					>
-						<div className="flex items-start justify-between gap-2">
-							<h3 className="text-foreground text-subtitle">
-								<span className="mr-1.5 text-text-secondary">{index + 1}.</span>
-								{question.title}
-								{question.required && (
-									<>
-										<span className="ml-1 text-danger" aria-hidden="true">
-											*
-										</span>
-										<span className="sr-only"> (wajib)</span>
-									</>
+			<div className="space-y-3">
+				{questions.map((question, index) => {
+					const isMissing = missingIds.includes(question.id);
+					const current = answers[question.id];
+					return (
+						<section
+							key={question.id}
+							data-question-id={question.id}
+							aria-invalid={isMissing || undefined}
+							className={cn(
+								"space-y-3 rounded-2xl bg-surface p-4 shadow-[var(--elevation-card)] transition-shadow sm:p-5",
+								isMissing && "ring-2 ring-danger/40",
+							)}
+						>
+							<div className="space-y-1">
+								<h3 className="text-foreground text-subtitle">
+									<span className="mr-1.5 text-text-secondary tabular-nums">
+										{index + 1}.
+									</span>
+									{question.title}
+									{question.required && (
+										<>
+											<span className="ml-1 text-danger" aria-hidden="true">
+												*
+											</span>
+											<span className="sr-only"> (wajib)</span>
+										</>
+									)}
+								</h3>
+								{question.description && (
+									<p className="whitespace-pre-line font-normal text-caption text-text-secondary">
+										{question.description}
+									</p>
 								)}
-							</h3>
-						</div>
-						{question.description && (
-							<p className="mt-1 whitespace-pre-line font-normal text-caption text-text-secondary">
-								{question.description}
-							</p>
-						)}
+							</div>
 
-						<div className="mt-3">
 							{question.kind === "SCALE_5" && (
 								<fieldset className="space-y-2 border-0 p-0">
 									<legend className="sr-only">{question.title}</legend>
@@ -183,10 +181,10 @@ export function FormFillSection({
 													aria-label={`${score} - ${scaleLabels[score - 1]}`}
 													onClick={() => setAnswer(question.id, score)}
 													className={cn(
-														"inline-flex size-11 items-center justify-center rounded-full border text-subtitle transition-all sm:size-12",
+														"inline-flex size-11 items-center justify-center rounded-full text-subtitle transition-all sm:size-12",
 														active
-															? "border-primary bg-primary text-primary-foreground shadow-sm"
-															: "border-border bg-surface-subtle text-foreground hover:border-primary/50",
+															? "bg-primary text-primary-foreground shadow-sm"
+															: "bg-surface-subtle text-foreground hover:bg-primary-tint hover:text-primary-text",
 													)}
 												>
 													{score}
@@ -215,8 +213,8 @@ export function FormFillSection({
 												className={cn(
 													"flex min-h-11 w-full items-center justify-between gap-2 rounded-xl border px-3.5 py-2.5 text-left text-body transition-colors",
 													active
-														? "border-primary bg-[var(--primary-tint)] font-semibold text-[var(--primary-text)]"
-														: "border-border bg-surface-subtle text-foreground hover:bg-surface-hover",
+														? "border-primary bg-primary-tint font-semibold text-primary-text"
+														: "border-transparent bg-surface-subtle text-foreground hover:bg-surface-hover",
 												)}
 											>
 												<span>{option}</span>
@@ -267,19 +265,19 @@ export function FormFillSection({
 									</p>
 								</div>
 							)}
-						</div>
 
-						{isMissing && (
-							<p className="mt-2 text-caption text-danger">
-								Pertanyaan ini wajib diisi.
-							</p>
-						)}
-					</section>
-				);
-			})}
+							{isMissing && (
+								<p className="text-caption text-danger">
+									Pertanyaan ini wajib diisi.
+								</p>
+							)}
+						</section>
+					);
+				})}
+			</div>
 
 			<div
-				className="sticky bottom-3 z-20 rounded-2xl border border-border bg-surface/95 p-3 shadow-lg backdrop-blur"
+				className="sticky bottom-3 z-20 rounded-2xl bg-surface/95 p-3.5 shadow-[var(--dock-shadow)] backdrop-blur"
 				data-slot="form-submit-bar"
 			>
 				<div className="flex items-center justify-between gap-3">
@@ -293,15 +291,15 @@ export function FormFillSection({
 					</div>
 					<Button
 						type="submit"
+						loading={isSubmitting}
 						disabled={isSubmitting || questions.length === 0}
-						className="min-h-11 px-5"
 					>
-						{isSubmitting ? "Mengirim…" : submitLabel}
+						{submitLabel}
 					</Button>
 				</div>
 				<div
 					aria-hidden="true"
-					className="mt-2.5 h-1 overflow-hidden rounded-full bg-[var(--chart-track)]"
+					className="mt-2.5 h-1.5 overflow-hidden rounded-full bg-[var(--chart-track)]"
 				>
 					<div
 						className="h-full rounded-full bg-primary transition-[width]"

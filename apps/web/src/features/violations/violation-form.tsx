@@ -6,7 +6,13 @@ import { Label } from "@resora/ui/components/label";
 import { Select } from "@resora/ui/components/select";
 import { Textarea } from "@resora/ui/components/textarea";
 import { useQuery } from "@tanstack/react-query";
-import { Building2, ImagePlus, ShieldAlert, X } from "lucide-react";
+import {
+	AlertCircle,
+	Building2,
+	ImagePlus,
+	ShieldAlert,
+	X,
+} from "lucide-react";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
@@ -49,12 +55,40 @@ function useImagePreview(file: File | null) {
 	return preview;
 }
 
+type FormFieldKey =
+	| "buildingId"
+	| "studentName"
+	| "studentNim"
+	| "violationType"
+	| "incidentDate"
+	| "description"
+	| "ktm";
+
+type FormErrors = Partial<Record<FormFieldKey, string>>;
+
+function FieldWarning({ message }: { message?: string }) {
+	if (!message) return null;
+	return (
+		<p
+			role="alert"
+			className="flex items-center gap-1.5 text-caption text-danger"
+		>
+			<AlertCircle aria-hidden="true" className="size-3.5 shrink-0" />
+			<span>{message}</span>
+		</p>
+	);
+}
+
 function EvidenceField({
 	file,
 	setFile,
+	error,
+	clearError,
 }: {
 	file: File | null;
 	setFile: (file: File | null) => void;
+	error?: string;
+	clearError: () => void;
 }) {
 	const preview = useImagePreview(file);
 	return (
@@ -89,7 +123,9 @@ function EvidenceField({
 			) : (
 				<label
 					htmlFor="violation-ktm"
-					className="flex min-h-32 cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border border-border-control border-dashed bg-surface-subtle px-4 py-6 text-center transition-colors focus-within:ring-2 focus-within:ring-primary hover:bg-[var(--primary-tint)]"
+					className={`flex min-h-32 cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border border-dashed bg-surface-subtle px-4 py-6 text-center transition-colors focus-within:ring-2 focus-within:ring-primary hover:bg-[var(--primary-tint)] ${
+						error ? "border-danger bg-danger-tint/30" : "border-border-control"
+					}`}
 				>
 					<span className="flex size-11 items-center justify-center rounded-full bg-[var(--primary-tint)] text-[var(--primary-text)]">
 						<ImagePlus aria-hidden="true" className="size-5" />
@@ -108,8 +144,12 @@ function EvidenceField({
 				type="file"
 				accept="image/jpeg,image/png,image/webp"
 				className="sr-only"
-				onChange={(event) => setFile(event.target.files?.[0] ?? null)}
+				onChange={(event) => {
+					clearError();
+					setFile(event.target.files?.[0] ?? null);
+				}}
 			/>
+			<FieldWarning message={error} />
 		</div>
 	);
 }
@@ -123,6 +163,8 @@ function Fields({
 	setBuildingId,
 	assignedBuildingName,
 	maxDate,
+	errors,
+	clearError,
 }: {
 	file: File | null;
 	setFile: (file: File | null) => void;
@@ -132,21 +174,25 @@ function Fields({
 	setBuildingId: (id: string) => void;
 	assignedBuildingName: string;
 	maxDate: string;
+	errors: FormErrors;
+	clearError: (field: FormFieldKey) => void;
 }) {
 	return (
 		<>
 			{isSr ? (
 				<div className="space-y-2">
 					<p className="text-foreground text-label">Gedung asrama pelapor</p>
-					<div className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5 rounded-xl border border-border bg-surface-subtle px-3.5 py-2.5 text-body">
-						<Building2
-							aria-hidden="true"
-							className="size-4 shrink-0 text-primary"
-						/>
-						<span className="min-w-0 font-semibold text-foreground">
-							{assignedBuildingName}
-						</span>
-						<span className="ml-auto whitespace-nowrap rounded-full bg-primary-tint px-2.5 py-0.5 text-caption text-link">
+					<div className="flex flex-col gap-2 rounded-xl border border-border bg-surface-subtle px-3.5 py-2.5 text-body sm:flex-row sm:items-center sm:justify-between">
+						<div className="flex min-w-0 items-center gap-2.5">
+							<Building2
+								aria-hidden="true"
+								className="size-4 shrink-0 text-primary"
+							/>
+							<span className="truncate font-semibold text-foreground">
+								{assignedBuildingName}
+							</span>
+						</div>
+						<span className="w-fit whitespace-nowrap rounded-full bg-primary-tint px-2.5 py-0.5 text-caption text-link">
 							Otomatis dari penugasan SR
 						</span>
 					</div>
@@ -157,9 +203,12 @@ function Fields({
 						<Label htmlFor="violation-building-select">Gedung asrama</Label>
 						<Select
 							id="violation-building-select"
-							required
+							aria-invalid={Boolean(errors.buildingId) || undefined}
 							value={buildingId}
-							onChange={(event) => setBuildingId(event.target.value)}
+							onChange={(event) => {
+								clearError("buildingId");
+								setBuildingId(event.target.value);
+							}}
 						>
 							<option value="">Pilih gedung</option>
 							{buildings.map((building) => (
@@ -168,6 +217,7 @@ function Fields({
 								</option>
 							))}
 						</Select>
+						<FieldWarning message={errors.buildingId} />
 					</div>
 				)
 			)}
@@ -177,28 +227,31 @@ function Fields({
 					<Input
 						id="student-name"
 						name="studentName"
-						required
-						minLength={1}
+						aria-invalid={Boolean(errors.studentName) || undefined}
 						maxLength={200}
+						onChange={() => clearError("studentName")}
 					/>
+					<FieldWarning message={errors.studentName} />
 				</div>
 				<div className="space-y-2">
 					<Label htmlFor="student-nim">NIM mahasiswa</Label>
 					<Input
 						id="student-nim"
 						name="studentNim"
-						required
-						minLength={1}
+						aria-invalid={Boolean(errors.studentNim) || undefined}
 						maxLength={40}
+						onChange={() => clearError("studentNim")}
 					/>
+					<FieldWarning message={errors.studentNim} />
 				</div>
 				<div className="space-y-2">
 					<Label htmlFor="violation-type">Jenis pelanggaran</Label>
 					<Select
 						id="violation-type"
 						name="violationType"
-						required
+						aria-invalid={Boolean(errors.violationType) || undefined}
 						defaultValue=""
+						onChange={() => clearError("violationType")}
 					>
 						<option value="" disabled>
 							Pilih jenis pelanggaran
@@ -209,6 +262,7 @@ function Fields({
 							</option>
 						))}
 					</Select>
+					<FieldWarning message={errors.violationType} />
 				</div>
 				<div className="space-y-2">
 					<Label htmlFor="incident-date">Tanggal kejadian</Label>
@@ -216,9 +270,11 @@ function Fields({
 						id="incident-date"
 						name="incidentDate"
 						type="date"
+						aria-invalid={Boolean(errors.incidentDate) || undefined}
 						max={maxDate || undefined}
-						required
+						onChange={() => clearError("incidentDate")}
 					/>
+					<FieldWarning message={errors.incidentDate} />
 				</div>
 			</div>
 			<div className="space-y-2">
@@ -226,13 +282,19 @@ function Fields({
 				<Textarea
 					id="violation-description"
 					name="description"
-					required
-					minLength={1}
+					aria-invalid={Boolean(errors.description) || undefined}
 					maxLength={5000}
 					rows={5}
+					onChange={() => clearError("description")}
 				/>
+				<FieldWarning message={errors.description} />
 			</div>
-			<EvidenceField file={file} setFile={setFile} />
+			<EvidenceField
+				file={file}
+				setFile={setFile}
+				error={errors.ktm}
+				clearError={() => clearError("ktm")}
+			/>
 		</>
 	);
 }
@@ -250,6 +312,15 @@ export function ViolationCreateForm({
 	const [maxDate, setMaxDate] = useState("");
 	const [confirmDraft, setConfirmDraft] = useState<DraftPayload | null>(null);
 	const [busy, setBusy] = useState(false);
+	const [errors, setErrors] = useState<FormErrors>({});
+	const clearError = (field: FormFieldKey) => {
+		setErrors((prev) => {
+			if (!prev[field]) return prev;
+			const next = { ...prev };
+			delete next[field];
+			return next;
+		});
+	};
 	const pendingSubmission = useRef<{
 		key: string;
 		payload: string;
@@ -373,40 +444,92 @@ export function ViolationCreateForm({
 					<ListSkeleton rows={4} label="Memuat pilihan gedung…" />
 				) : (
 					<form
+						noValidate
 						className="space-y-5 rounded-xl bg-surface p-4 shadow-[var(--elevation-card)] sm:p-6"
 						onSubmit={(event) => {
 							event.preventDefault();
 							if (busy) return;
 							const data = new FormData(event.currentTarget);
+							const studentName = String(data.get("studentName") ?? "").trim();
+							const studentNim = String(data.get("studentNim") ?? "").trim();
+							const violationType = String(data.get("violationType") ?? "");
+							const incidentDate = String(data.get("incidentDate") ?? "");
+							const description = String(data.get("description") ?? "").trim();
+
+							const nextErrors: FormErrors = {};
+							if (!effectiveBuildingId) {
+								nextErrors.buildingId = "Pilih gedung asrama.";
+							}
+							if (!studentName) {
+								nextErrors.studentName = "Nama mahasiswa wajib diisi.";
+							}
+							if (!studentNim) {
+								nextErrors.studentNim = "NIM mahasiswa wajib diisi.";
+							}
+							if (!violationType) {
+								nextErrors.violationType = "Pilih jenis pelanggaran.";
+							}
+							if (!incidentDate) {
+								nextErrors.incidentDate = "Tanggal kejadian wajib diisi.";
+							} else if (maxDate && incidentDate > maxDate) {
+								nextErrors.incidentDate =
+									"Tanggal kejadian tidak boleh di masa depan.";
+							}
+							if (!description) {
+								nextErrors.description = "Kronologi kejadian wajib diisi.";
+							}
 							try {
 								checkKtmFile(file, true);
-								if (!effectiveBuildingId) {
-									throw new Error("Pilih gedung asrama.");
-								}
-								const incidentDate = String(data.get("incidentDate") ?? "");
-								if (maxDate && incidentDate > maxDate) {
-									throw new Error(
-										"Tanggal kejadian tidak boleh di masa depan.",
-									);
-								}
-								setConfirmDraft({
-									studentName: String(data.get("studentName") ?? "").trim(),
-									studentNim: String(data.get("studentNim") ?? "").trim(),
-									violationType: String(
-										data.get("violationType") ?? "",
-									) as ViolationType,
-									incidentDate,
-									description: String(data.get("description") ?? "").trim(),
-									buildingId: effectiveBuildingId,
-									buildingName: selectedBuildingName,
-								});
 							} catch (failure) {
-								toast.error(
+								nextErrors.ktm =
 									failure instanceof Error
 										? failure.message
-										: violationError(failure),
-								);
+										: violationError(failure);
 							}
+
+							const firstErrorKey = (
+								[
+									"buildingId",
+									"studentName",
+									"studentNim",
+									"violationType",
+									"incidentDate",
+									"description",
+									"ktm",
+								] as const
+							).find((key) => Boolean(nextErrors[key]));
+
+							if (firstErrorKey) {
+								setErrors(nextErrors);
+								const fieldIds: Record<FormFieldKey, string> = {
+									buildingId: "violation-building-select",
+									studentName: "student-name",
+									studentNim: "student-nim",
+									violationType: "violation-type",
+									incidentDate: "incident-date",
+									description: "violation-description",
+									ktm: "violation-ktm",
+								};
+								const target = document.getElementById(fieldIds[firstErrorKey]);
+								target?.scrollIntoView({ behavior: "smooth", block: "center" });
+								target?.focus();
+								toast.error(
+									nextErrors[firstErrorKey] ??
+										"Lengkapi data yang ditandai terlebih dahulu.",
+								);
+								return;
+							}
+
+							setErrors({});
+							setConfirmDraft({
+								studentName,
+								studentNim,
+								violationType: violationType as ViolationType,
+								incidentDate,
+								description,
+								buildingId: effectiveBuildingId,
+								buildingName: selectedBuildingName,
+							});
 						}}
 					>
 						<Fields
@@ -418,6 +541,8 @@ export function ViolationCreateForm({
 							setBuildingId={setBuildingId}
 							assignedBuildingName={selectedBuildingName}
 							maxDate={maxDate}
+							errors={errors}
+							clearError={clearError}
 						/>
 						<div className="flex gap-2 border-border border-t pt-4 sm:justify-end">
 							<Button
@@ -452,8 +577,8 @@ export function ViolationCreateForm({
 						<Button
 							type="button"
 							variant="outline"
-							size="lg"
-							className="flex-1"
+							size="md"
+							className="min-w-0 flex-1 px-3"
 							disabled={busy}
 							onClick={() => setConfirmDraft(null)}
 						>
@@ -461,8 +586,8 @@ export function ViolationCreateForm({
 						</Button>
 						<Button
 							type="button"
-							size="lg"
-							className="flex-1"
+							size="md"
+							className="min-w-0 flex-1 px-3"
 							loading={busy}
 							onClick={() => {
 								if (confirmDraft) void submitConfirmed(confirmDraft);

@@ -42,6 +42,8 @@ export const cleanDormRooms = pgTable(
 			.notNull()
 			.references(() => cleanDormFloors.id),
 		label: text("label").notNull(),
+		isActive: boolean("is_active").default(true).notNull(),
+		inactiveReason: text("inactive_reason"),
 	},
 	(t) => [
 		unique("clean_dorm_rooms_floor_label_key").on(t.floorId, t.label),

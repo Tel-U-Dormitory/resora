@@ -7,6 +7,7 @@ import { TRPCClientError } from "@trpc/client";
 import {
 	ArrowLeft,
 	CheckCircle2,
+	FileText,
 	ImagePlus,
 	Info,
 	MapPin,
@@ -830,7 +831,17 @@ export default function CheckInScanner() {
 					/>
 					Scan QR
 				</h1>
-				<span className="n-scanner-round-spacer" aria-hidden="true" />
+				<button
+					type="button"
+					className="n-scanner-round"
+					onClick={openImagePicker}
+					disabled={processing || mutation.isPending}
+					aria-label="Galeri"
+					title="Pilih QR dari galeri"
+				>
+					<ImagePlus aria-hidden="true" />
+					<span className="sr-only">Galeri</span>
+				</button>
 			</header>
 
 			<div className="n-scanner-stage" aria-hidden="true">
@@ -899,13 +910,17 @@ export default function CheckInScanner() {
 					<button
 						type="button"
 						className="n-scanner-control"
-						onClick={openImagePicker}
-						disabled={processing || mutation.isPending}
+						data-warn={gpsIssue || undefined}
+						disabled={!gpsIssue}
+						onClick={() => {
+							if (!gps.current?.pending && !busy.current)
+								prepareLocation(generation.current);
+						}}
 					>
 						<span className="n-scanner-round">
-							<ImagePlus aria-hidden="true" />
+							<MapPin aria-hidden="true" />
 						</span>
-						<span>Galeri</span>
+						<span>{gpsIssue ? "Perbarui Lokasi" : "Lokasi"}</span>
 					</button>
 
 					{needsRestart ? (
@@ -931,21 +946,16 @@ export default function CheckInScanner() {
 						</div>
 					)}
 
-					<button
-						type="button"
+					<Link
+						href="/attendance/history?mode=qr#izin"
+						onClick={stop}
 						className="n-scanner-control"
-						data-warn={gpsIssue || undefined}
-						disabled={!gpsIssue}
-						onClick={() => {
-							if (!gps.current?.pending && !busy.current)
-								prepareLocation(generation.current);
-						}}
 					>
 						<span className="n-scanner-round">
-							<MapPin aria-hidden="true" />
+							<FileText aria-hidden="true" />
 						</span>
-						<span>{gpsIssue ? "Perbarui Lokasi" : "Lokasi"}</span>
-					</button>
+						<span>Izin</span>
+					</Link>
 				</div>
 				<input
 					ref={imageInput}

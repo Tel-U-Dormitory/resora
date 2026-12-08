@@ -17,11 +17,14 @@ import {
 	getLiveOperationalIdentity,
 	getUserDisplayNames,
 	hasCleanDormPeriodGrant,
+	hasSuperadminPrivilege,
 	readOperationalIdentity,
 } from "../identity/identity.public";
 import type {
 	createPeriodInput,
+	createRoomInput,
 	updatePeriodInput,
+	updateRoomInput,
 } from "./clean-dorm.contracts";
 import { isKadepAdaptif, requireInspector } from "./clean-dorm.policy";
 import { compareRoomPlacement } from "./room-order";
@@ -45,6 +48,7 @@ async function canManagePeriods(
 ) {
 	return (
 		isKadepAdaptif(identity) ||
+		hasSuperadminPrivilege(identity) ||
 		hasCleanDormPeriodGrant(tx, identity.userId, lock)
 	);
 }
@@ -73,6 +77,8 @@ export function workspace(db: Database, userId: string) {
 					floorLabel: cleanDormFloors.label,
 					roomId: cleanDormRooms.id,
 					roomLabel: cleanDormRooms.label,
+					isActive: cleanDormRooms.isActive,
+					inactiveReason: cleanDormRooms.inactiveReason,
 				})
 				.from(cleanDormFloors)
 				.leftJoin(
@@ -230,7 +236,12 @@ export function createPeriod(
 					cleanDormFloors,
 					eq(cleanDormRooms.floorId, cleanDormFloors.id),
 				)
-				.where(inArray(cleanDormFloors.buildingId, input.buildingIds));
+				.where(
+					and(
+						inArray(cleanDormFloors.buildingId, input.buildingIds),
+						eq(cleanDormRooms.isActive, true),
+					),
+				);
 			const covered = new Set(rooms.map((room) => room.buildingId));
 			for (const id of input.buildingIds) {
 				if (!buildings.has(id) || !covered.has(id)) {
@@ -299,5 +310,174 @@ export function updatePeriod(
 			code: "CONFLICT",
 			message: "Periode sudah berubah. Muat ulang sebelum menyimpan.",
 		});
+	});
+}
+
+const DEFAULT_FLOORS = [
+	{ label: "Lantai 1", floorNum: 1, roomCount: 22 },
+	{ label: "Lantai 2", floorNum: 2, roomCount: 24 },
+	{ label: "Lantai 3", floorNum: 3, roomCount: 24 },
+	{ label: "Lantai 4", floorNum: 4, roomCount: 24 },
+] as const;
+
+export function initDefaultRooms(db: Database, userId: string) {
+	return db.transaction(async (tx) => {
+		const identity = requireInspector(
+			await getLiveOperationalIdentity(tx, userId),
+		);
+		const { buildingId } = identity;
+		await getActiveBuilding(tx, buildingId);
+
+		await tx
+			.insert(cleanDormFloors)
+			.values(DEFAULT_FLOORS.map((f) => ({ buildingId, label: f.label })))
+			.onConflictDoNothing();
+
+		const floors = await tx
+			.select({ id: cleanDormFloors.id, label: cleanDormFloors.label })
+			.from(cleanDormFloors)
+			.where(eq(cleanDormFloors.buildingId, buildingId));
+		const floorByLabel = new Map(floors.map((f) => [f.label, f.id]));
+
+		const roomsToInsert: Array<{
+			floorId: string;
+			label: string;
+			isActive: boolean;
+		}> = [];
+		for (const def of DEFAULT_FLOORS) {
+			const floorId = floorByLabel.get(def.label);
+			if (!floorId) continue;
+			for (let n = 1; n <= def.roomCount; n++) {
+				roomsToInsert.push({
+					floorId,
+					label: String(def.floorNum * 100 + n),
+					isActive: true,
+				});
+			}
+		}
+		if (roomsToInsert.length > 0) {
+			await tx
+				.insert(cleanDormRooms)
+				.values(roomsToInsert)
+				.onConflictDoNothing();
+		}
+		return { created: roomsToInsert.length };
+	});
+}
+
+export function createRoom(
+	db: Database,
+	userId: string,
+	input: z.infer<typeof createRoomInput>,
+) {
+	return db.transaction(async (tx) => {
+		const identity = requireInspector(
+			await getLiveOperationalIdentity(tx, userId),
+		);
+		const [floor] = await tx
+			.select({
+				id: cleanDormFloors.id,
+				buildingId: cleanDormFloors.buildingId,
+			})
+			.from(cleanDormFloors)
+			.where(eq(cleanDormFloors.id, input.floorId));
+		if (!floor || floor.buildingId !== identity.buildingId) {
+			throw new TRPCError({
+				code: "FORBIDDEN",
+				message: "Lantai tidak berada di gedung Anda.",
+			});
+		}
+		const [existing] = await tx
+			.select({ id: cleanDormRooms.id })
+			.from(cleanDormRooms)
+			.where(
+				and(
+					eq(cleanDormRooms.floorId, input.floorId),
+					eq(cleanDormRooms.label, input.label),
+				),
+			);
+		if (existing) {
+			throw new TRPCError({
+				code: "CONFLICT",
+				message: "Nama kamar sudah ada di lantai ini.",
+			});
+		}
+		const [created] = await tx
+			.insert(cleanDormRooms)
+			.values({ floorId: input.floorId, label: input.label, isActive: true })
+			.returning({
+				id: cleanDormRooms.id,
+				label: cleanDormRooms.label,
+				isActive: cleanDormRooms.isActive,
+			});
+		return created;
+	});
+}
+
+export function updateRoom(
+	db: Database,
+	userId: string,
+	input: z.infer<typeof updateRoomInput>,
+) {
+	return db.transaction(async (tx) => {
+		const identity = requireInspector(
+			await getLiveOperationalIdentity(tx, userId),
+		);
+		const [room] = await tx
+			.select({
+				id: cleanDormRooms.id,
+				floorId: cleanDormRooms.floorId,
+				buildingId: cleanDormFloors.buildingId,
+			})
+			.from(cleanDormRooms)
+			.innerJoin(
+				cleanDormFloors,
+				eq(cleanDormFloors.id, cleanDormRooms.floorId),
+			)
+			.where(eq(cleanDormRooms.id, input.roomId));
+		if (!room || room.buildingId !== identity.buildingId) {
+			throw new TRPCError({
+				code: "FORBIDDEN",
+				message: "Kamar tidak berada di gedung Anda.",
+			});
+		}
+		if (input.label !== undefined) {
+			const [dup] = await tx
+				.select({ id: cleanDormRooms.id })
+				.from(cleanDormRooms)
+				.where(
+					and(
+						eq(cleanDormRooms.floorId, room.floorId),
+						eq(cleanDormRooms.label, input.label),
+					),
+				);
+			if (dup && dup.id !== room.id) {
+				throw new TRPCError({
+					code: "CONFLICT",
+					message: "Nama kamar sudah ada di lantai ini.",
+				});
+			}
+		}
+		const nextReason =
+			input.isActive === true
+				? null
+				: input.isActive === false
+					? (input.inactiveReason ?? "Staf")
+					: input.inactiveReason;
+		const [updated] = await tx
+			.update(cleanDormRooms)
+			.set({
+				...(input.label !== undefined ? { label: input.label } : {}),
+				...(input.isActive !== undefined ? { isActive: input.isActive } : {}),
+				...(nextReason !== undefined ? { inactiveReason: nextReason } : {}),
+			})
+			.where(eq(cleanDormRooms.id, input.roomId))
+			.returning({
+				id: cleanDormRooms.id,
+				label: cleanDormRooms.label,
+				isActive: cleanDormRooms.isActive,
+				inactiveReason: cleanDormRooms.inactiveReason,
+			});
+		return updated;
 	});
 }

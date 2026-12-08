@@ -214,8 +214,10 @@
 	background: var(--surface-subtle, var(--muted));
 	color: var(--text-secondary, var(--muted-foreground));
 }
-.resora-workspace main th {
+.resora-workspace main th:not(.whitespace-normal) {
 	white-space: nowrap;
+}
+.resora-workspace main th {
 	font-size: 0.75rem;
 	letter-spacing: 0.01em;
 }

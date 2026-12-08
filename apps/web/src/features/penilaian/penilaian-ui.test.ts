@@ -5,8 +5,10 @@ import {
 	formatAuditActionLabel,
 	formatDateRange,
 	formatPenilaianScore,
+	formatPeriodDisplayName,
 	formatPeriodStatusLabel,
 	formatTargetSubtitle,
+	parseMissingComponent,
 	penilaianErrorMessage,
 	penilaianStatusBadgeClass,
 	sampleGformCsvTemplate,
@@ -37,6 +39,48 @@ describe("penilaian UI helpers", () => {
 		expect(formatPenilaianScore(undefined)).toBe("—");
 		expect(formatPenilaianScore(158.5)).toBe("158,5");
 		expect(formatPenilaianScore(0)).toBe("0");
+	});
+
+	test("parseMissingComponent converts raw calculator labels into human-readable items", () => {
+		expect(
+			parseMissingComponent("Event MONTHLY: Rapat Kerja Triwulan II SR 14"),
+		).toEqual({
+			kind: "event",
+			badge: "Event Bulanan · 10%",
+			title: "Rapat Kerja Triwulan II SR 14",
+		});
+		expect(
+			parseMissingComponent("Event ANNUAL: Dormitory Festival 2026"),
+		).toEqual({
+			kind: "event",
+			badge: "Event Tahunan · 25%",
+			title: "Dormitory Festival 2026",
+		});
+		expect(parseMissingComponent("Penilaian Departemen (25%)")).toEqual({
+			kind: "department",
+			badge: "Departemen · 25%",
+			title: "Penilaian dari Kadep / Inti belum masuk",
+		});
+		expect(parseMissingComponent("Impor GForm SR & Maba (50%)")).toEqual({
+			kind: "gform",
+			badge: "Formulir · 50%",
+			title: "Nilai formulir / GForm segedung belum masuk",
+		});
+	});
+
+	test("formatPeriodDisplayName strips trailing status qualifiers for dropdown cleanliness", () => {
+		expect(
+			formatPeriodDisplayName("Evaluasi Triwulan II SR 14 (Berjalan)"),
+		).toBe("Evaluasi Triwulan II SR 14");
+		expect(formatPeriodDisplayName("Evaluasi Triwulan I SR 14 (Final)")).toBe(
+			"Evaluasi Triwulan I SR 14",
+		);
+		expect(formatPeriodDisplayName("Penilaian SR 14 (Aktif)")).toBe(
+			"Penilaian SR 14",
+		);
+		expect(formatPeriodDisplayName("Penilaian SR 14 (2026/2027)")).toBe(
+			"Penilaian SR 14 (2026/2027)",
+		);
 	});
 
 	test("formatPeriodStatusLabel maps period and readiness labels", () => {

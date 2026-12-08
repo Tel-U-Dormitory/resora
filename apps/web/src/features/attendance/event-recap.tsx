@@ -46,6 +46,7 @@ import {
 } from "../../components/event-feedback";
 import { refreshAttendanceQueries } from "../../utils/internal-event-queries";
 import { participantPage } from "../../utils/participant-page";
+import { EventExcuseReviewSection } from "./excuse-requests";
 
 type Participant =
 	inferRouterOutputs<AppRouter>["attendance"]["recap"]["participants"][number];
@@ -304,11 +305,23 @@ function ManualForm({
 						disabled={busy}
 						onChange={setTime}
 					/>
-					<p className="font-normal text-caption text-muted-foreground">
-						{closed
-							? `Wajib dipilih; paling lambat ${closedAt ? formatEventTime(closedAt) : "waktu penutupan"}.`
-							: "Kosongkan untuk menggunakan waktu server saat ini pada input baru."}
-					</p>
+					<div className="flex flex-wrap items-center justify-between gap-2">
+						<p className="font-normal text-caption text-muted-foreground">
+							{closed
+								? `Wajib dipilih; paling lambat ${closedAt ? formatEventTime(closedAt) : "waktu penutupan"}.`
+								: "Kosongkan untuk menggunakan waktu server saat ini pada input baru."}
+						</p>
+						{!closed && !participant.attendanceId && time && (
+							<button
+								type="button"
+								className="text-caption text-primary underline"
+								disabled={busy}
+								onClick={() => setTime("")}
+							>
+								Gunakan waktu sekarang
+							</button>
+						)}
+					</div>
 				</div>
 				<div className="space-y-1">
 					<label htmlFor="manual-reason" className="text-label">
@@ -939,6 +952,7 @@ export default function EventRecap({ eventId }: { eventId: string }) {
 						/>
 					</RecapDialog>
 				)}
+				{canManual && <EventExcuseReviewSection eventId={eventId} />}
 			</CardContent>
 		</Card>
 	);
