@@ -435,7 +435,7 @@ Remove-Item Env:RESORA_PROVISION_WEB_SMOKE
 
 ## 8. Vercel deployment preparation (Phase 8A; not deployed)
 
-Historical/optional preparation. The current production target is the Rumahweb VPS
+Historical Vercel preparation. The previous production target was the Rumahweb VPS
 configuration in section 9; the Vercel-specific settings below do not apply to VPS Compose.
 
 Current target: two Vercel Projects from this repository, `resora-web` (Root Directory `apps/web`, Next.js) and `resora-api` (Root Directory `apps/server`, Express). Enable **Include source files outside of the Root Directory in the Build Step** for both projects so pnpm workspace packages are available. Select Node.js **24.x**; each app pins that major in `engines`. Repository `vercel.json` files select the framework, `pnpm install --frozen-lockfile` and `pnpm run build`. Leave Output Directory at the framework default; do not set API output to `dist`. The native Express builder discovers `apps/server/app.mjs`, which imports generated `./dist/app.mjs` with an explicit ESM path and exports `createApp()` without opening a listener. `src/vercel-app.ts` is the bundle source; root bridge is not a tsdown input. Function packaging explicitly includes `dist/**` and `.env.schema`; the bridge sets the API working directory before Varlock loads. The existing Bun `src/index.ts`/`dist/index.mjs` listener and Dockerfiles remain available. No adapter or Vercel SDK is added to domain code. See [native Express](https://vercel.com/docs/frameworks/backend/express), [monorepos](https://vercel.com/docs/monorepos) and [Node.js versions](https://vercel.com/docs/functions/runtimes/node-js/node-js-versions).
@@ -617,7 +617,7 @@ Verification for this update:
 
 The test-only Docker container was removed after verification. No remote data/account mutation was performed. Browser/visual testing was not run; keyboard focus/return, tooltip hover, clipboard permissions, mobile sizing, dark theme and the complete administrator workflow still require manual UAT. Local commits remain on `feat/admin-account-lifecycle`, without push.
 
-## 9. Rumahweb VPS Compose production (Phase 2; not deployed)
+## 9. Rumahweb VPS Compose production (historical Phase 2)
 
 The NPM instructions below document the previous host. For the Main Server's
 production Compose ingress, use the [Coolify/Traefik installation procedure](../deploy/traefik/README.md).
@@ -736,7 +736,7 @@ database connection, NPM/VPS configuration, login/UAT, migration or deployment w
 performed. These checks do not clear the client-IP/rate-limiter go-live blocker.
 
 
-## 10. Client IP and auth limiter (Phase 3; operator verification pending)
+## 10. Client IP and auth limiter (historical NPM Phase 3)
 
 ### Investigated request paths
 
@@ -852,7 +852,7 @@ before clearing the go-live gate. No VPS/NPM settings have been changed here.
   remains pending PM review and approved operator execution.
 
 
-## 11. CI/CD production (Phase 2; implementation local, activation pending)
+## 11. Main Server CI/CD
 
 PM approved rebuilding production images from `main` and treating an approved
 merge as authorization for automatic deployment. This supersedes the old policy
@@ -865,8 +865,8 @@ landing page. These instructions do not execute a deployment or migration.
 
 | Workflow | Trigger | Result |
 | --- | --- | --- |
-| `CI — Code Quality` | PR to dev/staging/main, or reusable `workflow_call` | Frozen install, Next typegen, architecture checks, lint, typecheck, offline tests, offline load-test harness, application build |
-| `CI — Docker Build` | PR to staging | Read-only verification builds; no registry login |
+| `CI — Code Quality` | PR to dev/staging/main, or reusable `workflow_call` | Frozen install, deployment shell syntax, and `verify:pr` including offline ingress and release-engine tests |
+| `CI — Docker Build` | PR to dev/staging | Build and load each Linux image once, validate Compose and run isolated standalone verification |
 | `CD — Publish Images` | Push staging/main | Reuse Code Quality for the exact push SHA, then publish server and web |
 | `deploy` job in the publish workflow | Successful pair on main only | Enter production environment; connect to VPS only when `CD_ENABLED=true` |
 

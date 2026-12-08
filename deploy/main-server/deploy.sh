@@ -9,9 +9,9 @@ root=/var/lib/resora
 if [ "$#" = 0 ]; then
   # SSH disconnects must neither kill rollout nor break its output pipe.
   trap '' HUP
-  log=$(/usr/bin/mktemp "$root/deploy.XXXXXXXX.log")
   if /usr/bin/env -i PATH=/usr/sbin:/usr/bin:/sbin:/bin HOME=/root \
-    DOCKER_CONFIG="$root/.docker" /bin/bash /usr/local/libexec/resora/engine deploy "$root" >"$log" 2>&1; then
+    DOCKER_CONFIG="$root/.docker" RESORA_DEPLOY_LOG=1 \
+    /bin/bash /usr/local/libexec/resora/engine deploy "$root" >/dev/null 2>&1; then
     printf '%s\n' 'Healthy RESORA release committed'
   else
     printf '%s\n' 'RESORA deployment failed; operator can inspect the private host log' >&2

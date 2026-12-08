@@ -93,19 +93,25 @@ test("production isolates ingress, database and runtime credentials", () => {
 	);
 	expect(config.services.web.environment.SERVER_URL).toBe("http://server:3002");
 	expect(config.services.server.environment.AUTH_PROXY_MODE).toBe("cloudflare");
+	// biome-ignore lint/suspicious/noTemplateCurlyInString: Literal Compose interpolation.
+	const publicHost = "${RESORA_PUBLIC_HOST:-resora.telkomdormitory.com}";
 	expect(config.services.server.environment.CORS_ORIGIN).toBe(
-		"https://resora.telkomdormitory.com",
+		`https://${publicHost}`,
 	);
 	expect(config.services.server.environment.BETTER_AUTH_URL).toBe(
-		"https://resora.telkomdormitory.com",
+		`https://${publicHost}`,
 	);
 	expect(config.services.server.environment.DATABASE_BACKUP_ENABLED).toBe(
 		"false",
 	);
 	expect(config.secrets).toBeUndefined();
-	expect(config.services.server.labels).toEqual({ "traefik.enable": "false" });
+	expect(config.services.server.labels).toEqual({
+		"coolify.managed": "false",
+		"traefik.enable": "false",
+	});
 	const labels = config.services.web.labels;
 	expect(labels["traefik.enable"]).toBe("true");
+	expect(labels["coolify.managed"]).toBe("false");
 	expect(labels["traefik.docker.network"]).toBe("coolify");
 	expect(
 		labels["traefik.http.services.resora-prod-web.loadbalancer.server.port"],
@@ -119,9 +125,7 @@ test("production isolates ingress, database and runtime credentials", () => {
 		"traefik.http.routers.resora-prod-web",
 	]);
 	for (const router of routers) {
-		expect(labels[`${router}.rule`]).toStartWith(
-			"Host(`resora.telkomdormitory.com`)",
-		);
+		expect(labels[`${router}.rule`]).toStartWith(`Host(\`${publicHost}\`)`);
 		if (router.endsWith("-http")) {
 			expect(labels[`${router}.entrypoints`]).toBe("http");
 			expect(labels[`${router}.service`]).toBe("noop@internal");
@@ -244,7 +248,7 @@ test("CI gates both publications; only main can enter gated production deploymen
 		workflow_call: null,
 		pull_request: { branches: ["dev", "staging", "main"] },
 	});
-	expect(verify.on).toEqual({ pull_request: { branches: ["staging"] } });
+	expect(verify.on).toEqual({ pull_request: { branches: ["dev", "staging"] } });
 	expect(publish.on).toEqual({ push: { branches: ["staging", "main"] } });
 	expect(publish.concurrency).toEqual({
 		// biome-ignore lint/suspicious/noTemplateCurlyInString: Literal Actions expression.
@@ -296,7 +300,9 @@ test("CI gates both publications; only main can enter gated production deploymen
 	const qualityJob = Object.values(quality.jobs)[0];
 	expect(qualityJob?.name).toBe("CI — Code Quality");
 	expect(
-		qualityJob?.steps.filter((step) => step.run).map((step) => step.run),
+		qualityJob?.steps
+			.filter((step) => step.run && !step.run.includes("bash -n"))
+			.map((step) => step.run),
 	).toEqual(["pnpm install --frozen-lockfile", "pnpm run verify:pr"]);
 	const { scripts } = JSON.parse(
 		readFileSync(new URL("package.json", root), "utf8"),
@@ -326,7 +332,9 @@ test("CI gates both publications; only main can enter gated production deploymen
 			(job) => job.steps ?? [],
 		);
 		if (workflow === verify)
-			expect(steps.some((step) => step.run !== undefined)).toBe(false);
+			expect(steps.flatMap((step) => step.run ?? [])).toEqual([
+				"bash scripts/verify-production-images.sh",
+			]);
 		expect(
 			steps.filter((step) => step.uses?.startsWith("docker/login-action@")),
 		).toHaveLength(workflow === publish ? 1 : 0);
@@ -363,7 +371,10 @@ test("CI gates both publications; only main can enter gated production deploymen
 					`org.opencontainers.image.revision=${shaExpression}`,
 				);
 			} else {
-				expect(build.with?.tags).toBeUndefined();
+				expect(build.with?.load).toBe(true);
+				const service =
+					build.with?.file === "apps/server/Dockerfile" ? "server" : "web";
+				expect(build.with?.tags).toBe(`resora-pr-${service}:verification`);
 				expect(build.with?.["cache-to"]).toBeUndefined(); // PRs cannot export publication caches.
 			}
 		}

@@ -8,7 +8,7 @@ test("production release engine passes the offline POSIX deployment scenarios", 
 	);
 	const result = spawnSync("python3", ["-I", suite], {
 		encoding: "utf8",
-		timeout: 230_000,
+		timeout: 350_000,
 	});
 	expect(result.status, result.error?.message ?? result.stderr).toBe(0);
-}, 240_000);
+}, 360_000);

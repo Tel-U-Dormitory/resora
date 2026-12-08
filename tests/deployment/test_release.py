@@ -45,10 +45,11 @@ def mock(tool, args):
             os.kill(os.getppid(), signal.SIGTERM)
     elif tool == "curl":
         proof = sys.stdin.read().strip().split(": ", 1)[1]
-        match = re.fullmatch(r"https://resora\.telkomdormitory\.com/api/deployment-ready\?nonce=([0-9a-f]{64})", args[-1])
+        release = root / "releases" / active
+        host = (release / "public-host").read_text().strip()
+        match = re.fullmatch(r"https://" + re.escape(host) + r"/api/deployment-ready\?nonce=([0-9]{10}\.[0-9a-f]{64})", args[-1])
         assert match and "-k" not in args and "--insecure" not in args
         nonce = match.group(1)
-        release = root / "releases" / active
         key = bytes.fromhex((release / ".private/production/smoke.key").read_text().strip())
 
         def sign(message):
@@ -79,6 +80,8 @@ def mock(tool, args):
             sys.exit(1)
         if "revision" in args[-1]:
             print("e" * 40 if "WRONG_LABEL" in faults else SHAS[(int(value[7]) - 1) // 2])
+        elif "coolify.managed" in args[-1]:
+            print("false" if "NO_IMAGE_EXCLUSION" in faults else "true")
         else:
             print(value)
     elif args[:2] == ["image", "rm"]:
@@ -180,7 +183,9 @@ class ReleaseTests(unittest.TestCase):
         return path.read_text() if path.exists() else ""
 
     def test_digest_first_bootstrap_and_manual_rollback(self):
+        (self.root / "public-host").write_text("resora-rehearsal.example\n")
         baseline = self.bootstrap()
+        self.assertIn("https://resora-rehearsal.example/api/deployment-ready", self.calls())
         self.assertLess(self.calls().index("docker pull ghcr.io/tel-u-dormitory/resora-server@"), self.calls().index(" up "))
         self.assertEqual(self.state()[1:], ["-", "0"])
         self.assert_success(self.engine_run("deploy", manifest()))
@@ -212,7 +217,7 @@ class ReleaseTests(unittest.TestCase):
         self.assertNotIn("docker compose ", self.calls())
 
     def test_first_candidate_never_becomes_baseline_on_failure(self):
-        for fault in ("BAD_NETWORK", "LOW_DISK", "FAIL_PULL", "WRONG_LABEL"):
+        for fault in ("BAD_NETWORK", "LOW_DISK", "FAIL_PULL", "WRONG_LABEL", "NO_IMAGE_EXCLUSION"):
             with self.subTest(fault=fault):
                 self.assertNotEqual(self.engine_run("bootstrap", manifest(0), fault).returncode, 0)
                 self.assertNotIn(" up ", self.calls())
@@ -221,6 +226,16 @@ class ReleaseTests(unittest.TestCase):
         self.assertIn(b"Incomplete first installation removed", result.stdout)
         self.assertFalse((self.root / "state").exists())
         self.assertFalse((self.root / "active").exists())
+
+    def test_slow_manifest_never_holds_lock_and_times_out(self):
+        with subprocess.Popen(["/bin/bash", self.engine, "deploy", self.root],
+                              stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                              stderr=subprocess.PIPE, env=self.env) as sender:
+            sender.stdin.write(b"resora-release-v1 ")
+            sender.stdin.flush()
+            self.assert_success(self.engine_run("status"))
+            self.assertNotEqual(sender.wait(timeout=20), 0)
+            self.assertIn(b"Release manifest rejected", sender.stderr.read())
 
     def test_interrupted_bootstrap_can_recover_and_retry(self):
         self.assertNotEqual(self.engine_run("bootstrap", manifest(0), "CRASH").returncode, 0)

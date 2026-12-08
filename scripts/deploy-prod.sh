@@ -7,6 +7,10 @@ mode=${1:-}; root=${2:-}
 valid_id() { [[ $1 =~ ^[0-9]{1,10}-[0-9a-f]{40}-[a-zA-Z0-9]{6}$ ]]; }
 valid_sha() { [[ $1 =~ ^[0-9a-f]{40}$ ]]; }
 valid_digest() { [[ $1 =~ ^sha256:[0-9a-f]{64}$ ]]; }
+default_public_host=resora.telkomdormitory.com
+valid_host() {
+  [[ ${#1} -le 253 && $1 =~ ^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]([a-z0-9-]{0,61}[a-z0-9])?$ ]]
+}
 valid_run() { [[ $1 =~ ^(0|[1-9][0-9]{0,9})$ ]]; }
 
 # Validate each ancestor. Protected directories make subsequent opens race-safe against the SSH user.
@@ -34,10 +38,35 @@ if [[ -e $root/.docker || -L $root/.docker ]]; then
   if [[ -e $root/.docker/config.json || -L $root/.docker/config.json ]]; then private_file "$root/.docker/config.json"; fi
   [[ ! -e $root/.docker/cli-plugins && ! -L $root/.docker/cli-plugins ]] || die 'Only host-installed Docker CLI plugins are allowed'
 fi
+read_manifest() {
+  # Bound both bytes and time, including NULs and trailing lines. Output only validated fields.
+  local manifest
+  manifest=$(timeout 15s python3 -I -c 'import re, sys
+data = sys.stdin.buffer.read(257)
+pattern = rb"resora-release-v1 ([a-f0-9]{40}) (0|[1-9][0-9]{0,9}) (sha256:[a-f0-9]{64}) (sha256:[a-f0-9]{64})\n"
+match = re.fullmatch(pattern, data)
+if not match:
+    sys.exit("Invalid release manifest")
+print(b" ".join(match.groups()).decode("ascii"))') || die 'Release manifest rejected'
+  read -r sha run web server <<< "$manifest"
+}
+if [[ $mode = deploy || $mode = bootstrap ]]; then
+  [[ $# = 2 ]] || die 'Unexpected deployment arguments'
+  read_manifest
+  candidate_sha=$sha; candidate_web=$web; candidate_server=$server
+fi
 lock=$root/.deploy.lock
 if [[ -e $lock || -L $lock ]]; then protected "$lock"; [[ -f $lock ]] || die 'Invalid lock file'; fi
 exec 9>"$lock"
 flock -n 9 || die 'Another deployment/rollback is active'
+if [[ $mode = deploy && ${RESORA_DEPLOY_LOG:-} = 1 ]]; then
+  log=$root/deploy.log
+  if [[ -e $log || -L $log ]]; then
+    protected "$log"
+    [[ -f $log && $(stat -c %a -- "$log") = 600 ]] || die 'Invalid private deploy log'
+  fi
+  exec >"$log" 2>&1
+fi
 mkdir -p -- "$root/releases"
 protected "$root/releases"
 [[ -d $root/releases ]] || die 'Invalid releases directory'
@@ -74,6 +103,12 @@ read_release() {
   done
   for service in web server; do private_file "$release/.private/production/$service.env"; done
   private_file "$release/.private/production/smoke.key"
+  public_host=$default_public_host
+  if [[ -e $release/public-host || -L $release/public-host ]]; then
+    protected "$release/public-host"
+    public_host=$(<"$release/public-host")
+    valid_host "$public_host" || die 'Invalid release hostname'
+  fi
   sha=$(<"$release/sha"); web=$(<"$release/web.digest"); server=$(<"$release/server.digest")
   valid_sha "$sha" && valid_digest "$web" && valid_digest "$server" && [[ $1 = *-"$sha"-* ]] || die 'Invalid release metadata'
 }
@@ -81,7 +116,7 @@ repository() { printf 'ghcr.io/tel-u-dormitory/resora-%s' "$1"; }
 image() { printf '%s@%s' "$(repository "$1")" "${!1}"; }
 retainer() { printf 'resora-retain-%s-%s' "$1" "$2"; }
 compose() {
-  RESORA_IMAGE_TAG=$sha docker compose --env-file /dev/null --project-name resora-prod \
+  RESORA_PUBLIC_HOST=$public_host RESORA_IMAGE_TAG=$sha docker compose --env-file /dev/null --project-name resora-prod \
     --project-directory "$release" -f "$release/compose.yml" -f "$release/images.yml" "$@"
 }
 healthy() {
@@ -102,13 +137,15 @@ verify_images() {
   done
 }
 retain_images() {
-  local service expected revision
+  local service expected revision exclusion
   for service in web server; do
     expected=$(image_id "$service") || return 1
     revision=$(docker image inspect "$(image "$service")" --format '{{index .Config.Labels "org.opencontainers.image.revision"}}') || return 1
     [[ -n $expected && $revision = "$sha" ]] || return 1
+    exclusion=$(docker image inspect "$(image "$service")" --format '{{index .Config.Labels "coolify.managed"}}') || return 1
+    [[ $exclusion = true ]] || return 1
     docker create --pull never --network none --name "$(retainer "$1" "$service")" \
-      --label dev.resora.release-retention=true "$(image "$service")" >/dev/null || return 1
+      --label coolify.managed=false --label dev.resora.release-retention=true "$(image "$service")" >/dev/null || return 1
   done
 }
 retained() {
@@ -122,13 +159,16 @@ retained() {
 smoke() {
   # TLS is verified through public DNS. The authenticated random challenge proves host and freshness.
   local nonce proof response expected
-  nonce=$(openssl rand -hex 32) || return 1
+  local timestamp random
+  timestamp=$(date +%s) || return 1
+  random=$(openssl rand -hex 32) || return 1
+  nonce=$timestamp.$random
   proof=$(sign_probe "check:$nonce") || return 1
   expected=$(sign_probe "ready:$nonce:$sha:$web:$server") || return 1
   response=$(printf 'X-Resora-Release-Proof: %s\n' "$proof" |
     curl -q --silent --show-error --fail --proto '=https' --connect-timeout 5 --max-time 10 --max-filesize 128 \
       --header @- --header 'Cache-Control: no-cache, no-store' --write-out ':%{http_code}' \
-      "https://resora.telkomdormitory.com/api/deployment-ready?nonce=$nonce") || return 1
+      "https://$public_host/api/deployment-ready?nonce=$nonce") || return 1
   [[ $response = "$expected:200" ]]
 }
 wait_for_origin() {
@@ -173,18 +213,6 @@ no_stack() {
   containers=$(docker ps -aq --filter label=com.docker.compose.project=resora-prod) || return 1
   [[ -z $containers ]]
 }
-read_manifest() {
-  # Bound both bytes and time, including NULs and trailing lines. Output only validated fields.
-  local manifest
-  manifest=$(timeout 15s python3 -I -c 'import re, sys
-data = sys.stdin.buffer.read(257)
-pattern = rb"resora-release-v1 ([a-f0-9]{40}) (0|[1-9][0-9]{0,9}) (sha256:[a-f0-9]{64}) (sha256:[a-f0-9]{64})\n"
-match = re.fullmatch(pattern, data)
-if not match:
-    sys.exit("Invalid release manifest")
-print(b" ".join(match.groups()).decode("ascii"))') || die 'Release manifest rejected'
-  read -r sha run web server <<< "$manifest"
-}
 check_space() {
   local docker_root docker_free release_free docker_min=8388608 release_min=1048576
   docker_root=$(docker info --format '{{.DockerRootDir}}') || die 'Cannot inspect Docker data root'
@@ -197,6 +225,12 @@ check_space() {
   ((release_free >= release_min)) || die 'Insufficient deployment-root space for snapshots and logs'
 }
 prepare_release() {
+  public_host=$default_public_host
+  if [[ -e $root/public-host || -L $root/public-host ]]; then
+    protected "$root/public-host"
+    public_host=$(<"$root/public-host")
+    valid_host "$public_host" || die 'Invalid host-owned public hostname'
+  fi
   local service key template=$root/docker-compose.prod.yml runtime=$root/.private/production
   protected "$template"
   [[ -f $template ]] || die 'Missing host Compose template'
@@ -216,6 +250,7 @@ prepare_release() {
   for service in web server; do install -m 600 -- "$runtime/$service.env" "$release/.private/production/$service.env"; done
   install -m 600 -- "$runtime/smoke.key" "$release/.private/production/smoke.key"
   printf '\nRESORA_RELEASE_PROBE_KEY=%s\n' "$key" >> "$release/.private/production/web.env"
+  printf '%s\n' "$public_host" > "$release/public-host"
   printf '%s\n' "$sha" > "$release/sha"
   printf '%s\n' "$web" > "$release/web.digest"
   printf '%s\n' "$server" > "$release/server.digest"
@@ -275,8 +310,6 @@ case $mode in
 esac
 
 if [[ $mode = deploy || $mode = bootstrap ]]; then
-  read_manifest
-  candidate_sha=$sha; candidate_web=$web; candidate_server=$server
   if [[ $mode = bootstrap ]]; then
     [[ -z $current && $run = 0 ]] || die 'Bootstrap requires no baseline and workflow run 0'
   else

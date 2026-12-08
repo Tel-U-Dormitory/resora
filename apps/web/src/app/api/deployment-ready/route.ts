@@ -6,6 +6,9 @@ export const runtime = "nodejs";
 
 const digest = /^sha256:[0-9a-f]{64}$/;
 const hex = /^[0-9a-f]{64}$/;
+const challengePattern = /^([0-9]{10})\.[0-9a-f]{64}$/;
+const usedChallenges = new Map<string, number>();
+const lifetimeSeconds = 30;
 
 function response(status: number, proof?: string) {
 	return new Response(proof, {
@@ -18,6 +21,8 @@ function response(status: number, proof?: string) {
 }
 
 export async function GET(request: Request) {
+	if (request.method !== "GET" || request.url.length > 512)
+		return response(404);
 	const env = process.env;
 	const key = env.RESORA_RELEASE_PROBE_KEY ?? "";
 	const sha = env.RESORA_RELEASE_SHA ?? "";
@@ -25,10 +30,11 @@ export async function GET(request: Request) {
 	const server = env.RESORA_RELEASE_SERVER_DIGEST ?? "";
 	const { searchParams } = new URL(request.url);
 	const nonce = searchParams.get("nonce") ?? "";
+	const challenge = challengePattern.exec(nonce);
 	const proof = request.headers.get("x-resora-release-proof") ?? "";
 	if (
 		!hex.test(key) ||
-		!hex.test(nonce) ||
+		!challenge ||
 		!hex.test(proof) ||
 		searchParams.size !== 1 ||
 		!/^[0-9a-f]{40}$/.test(sha) ||
@@ -40,6 +46,16 @@ export async function GET(request: Request) {
 		createHmac("sha256", Buffer.from(key, "hex")).update(message).digest();
 	if (!timingSafeEqual(sign(`check:${nonce}`), Buffer.from(proof, "hex")))
 		return response(404);
+	const now = Math.floor(Date.now() / 1_000);
+	const issuedAt = Number(challenge[1]);
+	const expiresAt = issuedAt + lifetimeSeconds;
+	if (issuedAt > now + 5 || expiresAt <= now) return response(404);
+	for (const [consumed, expiry] of usedChallenges) {
+		if (expiry <= now) usedChallenges.delete(consumed);
+	}
+	if (usedChallenges.has(nonce) || usedChallenges.size >= 128)
+		return response(404);
+	usedChallenges.set(nonce, expiresAt);
 	try {
 		const ready = await fetch(`${getServerUrl(undefined)}/deployment-ready`, {
 			cache: "no-store",

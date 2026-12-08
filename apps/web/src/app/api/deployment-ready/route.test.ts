@@ -1,9 +1,11 @@
 import { afterEach, beforeEach, expect, spyOn, test } from "bun:test";
-import { createHmac } from "node:crypto";
+import { createHmac, randomBytes } from "node:crypto";
 import { GET } from "./route";
 
 const key = "10".repeat(32);
-const nonce = "20".repeat(32);
+let nonce: string;
+const challengeAt = (offset: number) =>
+	`${Math.floor(Date.now() / 1_000) + offset}.${randomBytes(32).toString("hex")}`;
 const sha = "a".repeat(40);
 const web = `sha256:${"c".repeat(64)}`;
 const server = `sha256:${"d".repeat(64)}`;
@@ -19,6 +21,7 @@ const sign = (text: string) =>
 	createHmac("sha256", Buffer.from(key, "hex")).update(text).digest("hex");
 
 beforeEach(() => {
+	nonce = challengeAt(0);
 	for (const [name, value] of Object.entries(environment)) {
 		previous[name] = process.env[name];
 		process.env[name] = value;
@@ -57,11 +60,31 @@ test("only the authenticated fresh challenge receives a private non-cacheable re
 		expect(await response.text()).toBe(
 			sign(["ready", nonce, sha, web, server].join(":")),
 		);
+		expect((await GET(probe(sign(`check:${nonce}`)))).status).toBe(404);
 		expect(fetch).toHaveBeenCalledWith("http://server:3002/deployment-ready", {
 			cache: "no-store",
 			redirect: "error",
 			signal: expect.any(AbortSignal),
 		});
+		expect(fetch).toHaveBeenCalledTimes(1);
+	} finally {
+		fetch.mockRestore();
+	}
+});
+
+test("expired, future and oversized challenges fail before contacting Express", async () => {
+	const fetch = spyOn(globalThis, "fetch");
+	try {
+		for (const offset of [-60, 60]) {
+			nonce = challengeAt(offset);
+			expect((await GET(probe(sign(`check:${nonce}`)))).status).toBe(404);
+		}
+		nonce = challengeAt(0);
+		expect(
+			(await GET(probe(sign(`check:${nonce}`), `&x=${"x".repeat(600)}`)))
+				.status,
+		).toBe(404);
+		expect(fetch).not.toHaveBeenCalled();
 	} finally {
 		fetch.mockRestore();
 	}
