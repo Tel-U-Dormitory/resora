@@ -1,0 +1,114 @@
+name: F3 - Rehearsal Image Publication
+
+on:
+  push:
+    branches:
+      - rehearsal/f3-publish
+
+permissions:
+  contents: read
+  packages: write
+
+concurrency:
+  group: resora-f3-rehearsal-publication
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    name: ${{ matrix.pair.slot }}-${{ matrix.service }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+
+    strategy:
+      fail-fast: false
+      max-parallel: 3
+      matrix:
+        service: [web, server]
+        pair:
+          - slot: bootstrap
+            revision: d4435d43880e06ee237480cdd65351959133c749
+          - slot: rollout
+            revision: 97fe017405a27d043ec7071ada9eeb0787d4674e
+          - slot: unhealthy
+            revision: 23e5eacbf65ded56a220284bc0f826cdb4d11110
+
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ matrix.pair.revision }}
+          persist-credentials: false
+
+      - name: Verify checkout revision
+        shell: bash
+        run: |
+          test "$(git rev-parse HEAD)" = "${{ matrix.pair.revision }}"
+          test -z "$(git status --porcelain)"
+
+      - uses: docker/setup-buildx-action@v4
+
+      - uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build server
+        if: matrix.service == 'server'
+        id: server
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: apps/server/Dockerfile
+          platforms: linux/amd64
+          push: true
+          tags: ghcr.io/tel-u-dormitory/resora-server:rehearsal-f3-${{ matrix.pair.slot }}-${{ matrix.pair.revision }}
+          cache-from: type=gha,scope=resora-server
+          labels: |
+            org.opencontainers.image.source=https://github.com/Tel-U-Dormitory/resora
+            org.opencontainers.image.revision=${{ matrix.pair.revision }}
+            coolify.managed=true
+          secret-files: |
+            web_env=apps/web/.env.example
+            server_env=apps/server/.env.example
+
+      - name: Build web
+        if: matrix.service == 'web'
+        id: web
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: apps/web/Dockerfile
+          platforms: linux/amd64
+          push: true
+          tags: ghcr.io/tel-u-dormitory/resora-web:rehearsal-f3-${{ matrix.pair.slot }}-${{ matrix.pair.revision }}
+          cache-from: type=gha,scope=resora-web
+          labels: |
+            org.opencontainers.image.source=https://github.com/Tel-U-Dormitory/resora
+            org.opencontainers.image.revision=${{ matrix.pair.revision }}
+            coolify.managed=true
+          build-args: |
+            NEXT_PUBLIC_SERVER_URL=/
+            API_UPSTREAM_URL=http://server:3000
+            SERVER_URL=http://server:3000
+          secret-files: |
+            web_env=apps/web/.env.example
+            server_env=apps/server/.env.example
+
+      - name: Record published digest
+        shell: bash
+        env:
+          DIGEST: ${{ steps.web.outputs.digest || steps.server.outputs.digest }}
+          SLOT: ${{ matrix.pair.slot }}
+          REVISION: ${{ matrix.pair.revision }}
+          SERVICE: ${{ matrix.service }}
+        run: |
+          [[ "$DIGEST" =~ ^sha256:[0-9a-f]{64}$ ]]
+          {
+            echo "### $SLOT - $SERVICE"
+            echo ""
+            echo "Revision: $REVISION"
+            echo ""
+            echo "Digest: $DIGEST"
+            echo ""
+            echo "Image: ghcr.io/tel-u-dormitory/resora-$SERVICE@$DIGEST"
+          } >> "$GITHUB_STEP_SUMMARY"
