@@ -16,6 +16,8 @@ import { createContext } from "./context";
 import { DatabaseBackupError, type DownloadBackup } from "./database-backup";
 import { createPublicAspirationRouter } from "./public-aspiration";
 import { createPublicCmsRouter } from "./public-cms";
+import { createPublicDirectoryRouter } from "./public-directory";
+import { createPublicOpenApiRouter } from "./public-openapi";
 
 export function resolveClientIp(
 	remoteAddress: string | undefined,
@@ -267,7 +269,13 @@ export function createApp(
 		next();
 	});
 	// Public landing-page delivery: mounted before the credentialed CORS policy.
-	app.use("/api/public/cms", createPublicCmsRouter(services));
+	// Canonical versioned prefix per PM rule: /api/v1/public/cms/*
+	const publicCmsRouter = createPublicCmsRouter(services);
+	app.use("/api/v1/public/cms", createPublicDirectoryRouter(services));
+	app.use("/api/v1/public/cms", createPublicOpenApiRouter());
+	app.use("/api/v1/public/cms", publicCmsRouter);
+	// Legacy unversioned alias retained temporarily for backward compatibility.
+	app.use("/api/public/cms", publicCmsRouter);
 	app.use("/api/public/aspirasi", createPublicAspirationRouter(services));
 	app.use("/trpc", (_req, res, next) => {
 		// A streamed response can fail after it has started (for example when

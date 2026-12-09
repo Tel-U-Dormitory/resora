@@ -13,6 +13,10 @@ test("same-origin proxy exposes only auth, tRPC, the public read APIs and the ex
 			destination: "https://api.example.test/trpc/:path*",
 		},
 		{
+			source: "/api/v1/public/cms/:path*",
+			destination: "https://api.example.test/api/v1/public/cms/:path*",
+		},
+		{
 			source: "/api/public/cms/:path*",
 			destination: "https://api.example.test/api/public/cms/:path*",
 		},

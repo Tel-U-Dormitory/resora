@@ -49,6 +49,13 @@ export type ObjectStorage = {
 		bytes: Uint8Array;
 		contentType: string | undefined;
 	}>;
+	getPrivateObjectHeadBytes?: (
+		key: string,
+		maxBytes: number,
+	) => Promise<{
+		bytes: Uint8Array;
+		contentType: string | undefined;
+	}>;
 	copyPrivateObject: (
 		sourceKey: string,
 		targetKey: string,
@@ -186,6 +193,23 @@ export function createR2Storage(config: R2StorageConfig) {
 				bytes.byteLength > maxBytes
 			)
 				throw new Error("Object size changed or exceeds limit");
+			return { bytes, contentType: result.ContentType };
+		},
+		getPrivateObjectHeadBytes: async (key: string, maxBytes: number) => {
+			assertObjectKey(key);
+			if (!Number.isSafeInteger(maxBytes) || maxBytes < 1)
+				throw new Error("Invalid object size limit");
+			const result = await client.send(
+				new GetObjectCommand({
+					Bucket: config.privateBucket,
+					Key: key,
+					Range: `bytes=0-${maxBytes - 1}`,
+				}),
+			);
+			if (!result.Body) throw new Error("Object has no body");
+			const bytes = await result.Body.transformToByteArray();
+			if (bytes.byteLength > maxBytes)
+				throw new Error("Range response exceeded requested head size");
 			return { bytes, contentType: result.ContentType };
 		},
 		copyPrivateObject: async (

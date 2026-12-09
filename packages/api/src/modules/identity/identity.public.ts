@@ -1,4 +1,4 @@
-import { randomBytes } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import { type AuthConfig, createAuth } from "@resora/auth";
 import {
 	type ActiveIdentity,
@@ -778,4 +778,147 @@ export async function readOrganizationSummary(
 			leaderCount: leaders.get(department.code) ?? 0,
 		})),
 	};
+}
+
+// Canonical building slug shared by /api/v1/public/cms/buildings and /api/v1/public/cms/senior-residents.
+export function toPublicBuildingSlug(code: string) {
+	const normalized = code
+		.trim()
+		.toLowerCase()
+		.replace(/[^a-z0-9]+/g, "-")
+		.replace(/^-+|-+$/g, "");
+	return `gedung-${normalized || "unknown"}`;
+}
+
+// One-way, domain-separated hash of internal userId: stable across renames and period
+// transitions while never exposing NIM, raw userId, or sequential index IDs.
+export function deriveStablePublicSrSlug(userId: string) {
+	const digest = createHash("sha256")
+		.update(`resora:public-sr-slug:v1:${userId}`)
+		.digest("hex")
+		.slice(0, 12);
+	return `sr-${digest}`;
+}
+
+export type ActiveSrPeriodSummary = {
+	id: string;
+	name: string;
+	startsOn: string;
+	endsOn: string;
+};
+
+export function selectAuthoritativeCurrentSrPeriod<
+	T extends ActiveSrPeriodSummary,
+>(activePeriods: readonly T[]): { period: T | null; overlappingCount: number } {
+	if (!activePeriods.length) return { period: null, overlappingCount: 0 };
+	if (activePeriods.length === 1) {
+		return { period: activePeriods[0] ?? null, overlappingCount: 0 };
+	}
+	const sorted = [...activePeriods].sort(
+		(a, b) =>
+			b.startsOn.localeCompare(a.startsOn) ||
+			b.endsOn.localeCompare(a.endsOn) ||
+			a.id.localeCompare(b.id),
+	);
+	return {
+		period: sorted[0] ?? null,
+		overlappingCount: activePeriods.length,
+	};
+}
+
+export type PublicCurrentSrRosterItem = {
+	slug: string;
+	name: string;
+	role: string;
+	buildingCode: string;
+	buildingSlug: string;
+	buildingName: string;
+	periodLabel: string;
+};
+
+// Public-safe current-period active SR roster for CMS /api/v1/public/cms/senior-residents.
+// Uses Asia/Jakarta inclusive calendar dates and strictly omits NIM, userId, email,
+// phone, room, password flags, and inactive/previous-period records.
+export async function getPublicCurrentSrRoster(
+	db: Database | DatabaseTransaction,
+): Promise<{
+	periodLabel: string | null;
+	overlappingPeriodCount: number;
+	items: PublicCurrentSrRosterItem[];
+}> {
+	const jakartaToday = sql`(CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Jakarta')::date`;
+	const activePeriods = await db
+		.select({
+			id: srPeriods.id,
+			name: srPeriods.name,
+			startsOn: srPeriods.startsOn,
+			endsOn: srPeriods.endsOn,
+		})
+		.from(srPeriods)
+		.where(
+			and(
+				sql`${srPeriods.startsOn} <= ${jakartaToday}`,
+				sql`${srPeriods.endsOn} >= ${jakartaToday}`,
+			),
+		);
+	const { period, overlappingCount } =
+		selectAuthoritativeCurrentSrPeriod(activePeriods);
+	if (!period) {
+		return { periodLabel: null, overlappingPeriodCount: 0, items: [] };
+	}
+	if (overlappingCount > 1) {
+		console.warn("IDENTITY_OVERLAPPING_ACTIVE_SR_PERIODS", {
+			overlappingCount,
+			selectedPeriodId: period.id,
+		});
+	}
+	const rows = await db
+		.select({
+			userId: user.id,
+			name: user.name,
+			departmentCode: srProfiles.departmentCode,
+			positionCode: srProfiles.positionCode,
+			positionName: positions.name,
+			buildingCode: buildings.code,
+			buildingName: buildings.name,
+		})
+		.from(srPeriodMemberships)
+		.innerJoin(
+			userProfiles,
+			eq(userProfiles.userId, srPeriodMemberships.userId),
+		)
+		.innerJoin(user, eq(user.id, userProfiles.userId))
+		.innerJoin(srProfiles, eq(srProfiles.userId, userProfiles.userId))
+		.innerJoin(departments, eq(departments.code, srProfiles.departmentCode))
+		.innerJoin(positions, eq(positions.code, srProfiles.positionCode))
+		.innerJoin(buildings, eq(buildings.id, srProfiles.buildingId))
+		.where(
+			and(
+				eq(srPeriodMemberships.periodId, period.id),
+				eq(userProfiles.actor, "SR"),
+				eq(userProfiles.isActive, true),
+				eq(departments.isActive, true),
+				eq(positions.isActive, true),
+				eq(buildings.isActive, true),
+			),
+		);
+	const periodLabel = period.name.trim();
+	const items: PublicCurrentSrRosterItem[] = [];
+	for (const row of rows) {
+		if (!isValidSrAssignment(row.departmentCode, row.positionCode)) continue;
+		const name = row.name.trim();
+		const role = row.positionName.trim();
+		const buildingName = row.buildingName.trim();
+		if (!name || !role || !buildingName || !periodLabel) continue;
+		items.push({
+			slug: deriveStablePublicSrSlug(row.userId),
+			name,
+			role,
+			buildingCode: row.buildingCode,
+			buildingSlug: toPublicBuildingSlug(row.buildingCode),
+			buildingName,
+			periodLabel,
+		});
+	}
+	return { periodLabel, overlappingPeriodCount: overlappingCount, items };
 }

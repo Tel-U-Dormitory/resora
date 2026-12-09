@@ -1003,6 +1003,7 @@ test("Cloudflare API rejects untrusted and duplicate metadata before auth or tRP
 		for (const path of [
 			"/trpc/identity.session",
 			"/trpc/healthCheck",
+			"/api/v1/public/cms/taxonomy",
 			"/api/public/cms/taxonomy",
 			"/api/admin/database-backup",
 		])

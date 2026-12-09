@@ -1,0 +1,1314 @@
+{
+	"openapi": "3.1.0",
+	"info": {
+		"title": "RESORA v2 — Public Landing Page API",
+		"version": "1.0.0-p01",
+		"description": "Canonical OpenAPI 3.1 specification owned by RESORA v2 for the Telkom Dormitory Landing Page. All public endpoints are served under /api/v1/public/cms/, where v1 denotes the version of the CMS module acting as content orchestrator and backend (legacy /api/public/cms/* alias remains temporarily for core CMS compatibility). Covers both currently operational endpoints (x-implementation-status: operational) and planned Phase 2 endpoints (x-implementation-status: planned). All endpoints are read-only, anonymous (no cookies/auth credentials), and return explicit allowlisted public fields only. Private object keys, editor identities, credentials, NIM, contact details, room numbers, attendance, and operational Events internals are never exposed."
+	},
+	"servers": [
+		{
+			"url": "/",
+			"description": "Resolve against the configured RESORA public API origin on the landing page server."
+		}
+	],
+	"security": [],
+	"tags": [
+		{
+			"name": "Core CMS (Operational)",
+			"description": "Implemented and active read-only endpoints for taxonomy, news/documentation, announcements, and achievements."
+		},
+		{
+			"name": "Activities (Operational)",
+			"description": "Implemented CMS-owned editorial activities with cover and image gallery (P06); YouTube and uploaded video attachments follow in P07. No operational Events dependency."
+		},
+		{
+			"name": "Directory (Operational)",
+			"description": "Implemented Identity-backed active buildings and current-period active Senior Residents (P03)."
+		},
+		{
+			"name": "Structured Pages (Operational)",
+			"description": "Implemented fixed-key structured information sections: dorm-life, sr-organization, sr-roles (P04)."
+		},
+		{
+			"name": "Photo Tour (Operational)",
+			"description": "Implemented ordered aerial and closeUps photo tour groups serving all landing photo consumers (P05)."
+		}
+	],
+	"paths": {
+		"/api/v1/public/cms/taxonomy": {
+			"get": {
+				"operationId": "getPublicCmsTaxonomy",
+				"tags": ["Core CMS (Operational)"],
+				"summary": "List public CMS editorial sections and categories.",
+				"description": "Operational endpoint. Returns code/label pairs for editorial sections (ARTIKEL, PRESTASI) and article categories. Cached for 60 seconds with stale-while-revalidate=60.",
+				"x-implementation-status": "operational",
+				"x-target-phase": "implemented",
+				"security": [],
+				"responses": {
+					"200": {
+						"description": "Public CMS taxonomy",
+						"headers": {
+							"Cache-Control": {
+								"schema": {
+									"type": "string",
+									"const": "public, max-age=60, stale-while-revalidate=60"
+								},
+								"description": "Short shared cache for taxonomy metadata."
+							}
+						},
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/CmsTaxonomy"
+								},
+								"example": {
+									"sections": [
+										{ "code": "ARTIKEL", "label": "Artikel" },
+										{ "code": "PRESTASI", "label": "Prestasi" }
+									],
+									"categories": [
+										{ "code": "BERITA", "label": "Berita" },
+										{
+											"code": "PENGUMUMAN",
+											"label": "Pengumuman & informasi resmi"
+										},
+										{
+											"code": "DOKUMENTASI",
+											"label": "Dokumentasi kegiatan"
+										},
+										{
+											"code": "KEHIDUPAN_ASRAMA",
+											"label": "Kehidupan asrama"
+										},
+										{
+											"code": "ORGANISASI_SR",
+											"label": "Organisasi & peran SR"
+										}
+									]
+								}
+							}
+						}
+					},
+					"405": {
+						"$ref": "#/components/responses/MethodNotAllowed"
+					}
+				}
+			}
+		},
+		"/api/v1/public/cms/contents": {
+			"get": {
+				"operationId": "listPublicCmsContents",
+				"tags": ["Core CMS (Operational)"],
+				"summary": "List published editorial contents (news/documentation, announcements, achievements).",
+				"description": "Operational endpoint. Returns PUBLISHED editorial contents ordered globally by firstPublishedAt DESC, id DESC. Query parameters category and categories are mutually exclusive. Announcements with null stored summary receive a server-derived plain-text fallback (max 400 code points).",
+				"x-implementation-status": "operational",
+				"x-target-phase": "implemented",
+				"security": [],
+				"parameters": [
+					{
+						"name": "section",
+						"in": "query",
+						"required": false,
+						"schema": {
+							"$ref": "#/components/schemas/CmsSection"
+						}
+					},
+					{
+						"name": "category",
+						"in": "query",
+						"required": false,
+						"description": "Single article category filter. Mutually exclusive with categories.",
+						"schema": {
+							"$ref": "#/components/schemas/CmsCategory"
+						}
+					},
+					{
+						"name": "categories",
+						"in": "query",
+						"required": false,
+						"description": "Comma-separated list of article categories (e.g. BERITA,DOKUMENTASI). Mutually exclusive with category.",
+						"schema": {
+							"type": "string",
+							"minLength": 1
+						}
+					},
+					{ "$ref": "#/components/parameters/Page" },
+					{ "$ref": "#/components/parameters/PageSize" }
+				],
+				"responses": {
+					"200": {
+						"description": "Paginated published editorial content summaries",
+						"headers": {
+							"Cache-Control": {
+								"$ref": "#/components/headers/NoStore"
+							}
+						},
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/CmsContentList"
+								},
+								"example": {
+									"items": [
+										{
+											"slug": "kabar-asrama-2026",
+											"section": "ARTIKEL",
+											"category": "BERITA",
+											"title": "Kabar Asrama Telkom University",
+											"summary": "Ringkasan berita asrama.",
+											"coverImage": {
+												"url": "https://cdn.example.com/public/cms/sample.jpg",
+												"alt": "Foto kegiatan asrama",
+												"width": 1600,
+												"height": 900
+											},
+											"publishedAt": "2026-12-06T01:00:00.000Z",
+											"updatedAt": "2026-12-06T01:00:00.000Z"
+										}
+									],
+									"page": 1,
+									"pageSize": 12,
+									"total": 1
+								}
+							}
+						}
+					},
+					"400": { "$ref": "#/components/responses/InvalidQuery" },
+					"405": { "$ref": "#/components/responses/MethodNotAllowed" },
+					"503": { "$ref": "#/components/responses/CoreCmsUnavailable" }
+				}
+			}
+		},
+		"/api/v1/public/cms/contents/{slug}": {
+			"get": {
+				"operationId": "getPublicCmsContent",
+				"tags": ["Core CMS (Operational)"],
+				"summary": "Get published editorial content detail by slug.",
+				"description": "Operational endpoint. Returns PUBLISHED content detail including plain-text body and ordered public image gallery. Draft, unpublished, missing, and malformed slugs all return 404 NOT_FOUND.",
+				"x-implementation-status": "operational",
+				"x-target-phase": "implemented",
+				"security": [],
+				"parameters": [{ "$ref": "#/components/parameters/Slug" }],
+				"responses": {
+					"200": {
+						"description": "Published editorial content detail",
+						"headers": {
+							"Cache-Control": {
+								"$ref": "#/components/headers/NoStore"
+							}
+						},
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/CmsContentDetail"
+								}
+							}
+						}
+					},
+					"404": { "$ref": "#/components/responses/NotFound" },
+					"405": { "$ref": "#/components/responses/MethodNotAllowed" },
+					"503": { "$ref": "#/components/responses/CoreCmsUnavailable" }
+				}
+			}
+		},
+		"/api/v1/public/cms/events": {
+			"get": {
+				"operationId": "listPublicEvents",
+				"tags": ["Activities (Operational)"],
+				"summary": "List published CMS-owned editorial activities.",
+				"description": "Operational endpoint (P06). Returns PUBLISHED editorial activities authored in CMS (no operational Events dependency). Global order: startsAt DESC, slug ASC. Homepage requests page=1&pageSize=3; /events listing uses default pageSize=12. Total counts all published activities before pagination; past-end pages return empty items.",
+				"x-implementation-status": "operational",
+				"x-target-phase": "implemented",
+				"security": [],
+				"parameters": [
+					{ "$ref": "#/components/parameters/Page" },
+					{ "$ref": "#/components/parameters/PageSize" }
+				],
+				"responses": {
+					"200": {
+						"description": "Paginated published editorial activities",
+						"headers": {
+							"Cache-Control": {
+								"$ref": "#/components/headers/NoStore"
+							}
+						},
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/EventList"
+								},
+								"example": {
+									"items": [
+										{
+											"slug": "malam-keakraban-asrama-2026",
+											"title": "Malam Keakraban Asrama 2026",
+											"summary": "Kegiatan pembukaan penghuni baru.",
+											"startsAt": "2026-12-15T12:00:00.000Z",
+											"coverImage": {
+												"url": "https://cdn.example.com/public/cms/makrab-cover.jpg",
+												"alt": "Suasana malam keakraban asrama",
+												"width": 1600,
+												"height": 900
+											}
+										}
+									],
+									"page": 1,
+									"pageSize": 12,
+									"total": 1
+								}
+							}
+						}
+					},
+					"400": { "$ref": "#/components/responses/InvalidQuery" },
+					"405": { "$ref": "#/components/responses/MethodNotAllowed" },
+					"429": { "$ref": "#/components/responses/RateLimited" },
+					"503": { "$ref": "#/components/responses/PublicContentUnavailable" }
+				}
+			}
+		},
+		"/api/v1/public/cms/events/{slug}": {
+			"get": {
+				"operationId": "getPublicEvent",
+				"tags": ["Activities (Operational)"],
+				"summary": "Get published CMS-owned editorial activity detail with ordered media attachments.",
+				"description": "Operational endpoint (P06 for text/images; P07 adds YouTube and uploaded video attachments). Returns plain-text description, cover image, and ordered discriminated media items (IMAGE, YOUTUBE_VIDEO, UPLOADED_VIDEO). In P06 before video support, media contains IMAGE items only (or empty array). Unpublished, draft, missing, or malformed slugs return 404 NOT_FOUND.",
+				"x-implementation-status": "operational",
+				"x-target-phase": "implemented",
+				"security": [],
+				"parameters": [{ "$ref": "#/components/parameters/Slug" }],
+				"responses": {
+					"200": {
+						"description": "Published editorial activity detail",
+						"headers": {
+							"Cache-Control": {
+								"$ref": "#/components/headers/NoStore"
+							}
+						},
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/EventDetail"
+								},
+								"example": {
+									"slug": "malam-keakraban-asrama-2026",
+									"title": "Malam Keakraban Asrama 2026",
+									"summary": "Kegiatan pembukaan penghuni baru.",
+									"startsAt": "2026-12-15T12:00:00.000Z",
+									"description": "Deskripsi lengkap kegiatan dalam plain text.",
+									"coverImage": {
+										"url": "https://cdn.example.com/public/cms/makrab-cover.jpg",
+										"alt": "Suasana malam keakraban asrama",
+										"width": 1600,
+										"height": 900
+									},
+									"media": [
+										{
+											"kind": "IMAGE",
+											"sortOrder": 0,
+											"image": {
+												"url": "https://cdn.example.com/public/cms/makrab-cover.jpg",
+												"alt": "Suasana malam keakraban asrama",
+												"width": 1600,
+												"height": 900
+											},
+											"caption": "Pembukaan acara"
+										},
+										{
+											"kind": "YOUTUBE_VIDEO",
+											"sortOrder": 1,
+											"youtubeId": "dQw4w9WgXcQ",
+											"title": "Aftermovie Malam Keakraban",
+											"caption": "Dokumentasi resmi YouTube",
+											"poster": null
+										},
+										{
+											"kind": "UPLOADED_VIDEO",
+											"sortOrder": 2,
+											"playback": {
+												"method": "HTTP_RANGE",
+												"url": "https://cdn.example.com/public/cms/videos/makrab-clip.mp4",
+												"contentType": "video/mp4",
+												"width": 1280,
+												"height": 720,
+												"durationSeconds": 95
+											},
+											"title": "Cuplikan kegiatan",
+											"caption": null,
+											"poster": null
+										}
+									]
+								}
+							}
+						}
+					},
+					"400": { "$ref": "#/components/responses/InvalidQuery" },
+					"404": { "$ref": "#/components/responses/NotFound" },
+					"405": { "$ref": "#/components/responses/MethodNotAllowed" },
+					"429": { "$ref": "#/components/responses/RateLimited" },
+					"503": { "$ref": "#/components/responses/PublicContentUnavailable" }
+				}
+			}
+		},
+		"/api/v1/public/cms/buildings": {
+			"get": {
+				"operationId": "listPublicBuildings",
+				"tags": ["Directory (Operational)"],
+				"summary": "List all active dormitory buildings with deterministic catalog ordering.",
+				"description": "Operational endpoint (P03). Backed by Identity getActiveBuildings plus optional CMS supplemental presentation metadata (campusCode, officialName, sortOrder). All active buildings appear automatically, including buildings with zero Senior Residents; inactive buildings are excluded. Missing supplemental metadata is returned as null rather than fabricated or dropped. Ordered by sortOrder ASC, slug ASC.",
+				"x-implementation-status": "operational",
+				"x-target-phase": "implemented",
+				"security": [],
+				"responses": {
+					"200": {
+						"description": "Active dormitory buildings list",
+						"headers": {
+							"Cache-Control": {
+								"$ref": "#/components/headers/NoStore"
+							}
+						},
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/BuildingList"
+								},
+								"example": {
+									"items": [
+										{
+											"slug": "gedung-a",
+											"name": "Gedung A",
+											"campusCode": "B01",
+											"officialName": "Dana",
+											"group": "Putri",
+											"sortOrder": 0
+										},
+										{
+											"slug": "gedung-1",
+											"name": "Gedung 1",
+											"campusCode": "A01",
+											"officialName": "Laag",
+											"group": "Putra",
+											"sortOrder": 6
+										}
+									]
+								}
+							}
+						}
+					},
+					"400": { "$ref": "#/components/responses/InvalidQuery" },
+					"405": { "$ref": "#/components/responses/MethodNotAllowed" },
+					"429": { "$ref": "#/components/responses/RateLimited" },
+					"503": { "$ref": "#/components/responses/PublicContentUnavailable" }
+				}
+			}
+		},
+		"/api/v1/public/cms/senior-residents": {
+			"get": {
+				"operationId": "listPublicSeniorResidents",
+				"tags": ["Directory (Operational)"],
+				"summary": "List all active Senior Residents in the current authoritative period.",
+				"description": "Operational endpoint (P03). Automatically sourced via Identity public interface from the authoritative current period (Asia/Jakarta inclusive calendar date). Excludes inactive accounts, inactive buildings/positions/departments, and previous-period members. Exposes exactly six allowlisted fields; never exposes NIM, email, phone, room, userId, attendance, evaluations, or auth state. Ordered by catalog building sortOrder ASC, name ASC (Indonesian collation), slug ASC.",
+				"x-implementation-status": "operational",
+				"x-target-phase": "implemented",
+				"security": [],
+				"parameters": [
+					{
+						"name": "building",
+						"in": "query",
+						"required": false,
+						"description": "Optional active building slug matching /api/v1/public/cms/buildings. Valid slug with zero matching SR or unknown slug returns empty items.",
+						"schema": {
+							"$ref": "#/components/schemas/PublicSlug"
+						}
+					}
+				],
+				"responses": {
+					"200": {
+						"description": "Active current-period Senior Residents",
+						"headers": {
+							"Cache-Control": {
+								"$ref": "#/components/headers/NoStore"
+							}
+						},
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/SeniorResidentList"
+								},
+								"example": {
+									"items": [
+										{
+											"slug": "budi-santoso",
+											"name": "Budi Santoso",
+											"role": "Senior Resident",
+											"buildingSlug": "gedung-1",
+											"buildingName": "Gedung 1",
+											"periodLabel": "2026/2027"
+										}
+									]
+								}
+							}
+						}
+					},
+					"400": { "$ref": "#/components/responses/InvalidQuery" },
+					"405": { "$ref": "#/components/responses/MethodNotAllowed" },
+					"429": { "$ref": "#/components/responses/RateLimited" },
+					"503": { "$ref": "#/components/responses/PublicContentUnavailable" }
+				}
+			}
+		},
+		"/api/v1/public/cms/pages/{slug}": {
+			"get": {
+				"operationId": "getPublicCmsPage",
+				"tags": ["Structured Pages (Operational)"],
+				"summary": "Get published structured information sections for a fixed page slug.",
+				"description": "Operational endpoint (P04). Supports exactly two page slugs: asrama (sections: dorm-life, sr-organization) and senior-resident (section: sr-roles). Returns only PUBLISHED sections in canonical order; returns 404 NOT_FOUND when the page slug is unsupported or no section on that page is published. Plain text only; no generic page builder.",
+				"x-implementation-status": "operational",
+				"x-target-phase": "implemented",
+				"security": [],
+				"parameters": [
+					{
+						"name": "slug",
+						"in": "path",
+						"required": true,
+						"schema": {
+							"type": "string",
+							"enum": ["asrama", "senior-resident"]
+						}
+					}
+				],
+				"responses": {
+					"200": {
+						"description": "Published structured information page",
+						"headers": {
+							"Cache-Control": {
+								"$ref": "#/components/headers/NoStore"
+							}
+						},
+						"content": {
+							"application/json": {
+								"schema": {
+									"oneOf": [
+										{ "$ref": "#/components/schemas/DormitoryPage" },
+										{ "$ref": "#/components/schemas/SeniorResidentPage" }
+									]
+								},
+								"examples": {
+									"asrama": {
+										"value": {
+											"slug": "asrama",
+											"sections": [
+												{
+													"key": "dorm-life",
+													"intro": "Kehidupan harian di lingkungan asrama.",
+													"items": [
+														{
+															"title": "Hunian dan fasilitas",
+															"text": "Informasi mengenai fasilitas hunian."
+														}
+													]
+												},
+												{
+													"key": "sr-organization",
+													"intro": "Struktur organisasi Senior Resident.",
+													"items": [
+														{
+															"title": "Struktur organisasi",
+															"text": null
+														}
+													]
+												}
+											]
+										}
+									},
+									"senior-resident": {
+										"value": {
+											"slug": "senior-resident",
+											"sections": [
+												{
+													"key": "sr-roles",
+													"intro": "Peran dan tanggung jawab Senior Resident.",
+													"items": [
+														{
+															"title": "Peran Senior Resident",
+															"text": "Mendampingi penghuni asrama."
+														}
+													]
+												}
+											]
+										}
+									}
+								}
+							}
+						}
+					},
+					"400": { "$ref": "#/components/responses/InvalidQuery" },
+					"404": { "$ref": "#/components/responses/NotFound" },
+					"405": { "$ref": "#/components/responses/MethodNotAllowed" },
+					"429": { "$ref": "#/components/responses/RateLimited" },
+					"503": { "$ref": "#/components/responses/PublicContentUnavailable" }
+				}
+			}
+		},
+		"/api/v1/public/cms/photo-tours/asrama": {
+			"get": {
+				"operationId": "getPublicAsramaPhotoTour",
+				"tags": ["Photo Tour (Operational)"],
+				"summary": "Get published ordered aerial and close-up photo tour groups for asrama.",
+				"description": "Operational endpoint (P05). Serves all landing photo tour, hero, cover, and decorative HomeScenes/footer consumers. Publish validation requires at least 3 aerial items and 2 closeUps items; landing consumers must handle minimums (3/2) and larger groups resiliently without fixed-index crashes. Returns 404 NOT_FOUND when unpublished.",
+				"x-implementation-status": "operational",
+				"x-target-phase": "implemented",
+				"security": [],
+				"responses": {
+					"200": {
+						"description": "Published asrama photo tour",
+						"headers": {
+							"Cache-Control": {
+								"$ref": "#/components/headers/NoStore"
+							}
+						},
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/PhotoTour"
+								},
+								"example": {
+									"slug": "asrama",
+									"aerial": [
+										{
+											"image": {
+												"url": "https://cdn.example.com/public/cms/udara-1.jpg",
+												"alt": "Tampak udara kawasan asrama",
+												"width": 1600,
+												"height": 900
+											},
+											"title": "Kawasan Asrama",
+											"narrative": "Pemandangan udara kawasan asrama Telkom University.",
+											"focus": "58% 45%",
+											"sortOrder": 0
+										}
+									],
+									"closeUps": [
+										{
+											"image": {
+												"url": "https://cdn.example.com/public/cms/dekat-1.jpg",
+												"alt": "Gedung asrama tampak dekat",
+												"width": 1600,
+												"height": 900
+											},
+											"title": "Lingkungan Gedung",
+											"narrative": "Detail lingkungan gedung hunian.",
+											"focus": "50% 50%",
+											"sortOrder": 0
+										}
+									]
+								}
+							}
+						}
+					},
+					"400": { "$ref": "#/components/responses/InvalidQuery" },
+					"404": { "$ref": "#/components/responses/NotFound" },
+					"405": { "$ref": "#/components/responses/MethodNotAllowed" },
+					"429": { "$ref": "#/components/responses/RateLimited" },
+					"503": { "$ref": "#/components/responses/PublicContentUnavailable" }
+				}
+			}
+		}
+	},
+	"components": {
+		"headers": {
+			"NoStore": {
+				"schema": {
+					"type": "string",
+					"const": "no-store"
+				},
+				"description": "Required on dynamic public content and application error responses so withdrawals take effect immediately."
+			}
+		},
+		"parameters": {
+			"Page": {
+				"name": "page",
+				"in": "query",
+				"required": false,
+				"schema": {
+					"type": "integer",
+					"minimum": 1,
+					"maximum": 10000,
+					"default": 1
+				}
+			},
+			"PageSize": {
+				"name": "pageSize",
+				"in": "query",
+				"required": false,
+				"schema": {
+					"type": "integer",
+					"minimum": 1,
+					"maximum": 50,
+					"default": 12
+				}
+			},
+			"Slug": {
+				"name": "slug",
+				"in": "path",
+				"required": true,
+				"schema": {
+					"$ref": "#/components/schemas/PublicSlug"
+				}
+			}
+		},
+		"responses": {
+			"InvalidQuery": {
+				"description": "Invalid, unknown, or repeated query parameter",
+				"headers": {
+					"Cache-Control": { "$ref": "#/components/headers/NoStore" }
+				},
+				"content": {
+					"application/json": {
+						"schema": { "$ref": "#/components/schemas/Error" },
+						"example": { "code": "INVALID_QUERY" }
+					}
+				}
+			},
+			"NotFound": {
+				"description": "Missing, draft, unpublished, ineligible, or malformed slug; no distinction exposed",
+				"headers": {
+					"Cache-Control": { "$ref": "#/components/headers/NoStore" }
+				},
+				"content": {
+					"application/json": {
+						"schema": { "$ref": "#/components/schemas/Error" },
+						"example": { "code": "NOT_FOUND" }
+					}
+				}
+			},
+			"MethodNotAllowed": {
+				"description": "Read-only public resource",
+				"headers": {
+					"Cache-Control": { "$ref": "#/components/headers/NoStore" }
+				},
+				"content": {
+					"application/json": {
+						"schema": { "$ref": "#/components/schemas/Error" },
+						"example": { "code": "METHOD_NOT_ALLOWED" }
+					}
+				}
+			},
+			"RateLimited": {
+				"description": "Rate limited at ingress; Retry-After expected",
+				"headers": {
+					"Cache-Control": { "$ref": "#/components/headers/NoStore" },
+					"Retry-After": {
+						"schema": { "type": "integer", "minimum": 1 },
+						"description": "Seconds before retry."
+					}
+				},
+				"content": {
+					"application/json": {
+						"schema": { "$ref": "#/components/schemas/Error" },
+						"example": { "code": "RATE_LIMITED" }
+					}
+				}
+			},
+			"CoreCmsUnavailable": {
+				"description": "Core CMS upstream unavailable; sanitized response without internal details",
+				"headers": {
+					"Cache-Control": { "$ref": "#/components/headers/NoStore" }
+				},
+				"content": {
+					"application/json": {
+						"schema": { "$ref": "#/components/schemas/Error" },
+						"example": { "code": "CMS_UNAVAILABLE" }
+					}
+				}
+			},
+			"PublicContentUnavailable": {
+				"description": "Upstream dependency unavailable; sanitized response without internal details",
+				"headers": {
+					"Cache-Control": { "$ref": "#/components/headers/NoStore" }
+				},
+				"content": {
+					"application/json": {
+						"schema": { "$ref": "#/components/schemas/Error" },
+						"example": { "code": "PUBLIC_CONTENT_UNAVAILABLE" }
+					}
+				}
+			}
+		},
+		"schemas": {
+			"PublicSlug": {
+				"type": "string",
+				"minLength": 1,
+				"maxLength": 240,
+				"pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+			},
+			"IsoDateTime": {
+				"type": "string",
+				"format": "date-time",
+				"pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\\.[0-9]+)?(?:Z|[+-][0-9]{2}:[0-9]{2})$"
+			},
+			"PublicHttpsUrl": {
+				"type": "string",
+				"format": "uri",
+				"pattern": "^https://[^/?#@]+/[^?#]*$",
+				"description": "Public HTTPS asset URL without credentials, query parameters, or fragments. Private object keys and signed URLs are never exposed."
+			},
+			"CmsSection": {
+				"type": "string",
+				"enum": ["ARTIKEL", "PRESTASI"]
+			},
+			"CmsCategory": {
+				"type": "string",
+				"enum": [
+					"BERITA",
+					"PENGUMUMAN",
+					"DOKUMENTASI",
+					"KEHIDUPAN_ASRAMA",
+					"ORGANISASI_SR"
+				]
+			},
+			"CmsTaxonomyItem": {
+				"type": "object",
+				"additionalProperties": false,
+				"required": ["code", "label"],
+				"properties": {
+					"code": { "type": "string", "minLength": 1 },
+					"label": { "type": "string", "minLength": 1 }
+				}
+			},
+			"CmsTaxonomy": {
+				"type": "object",
+				"additionalProperties": false,
+				"required": ["sections", "categories"],
+				"properties": {
+					"sections": {
+						"type": "array",
+						"items": { "$ref": "#/components/schemas/CmsTaxonomyItem" }
+					},
+					"categories": {
+						"type": "array",
+						"items": { "$ref": "#/components/schemas/CmsTaxonomyItem" }
+					}
+				}
+			},
+			"PublicCmsImage": {
+				"type": "object",
+				"additionalProperties": false,
+				"required": ["url", "alt", "width", "height"],
+				"properties": {
+					"url": { "$ref": "#/components/schemas/PublicHttpsUrl" },
+					"alt": {
+						"type": "string",
+						"description": "Editorial alt text. Core CMS allows empty string for legacy compatibility."
+					},
+					"width": { "type": "integer", "minimum": 1 },
+					"height": { "type": "integer", "minimum": 1 }
+				}
+			},
+			"PublicImage": {
+				"type": "object",
+				"additionalProperties": false,
+				"required": ["url", "alt", "width", "height"],
+				"properties": {
+					"url": { "$ref": "#/components/schemas/PublicHttpsUrl" },
+					"alt": {
+						"type": "string",
+						"minLength": 1,
+						"pattern": "\\S"
+					},
+					"width": { "type": "integer", "minimum": 1 },
+					"height": { "type": "integer", "minimum": 1 }
+				}
+			},
+			"CmsContentSummary": {
+				"type": "object",
+				"additionalProperties": false,
+				"required": [
+					"slug",
+					"section",
+					"category",
+					"title",
+					"summary",
+					"coverImage",
+					"publishedAt",
+					"updatedAt"
+				],
+				"properties": {
+					"slug": { "$ref": "#/components/schemas/PublicSlug" },
+					"section": { "$ref": "#/components/schemas/CmsSection" },
+					"category": {
+						"oneOf": [
+							{ "$ref": "#/components/schemas/CmsCategory" },
+							{ "type": "null" }
+						]
+					},
+					"title": { "type": "string", "minLength": 1, "pattern": "\\S" },
+					"summary": { "type": ["string", "null"] },
+					"coverImage": {
+						"oneOf": [
+							{ "$ref": "#/components/schemas/PublicCmsImage" },
+							{ "type": "null" }
+						]
+					},
+					"publishedAt": {
+						"oneOf": [
+							{ "$ref": "#/components/schemas/IsoDateTime" },
+							{ "type": "null" }
+						]
+					},
+					"updatedAt": { "$ref": "#/components/schemas/IsoDateTime" }
+				}
+			},
+			"CmsContentDetail": {
+				"type": "object",
+				"additionalProperties": false,
+				"required": [
+					"slug",
+					"section",
+					"category",
+					"title",
+					"summary",
+					"coverImage",
+					"publishedAt",
+					"updatedAt",
+					"body",
+					"images"
+				],
+				"properties": {
+					"slug": { "$ref": "#/components/schemas/PublicSlug" },
+					"section": { "$ref": "#/components/schemas/CmsSection" },
+					"category": {
+						"oneOf": [
+							{ "$ref": "#/components/schemas/CmsCategory" },
+							{ "type": "null" }
+						]
+					},
+					"title": { "type": "string", "minLength": 1, "pattern": "\\S" },
+					"summary": { "type": ["string", "null"] },
+					"coverImage": {
+						"oneOf": [
+							{ "$ref": "#/components/schemas/PublicCmsImage" },
+							{ "type": "null" }
+						]
+					},
+					"publishedAt": {
+						"oneOf": [
+							{ "$ref": "#/components/schemas/IsoDateTime" },
+							{ "type": "null" }
+						]
+					},
+					"updatedAt": { "$ref": "#/components/schemas/IsoDateTime" },
+					"body": { "type": "string", "minLength": 1 },
+					"images": {
+						"type": "array",
+						"items": { "$ref": "#/components/schemas/PublicCmsImage" }
+					}
+				}
+			},
+			"CmsContentList": {
+				"type": "object",
+				"additionalProperties": false,
+				"required": ["items", "page", "pageSize", "total"],
+				"properties": {
+					"items": {
+						"type": "array",
+						"items": { "$ref": "#/components/schemas/CmsContentSummary" }
+					},
+					"page": { "type": "integer", "minimum": 1, "maximum": 10000 },
+					"pageSize": { "type": "integer", "minimum": 1, "maximum": 50 },
+					"total": { "type": "integer", "minimum": 0 }
+				}
+			},
+			"ActivityImageAttachment": {
+				"type": "object",
+				"additionalProperties": false,
+				"required": ["kind", "sortOrder", "image", "caption"],
+				"properties": {
+					"kind": { "const": "IMAGE" },
+					"sortOrder": { "type": "integer", "minimum": 0 },
+					"image": { "$ref": "#/components/schemas/PublicImage" },
+					"caption": { "type": ["string", "null"] }
+				}
+			},
+			"ActivityYouTubeVideoAttachment": {
+				"type": "object",
+				"additionalProperties": false,
+				"required": [
+					"kind",
+					"sortOrder",
+					"youtubeId",
+					"title",
+					"caption",
+					"poster"
+				],
+				"properties": {
+					"kind": { "const": "YOUTUBE_VIDEO" },
+					"sortOrder": { "type": "integer", "minimum": 0 },
+					"youtubeId": {
+						"type": "string",
+						"pattern": "^[A-Za-z0-9_-]{11}$",
+						"description": "Strict 11-character normalized YouTube video identifier. Frontend constructs trusted privacy-enhanced embed URL; no raw iframe HTML is ever returned."
+					},
+					"title": { "type": ["string", "null"] },
+					"caption": { "type": ["string", "null"] },
+					"poster": {
+						"oneOf": [
+							{ "$ref": "#/components/schemas/PublicImage" },
+							{ "type": "null" }
+						]
+					}
+				}
+			},
+			"UploadedVideoPlayback": {
+				"type": "object",
+				"additionalProperties": false,
+				"required": [
+					"method",
+					"url",
+					"contentType",
+					"width",
+					"height",
+					"durationSeconds"
+				],
+				"properties": {
+					"method": {
+						"type": "string",
+						"enum": ["HTTP_RANGE", "HLS", "DASH"],
+						"description": "V1 target is HTTP_RANGE (verified HTTP 206 Partial Content). HLS and DASH are reserved schema values and NOT operational unless explicitly approved and verified."
+					},
+					"url": { "$ref": "#/components/schemas/PublicHttpsUrl" },
+					"contentType": {
+						"type": "string",
+						"minLength": 1,
+						"description": "Verified MIME type (e.g. video/mp4 for HTTP_RANGE V1)."
+					},
+					"width": { "type": ["integer", "null"], "minimum": 1 },
+					"height": { "type": ["integer", "null"], "minimum": 1 },
+					"durationSeconds": { "type": ["integer", "null"], "minimum": 1 }
+				}
+			},
+			"ActivityUploadedVideoAttachment": {
+				"type": "object",
+				"additionalProperties": false,
+				"required": [
+					"kind",
+					"sortOrder",
+					"playback",
+					"title",
+					"caption",
+					"poster"
+				],
+				"properties": {
+					"kind": { "const": "UPLOADED_VIDEO" },
+					"sortOrder": { "type": "integer", "minimum": 0 },
+					"playback": { "$ref": "#/components/schemas/UploadedVideoPlayback" },
+					"title": { "type": ["string", "null"] },
+					"caption": { "type": ["string", "null"] },
+					"poster": {
+						"oneOf": [
+							{ "$ref": "#/components/schemas/PublicImage" },
+							{ "type": "null" }
+						]
+					}
+				}
+			},
+			"ActivityMediaItem": {
+				"oneOf": [
+					{ "$ref": "#/components/schemas/ActivityImageAttachment" },
+					{ "$ref": "#/components/schemas/ActivityYouTubeVideoAttachment" },
+					{ "$ref": "#/components/schemas/ActivityUploadedVideoAttachment" }
+				],
+				"discriminator": {
+					"propertyName": "kind",
+					"mapping": {
+						"IMAGE": "#/components/schemas/ActivityImageAttachment",
+						"YOUTUBE_VIDEO": "#/components/schemas/ActivityYouTubeVideoAttachment",
+						"UPLOADED_VIDEO": "#/components/schemas/ActivityUploadedVideoAttachment"
+					}
+				}
+			},
+			"EventSummary": {
+				"type": "object",
+				"additionalProperties": false,
+				"required": ["slug", "title", "summary", "startsAt", "coverImage"],
+				"properties": {
+					"slug": { "$ref": "#/components/schemas/PublicSlug" },
+					"title": { "type": "string", "minLength": 1, "pattern": "\\S" },
+					"summary": { "type": ["string", "null"] },
+					"startsAt": { "$ref": "#/components/schemas/IsoDateTime" },
+					"coverImage": {
+						"oneOf": [
+							{ "$ref": "#/components/schemas/PublicImage" },
+							{ "type": "null" }
+						]
+					}
+				}
+			},
+			"EventDetail": {
+				"type": "object",
+				"additionalProperties": false,
+				"required": [
+					"slug",
+					"title",
+					"summary",
+					"startsAt",
+					"description",
+					"coverImage",
+					"media"
+				],
+				"properties": {
+					"slug": { "$ref": "#/components/schemas/PublicSlug" },
+					"title": { "type": "string", "minLength": 1, "pattern": "\\S" },
+					"summary": { "type": ["string", "null"] },
+					"startsAt": { "$ref": "#/components/schemas/IsoDateTime" },
+					"description": { "type": ["string", "null"] },
+					"coverImage": {
+						"oneOf": [
+							{ "$ref": "#/components/schemas/PublicImage" },
+							{ "type": "null" }
+						]
+					},
+					"media": {
+						"type": "array",
+						"minItems": 0,
+						"items": { "$ref": "#/components/schemas/ActivityMediaItem" },
+						"description": "Ordered media attachments (sortOrder ASC). Empty array when activity has no attachments."
+					}
+				}
+			},
+			"EventList": {
+				"type": "object",
+				"additionalProperties": false,
+				"required": ["items", "page", "pageSize", "total"],
+				"properties": {
+					"items": {
+						"type": "array",
+						"minItems": 0,
+						"items": { "$ref": "#/components/schemas/EventSummary" }
+					},
+					"page": { "type": "integer", "minimum": 1, "maximum": 10000 },
+					"pageSize": { "type": "integer", "minimum": 1, "maximum": 50 },
+					"total": { "type": "integer", "minimum": 0 }
+				}
+			},
+			"SeniorResident": {
+				"type": "object",
+				"additionalProperties": false,
+				"required": [
+					"slug",
+					"name",
+					"role",
+					"buildingSlug",
+					"buildingName",
+					"periodLabel"
+				],
+				"properties": {
+					"slug": { "$ref": "#/components/schemas/PublicSlug" },
+					"name": { "type": "string", "minLength": 1, "pattern": "\\S" },
+					"role": { "type": "string", "minLength": 1, "pattern": "\\S" },
+					"buildingSlug": { "$ref": "#/components/schemas/PublicSlug" },
+					"buildingName": {
+						"type": "string",
+						"minLength": 1,
+						"pattern": "\\S"
+					},
+					"periodLabel": { "type": "string", "minLength": 1, "pattern": "\\S" }
+				}
+			},
+			"SeniorResidentList": {
+				"type": "object",
+				"additionalProperties": false,
+				"required": ["items"],
+				"properties": {
+					"items": {
+						"type": "array",
+						"minItems": 0,
+						"items": { "$ref": "#/components/schemas/SeniorResident" }
+					}
+				}
+			},
+			"Building": {
+				"type": "object",
+				"additionalProperties": false,
+				"required": [
+					"slug",
+					"name",
+					"campusCode",
+					"officialName",
+					"group",
+					"sortOrder"
+				],
+				"properties": {
+					"slug": { "$ref": "#/components/schemas/PublicSlug" },
+					"name": { "type": "string", "minLength": 1, "pattern": "\\S" },
+					"campusCode": {
+						"type": ["string", "null"],
+						"minLength": 1,
+						"pattern": "\\S",
+						"description": "CMS-managed supplemental campus code (e.g. B01, A01). Null when not yet configured for an active Identity building."
+					},
+					"officialName": {
+						"type": ["string", "null"],
+						"minLength": 1,
+						"pattern": "\\S",
+						"description": "CMS-managed supplemental official building name (e.g. Dana, Laag). Null when not yet configured."
+					},
+					"group": {
+						"type": ["string", "null"],
+						"enum": ["Putra", "Putri", null],
+						"description": "Derived from Identity getDormitoryClassification. Null for unknown building codes."
+					},
+					"sortOrder": { "type": "integer", "minimum": 0 }
+				}
+			},
+			"BuildingList": {
+				"type": "object",
+				"additionalProperties": false,
+				"required": ["items"],
+				"properties": {
+					"items": {
+						"type": "array",
+						"minItems": 0,
+						"items": { "$ref": "#/components/schemas/Building" }
+					}
+				}
+			},
+			"InfoItem": {
+				"type": "object",
+				"additionalProperties": false,
+				"required": ["title", "text"],
+				"properties": {
+					"title": { "type": "string", "minLength": 1, "pattern": "\\S" },
+					"text": { "type": ["string", "null"] }
+				}
+			},
+			"DormLifeSection": {
+				"type": "object",
+				"additionalProperties": false,
+				"required": ["key", "intro", "items"],
+				"properties": {
+					"key": { "const": "dorm-life" },
+					"intro": { "type": "string" },
+					"items": {
+						"type": "array",
+						"minItems": 0,
+						"items": { "$ref": "#/components/schemas/InfoItem" }
+					}
+				}
+			},
+			"SrOrganizationSection": {
+				"type": "object",
+				"additionalProperties": false,
+				"required": ["key", "intro", "items"],
+				"properties": {
+					"key": { "const": "sr-organization" },
+					"intro": { "type": "string" },
+					"items": {
+						"type": "array",
+						"minItems": 0,
+						"items": { "$ref": "#/components/schemas/InfoItem" }
+					}
+				}
+			},
+			"SrRolesSection": {
+				"type": "object",
+				"additionalProperties": false,
+				"required": ["key", "intro", "items"],
+				"properties": {
+					"key": { "const": "sr-roles" },
+					"intro": { "type": "string" },
+					"items": {
+						"type": "array",
+						"minItems": 0,
+						"items": { "$ref": "#/components/schemas/InfoItem" }
+					}
+				}
+			},
+			"DormitoryPage": {
+				"type": "object",
+				"additionalProperties": false,
+				"required": ["slug", "sections"],
+				"properties": {
+					"slug": { "const": "asrama" },
+					"sections": {
+						"type": "array",
+						"minItems": 1,
+						"maxItems": 2,
+						"description": "Published sections in canonical order: dorm-life then sr-organization. If neither is published, endpoint returns 404.",
+						"items": {
+							"oneOf": [
+								{ "$ref": "#/components/schemas/DormLifeSection" },
+								{ "$ref": "#/components/schemas/SrOrganizationSection" }
+							]
+						}
+					}
+				}
+			},
+			"SeniorResidentPage": {
+				"type": "object",
+				"additionalProperties": false,
+				"required": ["slug", "sections"],
+				"properties": {
+					"slug": { "const": "senior-resident" },
+					"sections": {
+						"type": "array",
+						"minItems": 1,
+						"maxItems": 1,
+						"items": { "$ref": "#/components/schemas/SrRolesSection" }
+					}
+				}
+			},
+			"PhotoTourItem": {
+				"type": "object",
+				"additionalProperties": false,
+				"required": ["image", "title", "narrative", "focus", "sortOrder"],
+				"properties": {
+					"image": { "$ref": "#/components/schemas/PublicImage" },
+					"title": { "type": "string", "minLength": 1, "pattern": "\\S" },
+					"narrative": { "type": "string" },
+					"focus": {
+						"type": "string",
+						"pattern": "^(?:100(?:\\.0+)?|[0-9]{1,2}(?:\\.[0-9]+)?)% (?:100(?:\\.0+)?|[0-9]{1,2}(?:\\.[0-9]+)?)%$",
+						"description": "Two percentages, each 0..100, for CSS object-position; e.g. 58% 45%."
+					},
+					"sortOrder": { "type": "integer", "minimum": 0 }
+				}
+			},
+			"PhotoTour": {
+				"type": "object",
+				"additionalProperties": false,
+				"required": ["slug", "aerial", "closeUps"],
+				"properties": {
+					"slug": { "const": "asrama" },
+					"aerial": {
+						"type": "array",
+						"minItems": 3,
+						"items": { "$ref": "#/components/schemas/PhotoTourItem" }
+					},
+					"closeUps": {
+						"type": "array",
+						"minItems": 2,
+						"items": { "$ref": "#/components/schemas/PhotoTourItem" }
+					}
+				}
+			},
+			"Error": {
+				"type": "object",
+				"additionalProperties": false,
+				"required": ["code"],
+				"properties": {
+					"code": {
+						"type": "string",
+						"enum": [
+							"INVALID_QUERY",
+							"NOT_FOUND",
+							"METHOD_NOT_ALLOWED",
+							"CMS_UNAVAILABLE",
+							"PUBLIC_CONTENT_UNAVAILABLE",
+							"RATE_LIMITED"
+						]
+					}
+				}
+			}
+		}
+	}
+}

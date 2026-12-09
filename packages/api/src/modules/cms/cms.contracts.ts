@@ -1,4 +1,9 @@
 import { z } from "zod";
+import {
+	CMS_MAX_ACTIVITY_VIDEOS,
+	CMS_VIDEO_TYPES,
+	parseYouTubeVideoId,
+} from "./cms-video";
 
 // P1-02 FR baseline. ARTIKEL carries one editorial category (FR-CMS-002, FR-WEB-002/
 // 003/004/007/008); PRESTASI is the dedicated achievement section (FR-CMS-011/FR-WEB-016).
@@ -175,3 +180,202 @@ export const cmsPublicSlugSchema = z
 	.min(1)
 	.max(240)
 	.regex(/^[a-z0-9]+(-[a-z0-9]+)*$/);
+
+export const cmsPublicSeniorResidentQuerySchema = z
+	.object({
+		building: cmsPublicSlugSchema.optional(),
+	})
+	.strict();
+
+export const cmsUpsertBuildingMetadataSchema = z
+	.object({
+		buildingId: z.uuid(),
+		expectedVersion: z.number().int().min(0),
+		campusCode: plainText(1, 32).nullable(),
+		officialName: plainText(1, 120).nullable(),
+		sortOrder: z.number().int().min(0).max(100_000),
+	})
+	.strict();
+
+export const CMS_PHOTO_TOUR_MIN_AERIAL = 3;
+export const CMS_PHOTO_TOUR_MIN_CLOSE_UPS = 2;
+export const CMS_PHOTO_TOUR_MAX_PER_GROUP = 20;
+
+export const CMS_PHOTO_FOCUS_REGEX =
+	/^(?:100(?:\.0+)?|[0-9]{1,2}(?:\.[0-9]+)?)% (?:100(?:\.0+)?|[0-9]{1,2}(?:\.[0-9]+)?)%$/;
+
+export const cmsListMediaSchema = z
+	.object({
+		limit: z.number().int().min(1).max(40).default(24),
+		offset: z.number().int().min(0).max(100_000).default(0),
+	})
+	.strict();
+
+export const cmsPhotoTourItemInputSchema = z
+	.object({
+		mediaId: z.uuid(),
+		title: plainText(1, 120),
+		narrative: z
+			.string()
+			.trim()
+			.max(600)
+			.refine((value) => !containsForbiddenControls(value), {
+				message: "CMS_TEXT_INVALID",
+			})
+			.default(""),
+		focus: z.string().trim().regex(CMS_PHOTO_FOCUS_REGEX, {
+			message: "CMS_PHOTO_FOCUS_INVALID",
+		}),
+		altText: plainText(1, 200),
+	})
+	.strict();
+
+export const cmsSavePhotoTourSchema = z
+	.object({
+		expectedVersion: z.number().int().min(0),
+		aerial: z
+			.array(cmsPhotoTourItemInputSchema)
+			.max(CMS_PHOTO_TOUR_MAX_PER_GROUP),
+		closeUps: z
+			.array(cmsPhotoTourItemInputSchema)
+			.max(CMS_PHOTO_TOUR_MAX_PER_GROUP),
+	})
+	.strict();
+
+export const cmsPhotoTourTransitionSchema = z
+	.object({
+		expectedVersion: z.number().int().positive(),
+	})
+	.strict();
+
+export const CMS_STRUCTURED_SECTION_KEYS = [
+	"dorm-life",
+	"sr-organization",
+	"sr-roles",
+] as const;
+export type CmsStructuredSectionKey =
+	(typeof CMS_STRUCTURED_SECTION_KEYS)[number];
+
+export const CMS_STRUCTURED_PAGE_SLUGS = ["asrama", "senior-resident"] as const;
+export type CmsStructuredPageSlug = (typeof CMS_STRUCTURED_PAGE_SLUGS)[number];
+
+export const CMS_STRUCTURED_MAX_ITEMS = 20;
+
+export const cmsStructuredPageSlugSchema = z.enum(CMS_STRUCTURED_PAGE_SLUGS);
+
+export const cmsStructuredInfoItemSchema = z
+	.object({
+		title: plainText(1, 140),
+		text: plainText(1, 2000, true).nullable(),
+	})
+	.strict();
+
+export const cmsSaveStructuredPageSchema = z
+	.object({
+		sectionKey: z.enum(CMS_STRUCTURED_SECTION_KEYS),
+		expectedVersion: z.number().int().min(0),
+		intro: z
+			.string()
+			.trim()
+			.max(600)
+			.refine((value) => !containsForbiddenControls(value), {
+				message: "CMS_TEXT_INVALID",
+			}),
+		items: z.array(cmsStructuredInfoItemSchema).max(CMS_STRUCTURED_MAX_ITEMS),
+	})
+	.strict();
+
+export const cmsStructuredPageTransitionSchema = z
+	.object({
+		sectionKey: z.enum(CMS_STRUCTURED_SECTION_KEYS),
+		expectedVersion: z.number().int().positive(),
+	})
+	.strict();
+
+// CMS-owned editorial activities (P06). No operational Events dependency.
+const isoDateTimeWithOffsetSchema = z
+	.string()
+	.trim()
+	.regex(
+		/^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\.[0-9]+)?(?:Z|[+-][0-9]{2}:[0-9]{2})$/,
+		{ message: "CMS_DATE_INVALID" },
+	)
+	.refine((value) => !Number.isNaN(Date.parse(value)), {
+		message: "CMS_DATE_INVALID",
+	});
+
+export const cmsVideoUploadIntentSchema = z
+	.object({
+		contentType: z.enum(CMS_VIDEO_TYPES),
+	})
+	.strict();
+
+export const cmsActivityVideoInputSchema = z.discriminatedUnion("sourceKind", [
+	z
+		.object({
+			sourceKind: z.literal("YOUTUBE_VIDEO"),
+			youtubeUrl: z
+				.string()
+				.trim()
+				.min(1)
+				.max(500)
+				.refine((value) => parseYouTubeVideoId(value) !== null, {
+					message: "CMS_YOUTUBE_URL_INVALID",
+				}),
+			title: plainText(1, 140).nullable().default(null),
+			caption: plainText(1, 300).nullable().default(null),
+			posterMediaId: z.uuid().nullable().default(null),
+		})
+		.strict(),
+	z
+		.object({
+			sourceKind: z.literal("UPLOADED_VIDEO"),
+			mediaId: z.uuid(),
+			title: plainText(1, 140).nullable().default(null),
+			caption: plainText(1, 300).nullable().default(null),
+			posterMediaId: z.uuid().nullable().default(null),
+		})
+		.strict(),
+]);
+
+const activityFields = {
+	title: plainText(3, 200),
+	summary: plainText(1, 400, true).nullable(),
+	startsAt: isoDateTimeWithOffsetSchema,
+	description: plainText(1, 50_000, true),
+	media: z.array(mediaItemSchema).max(CMS_MAX_IMAGES).default([]),
+	videos: z
+		.array(cmsActivityVideoInputSchema)
+		.max(CMS_MAX_ACTIVITY_VIDEOS)
+		.default([]),
+};
+
+export const cmsCreateActivitySchema = z
+	.object(activityFields)
+	.strict()
+	.refine(uniqueMedia, { message: "CMS_MEDIA_DUPLICATE" });
+
+export const cmsUpdateActivitySchema = z
+	.object({
+		contentId: z.uuid(),
+		expectedVersion: z.number().int().positive(),
+		...activityFields,
+	})
+	.strict()
+	.refine(uniqueMedia, { message: "CMS_MEDIA_DUPLICATE" });
+
+export const cmsActivityListSchema = z
+	.object({
+		query: plainText(1, 160).optional(),
+		status: z.enum(CMS_STATUSES).optional(),
+		limit: z.number().int().min(1).max(50).default(20),
+		offset: z.number().int().min(0).max(1_000_000).default(0),
+	})
+	.strict();
+
+export const cmsPublicEventListSchema = z
+	.object({
+		page: z.coerce.number().int().min(1).max(10_000).default(1),
+		pageSize: z.coerce.number().int().min(1).max(50).default(12),
+	})
+	.strict();

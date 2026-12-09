@@ -7,6 +7,10 @@ import {
 	cmsPublicSlugSchema,
 } from "./cms.contracts";
 import { createCmsSlug } from "./cms.service";
+import {
+	collectDesiredMediaIds,
+	planPublicMediaReconciliation,
+} from "./cms-media-sync";
 import { publicCmsSummary } from "./cms-public-summary";
 
 function sr(
@@ -155,4 +159,32 @@ test("announcement fallback preserves editorial summary and truncates Unicode wi
 	expect(
 		publicCmsSummary({ ...notice, announcementBody: "x".repeat(400) }),
 	).toBe("x".repeat(400));
+});
+
+test("media reconciliation preserves shared references and retires only after last reference disappears", () => {
+	const active = [
+		{ id: "r1", mediaId: "m-shared" },
+		{ id: "r2", mediaId: "m-only-a" },
+	];
+	// Content A unpublished, Content B still publishes m-shared; m-new added.
+	const plan = planPublicMediaReconciliation(["m-shared", "m-new"], active);
+	expect(plan.retire).toEqual([{ id: "r2", mediaId: "m-only-a" }]);
+	expect(plan.missing).toEqual(["m-new"]);
+
+	// Last reference to m-shared disappears.
+	const lastRemoved = planPublicMediaReconciliation([], active);
+	expect(lastRemoved.retire.map((item) => item.mediaId)).toEqual([
+		"m-shared",
+		"m-only-a",
+	]);
+	expect(lastRemoved.missing).toEqual([]);
+});
+
+test("collectDesiredMediaIds deduplicates media across multiple public consumers", async () => {
+	const dummyTx = {} as Parameters<typeof collectDesiredMediaIds>[0];
+	const ids = await collectDesiredMediaIds(dummyTx, [
+		async () => ["m-1", "m-shared"],
+		async () => ["m-shared", "m-tour-1"],
+	]);
+	expect(ids.sort()).toEqual(["m-1", "m-shared", "m-tour-1"]);
 });
