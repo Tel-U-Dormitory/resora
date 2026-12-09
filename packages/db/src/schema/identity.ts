@@ -21,6 +21,7 @@ export const actorType = pgEnum("actor_type", [
 	"ASUS",
 	"DITMAWA",
 	"SYSTEM_ADMIN",
+	"DT",
 ]);
 export const systemPrivilege = pgEnum("system_privilege", ["SUPERADMIN"]);
 
@@ -197,7 +198,7 @@ export const userPermissionGrants = pgTable(
 		primaryKey({ columns: [t.userId, t.permissionCode] }),
 		check(
 			"user_permission_grants_code_check",
-			sql`${t.permissionCode} IN ('ATTENDANCE_MANUAL_MANAGE')`,
+			sql`${t.permissionCode} IN ('ATTENDANCE_MANUAL_MANAGE', 'CLEAN_DORM_PERIOD_MANAGE', 'EVALUATION_MANUAL_MANAGE')`,
 		),
 		check(
 			"user_permission_grants_revocation_check",

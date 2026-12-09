@@ -20,7 +20,7 @@ export function ScoringPanel({ view }: { view: EventDetailView }) {
 				description="Event yang dimasukkan akan diperhitungkan dalam rekap poin kehadiran SR."
 			/>
 			<CardContent className="space-y-4">
-				<p className="text-sm">
+				<p className="text-body">
 					Status:{" "}
 					{event.attendanceScoringMode
 						? labels[event.attendanceScoringMode]
@@ -49,7 +49,7 @@ export function ScoringPanel({ view }: { view: EventDetailView }) {
 					>
 						<label
 							htmlFor="attendance-scoring-mode"
-							className="block space-y-2 text-sm"
+							className="block space-y-2 text-body"
 						>
 							Penilaian kehadiran
 							<Select

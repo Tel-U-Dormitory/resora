@@ -1,11 +1,51 @@
 // Trusted server lifecycle operations. Caller holds Event locks before Session
 // locks and revalidates live Identity before writes; reuse the SAME transaction.
 
+export {
+	attendanceExcuseKindSchema,
+	auditHistorySchema,
+	type CheckInInput,
+	checkInSchema,
+	exportCsvSchema,
+	listEventExcusesSchema,
+	manualCorrectSchema,
+	manualInsertSchema,
+	ownHistorySchema,
+	pointsRecapSchema,
+	reviewExcuseRequestSchema,
+	type SessionConfig,
+	sessionConfigSchema,
+	submitExcuseRequestSchema,
+} from "./attendance.inputs";
+export {
+	listEventExcuseRequests,
+	listMyExcuseRequests,
+	reviewExcuseRequest,
+	submitExcuseRequest,
+} from "./attendance-excuse.service";
+export { readAttendanceAggregate } from "./attendance-oversight";
 export { checkIn } from "./check-in/check-in";
-export { signChallenge, verifySessionChallenge } from "./check-in/qr";
+export {
+	extractSessionIdFromToken,
+	type QrChannel,
+	signChallenge,
+	verifySessionChallenge,
+} from "./check-in/qr";
 export { manualCorrect, manualInsert } from "./manual-attendance";
-export { exportPointsCsv, pointsPeriods, pointsRecap } from "./points-recap";
-export { auditHistory, exportCsv, ownHistory, recap } from "./reporting";
+export {
+	exportPointsCsv,
+	ownAttendanceDashboardSummary,
+	pointsPeriods,
+	pointsRecap,
+	readPeriodAttendancePoints,
+} from "./points-recap";
+export {
+	auditHistory,
+	exportCsv,
+	ownHistory,
+	readAttendanceRecordsForUsers,
+	recap,
+} from "./reporting";
 export type { SessionFact } from "./session.types";
 export {
 	activateInternalSession,

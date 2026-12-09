@@ -21,7 +21,7 @@ export function Card({
 		<ShadcnCard
 			data-resora-card=""
 			className={cn(
-				"gap-0 overflow-visible rounded-xl border border-border bg-surface py-0 text-base shadow-xs ring-0",
+				"gap-0 overflow-visible rounded-xl border border-border bg-surface py-0 text-body shadow-xs ring-0",
 				interactive &&
 					"transition-all duration-200 hover:-translate-y-0.5 hover:border-primary/30 hover:shadow-md",
 				className,
@@ -70,13 +70,9 @@ export function CardHeader({
 					</span>
 				)}
 				<div className="min-w-0">
-					{title && (
-						<h3 className="font-bold text-base text-foreground tracking-tight">
-							{title}
-						</h3>
-					)}
+					{title && <h3 className="text-foreground text-subtitle">{title}</h3>}
 					{description && (
-						<p className="mt-0.5 text-muted-foreground text-sm">
+						<p className="mt-0.5 text-body text-muted-foreground">
 							{description}
 						</p>
 					)}

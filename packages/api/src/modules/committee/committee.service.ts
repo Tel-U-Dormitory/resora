@@ -3,25 +3,34 @@ import type { Database, DatabaseTransaction } from "@resora/db";
 import {
 	committeeDivisions,
 	committeeMembers,
-	committeePositionCodes,
+	committeePositionCatalog,
 	committees,
 } from "@resora/db/schema/committee";
 import { TRPCError } from "@trpc/server";
-import { and, asc, count, eq, ilike, inArray, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, ilike, inArray, sql } from "drizzle-orm";
 import type { z } from "zod";
+import { escapeLike } from "../../utils/database";
+import { getActiveDtCandidate, getActiveDtDirectory } from "../dt/dt.public";
 import {
+	canAccessPersonalDt,
+	canAccessPersonalSr,
 	canManageCommittee,
 	canManageInternalEvent,
+	canManageManualEvaluation,
 	getActiveSrCandidate,
 	getActiveSrDirectory,
 	getLiveOperationalIdentity,
-	getSrMemberIdentities,
+	getMemberIdentities,
+	readOperationalIdentity,
 } from "../identity/identity.public";
+import { readCommitteePositionCatalog } from "./committee.public";
 import type {
 	addMembersSchema,
 	committeeFieldsSchema,
 	listCommitteesSchema,
 	memberSchema,
+	togglePositionCatalogSchema,
+	upsertPositionCatalogSchema,
 } from "./committee.schema";
 
 function authorize(identity: ActiveIdentity | null, write = false) {
@@ -102,7 +111,7 @@ export async function listCommittees(
 ) {
 	authorize(identity);
 	const filter = input.search
-		? ilike(committees.name, `%${input.search.replace(/[\\%_]/g, "\\$&")}%`)
+		? ilike(committees.name, `%${escapeLike(input.search)}%`)
 		: undefined;
 	const rows = await db
 		.select({
@@ -148,18 +157,30 @@ export async function committeeDetail(
 			})
 			.from(committeeMembers)
 			.where(eq(committeeMembers.committeeId, committeeId));
-		const identities = await getSrMemberIdentities(
+		const identities = await getMemberIdentities(
 			tx,
 			memberships.map((row) => row.userId),
 		);
-		const { candidates } = await getActiveSrDirectory(tx);
-		const eligibleIds = new Set(candidates.map((row) => row.userId));
+		const [{ candidates }, dtCandidates] = await Promise.all([
+			getActiveSrDirectory(tx),
+			getActiveDtDirectory(tx),
+		]);
+		const eligibleIds = new Set([
+			...candidates.map((row) => row.userId),
+			...dtCandidates.map((row) => row.userId),
+		]);
+		const dtById = new Map(dtCandidates.map((row) => [row.userId, row]));
 		const byId = new Map(identities.map((row) => [row.userId, row]));
 		const members = memberships
 			.map((row) => ({
 				...row,
-				name: byId.get(row.userId)?.name ?? "SR tidak tersedia",
+				name: byId.get(row.userId)?.name ?? "Anggota tidak tersedia",
 				nim: byId.get(row.userId)?.nim ?? "",
+				actorType:
+					byId.get(row.userId)?.actor === "DT"
+						? ("DT" as const)
+						: ("SR" as const),
+				buildingName: dtById.get(row.userId)?.buildingName ?? null,
 				eligible: eligibleIds.has(row.userId),
 			}))
 			.sort(
@@ -167,11 +188,13 @@ export async function committeeDetail(
 					a.name.localeCompare(b.name, "id") ||
 					a.userId.localeCompare(b.userId),
 			);
+		const positionCatalog = await readCommitteePositionCatalog(tx, true);
 		return {
 			...committee,
 			divisions,
 			members,
-			positions: committeePositionCodes,
+			positions: positionCatalog.map((item) => item.code),
+			positionCatalog,
 		};
 	});
 }
@@ -190,25 +213,45 @@ export async function committeeCandidates(
 		.limit(1);
 	if (!committee)
 		throw new TRPCError({ code: "NOT_FOUND", message: "COMMITTEE_NOT_FOUND" });
-	const { candidates } = await getActiveSrDirectory(db);
+	const [{ candidates }, dtCandidates] = await Promise.all([
+		getActiveSrDirectory(db),
+		getActiveDtDirectory(db),
+	]);
 	const members = await db
 		.select({ userId: committeeMembers.userId })
 		.from(committeeMembers)
 		.where(eq(committeeMembers.committeeId, committeeId));
 	const existing = new Set(members.map((row) => row.userId));
 	const term = search.toLocaleLowerCase("id");
-	return candidates
+	const combined = [
+		...candidates.map((row) => ({
+			userId: row.userId,
+			name: row.name,
+			nim: row.nim,
+			actorType: "SR" as const,
+			buildingName: row.buildingName,
+		})),
+		...dtCandidates.map((row) => ({
+			userId: row.userId,
+			name: row.name,
+			nim: row.nim,
+			actorType: "DT" as const,
+			buildingName: row.buildingName,
+		})),
+	];
+	return combined
 		.filter(
 			(row) =>
 				!existing.has(row.userId) &&
-				`${row.name} ${row.nim}`.toLocaleLowerCase("id").includes(term),
+				`${row.name} ${row.nim} ${row.buildingName ?? ""} ${row.actorType === "DT" ? "dorm team dt" : "sr"}`
+					.toLocaleLowerCase("id")
+					.includes(term),
 		)
 		.sort(
 			(a, b) =>
 				a.name.localeCompare(b.name, "id") || a.userId.localeCompare(b.userId),
 		)
-		.slice(0, 20)
-		.map(({ userId, name, nim }) => ({ userId, name, nim }));
+		.slice(0, 20);
 }
 
 export function createCommittee(
@@ -322,7 +365,10 @@ export function saveMember(
 	update = false,
 ) {
 	return write(db, identity, input.committeeId, async (tx) => {
-		if (!(await getActiveSrCandidate(tx, input.userId)))
+		const eligible =
+			(await getActiveSrCandidate(tx, input.userId)) ??
+			(await getActiveDtCandidate(tx, input.userId));
+		if (!eligible)
 			throw new TRPCError({
 				code: "BAD_REQUEST",
 				message: "COMMITTEE_MEMBER_INELIGIBLE",
@@ -340,6 +386,21 @@ export function saveMember(
 			throw new TRPCError({
 				code: "BAD_REQUEST",
 				message: "COMMITTEE_DIVISION_NOT_FOUND",
+			});
+		const [position] = await tx
+			.select({ code: committeePositionCatalog.code })
+			.from(committeePositionCatalog)
+			.where(
+				and(
+					eq(committeePositionCatalog.code, input.positionCode),
+					eq(committeePositionCatalog.isActive, true),
+				),
+			)
+			.limit(1);
+		if (!position)
+			throw new TRPCError({
+				code: "BAD_REQUEST",
+				message: "COMMITTEE_POSITION_INVALID",
 			});
 		if (update) {
 			const [row] = await tx
@@ -381,13 +442,32 @@ export function addMembers(
 				code: "BAD_REQUEST",
 				message: "COMMITTEE_DIVISION_NOT_FOUND",
 			});
+		const [position] = await tx
+			.select({ code: committeePositionCatalog.code })
+			.from(committeePositionCatalog)
+			.where(
+				and(
+					eq(committeePositionCatalog.code, input.positionCode),
+					eq(committeePositionCatalog.isActive, true),
+				),
+			)
+			.limit(1);
+		if (!position)
+			throw new TRPCError({
+				code: "BAD_REQUEST",
+				message: "COMMITTEE_POSITION_INVALID",
+			});
 		// Keep candidate SHARE locks and their order consistent across batches.
-		for (const userId of [...input.userIds].sort())
-			if (!(await getActiveSrCandidate(tx, userId)))
+		for (const userId of [...input.userIds].sort()) {
+			const eligible =
+				(await getActiveSrCandidate(tx, userId)) ??
+				(await getActiveDtCandidate(tx, userId));
+			if (!eligible)
 				throw new TRPCError({
 					code: "BAD_REQUEST",
 					message: "COMMITTEE_MEMBER_INELIGIBLE",
 				});
+		}
 		const [existing] = await tx
 			.select({ userId: committeeMembers.userId })
 			.from(committeeMembers)
@@ -433,5 +513,143 @@ export function removeMember(
 				message: "COMMITTEE_MEMBER_NOT_FOUND",
 			});
 		return { success: true };
+	});
+}
+
+export async function ownCommitteeMemberships(
+	db: Database,
+	identity: ActiveIdentity,
+) {
+	if (!canAccessPersonalSr(identity) && !canAccessPersonalDt(identity)) {
+		return {
+			totalCommittees: 0,
+			items: [] as Array<{
+				committeeId: string;
+				committeeName: string;
+				divisionName: string;
+				positionCode: string;
+			}>,
+		};
+	}
+
+	// Read-only: one snapshot instead of row locks on the caller's identity.
+	return db.transaction(
+		async (tx) => {
+			const live = await readOperationalIdentity(tx, identity.userId);
+			if (!canAccessPersonalSr(live) && !canAccessPersonalDt(live)) {
+				return {
+					totalCommittees: 0,
+					items: [] as Array<{
+						committeeId: string;
+						committeeName: string;
+						divisionName: string;
+						positionCode: string;
+					}>,
+				};
+			}
+
+			const rows = await tx
+				.select({
+					committeeId: committees.id,
+					committeeName: committees.name,
+					divisionName: committeeDivisions.name,
+					positionCode: committeeMembers.positionCode,
+				})
+				.from(committeeMembers)
+				.innerJoin(committees, eq(committees.id, committeeMembers.committeeId))
+				.innerJoin(
+					committeeDivisions,
+					eq(committeeDivisions.id, committeeMembers.divisionId),
+				)
+				.where(eq(committeeMembers.userId, identity.userId))
+				.orderBy(desc(committees.updatedAt), asc(committees.name));
+
+			return {
+				totalCommittees: rows.length,
+				items: rows,
+			};
+		},
+		{ isolationLevel: "repeatable read", accessMode: "read only" },
+	);
+}
+
+export async function listPositionCatalog(
+	db: Database,
+	identity: ActiveIdentity,
+) {
+	if (!canAccessPersonalSr(identity) && !canManageCommittee(identity)) {
+		throw new TRPCError({
+			code: "FORBIDDEN",
+			message: "COMMITTEE_ACCESS_DENIED",
+		});
+	}
+	return readCommitteePositionCatalog(db, false);
+}
+
+export async function upsertPositionCatalog(
+	db: Database,
+	identity: ActiveIdentity,
+	input: z.infer<typeof upsertPositionCatalogSchema>,
+) {
+	return db.transaction(async (tx) => {
+		const live = await getLiveOperationalIdentity(tx, identity.userId);
+		const allowed = await canManageManualEvaluation(tx, live, true);
+		if (!allowed) {
+			throw new TRPCError({
+				code: "FORBIDDEN",
+				message: "EVALUATION_MANUAL_MANAGE_REQUIRED",
+			});
+		}
+		const [saved] = await tx
+			.insert(committeePositionCatalog)
+			.values({
+				code: input.code,
+				label: input.label,
+				evaluationScope: input.evaluationScope,
+				sortOrder: input.sortOrder,
+				isSystemDefault: false,
+				isActive: input.isActive,
+				createdByUserId: identity.userId,
+			})
+			.onConflictDoUpdate({
+				target: committeePositionCatalog.code,
+				set: {
+					label: input.label,
+					evaluationScope: input.evaluationScope,
+					sortOrder: input.sortOrder,
+					isActive: input.isActive,
+				},
+			})
+			.returning();
+		return saved;
+	});
+}
+
+export async function togglePositionCatalog(
+	db: Database,
+	identity: ActiveIdentity,
+	input: z.infer<typeof togglePositionCatalogSchema>,
+) {
+	return db.transaction(async (tx) => {
+		const live = await getLiveOperationalIdentity(tx, identity.userId);
+		const allowed = await canManageManualEvaluation(tx, live, true);
+		if (!allowed) {
+			throw new TRPCError({
+				code: "FORBIDDEN",
+				message: "EVALUATION_MANUAL_MANAGE_REQUIRED",
+			});
+		}
+		const [updated] = await tx
+			.update(committeePositionCatalog)
+			.set({ isActive: input.isActive })
+			.where(eq(committeePositionCatalog.code, input.code))
+			.returning();
+		if (!updated) {
+			throw new TRPCError({
+				code: "NOT_FOUND",
+				message: "COMMITTEE_POSITION_NOT_FOUND",
+			});
+		}
+		return updated;
 	});
 }

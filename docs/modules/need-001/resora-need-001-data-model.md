@@ -23,7 +23,7 @@ Sections 1–11 describe the current design baseline. Sections 12–18 preserve 
 | Attendance scan   | Valid for an eligible authenticated user while attendance session and current QR are active/valid; NEED-001 allows scans before `starts_at` and after `ends_at` | Confirmed |
 | Timing            | `EARLY` if before event start; `ON_TIME` from start through 15-minute grace (configurable); `LATE` after grace                                                                                       | Confirmed                                            |
 | QR                | Challenge belongs to an attendance session; static/redisplayable during configured TTL, default 360 minutes from challenge activation; explicit revoke/reissue, no automatic rotation | Confirmed; Phase 4 static signed protocol implemented |
-| Geofence          | HCO selects map pin or latitude/longitude center; separate configurable radius, **20 m confirmed default**; browser requests location; backend validates distance from untrusted/imperfect GPS | Confirmed; Phase 5 accuracy <=20 m confirmed; operational radius bounds/retention remain open |
+| Geofence          | HCO selects map pin or latitude/longitude center; separate configurable radius, **20 m confirmed default**; browser requests location; backend validates distance from untrusted/imperfect GPS | Runtime accepts accuracy <=40 m |
 | Manual entry      | KADEP HCO selects an invited person by name/NIM; `attendance_at` defaults to server time but can be overridden; `recorded_at` is actual immutable server write time, plus mandatory reason and actor | Confirmed                                            |
 | Non-attendees     | Derive presence via report **LEFT JOIN** over invitation snapshots; do not insert fake attendance rows                                                                                              | Confirmed Phase 6                                    |
 | Export            | Include every invited participant, attendance timestamp/status, time classification and lateness; exclude secrets and raw GPS coordinates                                                            | Confirmed                                            |
@@ -315,7 +315,7 @@ An attendance session is distinct from an Event and from a Better Auth login ses
 | `status` | TEXT with lifecycle CHECK | `INACTIVE` initially, explicit `ACTIVE` / `CLOSED` | Attendance lifecycle separate from event publication/schedule |
 | `activated_at` / `closed_at` | `timestamptz` | Nullable until explicit action | Actual session actions, not QR expiry |
 | `center_lat` / `center_lng` | `double precision` | Required for NEED-001; latitude -90..90, longitude -180..180 | Geofence center chosen by map pin/coordinates |
-| `geofence_radius_m` | `integer` | Positive, default 20 | Separate meter radius; policy frozen at publish; accuracy initially <=20 m on backend |
+| `geofence_radius_m` | `integer` | Positive, default 20 | Separate meter radius; policy frozen at publish; accuracy <=40 m on backend |
 | `late_grace_minutes` | `integer` | Nonnegative, default 15 for NEED-001 | Inclusive grace measured from internal event start; general-activity timing applicability TBD |
 | `qr_ttl_minutes` | `integer` | Positive, default 360 | Each issued challenge expires relative to its own activation |
 
@@ -353,7 +353,7 @@ Authorized operators redisplay the **same QR for the same challenge** after refr
 | `manual_reason` | `text` | Required/nonblank on manual creation | Correction reasons belong to immutable audit |
 | `updated_at` | `timestamptz` | NN, default now; update on correction | Does not replace original creation time |
 | `scan_lat` / `scan_lng` | `double precision` | QR NN pair, latitude [-90,90], longitude [-180,180]; MANUAL NULL | One successful QR location measurement |
-| `gps_accuracy_m` | `double precision` | QR NN, finite and >0; MANUAL NULL | Measured accuracy; backend initially accepts <=20 m |
+| `gps_accuracy_m` | `double precision` | QR NN, finite and >0; MANUAL NULL | Measured accuracy; backend accepts <=40 m |
 
 **Phase 5 GPS privacy:** store exactly one GPS package only with successful QR attendance; MANUAL has NULL GPS. No failed-scan record, tracking history, raw GPS in general response/recap/export or token logging. Inform SR before permission. Retention and dedicated audit authorization are release gates before Production/real pilot. Phase 5 uses TEXT labels with CHECK constraints, matching Phase 4 conventions instead of introducing the previously proposed enums. Recorded creation time and original source are immutable; later correction/audit remains Phase 6.
 
@@ -439,7 +439,7 @@ Start from **every `event_participants` row**, resolve the event's unique sessio
 1. Validate Better Auth session, live eligibility and password-change gate. NEED-001 requires active SR; student onboarding for general activities is a separate future dependency.
 2. Verify token protocol/session binding and derive domain event/context from trusted backend data. For internal SR, require published/nonclosed event; for every context require active attendance session plus current, unexpired, unrevoked QR.
 3. Internal: require published invitation for that session's event. General: use Activity's public backend interface to require current successful/not-cancelled registration. Do not accept client department, owner, registration or eligibility claims.
-4. Validate finite coordinates/ranges and accuracy >0 and <=20 m (one backend constant); compute Haversine distance ?session radius on backend. Treat it as untrusted; GPS failure leads to domain-authorized manual handling, not automatic bypass.
+4. Validate finite coordinates/ranges and accuracy >0 and <=40 m (one backend constant); compute Haversine distance <=session radius on backend. Treat it as untrusted; GPS failure leads to domain-authorized manual handling, not automatic bypass.
 5. Within the race-safe record transaction, validate relevant state/eligibility, use server time, classify internal timing and insert with unique `(session_id, user_id)`. Before-start/after-end internal scans are allowed while session and QR remain valid.
 6. Only after valid identity, current QR/session, invitation and geofence checks, duplicate/retry returns ALREADY_CHECKED_IN and original time/classification; no timestamp/source/GPS overwrite. Invalid tokens never disclose existing attendance. Lock event then session in the same order as close/revoke/reissue, and revalidate eligibility inside the transaction.
 
@@ -559,7 +559,7 @@ Manual example: KADEP HCO saves at 17:00 but sets effective presence at 13:05. P
 
 **Additional TBDs:** backdated manual entries for currently inactive invitees; manual correction after closure; canceled-event reporting. Original attendance source preservation on correction is confirmed. These supplement §10 without changing confirmed rules. `CLOSED` storage, HMAC and the report projection mechanism remain proposals; pending-to-absent at attendance-window closure is confirmed. Do not implement proposal details as approved policy by implication.
 
-**Readiness:** confirmed requirements and acceptance cases support a reviewed Drizzle schema plan and Phase 2 authentication design. Resolve affected TBDs before implementing those behaviors; review the proposed schema/constraints and generated auth changes before any migration. Phase 2A.5 local validation passed; stop for explicit approval and target review before applying to Supabase. Phase 1 connectivity and pnpm verification remain recorded in [setup](../../setup.md) and [migration report](../../pnpm-migration.md).
+**Readiness & implemented schema additions:** The v0.9 baseline above is supplemented in the current Drizzle schema (`packages/db/src/schema/`) by: `events.visibility`, `events.attendance_scoring_mode`, `events.activity_classification`, `events.organization_context`, `events.committee_id`, `events.snapshot_committee_name`; `event_participants.snapshot_committee_*`; `attendance_excuse_requests` (`LATE_EXCUSED`, `ABSENT_5K`, `ABSENT_NON_5K`); `user_profiles.password_reset_required`; `actor_type.DT`; and `user_permission_grants`. Setup and migration workflows are recorded in [setup](../../setup.md).
 
 ## 13. Phase 2A identity foundation implementation record
 

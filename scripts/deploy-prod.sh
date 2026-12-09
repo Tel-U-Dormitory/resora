@@ -1,176 +1,354 @@
 #!/usr/bin/env bash
-# VPS only. Usage and bootstrap procedure: docs/setup.md, section 11.
+# Installed by the host administrator. The privileged launcher supplies a clean environment.
 set -euo pipefail
 umask 077
 die() { echo "ERROR: $*" >&2; exit 1; }
-mode=${1:-}
-root=${2:-}
-[[ $root = /* && $root != / && -d $root ]] || die 'Existing absolute deployment root required'
-root=$(realpath "$root")
-for tool in docker flock curl; do command -v "$tool" >/dev/null || die "Missing $tool"; done
-exec 9>"$root/.deploy.lock"
-flock -n 9 || die 'Another deployment/rollback is active'
-mkdir -p "$root/releases" "$root/.private/releases"
-current= previous=- watermark=0
-if [[ -f $root/state ]]; then
-  read -r current previous watermark < "$root/state"
-fi
-valid_id() { [[ $1 =~ ^[0-9]+-[0-9a-f]{40}-[a-zA-Z0-9]+$ ]]; }
-[[ -z $current ]] || valid_id "$current" || die 'Invalid current release state'
-[[ $previous = - ]] || valid_id "$previous" || die 'Invalid previous release state'
-[[ $watermark =~ ^[0-9]{1,10}$ ]] || die 'Invalid run watermark'
-save_state() {
-  printf '%s %s %s\n' "$1" "$2" "$3" > "$root/state.tmp"
-  mv -f "$root/state.tmp" "$root/state"
+mode=${1:-}; root=${2:-}
+valid_id() { [[ $1 =~ ^[0-9]{1,10}-[0-9a-f]{40}-[a-zA-Z0-9]{6}$ ]]; }
+valid_sha() { [[ $1 =~ ^[0-9a-f]{40}$ ]]; }
+valid_digest() { [[ $1 =~ ^sha256:[0-9a-f]{64}$ ]]; }
+default_public_host=resora.telkomdormitory.com
+valid_host() {
+  [[ ${#1} -le 253 && $1 =~ ^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]([a-z0-9-]{0,61}[a-z0-9])?$ ]]
 }
-compose() {
-  local dir=$root/releases/$1
-  RESORA_IMAGE_TAG=$(cat "$dir/sha") docker compose --project-name resora-prod \
-    --project-directory "$dir" -f "$dir/compose.yml" -f "$dir/images.yml" "${@:2}"
-}
-smoke() {
-  local code path
-  # Exact 200, verified TLS, no redirects or retrying credential-bearing calls.
-  for path in / /trpc/healthCheck; do
-    code=$(curl --connect-timeout 10 --max-time 30 --silent --show-error \
-      --output /dev/null --write-out '%{http_code}' "https://resora.telkomdormitory.com$path") || return 1
-    [[ $code = 200 ]] || return 1
+valid_run() { [[ $1 =~ ^(0|[1-9][0-9]{0,9})$ ]]; }
+
+# Validate each ancestor. Protected directories make subsequent opens race-safe against the SSH user.
+protected() {
+  local path=$1 owner perms
+  [[ $path = /* && $path = "$(realpath -e -- "$path")" ]] || die 'Non-canonical or missing protected path'
+  while :; do
+    [[ ! -L $path && ( -f $path || -d $path ) ]] || die 'Invalid protected path type'
+    read -r owner perms < <(stat -c '%u %a' -- "$path") || die 'Cannot inspect protected path'
+    [[ $owner = 0 || $owner = "$EUID" ]] && (( (8#$perms & 0022) == 0 )) || die "Unsafe ownership or permissions: $path"
+    [[ $path = / ]] && break
+    path=${path%/*}; path=${path:-/}
   done
+}
+private_file() {
+  protected "$1"
+  [[ -f $1 && -s $1 && $(stat -c %a -- "$1") = 600 ]] || die 'Expected a nonempty private 0600 file'
+}
+[[ $root = /* && $root != / && -d $root ]] || die 'Existing absolute deployment root required'
+protected "$root"
+protected "$(realpath -s -- "$0")"
+if [[ -e $root/.docker || -L $root/.docker ]]; then
+  protected "$root/.docker"
+  [[ -d $root/.docker && $(stat -c %a -- "$root/.docker") = 700 ]] || die 'Invalid private Docker configuration directory'
+  if [[ -e $root/.docker/config.json || -L $root/.docker/config.json ]]; then private_file "$root/.docker/config.json"; fi
+  [[ ! -e $root/.docker/cli-plugins && ! -L $root/.docker/cli-plugins ]] || die 'Only host-installed Docker CLI plugins are allowed'
+fi
+read_manifest() {
+  # Bound both bytes and time, including NULs and trailing lines. Output only validated fields.
+  local manifest
+  manifest=$(timeout 15s python3 -I -c 'import re, sys
+data = sys.stdin.buffer.read(257)
+pattern = rb"resora-release-v1 ([a-f0-9]{40}) (0|[1-9][0-9]{0,9}) (sha256:[a-f0-9]{64}) (sha256:[a-f0-9]{64})\n"
+match = re.fullmatch(pattern, data)
+if not match:
+    sys.exit("Invalid release manifest")
+print(b" ".join(match.groups()).decode("ascii"))') || die 'Release manifest rejected'
+  read -r sha run web server <<< "$manifest"
+}
+if [[ $mode = deploy || $mode = bootstrap ]]; then
+  [[ $# = 2 ]] || die 'Unexpected deployment arguments'
+  read_manifest
+  candidate_sha=$sha; candidate_web=$web; candidate_server=$server
+fi
+lock=$root/.deploy.lock
+if [[ -e $lock || -L $lock ]]; then protected "$lock"; [[ -f $lock ]] || die 'Invalid lock file'; fi
+exec 9>"$lock"
+flock -n 9 || die 'Another deployment/rollback is active'
+if [[ $mode = deploy && ${RESORA_DEPLOY_LOG:-} = 1 ]]; then
+  log=$root/deploy.log
+  if [[ -e $log || -L $log ]]; then
+    protected "$log"
+    [[ -f $log && $(stat -c %a -- "$log") = 600 ]] || die 'Invalid private deploy log'
+  fi
+  exec >"$log" 2>&1
+fi
+mkdir -p -- "$root/releases"
+protected "$root/releases"
+[[ -d $root/releases ]] || die 'Invalid releases directory'
+
+current= previous=- watermark=0 pending=
+if [[ -e $root/state || -L $root/state ]]; then
+  protected "$root/state"
+  [[ -f $root/state ]] && read -r current previous watermark extra < "$root/state" || die 'Invalid state'
+  valid_id "$current" && { [[ $previous = - ]] || valid_id "$previous"; } && valid_run "$watermark" && [[ -z $extra && $current != "$previous" ]] || die 'Invalid release state'
+fi
+if [[ -e $root/pending || -L $root/pending ]]; then
+  protected "$root/pending"
+  [[ -f $root/pending ]] && read -r pending < "$root/pending" && valid_id "$pending" || die 'Invalid pending release'
+fi
+
+atomic_write() {
+  local temp
+  temp=$(mktemp "$root/.state.XXXXXX")
+  printf '%s\n' "$2" > "$temp"
+  sync -f -- "$temp"
+  mv -T -- "$temp" "$root/$1"
+  sync -f -- "$root"
+}
+clear_pending() {
+  rm -- "$root/pending" && sync -f -- "$root"
+}
+read_release() {
+  local service file
+  valid_id "$1" || die 'Invalid release ID'
+  release=$root/releases/$1
+  for file in sha web.digest server.digest compose.yml images.yml; do
+    protected "$release/$file"
+    [[ -f $release/$file ]] || die 'Invalid release snapshot'
+  done
+  for service in web server; do private_file "$release/.private/production/$service.env"; done
+  private_file "$release/.private/production/smoke.key"
+  public_host=$default_public_host
+  if [[ -e $release/public-host || -L $release/public-host ]]; then
+    protected "$release/public-host"
+    public_host=$(<"$release/public-host")
+    valid_host "$public_host" || die 'Invalid release hostname'
+  fi
+  sha=$(<"$release/sha"); web=$(<"$release/web.digest"); server=$(<"$release/server.digest")
+  valid_sha "$sha" && valid_digest "$web" && valid_digest "$server" && [[ $1 = *-"$sha"-* ]] || die 'Invalid release metadata'
+}
+repository() { printf 'ghcr.io/tel-u-dormitory/resora-%s' "$1"; }
+image() { printf '%s@%s' "$(repository "$1")" "${!1}"; }
+retainer() { printf 'resora-retain-%s-%s' "$1" "$2"; }
+compose() {
+  RESORA_PUBLIC_HOST=$public_host RESORA_IMAGE_TAG=$sha docker compose --env-file /dev/null --project-name resora-prod \
+    --project-directory "$release" -f "$release/compose.yml" -f "$release/images.yml" "$@"
 }
 healthy() {
-  local service container
+  local service status
   for service in web server; do
-    container=$(docker inspect "resora-prod-$service-1" \
-      --format '{{.State.Health.Status}}') || return 1
-    [[ $container = healthy ]] || return 1
+    status=$(docker inspect "resora-prod-$service-1" --format '{{.State.Health.Status}}') || return 1
+    [[ $status = healthy ]] || return 1
   done
 }
+image_id() { docker image inspect "$(image "$1")" --format '{{.Id}}'; }
 verify_images() {
-  local id=$1 service expected actual
+  local service expected actual revision
   for service in web server; do
-    expected=$(docker image inspect "ghcr.io/tel-u-dormitory/resora-$service@$(cat "$root/releases/$id/$service.digest")" \
-      --format '{{.Id}}') || return 1
+    expected=$(image_id "$service") || return 1
+    revision=$(docker image inspect "$(image "$service")" --format '{{index .Config.Labels "org.opencontainers.image.revision"}}') || return 1
     actual=$(docker inspect "resora-prod-$service-1" --format '{{.Image}}') || return 1
-    [[ $actual = "$expected" ]] || return 1
+    [[ -n $expected && $actual = "$expected" && $revision = "$sha" ]] || return 1
   done
 }
-available() {
-  local service
+retain_images() {
+  local service expected revision exclusion
   for service in web server; do
-    docker image inspect "ghcr.io/tel-u-dormitory/resora-$service@$(cat "$root/releases/$1/$service.digest")" \
-      >/dev/null || return 1
+    expected=$(image_id "$service") || return 1
+    revision=$(docker image inspect "$(image "$service")" --format '{{index .Config.Labels "org.opencontainers.image.revision"}}') || return 1
+    [[ -n $expected && $revision = "$sha" ]] || return 1
+    exclusion=$(docker image inspect "$(image "$service")" --format '{{index .Config.Labels "coolify.managed"}}') || return 1
+    [[ $exclusion = true ]] || return 1
+    docker create --pull never --network none --name "$(retainer "$1" "$service")" \
+      --label coolify.managed=false --label dev.resora.release-retention=true "$(image "$service")" >/dev/null || return 1
   done
+}
+retained() {
+  local service expected actual
+  for service in web server; do
+    expected=$(image_id "$service") || return 1
+    actual=$(docker inspect "$(retainer "$1" "$service")" --format '{{.Image}}') || return 1
+    [[ -n $expected && $actual = "$expected" ]] || return 1
+  done
+}
+smoke() {
+  # TLS is verified through public DNS. The authenticated random challenge proves host and freshness.
+  local nonce proof response expected
+  local timestamp random
+  timestamp=$(date +%s) || return 1
+  random=$(openssl rand -hex 32) || return 1
+  nonce=$timestamp.$random
+  proof=$(sign_probe "check:$nonce") || return 1
+  expected=$(sign_probe "ready:$nonce:$sha:$web:$server") || return 1
+  response=$(printf 'X-Resora-Release-Proof: %s\n' "$proof" |
+    curl -q --silent --show-error --fail --proto '=https' --connect-timeout 5 --max-time 10 --max-filesize 128 \
+      --header @- --header 'Cache-Control: no-cache, no-store' --write-out ':%{http_code}' \
+      "https://$public_host/api/deployment-ready?nonce=$nonce") || return 1
+  [[ $response = "$expected:200" ]]
+}
+wait_for_origin() {
+  local attempt
+  # Docker health can be ready before Traefik discovery and DNS-01 issuance.
+  for attempt in {1..8}; do
+    smoke && return 0
+    if [[ $attempt != 8 ]]; then sleep 5; fi
+  done
+  return 1
+}
+sign_probe() {
+  python3 -I -c 'import hashlib, hmac, pathlib, sys
+key = bytes.fromhex(pathlib.Path(sys.argv[1]).read_text().strip())
+if len(key) != 32:
+    sys.exit("Invalid readiness key")
+print(hmac.new(key, sys.argv[2].encode("ascii"), hashlib.sha256).hexdigest())' \
+    "$release/.private/production/smoke.key" "$1"
 }
 apply() {
-  compose "$1" up -d --no-build --pull never --wait --wait-timeout 180 || return 1
-  healthy && verify_images "$1" && smoke
+  read_release "$1"
+  retained "$1" || return 1
+  compose up -d --no-build --pull never --wait --wait-timeout 180 || return 1
+  healthy && verify_images && wait_for_origin
 }
-if [[ $mode = status ]]; then
-  printf 'current=%s previous=%s latest_run=%s\n' "${current:-none}" "$previous" "$watermark"
-  if [[ -f $root/pending ]]; then echo 'Interrupted transaction pending recovery'; fi
-  docker ps --filter label=com.docker.compose.project=resora-prod \
-    --format 'table {{.Names}}\t{{.Image}}\t{{.Status}}'
-  exit 0
-fi
-[[ $mode = bootstrap || $mode = deploy || $mode = rollback ]] || die 'Expected bootstrap, deploy, rollback, or status'
-# A pending marker survives SIGKILL/reboot. Recover before accepting another change.
-if [[ -f $root/pending ]]; then
-  [[ -n $current ]] || die 'Interrupted transaction without baseline; operator recovery required'
-  echo 'Recovering interrupted transaction to recorded current release'
-  available "$current" && apply "$current" || die 'Recovery failed; pending marker retained'
-  rm "$root/pending"
-fi
-if [[ $mode = rollback ]]; then
-  [[ -n $current && $previous != - ]] || die 'No previous release available'
-  target=$previous
-else
-  source_dir=${3:-}; sha=${4:-}; web=${5:-}; server=${6:-}; run=${7:-0}
-  [[ $sha =~ ^[0-9a-f]{40}$ ]] || die 'Full commit SHA required'
-  [[ $web =~ ^sha256:[0-9a-f]{64}$ && $server =~ ^sha256:[0-9a-f]{64}$ ]] || die 'Both image digests required'
-  [[ $run =~ ^[0-9]{1,10}$ ]] || die 'Numeric workflow run required'
-  [[ -d $source_dir ]] || die 'Source directory missing'
-  if [[ $mode = bootstrap ]]; then
-    [[ -z $current && $run = 0 ]] || die 'Bootstrap only allowed without existing state and with run 0'
-    # Only adopt the actual standalone Compose file used by the live project.
-    live_config=$(docker inspect resora-prod-server-1 \
-      --format '{{index .Config.Labels "com.docker.compose.project.config_files"}}')
-    [[ $live_config = "$(realpath "$source_dir/docker-compose.prod.yml")" ]] || die 'Bootstrap source is not the live standalone Compose file'
-    healthy && smoke || die 'Baseline must already be healthy over HTTPS'
+recover() {
+  local fallback old_watermark old_previous
+  # Re-read state: the pending marker may outlive a successful atomic commit.
+  if [[ -f $root/state ]]; then
+    read -r fallback old_previous old_watermark < "$root/state" && valid_id "$fallback" && apply "$fallback" || return 1
+    echo 'Recorded healthy release restored'
   else
-    [[ -n $current ]] || die 'Bootstrap existing healthy production before enabling CD'
-    ((10#$run > 10#$watermark)) || die 'Stale/already deployed workflow run; use explicit rollback instead'
-    available "$current" && verify_images "$current" && healthy || die 'Current release drift/unhealthy or rollback images missing'
-    # Conservative floor for the current ~4 GB pair plus extraction; no pruning.
-    free_kb=$(df -Pk "$root" | awk 'END {print $4}')
-    ((free_kb >= 6291456)) || die 'At least 6 GiB free required before image pull'
+    read_release "$pending"
+    compose down --remove-orphans || return 1
+    no_stack || return 1
+    echo 'Incomplete first installation removed'
   fi
-  for service in web server; do
-    [[ -s $root/.private/production/$service.env ]] || die "Missing runtime $service.env"
-    [[ -r $source_dir/apps/$service/.env.example ]] || die "Missing synthetic $service build template"
-  done
+  clear_pending
+}
+no_stack() {
+  local containers
+  containers=$(docker ps -aq --filter label=com.docker.compose.project=resora-prod) || return 1
+  [[ -z $containers ]]
+}
+check_space() {
+  local docker_root docker_free release_free docker_min=8388608 release_min=1048576
+  docker_root=$(docker info --format '{{.DockerRootDir}}') || die 'Cannot inspect Docker data root'
+  [[ $docker_root = /* && -d $docker_root ]] || die 'Invalid Docker data root'
+  docker_free=$(df -Pk -- "$docker_root" | awk 'END {print $4}')
+  release_free=$(df -Pk -- "$root" | awk 'END {print $4}')
+  [[ $docker_free =~ ^[0-9]+$ && $release_free =~ ^[0-9]+$ ]] || die 'Cannot determine available disk space'
+  if [[ $(stat -c %d -- "$docker_root") = "$(stat -c %d -- "$root")" ]]; then ((docker_min += release_min)); fi
+  ((docker_free >= docker_min)) || die 'Insufficient Docker data-root space for pull and extraction'
+  ((release_free >= release_min)) || die 'Insufficient deployment-root space for snapshots and logs'
+}
+prepare_release() {
+  public_host=$default_public_host
+  if [[ -e $root/public-host || -L $root/public-host ]]; then
+    protected "$root/public-host"
+    public_host=$(<"$root/public-host")
+    valid_host "$public_host" || die 'Invalid host-owned public hostname'
+  fi
+  local service key template=$root/docker-compose.prod.yml runtime=$root/.private/production
+  protected "$template"
+  [[ -f $template ]] || die 'Missing host Compose template'
+  for service in web server; do private_file "$runtime/$service.env"; done
+  private_file "$runtime/smoke.key"
+  key=$(<"$runtime/smoke.key")
+  [[ $key =~ ^[a-f0-9]{64}$ ]] || die 'Expected a 32-byte hex readiness key'
+  if grep -Eq '^[[:space:]]*(export[[:space:]]+)?RESORA_RELEASE_PROBE_KEY[[:space:]=]' "$runtime/web.env"; then die 'Use smoke.key for the readiness key'; fi
+  local bridge
+  bridge=$(docker network inspect coolify --format '{{.Name}} {{.Driver}} {{.Scope}}') || die 'Required coolify network unavailable'
+  [[ $bridge = 'coolify bridge local' ]] || die 'Invalid coolify network'
+  check_space
   release=$(mktemp -d "$root/releases/$run-$sha-XXXXXX")
   target=${release##*/}
-  mkdir -p "$release/apps/web" "$release/apps/server" "$root/.private/releases/$target/production"
-  if [[ $mode = bootstrap ]]; then
-    # Freeze original interpolation too; relative env/template paths stay portable.
-    RESORA_IMAGE_TAG=$sha docker compose --project-name resora-prod \
-      --project-directory "$source_dir" -f "$source_dir/docker-compose.prod.yml" \
-      config --no-env-resolution --no-path-resolution > "$release/compose.yml"
-  else
-    cp "$source_dir/docker-compose.prod.yml" "$release/compose.yml"
-  fi
-  for service in web server; do
-    cp "$source_dir/apps/$service/.env.example" "$release/apps/$service/.env.example"
-    # Runtime-only snapshot: never uploaded to GitHub or included in build context.
-    install -m 600 "$root/.private/production/$service.env" "$root/.private/releases/$target/production/$service.env"
-  done
-  ln -s "$root/.private/releases/$target" "$release/.private"
+  mkdir -p -- "$release/.private/production"
+  cp -- "$template" "$release/compose.yml"
+  for service in web server; do install -m 600 -- "$runtime/$service.env" "$release/.private/production/$service.env"; done
+  install -m 600 -- "$runtime/smoke.key" "$release/.private/production/smoke.key"
+  printf '\nRESORA_RELEASE_PROBE_KEY=%s\n' "$key" >> "$release/.private/production/web.env"
+  printf '%s\n' "$public_host" > "$release/public-host"
   printf '%s\n' "$sha" > "$release/sha"
   printf '%s\n' "$web" > "$release/web.digest"
   printf '%s\n' "$server" > "$release/server.digest"
   cat > "$release/images.yml" <<EOF
 services:
   web:
-    image: ghcr.io/tel-u-dormitory/resora-web@$web
+    image: $(image web)
+    environment:
+      RESORA_RELEASE_SHA: "$sha"
+      RESORA_RELEASE_WEB_DIGEST: "$web"
+      RESORA_RELEASE_SERVER_DIGEST: "$server"
   server:
-    image: ghcr.io/tel-u-dormitory/resora-server@$server
+    image: $(image server)
 EOF
-  compose "$target" config --quiet || die 'Invalid candidate configuration'
-  if [[ $mode = bootstrap ]]; then
-    available "$target" && verify_images "$target" || die 'Baseline digests do not match live containers'
-    # Pinning SHA as well prevents adopting an unrelated running image pair.
+  compose config --quiet || die 'Invalid candidate configuration'
+  # Both digest-pinned pulls and retention references precede container changes.
+  for service in web server; do docker pull "$(image "$service")" || die 'Candidate image pull failed'; done
+  retain_images "$target" || die 'Candidate pair has incorrect revision or could not be retained'
+}
+
+case $mode in
+  status)
+    [[ $# = 2 ]] || die 'Unexpected status arguments'
+    printf 'current=%s previous=%s latest_run=%s pending=%s\n' "${current:-none}" "$previous" "$watermark" "${pending:-none}"
+    exit 0 ;;
+  cleanup)
+    [[ $# = 3 ]] && valid_id "$3" || die 'Explicit obsolete release ID required'
+    [[ $3 != "$current" && $3 != "$previous" && $3 != "$pending" ]] || die 'Release protected by current, previous or pending state'
+    read_release "$3"
     for service in web server; do
-      live_tag=$(docker inspect "resora-prod-$service-1" --format '{{.Config.Image}}')
-      [[ $live_tag = "ghcr.io/tel-u-dormitory/resora-$service:$sha" ]] || die 'Baseline SHA does not match live tag'
+      name=$(retainer "$3" "$service")
+      container=$(docker ps -aq --filter "name=^/$name$") || die 'Cannot inspect retention reference'
+      if [[ -n $container ]]; then docker rm "$name" >/dev/null || die 'Cannot remove obsolete retention reference'; fi
     done
-    save_state "$target" - 0
-    echo "Baseline recorded: $target; containers unchanged"
-    exit 0
+    # Leave digest deletion to Docker's reference checks after protected IDs are excluded.
+    refs=()
+    for keep in "$current" "$previous" "$pending"; do
+      [[ -n $keep && $keep != - ]] || continue
+      read_release "$keep"
+      for service in web server; do
+        id=$(image_id "$service") && [[ -n $id ]] || die 'Cannot verify protected image'
+        refs+=("$id")
+      done
+    done
+    read_release "$3"
+    for service in web server; do
+      if id=$(image_id "$service" 2>/dev/null) && [[ -n $id ]]; then
+        for ref in "${refs[@]}"; do [[ $id != "$ref" ]] || continue 2; done
+        docker image rm "$(image "$service")" || echo "Image still referenced: $service" >&2
+      fi
+    done
+    rm -rf -- "$release"
+    sync -f -- "$root"
+    exit 0 ;;
+  bootstrap|deploy|rollback|recover) [[ $# = 2 ]] || die 'Unexpected deployment arguments' ;;
+  *) die 'Expected bootstrap, deploy, recover, rollback, cleanup or status' ;;
+esac
+
+if [[ $mode = deploy || $mode = bootstrap ]]; then
+  if [[ $mode = bootstrap ]]; then
+    [[ -z $current && $run = 0 ]] || die 'Bootstrap requires no baseline and workflow run 0'
+  else
+    [[ -n $current ]] || die 'Bootstrap a verified baseline before enabling CD'
+    ((10#$run > 10#$watermark)) || die 'Stale/already deployed workflow run'
   fi
-  # No container is changed unless BOTH content-addressed pulls have succeeded.
-  docker pull "ghcr.io/tel-u-dormitory/resora-web@$web"
-  docker pull "ghcr.io/tel-u-dormitory/resora-server@$server"
-  available "$target" || die 'Candidate pair unavailable after pull'
 fi
-[[ -n $current ]] || die 'No recovery baseline'
-available "$current" && available "$target" || die 'Required images unavailable locally'
-compose "$target" config --quiet || die 'Invalid target configuration'
-printf '%s\n' "$target" > "$root/pending.tmp"
-mv -f "$root/pending.tmp" "$root/pending"
+if [[ -n $pending ]]; then
+  recover || die 'Recovery failed; pending marker retained'
+  pending=
+fi
+[[ $mode != recover ]] || exit 0
+
+case $mode in
+  rollback)
+    [[ -n $current && $previous != - ]] || die 'No previous release available'
+    read_release "$current"
+    retained "$current" || die 'Current recovery images not retained'
+    target=$previous
+    read_release "$target"
+    retained "$target" || die 'Previous images not retained' ;;
+  bootstrap|deploy)
+    if [[ $mode = bootstrap ]]; then
+      no_stack || die 'Existing or unmanaged production stack; separate review required'
+    else
+      read_release "$current"
+      retained "$current" && verify_images && healthy || die 'Current release drift/unhealthy or rollback images missing'
+    fi
+    sha=$candidate_sha; web=$candidate_web; server=$candidate_server
+    prepare_release ;;
+esac
+
+pending=$target
+atomic_write pending "$pending"
 recover_on_exit() {
   local result=$?
-  local fallback saved_previous saved_watermark
   trap - EXIT INT TERM
   if [[ -f $root/pending ]]; then
-    echo 'Rollout failed/interrupted; restoring current release' >&2
-    # A signal may arrive immediately after the atomic commit. Read its result
-    # rather than using an in-memory pointer that could still name the old pair.
-    if read -r fallback saved_previous saved_watermark < "$root/state" && valid_id "$fallback" && apply "$fallback"; then
-      rm "$root/pending"
-      echo 'Recorded healthy release restored; deployment remains failed' >&2
-    else
-      echo 'ROLLBACK FAILED: operator action required; pending marker retained' >&2
-    fi
+    recover || echo 'ROLLBACK FAILED: operator action required; pending marker retained' >&2
     exit 1
   fi
   exit "$result"
@@ -178,9 +356,8 @@ recover_on_exit() {
 trap recover_on_exit EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
-apply "$target" || die 'Rollout/health/HTTPS check failed'
+apply "$target" || die 'Rollout, readiness or origin identity check failed'
 if [[ $mode = deploy ]]; then watermark=$run; fi
-save_state "$target" "$current" "$watermark"
-rm "$root/pending"
+atomic_write state "$target ${current:--} $watermark"
+clear_pending
 echo "Healthy release committed: $target"
-# Keep release files/images for operator-reviewed cleanup; never prune globally.

@@ -1,7 +1,13 @@
 import { expect, test } from "bun:test";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 
 const root = new URL("../../../", import.meta.url);
+test("landing source and dependency importer stay in their own repository", () => {
+	expect(existsSync(new URL("apps/landing", root))).toBe(false);
+	expect(readFileSync(new URL("pnpm-lock.yaml", root), "utf8")).not.toContain(
+		"  apps/landing:",
+	);
+});
 test("Docker context excludes credentials, account CSV and env values without unignore overrides", () => {
 	const rules = readFileSync(new URL(".dockerignore", root), "utf8")
 		.split(/\r?\n/)
@@ -52,13 +58,14 @@ test("production isolates ingress, database and runtime credentials", () => {
 				image: string;
 				pull_policy: string;
 				networks: Record<string, unknown> | string[];
-				build: { args?: Record<string, string> };
+				build?: unknown;
+				labels: Record<string, string>;
 				environment: Record<string, string>;
 				env_file: string[];
 			}
 		>;
 		networks: Record<string, { external?: boolean; name?: string }>;
-		secrets: Record<string, { file: string }>;
+		secrets?: unknown;
 	};
 	expect(Object.keys(config.services).sort()).toEqual(["server", "web"]);
 	for (const [name, service] of Object.entries(config.services)) {
@@ -67,6 +74,7 @@ test("production isolates ingress, database and runtime credentials", () => {
 		);
 		expect(service.pull_policy).toBe("always");
 		expect(service.ports).toBeUndefined();
+		expect(service.build).toBeUndefined();
 		expect(service.container_name).toBeUndefined();
 		expect(service.env_file[0]).toStartWith(".private/production/");
 	}
@@ -77,28 +85,135 @@ test("production isolates ingress, database and runtime credentials", () => {
 	expect(config.services.server.networks).toEqual(["default"]);
 	expect(config.networks.proxy).toEqual({
 		external: true,
-		name: "resora-proxy",
+		name: "coolify",
 	});
 	expect(config.networks.default).toBeNull();
-	expect(config.services.web.build.args).toEqual({
-		NEXT_PUBLIC_SERVER_URL: "/",
-		API_UPSTREAM_URL: "http://server:3000",
-		SERVER_URL: "http://server:3000",
-	});
-	expect(config.services.web.environment.SERVER_URL).toBe("http://server:3000");
+	expect(config.services.web.environment.API_UPSTREAM_URL).toBe(
+		"http://server:3000",
+	);
+	expect(config.services.web.environment.SERVER_URL).toBe("http://server:3002");
+	expect(config.services.server.environment.AUTH_PROXY_MODE).toBe("cloudflare");
+	// biome-ignore lint/suspicious/noTemplateCurlyInString: Literal Compose interpolation.
+	const publicHost = "${RESORA_PUBLIC_HOST:-resora.telkomdormitory.com}";
 	expect(config.services.server.environment.CORS_ORIGIN).toBe(
-		"https://resora.telkomdormitory.com",
+		`https://${publicHost}`,
 	);
 	expect(config.services.server.environment.BETTER_AUTH_URL).toBe(
-		"https://resora.telkomdormitory.com",
+		`https://${publicHost}`,
 	);
 	expect(config.services.server.environment.DATABASE_BACKUP_ENABLED).toBe(
 		"false",
 	);
-	for (const secret of Object.values(config.secrets))
-		expect(secret.file).toEndWith("/.env.example");
+	expect(config.secrets).toBeUndefined();
+	expect(config.services.server.labels).toEqual({
+		"coolify.managed": "false",
+		"traefik.enable": "false",
+	});
+	const labels = config.services.web.labels;
+	const apiRule = labels["traefik.http.routers.resora-prod-api.rule"];
+	const apiGroups = [
+		"/api/auth",
+		"/trpc",
+		"/api/public/cms",
+		"/api/public/aspirasi",
+	];
+	const apiPaths = apiGroups.flatMap((group) => [
+		`Path(\`${group}\`)`,
+		`PathPrefix(\`${group}/\`)`,
+	]);
+	apiPaths.push("Path(`/api/admin/database-backup`)");
+	expect(apiRule).toBe(`Host(\`${publicHost}\`) && (${apiPaths.join(" || ")})`);
+	expect(labels["traefik.enable"]).toBe("true");
+	expect(labels["coolify.managed"]).toBe("false");
+	expect(labels["traefik.docker.network"]).toBe("coolify");
+	expect(
+		labels["traefik.http.services.resora-prod-web.loadbalancer.server.port"],
+	).toBe("3001");
+	const routers = Object.keys(labels)
+		.filter((key) => key.endsWith(".rule"))
+		.map((key) => key.slice(0, -5));
+	expect(routers.sort()).toEqual([
+		"traefik.http.routers.resora-prod-api",
+		"traefik.http.routers.resora-prod-http",
+		"traefik.http.routers.resora-prod-web",
+	]);
+	for (const router of routers) {
+		expect(labels[`${router}.rule`]).toStartWith(`Host(\`${publicHost}\`)`);
+		if (router.endsWith("-http")) {
+			expect(labels[`${router}.entrypoints`]).toBe("http");
+			expect(labels[`${router}.service`]).toBe("noop@internal");
+			expect(labels[`${router}.middlewares`]).toBe(
+				"resora-https-redirect@file",
+			);
+			continue;
+		}
+		expect(labels[`${router}.entrypoints`]).toBe("https");
+		expect(labels[`${router}.tls.options`]).toBe("resora-aop@file");
+		expect(labels[`${router}.tls.certresolver`]).toBe("resora-dns01");
+		expect(labels[`${router}.service`]).toBe("resora-prod-web");
+		expect(labels[`${router}.middlewares`]).toBe(
+			router.endsWith("-api")
+				? "resora-cloudflare-source@file,resora-authenticated-ingress@file"
+				: "resora-cloudflare-source@file,resora-strip-ingress@file",
+		);
+	}
 	for (const file of ["apps/web/Dockerfile", "apps/server/Dockerfile"])
 		expect(readFileSync(new URL(file, root), "utf8")).toContain("USER node");
+});
+
+test("private Traefik templates require dedicated client trust, socket-source ranges and secret replacement", () => {
+	const config = Bun.YAML.parse(
+		readFileSync(
+			new URL("deploy/traefik/resora-ingress.example.yml", root),
+			"utf8",
+		),
+	) as {
+		tls: { options: Record<string, unknown> };
+		http: {
+			middlewares: Record<
+				string,
+				{
+					ipAllowList?: { sourceRange: string[] };
+					headers?: { customRequestHeaders: Record<string, string> };
+				}
+			>;
+		};
+	};
+	expect(config.tls.options["resora-aop"]).toEqual({
+		minVersion: "VersionTLS12",
+		sniStrict: true,
+		clientAuth: {
+			caFiles: ["/traefik/resora-private/aop-client-ca.pem"],
+			clientAuthType: "RequireAndVerifyClientCert",
+		},
+	});
+	const source =
+		config.http.middlewares["resora-cloudflare-source"]?.ipAllowList;
+	expect(Object.keys(source ?? {})).toEqual(["sourceRange"]);
+	expect(source?.sourceRange.some((range) => range.includes("."))).toBe(true);
+	expect(source?.sourceRange.some((range) => range.includes(":"))).toBe(true);
+	expect(source?.sourceRange).not.toContain("0.0.0.0/0");
+	expect(source?.sourceRange).not.toContain("::/0");
+	expect(
+		config.http.middlewares["resora-authenticated-ingress"]?.headers
+			?.customRequestHeaders,
+	).toEqual({ "X-Resora-Client-IP": "", "X-Resora-Proxy-Token": "REPLACE_ME" });
+	expect(
+		config.http.middlewares["resora-strip-ingress"]?.headers
+			?.customRequestHeaders,
+	).toEqual({
+		"X-Resora-Client-IP": "",
+		"X-Resora-Proxy-Token": "",
+		"CF-Connecting-IP": "",
+	});
+	const resolver = readFileSync(
+		new URL("deploy/traefik/resora-dns01.example.yml", root),
+		"utf8",
+	);
+	expect(resolver).toContain(
+		"--certificatesresolvers.resora-dns01.acme.dnschallenge.provider=cloudflare",
+	);
+	expect(resolver).toContain("CF_DNS_API_TOKEN_FILE:");
 });
 
 test("CI gates both publications; only main can enter gated production deployment", () => {
@@ -146,7 +261,7 @@ test("CI gates both publications; only main can enter gated production deploymen
 		workflow_call: null,
 		pull_request: { branches: ["dev", "staging", "main"] },
 	});
-	expect(verify.on).toEqual({ pull_request: { branches: ["staging"] } });
+	expect(verify.on).toEqual({ pull_request: { branches: ["dev", "staging"] } });
 	expect(publish.on).toEqual({ push: { branches: ["staging", "main"] } });
 	expect(publish.concurrency).toEqual({
 		// biome-ignore lint/suspicious/noTemplateCurlyInString: Literal Actions expression.
@@ -190,10 +305,17 @@ test("CI gates both publications; only main can enter gated production deploymen
 			);
 		expect(step["continue-on-error"]).not.toBe(true);
 	}
+	const publishWorkflow = readFileSync(
+		new URL(".github/workflows/docker-publish.yml", root),
+		"utf8",
+	);
+	expect(publishWorkflow).not.toMatch(/\bVPS_(USER|DEPLOY_PATH)\b/);
 	const qualityJob = Object.values(quality.jobs)[0];
 	expect(qualityJob?.name).toBe("CI — Code Quality");
 	expect(
-		qualityJob?.steps.filter((step) => step.run).map((step) => step.run),
+		qualityJob?.steps
+			.filter((step) => step.run && !step.run.includes("bash -n"))
+			.map((step) => step.run),
 	).toEqual(["pnpm install --frozen-lockfile", "pnpm run verify:pr"]);
 	const { scripts } = JSON.parse(
 		readFileSync(new URL("package.json", root), "utf8"),
@@ -223,7 +345,9 @@ test("CI gates both publications; only main can enter gated production deploymen
 			(job) => job.steps ?? [],
 		);
 		if (workflow === verify)
-			expect(steps.some((step) => step.run !== undefined)).toBe(false);
+			expect(steps.flatMap((step) => step.run ?? [])).toEqual([
+				"bash scripts/verify-production-images.sh",
+			]);
 		expect(
 			steps.filter((step) => step.uses?.startsWith("docker/login-action@")),
 		).toHaveLength(workflow === publish ? 1 : 0);
@@ -260,7 +384,10 @@ test("CI gates both publications; only main can enter gated production deploymen
 					`org.opencontainers.image.revision=${shaExpression}`,
 				);
 			} else {
-				expect(build.with?.tags).toBeUndefined();
+				expect(build.with?.load).toBe(true);
+				const service =
+					build.with?.file === "apps/server/Dockerfile" ? "server" : "web";
+				expect(build.with?.tags).toBe(`resora-pr-${service}:verification`);
 				expect(build.with?.["cache-to"]).toBeUndefined(); // PRs cannot export publication caches.
 			}
 		}

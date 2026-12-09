@@ -5,7 +5,7 @@ import {
 import { initTRPC, TRPCError } from "@trpc/server";
 
 import type { Context } from "./context";
-import { attendanceLocationDiagnostic } from "./contracts/attendance-diagnostics";
+import { attendanceLocationDiagnostic } from "./modules/attendance/attendance.contracts";
 
 export const t = initTRPC.context<Context>().create({
 	errorFormatter({ shape, error, path }) {
@@ -33,7 +33,8 @@ export const publicProcedure = t.procedure;
 
 export const sessionProcedure = t.procedure.use(async ({ ctx, next }) => {
 	const identity = ctx.session
-		? await getActiveIdentity(ctx.db, ctx.session.user.id)
+		? await (ctx.loadIdentity?.() ??
+				getActiveIdentity(ctx.db, ctx.session.user.id))
 		: null;
 	if (!ctx.session || !identity) {
 		throw new TRPCError({

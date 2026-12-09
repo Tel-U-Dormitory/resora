@@ -1,11 +1,45 @@
 import type { Database, DatabaseTransaction } from "@resora/db";
 import {
+	type CommitteeEvaluationScope,
 	committeeDivisions,
 	committeeMembers,
+	committeePositionCatalog,
 	committees,
+	DEFAULT_COMMITTEE_POSITION_CATALOG,
 } from "@resora/db/schema/committee";
 import { TRPCError } from "@trpc/server";
-import { and, eq } from "drizzle-orm";
+import { and, asc, eq, inArray } from "drizzle-orm";
+
+export type { CommitteeEvaluationScope };
+
+export async function readCommitteePositionCatalog(
+	db: Database | DatabaseTransaction,
+	onlyActive = true,
+) {
+	const base = db
+		.select({
+			code: committeePositionCatalog.code,
+			label: committeePositionCatalog.label,
+			evaluationScope: committeePositionCatalog.evaluationScope,
+			sortOrder: committeePositionCatalog.sortOrder,
+			isSystemDefault: committeePositionCatalog.isSystemDefault,
+			isActive: committeePositionCatalog.isActive,
+		})
+		.from(committeePositionCatalog);
+	const rows = await (onlyActive
+		? base.where(eq(committeePositionCatalog.isActive, true))
+		: base);
+	if (rows.length > 0) {
+		return [...rows].sort(
+			(a, b) => a.sortOrder - b.sortOrder || a.code.localeCompare(b.code),
+		);
+	}
+	return DEFAULT_COMMITTEE_POSITION_CATALOG.map((item) => ({
+		...item,
+		isSystemDefault: true,
+		isActive: true,
+	}));
+}
 
 // Backend-only attendance contract. Callers enforce event authorization.
 // Committee SHARE precedes event/session/identity locks; CRUD takes committee UPDATE first.
@@ -42,4 +76,28 @@ export async function getCommitteeRoster(
 	return { ...committee, members };
 }
 
-export { committeeRouter } from "./committee.router";
+export async function listCommitteesForUsers(
+	db: Database | DatabaseTransaction,
+	userIds: readonly string[],
+) {
+	if (!userIds.length) return [];
+	return db
+		.select({
+			userId: committeeMembers.userId,
+			committeeId: committees.id,
+			committeeName: committees.name,
+			divisionName: committeeDivisions.name,
+			positionCode: committeeMembers.positionCode,
+		})
+		.from(committeeMembers)
+		.innerJoin(committees, eq(committees.id, committeeMembers.committeeId))
+		.innerJoin(
+			committeeDivisions,
+			and(
+				eq(committeeDivisions.id, committeeMembers.divisionId),
+				eq(committeeDivisions.committeeId, committeeMembers.committeeId),
+			),
+		)
+		.where(inArray(committeeMembers.userId, [...new Set(userIds)]))
+		.orderBy(asc(committees.name), asc(committeeDivisions.name));
+}

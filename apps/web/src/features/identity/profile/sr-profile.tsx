@@ -1,169 +1,321 @@
 "use client";
 
-import { Avatar, AvatarFallback } from "@resora/ui/components/avatar";
+import { BottomSheet } from "@resora/ui/components/bottom-sheet";
 import { useQuery } from "@tanstack/react-query";
-import { Monitor, Moon, Sun } from "lucide-react";
+import {
+	BadgeCheck,
+	Building2,
+	CalendarRange,
+	CircleUserRound,
+	ClipboardList,
+	Hash,
+	History,
+	IdCard,
+	KeyRound,
+	LogOut,
+	Mail,
+	Moon,
+	Network,
+	UserRoundX,
+} from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useTheme } from "next-themes";
-import { useEffect, useState } from "react";
+import { type ReactNode, useEffect, useState } from "react";
+import { toast } from "sonner";
+import {
+	ListGroup,
+	ListMessage,
+	ListRow,
+	ListSkeleton,
+	SectionLabel,
+	Segmented,
+	StatusDot,
+} from "@/components/native/list";
+import { Page, PageBanner } from "@/components/native/page";
+import { useUrlTab } from "@/components/page-subnav";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader } from "@/components/ui/card";
-import { Skeleton } from "@/components/ui/skeleton";
+import { AttendanceHistoryList } from "@/features/attendance/public";
+import { authClient } from "@/lib/auth-client";
 import { queryErrorMessage } from "@/utils/request-error";
-import { queryClient, trpc } from "@/utils/trpc";
+import { clearClientCache, getPersonalTrpc } from "@/utils/trpc";
 import PasswordChangeForm from "../auth/password-change-form";
 
-const themes = [
-	{ value: "light", label: "Terang", icon: Sun },
-	{ value: "dark", label: "Gelap", icon: Moon },
-	{ value: "system", label: "Ikuti sistem", icon: Monitor },
-] as const;
+const tabs = ["kehadiran", "akun"] as const;
+type Tab = (typeof tabs)[number];
 
-export default function SrProfile() {
+function initials(name: string) {
+	return name
+		.split(/\s+/)
+		.filter(Boolean)
+		.slice(0, 2)
+		.map((part) => part[0]?.toUpperCase())
+		.join("");
+}
+
+/**
+ * Profil (Design System 2.0 §8): compact identity header, then a segmented
+ * switch between personal attendance and account settings. Accounts without
+ * attendance (system administrators) only see the account list.
+ */
+export default function SrProfile({ userId }: { userId: string }) {
 	const router = useRouter();
 	const profile = useQuery({
-		...trpc.identity.profile.queryOptions(),
+		...getPersonalTrpc(userId).identity.profile.queryOptions(),
 		retry: false,
+		staleTime: 0,
+		refetchOnMount: "always",
+		placeholderData: undefined,
+		meta: { errorHandledLocally: true },
 	});
-	const { theme, setTheme } = useTheme();
+	const [urlTab, setUrlTab] = useUrlTab(tabs, "kehadiran");
+	const [tab, setTabState] = useState<Tab>(urlTab);
+	const setTab = (next: Tab) => {
+		setTabState(next);
+		setUrlTab(next);
+	};
+	const { resolvedTheme, setTheme } = useTheme();
 	const [mounted, setMounted] = useState(false);
+	const [passwordOpen, setPasswordOpen] = useState(false);
+	const [signingOut, setSigningOut] = useState(false);
 	useEffect(() => setMounted(true), []);
+
 	useEffect(() => {
 		if (!profile.error) return;
-		if (
-			profile.error.data?.code === "UNAUTHORIZED" ||
-			profile.error.message === "PASSWORD_CHANGE_REQUIRED"
-		) {
-			queryClient.clear();
+		const passwordRequired =
+			profile.error.message === "PASSWORD_CHANGE_REQUIRED";
+		if (profile.error.data?.code === "UNAUTHORIZED" || passwordRequired) {
+			clearClientCache();
 			router.replace(
-				profile.error.message === "PASSWORD_CHANGE_REQUIRED"
-					? "/change-password"
-					: "/login?reason=session",
+				passwordRequired ? "/change-password" : "/login?reason=session",
 			);
 			router.refresh();
 		}
 	}, [profile.error, router]);
+
+	const signOut = async () => {
+		if (signingOut) return;
+		setSigningOut(true);
+		try {
+			const result = await authClient.signOut();
+			if (result.error) {
+				toast.error("Belum berhasil keluar. Coba lagi.");
+				return;
+			}
+			clearClientCache();
+			router.replace("/login");
+			router.refresh();
+		} catch {
+			toast.error("Layanan tidak tersedia. Kamu belum keluar dari akun.");
+		} finally {
+			setSigningOut(false);
+		}
+	};
+
 	if (profile.isPending)
 		return (
-			<div role="status" className="min-w-0 space-y-4">
-				<p className="text-muted-foreground text-sm">Memuat profil…</p>
-				<Skeleton className="h-28 w-full rounded-xl" />
-				<Skeleton className="h-64 w-full rounded-xl" />
-			</div>
+			<Page title="Profil">
+				{profile.fetchStatus === "paused" && (
+					<PageBanner>
+						Kamu sedang offline. Sambungkan internet untuk memuat profil.
+					</PageBanner>
+				)}
+				<ListSkeleton rows={1} label="Memuat profil…" />
+				<ListSkeleton rows={4} label="" />
+			</Page>
 		);
+
 	if (profile.error)
 		return (
-			<Card>
-				<CardContent className="space-y-4">
-					<p role="alert" className="text-destructive text-sm">
-						{queryErrorMessage(profile.error)}
-					</p>
-					<Button onClick={() => profile.refetch()}>Coba kembali</Button>
-				</CardContent>
-			</Card>
+			<Page title="Profil">
+				<ListMessage
+					alert
+					tone="danger"
+					icon={<UserRoundX aria-hidden="true" />}
+					title="Profil belum bisa dimuat"
+					description={queryErrorMessage(profile.error)}
+					action={
+						<Button variant="outline" onClick={() => profile.refetch()}>
+							Coba lagi
+						</Button>
+					}
+				/>
+			</Page>
 		);
+
 	const info = profile.data;
-	const fields =
+	const hasAttendance = info.actor === "SR" || info.actor === "DT";
+	const activeTab: Tab = hasAttendance ? tab : "akun";
+	const roleLabel =
 		info.actor === "SR"
-			? ([
-					["Nama lengkap", info.name],
-					["NIM", info.nim],
-					["Email", info.email],
-					["Departemen", info.department],
-					["Jabatan", info.position],
-					["Gedung", info.building],
-				] as const)
-			: ([
-					["Nama lengkap", info.name],
-					["Username", info.username],
-					["Email", info.email],
-				] as const);
+			? "Senior Resident"
+			: info.actor === "DT"
+				? "Dorm Team"
+				: info.actor === "DITMAWA"
+					? "Ditmawa"
+					: "Admin sistem";
+
+	const fields: Array<{
+		label: string;
+		value: string | null;
+		icon: ReactNode;
+	}> =
+		info.actor === "SR"
+			? [
+					{ label: "NIM", value: info.nim, icon: <Hash /> },
+					{ label: "Email", value: info.email, icon: <Mail /> },
+					{ label: "Departemen", value: info.department, icon: <Network /> },
+					{ label: "Jabatan", value: info.position, icon: <IdCard /> },
+					{ label: "Gedung", value: info.building, icon: <Building2 /> },
+				]
+			: info.actor === "DT"
+				? [
+						{ label: "NIM", value: info.nim, icon: <Hash /> },
+						{ label: "Email", value: info.email, icon: <Mail /> },
+						{
+							label: "Periode DT",
+							value: info.periodName,
+							icon: <CalendarRange />,
+						},
+						{
+							label: "Masa berlaku",
+							value: `${info.startsOn} s/d ${info.endsOn}`,
+							icon: <BadgeCheck />,
+						},
+						{
+							label: "Gedung tugas",
+							value: info.building ?? "Belum ditentukan",
+							icon: <Building2 />,
+						},
+						{
+							label: "Program kerja",
+							value: info.workProgram ?? "Belum ditentukan",
+							icon: <ClipboardList />,
+						},
+					]
+				: [
+						{
+							label: "Username",
+							value: info.username,
+							icon: <CircleUserRound />,
+						},
+						{ label: "Email", value: info.email, icon: <Mail /> },
+					];
+
+	const dark = mounted && resolvedTheme === "dark";
+
 	return (
-		<section className="resora-page min-w-0 space-y-6">
-			<div>
-				<p className="font-semibold text-primary text-xs uppercase tracking-wider">
-					{info.actor === "SR" ? "Akun SR" : "Akun Sistem / SUPERADMIN"}
-				</p>
-				<h1 className="mt-2 font-bold text-2xl tracking-tight">Profil saya</h1>
-				<p className="mt-2 text-muted-foreground text-sm">
-					Informasi akun, keamanan, dan tampilan RESORA Anda.
-				</p>
-			</div>
-			<Card>
-				<CardContent className="flex items-center gap-4">
-					<Avatar className="size-14">
-						<AvatarFallback
-							className="bg-primary-soft font-semibold text-lg text-primary-soft-foreground"
-							aria-label={info.name}
-						>
-							{info.name
-								.split(/\s+/)
-								.filter(Boolean)
-								.slice(0, 2)
-								.map((part) => part[0]?.toUpperCase())
-								.join("")}
-						</AvatarFallback>
-					</Avatar>
-					<div className="min-w-0">
-						<h2 className="break-words font-bold text-xl">{info.name}</h2>
-						<p className="mt-1 text-muted-foreground text-sm">
-							{info.actor === "SR"
-								? "Akun Senior Resident"
-								: "Akun Sistem / SUPERADMIN"}
-						</p>
-					</div>
-				</CardContent>
-			</Card>
-			<Card>
-				<CardHeader>
-					<h2 className="font-bold text-lg">Informasi pribadi</h2>
-				</CardHeader>
-				<CardContent>
-					<dl className="grid gap-5 sm:grid-cols-2">
-						{fields.map(([label, value]) => (
-							<div key={label}>
-								<dt className="text-muted-foreground text-sm">{label}</dt>
-								<dd className="mt-1 break-words font-medium">
-									{value || "Belum tersedia"}
-								</dd>
-							</div>
-						))}
-						<div>
-							<dt className="text-muted-foreground text-sm">Status akun</dt>
-							<dd className="mt-1 inline-flex rounded-full bg-primary-soft px-3 py-1 font-semibold text-primary-soft-foreground text-sm">
-								{info.isActive ? "Aktif" : "Nonaktif"}
-							</dd>
-						</div>
-					</dl>
-				</CardContent>
-			</Card>
-			<PasswordChangeForm mandatory={false} />
-			<Card>
-				<CardHeader>
-					<h2 className="font-bold text-lg">Pengaturan tampilan</h2>
-					<p className="mt-1 text-muted-foreground text-sm">
-						Pilih tampilan yang nyaman. Preferensi disimpan di perangkat ini.
+		<Page
+			title="Profil"
+			banner={
+				profile.fetchStatus === "paused" ? (
+					<PageBanner>
+						Kamu sedang offline. Data profil bisa belum terbaru.
+					</PageBanner>
+				) : undefined
+			}
+		>
+			<section className="n-identity" aria-label="Identitas akun">
+				<span className="n-avatar" aria-hidden="true">
+					{initials(info.name)}
+				</span>
+				<div className="min-w-0">
+					<p className="n-identity-name">{info.name}</p>
+					<p className="n-identity-meta">
+						<span className="n-pill">{roleLabel}</span>
+						<StatusDot tone={info.isActive ? "success" : "danger"}>
+							{info.isActive ? "Aktif" : "Nonaktif"}
+						</StatusDot>
 					</p>
-				</CardHeader>
-				<CardContent>
-					<fieldset className="grid gap-3 sm:grid-cols-3">
-						<legend className="sr-only">Tema tampilan</legend>
-						{themes.map(({ value, label, icon: Icon }) => (
-							<button
-								type="button"
-								key={value}
+				</div>
+			</section>
+
+			{hasAttendance && (
+				<Segmented<Tab>
+					label="Bagian profil"
+					value={activeTab}
+					onChange={setTab}
+					options={[
+						{
+							value: "kehadiran",
+							label: "Kehadiran",
+							icon: <History aria-hidden="true" />,
+						},
+						{
+							value: "akun",
+							label: "Akun",
+							icon: <CircleUserRound aria-hidden="true" />,
+						},
+					]}
+				/>
+			)}
+
+			{activeTab === "kehadiran" ? (
+				<section
+					aria-labelledby="profile-attendance"
+					className="flex flex-col gap-4"
+				>
+					<SectionLabel id="profile-attendance">Riwayat kegiatan</SectionLabel>
+					<AttendanceHistoryList userId={userId} />
+				</section>
+			) : (
+				<>
+					<section
+						aria-labelledby="profile-data"
+						className="flex flex-col gap-4"
+					>
+						<SectionLabel id="profile-data">Data diri</SectionLabel>
+						<ListGroup>
+							{fields.map(({ label, value, icon }) => (
+								<ListRow
+									key={label}
+									leading={icon}
+									overline={label}
+									title={value || "Belum tersedia"}
+								/>
+							))}
+						</ListGroup>
+					</section>
+					<section
+						aria-labelledby="profile-settings"
+						className="flex flex-col gap-4"
+					>
+						<SectionLabel id="profile-settings">Pengaturan</SectionLabel>
+						<ListGroup>
+							<ListRow
+								leading={<Moon aria-hidden="true" />}
+								tone="accent"
+								title="Tema gelap"
+								supporting="Disimpan di perangkat ini"
+								pressed={dark}
 								disabled={!mounted}
-								aria-pressed={mounted && theme === value}
-								onClick={() => setTheme(value)}
-								className={`focus-ring flex items-center gap-3 rounded-lg border p-4 text-left font-semibold text-sm transition-colors disabled:opacity-50 ${mounted && theme === value ? "border-primary bg-primary-soft text-primary-soft-foreground" : "border-border hover:bg-muted"}`}
-							>
-								<Icon size={20} aria-hidden="true" />
-								{label}
-							</button>
-						))}
-					</fieldset>
-				</CardContent>
-			</Card>
-		</section>
+								onClick={() => setTheme(dark ? "light" : "dark")}
+							/>
+							<ListRow
+								leading={<KeyRound aria-hidden="true" />}
+								tone="warning"
+								title="Ganti password"
+								chevron
+								onClick={() => setPasswordOpen(true)}
+							/>
+							<ListRow
+								leading={<LogOut aria-hidden="true" />}
+								title={signingOut ? "Sedang keluar…" : "Keluar"}
+								danger
+								disabled={signingOut}
+								onClick={() => void signOut()}
+							/>
+						</ListGroup>
+					</section>
+				</>
+			)}
+
+			<BottomSheet
+				open={passwordOpen}
+				onOpenChange={setPasswordOpen}
+				title="Ganti password"
+			>
+				<PasswordChangeForm mandatory={false} />
+			</BottomSheet>
+		</Page>
 	);
 }

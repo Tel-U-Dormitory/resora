@@ -2,7 +2,7 @@ name: CI — Docker Build
 
 on:
   pull_request:
-    branches: [staging]
+    branches: [dev, staging]
 
 permissions:
   contents: read
@@ -27,6 +27,8 @@ jobs:
           file: apps/server/Dockerfile
           platforms: linux/amd64
           push: false
+          load: true
+          tags: resora-pr-server:verification
           cache-from: type=gha,scope=resora-server
           secret-files: |
             web_env=apps/web/.env.example
@@ -38,6 +40,8 @@ jobs:
           file: apps/web/Dockerfile
           platforms: linux/amd64
           push: false
+          load: true
+          tags: resora-pr-web:verification
           cache-from: type=gha,scope=resora-web
           build-args: |
             NEXT_PUBLIC_SERVER_URL=/
@@ -46,3 +50,5 @@ jobs:
           secret-files: |
             web_env=apps/web/.env.example
             server_env=apps/server/.env.example
+      - name: Verify standalone images with an isolated database
+        run: bash scripts/verify-production-images.sh

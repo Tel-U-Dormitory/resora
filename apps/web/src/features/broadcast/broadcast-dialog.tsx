@@ -11,6 +11,15 @@ import { Input } from "@resora/ui/components/input";
 import { Label } from "@resora/ui/components/label";
 import { Textarea } from "@resora/ui/components/textarea";
 import { useQuery } from "@tanstack/react-query";
+import {
+	Archive,
+	Calendar,
+	Clock,
+	ExternalLink,
+	Pencil,
+	User,
+	X,
+} from "lucide-react";
 import { type RefObject, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -33,25 +42,60 @@ export function BroadcastBody({ item }: { item: Broadcast }) {
 	const link = safeBroadcastLink(item.linkUrl);
 	return (
 		<div className="min-w-0 space-y-4">
-			<p className="whitespace-pre-wrap break-words text-sm [overflow-wrap:anywhere]">
-				{item.content}
-			</p>
-			<div className="space-y-1 text-muted-foreground text-xs">
-				<p className="break-words">Oleh {item.creatorName}</p>
-				<p>Diterbitkan: {formatEventTime(item.publishedAt)}</p>
-				<p>Berlaku hingga: {formatEventTime(item.expiresAt)}</p>
-				{item.archivedAt && (
-					<p>Diarsipkan: {formatEventTime(item.archivedAt)}</p>
-				)}
+			<div className="rounded-xl border border-border bg-surface p-3.5 sm:p-4">
+				<p className="whitespace-pre-wrap break-words text-body text-foreground [overflow-wrap:anywhere]">
+					{item.content}
+				</p>
 			</div>
+			<dl className="grid grid-cols-1 gap-3 rounded-xl border border-border bg-surface-subtle/50 p-3.5 font-normal text-caption sm:grid-cols-2">
+				<div className="space-y-0.5 sm:col-span-2">
+					<dt className="flex items-center gap-1.5 font-medium text-muted-foreground">
+						<User size={12} aria-hidden="true" />
+						<span>Pengirim</span>
+					</dt>
+					<dd className="break-words text-foreground text-subtitle">
+						Oleh {item.creatorName}
+					</dd>
+				</div>
+				<div className="space-y-0.5">
+					<dt className="flex items-center gap-1.5 font-medium text-muted-foreground">
+						<Calendar size={12} aria-hidden="true" />
+						<span>Diterbitkan</span>
+					</dt>
+					<dd className="font-medium text-foreground tabular-nums">
+						{formatEventTime(item.publishedAt)}
+					</dd>
+				</div>
+				<div className="space-y-0.5">
+					<dt className="flex items-center gap-1.5 font-medium text-muted-foreground">
+						<Clock size={12} aria-hidden="true" />
+						<span>Berlaku hingga</span>
+					</dt>
+					<dd className="font-medium text-foreground tabular-nums">
+						{formatEventTime(item.expiresAt)}
+					</dd>
+				</div>
+				{item.archivedAt && (
+					<div className="space-y-0.5 sm:col-span-2">
+						<dt className="flex items-center gap-1.5 font-medium text-muted-foreground">
+							<Archive size={12} aria-hidden="true" />
+							<span>Diarsipkan</span>
+						</dt>
+						<dd className="font-medium text-foreground tabular-nums">
+							{formatEventTime(item.archivedAt)}
+						</dd>
+					</div>
+				)}
+			</dl>
 			{link && (
 				<a
 					href={link}
 					target="_blank"
 					rel="noopener noreferrer"
-					className="focus-ring inline-flex min-h-11 items-center rounded-lg font-semibold text-primary text-sm"
+					className="focus-ring flex items-center justify-between gap-2 rounded-xl border border-border bg-surface px-3.5 py-2.5 text-primary text-subtitle transition-colors hover:border-border-control hover:bg-surface-subtle"
 				>
-					Buka informasi tambahan
+					<span>Buka informasi tambahan</span>
+					<ExternalLink size={15} aria-hidden="true" />
 				</a>
 			)}
 		</div>
@@ -78,7 +122,6 @@ export function BroadcastForm({
 		expiry: initial ? toWibDateTimeInput(initial.expiresAt, true) : "",
 	});
 	const [busy, setBusy] = useState(false);
-	const [error, setError] = useState("");
 	const archive = action.kind === "archive";
 	const permitted =
 		action.kind === "create" ||
@@ -86,13 +129,12 @@ export function BroadcastForm({
 			(archive ? current.canArchive : current.canEdit));
 	return (
 		<form
-			className="mt-5 min-w-0 space-y-4"
+			className="flex min-h-0 flex-1 flex-col"
 			onSubmit={async (event) => {
 				event.preventDefault();
 				if (submitting.current || !permitted) return;
 				submitting.current = true;
 				setBusy(true);
-				setError("");
 				try {
 					if (action.kind === "archive")
 						await trpcClient.broadcast.archive.mutate({
@@ -109,7 +151,7 @@ export function BroadcastForm({
 							});
 					}
 				} catch (failure) {
-					setError(broadcastError(failure));
+					toast.error(broadcastError(failure));
 					if (broadcastNeedsRefresh(failure))
 						await queryClient
 							.invalidateQueries({ queryKey: trpc.broadcast.pathKey() })
@@ -132,87 +174,86 @@ export function BroadcastForm({
 				onClose();
 			}}
 		>
-			{!archive && (
-				<fieldset disabled={busy || !permitted} className="min-w-0 space-y-4">
-					<div className="space-y-2">
-						<Label htmlFor="broadcast-title">Judul</Label>
-						<Input
-							id="broadcast-title"
-							value={fields.title}
-							onChange={(e) => setFields({ ...fields, title: e.target.value })}
-							required
-							maxLength={150}
-							pattern=".*\S.*"
-						/>
-					</div>
-					<div className="space-y-2">
-						<Label htmlFor="broadcast-content">Isi pengumuman</Label>
-						<Textarea
-							id="broadcast-content"
-							value={fields.content}
-							onChange={(e) =>
-								setFields({ ...fields, content: e.target.value })
-							}
-							required
-							maxLength={5000}
-							rows={6}
-						/>
-					</div>
-					<div className="space-y-2">
-						<Label htmlFor="broadcast-link">Link informasi (opsional)</Label>
-						<Input
-							id="broadcast-link"
-							type="url"
-							value={fields.linkUrl}
-							onChange={(e) =>
-								setFields({ ...fields, linkUrl: e.target.value })
-							}
-							maxLength={2048}
-							placeholder="https://"
-						/>
-					</div>
-					<div className="space-y-2">
-						<Label htmlFor="broadcast-expiry">
-							Berlaku hingga (WIB, opsional)
-						</Label>
-						<DateTimePicker
-							id="broadcast-expiry"
-							label="Berlaku hingga (WIB)"
-							seconds
-							value={fields.expiry}
-							onChange={(expiry) => setFields({ ...fields, expiry })}
-							disabled={busy || !permitted}
-							aria-describedby="broadcast-expiry-hint"
-						/>
-						<p
-							id="broadcast-expiry-hint"
-							className="text-muted-foreground text-xs"
-						>
-							Pengumuman berlaku maksimal 7 hari sejak diterbitkan.{" "}
-							{initial
-								? "Perubahan isi tidak mengulang masa berlaku. Kosongkan waktu untuk mempertahankan expiry saat ini."
-								: "Kosongkan untuk menggunakan masa berlaku 7 hari."}
-						</p>
-						{initial && (
-							<p className="text-muted-foreground text-xs">
-								Publikasi pertama: {formatEventTime(initial.publishedAt)}
+			<div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-5 py-4">
+				{!archive && (
+					<fieldset disabled={busy || !permitted} className="min-w-0 space-y-4">
+						<div className="space-y-1.5">
+							<Label htmlFor="broadcast-title">Judul</Label>
+							<Input
+								id="broadcast-title"
+								value={fields.title}
+								onChange={(e) =>
+									setFields({ ...fields, title: e.target.value })
+								}
+								required
+								maxLength={150}
+								pattern=".*\S.*"
+							/>
+						</div>
+						<div className="space-y-1.5">
+							<Label htmlFor="broadcast-content">Isi pengumuman</Label>
+							<Textarea
+								id="broadcast-content"
+								value={fields.content}
+								onChange={(e) =>
+									setFields({ ...fields, content: e.target.value })
+								}
+								required
+								maxLength={5000}
+								rows={4}
+							/>
+						</div>
+						<div className="space-y-1.5">
+							<Label htmlFor="broadcast-link">Link informasi (opsional)</Label>
+							<Input
+								id="broadcast-link"
+								type="url"
+								value={fields.linkUrl}
+								onChange={(e) =>
+									setFields({ ...fields, linkUrl: e.target.value })
+								}
+								maxLength={2048}
+								placeholder="https://"
+							/>
+						</div>
+						<div className="space-y-1.5">
+							<Label htmlFor="broadcast-expiry">
+								Berlaku hingga (WIB, opsional)
+							</Label>
+							<DateTimePicker
+								id="broadcast-expiry"
+								label="Berlaku hingga (WIB)"
+								seconds
+								value={fields.expiry}
+								onChange={(expiry) => setFields({ ...fields, expiry })}
+								disabled={busy || !permitted}
+								aria-describedby="broadcast-expiry-hint"
+							/>
+							<p
+								id="broadcast-expiry-hint"
+								className="font-normal text-caption text-muted-foreground"
+							>
+								Pengumuman berlaku maksimal 7 hari sejak diterbitkan.{" "}
+								{initial
+									? "Perubahan isi tidak mengulang masa berlaku. Kosongkan waktu untuk mempertahankan expiry saat ini."
+									: "Kosongkan untuk menggunakan masa berlaku 7 hari."}
 							</p>
-						)}
-					</div>
-				</fieldset>
-			)}
-			{!permitted && (
-				<p role="alert" className="text-destructive text-sm">
-					Pengumuman tidak lagi dapat dikelola. Tutup dialog dan periksa status
-					atau akses Anda.
-				</p>
-			)}
-			{error && (
-				<p role="alert" className="text-destructive text-sm">
-					{error}
-				</p>
-			)}
-			<div className="flex flex-wrap justify-end gap-2">
+							{initial && (
+								<p className="font-normal text-caption text-muted-foreground">
+									Publikasi pertama: {formatEventTime(initial.publishedAt)}
+								</p>
+							)}
+						</div>
+					</fieldset>
+				)}
+				{!permitted && (
+					<p role="alert" className="text-body text-destructive">
+						Pengumuman tidak lagi dapat dikelola. Tutup dialog dan periksa
+						status atau akses kamu.
+					</p>
+				)}
+			</div>
+			<div className="flex shrink-0 flex-wrap justify-end gap-2 border-border border-t bg-popover px-5 pt-3 pb-[max(0.875rem,env(safe-area-inset-bottom,0px))]">
 				<Button
 					type="button"
 					variant="outline"
@@ -279,85 +320,140 @@ export function BroadcastDialog({
 				if (!open && !submitting.current) onClose();
 			}}
 		>
-			<DialogContent className="resora-admin-dialog" initialFocus={titleRef}>
-				<DialogTitle
-					ref={titleRef}
-					tabIndex={-1}
-					className="break-words font-semibold text-xl outline-none [overflow-wrap:anywhere]"
-				>
-					{title}
-				</DialogTitle>
-				<DialogDescription className="mt-2 break-words text-muted-foreground text-sm [overflow-wrap:anywhere]">
-					{action.kind === "archive"
-						? `Arsipkan pengumuman “${initial?.title ?? "…"}”? Pengumuman akan hilang dari daftar aktif dan tetap tersedia dalam History. Tindakan ini tidak dapat dibatalkan.`
-						: action.kind === "detail"
-							? "Informasi pengumuman dan masa berlaku dalam WIB."
-							: "Tulis pengumuman plain text untuk seluruh Senior Resident."}
-				</DialogDescription>
-				{action.kind !== "create" && (
-					<div className="mt-4">
-						{query.isError ? (
-							<div role="alert" className="space-y-2">
-								<p>{broadcastError(query.error)}</p>
-								<Button variant="outline" onClick={() => void query.refetch()}>
-									Coba kembali
-								</Button>
-							</div>
-						) : !query.isFetchedAfterMount || query.isPending ? (
-							<p role="status">Memuat pengumuman…</p>
-						) : null}
+			<DialogContent
+				className="resora-admin-dialog resora-broadcast-dialog flex max-h-[88dvh] flex-col overflow-hidden p-0"
+				initialFocus={titleRef}
+			>
+				<div className="flex shrink-0 items-start justify-between gap-3 border-border border-b px-5 py-4">
+					<div className="min-w-0 space-y-1.5">
 						{action.kind === "detail" &&
 							current &&
 							query.isFetchedAfterMount && (
-								<div className="space-y-4">
-									<p className="text-muted-foreground text-sm">
+								<div className="flex flex-wrap items-center gap-2">
+									<span
+										className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-caption ${
+											current.status === "ACTIVE"
+												? "border-success/25 bg-[var(--success-tint)] text-success"
+												: "border-border bg-surface-subtle text-muted-foreground"
+										}`}
+									>
+										<span
+											className={`size-1.5 rounded-full ${
+												current.status === "ACTIVE"
+													? "bg-success"
+													: "bg-muted-foreground"
+											}`}
+											aria-hidden="true"
+										/>
 										{current.status === "ACTIVE"
 											? "Aktif"
 											: current.archivedAt
 												? "Diarsipkan"
 												: "Kedaluwarsa"}
-									</p>
-									<BroadcastBody item={current} />
-									<div className="flex flex-wrap gap-2">
-										{!readOnly &&
-											current.status === "ACTIVE" &&
-											current.canEdit && (
-												<Button
-													variant="outline"
-													onClick={() =>
-														onAction({ kind: "edit", id: current.id })
-													}
-												>
-													Edit
-												</Button>
-											)}
-										{!readOnly &&
-											current.status === "ACTIVE" &&
-											current.canArchive && (
-												<Button
-													variant="outline"
-													onClick={() =>
-														onAction({ kind: "archive", id: current.id })
-													}
-												>
-													Arsipkan
-												</Button>
-											)}
-										<Button variant="outline" onClick={onClose}>
-											Tutup
-										</Button>
-									</div>
+									</span>
+									<span className="truncate text-caption text-muted-foreground">
+										Zona waktu WIB
+									</span>
 								</div>
 							)}
+						<DialogTitle
+							ref={titleRef}
+							tabIndex={-1}
+							className="break-words text-title outline-none [overflow-wrap:break-word]"
+						>
+							{title}
+						</DialogTitle>
+						{action.kind !== "detail" && (
+							<DialogDescription className="break-words font-normal text-caption text-muted-foreground">
+								{action.kind === "archive"
+									? `Arsipkan pengumuman “${initial?.title ?? "…"}”? Pengumuman akan hilang dari daftar aktif dan tetap tersedia dalam riwayat. Tindakan ini tidak dapat dibatalkan.`
+									: "Tulis pengumuman teks biasa untuk seluruh Senior Resident."}
+							</DialogDescription>
+						)}
 					</div>
-				)}
+					<Button
+						type="button"
+						variant="ghost"
+						size="icon-sm"
+						data-resora-icon-action=""
+						aria-label="Tutup dialog pengumuman"
+						disabled={submitting.current}
+						onClick={onClose}
+						className="shrink-0 rounded-lg text-muted-foreground hover:bg-surface-subtle hover:text-foreground"
+					>
+						<X size={16} aria-hidden="true" />
+					</Button>
+				</div>
+				{action.kind !== "create" &&
+					(query.fetchStatus === "paused" ||
+						query.isError ||
+						!query.isFetchedAfterMount ||
+						query.isPending ||
+						(action.kind === "detail" &&
+							current &&
+							query.isFetchedAfterMount)) && (
+						<div className="min-h-0 flex-1 overflow-y-auto px-5 py-4">
+							{query.fetchStatus === "paused" && (
+								<p role="status">
+									Koneksi terputus. Informasi yang sudah dimuat bisa belum
+									terbaru.
+								</p>
+							)}
+							{query.isError ? (
+								<div role="alert" className="space-y-2">
+									<p>{broadcastError(query.error)}</p>
+									<Button
+										variant="outline"
+										onClick={() => void query.refetch()}
+									>
+										Coba kembali
+									</Button>
+								</div>
+							) : !query.isFetchedAfterMount || query.isPending ? (
+								<p role="status">Memuat pengumuman…</p>
+							) : null}
+							{action.kind === "detail" &&
+								current &&
+								query.isFetchedAfterMount && <BroadcastBody item={current} />}
+						</div>
+					)}
+				{action.kind === "detail" &&
+					current &&
+					query.isFetchedAfterMount &&
+					!readOnly &&
+					current.status === "ACTIVE" &&
+					(current.canEdit || current.canArchive) && (
+						<div className="grid shrink-0 grid-cols-2 gap-2.5 border-border border-t bg-popover px-5 pt-3 pb-[max(0.875rem,env(safe-area-inset-bottom,0px))] sm:flex sm:justify-end">
+							{current.canEdit && (
+								<Button
+									variant="outline"
+									leftIcon={<Pencil size={14} aria-hidden="true" />}
+									onClick={() => onAction({ kind: "edit", id: current.id })}
+								>
+									Edit
+								</Button>
+							)}
+							{current.canArchive && (
+								<Button
+									variant="outline"
+									className="border-danger/30 text-danger hover:border-danger/50 hover:bg-[var(--danger-tint)] hover:text-danger"
+									leftIcon={<Archive size={14} aria-hidden="true" />}
+									onClick={() => onAction({ kind: "archive", id: current.id })}
+								>
+									Arsipkan
+								</Button>
+							)}
+						</div>
+					)}
 				{action.kind !== "create" &&
 					(action.kind === "detail"
 						? !current || !query.isFetchedAfterMount
 						: !initial) && (
-						<Button variant="outline" className="mt-4" onClick={onClose}>
-							Tutup
-						</Button>
+						<div className="flex shrink-0 justify-end border-border border-t bg-popover px-5 pt-3 pb-[max(0.875rem,env(safe-area-inset-bottom,0px))]">
+							<Button variant="outline" onClick={onClose}>
+								Tutup
+							</Button>
+						</div>
 					)}
 				{action.kind !== "detail" && (action.kind === "create" || initial) && (
 					<BroadcastForm

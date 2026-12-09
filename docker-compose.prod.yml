@@ -5,16 +5,6 @@ services:
   web:
     image: ghcr.io/tel-u-dormitory/resora-web:${RESORA_IMAGE_TAG:?Set RESORA_IMAGE_TAG to the published full commit SHA}
     pull_policy: always
-    build:
-      context: .
-      dockerfile: apps/web/Dockerfile
-      secrets:
-        - web_env
-        - server_env
-      args:
-        NEXT_PUBLIC_SERVER_URL: /
-        API_UPSTREAM_URL: http://server:3000
-        SERVER_URL: http://server:3000
     init: true
     env_file:
       - .private/production/web.env
@@ -22,8 +12,36 @@ services:
       NODE_ENV: production
       PORT: 3001
       NEXT_PUBLIC_SERVER_URL: /
-      SERVER_URL: http://server:3000
+      SERVER_URL: http://server:3002
       API_UPSTREAM_URL: http://server:3000
+    labels:
+      coolify.managed: "false"
+      traefik.enable: "true"
+      traefik.docker.network: coolify
+      traefik.http.services.resora-prod-web.loadbalancer.server.port: "3001"
+      traefik.http.routers.resora-prod-web.rule: Host(`${RESORA_PUBLIC_HOST:-resora.telkomdormitory.com}`)
+      traefik.http.routers.resora-prod-web.entrypoints: https
+      traefik.http.routers.resora-prod-web.service: resora-prod-web
+      traefik.http.routers.resora-prod-web.middlewares: resora-cloudflare-source@file,resora-strip-ingress@file
+      traefik.http.routers.resora-prod-web.tls.options: resora-aop@file
+      traefik.http.routers.resora-prod-web.tls.certresolver: resora-dns01
+      traefik.http.routers.resora-prod-api.rule: >-
+        Host(`${RESORA_PUBLIC_HOST:-resora.telkomdormitory.com}`) &&
+        (Path(`/api/auth`) || PathPrefix(`/api/auth/`) ||
+        Path(`/trpc`) || PathPrefix(`/trpc/`) ||
+        Path(`/api/public/cms`) || PathPrefix(`/api/public/cms/`) ||
+        Path(`/api/public/aspirasi`) || PathPrefix(`/api/public/aspirasi/`) ||
+        Path(`/api/admin/database-backup`))
+      traefik.http.routers.resora-prod-api.entrypoints: https
+      traefik.http.routers.resora-prod-api.service: resora-prod-web
+      traefik.http.routers.resora-prod-api.priority: "100"
+      traefik.http.routers.resora-prod-api.middlewares: resora-cloudflare-source@file,resora-authenticated-ingress@file
+      traefik.http.routers.resora-prod-api.tls.options: resora-aop@file
+      traefik.http.routers.resora-prod-api.tls.certresolver: resora-dns01
+      traefik.http.routers.resora-prod-http.rule: Host(`${RESORA_PUBLIC_HOST:-resora.telkomdormitory.com}`)
+      traefik.http.routers.resora-prod-http.entrypoints: http
+      traefik.http.routers.resora-prod-http.middlewares: resora-https-redirect@file
+      traefik.http.routers.resora-prod-http.service: noop@internal
     depends_on:
       server:
         condition: service_healthy
@@ -37,8 +55,6 @@ services:
     networks:
       default:
       proxy:
-        aliases:
-          - resora-prod-web
     logging:
       driver: json-file
       options:
@@ -48,19 +64,14 @@ services:
   server:
     image: ghcr.io/tel-u-dormitory/resora-server:${RESORA_IMAGE_TAG:?Set RESORA_IMAGE_TAG to the published full commit SHA}
     pull_policy: always
-    build:
-      context: .
-      dockerfile: apps/server/Dockerfile
-      secrets:
-        - web_env
-        - server_env
     init: true
     env_file:
       - .private/production/server.env
     environment:
       NODE_ENV: production
-      BETTER_AUTH_URL: https://resora.telkomdormitory.com
-      CORS_ORIGIN: https://resora.telkomdormitory.com
+      AUTH_PROXY_MODE: cloudflare
+      BETTER_AUTH_URL: https://${RESORA_PUBLIC_HOST:-resora.telkomdormitory.com}
+      CORS_ORIGIN: https://${RESORA_PUBLIC_HOST:-resora.telkomdormitory.com}
       DATABASE_BACKUP_ENABLED: "false"
     healthcheck:
       test: ["CMD", "bun", "-e", "fetch('http://127.0.0.1:3000/').then((r) => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
@@ -69,6 +80,9 @@ services:
       retries: 5
       start_period: 10s
     restart: unless-stopped
+    labels:
+      coolify.managed: "false"
+      traefik.enable: "false"
     networks:
       - default
     logging:
@@ -82,11 +96,4 @@ networks:
   default:
   proxy:
     external: true
-    name: resora-proxy
-
-# Build configuration is synthetic; production credentials are runtime-only.
-secrets:
-  web_env:
-    file: apps/web/.env.example
-  server_env:
-    file: apps/server/.env.example
+    name: coolify

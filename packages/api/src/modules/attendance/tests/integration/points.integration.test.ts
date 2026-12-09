@@ -6,11 +6,10 @@ import { seedOrganization } from "@resora/db/organization";
 import {
 	attendanceRecords,
 	attendanceSessions,
-	eventParticipants,
-	events,
 } from "@resora/db/schema/attendance";
 import { user } from "@resora/db/schema/auth";
 import { committees } from "@resora/db/schema/committee";
+import { eventParticipants, events } from "@resora/db/schema/events";
 import {
 	buildings,
 	srPeriodMemberships,

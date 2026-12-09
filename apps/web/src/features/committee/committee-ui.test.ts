@@ -44,7 +44,24 @@ function fixture(file: string, extraExports = "") {
 		},
 		"next/link": { default: "Link" },
 		"next/navigation": { useRouter: () => ({ replace: () => {} }) },
+		"lucide-react": new Proxy({}, { get: (_, prop) => String(prop) }),
+		"@/components/native/list": {
+			ListGroup: "ListGroup",
+			ListMessage: "ListMessage",
+			ListRow: "ListRow",
+			ListSkeleton: "ListSkeleton",
+			SectionLabel: "SectionLabel",
+			Segmented: "Segmented",
+		},
+		"@/components/native/page": {
+			AppBarAction: "AppBarAction",
+			AppBarMenu: "AppBarMenu",
+			Fab: "Fab",
+			Page: "Page",
+		},
+		"@/components/empty-state": { EmptyState: "EmptyState" },
 		"@/components/ui/button": { Button: "Button" },
+		"@/components/ui/icon-action": { IconAction: "IconAction" },
 		"@/components/ui/card": { Card: "Card", CardContent: "CardContent" },
 		"./committee-dialog": {
 			CommitteeDialog: "CommitteeDialog",
@@ -134,20 +151,70 @@ function elements(value: unknown): Element[] {
 	if (Array.isArray(value)) return value.flatMap(elements);
 	if (!value || typeof value !== "object" || !("props" in value)) return [];
 	const element = value as Element;
-	return [element, ...elements(element.props.children)];
+	// Overflow menus (Page `menu`, AppBarMenu `items`) become MenuItem doubles.
+	const menuItems = [
+		...((element.props.menu as Record<string, unknown>[] | undefined) ?? []),
+		...(element.type === "AppBarMenu"
+			? ((element.props.items as Record<string, unknown>[] | undefined) ?? [])
+			: []),
+	].map((props) => ({ type: "MenuItem", props }) as unknown as Element);
+	return [
+		element,
+		...menuItems,
+		...elements(element.props.trailing),
+		...elements(element.props.action),
+		...elements(element.props.actions),
+		...elements(element.props.toolbar),
+		...elements(element.props.fab),
+		...elements(element.props.children),
+	];
 }
 function text(value: unknown): string {
 	if (typeof value === "function") return text(value(false));
 	if (Array.isArray(value)) return value.map(text).join(" ");
-	if (value && typeof value === "object" && "props" in value)
-		return text((value as Element).props.children);
+	if (value && typeof value === "object" && "props" in value) {
+		const element = value as Element;
+		// Native shell components render these props as visible/accessible text.
+		const textProps: Record<string, string[]> = {
+			Page: ["title", "subtitle", "actions", "toolbar", "fab", "children"],
+			ListSkeleton: ["label"],
+			ListMessage: ["title", "description", "action"],
+			ListRow: ["overline", "title", "supporting", "meta", "trailing"],
+			Fab: ["label"],
+			AppBarAction: ["label"],
+		};
+		if (element.type === "Segmented")
+			return (element.props.options as { label: string }[])
+				.map((option) => option.label)
+				.join(" ");
+		const keys = textProps[String(element.type)];
+		if (keys) return keys.map((key) => text(element.props[key])).join(" ");
+		if (element.type === "EmptyState") {
+			return [
+				element.props.title,
+				element.props.description,
+				element.props.action,
+				element.props.children,
+			]
+				.map(text)
+				.join(" ");
+		}
+		return text(element.props.children);
+	}
 	return typeof value === "string" || typeof value === "number"
 		? String(value)
 		: "";
 }
 function byText(tree: Element, label: string) {
 	const found = elements(tree).find(
-		(row) => row.type === "Button" && text(row) === label,
+		(row) =>
+			(row.type === "Button" && text(row) === label) ||
+			((row.type === "Fab" ||
+				row.type === "AppBarAction" ||
+				row.type === "MenuItem") &&
+				row.props.label === label) ||
+			(row.type === "IconAction" &&
+				(row.props.label === label || row.props.tooltip === label)),
 	);
 	if (!found) throw Error(`Missing ${label}`);
 	return found;
@@ -458,7 +525,7 @@ test("bulk selection queries at two characters, persists across searches, reject
 		f.render({ committee: bulkCommittee, onClose: () => {} }, "Bulk");
 	f.setQuery({ data: [] });
 	expect(f.queries).toHaveLength(0);
-	expect(text(render())).toContain("0 / 30 SR dipilih");
+	expect(text(render())).toContain("0 / 30 anggota dipilih");
 	expect(f.queries.at(-1)?.enabled).toBe(false);
 	searchCandidates(render(), "S");
 	render();
@@ -612,7 +679,7 @@ test("bulk candidate loading, safe error/retry and empty states retain staged se
 	expect(text(render())).not.toContain("SQL private details");
 	expect(byText(render(), "Coba kembali")).toBeDefined();
 	f.setQuery({ data: [] });
-	expect(text(render())).toContain("Tidak ada SR eligible");
+	expect(text(render())).toContain("Tidak ada SR atau DT yang sesuai");
 	expect(render().props.submitLabel).toBe("Tambahkan 1 anggota");
 });
 
@@ -639,9 +706,13 @@ test("detail keeps ineligible members visible/removable and uses responsive card
 	let tree = f.render({ committeeId: "synthetic" });
 	expect(byText(tree, "Hapus kepanitiaan").props.disabled).toBe(true);
 	expect(byText(tree, "Edit penugasan").props.disabled).toBe(true);
-	expect(byText(tree, "Keluarkan").props.disabled).toBeUndefined();
-	expect(text(tree)).toContain("Tidak eligible");
-	expect(elements(tree).filter((row) => row.type === "li")).toHaveLength(16); // 1 division + 15 members
+	expect(
+		byText(tree, "Keluarkan dari kepanitiaan").props.disabled,
+	).toBeUndefined();
+	expect(text(tree)).toContain("Tidak memenuhi syarat");
+	expect(elements(tree).filter((row) => row.type === "ListRow")).toHaveLength(
+		15,
+	); // first page of members
 	expect(elements(tree).some((row) => row.type === "table")).toBe(false);
 	(field(tree, "member-search").props.onChange as (value: unknown) => void)({
 		target: { value: "00015" },
@@ -719,7 +790,12 @@ function submitFixture(
 			},
 		},
 		trpc: { committee: { pathKey: () => ["committee"] } },
-		toast: { success: () => {} },
+		toast: {
+			success: () => {},
+			error: (value: string) => {
+				observed.error = value;
+			},
+		},
 	};
 	const js = ts.transpileModule(`const callback=${callback};`, {
 		compilerOptions: { target: ts.ScriptTarget.ES2022 },
@@ -778,7 +854,7 @@ test("mutation errors stay in the dialog, restore submit ability and do not inva
 	);
 	expect(source).toContain("if (!open && !submitting.current) onClose()");
 	expect(source).toContain("disabled={busy}");
-	expect(source).toContain('role="alert"');
+	expect(source).toContain("toast.error(committeeError(failure))");
 	expect(source).toContain("initialFocus={titleRef}");
 });
 
@@ -802,7 +878,7 @@ test("bulk success uses one request, blocks duplicate submits and refreshes disp
 	const detail = fixture("committee-detail.tsx");
 	detail.setQuery({ data: bulkCommittee });
 	expect(text(detail.render({ committeeId: "synthetic" }))).toContain(
-		"Anggota ( 0",
+		"Anggota (0)",
 	);
 	let invalidation: unknown;
 	dialog.scope.queryClient.invalidateQueries = async (options: unknown) => {
@@ -841,7 +917,7 @@ test("bulk success uses one request, blocks duplicate submits and refreshes disp
 	expect(dialog.observed.closes).toBe(1);
 	expect(dialog.observed.invalidations).toBe(1);
 	const tree = detail.render({ committeeId: "synthetic" });
-	expect(text(tree)).toContain("Anggota ( 2");
+	expect(text(tree)).toContain("Anggota (2)");
 	expect(text(tree).replace(/\s+/g, " ")).toContain("2 anggota");
 	expect(text(tree)).toContain("Synthetic 1");
 	expect(text(tree)).toContain("Synthetic 2");
@@ -879,6 +955,7 @@ test("bulk mutation failure preserves selections and assignment, keeps the dialo
 	expect(fields.get("divisionId")).toBe("division");
 	expect(fields.get("positionCode")).toBe("PIC1");
 	chooseCandidate(render(), 2, false);
+	dialog.observed.error = "";
 	f.failMutation(undefined);
 	await dialog.run();
 	expect(f.mutations[1]?.input).toMatchObject({

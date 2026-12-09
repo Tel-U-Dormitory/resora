@@ -3,9 +3,21 @@ import {
 	eventAuditLogs,
 	eventParticipants,
 	events,
-} from "@resora/db/schema/attendance";
-import { and, asc, desc, eq, gte, isNull, lt, ne, or, sql } from "drizzle-orm";
-import type { EventListInput } from "../../contracts/attendance";
+} from "@resora/db/schema/events";
+import {
+	and,
+	asc,
+	desc,
+	eq,
+	gte,
+	inArray,
+	isNull,
+	lt,
+	ne,
+	or,
+	sql,
+} from "drizzle-orm";
+import type { EventListInput } from "./event.inputs";
 import type { EventFact } from "./event.types";
 
 type Db = Database | DatabaseTransaction;
@@ -105,7 +117,11 @@ export async function eventHasDeletionReferences(db: Db, eventId: string) {
 
 export async function listManagedEvents(db: Db, filter: EventListInput) {
 	return await db
-		.select(eventListFields)
+		.select({
+			...eventListFields,
+			rosterCriteria: events.rosterCriteria,
+			organizationContext: events.organizationContext,
+		})
 		.from(events)
 		.where(
 			filter.visibility === "NON_ARCHIVED"
@@ -137,6 +153,21 @@ export async function readEvent(db: Db, eventId: string): Promise<EventFact[]> {
 		.where(eq(events.id, eventId));
 }
 
+// Event IDs are already scoped by the calling application workflow.
+export function readEventSummaries(db: Db, eventIds: string[]) {
+	return db
+		.select({
+			id: eventListFields.id,
+			title: eventListFields.title,
+			startsAt: eventListFields.startsAt,
+			endsAt: eventListFields.endsAt,
+			status: eventListFields.status,
+			visibility: eventListFields.visibility,
+		})
+		.from(events)
+		.where(inArray(events.id, eventIds));
+}
+
 export async function lockEventForCheckIn(
 	db: Db,
 	eventId: string,
@@ -146,4 +177,101 @@ export async function lockEventForCheckIn(
 		.from(events)
 		.where(eq(events.id, eventId))
 		.for("share");
+}
+
+export async function eventHasDtParticipants(db: Db, eventId: string) {
+	const [row] = await db
+		.select({ userId: eventParticipants.userId })
+		.from(eventParticipants)
+		.where(
+			and(
+				eq(eventParticipants.eventId, eventId),
+				eq(eventParticipants.positionCode, "DT"),
+			),
+		)
+		.limit(1);
+	return Boolean(row);
+}
+
+export async function listEventIdsWithDtParticipants(db: Db) {
+	const rows = await db
+		.select({ eventId: eventParticipants.eventId })
+		.from(eventParticipants)
+		.where(eq(eventParticipants.positionCode, "DT"));
+	return new Set(rows.map((r) => r.eventId));
+}
+
+export async function listEvaluatableEvents(
+	db: Db,
+	startsOn: string,
+	endsOn: string,
+) {
+	return db
+		.select({
+			eventId: events.id,
+			title: events.title,
+			status: events.status,
+			visibility: events.visibility,
+			startsAt: events.startsAt,
+			endsAt: events.endsAt,
+			organizationContext: events.organizationContext,
+			committeeName: events.snapshotCommitteeName,
+		})
+		.from(events)
+		.where(
+			and(
+				or(eq(events.status, "PUBLISHED"), eq(events.status, "CLOSED")),
+				ne(events.visibility, "ARCHIVED"),
+				gte(
+					events.startsAt,
+					sql`(${startsOn}::date::timestamp AT TIME ZONE 'Asia/Jakarta')`,
+				),
+				lt(
+					events.startsAt,
+					sql`((${endsOn}::date + 1)::timestamp AT TIME ZONE 'Asia/Jakarta')`,
+				),
+			),
+		)
+		.orderBy(asc(events.startsAt), asc(events.id));
+}
+
+export async function listInvitedEventsForUsers(
+	db: Db,
+	userIds: readonly string[],
+) {
+	if (!userIds.length) return [];
+	return db
+		.select({
+			userId: eventParticipants.userId,
+			eventId: events.id,
+			title: events.title,
+			status: events.status,
+			visibility: events.visibility,
+			startsAt: events.startsAt,
+			endsAt: events.endsAt,
+			closedAt: events.closedAt,
+			organizationContext: events.organizationContext,
+			committeeName: events.snapshotCommitteeName,
+		})
+		.from(eventParticipants)
+		.innerJoin(events, eq(events.id, eventParticipants.eventId))
+		.where(
+			and(
+				inArray(eventParticipants.userId, [...new Set(userIds)]),
+				or(eq(events.status, "PUBLISHED"), eq(events.status, "CLOSED")),
+				ne(events.visibility, "ARCHIVED"),
+			),
+		)
+		.orderBy(desc(events.startsAt), asc(events.id));
+}
+
+export async function readEvents(
+	db: Db,
+	eventIds: string[],
+): Promise<EventFact[]> {
+	if (!eventIds.length) return [];
+	return await db
+		.select(eventFactFields)
+		.from(events)
+		.where(inArray(events.id, eventIds));
 }

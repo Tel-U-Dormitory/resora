@@ -15,11 +15,11 @@ export function SessionFields({ view }: { view: DraftEditorView }) {
 	return (
 		<Card>
 			<div className="border-border border-b p-5">
-				<h2 className="flex items-center gap-2 font-semibold text-base">
+				<h2 className="flex items-center gap-2 text-subtitle">
 					<MapPin className="size-4 text-muted-foreground" aria-hidden="true" />{" "}
 					Lokasi & kehadiran
 				</h2>
-				<p className="mt-1 text-muted-foreground text-sm">
+				<p className="mt-1 text-body text-muted-foreground">
 					Tentukan lokasi kegiatan dan area check-in peserta.
 				</p>
 			</div>
@@ -60,15 +60,15 @@ export function SessionFields({ view }: { view: DraftEditorView }) {
 							})
 						}
 					/>
-					<span className="block text-muted-foreground text-xs">
+					<span className="block font-normal text-caption text-muted-foreground">
 						Peserta harus berada dalam area ini untuk check-in. Lokasi tetap
 						diperiksa oleh sistem.
 					</span>
 				</label>
 				<details className="rounded-xl border border-border p-4 sm:col-span-2 lg:col-span-3">
-					<summary className="focus-ring cursor-pointer rounded-md font-medium text-sm">
+					<summary className="focus-ring cursor-pointer rounded-md text-label">
 						Pengaturan kehadiran
-						<span className="mt-1 block text-muted-foreground text-xs">
+						<span className="mt-1 block font-normal text-caption text-muted-foreground">
 							Toleransi {session.lateGraceMinutes ?? 15} menit · QR berlaku{" "}
 							{session.qrTtlMinutes ?? 360} menit
 						</span>
@@ -83,7 +83,7 @@ export function SessionFields({ view }: { view: DraftEditorView }) {
 							<label
 								key={key}
 								htmlFor={`event-${key}`}
-								className="block min-w-0 font-medium text-sm"
+								className="block min-w-0 text-label"
 							>
 								{label}
 								<Input

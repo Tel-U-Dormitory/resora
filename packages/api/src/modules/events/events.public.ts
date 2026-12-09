@@ -1,6 +1,36 @@
 // Server-only domain operations; writes share the caller transaction and resource authorization.
 
-export { sameRoster, visibilityActions } from "./event.policy";
+export {
+	administrativeHistorySchema,
+	attendanceScoringModeSchema,
+	type DeleteDraftInput,
+	deleteDraftSchema,
+	EVENT_ORGANIZATION_RULE_MESSAGE,
+	EVENT_SCHEDULE_RULE_MESSAGE,
+	type EventDetails,
+	type EventListInput,
+	type EventVisibilityInput,
+	eventAuditHistorySchema,
+	eventDetailsShape,
+	eventIdSchema,
+	eventListSchema,
+	eventMetadataSchema,
+	eventOrganizationRule,
+	eventScheduleRule,
+	eventVisibilitySchema,
+	reasonSchema,
+	rosterSchema,
+	type SetScoringModeInput,
+	setScoringModeSchema,
+	type VisibilityAction,
+	visibilitySchema,
+} from "./event.inputs";
+
+export {
+	isDtScopedCriteria,
+	sameRoster,
+	visibilityActions,
+} from "./event.policy";
 export type {
 	EventEditAuditState,
 	EventFact,
@@ -23,23 +53,38 @@ export {
 	replaceDraftDetails,
 } from "./event-commands";
 export {
+	type OversightEventInput,
+	readEventOversight,
+} from "./event-oversight";
+export {
 	closedEventsForScoring,
 	eventHasDeletionReferences,
+	eventHasDtParticipants,
 	eventOrganizationHint,
+	listEvaluatableEvents,
+	listEventIdsWithDtParticipants,
 	listInvitedEvents,
+	listInvitedEventsForUsers,
 	listManagedEvents,
 	lockEventForCheckIn,
 	lockEventForManagement,
 	readEvent,
+	readEventSummaries,
+	readEvents,
 } from "./event-queries";
 export {
 	addInvitationSnapshots,
 	invitationForUser,
 	invitationIds,
 	invitationSnapshots,
+	invitationSnapshotsForEvents,
 	ownInvitedEventHistory,
 	removeInvitationsBeforeAttendance,
 	reportInvitationSnapshots,
 	scoringInvitationSnapshots,
 } from "./invitation-operations";
-export { resolveCommitteeRoster, resolveRoster } from "./roster";
+export {
+	dtCandidateToRosterCandidate,
+	resolveCommitteeRoster,
+	resolveRoster,
+} from "./roster";

@@ -1,5 +1,5 @@
 import type { Database, DatabaseTransaction } from "@resora/db";
-import { eventParticipants, events } from "@resora/db/schema/attendance";
+import { eventParticipants, events } from "@resora/db/schema/events";
 import { and, asc, desc, eq, inArray, ne } from "drizzle-orm";
 import type { SrCandidate } from "../identity/identity.public";
 import type { InvitationFact } from "./event.types";
@@ -100,6 +100,17 @@ export async function invitationSnapshots(
 		.select(invitationFields)
 		.from(eventParticipants)
 		.where(eq(eventParticipants.eventId, eventId));
+}
+
+export async function invitationSnapshotsForEvents(
+	db: Db,
+	eventIds: string[],
+): Promise<InvitationFact[]> {
+	if (!eventIds.length) return [];
+	return await db
+		.select(invitationFields)
+		.from(eventParticipants)
+		.where(inArray(eventParticipants.eventId, eventIds));
 }
 
 export async function reportInvitationSnapshots(db: Db, eventId: string) {

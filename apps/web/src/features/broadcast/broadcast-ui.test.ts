@@ -31,6 +31,7 @@ function fixture(file: string) {
 	const calls: { operation: string; input: unknown }[] = [];
 	const invalidations: unknown[] = [];
 	const successes: string[] = [];
+	const errors: string[] = [];
 	let failure: unknown;
 	let refreshFailure = false;
 	let pending: Promise<unknown> | undefined;
@@ -124,10 +125,28 @@ function fixture(file: string) {
 		},
 		"./broadcast-dialog": { BroadcastDialog: "BroadcastDialog" },
 		"next/link": { __esModule: true, default: "Link" },
+		"lucide-react": new Proxy({}, { get: (_, prop) => String(prop) }),
+		"@/components/native/list": {
+			ListGroup: "ListGroup",
+			ListMessage: "ListMessage",
+			ListRow: "ListRow",
+			ListSkeleton: "ListSkeleton",
+		},
+		"@/components/native/page": {
+			AppBarAction: "AppBarAction",
+			AppBarMenu: "AppBarMenu",
+			Fab: "Fab",
+			Page: "Page",
+		},
+		"@/components/empty-state": { EmptyState: "EmptyState" },
 		sonner: {
-			toast: { success: (message: string) => successes.push(message) },
+			toast: {
+				success: (message: string) => successes.push(message),
+				error: (message: string) => errors.push(message),
+			},
 		},
 		"@/components/ui/button": { Button: "Button" },
+		"@/components/ui/icon-action": { IconAction: "IconAction" },
 		"@/components/ui/card": { Card: "Card", CardContent: "CardContent" },
 	};
 	for (const name of ["Input", "Textarea", "Label", "DateTimePicker"]) {
@@ -165,6 +184,7 @@ function fixture(file: string) {
 		calls,
 		invalidations,
 		successes,
+		errors,
 		retries: () => retries,
 		setQuery: (operation: string, result: Record<string, unknown>) => {
 			results[operation] = result;
@@ -193,19 +213,64 @@ function nodes(value: unknown): Element[] {
 	if (Array.isArray(value)) return value.flatMap(nodes);
 	if (!value || typeof value !== "object" || !("props" in value)) return [];
 	const element = value as Element;
-	return [element, ...nodes(element.props.children)];
+	// AppBarMenu items become MenuItem doubles so tests can find and click them.
+	const menuItems =
+		element.type === "AppBarMenu"
+			? (
+					(element.props.items as Record<string, unknown>[] | undefined) ?? []
+				).map((props) => ({ type: "MenuItem", props }) as unknown as Element)
+			: [];
+	return [
+		element,
+		...menuItems,
+		...nodes(element.props.action),
+		...nodes(element.props.actions),
+		...nodes(element.props.toolbar),
+		...nodes(element.props.fab),
+		...nodes(element.props.children),
+	];
 }
 function text(value: unknown): string {
 	if (Array.isArray(value)) return value.map(text).join(" ");
-	if (value && typeof value === "object" && "props" in value)
-		return text((value as Element).props.children);
+	if (value && typeof value === "object" && "props" in value) {
+		const element = value as Element;
+		// Native shell components render these props as visible/accessible text.
+		const textProps: Record<string, string[]> = {
+			Page: ["title", "subtitle", "actions", "toolbar", "fab", "children"],
+			ListSkeleton: ["label"],
+			ListMessage: ["title", "description", "action"],
+			ListRow: ["overline", "title", "supporting", "meta", "trailing"],
+			Fab: ["label"],
+			AppBarAction: ["label"],
+		};
+		const keys = textProps[String(element.type)];
+		if (keys) return keys.map((key) => text(element.props[key])).join(" ");
+		if (element.type === "EmptyState") {
+			return [
+				element.props.title,
+				element.props.description,
+				element.props.action,
+				element.props.children,
+			]
+				.map(text)
+				.join(" ");
+		}
+		return text(element.props.children);
+	}
 	return typeof value === "string" || typeof value === "number"
 		? String(value)
 		: "";
 }
 function button(tree: Element, label: string) {
 	const node = nodes(tree).find(
-		(node) => node.type === "Button" && text(node) === label,
+		(node) =>
+			(node.type === "Button" && text(node).trim() === label) ||
+			((node.type === "Fab" || node.type === "AppBarAction") &&
+				node.props.label === label) ||
+			(node.type === "IconAction" &&
+				(node.props.tooltip === label ||
+					node.props.label === label ||
+					String(node.props.label ?? "").startsWith(`${label} `))),
 	);
 	if (!node) throw Error(`Missing button ${label}`);
 	return node;
@@ -339,11 +404,29 @@ test("ACTIVE/HISTORY use separate server pagination, clamp after archive/expiry 
 		});
 		if (view === "HISTORY") {
 			expect(text(tree)).not.toContain("Buat Pengumuman");
-			expect(text(tree)).not.toContain("Edit");
-			expect(text(tree)).not.toContain("Arsipkan");
+			expect(
+				nodes(tree).some(
+					(node) =>
+						node.type === "MenuItem" && node.props.label === "Edit pengumuman",
+				),
+			).toBe(false);
+			expect(
+				nodes(tree).some(
+					(node) => node.type === "MenuItem" && node.props.label === "Arsipkan",
+				),
+			).toBe(false);
 		} else {
-			expect(text(tree)).toContain("Edit");
-			expect(text(tree)).toContain("Arsipkan");
+			expect(
+				nodes(tree).some(
+					(node) =>
+						node.type === "MenuItem" && node.props.label === "Edit pengumuman",
+				),
+			).toBe(true);
+			expect(
+				nodes(tree).some(
+					(node) => node.type === "MenuItem" && node.props.label === "Arsipkan",
+				),
+			).toBe(true);
 		}
 		click(button(tree, "Berikutnya"));
 		tree = f.render({ view, canManage: true });
@@ -356,7 +439,13 @@ test("ACTIVE/HISTORY use separate server pagination, clamp after archive/expiry 
 		expect(button(tree, "Berikutnya").props.disabled).toBe(true);
 		f.setQuery("list", { data: { items: [item], total: 1 } });
 		tree = f.render({ view, canManage: true });
-		click(button(tree, "Baca Selengkapnya"));
+		const readMore = nodes(tree).find(
+			(node) =>
+				node.type === "button" &&
+				String(node.props.className).includes("resora-hit-target"),
+		);
+		if (!readMore) throw Error("Missing card read target");
+		click(readMore);
 		tree = f.render({ view, canManage: true });
 		const dialog = nodes(tree).find((node) => node.type === "BroadcastDialog");
 		expect(dialog?.props.action).toEqual({ kind: "detail", id: item.id });
@@ -489,7 +578,7 @@ test("create succeeds once, retains fields on failure, invalidates only broadcas
 	f.fail(Error("BROADCAST_EXPIRATION_EXCEEDS_SEVEN_DAYS"));
 	await submit(tree);
 	tree = f.render(props, "BroadcastForm");
-	expect(text(tree)).toContain("publikasi pertama");
+	expect(f.errors.join(" ")).toContain("publikasi pertama");
 	expect(closes).toBe(0);
 	expect(
 		nodes(tree).find((node) => node.props.id === "broadcast-title")?.props
@@ -615,16 +704,10 @@ test("B2 uses session capability and preserves SSR guards, dashboard shortcuts a
 		new URL("../identity/server/sr-dashboard.tsx", import.meta.url),
 		"utf8",
 	);
-	expect(dashboard).toContain(
+	expect(dashboard.replace(/\s+/g, " ")).toContain(
 		'<BroadcastFeed view="LATEST" canManage={session.canManageBroadcast} />',
 	);
-	for (const value of [
-		"DashboardHeader",
-		"/scan",
-		"/events?view=manage",
-		"/admin/users",
-		"Informasi akun",
-	])
+	for (const value of ["hero={{", "Informasi akun"])
 		expect(dashboard).toContain(value);
 	for (const file of [
 		"../../app/(authenticated)/broadcasts/page.tsx",
@@ -651,4 +734,66 @@ test("B2 uses session capability and preserves SSR guards, dashboard shortcuts a
 		])
 			expect(source).not.toContain(forbidden);
 	}
+});
+
+test("inbox search filters only loaded title/content/sender and preserves server pagination", () => {
+	const f = fixture("./broadcast-feed.tsx");
+	f.setQuery("list", {
+		data: {
+			items: [
+				item,
+				{
+					...item,
+					id: "second",
+					title: "Other",
+					content: "Different",
+					creatorName: "Another",
+				},
+			],
+			total: 21,
+		},
+	});
+	let tree = f.render({ view: "ACTIVE", canManage: true });
+	expect(text(tree)).toContain("Inbox");
+	const search = nodes(tree).find((node) => node.props.id === "inbox-search");
+	if (!search) throw Error("Search input missing");
+	(search.props.onChange as (event: unknown) => void)({
+		target: { value: "SYNTHETIC" },
+	});
+	tree = f.render({ view: "ACTIVE", canManage: true });
+	expect(text(tree)).toContain("1 hasil di halaman ini");
+	expect(text(tree)).not.toContain("Different");
+	expect(f.queries.at(-1)?.input).toEqual({
+		view: "ACTIVE",
+		limit: 10,
+		offset: 0,
+	});
+	const input = nodes(tree).find((node) => node.props.id === "inbox-search");
+	if (!input) throw Error("Search input missing");
+	(input.props.onChange as (event: unknown) => void)({
+		target: { value: "no-match" },
+	});
+	tree = f.render({ view: "ACTIVE", canManage: true });
+	expect(text(tree)).toContain(
+		"Tidak ada pengumuman yang cocok di halaman ini.",
+	);
+	click(button(tree, "Hapus pencarian"));
+	tree = f.render({ view: "ACTIVE", canManage: true });
+	expect(text(tree)).toContain("Different");
+	expect(
+		nodes(tree).filter(
+			(node) =>
+				node.type === "MenuItem" && node.props.label === "Edit pengumuman",
+		),
+	).toHaveLength(2);
+	click(button(tree, "Berikutnya"));
+	tree = f.render({ view: "ACTIVE", canManage: true });
+	expect(f.queries.at(-1)?.input).toEqual({
+		view: "ACTIVE",
+		limit: 10,
+		offset: 10,
+	});
+	expect(
+		nodes(tree).find((node) => node.props.id === "inbox-search")?.props.value,
+	).toBe("");
 });

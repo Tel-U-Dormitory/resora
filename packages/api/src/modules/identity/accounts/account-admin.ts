@@ -19,7 +19,11 @@ import { srTenurePeriods, srTenureStatus } from "@resora/db/sr-tenure";
 import { TRPCError } from "@trpc/server";
 import { and, asc, eq, ilike, or, sql } from "drizzle-orm";
 import type { z } from "zod";
-import { getLiveOperationalIdentity } from "../identity.public";
+import { escapeLike } from "../../../utils/database";
+import {
+	getActiveBuildings,
+	getLiveOperationalIdentity,
+} from "../identity.public";
 import { hasSuperadminPrivilege } from "../identity-policy";
 import { createSrAccount } from "../provisioning/sr-account";
 import {
@@ -50,11 +54,7 @@ export async function accountReferences(
 		.from(positions)
 		.where(eq(positions.isActive, true))
 		.orderBy(asc(positions.code));
-	const buildingRows = await db
-		.select({ code: buildings.code, name: buildings.name })
-		.from(buildings)
-		.where(eq(buildings.isActive, true))
-		.orderBy(asc(buildings.code));
+	const buildingRows = await getActiveBuildings(db);
 	return {
 		departments: departmentRows,
 		positions: positionRows.map((position) => ({
@@ -65,7 +65,7 @@ export async function accountReferences(
 				)
 				.map((department) => department.code),
 		})),
-		buildings: buildingRows,
+		buildings: buildingRows.map(({ code, name }) => ({ code, name })),
 	};
 }
 
@@ -77,7 +77,7 @@ export async function listAccounts(
 ) {
 	requireAdmin(identity);
 	const data = listAccountsSchema.parse(input);
-	const search = `%${data.search.replace(/[\\%_]/g, "\\$&")}%`;
+	const search = `%${escapeLike(data.search)}%`;
 	const filter = and(
 		eq(userProfiles.actor, "SR"),
 		data.search

@@ -506,7 +506,7 @@ test("record schema/migration is additive, unique, numeric and immutable-origin 
 
 test("location rejection exposes numeric diagnosis only after invitation and QR checks, without writing attendance", async () => {
 	const { AttendanceLocationError, attendanceLocationDiagnostic } =
-		await import("../../../contracts/attendance-diagnostics");
+		await import("./location-diagnostics");
 	for (const invited of [false, true]) {
 		const f = fixture();
 		f.state.invited = invited;

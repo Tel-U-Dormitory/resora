@@ -12,7 +12,15 @@ import { trpc } from "@/utils/trpc";
 import { eventErrorMessage } from "../../../components/event-feedback";
 import { DraftEditor } from "./draft-editor";
 import { type Draft, empty } from "./form-model";
-export default function EventForm({ eventId }: { eventId?: string }) {
+export default function EventForm({
+	eventId,
+	dtOnlyScope = false,
+	registrationAccount,
+}: {
+	eventId?: string;
+	dtOnlyScope?: boolean;
+	registrationAccount?: string;
+}) {
 	const detail = useQuery({
 		...trpc.attendance.detail.queryOptions({
 			eventId: eventId ?? "00000000-0000-0000-0000-000000000000",
@@ -23,7 +31,7 @@ export default function EventForm({ eventId }: { eventId?: string }) {
 	});
 	const advancedMode = detail.data?.advancedEditMode ?? undefined;
 	const needsDirectory =
-		!eventId ||
+		(!eventId && !registrationAccount) ||
 		detail.data?.event.status === "DRAFT" ||
 		advancedMode === "FULL";
 	const directory = useQuery({
@@ -46,8 +54,8 @@ export default function EventForm({ eventId }: { eventId?: string }) {
 		return (
 			<Card>
 				<CardContent className="space-y-4">
-					<h1 className="font-semibold text-lg">Form belum dapat dimuat</h1>
-					<p role="alert" className="text-muted-foreground text-sm">
+					<h1 className="text-title">Form belum dapat dimuat</h1>
+					<p role="alert" className="text-body text-muted-foreground">
 						{eventErrorMessage(loadError)}
 					</p>
 					<div className="flex flex-wrap items-center gap-4">
@@ -62,10 +70,10 @@ export default function EventForm({ eventId }: { eventId?: string }) {
 							Coba kembali
 						</Button>
 						<Link
-							className="focus-ring rounded-lg text-primary text-sm"
-							href="/events?view=manage"
+							className="focus-ring rounded-lg text-body text-primary"
+							href={dtOnlyScope ? "/dt?tab=events" : "/events?view=manage"}
 						>
-							Kembali ke daftar event
+							{dtOnlyScope ? "Kembali ke Kelola DT" : "Kembali ke daftar event"}
 						</Link>
 					</div>
 				</CardContent>
@@ -77,11 +85,18 @@ export default function EventForm({ eventId }: { eventId?: string }) {
 			(detail.data.event.status !== "DRAFT" && !advancedMode))
 	)
 		return (
-			<p role="alert" className="text-sm">
+			<p role="alert" className="text-body">
 				Event ini tidak dapat diedit dengan izin atau status saat ini.
 			</p>
 		);
 	const data = detail.data;
+	const dtOnly = Boolean(
+		dtOnlyScope ||
+			(!registrationAccount &&
+				!eventId &&
+				directory.data &&
+				directory.data.candidates.length === 0),
+	);
 	const initial: Draft = data?.event.rosterCriteria
 		? {
 				title: data.event.title,
@@ -99,10 +114,15 @@ export default function EventForm({ eventId }: { eventId?: string }) {
 					qrTtlMinutes: data.session.qrTtlMinutes,
 				},
 			}
-		: empty;
+		: dtOnly
+			? {
+					...empty,
+					rosterCriteria: { ...empty.rosterCriteria, allDt: true },
+				}
+			: empty;
 	return (
 		<DraftEditor
-			key={eventId ?? "new"}
+			key={eventId ?? (dtOnly ? "new-dt" : "new")}
 			initial={initial}
 			initialCommitteeName={data?.committeeName ?? ""}
 			frozenParticipants={
@@ -113,7 +133,12 @@ export default function EventForm({ eventId }: { eventId?: string }) {
 			}
 			advancedMode={advancedMode}
 			eventId={eventId}
-			candidates={directory.data?.candidates ?? []}
+			registrationAccount={registrationAccount}
+			dtOnly={dtOnly}
+			candidates={[
+				...(dtOnly ? [] : (directory.data?.candidates ?? [])),
+				...(directory.data?.dtCandidates ?? []),
+			]}
 			invalidCount={directory.data?.invalidAssignmentCount ?? 0}
 		/>
 	);

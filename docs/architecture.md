@@ -1,11 +1,18 @@
 # RESORA — Technical Architecture & Repository Standards
 
-> **2026-11-06 modular refactor:** [ADR 0006](decisions/0006-modular-monolith.md) governs current module ownership and public contracts. Earlier phase folder listings are historical. Business behavior is unchanged; see the [original execution record](modular-refactor.md) and [maintainability follow-up](modular-maintainability.md).
+> Frontend design authority: [Design System](design-system.md) and its linked specifications. The 2026-11-26 baseline is a documentation target; no runtime architecture or dependency migration is implied. Record future library/dependency/architecture changes here or in the relevant ADR.
+
+> **2026-11-06 modular refactor:** [ADR 0006](decisions/0006-modular-monolith.md) governs current module ownership and public contracts. Earlier phase folder listings are historical. Business behavior is unchanged.
 
 **Document type:** System-wide Technical Architecture  
 **Version:** 0.4.0 — implemented modular structure, 2026-11-06
 **Owner:** RnD engineering, subject to PM approval for consequential scope, data and deployment changes  
 **Status:** Modular boundaries and maintainability follow-up implemented and verified locally. Deployment, remote state and manual UAT have separate records and approval gates.
+
+**2026-11-24 storage foundation:** [§10.3](#103-cloudflare-r2-object-storage--foundation-2026-11-24)
+records the implemented server-only R2 adapter and the remaining manual/provider
+and domain integration gates. The [PRD amendment](prd.md#64-upcoming-p1-files-and-publication--reviewed-2026-11-24)
+records the approved business scope separately from implementation state.
 
 > **Document boundary:** The [system-wide PRD](prd.md) owns **business rules, user actors, feature scope and ownership**; this document owns **how the implementation is organized, boundaries, constraints, interfaces, migration strategy and operations**. Module PRDs and FR Master are the authoritative reference for feature acceptance. A technical pattern written here does not grant new business permissions.
 
@@ -33,9 +40,11 @@ apps/web/src/
   components/event-feedback.tsx  reused display labels, date formatting and errors
   utils/internal-event-queries.ts  actual shared cache invalidation workflow
 packages/api/src/
-  routers/index.ts             tRPC composition
-  transport/attendance.router.ts  unchanged attendance.* compatibility namespace
-  contracts/attendance.ts      existing composite transport inputs; server validation
+  routers/index.ts             tRPC composition root; the only importer of `*.router.ts`
+  transport/                   routers for multi-owner workflows (activity, attendance, dt)
+  contracts/attendance.ts      attendance.* compatibility contract; composes owner inputs
+  utils/                       technical kernel: database clock, LIKE escape, Jakarta date,
+                               uploaded-image pipeline (no business rules or tables)
   application/internal-events/
     index.ts                   explicit atomic workflow entry
     context.ts                 lock/authorization coordination
@@ -47,8 +56,13 @@ packages/api/src/
     attendance/               check-in/, sessions/, QR, manual records and reporting
     committee/                reusable committees, divisions and member assignments
     broadcast/                announcement lifecycle
+    violations/               violation reports, private KTM lifecycle, audits and source analytics API
+    cms/                      website CMS content, CMS media publication and public read API
+    activity/ aspiration/ clean-dorm/ daily-log/ dt/ penilaian/  later approved owners
+    <owner>/<owner>.router.ts module transport, mounted by routers/index.ts only
     <owner>/tests/integration/ owner-local guarded PostgreSQL suites
-packages/db/src/               central Drizzle schema, FKs and immutable migration history
+packages/db/src/               central Drizzle schema, FKs and immutable migration history;
+                               schema/<owner>.ts defines only that owner's tables
 packages/config/src/architecture.ts  executable boundary policy
 ```
 
@@ -56,11 +70,23 @@ packages/config/src/architecture.ts  executable boundary policy
 
 - Domain consumers import explicit `.public.ts` server operations or `.contracts.ts`
   browser-safe data/helper entry points. No wildcard API package export is available.
+  A public entry never re-exports the module's tRPC router: routers are transport and
+  only `routers/index.ts` mounts them, so module-to-module calls stay in-process
+  function calls and browser-to-server calls always go through tRPC.
+- Each owner validates its own inputs (`event.inputs.ts`, `attendance.inputs.ts`);
+  `contracts/attendance.ts` only composes them for the legacy `attendance.*` routes.
+- The current dependency DAG is recorded in
+  [ADR 0006](decisions/0006-modular-monolith.md#boundary-alignment-follow-up--2026-12-02).
 - Identity owns account/organization data and provider integration. Historical author
   names are obtained through `getUserDisplayNames` in one batch per result page.
 - Events owns `events`, invitation snapshots and event audits. Attendance owns sessions,
   QR challenges, attendance records and attendance audits. See the complete
   [table ownership matrix](module-data-ownership.md).
+- Pelanggaran owns `violations_reports`, `violations_audits`, and
+  `violations_upload_intents`. It consumes minimal Identity facts through
+  `identity.public.ts` (`getLiveOperationalIdentity`, active SR candidate and
+  active building readers); it must not query Identity tables directly or copy
+  SR/building/RBAC data into its own tables.
 - Events uses Identity/Committee public contracts. Attendance uses Events/Identity.
   Committee and Broadcast use Identity. Events never imports Attendance: the application
   layer coordinates both through named public operations. No generic SQL/CRUD port is
@@ -84,6 +110,11 @@ live Identity, with record/grant ordering preserved. Check-in keeps SHARE locks 
 unique conflict handling; administrative mutations keep UPDATE locks. Exactly-one
 session, immutable binding and append-only triggers remain in place.
 
+**2026-12-05:** `violations.statistics` and `committee.ownMemberships` recheck the
+live identity without row locks, inside one repeatable-read, read-only transaction.
+A revocation committing during such a read applies from the next request. Writes
+keep their locks.
+
 Cross-owner reporting composes materialized data inside repeatable-read transactions.
 Recap starts from ordered invitation snapshots and merges Attendance records by user
 ID. Own history paginates invited Events first, then reads sessions/records in a batch;
@@ -98,8 +129,12 @@ is introduced. The existing SUPERADMIN advanced-edit exception is preserved.
 
 Run `pnpm check:architecture`. CI runs it before lint, types, unit tests and builds.
 There are no transitional import exceptions. The checker resolves aliases/relative
-imports, rejects private cross-owner imports and domain/feature cycles, checks table
-imports and explicit SQL/relational access, and traverses browser runtime dependencies.
+imports, rejects private cross-owner imports, router imports outside the composition
+root and domain/feature cycles (contract imports included), checks table imports and
+explicit SQL/relational access for every production location (ownerless code such as
+transport, utils, `apps/server` and `apps/web` may not touch tables at all), and
+traverses browser runtime dependencies. The single sanctioned read-only cross-owner
+access, authentication resolving an active DT actor, is listed in ADR 0006.
 Production code cannot import test suites or fixtures. Tests and test-support folders
 are outside the production ownership graph; this is not an exception for application code.
 Dynamic SQL assembled at runtime still requires review and integration tests; static
@@ -119,7 +154,7 @@ unused layers, an event bus or a package merely to match a template.
 | -------------------- | ----------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Frontend             | **Next.js**, React, TypeScript                                    | Feature capabilities and explicit client/server entries implemented; Event screens decomposed.                                                                    |
 | Backend entrypoint   | **Express.js** with **Bun 1.3.13** runtime                        | Repo present; keep runtime bootstrap thin.                                                                                                           |
-| API boundary         | **tRPC** + Zod schema validation                                  | Five backend domains with public server contracts; protected tRPC transport remains compatible.                                                                                                    |
+| API boundary         | **tRPC** + Zod schema validation                                  | Existing domains have public server contracts. Pelanggaran exposes upload/create/list/detail/history/update/remove/statistics. |
 | Identity             | **Better Auth** + Username Plugin (`username=NIM` for SR)         | Phase 2B SR login/logout, live active-account enforcement and first-password-change gate tested locally; provisioning/recovery and pilot UAT pending. |
 | Primary database     | **External Supabase PostgreSQL (production for now)**                                   | Docker PostgreSQL is optional development-only; local manual SUPERADMIN backups remain available, disabled in production.                                                                      |
 | ORM & schema         | **Drizzle**                                                       | Central schema and immutable migration history. Follow-up validated the chain on scratch PostgreSQL; remote state is recorded separately in Setup. |
@@ -346,7 +381,7 @@ The compact event filter keeps draft checkboxes separate from applied IDs; revea
 
 `pointsPeriods` exposes only periodId/name/startsOn/endsOn. Period-level report identity adds `currentDepartmentCode/Name` and `currentBuildingCode/Name` with bulk LEFT JOINs, preserving inactive/expired period membership. These are **current assignments**, not period snapshots: the membership schema contains no historical department/building assignment. The UI and CSV explicitly label these columns “saat ini”. Event cells separately retain historical participant department/position/building/committee snapshots; no historical assignment is invented. Query count and F2 scoring are unchanged.
 
-The page selects one period, searches name/NIM locally, pages 15 SR rows and horizontally scrolls dynamic event columns. A period-specific query key and identity check prevent displaying the previous period's result; no placeholder dataset is carried across periods. Headers use event title, WIB date/time and full event UUID, so identical titles/dates remain distinguishable. Cells render numeric scores, “Belum dinilai”, “Tidak dapat dinilai” or “—”; scored absence remains numeric 0. Summary values come directly from F2. PARTIAL is “Belum lengkap”, with an explicit known-scores-only notice. Counts remain global, independent of search/pagination. Loading, denied/error/retry, empty periods/roster/events and export feedback are handled locally without polling.
+The page selects one period, searches name/NIM locally, pages 15 SR rows and horizontally scrolls dynamic event columns. A period-specific query key and identity check prevent displaying the previous period's result; no placeholder dataset is carried across periods. On-screen headers (matrix columns and the event filter) use event title and WIB date/time; a short ID (`#` + first 8 UUID characters) is appended only when two listed events share title and time, so they remain distinguishable without exposing UUIDs everywhere (`pointsEventDisplayHeadings`, user decision 2026-12-03). CSV headers keep the full event UUID for traceability (`pointsEventHeading`). Cells render numeric scores, “Belum dinilai”, “Tidak dapat dinilai” or “—”; scored absence remains numeric 0. Summary values come directly from F2. PARTIAL is “Belum lengkap”, with an explicit known-scores-only notice. Counts remain global, independent of search/pagination. Loading, denied/error/retry, empty periods/roster/events and export feedback are handled locally without polling.
 
 `exportPointsCsv({ periodId, selectedEventIds? })` calls the existing `pointsRecap` engine once with the same selection semantics and serializes its complete ordered period roster, never the UI page/search. Columns: NIM, Nama, Departemen (saat ini), Gedung (saat ini), dynamic F2 event headers, Jumlah Hadir, Jumlah Tidak Hadir, Jumlah Event, Total Poin, Maksimal Poin, Belum Dinilai, Status Rekap. `points.contracts.ts` shares only presentation labels/headers/values with the client; no scoring algorithm is copied. UTF-8 BOM, CRLF, comma separation and the existing `csvCell` escaping/formula guard are retained. NIM uses the existing text marker, numeric scores are unquoted decimal-dot values, and UI decimals use Indonesian formatting. The safe filename contains period UUID/dates, never user-supplied names. Blob/download cleanup and a synchronous export lock prevent duplicate downloads. Generated data is not persisted and does not include GPS, QR tokens, credentials or audit JSON. Excel import should use UTF-8/comma/decimal-dot settings; desktop/mobile UAT remains separate.
 
@@ -428,6 +463,88 @@ Do **not** retain old `UNIQUE(event_id,user_id)` as the universal shared-engine 
 
 ### 7.3 NEED-007 registration and Adaptif attendance flow
 
+#### P2-01 registration configuration
+
+P2-01 registration configuration follows the approved FR-REG requirements. It
+extends existing Events records through Activity-owned configuration keyed by
+event ID. An active KADEP creates the configuration for their current department
+alongside an Events draft and its required inactive Attendance session in one
+transaction. Subsequent configuration reads and writes require a live KADEP
+assignment in that department. Existing event management permissions still
+apply to the Events and Attendance workflows. The registration switch and
+window are stored configuration. Participant acceptance and its relationship
+to publication and attendance remain separate from this path.
+
+Existing events without an Activity configuration have no recorded registration
+department. The configuration procedures return `NOT_FOUND` for those events.
+Initial configuration requires an approved ownership and adoption rule.
+
+Authorized management responses include the event lifecycle and visibility, UTC
+window timestamps, and server-evaluated facts for whether each timestamp has been
+reached. A missing window produces unknown boundary facts. Reaching a timestamp
+includes equality. Participant-facing publication and timing rules remain open,
+including availability at either boundary or when no window exists.
+
+REG-03 reuses the Events creation form for registration drafts. The frontend
+defaults to registration enabled, no window, and unlimited capacity. These are
+form defaults. Availability for participants remains undetermined. After
+creation, the form opens `/events/[eventId]/registration`. The existing Events
+list is scoped to internal event management, DT, or invitations. KADEP users
+rediscover registration drafts through `/events?view=registration`.
+`activity.listManagedEvents` checks live Identity and reads one page of the
+department's Activity configurations, then batches the Events summaries for
+those IDs in the same snapshot. The browser scopes the listing cache by account,
+department, and page. It checks the server-confirmed account and department
+before caching each response. The listing also includes disabled configurations.
+Pages use offset pagination ordered by event ID. Page boundaries are stable
+while the dataset stays unchanged. Inserts or deletes before an offset can cause
+a repeated or skipped row between requests because each page has its own snapshot.
+
+REG-04 stores Activity participant attempts against the event configuration and
+Better Auth user. Uncancelled rows consume one slot. Cancelled rows retain their
+timestamps and release one slot. The partial unique index permits one active
+event-level registration per user in this phase. Class or session enrollment
+requires a separately reviewed scope and corresponding uniqueness migration.
+Foreign keys prevent deleting a referenced configuration or user and prevent
+the Events cascade from deleting registration history. Slot consumption for
+verification and waiting-list states remains undecided.
+Registration, cancellation, and capacity updates acquire the Events row lock
+before live Identity reads and Activity writes. Counts for writes are read
+after locking under PostgreSQL read committed. A finite capacity cannot be
+reduced below the active count. A future trusted policy callback must not open
+a separate transaction that waits on the locked row. Transaction failures roll
+back the write. No automatic retries are configured.
+The manager configuration response includes that count and remaining capacity
+(`null` means unlimited). The personal status query returns only the caller's
+own registration. Participant catalog, detail, registration, and cancellation
+routes remain unavailable pending the applicable eligibility, visibility,
+timing, and cancellation decisions.
+
+REG-05 displays the server's active count, configured limit, and remaining
+capacity in KADEP settings. Quota exhaustion is separate from configuration
+enabled state and participant-facing availability. The department listing
+still displays configured quotas only.
+
+The authenticated Events area lists the caller's registration history and
+allows opening an owned attempt by registration ID. Event titles, schedules,
+and descriptions are limited to visible published or closed events. A
+restricted event is represented only by the caller's own status and attempt
+timestamps.
+
+KADEP registration settings support class/session names and quotas, a saved
+waiting-list preference, and a confirmation requirement for limited-quota events.
+Class settings leave event-level uniqueness in place until session enrollment is
+approved. Waiting-list and confirmation settings do not run participant workflows.
+
+The per-event registration report and CSV use the live KADEP department check
+and a repeatable-read snapshot. The report includes active and cancelled
+attempts, names, and timestamps. The list and CSV share a registration-status
+filter and show event-wide totals. Confirmation and attendance metrics require
+authoritative records. CSV exports over 10,000 matching attempts return an
+error before reading participant rows.
+
+#### NEED-007 attendance design
+
 1. Adaptif configures a registration window and **limited positive integer capacity** or **unlimited** capacity. Successful registration immediately makes the participant eligible for attendance, until cancelled.
 2. On a limited-capacity event, count/reserve seats **atomically** under concurrent requests. Full capacity → new request **rejected**, not queued or silently accepted. An eligible cancellation releases capacity; fresh applicants may register again **only while the registration form is open**.
 3. Activity domain exposes a typed, backend-only **eligibility check for a given event and logged-in user**. A cancelled or nonexistent registration must fail. The student/maba login and account-provisioning mechanism is a separate dependency, not delivered by NEED-001.
@@ -491,13 +608,314 @@ A universal attendance FK to `event_participants` is not part of the shared-engi
 
 ### 10.2 VPS production configuration / portable deployment
 
-- Current production target is Rumahweb Ubuntu 24.04 (1 vCPU, 1 GB RAM, 20 GB storage), using standalone `docker-compose.prod.yml`: Next.js standalone on Node 24 and Express on Bun in separate containers, external Supabase PostgreSQL. Existing Nginx Proxy Manager (`resora-proxy`) is the only public HTTP/HTTPS ingress. Only web joins its external `resora-proxy` network; server uses the project-scoped application bridge, which permits Supabase egress. Application containers publish no host ports. Vercel preparation remains historical/optional, not the current production target. See [VPS runbook](setup.md#9-rumahweb-vps-compose-production-phase-2-not-deployed).
+- The Main Server uses standalone Compose with Next.js on Node 24, Express on Bun and external PostgreSQL. Only web joins Coolify's external proxy bridge. The private application bridge permits database egress and the app containers publish no host ports. Vercel can operate in parallel under its separate ingress contract. [Main Server runbook](../deploy/main-server/README.md)
 - Browser auth/tRPC use the web origin through configurable Next rewrites; SSR uses the explicit backend URL and forwards the session cookie. Better Auth URL/trusted Origin stay the exact HTTPS web origin, with host-only cookies. No cross-subdomain cookie or proxy-trust relaxation. Never publish PostgreSQL or internal database/admin ports.
 - Runtime uses only explicitly mapped `DATABASE_URL`; serverless Transaction Pooler is a candidate with pool max 1, short idle eviction, unnamed pg statements and verified TLS. No automatic Production connection selection; migration connections stay off the runtime. Live Transaction Pooler and Vercel packaging verification remain pending.
-- Better Auth retains its native PostgreSQL shared limiter. Phase 3 authenticates NPM-supplied client-IP metadata using a separate runtime-only `AUTH_PROXY_SECRET`; Express proxy trust stays false. NPM must overwrite both custom headers in the effective location using its actual socket client address, and the backend strips the token before auth. Persistent production startup requires the secret; invalid metadata returns 403. Development socket and separate Vercel policies remain. Live NPM/source verification remains a go-live gate; see [client-IP runbook](setup.md#10-client-ip-and-auth-limiter-phase-3-operator-verification-pending). Confirm required migration state and security/UAT gates without applying migrations during deployment.
+- Better Auth keeps its PostgreSQL limiter. Cloudflare and Traefik authenticate visitor-IP metadata through a private ingress token. Express strips the token and keeps proxy trust off. Its separate private listener handles cookie-only SSR sessions and database readiness. Development and Vercel retain their separate IP policies. [Ingress runbook](../deploy/traefik/README.md)
 - Configure separate least-privilege access to external Postgres and operational secrets; test session behavior across the intended hostname design.
 - Production readiness includes project/domain ownership, funding, monitoring, secure backup/restore, recovery targets, migration runbook, rollback/forward-fix plan, incident response and PM approval.
 - Backup ownership and production Supabase subscription/point-in-time restore capabilities must be verified, not inferred from Development behavior. No production deployment is approved by this architecture.
+
+### 10.3 Cloudflare R2 object storage — foundation 2026-11-24
+
+**State:** Provider selected by PM; the local server-only adapter is implemented
+on branch `feature/r2-object-storage-foundation`. R2 account, buckets, custom
+domain, credentials and live compatibility remain unconfigured/unverified. The
+existing `packages/ui/src/components/attachment.tsx` remains a presentation
+primitive, not a storage integration. This foundation does not create an upload
+API or file metadata schema; domain authorization, record binding and lifecycle
+remain with the first consuming feature and require reviewed schema work.
+
+#### Requirement coverage and first consumers
+
+All 12 tabs of [FR Modul Sistem](https://docs.google.com/spreadsheets/d/1oDqX5oEaxT7wscJVUJHIsRL_y6rlSXeiVOiDTx2hr2Y/edit)
+were inspected. Only P1 Approved requirements form the current implementation
+baseline; see the [PRD](prd.md#2-governance-and-sources-of-truth) for decision counts,
+source discrepancies and unresolved permissions. P2/P3/PX inform reuse only.
+
+| Tab / capability | Storage implication | Delivery boundary |
+| --- | --- | --- |
+| P1-01 Penilaian & Analitik | Import validation/preview; exports generated from authorized data | FR-EVAL-015–018/021; permanent file archive not required |
+| P1-02 Landing Page & CMS | Private drafts/previews; selected images; published public media | FR-CMS-002/006/009/010/011, FR-WEB-007/009/016/018 |
+| P1-03 Pelanggaran | One mandatory private KTM photo; authorized report access; evidence retention | FR-VIOL-003/014/025–027; upload failure must not produce a complete report |
+| P2-01 Pendaftaran Event | No explicit attachment upload requirement in inspected rows | Pending; do not invent poster/document upload |
+| P2-02 Manajemen Prestasi | Potential private achievement evidence (FR-ACH-009/013); separate public selection if later approved | Upload/publication rows Pending; no automatic CMS integration |
+| P2-03 Kebersihan Kamar | Potential private inspection photos (FR-CLEAN-008/016) | Pending; optional attachment and access rules not final |
+| P2-04 Manajemen DT | No explicit attachment upload requirement | Pending; membership does not automatically grant storage access |
+| P3-01 Penilaian Sesama SR | Structured responses/exports; no explicit attachment requirement | Pending; do not require R2 for questionnaire data |
+| P3-02 Penilaian Maba ke SR | Structured responses/exports; no explicit attachment requirement | Pending; no assumed file archive |
+| PX-01 Proyek Event | Tasks/progress; no explicit attachment requirement | Pending/optional; no speculative file feature |
+| PX-02 Aspirasi Anonim | No attachments; moderated public text only via `/api/public/aspirasi` | Implemented without files; anonymity design in [module PRD](modules/aspirasi/prd.md) §4 |
+| PX-03 Berita Acara SR Harian | Private photos (max 4, R2 private bucket, signed URLs after visibility check) | Implemented for internal reports; public version (FR-LOG-019..022) still pending, see [module PRD](modules/berita-acara/prd.md) |
+
+#### Package, ownership and dependency direction
+
+Use **one server-only workspace package `@resora/storage`** for R2 object
+operations. It uses `@aws-sdk/client-s3` and `@aws-sdk/s3-request-presigner`.
+The current API can create opaque UUID keys, sign private PUT/GET URLs (5-minute
+and 1-minute expiry), read private metadata, copy a verified private object into
+the public bucket with explicit content type/cache control, delete from either
+bucket, and form a public URL. Use the S3-compatible endpoint and region `auto` per
+[R2's SDK example](https://developers.cloudflare.com/r2/examples/aws/aws-sdk-js-v3/).
+Do not install a separate SDK per domain or add a provider adapter framework,
+generic CRUD router, standalone file service deployment, or media-library UI.
+
+Responsibilities as implemented (decision 2026-12-02; this supersedes the earlier
+proposal of one shared `modules/files` owner for every upload intent, which was
+never built):
+
+- `packages/storage`: configuration passed from the server; narrowly named
+  signing, read/write, metadata, copy and delete operations as actually needed.
+  It has no DB access, user permission logic or browser export.
+- `packages/api/src/utils/uploaded-image.ts`: the one stateless verification
+  pipeline (`promoteUploadedImage`: bounded read-back, signature/format/dimension
+  checks, full decode, internal copy to the canonical key, post-copy check). It owns
+  no tables and makes no authorization decision.
+- Consuming modules (`violations`, `cms`, `daily-log`): each owns its upload-intent,
+  media and audit tables, purpose-specific limits, authorization and error codes,
+  and calls the shared pipeline. Keeping intents per owner preserves table
+  isolation without duplicating logic; merging them would need a reviewed
+  migration and gains no behavior.
+- `apps/web/src/utils/image-upload.ts`: the one browser helper for local
+  compression and the direct presigned PUT, used by every upload screen.
+- `packages/db`: central Drizzle schema/migration composition as today. A consumer
+  must not query Files' private tables. Compose record creation/attachment and
+  audit atomically through owner operations sharing the DB transaction.
+- `apps/server`: optional Varlock R2 configuration and storage-client construction
+  injected through the API context; partial configuration fails startup and all
+  values empty leaves local storage disabled. `apps/web`: file input/progress and
+  direct upload using temporary URLs. Reuse the attachment primitive if
+  appropriate; extract shared upload UI only for demonstrated common behavior.
+
+The storage package is included in the architecture source graph and browser
+runtime-import ban. Upload tables are declared under their owning module in the
+boundary checker. Keep modules shallow; no mandatory service/repository layers or
+empty future consumers.
+
+**Data flow guarantee.** The API never receives file bytes from a client: tRPC
+carries only `{ contentType }` (intent) and `{ uploadIntentId }` (completion), and
+PostgreSQL stores only object keys and metadata (size, type, dimensions). The server
+reads at most the purpose limit back from private storage once, solely to verify the
+content before binding it, because a declared MIME type or HEAD metadata is not
+evidence of a safe image.
+
+#### Buckets, identity and access
+
+Use separate **private and public buckets per environment**, not private/public
+prefixes in one publicly exposed bucket: `resora-private-dev`,
+`resora-public-dev`, `resora-private-prod`, and `resora-public-prod`. All four
+are created in APAC with the default jurisdiction and `Standard` storage class.
+Private contains upload staging, KTM and CMS originals/drafts; public contains
+only explicitly published, verified media. Private buckets have no public URL.
+The public dev bucket uses Cloudflare's rate-limited `r2.dev` URL; production
+public delivery still requires a reviewed custom domain, not `r2.dev`. See
+[R2 public access](https://developers.cloudflare.com/r2/buckets/public-buckets/).
+
+Runtime uses separate bucket-scoped object credentials for dev and prod, not
+account administration credentials; environment credentials must not cross
+environments. Secrets remain server-only. The optional server env schema defines
+account ID, scoped key, private/public bucket names and the public HTTPS base URL;
+configure these only in the server secret store. The four buckets and their
+baseline CORS rules are provisioned. Dev CORS allows the local web origin
+(`http://localhost:3001`); production CORS allows the production web origin
+(`https://resora.telkomdormitory.com`). Private rules permit only the required
+upload/read methods; public rules are read-only. The private-prod `r2.dev` URL is
+disabled. S3 credentials still need to be created and entered into each server
+environment, and the production public custom domain remains pending because its
+Cloudflare DNS zone is not connected to the account. The public-prod bucket has no
+public endpoint until that domain is configured. Restrict browser CORS
+origins/methods/headers to actual clients; CORS is not authorization. See
+[R2 authentication](https://developers.cloudflare.com/r2/api/tokens/) and
+[CORS](https://developers.cloudflare.com/r2/buckets/cors/).
+
+R2's default rule aborts incomplete multipart uploads after seven days; no object
+expiry lifecycle rule or bucket lock rule is configured. Keep this cleanup default
+separate from the future business retention policy.
+
+The browser submits a purpose and resource identifier, never an arbitrary trusted
+bucket/key. Generate opaque keys without NIM, names or raw filenames. Metadata
+needs an opaque ID, bucket role/key, purpose, uploader, declared and verified
+size/type, lifecycle timestamps and technical state; store explicit domain FKs or
+join rows for references. Exact schema awaits review. Store neither file binary
+nor persisted signed URLs. A technical file state is not a Pelanggaran approval
+status. A file ID or uploader identity alone grants no read/delete/attach access.
+
+#### Upload, validation and binding
+
+1. A protected domain procedure checks live Identity/permission, target resource,
+   purpose, allowed format/count/size and quota before reserving a bounded upload
+   intent in PostgreSQL. For a new report, bind it to the authorized creation
+   intent until the report exists; no unrestricted attachment endpoint.
+2. Frontend compresses the selected image locally, then requests an upload intent.
+   Sign a short-lived PUT for a fresh private staging key with `If-None-Match: *`
+   included in the signature. The browser sends the exact signed Content-Type and
+   conditional header, uploads bytes directly to R2, then requests completion
+   using the intent ID. R2 CORS must allow `If-None-Match`; CORS is not auth.
+   The signer endpoint itself is rate-limited; declared limits do not prove actual
+   size. No image compression library is installed in the frontend, so use
+   `createImageBitmap` + canvas APIs rather than adding a dependency; recommend
+   orienting from image metadata, resizing to at most 1600x1600 and exporting
+   JPEG quality 0.82. Client settings improve upload size only; they are not
+   security guarantees.
+3. Completion rechecks live permissions and intent ownership/expiry. Read object
+   metadata and bounded content; verify actual bytes/format, size and decodability
+   against the purpose policy. Filename, browser MIME and HEAD alone are
+   insufficient. Reject unsupported active content; apply resource limits to
+   image decoding and import parsing. Numerical limits remain TBD.
+4. R2 evaluates `If-None-Match: *` atomically for PutObject, so reuse/replay cannot
+   replace an object while that key exists. Read a bounded snapshot, verify actual
+   size/type/signature and fully decode within pixel/dimension limits. Do not
+   trust client compression as validation. After validation, use R2 `CopyObject`
+   internally to a fresh server-only canonical key that was never signed for
+   browser writes; this avoids routing image bytes through the API server and
+   avoids a second client transfer. Bind only this canonical key. Invalid or
+   abandoned staging objects need cleanup after their presigned URL expires;
+   report KTM objects follow the separate business retention policy.
+5. In one DB transaction, consume the ready intent once, bind the canonical file
+   to the authorized domain record and append the appropriate audit. Repeated
+   requests return the recorded result; a file cannot be rebound to an unrelated
+   resource. Recheck resource lifecycle/required attachment invariants under lock.
+   Report creation needs exactly one verified KTM and affirmative building
+   confirmation; cancellation does not create a report. Abandoned uploads expire.
+
+[R2 presigned URLs](https://developers.cloudflare.com/r2/api/s3/presigned-urls/)
+use the S3 endpoint, not a custom domain, and are bearer capabilities until expiry.
+Do not log their query strings or include them in audit JSON/browser persistence.
+Set the expiry policy before implementation; do not assume one-time URLs or
+immediate revocation after access changes. If immediate revocation is required,
+review a backend-streamed read that checks access on every request.
+
+#### Read, replace, delete and publication
+
+- **Read/list:** list references through the domain's authorized DB query, not
+  bucket listing. For KTM/drafts, recheck current report/editor access on each
+  signed GET request, use short expiry and private/no-store responses; ensure any
+  image proxy/optimizer cannot turn private bytes into a public shared cache.
+- **Replace:** upload/verify a new immutable object, atomically swap the permitted
+  reference with audit, then consider old-object cleanup. For KTM, retention of
+  prior versions is a PM decision; do not destroy evidence by generic replacement.
+- **Delete:** report soft delete preserves record/audit and does not delete KTM
+  objects. Until retention and deleted-report photo visibility are approved, no
+  automatic hard purge or new access route for deleted photos is introduced.
+  Referenced/evidence files are not orphan uploads. Any physical purge checks
+  reference/retention rules again and is retryable/idempotent.
+- **Publish:** CMS promotes only explicitly selected, verified media to fresh
+  public keys; originals remain private. Reusing a selected CMS image does not
+  make every file uploaded by that editor public. Track which published content
+  still references a public rendition. Never promote KTM or internal proof as a
+  side effect of publishing a page.
+- **Unpublish:** stop public page/media resolution, remove renditions that have
+  no remaining authorized public references, and purge edge caches. Check the
+  direct asset URL, not only the page. Persist pending withdrawal and retry on
+  failure; do not report full withdrawal while origin/cache cleanup is pending.
+  Update does not overwrite a cached key: use a new rendition and retire the old
+  one. Asset reuse and withdrawal must serialize to prevent deletion of a newly
+  published reference. A direct public bucket cannot recheck CMS status on every
+  read; if the PM requires immediate revocation, use a publication-aware delivery
+  gate instead and review its cache policy before release. Withdrawal latency is
+  TBD; previously downloaded copies cannot be recalled.
+- **Import/export:** Evaluation owns parsing, preview, duplicate checks and atomic
+  import results. Use bounded temporary input; if an R2 import source is retained,
+  keep it private with an explicit retention policy. Do not create a permanent
+  media object for every import/export by default. Audit import provenance does
+  not itself require indefinite storage of the original spreadsheet.
+
+#### Consistency, operations and verification gates
+
+PostgreSQL transactions cannot atomically commit R2 operations. Use small durable
+DB work records for publication/withdrawal/cleanup retries where needed; a periodic
+server job is sufficient initially, with no new queue service. Handle crash after
+object write but before DB commit, commit with lost response, duplicate completion,
+expiry during upload, cancellation, access revocation and transient R2 failure.
+Cleanup needs a grace period covering in-flight URLs/uploads plus a live reference
+recheck and concurrency guard; lifecycle rules must never expire referenced KTM
+or media indiscriminately. Retry records must survive server restart.
+
+PostgreSQL backups contain references, not object bytes. Define separate object
+backup/restore, inventory reconciliation, credential rotation, storage/traffic
+monitoring and recovery tests with synthetic private/public files. RPO/RTO,
+retention, numeric quotas, cleanup intervals and purge authority remain TBD in
+the PRD; provider durability or a second copy is not a verified backup strategy.
+
+CLI verification for implementation must cover authorization/IDOR, inactive or
+revoked actors, purpose/key substitution, invalid actual bytes/size, signed PUT
+replay after validation, one-time binding, missing KTM, retries and concurrent
+replace/cleanup, soft-delete evidence retention, draft/direct URL isolation,
+shared media publish/unpublish and failed cache purge. Use a fake storage client
+for offline tests; real R2/CORS/cache/restore checks require an explicitly approved
+isolated environment with synthetic data. Browser/mobile UAT remains separate
+and is performed only when explicitly requested.
+
+#### Jira P1 traceability — inspected 2026-11-24
+
+Board 1 resolves to RSA's `SCRUM board`. The complete P1-labelled board result
+contains RSA-5–31, all To Do at inspection time; Jira state is not implementation
+or release evidence. This is a documentation mapping, not a Jira mutation or a
+new sprint commitment.
+
+| Existing Jira scope | Required storage integration / boundary |
+| --- | --- |
+| [RSA-22](https://telkomdormitory.atlassian.net/browse/RSA-22), [RSA-23](https://telkomdormitory.atlassian.net/browse/RSA-23) | Shared R2 foundation, mandatory verified KTM, protected report/photo reads; RSA-22 already records provider choice and configuration/schema gates |
+| [RSA-24](https://telkomdormitory.atlassian.net/browse/RSA-24), [RSA-25](https://telkomdormitory.atlassian.net/browse/RSA-25) | Audited edits/soft delete; no physical KTM deletion before retention decision |
+| [RSA-20](https://telkomdormitory.atlassian.net/browse/RSA-20) | Same storage foundation, selected CMS images, private draft/preview validation |
+| [RSA-19](https://telkomdormitory.atlassian.net/browse/RSA-19), [RSA-21](https://telkomdormitory.atlassian.net/browse/RSA-21) | Published renditions, direct URL/cache withdrawal and Prestasi CMS without P2 coupling |
+| [RSA-11](https://telkomdormitory.atlassian.net/browse/RSA-11), [RSA-15](https://telkomdormitory.atlassian.net/browse/RSA-15) | Import/export; private transient input if needed, no assumed permanent archive |
+| [RSA-30](https://telkomdormitory.atlassian.net/browse/RSA-30) | Future PX-approved public versions use the same publication boundary; no second Media approval and no PX implementation in P1 |
+| [RSA-27](https://telkomdormitory.atlassian.net/browse/RSA-27), [RSA-28](https://telkomdormitory.atlassian.net/browse/RSA-28), [RSA-29](https://telkomdormitory.atlassian.net/browse/RSA-29), [RSA-31](https://telkomdormitory.atlassian.net/browse/RSA-31) | Preserve unresolved decisions; storage does not grant assessment access, choose thresholds, expose profiles or make categories mandatory |
+
+Implement the shared storage foundation together with the first approved consumer
+(KTM or CMS), then reuse it for the other; no disconnected package scaffold.
+Review the schema and unresolved policy for that slice before implementation.
+Keep rollout/verification status in Jira; do not mark these tasks complete from
+this architecture amendment.
+
+### 10.4 CMS Website (P1-02) — implemented 2026-11-30
+
+The public landing page is a separate service and stack; RESORA provides only the
+CMS editor UI and backend ([module PRD](modules/cms/prd.md)).
+
+**Repository correction — 2026-12-06:** the landing frontend stays in the independent
+`landing-page-asrama` repository. RESORA contains no `apps/landing` source or dependency
+importer. Communication is server-to-server HTTP through the public CMS contract, with
+separate package managers, images and deployments. Configuration comes only from each application .env through the existing loader;
+there is no extra launcher/profile or alternate database configuration.
+See the [API contract](modules/cms/landing-page-api-contract.md) and
+`landing-page-asrama`.
+
+- **Module:** `packages/api/src/modules/cms` owns the `cms_*` tables (migration
+  `20261130021720_cms_foundation`, not applied to any remote database). Editor
+  procedures live under the protected tRPC `cms.*` router and recheck
+  `canManageCms` (Identity policy: active MEDIA SR or SUPERADMIN) inside every
+  transaction.
+- **Media:** upload intent → signed private PUT to `cms/tmp/*` → server reads the
+  object, verifies signature, format and full decode with `sharp` → copies to a
+  canonical private `cms/media/*` key. Publication copies each image referenced by
+  PUBLISHED content to a fresh public key `cms/<uuid>` (`cms_public_renditions`).
+  `syncPublicMedia` reconciles renditions after every state change under a
+  transaction-scoped advisory lock: missing renditions are created, unreferenced
+  ones are retired immediately (never served) and deleted from the public bucket;
+  failed deletes remain retryable rows. R2 calls run inside that low-volume
+  reconcile transaction; a rollback deletes copies it created. No periodic job
+  and no edge-cache purge yet (TBD).
+- **Public delivery:** `apps/server/src/public-cms.ts` mounts a cookie-less,
+  read-only REST API at `/api/public/cms` before the credentialed CORS policy:
+  `GET /taxonomy`, `GET /contents?section=&category=&categories=&page=&pageSize=` and
+  `GET /contents/:slug`. `category` and CSV `categories` are mutually exclusive;
+  union filtering, stable sorting and pagination/count happen in the database.
+  CORS `*` without credentials; content list/detail/404 use `Cache-Control: no-store`,
+  taxonomy retains `public, max-age=60, stale-while-revalidate=60`. Unpublished/draft slugs are
+  indistinguishable 404s; DB failures are sanitized uncached 503s. Responses
+  carry only slug, section/category, title, summary, body (plain text),
+  public image URL/alt/size and timestamps. Rate limiting belongs at ingress.
+- **Consumer and media:** the separate `landing-page-asrama` consumer uses a server-only repository entry,
+  validated HTTP DTOs, a 5-second timeout and no-store fetch. Summary and detail
+  models are separate. Only news/documentation may appear on `/berita/[slug]`;
+  achievements are list-only. Null announcement summaries receive a plain-text
+  fallback in the public DTO, never a DB rewrite. New versioned public image
+  renditions use `max-age=300,must-revalidate`; older immutable objects/CDN expiry
+  still require separate verification. No new database migration is needed.
+- **Web:** `apps/web/src/features/cms` (`/cms`, `/cms/new`, `/cms/[contentId]`),
+  navigation mirrors the `canManageCms` session capability.
 
 ## 11. Testing strategy and release gates
 
@@ -530,7 +948,7 @@ A universal attendance FK to `event_participants` is not part of the shared-engi
 - [NEED-001 module PRD](modules/need-001/prd.md): current HCO internal attendance, composable roster and single-session requirements; INTI/session binding and configuration freeze are final; future lifecycle extensions remain out of scope.
 - [NEED-001 acceptance scenarios](modules/need-001/acceptance-tests.md): active roster/session specifications aligned; dated identity test evidence retained; unbuilt domain tests await implementation.
 - [NEED-001 data model](modules/need-001/resora-need-001-data-model.md): current roster/session/contextual eligibility proposal; event-reference storage and policy gates must be reviewed before Phase 4. Identity migrations remain intact.
-- [NEED-001 roadmap](modules/need-001/roadmap.md): implementation sequencing, not release approval.
+- [NEED-001 PRD](modules/need-001/prd.md): approved behavior and user flows.
 - [ADRs](decisions/README.md), especially attendance-related ADR: active roster/session decisions synchronized while dated Phase 2–3 history is preserved.
 - [Setup and operations](setup.md): run commands, environment requirements, actual migration verification and deployment instructions.
 - `AGENTS.md`: agent/developer execution guidelines, subordinate to business decisions and repository safety gates.
@@ -566,7 +984,7 @@ Express/Next add nosniff, DENY framing and strict-origin-when-cross-origin; Next
 
 **QR location reliability F1:** Buka Kamera starts high-accuracy geolocation alongside camera startup. Native Geolocation handles existing/prompt/denied permission without depending on Permissions API; blocked permission requires browser/device settings and an explicit retry. A cancellable watcher uses `maximumAge: 0`, a 20-second total window and the backend's unchanged 40 m accuracy limit (guarded by an offline consistency test). The first valid reading ends tracking; prepared readings older than 10 seconds are reacquired before submission. GPS failure preserves the decoded QR only in component memory for **Perbarui Lokasi**, which always starts a fresh acquisition; no check-in request occurs during location-only preparation. Stop, unmount and replaced attempts cancel watchers/timers and ignore stale callbacks. Each scanner instance owns a separate keyed video element, synchronously committed before construction: qr-scanner 1.4.2 delayed `pause()` cleanup and late startup completion cannot touch a newer instance's stream. Explicit cleanup reads only the owning scanner's video. The CLI regression reproduces overlapping startup A/cancel/startup B with the installed library's real lifecycle methods and synthetic media. A decoder attempt and synchronous submission guard prevent duplicate requests. Backend expiry/revocation still requires a new scan; geofence, eligibility, transactions and duplicate protection are unchanged. CLI verification: `bun --no-env-file test apps/web/src/features/attendance/check-in-ui.test.ts packages/api/src/modules/attendance/check-in/check-in.test.ts` and `pnpm --filter web check-types`. Actual permission prompts, device GPS behavior and mobile interaction remain **PENDING MANUAL UAT**; scanner restart/decoder improvements belong to F2.
 
-PR CI (`.github/workflows/ci.yml`, `CI — Code Quality`) targets dev/staging/main PRs and exposes the same job through `workflow_call`. Pushes to staging/main run that exact-SHA quality gate before building/publishing both linux/amd64 GHCR images. Only publication has package-write permissions; builds use synthetic templates. Staging remains manual. PM-approved Phase 2 CD supersedes identical-staging-artifact promotion: main builds its own pair, then deploys both build-output digests through verified SSH only when environment `production` has `CD_ENABLED=true`. The environment is main-only; required PR review/quality and restricted bypass remain necessary. Per-branch queued concurrency and host flock prevent overlapping changes; persisted run watermark rejects stale reruns. Existing healthy production must be bootstrapped first. Versioned Compose and private local runtime snapshots support health/HTTPS-checked rollback; pending transactions recover before another change. No automatic migration or global cleanup. Deployment liveness does not prove database/auth readiness or UAT. Implementation is local; remote activation and recovery verification remain pending. See [CD runbook](setup.md#11-cicd-production-phase-2-implementation-local-activation-pending).
+Code Quality runs on dev, staging and main PRs. Docker Build runs on dev and staging PRs and exercises both loaded production images in an isolated Linux network. Pushes to staging and main use the same quality gate before publishing SHA-tagged images. The main-only deployment sends both published digests in a restricted SSH manifest when CD_ENABLED is true. Host-owned Compose, digest-first bootstrap, signed readiness, pending markers and private snapshots support rollout and rollback. Schema and business compatibility remain separate release checks. [Main Server CI/CD](setup.md#11-main-server-cicd)
 
 **QR scanner reliability F2:** **Mulai Ulang Pemindaian** explicitly destroys the old decoder/worker and owned media stream, replaces its keyed video, and starts a new instance without logout. It is available while scanning or initial startup is pending; repeated restarts are blocked during restart, and QR/GPS processing or submission cannot be restarted through a stale control. Stop remains available. F1 generation/ownership guards, GPS bounds and memory-only QR recovery remain unchanged. Native video readiness and track-ended events provide recovery hints; visibility pause/resume remains owned by qr-scanner to avoid competing frame loops. No automatic restart is triggered by ordinary empty frames.
 
@@ -673,11 +1091,13 @@ Standalone CLI bootstrap has no runtime startup path, public endpoint, imported 
 
 The Attendance event form loads Leaflet only in the browser, with OpenStreetMap raster tiles and visible attribution. Click/tap, marker dragging, and a keyboard-accessible center-selection button update the existing centerLat/centerLng payload; a circle previews the configured radius. Explicit zoom-in/out buttons, mouse-wheel zoom and touch pinch zoom are enabled; zoom level zero is preserved when synchronizing the pin. Tiles require internet access and send normal tile requests to OpenStreetMap; no API key is required. Existing edit capabilities and server coordinate validation remain authoritative. No schema change is required.
 
-### Authenticated workspace presentation (2026-10-19)
+### Authenticated workspace presentation — implementation record (2026-10-19)
 
-The authenticated AppShell owns `.resora-workspace`; its CSS refines existing RESORA tokens, cards, forms, tables and touch targets only inside that boundary. Welcome/login retain their existing styles. The workspace keeps Geist, Lucide and the existing web compatibility APIs backed by shared shadcn Card/Button and input/select/dialog components; no UI dependency or additional component framework is introduced. A white sidebar and the same global light background as welcome/login provide a consistent RESORA surface; primary actions retain RESORA red. The existing theme provider defaults to light, with dark/system modes available only through user preference. No fixed dark sidebar palette is applied. Dark mode and reduced-motion preferences remain supported.
+> This section and its dated subsections describe the existing implementation and verification state at the time they were written. They are not the target visual specification. The visual/navigation/theme/font/token parts are superseded by [Design System](design-system.md); product goals, permissions, API behavior and Architecture boundaries remain governed by PRD/ADRs and current code. Verify each technical claim against current source before changing it.
 
-The dashboard stays a server component, uses the existing verified session and shows navigation according to SR/HCO/SUPERADMIN capabilities; it does not invent analytics or introduce polling. Dashboard content is limited to one greeting, a primary action and compact links; account identifiers are in a closed native details element. The event list shows title/status/schedule and a detail link, without summary metric cards or duplicated descriptions. Sidebar destinations are grouped into global SR features, HCO department operations and SUPERADMIN administration; creation actions remain in their management pages. Database backup is collapsed by default, with warnings still shown before its action becomes available. Account rows stack into name/NIM/status below 640px, with email/organization behind a native details element, and remain a complete table on wider screens; other wide operational tables retain their existing overflow containers. New workspace controls have at least 44px mobile targets. Source/CLI verification does not replace keyboard, screen-reader and responsive visual UAT at 375/768/1024/1440px in light/dark modes. See the separate [frontend complexity audit](reviews/frontend-ponytail-audit.md) for unapplied cleanup proposals.
+**Pre-refactor implementation snapshot (2026-10-19; visual rules superseded 2026-11-26):** The authenticated AppShell owns `.resora-workspace`, isolating workspace CSS from welcome/login. At the snapshot it used Geist, Lucide, shadcn-backed compatibility APIs, a white sidebar and RESORA red; the theme provider supported light/dark/system. These statements describe existing code at that date, not the approved target. For all future visual, typography, icon, token, responsive navigation and theme decisions, follow the [canonical Design System](design-system.md). Keep public `/` and `/login` isolated. Technical facts that remain relevant are the AppShell boundary, existing theme provider and component/API implementation; evaluate actual code before changing libraries or architecture. No specific primitive library is mandatory by this historical paragraph.
+
+The dashboard stays a server component, uses the existing verified session and shows navigation according to SR/HCO/SUPERADMIN capabilities; it does not invent analytics or introduce polling. Dashboard content is limited to one greeting, a primary action and compact links; account identifiers are in a closed native details element. The event list shows title/status/schedule and a detail link, without summary metric cards or duplicated descriptions. Sidebar destinations are grouped into global SR features, HCO department operations and SUPERADMIN administration; creation actions remain in their management pages. Database backup is collapsed by default, with warnings still shown before its action becomes available. Account rows stack into name/NIM/status below 640px, with email/organization behind a native details element, and remain a complete table on wider screens; other wide operational tables retain their existing overflow containers. New workspace controls have at least 44px mobile targets. Source/CLI verification does not replace keyboard, screen-reader and responsive visual UAT at 375/768/1024/1440px in light/dark modes.
 
 ### Sidebar groups and icon rail (2026-10-19)
 
@@ -685,7 +1105,7 @@ AppShell uses the official shadcn Base Lyra Sidebar/Sheet primitives with `colla
 
 Sidebar, Sheet and Avatar source is adapted from the official registry; unused optional primitives, cookie writing and the old native drawer are omitted. Existing shadcn Button, Tooltip, Skeleton and DropdownMenu are reused. The shadcn mobile hook is aligned to the existing 1024px desktop breakpoint. Mobile uses a focus-managed Sheet, closes on navigation and desktop resize, and always displays full labels independently of desktop collapse state. Sidebar surface/accent tokens match RESORA light/dark palettes. Width and icon feedback use 180–200ms transitions with reduced-motion overrides. Uiverse animated navigation controls were consulted as interaction references; implemented controls use shadcn primitives. Third-party license attribution is in `packages/ui/THIRD_PARTY_NOTICES.md`.
 
-Validation remains CLI-only unless browser UAT is explicitly authorized; keyboard/focus return, mobile nested account menus, rail tooltips and responsive animation need manual verification. No database, remote environment, dependency installation or other page redesign belongs to this sidebar change.
+At the time of this implementation record, validation remained CLI-only; local browser UAT is now covered by the standing PM authorization and gate in [Design System](design-system.md). Keyboard/focus return, mobile nested account menus, rail tooltips and responsive animation still require explicit verification evidence. No database, remote environment, dependency installation or other page redesign belongs to this sidebar change.
 
 ### Workspace page presentation (2026-10-19)
 
@@ -695,7 +1115,7 @@ Dashboard, event list and own attendance history reuse the existing shared shadc
 
 Web Card, Button and Skeleton compatibility components now delegate to the existing shared shadcn primitives, preserving their public props, form button type, loading/disabled behavior and legacy content spacing. Profile and sidebar use the shared shadcn Avatar. Operational pages share the 72rem page container, with centered narrow account forms and an intentionally dark camera preview for QR contrast. Workspace cards use a 16px radius, controls use 12px corners, main actions retain 44px mobile targets, and labels use 14px text. Welcome/login layouts are preserved; login inherits the shared Button implementation.
 
-Navigation links use native anchors/Next Link with shadcn buttonVariants rather than Base UI Button render anchors; sidebar and dropdown use their dedicated navigation/menu primitives. Existing backend capability gates, query contracts and operational actions are preserved. The source audit and remaining UAT checklist are in [Frontend UI consistency audit](reviews/frontend-ui-consistency-audit.md).
+Navigation links use native anchors/Next Link with shadcn buttonVariants rather than Base UI Button render anchors; sidebar and dropdown use their dedicated navigation/menu primitives. Existing backend capability gates, query contracts and operational actions are preserved.
 
 ### Event editor interaction (2026-10-19)
 
@@ -837,6 +1257,8 @@ Suite PostgreSQL hanya aktif melalui `RESORA_COMMITTEE_TEST_DB_URL`, tanpa fallb
 
 Suite API Fase 2: `bun --no-env-file test packages/api/src/modules/committee/tests/integration/committee.integration.test.ts`, opt-in terpisah `RESORA_COMMITTEE_API_TEST_DB_URL`, aturan target sama tetapi nama database **`resora_identity_test_committee_api`**. Suite menerapkan chain ke database kosong yang terverifikasi dan memakai fixture sintetis; buang hanya database scratch milik pengujian setelah selesai. Cakupan: read/write matrix, privilege live/revocation, target eligibility, unique/FK, perpindahan anggota, penghapusan kosong, pagination/count DTO aman dan rollback write terakhir. Tes UI CLI mengeksekusi JSX/callback aktual dengan hook/API doubles untuk form, pilihan anggota, konfirmasi, pending/error/invalidation; ini bukan pengganti UAT browser. Fase 2 tidak mengubah event/QR/rekap; integrasi event Fase 3 dijelaskan berikut.
 
+> **Implementation evidence, not the current visual/diagnostic target:** The dated scanner sections below record behavior and API projections already implemented at their respective dates. Follow the current [Design System scanner contract](design/interaction-spec.md#6-scanner-dan-diagnosis-absensi) for scanner color/visuals, layout, zoom and future success diagnostics. In particular, preserving failed-location non-persistence and server-owned geofence decisions remains mandatory; success distance/radius needs an explicit API DTO update before FE presents it. Keep implementation facts below until the new contract is actually implemented and verified.
+
 ### Responsive self-scan implementation (2026-11-16)
 
 The Attendance scanner warms only the existing qr-scanner module at mount, without requesting camera/GPS permission. It retains native BarcodeDetector/worker fallback and the library's single sequential frame loop; decoding is capped at 10 scans/second. Optional post-start capture constraints prefer 1280×720 at 15 FPS and tolerate rejected constraints. `check-in-camera.ts` maps the entire visible preview through centered `object-cover` cropping to source pixels, downsizing only to at most 640 pixels per side; the decorative focus box does not restrict scanning. The region object is refreshed after UI layout changes and viewport resize, while metadata/play recalculations remain library-owned.
@@ -852,3 +1274,113 @@ The browser retains the existing <=40 m accuracy ceiling and strict server radiu
 Only after existing account/invitation/session/current-QR verification, an accuracy/radius rejection attaches a dedicated AttendanceLocationError. The tRPC formatter exposes an explicit numeric projection only on attendance.checkIn/FORBIDDEN; no arbitrary error cause, stack, raw coordinates, QR or account identifiers are included. Distance and accuracy are rounded up to meters for diagnosis only; acceptance still uses the existing full-precision checks. Failed attempts create no attendance or location-history rows. The additive error metadata is also compatible with older clients, which can ignore it.
 
 The scanner keeps only the latest diagnosis in component memory: fixed outcome code, reported accuracy, sample age at submission, total acquisition elapsed time (including any background pause), and server distance/radius when provided. A collapsed copyable panel is available inside the result/error dialog, including manual text-copy fallback when Clipboard access is unavailable. Closing/resetting the scanner clears it. Users add device/iOS/browser details themselves; the app does not infer Precise Location state. Shared dialogs scroll within the dynamic viewport so expanded diagnosis remains accessible on small screens. No telemetry endpoint, localStorage/IndexedDB persistence, schema or remote mutation is added.
+
+### Pelanggaran — implementation baseline (2026-11-25)
+
+PM delegates non-business technical choices to Nafi/Codex; pending business rules
+remain in [the module PRD](modules/pelanggaran/prd.md#71-arahan-pm-terbaru--25-november-2026).
+P1-04 is one frontend Dashboard RESORA; backend Pelanggaran provides source
+statistics and has no dashboard UI or aggregation backend.
+
+- Schema owner `packages/db/src/schema/violations.ts` defines `violations_reports`,
+  `violations_audits`, and `violations_upload_intents`. Each table and related
+  index/constraint uses the `violations_` prefix in shared PostgreSQL `public`.
+  All three tables enable RLS. Audit updates/deletes/truncates are blocked by a
+  database trigger. Report mutations and audit rows share one transaction.
+- `packages/api/src/modules/violations` exposes upload intent, create, list,
+  detail, history, update, remove and statistics through `AppRouter`. Every request uses the live
+  Identity public contract. SR creation resolves one active assigned building;
+  an empty/ambiguous assignment is rejected. SYSTEM_ADMIN/SUPERADMIN without an
+  SR assignment can select an active building and confirm it. Identity exposes
+  narrow active-SR-candidate and active-building readers; Pelanggaran does not
+  read Identity tables directly or duplicate the reference data. Reports keep a
+  building snapshot for historical attribution.
+- R2 upload uses a 300-second presigned PUT and random temporary key bound to a
+  server-side upload intent and reporter. The browser compresses locally and sends
+  bytes directly to private R2. The URL signs `If-None-Match: *` and Content-Type;
+  R2 rejects a replay/overwrite with 412 while the object exists. Create checks
+  actual size <=10 MiB, stored content type, JPEG/PNG/WebP signature and full
+  decode, then copies the verified object internally in R2 to a final private key.
+  Decode is capped at 40 million pixels and each dimension at 12,000 pixels;
+  animated/multipage inputs are rejected. Backend still spends CPU on security
+  validation/decode, but does no image compression and does not transfer/re-upload
+  the image bytes. It commits report + create audit + consumed intent atomically.
+  Upload schemas reject unknown
+  fields, bound all text and paging values, reject control characters, and keep
+  user text plain; SQL uses parameterized Drizzle queries and clients must render
+  returned text as text (never raw HTML). Unused temp objects are not purged
+  automatically. Soft-deleted report data stays available for
+  audit; active SR users see only the deletion tombstone, while SUPERADMIN can
+  inspect deleted details and full audit. The KTM object remains in R2 through
+  the start of the next SR term; post-transition purge/other PII retention and
+  orphan cleanup policy remain open. KTM download is signed for 60 seconds only
+  after live access check. Backend decoding is security validation, not image
+  re-encoding or compression.
+- Three additive migrations are applied to the Development database; a read-only
+  postflight found zero pending migrations and confirmed all three tables, RLS,
+  audit triggers and constraints with zero rows. No Production environment was
+  accessed. The direct-upload conditional header and full synthetic DB+R2 flow
+  were tested against Development; fixtures rolled back and uploaded test objects
+  were cleaned. The Development bucket CORS configuration could not be inspected
+  with storage-scoped credentials (`AccessDenied`); the bucket owner must confirm
+  that the web origin may send `If-None-Match` before browser UAT.
+- Statistics count active reports by inclusive incident-date range and daily
+  bucket, grouped by recorded building snapshot. `violations.list` pages at 20 by
+  default and caps at 50. Edit is owner/SUPERADMIN-only, requires a reason and
+  expected version, allows only the PM-approved fields and optional KTM replacement,
+  and appends before/after audit in the same transaction. List/detail expose the
+  persisted `version` for the next edit request. History rejects full audit access
+  to deleted reports for every SR, including the reporter; only privileged
+  SUPERADMIN retains that access. Old KTM objects are retained.
+  Deleted records cannot be edited/restored. Retention after the next SR term and
+  physical purge authority remain to be defined.
+
+Local migrations are generated in `packages/db/src/migrations` and have not
+been applied. Development DB `SELECT 1` succeeded through `apps/server/.env`.
+The read-only target-aware migration preflight stopped safely during TLS
+verification with `SELF_SIGNED_CERT_IN_CHAIN`; a verified CA certificate for
+the Development Supabase project is needed before preflight can pass. The user
+has authorized Development DB writes, so continue the documented migration
+workflow after verifying that CA and target. Production is untouched. A
+synthetic roundtrip against the configured Development R2 buckets
+`resora-private-dev`/`resora-public-dev` passed signed PUT, metadata, read and
+signed GET; the test object was deleted. No credentials or signed URLs were
+exposed.
+
+Checks completed: targeted Biome, TypeScript checks for API/storage/DB packages,
+`bun test packages/api/src/modules/violations packages/db/src/schema/violations.test.ts`
+(15 passing across six files). DB schema integration, R2 compensation when a DB
+commit fails, frontend integration, UAT and release remain unverified.
+
+### Penilaian & Analitik — planning and domain boundary baseline (2026-11-27)
+
+Requirements and decision gates are documented in [PRD modul Penilaian](modules/penilaian/prd.md)
+from the 2026-11-27 PM update
+to `P1-01 Penilaian & Analitik` (36 Approved, 1 Pending `FR-EVAL-036`) and the
+2026-11-27 *Pedoman Pembuatan Website Penilaian Senior Resident (SR)*.
+
+- **Module & schema ownership:** `packages/api/src/modules/penilaian` and
+  `packages/db/src/schema/penilaian.ts` own `evaluation_*` tables (evaluation periods
+  bound to `sr_periods`, category-weighted event evaluations, quarterly department
+  evaluations, imported 20-question SR/Maba GForm responses, separate 10-question
+  ASUS/Ditmawa external evaluation imports, fallback attendance entries, point
+  addition/deduction transactions, versioned finalization snapshots, and append-only
+  `evaluation_audits`). Register every `evaluation_*` table under owner `"penilaian"`
+  in `packages/config/src/architecture.ts` when F1 schema is introduced.
+- **Cross-module boundaries:** `penilaian` consumes Identity (`getLiveOperationalIdentity`,
+  `readOperationalIdentity`, `readSrPeriod`, `readSrPeriodRoster`, `readScoringPeriods`),
+  Events (`readEvent`, `invitationSnapshots`), and Attendance (`pointsRecap` or narrow
+  public attendance-points readers) strictly via `*.public.ts` in the caller's
+  transaction. It never imports foreign Drizzle schema tables or alters existing
+  NEED-001 Attendance F1–F3 scoring rules silently.
+- **Calculation, privacy, and finalization invariants:** Each evaluated event is
+  weighted individually (Annual `25%`, Monthly `10%`, Weekly `10%`) and summed with
+  Department (`25%`) and GForm (`50%`) using full internal precision and no maximum
+  cap of `100`. Missing mandatory evaluations yield `BELUM_LENGKAP` (never `0`) and
+  block finalization. Pre-final results are visible only to HCO and Inti (plus an
+  evaluator's own submitted records); raw evaluator/respondent identities and
+  comments are restricted to HCO only. Post-final score edits require opening an
+  audited revision (`version + 1`).
+- **Dashboard RESORA contract (`FR-DASH-003`):** P1-04 remains a single frontend
+  overview module that consumes authorized summary DTOs from `penilaian` without
+  recomputing scores or completion percentages in the browser.

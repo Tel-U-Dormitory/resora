@@ -1,14 +1,35 @@
 import { protectedProcedure, publicProcedure, router } from "../index";
-import { broadcastRouter } from "../modules/broadcast/broadcast.public";
-import { committeeRouter } from "../modules/committee/committee.public";
-import { identityRouter } from "../modules/identity/identity-transport.public";
+// Composition root: the only place that imports module routers (`*.router.ts`).
+import { aspirationRouter } from "../modules/aspiration/aspiration.router";
+import { broadcastRouter } from "../modules/broadcast/broadcast.router";
+import { cleanDormRouter } from "../modules/clean-dorm/clean-dorm.router";
+import { cmsRouter } from "../modules/cms/cms.router";
+import { committeeRouter } from "../modules/committee/committee.router";
+import { dailyLogRouter } from "../modules/daily-log/daily-log.router";
+import { dashboardRouter } from "../modules/dashboard/dashboard.router";
+import { identityRouter } from "../modules/identity/identity.router";
+import { penilaianPublicFormRouter } from "../modules/penilaian/forms/forms.router";
+import { penilaianRouter } from "../modules/penilaian/penilaian.router";
+import { violationsRouter } from "../modules/violations/violations.router";
+import { activityRouter } from "../transport/activity.router";
 import { attendanceRouter } from "../transport/attendance.router";
+import { dtRouter } from "../transport/dt.router";
 
 export const appRouter = router({
 	identity: identityRouter,
+	activity: activityRouter,
+	aspiration: aspirationRouter,
 	attendance: attendanceRouter,
 	broadcast: broadcastRouter,
+	cleanDorm: cleanDormRouter,
+	cms: cmsRouter,
 	committee: committeeRouter,
+	dailyLog: dailyLogRouter,
+	dashboard: dashboardRouter,
+	dt: dtRouter,
+	penilaian: penilaianRouter,
+	penilaianPublicForm: penilaianPublicFormRouter,
+	violations: violationsRouter,
 	healthCheck: publicProcedure.query(() => {
 		return "OK";
 	}),
@@ -20,10 +41,14 @@ export const appRouter = router({
 				name: ctx.session.user.name,
 				...(ctx.identity.actor === "SR"
 					? { actor: "SR" as const, nim: ctx.identity.nim }
-					: {
-							actor: "SYSTEM_ADMIN" as const,
-							username: ctx.identity.username,
-						}),
+					: ctx.identity.actor === "DT"
+						? { actor: "DT" as const, nim: ctx.identity.nim }
+						: ctx.identity.actor === "DITMAWA"
+							? { actor: "DITMAWA" as const, nim: ctx.identity.nim }
+							: {
+									actor: "SYSTEM_ADMIN" as const,
+									username: ctx.identity.username,
+								}),
 			},
 		};
 	}),

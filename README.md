@@ -6,11 +6,14 @@ The current implementation follows an enforced modular monolith with Identity,
 Events, Committee, Attendance and Broadcast. See [current architecture](docs/architecture.md),
 [data ownership](docs/module-data-ownership.md) and [ADR 0006](docs/decisions/0006-modular-monolith.md).
 Run `pnpm check:architecture` to verify boundaries. The structural refactor preserves
-existing business behavior and requires no new database migration. See the
-[folder/test conventions and phase evidence](docs/modular-maintainability.md) for the
-latest cleanup; small unit tests remain colocated and integration/fixtures have dedicated folders.
+existing business behavior and requires no new database migration; small unit tests remain colocated and integration/fixtures have dedicated folders.
 
 ## Features
+
+The public dormitory site lives in the separate `landing-page-asrama` repository.
+RESORA owns the CMS backend/editor and exposes a read-only HTTP API; no landing source
+or dependencies are included in this workspace. See the [API contract](docs/modules/cms/landing-page-api-contract.md) and
+[development using application .env](docs/modules/cms/local-development.md).
 
 - **TypeScript** - For type safety and improved developer experience
 - **Next.js** - Full-stack React framework
@@ -36,7 +39,7 @@ pnpm install --frozen-lockfile
 
 Workspace packages, the shared dependency catalog, the Varlock `@next/env` override and native build-script allowlist live in `pnpm-workspace.yaml`. Commit `pnpm-lock.yaml`; do not run `bun install`. Bun remains the backend runtime and smoke-test runner.
 
-If PowerShell blocks the Corepack `.ps1` shim, use `pnpm.cmd` without changing execution policy. See [migration verification and compatibility notes](docs/pnpm-migration.md).
+If PowerShell blocks the Corepack `.ps1` shim, use `pnpm.cmd` without changing execution policy.
 
 ## Database Setup
 
@@ -67,9 +70,11 @@ The API is running at [http://localhost:3000](http://localhost:3000).
 
 ## UI Customization
 
-React web apps in this stack share shadcn/ui primitives through `packages/ui`.
+For authenticated UI/UX and frontend work, first follow the [canonical RESORA design system](docs/design-system.md), its linked component/interaction catalog and [agent workflow](docs/design-frontend-guidelines.md). The current shared shadcn/Base UI components are an implementation source that may be adapted or replaced by a suitable free library; they do not override the canonical design system. Public `/` and `/login` are outside its refactor scope.
 
-- Change design tokens and global styles in `packages/ui/src/styles/globals.css`
+When reusing the current UI package:
+
+- Existing global styles and shared primitives are in `packages/ui/src/styles/globals.css`
 - Update shared primitives in `packages/ui/src/components/*`
 - Adjust shadcn aliases or style config in `packages/ui/components.json` and `apps/web/components.json`
 
@@ -114,7 +119,7 @@ Run standalone Node/Bun tools that use Varlock from the owning app directory so 
 
 Compose reads the external database URL from `apps/server/.env`; it does not override it or start local PostgreSQL by default. `SERVER_URL` uses container networking and the browser API URL uses `http://localhost:3000`. BuildKit secrets supply build configuration without copying env files into image layers.
 
-Local PostgreSQL is optional: `pnpm run db:start` / `pnpm run db:watch` explicitly select the `postgres` service in the `local-db` profile. Configure local URLs separately (host `localhost` for Bun, `postgres` for the server container), and wait for `pg_isready` before starting the apps. See [local setup](docs/setup.md#5-optional-local-postgresql).
+Local PostgreSQL is optional: `pnpm run db:start` / `pnpm run db:watch` explicitly select the `postgres` service in the `local-db` profile. Configure local URLs separately (host `localhost` for Bun, `postgres` for the server container), and wait for `pg_isready` before starting the apps. See [local setup](docs/setup.md#5-docker-postgresql-and-manual-downloadable-backups).
 
 For more details, see the guide on [Deploying with Docker Compose](https://www.better-t-stack.dev/docs/guides/docker).
 

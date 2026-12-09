@@ -6,13 +6,16 @@ import type { Auth, AuthConfig } from "@resora/auth";
 import { handlePasswordChangeRequest } from "@resora/auth/password-change-request";
 import { getActiveIdentity } from "@resora/auth/sr-access";
 import type { Database } from "@resora/db";
+import type { ObjectStorage } from "@resora/storage";
 import { createExpressMiddleware } from "@trpc/server/adapters/express";
 import { toNodeHandler } from "better-auth/node";
 import cors from "cors";
-import express from "express";
+import express, { type Request as ExpressRequest } from "express";
 
 import { createContext } from "./context";
 import { DatabaseBackupError, type DownloadBackup } from "./database-backup";
+import { createPublicAspirationRouter } from "./public-aspiration";
+import { createPublicCmsRouter } from "./public-cms";
 
 export function resolveClientIp(
 	remoteAddress: string | undefined,
@@ -27,7 +30,7 @@ export function resolveClientIp(
 		: "127.0.0.1";
 }
 
-// NPM must overwrite both headers in the effective proxy location. Never use XFF.
+// Only the configured ingress may authenticate a visitor IP. Never use XFF.
 export function resolveProxyClientIp(
 	ip: string | string[] | undefined,
 	token: string | string[] | undefined,
@@ -45,12 +48,37 @@ export function resolveProxyClientIp(
 	return ip;
 }
 
+function takeProxyToken(req: ExpressRequest) {
+	const token = req.headers["x-resora-proxy-token"];
+	delete req.headers["x-resora-proxy-token"];
+	let count = 0;
+	for (let i = req.rawHeaders.length - 2; i >= 0; i -= 2) {
+		if (req.rawHeaders[i]?.toLowerCase() !== "x-resora-proxy-token") continue;
+		req.rawHeaders.splice(i, 2);
+		count++;
+	}
+	return count === 1 ? token : undefined;
+}
+
+function cloudflareVisitorIp(req: ExpressRequest) {
+	let count = 0;
+	for (let i = 0; i < req.rawHeaders.length; i += 2) {
+		if (req.rawHeaders[i]?.toLowerCase() === "cf-connecting-ip") count++;
+	}
+	return count === 1 ? req.headers["cf-connecting-ip"] : undefined;
+}
+
 export function createApp(
 	services: {
 		db: Database;
+		storage?: ObjectStorage;
 		auth: Auth;
 		authConfig?: AuthConfig;
 		authProxySecret?: string;
+		cloudflareIngress?: {
+			internalSessionPort: number;
+			checkReadiness?: () => Promise<void>;
+		};
 		authPerfDiagnosticsEnabled?: boolean;
 		backup?: (signal: AbortSignal) => Promise<DownloadBackup>;
 	},
@@ -58,7 +86,11 @@ export function createApp(
 ) {
 	const app = express();
 	const proxySecret = services.authProxySecret;
-	if (proxySecret !== undefined && proxySecret.length < 32)
+	const cloudflare = services.cloudflareIngress;
+	if (
+		(cloudflare || proxySecret !== undefined) &&
+		(proxySecret?.length ?? 0) < 32
+	)
 		throw new Error("AUTH_PROXY_SECRET must contain at least 32 characters");
 	const perfDiagnostics = services.authPerfDiagnosticsEnabled === true;
 	const isVercel = process.env.VERCEL === "1";
@@ -95,6 +127,54 @@ export function createApp(
 			: response;
 	});
 	app.disable("x-powered-by");
+	app.set("trust proxy", false);
+	if (cloudflare && proxySecret) {
+		app.use(async (req, res, next) => {
+			const token = takeProxyToken(req);
+			delete req.headers["x-resora-client-ip"];
+			// Only the private listener admits this exact, read-only SSR request.
+			if (req.socket.localPort === cloudflare.internalSessionPort) {
+				if (req.method === "GET" && req.path === "/trpc/identity.session") {
+					next();
+				} else if (
+					req.method === "GET" &&
+					req.path === "/deployment-ready" &&
+					cloudflare.checkReadiness
+				) {
+					res.set("Cache-Control", "no-store");
+					try {
+						await cloudflare.checkReadiness();
+						res.sendStatus(204);
+					} catch {
+						res.sendStatus(503);
+					}
+				} else res.sendStatus(404);
+				return;
+			}
+			if (
+				req.method === "GET" &&
+				req.path === "/" &&
+				["127.0.0.1", "::1", "::ffff:127.0.0.1"].includes(
+					req.socket.remoteAddress ?? "",
+				)
+			) {
+				res.status(200).send("OK");
+				return;
+			}
+			const ip = resolveProxyClientIp(
+				cloudflareVisitorIp(req),
+				token,
+				proxySecret,
+			);
+			if (!ip) {
+				res.status(403).json({ code: "UNTRUSTED_AUTH_PROXY" });
+				return;
+			}
+			req.headers["x-resora-client-ip"] = ip;
+			res.locals.clientIp = ip;
+			next();
+		});
+	}
 	// Observe the final HTTP status, including failures before a tRPC resolver runs.
 	app.use((req, res, next) => {
 		const authMutation =
@@ -128,7 +208,10 @@ export function createApp(
 		if (operation) {
 			const started = Date.now();
 			res.once("finish", () => {
-				const status = res.statusCode;
+				const status =
+					res.locals.procedureFailed && res.statusCode < 500
+						? 500
+						: res.statusCode;
 				if (
 					!authMutation &&
 					status < 500 &&
@@ -183,8 +266,28 @@ export function createApp(
 		});
 		next();
 	});
+	// Public landing-page delivery: mounted before the credentialed CORS policy.
+	app.use("/api/public/cms", createPublicCmsRouter(services));
+	app.use("/api/public/aspirasi", createPublicAspirationRouter(services));
+	app.use("/trpc", (_req, res, next) => {
+		// A streamed response can fail after it has started (for example when
+		// Varlock blocks a leaked secret). Without a listener Node turns that
+		// into an uncaught error and the whole API process exits.
+		res.on("error", () => {
+			res.locals.procedureFailed = true;
+			console.info("TRPC_RESPONSE_STREAM_ERROR");
+		});
+		next();
+	});
 	app.use(["/api/auth", "/trpc", "/api/admin"], (_req, res, next) => {
-		res.set("Cache-Control", "no-store");
+		// `no-transform` on streamed batches stops the Next.js proxy from gzipping
+		// them, which held every result back until the slowest one finished.
+		res.set(
+			"Cache-Control",
+			_req.get("trpc-accept") === "application/jsonl"
+				? "no-store, no-transform"
+				: "no-store",
+		);
 		next();
 	});
 	app.use(["/trpc", "/api/admin"], (req, res, next) => {
@@ -206,7 +309,8 @@ export function createApp(
 			origin: (requestOrigin, done) =>
 				done(null, requestOrigin === trustedOrigin),
 			methods: ["GET", "POST", "OPTIONS"],
-			allowedHeaders: ["Content-Type", "Authorization"],
+			// `trpc-accept` is sent by the streaming batch link.
+			allowedHeaders: ["Content-Type", "Authorization", "trpc-accept"],
 			exposedHeaders: ["Content-Disposition"],
 			credentials: true,
 		}),
@@ -282,27 +386,27 @@ export function createApp(
 		}
 	});
 	app.all("/api/auth{/*path}", async (req, res) => {
-		const proxyIp = proxySecret
-			? resolveProxyClientIp(
-					req.headers["x-resora-client-ip"],
-					req.headers["x-resora-proxy-token"],
-					proxySecret,
-				)
-			: undefined;
-		// Remove the proxy credential before Better Auth receives the request.
-		delete req.headers["x-resora-proxy-token"];
-		if (proxySecret && !proxyIp) {
-			res.status(403).json({ code: "UNTRUSTED_AUTH_PROXY" });
-			return;
+		if (!cloudflare) {
+			const token = takeProxyToken(req);
+			const proxyIp = proxySecret
+				? resolveProxyClientIp(
+						req.headers["x-resora-client-ip"],
+						token,
+						proxySecret,
+					)
+				: undefined;
+			if (proxySecret && !proxyIp) {
+				res.status(403).json({ code: "UNTRUSTED_AUTH_PROXY" });
+				return;
+			}
+			req.headers["x-resora-client-ip"] =
+				proxyIp ??
+				resolveClientIp(
+					req.socket.remoteAddress,
+					req.headers["x-vercel-forwarded-for"],
+					isVercel,
+				);
 		}
-		// Keep Express proxy trust disabled; Better Auth only reads our selected IP.
-		req.headers["x-resora-client-ip"] =
-			proxyIp ??
-			resolveClientIp(
-				req.socket.remoteAddress,
-				req.headers["x-vercel-forwarded-for"],
-				isVercel,
-			);
 		try {
 			await authHandler(req, res);
 		} catch {
@@ -321,7 +425,24 @@ export function createApp(
 		"/trpc",
 		createExpressMiddleware({
 			router: appRouter,
-			createContext: (opts) => createContext(services, opts),
+			// Streamed batches send HTTP 200 before procedures finish; flag failures
+			// so the request log above still records them.
+			onError: ({ error, req }) => {
+				const res = (req as express.Request).res;
+				if (error.code === "INTERNAL_SERVER_ERROR" && res)
+					res.locals.procedureFailed = true;
+			},
+			createContext: async (opts) => ({
+				...(await createContext(services, opts)),
+				// Same selection as the auth limiter; used by public form rate limits.
+				clientIp: cloudflare
+					? (opts.res.locals.clientIp as string | undefined)
+					: resolveClientIp(
+							opts.req.socket.remoteAddress,
+							opts.req.headers["x-vercel-forwarded-for"],
+							isVercel,
+						),
+			}),
 		}),
 	);
 	app.get("/", (_req, res) => res.status(200).send("OK"));

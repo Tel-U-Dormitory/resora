@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 
 import type { ActiveIdentity } from "@resora/auth/sr-access";
 import type { Database } from "@resora/db";
-import type { EventEditAuditState, events } from "@resora/db/schema/attendance";
+import type { EventEditAuditState, events } from "@resora/db/schema/events";
 import { getTableName, type SQL } from "drizzle-orm";
 import { PgDialect } from "drizzle-orm/pg-core";
 
@@ -36,6 +36,7 @@ export function fixture() {
 			committeeId: null,
 			snapshotCommitteeName: null,
 			attendanceScoringMode: null,
+			activityClassification: "REGULAR_EVENT",
 			id: eventId,
 			...draft,
 			startsAt: new Date(draft.startsAt),
@@ -160,7 +161,7 @@ export function fixture() {
 					if (
 						table === "events" &&
 						selection?.visibility &&
-						!selection?.rosterCriteria
+						!whereSql.includes('"events"."id"')
 					) {
 						const visible = params.includes("PUBLISHED")
 							? state.event.status === "PUBLISHED" &&
@@ -203,9 +204,9 @@ export function fixture() {
 							...state.identity,
 							tenureStatus: state.tenureStatus,
 							nim:
-								state.identity.actor === "SR"
-									? state.identity.nim
-									: state.identity.username,
+								state.identity.actor === "SYSTEM_ADMIN"
+									? state.identity.username
+									: state.identity.nim,
 							srUserId:
 								state.identity.actor === "SR" ? state.identity.userId : null,
 						};

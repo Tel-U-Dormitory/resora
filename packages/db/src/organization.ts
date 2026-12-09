@@ -38,13 +38,8 @@ export const officialPositions = [
 	{ code: "SEKDEP", name: "Sekdep" },
 	{ code: "ANGGOTA", name: "Anggota" },
 ] as const;
-export const officialBuildingCodes = [
-	"A",
-	"B",
-	"C",
-	"D",
-	"E",
-	"F",
+const letteredBuildings = ["A", "B", "C", "D", "E", "F"] as const;
+const maleDormitoryBuildings = [
 	"1",
 	"2",
 	"3",
@@ -55,13 +50,32 @@ export const officialBuildingCodes = [
 	"8",
 	"9",
 	"10",
-	"11",
-	"12",
+] as const;
+const femaleNumericBuildings = ["11", "12"] as const;
+export const officialBuildingCodes = [
+	...letteredBuildings,
+	...maleDormitoryBuildings,
+	...femaleNumericBuildings,
 ] as const;
 export const officialBuildings = officialBuildingCodes.map((code) => ({
 	code,
 	name: `Gedung ${code}`,
 }));
+
+const buildingClassifications = new Map<string, "male" | "female">([
+	...maleDormitoryBuildings.map((code) => [code, "male"] as const),
+	...[...letteredBuildings, ...femaleNumericBuildings].map(
+		(code) => [code, "female"] as const,
+	),
+]);
+
+export function getDormitoryClassification(code: string) {
+	return buildingClassifications.get(code) ?? null;
+}
+
+export const compareBuildingCodes = new Intl.Collator("id-ID", {
+	numeric: true,
+}).compare;
 
 type DictionaryRow = { code: string; name: string; isActive: boolean };
 type ReferenceRow = { code: string; name: string };

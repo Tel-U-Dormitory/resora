@@ -7,11 +7,10 @@ import { seedOrganization } from "@resora/db/organization";
 import {
 	attendanceRecords,
 	attendanceSessions,
-	eventParticipants,
-	events,
 	qrChallenges,
 } from "@resora/db/schema/attendance";
 import { user } from "@resora/db/schema/auth";
+import { eventParticipants, events } from "@resora/db/schema/events";
 import {
 	buildings,
 	srPeriodMemberships,

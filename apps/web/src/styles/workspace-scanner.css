@@ -1,0 +1,308 @@
+/* Design System 2.0 — Scan QR as an Android camera screen: full-bleed
+   preview, slim top bar, one status line, zoom chips and a bottom control bar
+   (gallery · scan state · location). Shell and navbar are hidden. */
+.resora-scanner-workspace main#workspace-content {
+	max-width: none;
+	padding: 0;
+}
+.n-scanner {
+	position: relative;
+	isolation: isolate;
+	display: flex;
+	height: calc(100dvh - var(--evaluator-offset, 0px));
+	min-height: 32rem;
+	flex-direction: column;
+	overflow: hidden;
+	background: #0b0b0c;
+	color: #ffffff;
+}
+.n-scanner-video {
+	position: absolute;
+	inset: 0;
+	width: 100%;
+	height: 100%;
+	object-fit: cover;
+}
+.n-scanner-scrim {
+	position: absolute;
+	inset: 0;
+	background: linear-gradient(
+		180deg,
+		rgb(0 0 0 / 0.55) 0%,
+		transparent 22%,
+		transparent 58%,
+		rgb(0 0 0 / 0.85) 100%
+	);
+	pointer-events: none;
+}
+.n-scanner :focus-visible {
+	outline: 2px solid #ffffff;
+	outline-offset: 2px;
+}
+
+/* Top bar */
+.n-scanner-top {
+	position: relative;
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 0.5rem;
+	padding: max(0.75rem, env(safe-area-inset-top, 0px))
+		max(0.75rem, env(safe-area-inset-right, 0px)) 0.5rem
+		max(0.75rem, env(safe-area-inset-left, 0px));
+}
+.n-scanner-round,
+.n-scanner-round-spacer {
+	display: inline-flex;
+	width: 2.75rem;
+	height: 2.75rem;
+	flex-shrink: 0;
+	align-items: center;
+	justify-content: center;
+	border-radius: 999px;
+}
+.n-scanner-round {
+	background: rgb(255 255 255 / 0.14);
+	color: #ffffff;
+	backdrop-filter: blur(12px);
+	transition:
+		background-color 150ms ease,
+		transform 120ms ease;
+}
+.n-scanner-round svg {
+	width: 1.375rem;
+	height: 1.375rem;
+	stroke-width: 2;
+}
+a.n-scanner-round:active {
+	transform: scale(0.94);
+}
+.resora-scanner-workspace main#workspace-content .n-scanner-title {
+	color: #ffffff;
+	display: inline-flex;
+	align-items: center;
+	gap: 0.5rem;
+	font-size: 1rem;
+	font-weight: 650;
+}
+.n-scanner-live {
+	width: 0.5rem;
+	height: 0.5rem;
+	border-radius: 999px;
+	background: rgb(255 255 255 / 0.45);
+}
+.n-scanner-live[data-on] {
+	background: #34d399;
+	box-shadow: 0 0 0 4px rgb(52 211 153 / 0.25);
+}
+
+/* Viewfinder */
+.n-scanner-stage {
+	position: relative;
+	display: flex;
+	flex: 1;
+	align-items: center;
+	justify-content: center;
+	padding: 1rem 2.5rem;
+}
+.n-scanner-frame {
+	position: relative;
+	width: min(72vw, 17rem);
+	aspect-ratio: 1;
+	border-radius: 1.75rem;
+	box-shadow: 0 0 0 100vmax rgb(0 0 0 / 0.28);
+}
+.n-scanner-frame > span[data-corner] {
+	position: absolute;
+	width: 2.25rem;
+	height: 2.25rem;
+	border: 0 solid var(--secondary-brand, #fff46e);
+}
+.n-scanner-frame > span[data-corner="tl"] {
+	top: 0;
+	left: 0;
+	border-top-width: 4px;
+	border-left-width: 4px;
+	border-top-left-radius: 1.75rem;
+}
+.n-scanner-frame > span[data-corner="tr"] {
+	top: 0;
+	right: 0;
+	border-top-width: 4px;
+	border-right-width: 4px;
+	border-top-right-radius: 1.75rem;
+}
+.n-scanner-frame > span[data-corner="bl"] {
+	bottom: 0;
+	left: 0;
+	border-bottom-width: 4px;
+	border-left-width: 4px;
+	border-bottom-left-radius: 1.75rem;
+}
+.n-scanner-frame > span[data-corner="br"] {
+	right: 0;
+	bottom: 0;
+	border-right-width: 4px;
+	border-bottom-width: 4px;
+	border-bottom-right-radius: 1.75rem;
+}
+.n-scanner-line {
+	position: absolute;
+	inset-inline: 0.75rem;
+	top: 10%;
+	height: 2px;
+	border-radius: 999px;
+	background: var(--primary);
+	box-shadow: 0 0 14px var(--primary);
+	animation: nScanLine 2.4s ease-in-out infinite;
+}
+@keyframes nScanLine {
+	50% {
+		top: 88%;
+	}
+}
+
+/* Bottom: status line, zoom chips, control bar */
+.n-scanner-bottom {
+	position: relative;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: 0.875rem;
+	padding: 0.5rem max(1rem, env(safe-area-inset-right, 0px))
+		max(1.25rem, env(safe-area-inset-bottom, 0px))
+		max(1rem, env(safe-area-inset-left, 0px));
+}
+.n-scanner-status {
+	max-width: min(100%, 24rem);
+	border-radius: 999px;
+	background: rgb(0 0 0 / 0.55);
+	padding: 0.4375rem 0.875rem;
+	font-size: 0.8125rem;
+	font-weight: 500;
+	line-height: 1.125rem;
+	text-align: center;
+	backdrop-filter: blur(12px);
+}
+.n-scanner-zoom {
+	display: flex;
+	gap: 0.375rem;
+	margin: 0;
+	border: 0;
+	border-radius: 999px;
+	background: rgb(0 0 0 / 0.45);
+	padding: 0.25rem;
+	backdrop-filter: blur(12px);
+}
+.n-scanner-zoom button {
+	display: inline-flex;
+	min-width: 2.25rem;
+	height: 2.25rem;
+	align-items: center;
+	justify-content: center;
+	border-radius: 999px;
+	padding-inline: 0.375rem;
+	color: #ffffff;
+	font-size: 0.75rem;
+	font-weight: 700;
+	font-variant-numeric: tabular-nums;
+}
+.n-scanner-zoom button[aria-pressed="true"] {
+	min-width: 2.75rem;
+	background: rgb(255 255 255 / 0.2);
+	color: #fff46e;
+	font-size: 0.8125rem;
+}
+.n-scanner-zoom button:disabled {
+	opacity: 0.6;
+}
+.n-scanner-controls {
+	display: grid;
+	width: 100%;
+	max-width: 22rem;
+	grid-template-columns: repeat(3, minmax(0, 1fr));
+	align-items: end;
+}
+.n-scanner-control {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: 0.375rem;
+	color: #ffffff;
+	font-size: 0.75rem;
+	font-weight: 600;
+	text-align: center;
+}
+.n-scanner-control:disabled {
+	opacity: 1;
+	color: rgb(255 255 255 / 0.8);
+}
+button.n-scanner-control:disabled .n-scanner-round {
+	background: rgb(255 255 255 / 0.08);
+}
+button.n-scanner-control:not(:disabled):active .n-scanner-round,
+button.n-scanner-control:not(:disabled):active .n-scanner-shutter {
+	transform: scale(0.94);
+}
+.n-scanner-control .n-scanner-round {
+	width: 3rem;
+	height: 3rem;
+}
+.n-scanner-control[data-warn] .n-scanner-round {
+	background: #fff46e;
+	color: #333333;
+}
+.n-scanner-shutter {
+	display: inline-flex;
+	width: 4.5rem;
+	height: 4.5rem;
+	align-items: center;
+	justify-content: center;
+	border: 4px solid #ffffff;
+	border-radius: 999px;
+	background: rgb(255 255 255 / 0.12);
+	transition: transform 120ms ease;
+}
+.n-scanner-shutter svg {
+	width: 1.75rem;
+	height: 1.75rem;
+	stroke-width: 2;
+}
+.n-scanner-shutter[data-action] {
+	border-color: transparent;
+	background: var(--primary);
+}
+.n-scanner-shutter[data-busy] {
+	border-color: rgb(255 255 255 / 0.35);
+	border-top-color: #ffffff;
+	animation: nSpin 0.9s linear infinite;
+}
+.n-scanner-shutter[data-busy] svg {
+	animation: nSpin 0.9s linear infinite reverse;
+}
+@keyframes nSpin {
+	to {
+		transform: rotate(360deg);
+	}
+}
+
+/* Diagnosis inside the result sheet */
+.resora-diagnosis summary {
+	display: flex;
+	align-items: center;
+	gap: 0.5rem;
+	min-height: 2.75rem;
+	border-radius: var(--workspace-radius-control);
+}
+.resora-diagnosis textarea {
+	min-height: 12rem;
+	font-variant-numeric: tabular-nums;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.n-scanner-line,
+	.n-scanner-shutter[data-busy],
+	.n-scanner-shutter[data-busy] svg {
+		animation: none;
+	}
+}

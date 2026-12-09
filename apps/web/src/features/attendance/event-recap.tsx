@@ -7,6 +7,7 @@ import {
 	recapFilterOptions,
 } from "@resora/api/modules/attendance/attendance.contracts";
 import type { AppRouter } from "@resora/api/routers/index";
+import { BottomSheet } from "@resora/ui/components/bottom-sheet";
 import { DateTimePicker } from "@resora/ui/components/date-time-picker";
 import { Input } from "@resora/ui/components/input";
 import { Select } from "@resora/ui/components/select";
@@ -14,10 +15,22 @@ import { Textarea } from "@resora/ui/components/textarea";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { TRPCClientError } from "@trpc/client";
 import type { inferRouterOutputs } from "@trpc/server";
+import {
+	ChevronLeft,
+	ChevronRight,
+	Download,
+	Pencil,
+	RotateCcw,
+	Search,
+	SlidersHorizontal,
+	UserPlus,
+} from "lucide-react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
+import { DonutWithLegend } from "@/components/charts/charts";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
+import { IconAction } from "@/components/ui/icon-action";
 import {
 	attendanceQueryKeys,
 	queryClient,
@@ -33,6 +46,7 @@ import {
 } from "../../components/event-feedback";
 import { refreshAttendanceQueries } from "../../utils/internal-event-queries";
 import { participantPage } from "../../utils/participant-page";
+import { EventExcuseReviewSection } from "./excuse-requests";
 
 type Participant =
 	inferRouterOutputs<AppRouter>["attendance"]["recap"]["participants"][number];
@@ -58,6 +72,21 @@ function manualError(error: unknown) {
 		if (messages[error.message]) return messages[error.message];
 	}
 	return eventErrorMessage(error);
+}
+
+function formatRecapTiming(timing: string | null) {
+	if (!timing) return "—";
+	if (timing === "ON_TIME") return "Tepat waktu";
+	if (timing === "EARLY") return "Lebih awal";
+	if (timing === "LATE") return "Terlambat";
+	return timing;
+}
+
+function formatRecapSource(source: string | null) {
+	if (!source) return "—";
+	if (source === "QR") return "Scan QR";
+	if (source === "MANUAL") return "Manual";
+	return source;
 }
 
 function RecapDialog({
@@ -88,13 +117,10 @@ function RecapDialog({
 				event.preventDefault();
 				if (!busy) onClose();
 			}}
-			className="fixed inset-0 m-auto max-h-[90dvh] w-[calc(100%-2rem)] max-w-2xl overflow-y-auto rounded-xl border border-border bg-surface p-5 text-foreground shadow-xl backdrop:bg-ink/50 sm:p-6"
+			className="resora-native-dialog fixed inset-0 m-auto max-h-[90dvh] w-[calc(100%-2rem)] max-w-2xl overflow-y-auto rounded-2xl border border-border bg-surface p-5 text-foreground shadow-xl backdrop:bg-ink/50 sm:p-6"
 		>
 			<div className="mb-4 flex items-start justify-between gap-3">
-				<h2
-					id="recap-dialog-title"
-					className="min-w-0 break-words font-semibold text-lg"
-				>
+				<h2 id="recap-dialog-title" className="min-w-0 break-words text-title">
 					{title}
 				</h2>
 				<Button variant="outline" size="sm" disabled={busy} onClick={onClose}>
@@ -135,7 +161,7 @@ function ParticipantAudit({
 			{history.data?.items.map((item) => (
 				<article
 					key={item.id}
-					className="space-y-1 rounded-lg border border-border p-3 text-sm"
+					className="space-y-1 rounded-lg border border-border p-3 text-body"
 				>
 					<p className="font-semibold">
 						{item.action === "MANUAL_CREATED"
@@ -204,7 +230,6 @@ function ManualForm({
 			: "",
 	);
 	const [reason, setReason] = useState("");
-	const [error, setError] = useState("");
 	const [saving, setSaving] = useState(false);
 	const submitLock = useRef(false);
 	const insert = useMutation(trpc.attendance.manualInsert.mutationOptions());
@@ -225,13 +250,12 @@ function ManualForm({
 				onSubmit={async (event) => {
 					event.preventDefault();
 					if (submitLock.current) return;
-					setError("");
 					if (!reason.trim()) {
-						setError("Alasan wajib diisi.");
+						toast.error("Alasan wajib diisi.");
 						return;
 					}
 					if (!time && (closed || participant.attendanceId)) {
-						setError("Pilih waktu efektif kehadiran.");
+						toast.error("Pilih waktu efektif kehadiran.");
 						return;
 					}
 					submitLock.current = true;
@@ -255,7 +279,7 @@ function ManualForm({
 							});
 						await onDone();
 					} catch (cause) {
-						setError(manualError(cause));
+						toast.error(manualError(cause));
 					} finally {
 						submitLock.current = false;
 						setSaving(false);
@@ -263,15 +287,12 @@ function ManualForm({
 				}}
 			>
 				<p className="break-words font-semibold">{participant.name}</p>
-				<p className="text-muted-foreground text-sm">
+				<p className="text-body text-muted-foreground">
 					NIM {participant.nim} · {participant.departmentCode} /{" "}
 					{participant.positionCode} · {participant.buildingName}
 				</p>
 				<div className="space-y-1">
-					<label
-						htmlFor="manual-effective-time"
-						className="font-medium text-sm"
-					>
+					<label htmlFor="manual-effective-time" className="text-label">
 						Waktu efektif (WIB)
 					</label>
 					<DateTimePicker
@@ -284,14 +305,26 @@ function ManualForm({
 						disabled={busy}
 						onChange={setTime}
 					/>
-					<p className="text-muted-foreground text-xs">
-						{closed
-							? `Wajib dipilih; paling lambat ${closedAt ? formatEventTime(closedAt) : "waktu penutupan"}.`
-							: "Kosongkan untuk menggunakan waktu server saat ini pada input baru."}
-					</p>
+					<div className="flex flex-wrap items-center justify-between gap-2">
+						<p className="font-normal text-caption text-muted-foreground">
+							{closed
+								? `Wajib dipilih; paling lambat ${closedAt ? formatEventTime(closedAt) : "waktu penutupan"}.`
+								: "Kosongkan untuk menggunakan waktu server saat ini pada input baru."}
+						</p>
+						{!closed && !participant.attendanceId && time && (
+							<button
+								type="button"
+								className="text-caption text-primary underline"
+								disabled={busy}
+								onClick={() => setTime("")}
+							>
+								Gunakan waktu sekarang
+							</button>
+						)}
+					</div>
 				</div>
 				<div className="space-y-1">
-					<label htmlFor="manual-reason" className="font-medium text-sm">
+					<label htmlFor="manual-reason" className="text-label">
 						Alasan {participant.attendanceId ? "koreksi" : "kehadiran manual"}
 					</label>
 					<Textarea
@@ -304,15 +337,10 @@ function ManualForm({
 						onChange={(event) => setReason(event.target.value)}
 					/>
 				</div>
-				<p className="text-muted-foreground text-sm">
+				<p className="text-body text-muted-foreground">
 					Perubahan dicatat dalam audit. Koreksi mempertahankan sumber dan bukti
 					pencatatan asli.
 				</p>
-				{error && (
-					<p role="alert" className="text-destructive text-sm">
-						{error}
-					</p>
-				)}
 				<div className="flex flex-wrap gap-3">
 					<Button type="submit" loading={busy}>
 						{busy ? "Menyimpan kehadiran…" : "Simpan kehadiran"}
@@ -342,9 +370,8 @@ export default function EventRecap({ eventId }: { eventId: string }) {
 	const [page, setPage] = useState(1);
 	const [selected, setSelected] = useState<Participant | null>(null);
 	const [audit, setAudit] = useState<Participant | null>(null);
-	const [message, setMessage] = useState("");
-	const [error, setError] = useState("");
 	const [exporting, setExporting] = useState(false);
+	const [filterSheetOpen, setFilterSheetOpen] = useState(false);
 	if (recap.isPending) return <p role="status">Memuat rekap kehadiran…</p>;
 	if (recap.error)
 		return (
@@ -365,6 +392,96 @@ export default function EventRecap({ eventId }: { eventId: string }) {
 	const options = recapFilterOptions(event, participants);
 	const committeeMode = event.organizationContext === "COMMITTEE";
 	const visible = participantPage(filtered, "", page);
+	const activeFilterCount = [
+		division,
+		position,
+		participantType === "ALL" ? "" : participantType,
+	].filter(Boolean).length;
+	const resetFilters = () => {
+		setDivision("");
+		setPosition("");
+		setParticipantType("ALL");
+		setPage(1);
+	};
+	const renderFilterFields = (prefix: string) => (
+		<>
+			<div className="min-w-0 space-y-1 sm:w-44">
+				<label
+					htmlFor={`${prefix}-division`}
+					className="text-caption text-muted-foreground"
+				>
+					{committeeMode ? "Divisi" : "Departemen"}
+				</label>
+				<Select
+					id={`${prefix}-division`}
+					value={division}
+					disabled={exporting}
+					onChange={(event) => {
+						setDivision(event.target.value);
+						setPage(1);
+					}}
+				>
+					<option value="">
+						{committeeMode ? "Semua divisi" : "Semua departemen"}
+					</option>
+					{options.divisions.map((option) => (
+						<option key={option.value} value={option.value}>
+							{option.label}
+						</option>
+					))}
+				</Select>
+			</div>
+			<div className="min-w-0 space-y-1 sm:w-44">
+				<label
+					htmlFor={`${prefix}-position`}
+					className="text-caption text-muted-foreground"
+				>
+					Jabatan
+				</label>
+				<Select
+					id={`${prefix}-position`}
+					value={position}
+					disabled={exporting}
+					onChange={(event) => {
+						setPosition(event.target.value);
+						setPage(1);
+					}}
+				>
+					<option value="">Semua jabatan</option>
+					{options.positions.map((option) => (
+						<option key={option.value} value={option.value}>
+							{option.label}
+						</option>
+					))}
+				</Select>
+			</div>
+			{committeeMode && (
+				<div className="min-w-0 space-y-1 sm:w-44">
+					<label
+						htmlFor={`${prefix}-participant-type`}
+						className="text-caption text-muted-foreground"
+					>
+						Jenis Peserta
+					</label>
+					<Select
+						id={`${prefix}-participant-type`}
+						value={participantType}
+						disabled={exporting}
+						onChange={(event) => {
+							setParticipantType(
+								event.target.value as RecapFilters["participantType"],
+							);
+							setPage(1);
+						}}
+					>
+						<option value="ALL">Semua peserta</option>
+						<option value="COMMITTEE">Panitia</option>
+						<option value="GUEST">Non-Panitia / Undangan</option>
+					</Select>
+				</div>
+			)}
+		</>
+	);
 	return (
 		<Card className="min-w-0">
 			<CardHeader
@@ -372,7 +489,7 @@ export default function EventRecap({ eventId }: { eventId: string }) {
 				description="Seluruh undangan, menggunakan identitas saat publikasi."
 			/>
 			<CardContent className="space-y-5">
-				<div className="space-y-1 text-sm">
+				<div className="space-y-1 text-body">
 					<p>
 						Kepengurusan Event:{" "}
 						<strong>
@@ -385,114 +502,107 @@ export default function EventRecap({ eventId }: { eventId: string }) {
 						</p>
 					)}
 				</div>
-				<p className="text-sm">
-					Undangan: {counts.invited} · Hadir: {counts.present} · Belum hadir:{" "}
-					{counts.pending} · Tidak hadir: {counts.absent}
-				</p>
-				<div className="flex flex-wrap items-end gap-3">
-					<div className="min-w-0 flex-1 basis-full space-y-1 sm:basis-auto">
-						<label htmlFor="attendance-search" className="text-sm">
+				<DonutWithLegend
+					centerValue={`${
+						counts.invited > 0
+							? Math.round((counts.present / counts.invited) * 100)
+							: 0
+					}%`}
+					centerLabel="Hadir"
+					caption={`Dari ${counts.invited} undangan. Persentase dihitung terhadap seluruh undangan event.`}
+					segments={[
+						{ name: "Hadir", value: counts.present, token: "--success-fill" },
+						{
+							name: "Belum hadir",
+							value: counts.pending,
+							token: "--warning-fill",
+						},
+						{
+							name: "Tidak hadir",
+							value: counts.absent,
+							token: "--danger-fill",
+						},
+					]}
+				/>
+				<div className="flex items-end gap-3 sm:flex-wrap">
+					<div className="min-w-0 flex-1 space-y-1 sm:min-w-56">
+						<label
+							htmlFor="attendance-search"
+							className="text-caption text-muted-foreground"
+						>
 							Cari nama atau NIM
 						</label>
-						<Input
-							id="attendance-search"
-							maxLength={150}
+						<div className="relative">
+							<Search
+								size={15}
+								aria-hidden="true"
+								className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-muted-foreground"
+							/>
+							<Input
+								id="attendance-search"
+								maxLength={150}
+								disabled={exporting}
+								placeholder="Cari peserta…"
+								className={`${fieldClass} pl-9`}
+								value={search}
+								onChange={(e) => {
+									setSearch(e.target.value);
+									setPage(1);
+								}}
+							/>
+						</div>
+					</div>
+					<div className="shrink-0 sm:hidden">
+						<button
+							type="button"
+							className="n-icon-btn relative size-11 rounded-xl border border-border bg-surface"
+							aria-label={
+								activeFilterCount
+									? `Filter, ${activeFilterCount} aktif`
+									: "Buka filter"
+							}
+							onClick={() => setFilterSheetOpen(true)}
+						>
+							<SlidersHorizontal size={18} aria-hidden="true" />
+							{activeFilterCount > 0 && (
+								<span className="absolute -top-1 -right-1 grid size-5 place-items-center rounded-full bg-primary font-semibold text-[0.6875rem] text-white">
+									{activeFilterCount}
+								</span>
+							)}
+						</button>
+					</div>
+					<div className="hidden flex-wrap items-end gap-3 sm:flex">
+						{renderFilterFields("recap")}
+					</div>
+					{(activeFilterCount > 0 || search) && (
+						<IconAction
+							label="Reset filter rekap"
+							tooltip="Reset filter"
 							disabled={exporting}
-							className={fieldClass}
-							value={search}
-							onChange={(e) => {
-								setSearch(e.target.value);
+							icon={<RotateCcw size={15} aria-hidden="true" />}
+							onClick={() => {
+								setSearch("");
+								setDivision("");
+								setPosition("");
+								setParticipantType("ALL");
 								setPage(1);
 							}}
 						/>
-					</div>
-					<div className="min-w-0 flex-1 basis-full space-y-1 sm:basis-40">
-						<label htmlFor="recap-division" className="text-sm">
-							{committeeMode ? "Divisi" : "Departemen"}
-						</label>
-						<Select
-							id="recap-division"
-							value={division}
-							disabled={exporting}
-							onChange={(event) => {
-								setDivision(event.target.value);
-								setPage(1);
-							}}
-						>
-							<option value="">
-								{committeeMode ? "Semua divisi" : "Semua departemen"}
-							</option>
-							{options.divisions.map((option) => (
-								<option key={option.value} value={option.value}>
-									{option.label}
-								</option>
-							))}
-						</Select>
-					</div>
-					<div className="min-w-0 flex-1 basis-full space-y-1 sm:basis-40">
-						<label htmlFor="recap-position" className="text-sm">
-							Jabatan
-						</label>
-						<Select
-							id="recap-position"
-							value={position}
-							disabled={exporting}
-							onChange={(event) => {
-								setPosition(event.target.value);
-								setPage(1);
-							}}
-						>
-							<option value="">Semua jabatan</option>
-							{options.positions.map((option) => (
-								<option key={option.value} value={option.value}>
-									{option.label}
-								</option>
-							))}
-						</Select>
-					</div>
-					{committeeMode && (
-						<div className="min-w-0 flex-1 basis-full space-y-1 sm:basis-40">
-							<label htmlFor="recap-participant-type" className="text-sm">
-								Jenis Peserta
-							</label>
-							<Select
-								id="recap-participant-type"
-								value={participantType}
-								disabled={exporting}
-								onChange={(event) => {
-									setParticipantType(
-										event.target.value as RecapFilters["participantType"],
-									);
-									setPage(1);
-								}}
-							>
-								<option value="ALL">Semua peserta</option>
-								<option value="COMMITTEE">Panitia</option>
-								<option value="GUEST">Non-Panitia / Undangan</option>
-							</Select>
-						</div>
 					)}
-					<Button
-						variant="outline"
-						disabled={exporting}
-						onClick={() => {
-							setSearch("");
-							setDivision("");
-							setPosition("");
-							setParticipantType("ALL");
-							setPage(1);
-						}}
-					>
-						Reset filter
-					</Button>
 				</div>
-				<p role="status" className="text-muted-foreground text-sm">
+				<p
+					role="status"
+					className="font-normal text-caption text-muted-foreground"
+				>
 					Hasil filter: {filtered.length} dari {counts.invited} peserta.
 					Statistik di atas tetap mencakup seluruh event.
 				</p>
 				<div className="flex flex-wrap items-end gap-3">
 					<div className="min-w-0 space-y-1">
-						<label htmlFor="recap-export-scope" className="text-sm">
+						<label
+							htmlFor="recap-export-scope"
+							className="text-caption text-muted-foreground"
+						>
 							Pilihan Export CSV
 						</label>
 						<Select
@@ -505,19 +615,19 @@ export default function EventRecap({ eventId }: { eventId: string }) {
 							<option value="FILTERED">Export Sesuai Filter</option>
 						</Select>
 					</div>
-					<p className="self-center text-muted-foreground text-sm">
+					<p className="self-center font-normal text-caption text-muted-foreground">
 						{exportScope === "FILTERED" ? filtered.length : participants.length}{" "}
 						peserta akan diekspor, berdasarkan rekap yang dimuat.
 					</p>
 					<Button
 						variant="outline"
+						leftIcon={<Download size={14} aria-hidden="true" />}
 						loading={exporting}
 						disabled={exporting}
 						onClick={async () => {
 							if (exportLock.current) return;
 							exportLock.current = true;
 							setExporting(true);
-							setError("");
 							try {
 								const csv = await trpcClient.attendance.exportCsv.query({
 									eventId,
@@ -531,9 +641,9 @@ export default function EventRecap({ eventId }: { eventId: string }) {
 								link.download = csv.filename;
 								link.click();
 								URL.revokeObjectURL(url);
-								setMessage("CSV disiapkan untuk diunduh.");
+								toast.success("CSV disiapkan untuk diunduh.");
 							} catch (cause) {
-								setError(eventErrorMessage(cause));
+								toast.error(eventErrorMessage(cause));
 							} finally {
 								exportLock.current = false;
 								setExporting(false);
@@ -543,16 +653,6 @@ export default function EventRecap({ eventId }: { eventId: string }) {
 						{exporting ? "Menyiapkan CSV…" : "Export CSV"}
 					</Button>
 				</div>
-				{message && (
-					<p role="status" className="text-sm text-success">
-						{message}
-					</p>
-				)}
-				{error && (
-					<p role="alert" className="text-destructive text-sm">
-						{error}
-					</p>
-				)}
 				{selected && canManual && (
 					<ManualForm
 						key={selected.userId}
@@ -563,24 +663,117 @@ export default function EventRecap({ eventId }: { eventId: string }) {
 						onCancel={() => setSelected(null)}
 						onDone={async () => {
 							setSelected(null);
-							setMessage("Kehadiran berhasil disimpan dan diaudit.");
 							toast.success("Kehadiran berhasil disimpan dan diaudit.");
 							await refreshAttendanceQueries(
 								queryClient,
 								attendanceQueryKeys,
 							).catch(() => {
-								setMessage(
-									"Kehadiran sudah disimpan. Tampilan belum diperbarui; muat ulang dan jangan mengulangi penyimpanan.",
-								);
 								toast.warning(
-									"Kehadiran sudah disimpan, tetapi tampilan belum diperbarui. Muat ulang halaman.",
+									"Kehadiran sudah disimpan, tetapi tampilan belum diperbarui. Muat ulang halaman dan jangan mengulangi penyimpanan.",
 								);
 							});
 						}}
 					/>
 				)}
-				<div className="overflow-x-auto rounded-lg border border-border">
-					<table className="w-full text-left text-sm">
+				<ul
+					aria-label="Rekap peserta kegiatan"
+					className="grid gap-2 md:hidden"
+				>
+					{visible.rows.map((row) => {
+						const assignment = eventAssignment(event, row);
+						return (
+							<li
+								key={row.userId}
+								className="space-y-1.5 rounded-xl bg-surface-subtle px-3.5 py-3"
+							>
+								<div className="flex items-start justify-between gap-2">
+									<div className="min-w-0">
+										<p className="truncate text-foreground text-subtitle">
+											{row.name}
+										</p>
+										<p className="font-normal text-caption text-muted-foreground tabular-nums">
+											{row.nim}
+											{row.buildingName ? ` · ${row.buildingName}` : ""}
+										</p>
+									</div>
+									<span className="shrink-0 whitespace-nowrap">
+										<StatusBadge status={row.presence} />
+									</span>
+								</div>
+								<div className="flex items-center justify-between gap-2">
+									<div className="min-w-0 space-y-0.5">
+										<p className="font-normal text-caption text-foreground">
+											{assignment.divisionLabel}
+											{assignment.position
+												? ` / ${assignment.positionLabel}`
+												: ""}
+											{committeeMode && (
+												<span className="text-muted-foreground">
+													{" "}
+													· Struktural SR: {row.departmentCode} /{" "}
+													{row.positionCode}
+												</span>
+											)}
+										</p>
+										{row.attendanceAt && (
+											<p className="font-normal text-caption text-muted-foreground tabular-nums">
+												{formatEventTime(row.attendanceAt)} ·{" "}
+												{formatRecapTiming(row.timingClass)}
+												{row.lateMinutes !== null
+													? ` ${row.lateMinutes} menit`
+													: ""}{" "}
+												· {formatRecapSource(row.source)}
+											</p>
+										)}
+									</div>
+									{canManual && (
+										<div className="flex shrink-0 items-center gap-1">
+											<IconAction
+												size="sm"
+												label={
+													row.attendanceId
+														? `Koreksi kehadiran ${row.name}`
+														: `Input kehadiran manual ${row.name}`
+												}
+												tooltip={row.attendanceId ? "Koreksi" : "Input manual"}
+												icon={
+													row.attendanceId ? (
+														<Pencil size={15} aria-hidden="true" />
+													) : (
+														<UserPlus size={15} aria-hidden="true" />
+													)
+												}
+												onClick={() => {
+													setSelected(row);
+													setAudit(null);
+												}}
+											/>
+											{row.attendanceId && (
+												<Button
+													size="sm"
+													variant="outline"
+													onClick={() => {
+														setSelected(null);
+														setAudit(row);
+													}}
+												>
+													Audit
+												</Button>
+											)}
+										</div>
+									)}
+								</div>
+							</li>
+						);
+					})}
+				</ul>
+				<section
+					aria-label="Rekap peserta kegiatan"
+					// biome-ignore lint/a11y/noNoninteractiveTabindex: This region must support keyboard horizontal scrolling.
+					tabIndex={0}
+					className="focus-ring hidden overflow-x-auto rounded-lg border border-border md:block"
+				>
+					<table className="w-full text-left text-body">
 						<caption className="sr-only">
 							Rekap seluruh peserta undangan
 						</caption>
@@ -591,9 +784,9 @@ export default function EventRecap({ eventId }: { eventId: string }) {
 									committeeMode
 										? "Divisi / Jabatan panitia"
 										: "Departemen / Jabatan struktural",
-									"Presence",
+									"Status Kehadiran",
 									"Waktu (WIB)",
-									"Timing / Terlambat",
+									"Ketepatan Waktu",
 									"Sumber",
 									...(canManual ? ["Tindakan"] : []),
 								].map((label) => (
@@ -621,12 +814,12 @@ export default function EventRecap({ eventId }: { eventId: string }) {
 												? ` / ${assignment.positionLabel}`
 												: ""}
 											{committeeMode && (
-												<p className="mt-1 text-muted-foreground text-xs">
+												<p className="mt-1 font-normal text-caption text-muted-foreground">
 													Struktural SR: {row.departmentCode} /{" "}
 													{row.positionCode}
 												</p>
 											)}
-											<p className="text-muted-foreground text-xs">
+											<p className="font-normal text-caption text-muted-foreground">
 												{row.buildingName}
 											</p>
 										</td>
@@ -639,26 +832,37 @@ export default function EventRecap({ eventId }: { eventId: string }) {
 												: "—"}
 										</td>
 										<td className="p-3">
-											{row.timingClass ?? "—"}
+											{formatRecapTiming(row.timingClass)}
 											{row.lateMinutes !== null && (
 												<p>{row.lateMinutes} menit</p>
 											)}
 										</td>
-										<td className="p-3">{row.source ?? "—"}</td>
+										<td className="p-3">{formatRecapSource(row.source)}</td>
 										{canManual && (
 											<td className="p-3">
-												<div className="flex items-center gap-2">
-													<Button
+												<div className="flex items-center gap-1">
+													<IconAction
 														size="sm"
-														variant="outline"
+														label={
+															row.attendanceId
+																? `Koreksi kehadiran ${row.name}`
+																: `Input kehadiran manual ${row.name}`
+														}
+														tooltip={
+															row.attendanceId ? "Koreksi" : "Input manual"
+														}
+														icon={
+															row.attendanceId ? (
+																<Pencil size={15} aria-hidden="true" />
+															) : (
+																<UserPlus size={15} aria-hidden="true" />
+															)
+														}
 														onClick={() => {
 															setSelected(row);
 															setAudit(null);
-															setMessage("");
 														}}
-													>
-														{row.attendanceId ? "Koreksi" : "Input manual"}
-													</Button>
+													/>
 													{row.attendanceId && (
 														<Button
 															size="sm"
@@ -679,36 +883,63 @@ export default function EventRecap({ eventId }: { eventId: string }) {
 							})}
 						</tbody>
 					</table>
-				</div>
+				</section>
 				{visible.matching === 0 && (
-					<p className="text-muted-foreground text-sm">
+					<p className="text-body text-muted-foreground">
 						Tidak ada peserta yang sesuai.
 					</p>
 				)}
 				<div className="flex flex-wrap items-center justify-between gap-3">
-					<p className="text-muted-foreground text-sm">
+					<p className="font-normal text-caption text-muted-foreground tabular-nums">
 						Halaman {visible.page} dari {visible.pages} · {visible.matching}{" "}
 						peserta
 					</p>
-					<div className="flex gap-2">
-						<Button
-							variant="outline"
+					<div className="flex items-center gap-1">
+						<IconAction
 							size="sm"
+							label="Halaman sebelumnya"
+							tooltip="Sebelumnya"
 							disabled={visible.page === 1}
+							icon={<ChevronLeft size={16} aria-hidden="true" />}
 							onClick={() => setPage(visible.page - 1)}
-						>
-							Sebelumnya
-						</Button>
-						<Button
-							variant="outline"
+						/>
+						<IconAction
 							size="sm"
+							label="Halaman berikutnya"
+							tooltip="Berikutnya"
 							disabled={visible.page === visible.pages}
+							icon={<ChevronRight size={16} aria-hidden="true" />}
 							onClick={() => setPage(visible.page + 1)}
-						>
-							Berikutnya
-						</Button>
+						/>
 					</div>
 				</div>
+				<BottomSheet
+					open={filterSheetOpen}
+					onOpenChange={setFilterSheetOpen}
+					title="Filter peserta"
+					footer={
+						<div className="flex gap-2">
+							<Button
+								variant="outline"
+								size="lg"
+								className="flex-1"
+								disabled={!activeFilterCount}
+								onClick={resetFilters}
+							>
+								Hapus
+							</Button>
+							<Button
+								size="lg"
+								className="flex-1"
+								onClick={() => setFilterSheetOpen(false)}
+							>
+								Selesai
+							</Button>
+						</div>
+					}
+				>
+					<div className="grid gap-4">{renderFilterFields("recap-sheet")}</div>
+				</BottomSheet>
 				{audit && canManual && (
 					<RecapDialog
 						title={`Audit kehadiran: ${audit.name}`}
@@ -721,6 +952,7 @@ export default function EventRecap({ eventId }: { eventId: string }) {
 						/>
 					</RecapDialog>
 				)}
+				{canManual && <EventExcuseReviewSection eventId={eventId} />}
 			</CardContent>
 		</Card>
 	);

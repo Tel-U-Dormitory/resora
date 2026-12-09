@@ -105,6 +105,12 @@ test("raw SQL, relational queries, external private consumers and client/server 
 	for (const code of [
 		"db.execute(sql`select * from events`)",
 		"db.query.events.findMany()",
+		"db.execute(sql`select * from activity_registration_configs`)",
+		"db.query.activityRegistrationConfigs.findMany()",
+		"db.execute(sql`select * from activity_registrations`)",
+		"db.query.activityRegistrations.findMany()",
+		"db.execute(sql`select * from clean_dorm_room_targets`)",
+		"db.query.cleanDormPeriods.findMany()",
 	]) {
 		expect(
 			violations(new Map([[modulePath("broadcast", "service"), code]])).join(),
@@ -132,6 +138,140 @@ test("raw SQL, relational queries, external private consumers and client/server 
 			]),
 		).join(),
 	).toContain("server dependency in browser");
+});
+
+test("routers are mounted only by the composition root", () => {
+	const router = modulePath("cms", "cms.router");
+	expect(
+		violations(
+			new Map([
+				[
+					"packages/api/src/routers/index.ts",
+					'import "../modules/cms/cms.router";',
+				],
+				[router, ""],
+			]),
+		),
+	).toEqual([]);
+	expect(
+		violations(
+			new Map([
+				[
+					modulePath("daily-log", "daily-log.service"),
+					'import "../cms/cms.router";',
+				],
+				[router, ""],
+			]),
+		).join(),
+	).toContain("private module import");
+});
+
+test("a dependency cycle through browser-safe contracts is still a cycle", () => {
+	expect(
+		violations(
+			new Map([
+				[
+					modulePath("events", "roster"),
+					'import "../committee/committee.contracts";',
+				],
+				[
+					modulePath("committee", "committee.contracts"),
+					'import "../events/events.public";',
+				],
+				[modulePath("events", "events.public"), ""],
+			]),
+		).join(),
+	).toContain("cycle:");
+});
+
+test("ownerless code cannot touch tables; owners, scripts and auth infrastructure are scoped", () => {
+	const violationsTable = "packages/db/src/schema/violations.ts";
+	for (const path of [
+		"packages/api/src/transport/x.router.ts",
+		"packages/api/src/utils/helper.ts",
+		"apps/server/src/public-x.ts",
+		"apps/web/src/features/x/view.tsx",
+	])
+		expect(
+			violations(
+				new Map([
+					[
+						path,
+						'import { violationsReports } from "@resora/db/schema/violations";',
+					],
+					[violationsTable, ""],
+				]),
+			).join(),
+		).toContain("ownerless persistence access");
+	expect(
+		violations(
+			new Map([
+				[
+					"apps/server/src/scripts/seed.ts",
+					'import "@resora/db/schema/violations";',
+				],
+				[violationsTable, ""],
+			]),
+		),
+	).toEqual([]);
+	expect(
+		violations(
+			new Map([
+				[
+					"packages/auth/src/index.ts",
+					'import { violationsReports } from "@resora/db/schema/violations";',
+				],
+				[violationsTable, ""],
+			]),
+		).join(),
+	).toContain("foreign table access");
+	expect(
+		violations(
+			new Map([
+				[
+					"packages/auth/src/sr-access.ts",
+					'import { dtMemberships } from "@resora/db/schema/dt";',
+				],
+				["packages/db/src/schema/dt.ts", ""],
+			]),
+		),
+	).toEqual([]);
+	expect(
+		violations(
+			new Map([
+				[
+					modulePath("violations", "service"),
+					"db.execute(sql`delete from rate_limit`)",
+				],
+			]),
+		).join(),
+	).toContain("foreign SQL table access");
+});
+
+test("events tables belong to Events, not to the Attendance module", () => {
+	const schema = "packages/db/src/schema/events.ts";
+	expect(
+		violations(
+			new Map([
+				[
+					modulePath("events", "event-queries"),
+					'import { events } from "@resora/db/schema/events";',
+				],
+				[schema, ""],
+			]),
+		),
+	).toEqual([]);
+	expect(
+		violations(
+			new Map([
+				[
+					modulePath("attendance", "reporting"),
+					'import { events } from "@resora/db/schema/events";',
+				],
+				[schema, ""],
+			]),
+		).join(),
+	).toContain("foreign table access");
 });
 
 test("the repository has no production boundary exceptions", () => {

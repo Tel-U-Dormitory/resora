@@ -1,6 +1,11 @@
-/** Uiverse AHMED-MIT/curly-rabbit-4, adapted to currentColor and inline size.
- * Source and MIT license: packages/ui/THIRD_PARTY_NOTICES.md.
- */
+import { Loader2 } from "lucide-react";
+
+/** Crisp single-ring inline spinner matching RESORA's Lucide icon set. */
 export function Spinner() {
-	return <span aria-hidden="true" className="resora-loading-spinner" />;
+	return (
+		<Loader2
+			aria-hidden="true"
+			className="size-4 shrink-0 animate-spin motion-reduce:animate-none"
+		/>
+	);
 }
