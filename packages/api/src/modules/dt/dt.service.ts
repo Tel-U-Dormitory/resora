@@ -1,5 +1,5 @@
 import type { AuthConfig } from "@resora/auth";
-import type { ActiveIdentity } from "@resora/auth/sr-access";
+import { type ActiveIdentity, getDtAccessStatus } from "@resora/auth/sr-access";
 import type { Database, DatabaseTransaction } from "@resora/db";
 import {
 	dtAssignmentHistories,
@@ -1193,6 +1193,37 @@ export async function getLatestDtMembershipsByUserIds(
 		}
 	}
 	return map;
+}
+
+/** Membaca keanggotaan ACTIVE yang sedang berjalan milik satu DT untuk kartu identitas. */
+export async function getActiveDtMembershipsForUser(
+	db: Database,
+	userId: string,
+	today: string,
+) {
+	if ((await getDtAccessStatus(db, userId)) !== "ACTIVE") return null;
+	const memberships = await db
+		.select({
+			periodName: dtMemberships.periodName,
+			startsOn: dtMemberships.startsOn,
+			endsOn: dtMemberships.endsOn,
+			workProgram: dtMemberships.workProgram,
+			buildingId: dtMemberships.buildingId,
+		})
+		.from(dtMemberships)
+		.where(
+			and(eq(dtMemberships.userId, userId), eq(dtMemberships.status, "ACTIVE")),
+		)
+		.orderBy(desc(dtMemberships.createdAt));
+	return (
+		memberships.find(
+			(row) =>
+				row.startsOn !== null &&
+				row.endsOn !== null &&
+				row.startsOn <= today &&
+				row.endsOn >= today,
+		) ?? null
+	);
 }
 
 export async function syncAdminDtBuildingAssignment(

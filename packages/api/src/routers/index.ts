@@ -1,4 +1,5 @@
-import { protectedProcedure, publicProcedure, router } from "../index";
+import { getPublicIdentityCard } from "../application/identity-card";
+import { protectedProcedure, publicProcedure, router, t } from "../index";
 // Composition root: the only place that imports module routers (`*.router.ts`).
 import { aspirationRouter } from "../modules/aspiration/aspiration.router";
 import { broadcastRouter } from "../modules/broadcast/broadcast.router";
@@ -7,6 +8,7 @@ import { cmsRouter } from "../modules/cms/cms.router";
 import { committeeRouter } from "../modules/committee/committee.router";
 import { dailyLogRouter } from "../modules/daily-log/daily-log.router";
 import { dashboardRouter } from "../modules/dashboard/dashboard.router";
+import { publicIdentityCardSchema } from "../modules/identity/identity.public";
 import { identityRouter } from "../modules/identity/identity.router";
 import { penilaianPublicFormRouter } from "../modules/penilaian/forms/forms.router";
 import { penilaianRouter } from "../modules/penilaian/penilaian.router";
@@ -16,7 +18,17 @@ import { attendanceRouter } from "../transport/attendance.router";
 import { dtRouter } from "../transport/dt.router";
 
 export const appRouter = router({
-	identity: identityRouter,
+	identity: t.mergeRouters(
+		identityRouter,
+		router({
+			// Public, unauthenticated: scanned from a printed QR.
+			publicIdentityCard: publicProcedure
+				.input(publicIdentityCardSchema)
+				.query(({ ctx, input }) =>
+					getPublicIdentityCard(ctx.db, ctx.authConfig, input),
+				),
+		}),
+	),
 	activity: activityRouter,
 	aspiration: aspirationRouter,
 	attendance: attendanceRouter,

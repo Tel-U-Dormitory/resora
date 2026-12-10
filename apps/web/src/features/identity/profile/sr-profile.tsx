@@ -16,6 +16,7 @@ import {
 	Mail,
 	Moon,
 	Network,
+	QrCode,
 	UserRoundX,
 } from "lucide-react";
 import { useRouter } from "next/navigation";
@@ -39,6 +40,7 @@ import { authClient } from "@/lib/auth-client";
 import { queryErrorMessage } from "@/utils/request-error";
 import { clearClientCache, getPersonalTrpc } from "@/utils/trpc";
 import PasswordChangeForm from "../auth/password-change-form";
+import IdentityQrPanel from "../card/identity-qr-panel";
 
 const tabs = ["kehadiran", "akun"] as const;
 type Tab = (typeof tabs)[number];
@@ -76,6 +78,7 @@ export default function SrProfile({ userId }: { userId: string }) {
 	const { resolvedTheme, setTheme } = useTheme();
 	const [mounted, setMounted] = useState(false);
 	const [passwordOpen, setPasswordOpen] = useState(false);
+	const [qrOpen, setQrOpen] = useState(false);
 	const [signingOut, setSigningOut] = useState(false);
 	useEffect(() => setMounted(true), []);
 
@@ -274,6 +277,18 @@ export default function SrProfile({ userId }: { userId: string }) {
 								/>
 							))}
 						</ListGroup>
+						{hasAttendance && (
+							<ListGroup>
+								<ListRow
+									leading={<QrCode aria-hidden="true" />}
+									tone="accent"
+									title="QR identitas"
+									supporting="Tampilkan, unduh, atau cetak QR verifikasi"
+									chevron
+									onClick={() => setQrOpen(true)}
+								/>
+							</ListGroup>
+						)}
 					</section>
 					<section
 						aria-labelledby="profile-settings"
@@ -316,6 +331,15 @@ export default function SrProfile({ userId }: { userId: string }) {
 			>
 				<PasswordChangeForm mandatory={false} />
 			</BottomSheet>
+			{hasAttendance && (
+				<BottomSheet
+					open={qrOpen}
+					onOpenChange={setQrOpen}
+					title="QR identitas"
+				>
+					{qrOpen && <IdentityQrPanel userId={userId} name={info.name} />}
+				</BottomSheet>
+			)}
 		</Page>
 	);
 }

@@ -8,6 +8,7 @@ export {
 	archiveDtMembership,
 	endDtMembership,
 	extendDtPeriod,
+	getActiveDtMembershipsForUser,
 	getAllDtUserIds,
 	getDtMembershipCore,
 	getDtReferences,
