@@ -6,7 +6,6 @@ import { Label } from "@resora/ui/components/label";
 import { Select } from "@resora/ui/components/select";
 import { useQuery } from "@tanstack/react-query";
 import type { inferRouterOutputs } from "@trpc/server";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import { toast } from "sonner";
@@ -51,33 +50,12 @@ export default function AccountCreateForm() {
 		references.data?.positions.filter((row) =>
 			row.departmentCodes.includes(values.departmentCode),
 		) ?? [];
-	const breadcrumb = (
-		<nav aria-label="Breadcrumb akun" className="text-body">
-			<ol className="flex flex-wrap items-center gap-2">
-				<li>
-					<Link
-						href="/admin/users"
-						className="focus-ring rounded-md text-muted-foreground hover:text-primary"
-					>
-						Kelola akun
-					</Link>
-				</li>
-				<li aria-hidden="true" className="text-muted-foreground">
-					/
-				</li>
-				<li aria-current="page" className="font-medium">
-					Tambah akun
-				</li>
-			</ol>
-		</nav>
-	);
 	if (credentials)
 		return (
-			<section className="resora-page resora-administration resora-admin-create mx-auto w-full max-w-3xl space-y-6">
-				{breadcrumb}
+			<>
 				<Card>
 					<CardHeader>
-						<h1 className="text-headline">Akun SR berhasil dibuat</h1>
+						<h2 className="text-title">Akun SR berhasil dibuat</h2>
 					</CardHeader>
 					<CardContent className="space-y-5">
 						<dl className="grid gap-4 sm:grid-cols-2">
@@ -146,18 +124,10 @@ export default function AccountCreateForm() {
 						</Button>
 					</CardContent>
 				</Card>
-			</section>
+			</>
 		);
 	return (
-		<section className="resora-page resora-administration resora-admin-create mx-auto w-full max-w-3xl space-y-6">
-			{breadcrumb}
-			<div className="space-y-2">
-				<h1 className="text-headline">Tambah akun SR</h1>
-				<p className="text-body text-muted-foreground">
-					Buat satu akun aktif. Password awal dihasilkan otomatis dan wajib
-					diganti saat login pertama.
-				</p>
-			</div>
+		<>
 			{references.isPending && (
 				<p role="status" className="text-body text-muted-foreground">
 					Memuat referensi organisasi…
@@ -402,6 +372,6 @@ export default function AccountCreateForm() {
 					</CardContent>
 				</Card>
 			)}
-		</section>
+		</>
 	);
 }

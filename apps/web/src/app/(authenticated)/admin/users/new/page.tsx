@@ -1,5 +1,10 @@
-import { AccountCreateForm } from "@/features/identity/public";
+import { AccountCreatePage } from "@/features/identity/public";
 
-export default function AccountCreatePage() {
-	return <AccountCreateForm />;
+export default async function NewAccountPage({
+	searchParams,
+}: {
+	searchParams: Promise<{ role?: string | string[] }>;
+}) {
+	const { role } = await searchParams;
+	return <AccountCreatePage initialRole={role} />;
 }

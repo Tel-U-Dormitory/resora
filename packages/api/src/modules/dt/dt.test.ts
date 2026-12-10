@@ -9,6 +9,7 @@ import type { Database } from "@resora/db";
 import { isDtScopedCriteria } from "../events/events.public";
 import {
 	activateDtMembershipSchema,
+	adminCreateDtAccountSchema,
 	computeEffectiveDtStatus,
 	endDtMembershipSchema,
 	extendDtPeriodSchema,
@@ -16,7 +17,11 @@ import {
 	rejectDtCandidateSchema,
 	updateDtAssignmentSchema,
 } from "./dt.contracts";
-import { listDtMembers, registerDtCandidate } from "./dt.service";
+import {
+	adminCreateDtAccount,
+	listDtMembers,
+	registerDtCandidate,
+} from "./dt.service";
 import { authorizeDtManager, authorizeDtPersonal } from "./dt-policy";
 
 function srIdentity(
@@ -323,4 +328,84 @@ test("isDtScopedCriteria allows DT-only rosters and rejects SR or committee scop
 			dtIds,
 		),
 	).toBe(false);
+});
+
+test("adminCreateDtAccountSchema requires a valid active period and rejects forged fields", () => {
+	const valid = {
+		name: "DT Sintetis",
+		nim: "1301230002",
+		email: "DT.Sintetis@Example.com",
+		periodName: "2026/2027",
+		buildingId: randomUUID(),
+		startsOn: "2026-08-01",
+		endsOn: "2027-07-31",
+	};
+	const parsed = adminCreateDtAccountSchema.parse(valid);
+	expect(parsed.email).toBe("dt.sintetis@example.com");
+	expect(parsed.workProgram).toBeUndefined();
+	expect(
+		adminCreateDtAccountSchema.safeParse({ ...valid, endsOn: "2026-07-31" })
+			.success,
+	).toBe(false);
+	expect(
+		adminCreateDtAccountSchema.safeParse({ ...valid, startsOn: "2026-02-30" })
+			.success,
+	).toBe(false);
+	expect(
+		adminCreateDtAccountSchema.safeParse({ ...valid, nim: "1301 230002" })
+			.success,
+	).toBe(false);
+	expect(
+		adminCreateDtAccountSchema.safeParse({ ...valid, registrationNotes: "x" })
+			.success,
+	).toBe(false);
+	expect(
+		adminCreateDtAccountSchema.safeParse({ ...valid, status: "ACTIVE" })
+			.success,
+	).toBe(false);
+	const { startsOn: _startsOn, ...withoutStart } = valid;
+	expect(adminCreateDtAccountSchema.safeParse(withoutStart).success).toBe(
+		false,
+	);
+});
+
+test("adminCreateDtAccount is SUPERADMIN-only, including for ADAPTIF DT managers", async () => {
+	const db = {
+		select: () => {
+			throw new Error("unexpected read");
+		},
+		transaction: () => {
+			throw new Error("unexpected write");
+		},
+	} as unknown as Database;
+	const input = {
+		name: "DT Sintetis",
+		nim: "1301230003",
+		email: "dt3@example.com",
+		periodName: "2026/2027",
+		buildingId: randomUUID(),
+		startsOn: "2026-08-01",
+		endsOn: "2027-07-31",
+	};
+	for (const actor of [
+		srIdentity("ADAPTIF", "KADEP"),
+		srIdentity("HCO", "KADEP"),
+		dtIdentity(),
+	] as ActiveIdentity[]) {
+		await expect(
+			adminCreateDtAccount(
+				db,
+				actor,
+				{
+					BETTER_AUTH_URL: "http://localhost:3000",
+					BETTER_AUTH_SECRET: "synthetic-secret-0000000000000000",
+					CORS_ORIGIN: "http://localhost:3001",
+				},
+				input,
+			),
+		).rejects.toMatchObject({
+			code: "FORBIDDEN",
+			message: "SUPERADMIN_REQUIRED",
+		});
+	}
 });
