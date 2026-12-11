@@ -35,7 +35,11 @@ export type ObjectStorage = {
 		headers: { "content-type": string; "if-none-match": "*" };
 		expiresInSeconds: number;
 	}>;
-	createPrivateDownloadUrl: (key: string) => Promise<{
+	/** Signed GET URL; `expiresInSeconds` defaults to 60 and is capped at 1 hour. */
+	createPrivateDownloadUrl: (
+		key: string,
+		expiresInSeconds?: number,
+	) => Promise<{
 		url: string;
 		expiresInSeconds: number;
 	}>;
@@ -74,6 +78,7 @@ export type ObjectStorage = {
 
 const uploadExpirySeconds = 300;
 const downloadExpirySeconds = 60;
+const maxDownloadExpirySeconds = 3600;
 
 function assertObjectKey(key: string) {
 	if (
@@ -140,15 +145,25 @@ export function createR2Storage(config: R2StorageConfig) {
 				expiresInSeconds: uploadExpirySeconds,
 			};
 		},
-		createPrivateDownloadUrl: async (key: string) => {
+		createPrivateDownloadUrl: async (
+			key: string,
+			expiresInSeconds?: number,
+		) => {
 			assertObjectKey(key);
+			const expiresIn = Math.min(
+				Math.max(
+					Math.trunc(expiresInSeconds ?? downloadExpirySeconds),
+					downloadExpirySeconds,
+				),
+				maxDownloadExpirySeconds,
+			);
 			return {
 				url: await getSignedUrl(
 					client,
 					new GetObjectCommand({ Bucket: config.privateBucket, Key: key }),
-					{ expiresIn: downloadExpirySeconds },
+					{ expiresIn },
 				),
-				expiresInSeconds: downloadExpirySeconds,
+				expiresInSeconds: expiresIn,
 			};
 		},
 		getPrivateObjectMetadata: async (

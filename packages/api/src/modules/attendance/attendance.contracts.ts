@@ -7,6 +7,28 @@ export {
 	attendanceLocationDiagnostic,
 } from "./check-in/location-diagnostics";
 
+// Excuse evidence (browser-safe). The browser compresses before upload; the
+// server still verifies the bytes of every file.
+export const excuseImageTypes = [
+	"image/jpeg",
+	"image/png",
+	"image/webp",
+] as const;
+export const excuseVideoTypes = [
+	"video/mp4",
+	"video/webm",
+	"video/quicktime",
+] as const;
+export const excuseMediaTypes = [
+	...excuseImageTypes,
+	...excuseVideoTypes,
+] as const;
+export type ExcuseMediaContentType = (typeof excuseMediaTypes)[number];
+/** Upper bound after on-device compression (a compressed 60 s video is ~6 MB). */
+export const excuseMaxMediaBytes = 15 * 1024 * 1024;
+export const excuseMaxMediaCount = 3;
+export const excuseMaxVideoSeconds = 60;
+
 export const nonCommitteeLabel = "Non-Panitia / Undangan";
 export type ReportingContext = {
 	organizationContext?: "SR" | "COMMITTEE";
