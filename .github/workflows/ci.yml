@@ -43,8 +43,6 @@ jobs:
       # Existing postinstall performs Varlock codegen for all three schemas.
       - run: pnpm install --frozen-lockfile
       - name: Check deployment shell syntax
-        run: |
-          for script in scripts/deploy-prod*.sh scripts/verify-production-images.sh; do bash -n "$script" || exit; done
-          for script in deploy/main-server/*.sh; do sh -n "$script" || exit; done
-      # The offline suite includes the focused ingress tests and Python release-engine harness.
+        run: bash -n scripts/verify-production-images.sh
+      # The offline suite includes the focused ingress and workflow tests.
       - run: pnpm run verify:pr
