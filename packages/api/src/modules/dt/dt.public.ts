@@ -4,6 +4,7 @@ import { type ActiveDtCandidate, readActiveDtDirectory } from "./dt.service";
 export type { ActiveDtCandidate, EnrichedDtMembership } from "./dt.service";
 export {
 	activateDtMembership,
+	adminCreateDtAccount,
 	archiveDtMembership,
 	endDtMembership,
 	extendDtPeriod,
