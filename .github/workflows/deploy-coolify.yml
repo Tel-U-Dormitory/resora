@@ -55,7 +55,7 @@ jobs:
           SHA: ${{ inputs.sha || github.event.workflow_run.head_sha || github.sha }}
         run: |
           set -euo pipefail
-          : "${COOLIFY_URL:?vars.COOLIFY_URL is not set}" "${COOLIFY_TOKEN:?secrets.COOLIFY_TOKEN is not set}"
+          : "${COOLIFY_URL:?vars.COOLIFY_URL is not set}" "${COOLIFY_TOKEN:?the COOLIFY_TOKEN secret is not set}"
           : "${WEB_UUID:?vars.COOLIFY_WEB_UUID is not set}" "${SERVER_UUID:?vars.COOLIFY_SERVER_UUID is not set}"
           [[ $SHA =~ ^[0-9a-f]{40}$ ]] || { echo "::error::SHA must be 40 hex characters: $SHA"; exit 1; }
 
