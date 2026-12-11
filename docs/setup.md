@@ -855,55 +855,66 @@ before clearing the go-live gate. No VPS/NPM settings have been changed here.
 ## 11. Main Server CI/CD
 
 PM approved rebuilding production images from `main` and treating an approved
-merge as authorization for automatic deployment. This supersedes the old policy
-of manually promoting the identical staging images/digests. Staging UAT and PR
-review remain release gates; staging deployment remains manual. RESORA uses
+merge as authorization for automatic deployment. Staging UAT and PR review remain
+release gates; staging deployment remains manual. RESORA uses
 `https://resora.telkomdormitory.com`; the apex domain is reserved for the dormitory
-landing page. These instructions do not execute a deployment or migration.
+landing page.
 
-### Workflow and permissions
+Since 2026-12-10 the Main Server runs RESORA as two Coolify **Docker Image**
+applications, `resora-server` and `resora-web`, each pinned to a full commit SHA
+tag. The earlier SSH release engine (`resora-deploy` user, host-owned Compose,
+`CD_ENABLED`, `VPS_*`) was removed from the host and from this repository.
+
+### Workflows
 
 | Workflow | Trigger | Result |
 | --- | --- | --- |
-| `CI — Code Quality` | PR to dev/staging/main, or reusable `workflow_call` | Frozen install, deployment shell syntax, and `verify:pr` including offline ingress and release-engine tests |
+| `CI — Code Quality` | PR to dev/staging/main, or reusable `workflow_call` | Frozen install, shell syntax, and `verify:pr` including offline ingress and workflow tests |
 | `CI — Docker Build` | PR to dev/staging | Build and load each Linux image once, validate Compose and run isolated standalone verification |
-| `CD — Publish Images` | Push staging/main | Reuse Code Quality for the exact push SHA, then publish server and web |
-| `deploy` job in the publish workflow | Successful pair on main only | Enter production environment; connect to VPS only when `CD_ENABLED=true` |
+| `CD — Publish Images` | Push staging/main | Reuse Code Quality for the exact push SHA, then publish `resora-server` and `resora-web` tagged with that SHA |
+| `CD — Deploy to Coolify` | Successful publication of a push to main, or manual run with a SHA | Set both Coolify image tags to the SHA and deploy server, then web |
 
 Only `publish` has `packages: write`; other jobs have `contents: read`. Publishing
 uses the built-in `GITHUB_TOKEN`; no production env/database credentials enter
 builds. FE/BE use synthetic BuildKit secret templates, linux/amd64, SHA tags and
-OCI revision labels. Job outputs carry both build digests directly to deployment.
-A partial publication cannot trigger deploy. Reruns may change SHA tags; deployment
-uses digest references. A run already deployed cannot deploy again; use a new
-reviewed push or explicit rollback.
+OCI revision labels. Publication is serialized per branch with
+`cancel-in-progress: false` and `queue: max`; deployment is serialized by the
+`deploy-coolify` concurrency group.
 
-Publication/deployment is serialized per branch with `cancel-in-progress: false`
-and `queue: max` (up to 100 pending runs; scheduling order is not a commit-order
-guarantee). The VPS rejects run numbers no newer than the last successful run,
-including after a manual rollback. Renaming/recreating the publishing workflow
-may reset its run numbering: disable CD and review state before such a change.
-See [GitHub concurrency](https://docs.github.com/en/actions/how-tos/write-workflows/choose-when-workflows-run/control-workflow-concurrency).
+### Production environment settings
 
-`CD_ENABLED` is intentionally checked at **step level**, after the job enters the
-environment: environment-level variables are not available for job scheduling.
-Absent/false means the runner skips checkout, SSH key use and the connection.
-The environment must restrict deployments to main. Protect main with required
-Code Quality, PR review and restricted bypass/direct pushes; staging also requires
-Docker Build. Select real check names from Actions, not only workflow names.
+The deploy job enters the `production` environment. Configure there:
 
-### Main Server onboarding and activation
+| Kind | Name | Value |
+| --- | --- | --- |
+| Secret | `COOLIFY_TOKEN` | Coolify API token with `read`, `write`, `deploy` |
+| Variable | `COOLIFY_URL` | Coolify panel URL |
+| Variable | `COOLIFY_SERVER_UUID` / `COOLIFY_WEB_UUID` | UUIDs of the two Coolify applications |
+| Variable | `COOLIFY_AUTO_DEPLOY` | `true` enables deployment after publication; anything else skips it |
 
-The [Main Server runbook](../deploy/main-server/README.md) defines the restricted
-SSH receiver, host-owned engine and Compose template, first-release bootstrap,
-readiness proof, rollback and targeted retention. The runner sends only the
-versioned manifest for the exact published pair.
+`COOLIFY_AUTO_DEPLOY` is checked at **step level**: environment variables are
+not available to a job-level `if`. Manual runs ignore it, so a specific SHA can
+always be deployed or restored. Restrict the environment to `main`.
 
-Keep `CD_ENABLED=false` through review, bootstrap and approved integration tests.
-The new host requires a reviewed schema-compatible image pair, verified ingress,
-Linux standalone-image checks, and demonstrated rollback-image retention.
-Enabling the variable permits a subsequent main run to deploy. Disabling it
-blocks future runs while any host transaction already in progress completes.
+### Release, guard and rollback
+
+1. The workflow reads the tags currently running in Coolify and stops if both
+   already equal the target SHA.
+2. If `packages/db/src/migrations` differs between the running SHA and the target,
+   it stops without touching Coolify. Apply the reviewed migration, then deploy
+   manually in Coolify (set the Docker image tag, deploy server first, then web).
+3. Server deploys first because web proxies `/api/auth` and `/trpc` to it. Coolify
+   keeps the old container until the new one is healthy.
+4. On failure the workflow restores the previous tag; if web fails after server
+   changed, server is redeployed at its previous tag.
+
+**Rollback:** run *CD — Deploy to Coolify* manually with the previous SHA (shown in
+the summary of each successful run). SHA images remain in GHCR, independent of the
+host's Docker cleanup. A rollback across migrations is refused by the guard and
+must be done in Coolify after confirming schema compatibility
+([parallel operation and schema checks](parallel-vercel.md)). Application rollback
+never reverts the database. Do not use Coolify's own rollback button for RESORA:
+Docker Image deployments are all recorded as `HEAD`.
 
 ### Password recovery (SMTP and manual fallback)
 
