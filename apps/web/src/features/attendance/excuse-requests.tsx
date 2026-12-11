@@ -5,8 +5,8 @@ import { Input } from "@resora/ui/components/input";
 import { Select } from "@resora/ui/components/select";
 import { Textarea } from "@resora/ui/components/textarea";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Check, FileCheck2, Plus, Send, X } from "lucide-react";
-import { useEffect, useState } from "react";
+import { Eye, FileCheck2, Paperclip, Plus, Send } from "lucide-react";
+import { type ReactNode, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { eventErrorMessage } from "@/components/event-feedback";
 import { ListMessage, ListSkeleton, StatusDot } from "@/components/native/list";
@@ -14,43 +14,336 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { InfoTip } from "@/components/ui/info-tip";
 import { trpc, trpcClient } from "@/utils/trpc";
+import { ExcuseDetailSheet } from "./excuse-detail";
+import {
+	ExcuseEvidencePicker,
+	type ExistingEvidence,
+	useExcuseEvidence,
+} from "./excuse-evidence";
+import {
+	DEFAULT_5K_OPTIONS,
+	EMERGENCY_5K_OPTIONS,
+	EXCUSE_KIND_LABELS,
+	EXCUSE_KIND_OPTIONS,
+	type ExcuseKind,
+	excuseStatusMeta,
+} from "./excuse-labels";
 
-const EXCUSE_KIND_LABELS: Record<string, string> = {
-	LATE_EXCUSED: "Izin Terlambat (8 / 6 poin)",
-	ABSENT_5K: "Izin Tidak Hadir 5K (4 poin)",
-	ABSENT_NON_5K: "Izin Tidak Hadir Non-5K (3 poin)",
+type ExcuseEventOption = {
+	id: string;
+	title: string;
+	startsAt: number;
+	isPast: boolean;
 };
 
-const DEFAULT_5K_OPTIONS = [
-	"Kesehatan / Sakit",
-	"Keluarga / Kedukaan",
-	"Kecelakaan / Kemalangan",
-	"Kuliah / Akademik",
-	"Kegiatan Kampus Resmi",
-	"Kondisi Darurat",
-];
+const eventDateFormatter = new Intl.DateTimeFormat("id-ID", {
+	weekday: "short",
+	day: "numeric",
+	month: "short",
+	hour: "2-digit",
+	minute: "2-digit",
+});
 
-const EMERGENCY_5K_OPTIONS = [
-	"Kecelakaan / Kemalangan",
-	"Keluarga / Kedukaan",
-	"Kesehatan / Sakit",
-	"Kondisi Darurat",
-];
+function formatEventDate(ms: number) {
+	return Number.isFinite(ms) ? eventDateFormatter.format(new Date(ms)) : "";
+}
 
-function statusBadgeMeta(status: string) {
-	if (status === "APPROVED") {
-		return { tone: "success" as const, label: "Disetujui" };
-	}
-	if (status === "REJECTED") {
-		return { tone: "danger" as const, label: "Ditolak" };
-	}
-	return { tone: "warning" as const, label: "Menunggu HCO" };
+/** Upcoming/ongoing events first (nearest start first), then past events (most recent first). */
+function sortExcuseEvents(events: ExcuseEventOption[]) {
+	const upcoming = events
+		.filter((ev) => !ev.isPast)
+		.sort((a, b) => a.startsAt - b.startsAt);
+	const past = events
+		.filter((ev) => ev.isPast)
+		.sort((a, b) => b.startsAt - a.startsAt);
+	return [...upcoming, ...past];
+}
+
+const submitErrorMessages: Record<string, string> = {
+	EXCUSE_EVIDENCE_REQUIRED: "Lampirkan minimal satu foto atau video bukti.",
+	EXCUSE_MEDIA_INVALID:
+		"Bukti tidak valid atau sudah dipakai. Hapus lalu unggah ulang file bukti.",
+	EXCUSE_ALREADY_APPROVED: "Izin untuk event ini sudah disetujui HCO.",
+	PAST_EVENT_EMERGENCY_EXCUSE_ONLY:
+		"Event sudah berlalu: hanya izin kemalangan / kecelakaan / darurat (5K).",
+	NOT_INVITED: "Anda tidak terdaftar sebagai undangan event ini.",
+};
+
+function submitErrorMessage(error: unknown) {
+	if (error instanceof Error && submitErrorMessages[error.message])
+		return submitErrorMessages[error.message] ?? error.message;
+	return eventErrorMessage(error);
+}
+
+/** Form state shared by the attendance page and the event page. */
+function useExcuseForm(isPastEvent: boolean) {
+	const [excuseKind, setExcuseKind] = useState<ExcuseKind>("ABSENT_5K");
+	const [category5k, setCategory5k] = useState(DEFAULT_5K_OPTIONS[0] ?? "");
+	const [reason, setReason] = useState("");
+	const [evidenceUrl, setEvidenceUrl] = useState("");
+	const evidence = useExcuseEvidence();
+
+	const effectiveExcuseKind: ExcuseKind = isPastEvent
+		? "ABSENT_5K"
+		: excuseKind;
+	const category5kOptions = isPastEvent
+		? EMERGENCY_5K_OPTIONS
+		: DEFAULT_5K_OPTIONS;
+	const effectiveCategory5k = category5kOptions.includes(category5k)
+		? category5k
+		: (category5kOptions[0] ?? "");
+
+	return {
+		isPastEvent,
+		excuseKind: effectiveExcuseKind,
+		setExcuseKind,
+		category5k: effectiveCategory5k,
+		category5kOptions,
+		setCategory5k,
+		reason,
+		setReason,
+		evidenceUrl,
+		setEvidenceUrl,
+		evidence,
+		canSubmit:
+			reason.trim().length >= 3 &&
+			evidence.mediaIds.length > 0 &&
+			!evidence.busy,
+		reset(existing?: {
+			excuseKind: string;
+			category5k: string | null;
+			reason: string;
+			evidenceUrl: string | null;
+			media: ExistingEvidence[];
+		}) {
+			setExcuseKind((existing?.excuseKind as ExcuseKind) ?? "ABSENT_5K");
+			setCategory5k(existing?.category5k ?? DEFAULT_5K_OPTIONS[0] ?? "");
+			setReason(existing?.reason ?? "");
+			setEvidenceUrl(existing?.evidenceUrl ?? "");
+			evidence.reset(existing?.media ?? []);
+		},
+		payload(eventId: string) {
+			return {
+				eventId,
+				excuseKind: effectiveExcuseKind,
+				category5k:
+					effectiveExcuseKind === "ABSENT_5K" ? effectiveCategory5k : null,
+				reason: reason.trim(),
+				evidenceUrl: evidenceUrl.trim() || null,
+				mediaIds: evidence.mediaIds,
+			};
+		},
+	};
+}
+
+type ExcuseForm = ReturnType<typeof useExcuseForm>;
+
+function ExcuseFormFields({
+	idPrefix,
+	form,
+	disabled,
+}: {
+	idPrefix: string;
+	form: ExcuseForm;
+	disabled: boolean;
+}) {
+	return (
+		<>
+			<div className="space-y-1">
+				<label htmlFor={`${idPrefix}-kind`} className="text-label">
+					Jenis Izin
+				</label>
+				<Select
+					id={`${idPrefix}-kind`}
+					value={form.excuseKind}
+					disabled={disabled || form.isPastEvent}
+					onChange={(e) => form.setExcuseKind(e.target.value as ExcuseKind)}
+				>
+					{EXCUSE_KIND_OPTIONS.map((kind) => (
+						<option key={kind} value={kind}>
+							{EXCUSE_KIND_LABELS[kind]}
+						</option>
+					))}
+				</Select>
+			</div>
+
+			{form.isPastEvent && (
+				<p className="rounded-lg border border-border bg-muted/40 px-3 py-2 text-caption text-text-secondary">
+					Event sudah berlalu — khusus izin kemalangan / kecelakaan / darurat
+					(5K).
+				</p>
+			)}
+
+			{form.excuseKind === "ABSENT_5K" && (
+				<div className="space-y-1">
+					<label htmlFor={`${idPrefix}-5k`} className="text-label">
+						Kategori 5K
+					</label>
+					<Select
+						id={`${idPrefix}-5k`}
+						value={form.category5k}
+						disabled={disabled}
+						onChange={(e) => form.setCategory5k(e.target.value)}
+					>
+						{form.category5kOptions.map((opt) => (
+							<option key={opt} value={opt}>
+								{opt}
+							</option>
+						))}
+					</Select>
+				</div>
+			)}
+
+			<div className="space-y-1">
+				<label htmlFor={`${idPrefix}-reason`} className="text-label">
+					Alasan Izin
+				</label>
+				<Textarea
+					id={`${idPrefix}-reason`}
+					rows={3}
+					disabled={disabled}
+					placeholder="Jelaskan alasan tidak dapat hadir atau terlambat…"
+					value={form.reason}
+					onChange={(e) => form.setReason(e.target.value)}
+				/>
+			</div>
+
+			<ExcuseEvidencePicker
+				id={`${idPrefix}-evidence`}
+				evidence={form.evidence}
+				disabled={disabled}
+			/>
+
+			<div className="space-y-1">
+				<label htmlFor={`${idPrefix}-link`} className="text-label">
+					Tautan Bukti Tambahan (Opsional)
+				</label>
+				<Input
+					id={`${idPrefix}-link`}
+					disabled={disabled}
+					placeholder="https://drive.google.com/…"
+					value={form.evidenceUrl}
+					onChange={(e) => form.setEvidenceUrl(e.target.value)}
+				/>
+			</div>
+		</>
+	);
+}
+
+function SheetFooter({
+	pending,
+	canSubmit,
+	busyEvidence,
+	onCancel,
+	onSubmit,
+}: {
+	pending: boolean;
+	canSubmit: boolean;
+	busyEvidence: boolean;
+	onCancel: () => void;
+	onSubmit: () => void;
+}) {
+	return (
+		<div className="grid grid-cols-2 gap-2">
+			<Button
+				type="button"
+				variant="outline"
+				size="lg"
+				disabled={pending}
+				onClick={onCancel}
+			>
+				Batal
+			</Button>
+			<Button
+				type="button"
+				size="lg"
+				loading={pending}
+				disabled={!canSubmit || pending}
+				leftIcon={<Send className="size-4" aria-hidden="true" />}
+				onClick={onSubmit}
+			>
+				{busyEvidence ? "Memproses bukti…" : "Kirim Izin"}
+			</Button>
+		</div>
+	);
+}
+
+function useSubmitExcuse(onDone: () => void) {
+	const queryClient = useQueryClient();
+	return useMutation({
+		...trpc.attendance.submitExcuseRequest.mutationOptions(),
+		onSuccess: () => {
+			toast.success("Pengajuan izin dikirim ke HCO.");
+			onDone();
+			return queryClient.invalidateQueries({
+				queryKey: trpc.attendance.pathKey(),
+			});
+		},
+		onError: (err) => toast.error(submitErrorMessage(err)),
+	});
+}
+
+function ExcuseSummaryRow({
+	title,
+	item,
+	onOpen,
+	children,
+}: {
+	title: ReactNode;
+	item: {
+		status: string;
+		excuseKind: string;
+		category5k: string | null;
+		reason: string;
+		reviewNote: string | null;
+		media: { id: string }[];
+	};
+	onOpen: () => void;
+	children?: ReactNode;
+}) {
+	const meta = excuseStatusMeta(item.status);
+	return (
+		<div className="space-y-1 rounded-xl border border-border p-3">
+			<div className="flex flex-wrap items-center justify-between gap-2">
+				<p className="font-semibold text-foreground text-label">{title}</p>
+				<StatusDot tone={meta.tone}>{meta.label}</StatusDot>
+			</div>
+			<p className="text-caption text-text-secondary">
+				{EXCUSE_KIND_LABELS[item.excuseKind] ?? item.excuseKind}
+				{item.category5k ? ` · ${item.category5k}` : ""}
+			</p>
+			<p className="line-clamp-2 text-body text-foreground">{item.reason}</p>
+			{item.reviewNote && (
+				<p className="text-caption text-text-secondary">
+					Catatan HCO: {item.reviewNote}
+				</p>
+			)}
+			<div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+				<span className="inline-flex items-center gap-1 text-caption text-text-secondary">
+					<Paperclip className="size-3.5" aria-hidden="true" />
+					{item.media.length} bukti
+				</span>
+				<div className="flex items-center gap-2">
+					{children}
+					<Button
+						type="button"
+						size="sm"
+						variant="outline"
+						leftIcon={<Eye className="size-3.5" aria-hidden="true" />}
+						onClick={onOpen}
+					>
+						Detail
+					</Button>
+				</div>
+			</div>
+		</div>
+	);
 }
 
 export function AttendanceExcuseSection() {
-	const queryClient = useQueryClient();
 	const [qrMode, setQrMode] = useState(false);
 	const [sheetOpen, setSheetOpen] = useState(false);
+	const [detailId, setDetailId] = useState<string | null>(null);
 
 	useEffect(() => {
 		const isQr =
@@ -66,10 +359,7 @@ export function AttendanceExcuseSection() {
 				trpcClient.attendance.list.query({ visibility: "NON_ARCHIVED" }),
 				trpcClient.attendance.ownHistory.query({ offset: 0, limit: 50 }),
 			]);
-			const byId = new Map<
-				string,
-				{ id: string; title: string; isPast: boolean }
-			>();
+			const byId = new Map<string, ExcuseEventOption>();
 			const now = Date.now();
 			if (listRes.status === "fulfilled") {
 				for (const ev of listRes.value.events) {
@@ -77,6 +367,7 @@ export function AttendanceExcuseSection() {
 						byId.set(ev.id, {
 							id: ev.id,
 							title: ev.title,
+							startsAt: new Date(ev.startsAt).getTime(),
 							isPast:
 								ev.status === "CLOSED" || new Date(ev.endsAt).getTime() <= now,
 						});
@@ -89,6 +380,7 @@ export function AttendanceExcuseSection() {
 						byId.set(item.event.id, {
 							id: item.event.id,
 							title: item.event.title,
+							startsAt: new Date(item.event.startsAt).getTime(),
 							isPast:
 								item.event.status === "CLOSED" ||
 								new Date(item.event.endsAt).getTime() <= now,
@@ -96,7 +388,7 @@ export function AttendanceExcuseSection() {
 					}
 				}
 			}
-			return [...byId.values()];
+			return sortExcuseEvents([...byId.values()]);
 		},
 		retry: false,
 		meta: { errorHandledLocally: true },
@@ -108,41 +400,24 @@ export function AttendanceExcuseSection() {
 		meta: { errorHandledLocally: true },
 	});
 
-	const [eventId, setEventId] = useState("");
-	const [excuseKind, setExcuseKind] = useState<
-		"LATE_EXCUSED" | "ABSENT_5K" | "ABSENT_NON_5K"
-	>("ABSENT_5K");
-	const [category5k, setCategory5k] = useState(DEFAULT_5K_OPTIONS[0] ?? "");
-	const [reason, setReason] = useState("");
-	const [evidenceUrl, setEvidenceUrl] = useState("");
-
+	const [pickedEventId, setPickedEventId] = useState("");
 	const eligibleEvents = (eventsQuery.data ?? []).filter((ev) =>
 		qrMode ? !ev.isPast : true,
 	);
+	// Default to the nearest upcoming/ongoing event until the user picks another.
+	const nearestEvent = eligibleEvents.find((ev) => !ev.isPast) ?? null;
+	const eventId = eligibleEvents.some((ev) => ev.id === pickedEventId)
+		? pickedEventId
+		: (nearestEvent?.id ?? "");
 	const selectedEvent = eligibleEvents.find((ev) => ev.id === eventId) ?? null;
-	const isPastSelected = Boolean(selectedEvent?.isPast);
-	const effectiveExcuseKind = isPastSelected ? "ABSENT_5K" : excuseKind;
-	const effective5kOptions = isPastSelected
-		? EMERGENCY_5K_OPTIONS
-		: DEFAULT_5K_OPTIONS;
-	const effectiveCategory5k = effective5kOptions.includes(category5k)
-		? category5k
-		: (effective5kOptions[0] ?? "");
+	const form = useExcuseForm(Boolean(selectedEvent?.isPast));
 
-	const submitExcuse = useMutation({
-		...trpc.attendance.submitExcuseRequest.mutationOptions(),
-		onSuccess: () => {
-			toast.success("Pengajuan izin dikirim ke HCO.");
-			setReason("");
-			setEvidenceUrl("");
-			setSheetOpen(false);
-			return queryClient.invalidateQueries({
-				queryKey: trpc.attendance.pathKey(),
-			});
-		},
-		onError: (err) => toast.error(eventErrorMessage(err)),
-	});
-
+	const closeSheet = () => {
+		setSheetOpen(false);
+		setPickedEventId("");
+		form.reset();
+	};
+	const submitExcuse = useSubmitExcuse(closeSheet);
 	const excuses = myExcusesQuery.data ?? [];
 
 	return (
@@ -157,7 +432,7 @@ export function AttendanceExcuseSection() {
 							<InfoTip label="Ketentuan pengajuan izin">
 								{qrMode
 									? "Mode Scan QR: pilih event yang sedang berlangsung. Verifikasi dilakukan HCO di Kelola Event."
-									: "Ajukan izin 5K/Non-5K/Terlambat sebelum event berakhir. Event yang sudah berlalu hanya menerima izin kemalangan / kecelakaan / darurat (5K)."}
+									: "Ajukan izin 5K/Non-5K/Terlambat sebelum event berakhir dengan bukti foto/video. Event yang sudah berlalu hanya menerima izin kemalangan / kecelakaan / darurat (5K)."}
 							</InfoTip>
 						</div>
 						<Button
@@ -176,81 +451,38 @@ export function AttendanceExcuseSection() {
 					) : excuses.length === 0 ? (
 						<ListMessage
 							title="Belum ada pengajuan izin"
-							description="Klik Ajukan Izin untuk mengirim keterangan ke HCO."
+							description="Klik Ajukan Izin untuk mengirim keterangan dan bukti ke HCO."
 						/>
 					) : (
-						excuses.map((item) => {
-							const meta = statusBadgeMeta(item.status);
-							return (
-								<div
-									key={item.id}
-									className="space-y-1 rounded-xl border border-border p-3"
-								>
-									<div className="flex flex-wrap items-center justify-between gap-2">
-										<p className="font-semibold text-foreground text-label">
-											{item.eventTitle}
-										</p>
-										<StatusDot tone={meta.tone}>{meta.label}</StatusDot>
-									</div>
-									<p className="text-caption text-text-secondary">
-										{EXCUSE_KIND_LABELS[item.excuseKind] ?? item.excuseKind}
-										{item.category5k ? ` · ${item.category5k}` : ""}
-									</p>
-									<p className="text-body text-foreground">{item.reason}</p>
-									{item.reviewNote && (
-										<p className="text-caption text-text-secondary">
-											Catatan HCO: {item.reviewNote}
-										</p>
-									)}
-								</div>
-							);
-						})
+						excuses.map((item) => (
+							<ExcuseSummaryRow
+								key={item.id}
+								title={item.eventTitle}
+								item={item}
+								onOpen={() => setDetailId(item.id)}
+							/>
+						))
 					)}
 				</CardContent>
 			</Card>
 
 			<BottomSheet
 				open={sheetOpen}
-				onOpenChange={setSheetOpen}
+				onOpenChange={(open) => (open ? setSheetOpen(true) : closeSheet())}
 				title="Ajukan Izin Kehadiran"
 				description={
 					qrMode
 						? "Pilih event aktif yang belum berakhir."
-						: "Pilih event dan lengkapi keterangan izin."
+						: "Pilih event dan lengkapi keterangan serta bukti izin."
 				}
 				footer={
-					<div className="grid grid-cols-2 gap-2">
-						<Button
-							type="button"
-							variant="outline"
-							size="lg"
-							disabled={submitExcuse.isPending}
-							onClick={() => setSheetOpen(false)}
-						>
-							Batal
-						</Button>
-						<Button
-							type="button"
-							size="lg"
-							loading={submitExcuse.isPending}
-							disabled={!eventId || !reason.trim() || submitExcuse.isPending}
-							leftIcon={<Send className="size-4" aria-hidden="true" />}
-							onClick={() =>
-								submitExcuse.mutate({
-									eventId,
-									excuseKind: effectiveExcuseKind,
-									category5k:
-										effectiveExcuseKind === "ABSENT_5K"
-											? effectiveCategory5k
-											: null,
-									reason: reason.trim(),
-									evidenceUrl: evidenceUrl.trim() || null,
-								})
-							}
-						>
-							Kirim Izin
-						</Button>
-					</div>
+					<SheetFooter
+						pending={submitExcuse.isPending}
+						canSubmit={Boolean(eventId) && form.canSubmit}
+						busyEvidence={form.evidence.busy}
+						onCancel={closeSheet}
+						onSubmit={() => submitExcuse.mutate(form.payload(eventId))}
+					/>
 				}
 			>
 				<div className="space-y-3">
@@ -261,99 +493,52 @@ export function AttendanceExcuseSection() {
 						<Select
 							id="att-exc-event"
 							value={eventId}
-							onChange={(e) => setEventId(e.target.value)}
+							disabled={submitExcuse.isPending}
+							onChange={(e) => setPickedEventId(e.target.value)}
 						>
-							<option value="">Pilih event yang mengundang Anda…</option>
-							{eligibleEvents.map((ev) => (
-								<option key={ev.id} value={ev.id}>
-									{ev.title}
-									{ev.isPast ? " (Sudah berlalu)" : ""}
+							{!nearestEvent && (
+								<option value="">
+									{eventsQuery.isLoading
+										? "Memuat event…"
+										: "Pilih event yang mengundang Anda…"}
 								</option>
-							))}
-						</Select>
-					</div>
-
-					<div className="space-y-1">
-						<label htmlFor="att-exc-kind" className="text-label">
-							Jenis Izin
-						</label>
-						<Select
-							id="att-exc-kind"
-							value={effectiveExcuseKind}
-							disabled={isPastSelected}
-							onChange={(e) =>
-								setExcuseKind(
-									e.target.value as
-										| "LATE_EXCUSED"
-										| "ABSENT_5K"
-										| "ABSENT_NON_5K",
-								)
-							}
-						>
-							<option value="ABSENT_5K">
-								Izin Tidak Hadir 5K (4 / 2.4 poin)
-							</option>
-							<option value="ABSENT_NON_5K">
-								Izin Tidak Hadir Non-5K (3 / 1.8 poin)
-							</option>
-							<option value="LATE_EXCUSED">
-								Izin Terlambat (8/6 atau 4.8/3.6 poin)
-							</option>
-						</Select>
-					</div>
-
-					{isPastSelected && (
-						<p className="rounded-lg border border-border bg-muted/40 px-3 py-2 text-caption text-text-secondary">
-							Event sudah berlalu — khusus izin kemalangan / kecelakaan /
-							darurat (5K).
-						</p>
-					)}
-
-					{effectiveExcuseKind === "ABSENT_5K" && (
-						<div className="space-y-1">
-							<label htmlFor="att-exc-5k" className="text-label">
-								Kategori 5K
-							</label>
-							<Select
-								id="att-exc-5k"
-								value={effectiveCategory5k}
-								onChange={(e) => setCategory5k(e.target.value)}
-							>
-								{effective5kOptions.map((opt) => (
-									<option key={opt} value={opt}>
-										{opt}
+							)}
+							{eligibleEvents.map((ev) => {
+								const date = formatEventDate(ev.startsAt);
+								const tag =
+									ev.id === nearestEvent?.id
+										? " · Terdekat"
+										: ev.isPast
+											? " · Sudah berlalu"
+											: "";
+								return (
+									<option key={ev.id} value={ev.id}>
+										{ev.title}
+										{date ? ` — ${date}` : ""}
+										{tag}
 									</option>
-								))}
-							</Select>
-						</div>
-					)}
-
-					<div className="space-y-1">
-						<label htmlFor="att-exc-reason" className="text-label">
-							Alasan Izin
-						</label>
-						<Textarea
-							id="att-exc-reason"
-							rows={3}
-							placeholder="Jelaskan alasan tidak dapat hadir atau terlambat…"
-							value={reason}
-							onChange={(e) => setReason(e.target.value)}
-						/>
+								);
+							})}
+						</Select>
+						{nearestEvent && eventId === nearestEvent.id && (
+							<p className="text-caption text-text-secondary">
+								Otomatis dipilih kegiatan terdekat berikutnya. Ganti jika izin
+								untuk event lain.
+							</p>
+						)}
 					</div>
-
-					<div className="space-y-1">
-						<label htmlFor="att-exc-evidence" className="text-label">
-							Tautan Bukti (Opsional)
-						</label>
-						<Input
-							id="att-exc-evidence"
-							placeholder="https://drive.google.com/…"
-							value={evidenceUrl}
-							onChange={(e) => setEvidenceUrl(e.target.value)}
-						/>
-					</div>
+					<ExcuseFormFields
+						idPrefix="att-exc"
+						form={form}
+						disabled={submitExcuse.isPending}
+					/>
 				</div>
 			</BottomSheet>
+
+			<ExcuseDetailSheet
+				excuseId={detailId}
+				onOpenChange={(open) => !open && setDetailId(null)}
+			/>
 		</div>
 	);
 }
@@ -365,48 +550,23 @@ export function EventExcuseSubmitCard({
 	eventId: string;
 	isPastEvent?: boolean;
 }) {
-	const queryClient = useQueryClient();
 	const [sheetOpen, setSheetOpen] = useState(false);
+	const [detailId, setDetailId] = useState<string | null>(null);
 	const myExcusesQuery = useQuery({
 		...trpc.attendance.listMyExcuseRequests.queryOptions(),
 		retry: false,
 		meta: { errorHandledLocally: true },
 	});
-
-	const [excuseKind, setExcuseKind] = useState<
-		"LATE_EXCUSED" | "ABSENT_5K" | "ABSENT_NON_5K"
-	>("ABSENT_5K");
-	const [category5k, setCategory5k] = useState(
-		(isPastEvent ? EMERGENCY_5K_OPTIONS : DEFAULT_5K_OPTIONS)[0] ?? "",
-	);
-	const effectiveExcuseKind = isPastEvent ? "ABSENT_5K" : excuseKind;
-	const effective5kOptions = isPastEvent
-		? EMERGENCY_5K_OPTIONS
-		: DEFAULT_5K_OPTIONS;
-	const effectiveCategory5k = effective5kOptions.includes(category5k)
-		? category5k
-		: (effective5kOptions[0] ?? "");
-	const [reason, setReason] = useState("");
-	const [evidenceUrl, setEvidenceUrl] = useState("");
-
-	const submitExcuse = useMutation({
-		...trpc.attendance.submitExcuseRequest.mutationOptions(),
-		onSuccess: () => {
-			toast.success("Pengajuan izin dikirim ke HCO.");
-			setReason("");
-			setEvidenceUrl("");
-			setSheetOpen(false);
-			return queryClient.invalidateQueries({
-				queryKey: trpc.attendance.pathKey(),
-			});
-		},
-		onError: (err) => toast.error(eventErrorMessage(err)),
-	});
-
+	const form = useExcuseForm(isPastEvent);
 	const existing = (myExcusesQuery.data ?? []).find(
 		(item) => item.eventId === eventId,
 	);
-	const existingMeta = existing ? statusBadgeMeta(existing.status) : null;
+
+	const closeSheet = () => {
+		setSheetOpen(false);
+		form.reset();
+	};
+	const submitExcuse = useSubmitExcuse(closeSheet);
 
 	return (
 		<>
@@ -419,8 +579,8 @@ export function EventExcuseSubmitCard({
 							</h2>
 							<InfoTip label="Ketentuan izin event">
 								{isPastEvent
-									? "Event sudah berlalu: hanya izin kemalangan / kecelakaan / darurat (5K). Diverifikasi HCO di Kelola Event."
-									: "Ajukan izin jika berhalangan hadir atau terlambat pada event ini. Diverifikasi HCO di Kelola Event."}
+									? "Event sudah berlalu: hanya izin kemalangan / kecelakaan / darurat (5K) dengan bukti foto/video. Diverifikasi HCO di Kelola Event."
+									: "Ajukan izin dengan bukti foto/video jika berhalangan hadir atau terlambat pada event ini. Diverifikasi HCO di Kelola Event."}
 							</InfoTip>
 						</div>
 						{existing?.status !== "APPROVED" && (
@@ -429,285 +589,101 @@ export function EventExcuseSubmitCard({
 								size="sm"
 								variant={existing ? "outline" : "primary"}
 								leftIcon={<Plus className="size-4" aria-hidden="true" />}
-								onClick={() => setSheetOpen(true)}
+								onClick={() => {
+									// Updating keeps the evidence already attached unless removed.
+									form.reset(existing);
+									setSheetOpen(true);
+								}}
 							>
 								{existing ? "Perbarui Izin" : "Ajukan Izin"}
 							</Button>
 						)}
 					</div>
 				</CardHeader>
-				{existing && existingMeta && (
+				{existing && (
 					<CardContent>
-						<div className="space-y-1 rounded-xl border border-border p-3">
-							<div className="flex flex-wrap items-center justify-between gap-2">
-								<p className="font-semibold text-foreground text-label">
-									{EXCUSE_KIND_LABELS[existing.excuseKind] ??
-										existing.excuseKind}
-									{existing.category5k ? ` · ${existing.category5k}` : ""}
-								</p>
-								<StatusDot tone={existingMeta.tone}>
-									{existingMeta.label}
-								</StatusDot>
-							</div>
-							<p className="text-body text-foreground">{existing.reason}</p>
-							{existing.reviewNote && (
-								<p className="text-caption text-text-secondary">
-									Catatan HCO: {existing.reviewNote}
-								</p>
-							)}
-						</div>
+						<ExcuseSummaryRow
+							title="Pengajuan Anda"
+							item={existing}
+							onOpen={() => setDetailId(existing.id)}
+						/>
 					</CardContent>
 				)}
 			</Card>
 
 			<BottomSheet
 				open={sheetOpen}
-				onOpenChange={setSheetOpen}
+				onOpenChange={(open) => (open ? setSheetOpen(true) : closeSheet())}
 				title={existing ? "Perbarui Pengajuan Izin" : "Ajukan Izin Event"}
 				description="Izin akan diverifikasi HCO pada menu Kelola Event."
 				footer={
-					<div className="grid grid-cols-2 gap-2">
-						<Button
-							type="button"
-							variant="outline"
-							size="lg"
-							disabled={submitExcuse.isPending}
-							onClick={() => setSheetOpen(false)}
-						>
-							Batal
-						</Button>
-						<Button
-							type="button"
-							size="lg"
-							loading={submitExcuse.isPending}
-							disabled={!reason.trim() || submitExcuse.isPending}
-							leftIcon={<Send className="size-4" aria-hidden="true" />}
-							onClick={() =>
-								submitExcuse.mutate({
-									eventId,
-									excuseKind: effectiveExcuseKind,
-									category5k:
-										effectiveExcuseKind === "ABSENT_5K"
-											? effectiveCategory5k
-											: null,
-									reason: reason.trim(),
-									evidenceUrl: evidenceUrl.trim() || null,
-								})
-							}
-						>
-							Kirim Izin
-						</Button>
-					</div>
+					<SheetFooter
+						pending={submitExcuse.isPending}
+						canSubmit={form.canSubmit}
+						busyEvidence={form.evidence.busy}
+						onCancel={closeSheet}
+						onSubmit={() => submitExcuse.mutate(form.payload(eventId))}
+					/>
 				}
 			>
 				<div className="space-y-3">
-					<div className="space-y-1">
-						<label htmlFor="ev-exc-kind" className="text-label">
-							Jenis Izin
-						</label>
-						<Select
-							id="ev-exc-kind"
-							value={effectiveExcuseKind}
-							disabled={isPastEvent}
-							onChange={(e) =>
-								setExcuseKind(
-									e.target.value as
-										| "LATE_EXCUSED"
-										| "ABSENT_5K"
-										| "ABSENT_NON_5K",
-								)
-							}
-						>
-							<option value="ABSENT_5K">
-								Izin Tidak Hadir 5K (4 / 2.4 poin)
-							</option>
-							<option value="ABSENT_NON_5K">
-								Izin Tidak Hadir Non-5K (3 / 1.8 poin)
-							</option>
-							<option value="LATE_EXCUSED">
-								Izin Terlambat (8/6 atau 4.8/3.6 poin)
-							</option>
-						</Select>
-					</div>
-
-					{isPastEvent && (
-						<p className="rounded-lg border border-border bg-muted/40 px-3 py-2 text-caption text-text-secondary">
-							Event sudah berlalu — khusus izin kemalangan / kecelakaan /
-							darurat (5K).
-						</p>
-					)}
-
-					{effectiveExcuseKind === "ABSENT_5K" && (
-						<div className="space-y-1">
-							<label htmlFor="ev-exc-5k" className="text-label">
-								Kategori 5K
-							</label>
-							<Select
-								id="ev-exc-5k"
-								value={effectiveCategory5k}
-								onChange={(e) => setCategory5k(e.target.value)}
-							>
-								{effective5kOptions.map((opt) => (
-									<option key={opt} value={opt}>
-										{opt}
-									</option>
-								))}
-							</Select>
-						</div>
-					)}
-
-					<div className="space-y-1">
-						<label htmlFor="ev-exc-reason" className="text-label">
-							Alasan Izin
-						</label>
-						<Textarea
-							id="ev-exc-reason"
-							rows={3}
-							placeholder="Jelaskan alasan tidak dapat hadir atau terlambat…"
-							value={reason}
-							onChange={(e) => setReason(e.target.value)}
-						/>
-					</div>
-
-					<div className="space-y-1">
-						<label htmlFor="ev-exc-evidence" className="text-label">
-							Tautan Bukti (Opsional)
-						</label>
-						<Input
-							id="ev-exc-evidence"
-							placeholder="https://drive.google.com/…"
-							value={evidenceUrl}
-							onChange={(e) => setEvidenceUrl(e.target.value)}
-						/>
-					</div>
+					<ExcuseFormFields
+						idPrefix="ev-exc"
+						form={form}
+						disabled={submitExcuse.isPending}
+					/>
 				</div>
 			</BottomSheet>
+
+			<ExcuseDetailSheet
+				excuseId={detailId}
+				onOpenChange={(open) => !open && setDetailId(null)}
+			/>
 		</>
 	);
 }
 
-export function EventExcuseReviewSection({ eventId }: { eventId: string }) {
-	const queryClient = useQueryClient();
-	const [reviewNotes, setReviewNotes] = useState<Record<string, string>>({});
-
+/** HCO list of all excuses for one event; decisions are made in the detail view, next to the evidence. */
+export function EventExcuseReviewSection({
+	eventId,
+	onOpenDetail,
+}: {
+	eventId: string;
+	onOpenDetail: (excuseId: string) => void;
+}) {
 	const excusesQuery = useQuery({
 		...trpc.attendance.listEventExcuseRequests.queryOptions({ eventId }),
 		retry: false,
 		meta: { errorHandledLocally: true },
 	});
 
-	const reviewExcuse = useMutation({
-		...trpc.attendance.reviewExcuseRequest.mutationOptions(),
-		onSuccess: () => {
-			toast.success("Verifikasi izin event diperbarui.");
-			return Promise.all([
-				queryClient.invalidateQueries({
-					queryKey: trpc.attendance.pathKey(),
-				}),
-				queryClient.invalidateQueries({
-					queryKey: trpc.penilaian.pathKey(),
-				}),
-			]);
-		},
-		onError: (err) => toast.error(eventErrorMessage(err)),
-	});
-
 	if (excusesQuery.isPending || excusesQuery.error) return null;
 	const rows = excusesQuery.data ?? [];
 	if (rows.length === 0) return null;
+	const pending = rows.filter((row) => row.status === "PENDING").length;
 
 	return (
 		<div className="mt-4 space-y-3 border-border border-t pt-4">
 			<div className="flex items-center gap-1.5">
 				<FileCheck2 className="size-4 text-primary" aria-hidden="true" />
 				<h3 className="font-semibold text-foreground text-subtitle">
-					Verifikasi Izin Kehadiran ({rows.length})
+					Verifikasi Izin Kehadiran ({rows.length}
+					{pending ? ` · ${pending} menunggu` : ""})
 				</h3>
 				<InfoTip label="Dampak verifikasi izin">
-					Izin disetujui otomatis menyesuaikan poin (5K = 4, Non-5K = 3,
-					Terlambat = 8/6). Jika ditolak, dihitung tidak hadir / tanpa izin.
+					Buka detail untuk melihat bukti sebelum menyetujui. Izin disetujui
+					otomatis menyesuaikan poin; jika ditolak, dihitung tidak hadir / tanpa
+					izin.
 				</InfoTip>
 			</div>
-			{rows.map((item) => {
-				const meta = statusBadgeMeta(item.status);
-				return (
-					<div
-						key={item.id}
-						className="space-y-2 rounded-xl border border-border p-3"
-					>
-						<div className="flex flex-wrap items-center justify-between gap-2">
-							<div>
-								<p className="font-semibold text-foreground text-label">
-									{item.userName}
-								</p>
-								<p className="text-caption text-text-secondary">
-									{EXCUSE_KIND_LABELS[item.excuseKind] ?? item.excuseKind}
-									{item.category5k ? ` · ${item.category5k}` : ""}
-								</p>
-							</div>
-							<StatusDot tone={meta.tone}>{meta.label}</StatusDot>
-						</div>
-						<p className="text-body text-foreground">{item.reason}</p>
-						{item.evidenceUrl && (
-							<a
-								href={item.evidenceUrl}
-								target="_blank"
-								rel="noreferrer"
-								className="inline-block text-caption text-primary underline"
-							>
-								Lihat bukti pendukung
-							</a>
-						)}
-						{item.status === "PENDING" && (
-							<div className="flex flex-col gap-2 pt-1 sm:flex-row sm:items-center">
-								<Input
-									placeholder="Catatan verifikasi (opsional)…"
-									value={reviewNotes[item.id] ?? ""}
-									onChange={(e) =>
-										setReviewNotes((prev) => ({
-											...prev,
-											[item.id]: e.target.value,
-										}))
-									}
-								/>
-								<div className="flex shrink-0 gap-2">
-									<Button
-										type="button"
-										size="sm"
-										disabled={reviewExcuse.isPending}
-										leftIcon={<Check className="size-3.5" aria-hidden="true" />}
-										onClick={() =>
-											reviewExcuse.mutate({
-												excuseId: item.id,
-												decision: "APPROVED",
-												reviewNote: reviewNotes[item.id]?.trim() || undefined,
-											})
-										}
-									>
-										Setujui
-									</Button>
-									<Button
-										type="button"
-										size="sm"
-										variant="outline"
-										disabled={reviewExcuse.isPending}
-										leftIcon={<X className="size-3.5" aria-hidden="true" />}
-										onClick={() =>
-											reviewExcuse.mutate({
-												excuseId: item.id,
-												decision: "REJECTED",
-												reviewNote: reviewNotes[item.id]?.trim() || undefined,
-											})
-										}
-									>
-										Tolak
-									</Button>
-								</div>
-							</div>
-						)}
-					</div>
-				);
-			})}
+			{rows.map((item) => (
+				<ExcuseSummaryRow
+					key={item.id}
+					title={item.userName}
+					item={item}
+					onOpen={() => onOpenDetail(item.id)}
+				/>
+			))}
 		</div>
 	);
 }

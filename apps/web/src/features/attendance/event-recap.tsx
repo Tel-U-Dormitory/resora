@@ -46,7 +46,31 @@ import {
 } from "../../components/event-feedback";
 import { refreshAttendanceQueries } from "../../utils/internal-event-queries";
 import { participantPage } from "../../utils/participant-page";
+import { ExcuseDetailSheet } from "./excuse-detail";
+import { excuseStatusMeta } from "./excuse-labels";
 import { EventExcuseReviewSection } from "./excuse-requests";
+
+function ExcuseChip({
+	excuse,
+	onOpen,
+}: {
+	excuse: NonNullable<Participant["excuse"]>;
+	onOpen: (() => void) | null;
+}) {
+	const meta = excuseStatusMeta(excuse.status);
+	const label = `Izin · ${meta.label}`;
+	if (!onOpen)
+		return <p className="text-caption text-text-secondary">{label}</p>;
+	return (
+		<button
+			type="button"
+			onClick={onOpen}
+			className="text-caption text-primary underline underline-offset-2"
+		>
+			{label} · Lihat detail
+		</button>
+	);
+}
 
 type Participant =
 	inferRouterOutputs<AppRouter>["attendance"]["recap"]["participants"][number];
@@ -372,6 +396,7 @@ export default function EventRecap({ eventId }: { eventId: string }) {
 	const [audit, setAudit] = useState<Participant | null>(null);
 	const [exporting, setExporting] = useState(false);
 	const [filterSheetOpen, setFilterSheetOpen] = useState(false);
+	const [excuseDetailId, setExcuseDetailId] = useState<string | null>(null);
 	if (recap.isPending) return <p role="status">Memuat rekap kehadiran…</p>;
 	if (recap.error)
 		return (
@@ -516,6 +541,11 @@ export default function EventRecap({ eventId }: { eventId: string }) {
 							name: "Belum hadir",
 							value: counts.pending,
 							token: "--warning-fill",
+						},
+						{
+							name: "Izin",
+							value: counts.excused,
+							token: "--chart-5",
 						},
 						{
 							name: "Tidak hadir",
@@ -696,8 +726,18 @@ export default function EventRecap({ eventId }: { eventId: string }) {
 											{row.buildingName ? ` · ${row.buildingName}` : ""}
 										</p>
 									</div>
-									<span className="shrink-0 whitespace-nowrap">
+									<span className="flex shrink-0 flex-col items-end gap-1 whitespace-nowrap">
 										<StatusBadge status={row.presence} />
+										{row.excuse && (
+											<ExcuseChip
+												excuse={row.excuse}
+												onOpen={
+													canManual
+														? () => setExcuseDetailId(row.excuse?.id ?? null)
+														: null
+												}
+											/>
+										)}
 									</span>
 								</div>
 								<div className="flex items-center justify-between gap-2">
@@ -825,6 +865,19 @@ export default function EventRecap({ eventId }: { eventId: string }) {
 										</td>
 										<td className="p-3">
 											<StatusBadge status={row.presence} />
+											{row.excuse && (
+												<div className="mt-1">
+													<ExcuseChip
+														excuse={row.excuse}
+														onOpen={
+															canManual
+																? () =>
+																		setExcuseDetailId(row.excuse?.id ?? null)
+																: null
+														}
+													/>
+												</div>
+											)}
 										</td>
 										<td className="whitespace-nowrap p-3">
 											{row.attendanceAt
@@ -952,7 +1005,16 @@ export default function EventRecap({ eventId }: { eventId: string }) {
 						/>
 					</RecapDialog>
 				)}
-				{canManual && <EventExcuseReviewSection eventId={eventId} />}
+				{canManual && (
+					<EventExcuseReviewSection
+						eventId={eventId}
+						onOpenDetail={setExcuseDetailId}
+					/>
+				)}
+				<ExcuseDetailSheet
+					excuseId={excuseDetailId}
+					onOpenChange={(open) => !open && setExcuseDetailId(null)}
+				/>
 			</CardContent>
 		</Card>
 	);

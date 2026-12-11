@@ -36,6 +36,11 @@ const statuses: Record<
 		tone: "danger",
 		style: "bg-[var(--danger-tint)] text-danger border-border",
 	},
+	EXCUSED: {
+		label: "Izin",
+		tone: "info",
+		style: "bg-[var(--info-tint)] text-info border-border",
+	},
 	DRAFT: {
 		label: "Draft",
 		tone: "neutral",

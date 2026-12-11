@@ -110,9 +110,9 @@ Authorized HCO manages event, QR, radius, reporting and explicit closure. The in
 | QR | Static, unpredictable, session-bound with validated event/context association; default **6 hours from activation**, configurable, revocable/reissuable explicitly; no automatic rotation. |
 | Geofence | HCO selects Dorm Hall (latitude **-6.9712891**, longitude **107.628339**) by default or places/drags a pin on the provided map; existing event coordinates are preserved when editing. HCO sets radius; **20 m default**, configurable. Backend calculates distance; browser GPS is untrusted. Runtime accepts accuracy <=40 m (one backend constant); radius is configurable only in DRAFT and frozen at publication. |
 | Check-in time | Scan allowed **before scheduled start and after scheduled end**, as long as session and QR are still active/valid. |
-| Timing & excuses | `EARLY` before start; `ON_TIME` from start through start + grace **inclusive**; `LATE` afterward (**15-minute default grace**). Verified `attendance_excuse_requests` (`LATE_EXCUSED`, `ABSENT_5K`, `ABSENT_NON_5K`) are managed by HCO in Kelola Event → Tab Kehadiran. |
+| Timing & excuses | `EARLY` before start; `ON_TIME` from start through start + grace **inclusive**; `LATE` afterward (**15-minute default grace**). Verified `attendance_excuse_requests` (`LATE_EXCUSED`, `ABSENT_5K`, `ABSENT_NON_5K`) are managed by HCO in Kelola Event → Tab Kehadiran. Every excuse requires **at least one photo/video evidence file** (max 3) stored in private object storage; a link is optional extra evidence (see *Perizinan kehadiran dengan bukti*, 2026-12-11). |
 | Manual entry / correction | **KADEP HCO or explicit eligible SUPERADMIN**, mandatory reason, overridable effective `attendance_at`, immutable `recorded_at`, preserved original source and append-only before/after audit. |
-| Presence | Record exists → `PRESENT`; missing record → `PENDING` until HCO explicitly closes event, then `ABSENT`. Expired QR/end of schedule alone does not close event. |
+| Presence | Record exists → `PRESENT`; missing record → `PENDING` until HCO explicitly closes event, then `ABSENT`. A missing record with a **pending or approved absence excuse** (`ABSENT_5K`/`ABSENT_NON_5K`) is reported as `EXCUSED` ("Izin"); late excuses and rejected excuses keep the base status. Expired QR/end of schedule alone does not close event. |
 | Reports | HCO sees and exports **every invited SR**, including pending/absent; CSV required, XLSX optional; SR sees only own event/history. |
 
 If location access is denied, inaccurate, or out of range, there is no automatic bypass; SR must contact KADEP HCO for auditable manual handling. Published events also support `visibility` (`VISIBLE`/`HIDDEN`/`ARCHIVED`), `attendanceScoringMode`, `activityClassification`, `organizationContext`/`committeeId`, and audited `EventEditAuditState` updates (`startsAt`, `endsAt`, `rosterCriteria`, `session`) when authorized.
@@ -490,3 +490,21 @@ Sumber kedua flow Broadcast: [feed/widget/inbox](../../../apps/web/src/features/
 - Penelusuran meliputi route, layout guard, handler, state UI, validasi frontend, query/mutasi dan tautan sumber; tidak menjalankan tindakan terhadap akun/data nyata.
 - Tidak dilakukan browser, screenshot, pengujian perangkat/kamera/GPS, panggilan API, akses database, migrasi, seed atau deployment. Kebenaran runtime, penegakan izin server, download aktual, serta transisi serentak masih perlu verifikasi sesuai acceptance/UAT.
 - Teks historis tentang mahasiswa umum, owner registrasi, policy akurasi lama, dan ruang lingkup rilis tetap dibaca sebagai kebutuhan/keputusan terdahulu; snapshot frontend ini tidak mengubahnya diam-diam. Fitur tanpa permukaan frontend (misalnya provisioning melalui alat operator), waiting list peserta, konfirmasi ulang peserta, pemilihan kelas oleh peserta, dan rekap konfirmasi/kehadiran pendaftaran tidak diklaim sebagai flow yang sudah tersedia.
+
+## Perizinan kehadiran dengan bukti — approved scope (2026-12-11)
+
+Disetujui PM pada 11 Desember 2026. Melengkapi aturan izin di [PRD Penilaian §4](../penilaian/prd.md); poin kehadiran tetap hanya memakai izin `APPROVED`.
+
+| Aturan | Keputusan |
+| --- | --- |
+| Pemilihan event | Form izin di `/attendance/history` otomatis memilih **kegiatan terdekat berikutnya** (belum berakhir). Daftar event diurutkan: mendatang/berlangsung (terdekat dulu), lalu yang sudah berlalu (terbaru dulu), masing-masing dengan tanggal. |
+| Label | Jenis izin dan kategori 5K **tidak** menampilkan detail poin. |
+| Bukti wajib | Minimal **1**, maksimal **3** file foto (JPG/PNG/WebP) atau video (MP4/WebM/MOV). Tautan bukti tetap opsional sebagai tambahan. Video maksimal **60 detik**. |
+| Penyimpanan | File diunggah langsung ke **bucket privat object storage (R2)** via signed PUT, lalu diverifikasi server (signature/struktur container, ukuran ≤ 15 MB) sebelum dipakai. Tidak pernah publik; dibaca lewat signed URL berumur pendek. |
+| Kompresi | Perangkat pengguna mengompres sebelum unggah: foto → JPEG sisi terpanjang 1280 px, kualitas 0,7; video → sisi terpanjang 854 px (±480p), ±600 kbps video + 48 kbps audio. |
+| Pemutaran video | Streaming progresif berbasis HTTP Range (206) seperti pengiriman bertahap YouTube: hanya header yang dimuat saat detail dibuka, potongan berikutnya diambil saat diputar/di-seek. Media hanya dimuat saat detail izin dibuka. |
+| Rekap HCO | Di **Kelola Event → Tab Kehadiran**, peserta yang mengajukan izin langsung terlihat: status `Izin` (absensi) atau status dasar + penanda izin (terlambat/ditolak), donut menambah segmen **Izin**, dan HCO dapat membuka **detail izin** (jenis, kategori, alasan, bukti foto/video, catatan) serta Setujui/Tolak dari detail tersebut. |
+| Akses | Detail izin hanya untuk pemilik izin dan peninjau HCO (aturan akses verifikasi yang sama); peninjau tidak dapat memverifikasi izinnya sendiri. |
+| Data lama | Izin yang diajukan sebelum aturan ini tetap sah tanpa file; detail menampilkan "tidak ada file bukti". Memperbarui izin wajib menyertakan bukti. |
+
+**TBD:** pembersihan otomatis file bukti yang diunggah tetapi tidak pernah dikirim (yatim), serta masa retensi file bukti setelah periode penilaian final.

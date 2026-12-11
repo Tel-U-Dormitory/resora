@@ -869,6 +869,9 @@ Review the schema and unresolved policy for that slice before implementation.
 Keep rollout/verification status in Jira; do not mark these tasks complete from
 this architecture amendment.
 
+
+**Attendance excuse evidence (2026-12-11).** Attendance owns `attendance_excuse_media` and `attendance_excuse_upload_intents` and reuses this pipeline for photo/video evidence (max 3 files, 15 MB after on-device compression, video ≤ 60 s). Video bytes are checked at container level by the shared `packages/api/src/utils/uploaded-video.ts` (no server transcoding; the server may run serverless). The browser compresses video with `MediaRecorder` over a downscaled canvas (`apps/web/src/utils/video-compress.ts`). Signed GET URLs accept an optional expiry (default 60 s, capped at 1 h); excuse media uses 30 min so ranged (HTTP 206) progressive playback keeps working, and URLs are signed only by `attendance.excuseDetail`. Details: [NEED-001 implementation §9a](modules/need-001/implementation.md).
+
 ### 10.4 CMS Website (P1-02) — implemented 2026-11-30
 
 The public landing page is a separate service and stack; RESORA provides only the

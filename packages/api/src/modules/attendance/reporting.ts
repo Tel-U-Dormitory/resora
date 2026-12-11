@@ -30,7 +30,15 @@ import {
 	type RecapFilters,
 } from "./attendance.contracts";
 import { auditHistorySchema, ownHistorySchema } from "./attendance.inputs";
-import { attendanceCsv, reportAttendance } from "./reporting-policy";
+import {
+	readEventExcuseSummaries,
+	readOwnExcuseSummaries,
+} from "./attendance-excuse.service";
+import {
+	attendanceCsv,
+	excusedPresence,
+	reportAttendance,
+} from "./reporting-policy";
 
 const recordFields = {
 	id: attendanceRecords.id,
@@ -97,21 +105,28 @@ export async function recap(
 				.from(attendanceRecords)
 				.where(eq(attendanceRecords.sessionId, context.session.id));
 			const byUser = new Map(records.map((record) => [record.userId, record]));
+			const excuses = await readEventExcuseSummaries(tx, eventId);
 			const rows = invitations.map((participant) => ({
 				participant,
 				record: byUser.get(participant.userId) ?? null,
+				excuse: excuses.get(participant.userId) ?? null,
 			}));
-			const participants = rows.map(({ participant, record }) => ({
-				...participant,
-				committeeDivision: participant.committeeDivision ?? null,
-				committeePosition: participant.committeePosition ?? null,
-				...reportAttendance(
+			const participants = rows.map(({ participant, record, excuse }) => {
+				const attendance = reportAttendance(
 					record,
 					context.event.status,
 					context.event.startsAt,
 					context.session.lateGraceMinutes,
-				),
-			}));
+				);
+				return {
+					...participant,
+					committeeDivision: participant.committeeDivision ?? null,
+					committeePosition: participant.committeePosition ?? null,
+					...attendance,
+					presence: excusedPresence(attendance.presence, excuse),
+					excuse,
+				};
+			});
 			const positionLabels =
 				context.event.organizationContext === "COMMITTEE"
 					? Object.fromEntries(
@@ -139,6 +154,8 @@ export async function recap(
 					pending: participants.filter((row) => row.presence === "PENDING")
 						.length,
 					absent: participants.filter((row) => row.presence === "ABSENT")
+						.length,
+					excused: participants.filter((row) => row.presence === "EXCUSED")
 						.length,
 				},
 				participants,
@@ -215,6 +232,11 @@ export async function ownHistory(
 			const byEvent = new Map(
 				attendance.map((row) => [row.session.internalEventId, row]),
 			);
+			const excuses = await readOwnExcuseSummaries(
+				tx,
+				identity.userId,
+				eventIds,
+			);
 			const rows = events.map(({ event }) => {
 				const data = byEvent.get(event.id);
 				if (!data) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR" });
@@ -222,13 +244,24 @@ export async function ownHistory(
 					event,
 					grace: data.session.lateGraceMinutes,
 					record: data.record,
+					excuse: excuses.get(event.id) ?? null,
 				};
 			});
 			return {
-				items: rows.slice(0, limit).map(({ event, grace, record }) => ({
-					event,
-					...reportAttendance(record, event.status, event.startsAt, grace),
-				})),
+				items: rows.slice(0, limit).map(({ event, grace, record, excuse }) => {
+					const attendance = reportAttendance(
+						record,
+						event.status,
+						event.startsAt,
+						grace,
+					);
+					return {
+						event,
+						...attendance,
+						presence: excusedPresence(attendance.presence, excuse),
+						excuse,
+					};
+				}),
 				nextOffset: rows.length > limit ? offset + limit : null,
 			};
 		},

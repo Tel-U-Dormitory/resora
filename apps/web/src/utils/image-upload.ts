@@ -32,7 +32,13 @@ export function isUploadableImage(file: Blob) {
  * upload and drops EXIF metadata such as GPS position; transparency is flattened
  * onto white so it does not turn black in JPEG.
  */
-export async function prepareImageForUpload(file: File, label = "Foto") {
+export async function prepareImageForUpload(
+	file: File,
+	label = "Foto",
+	options: { maxEdge?: number; quality?: number } = {},
+) {
+	const maxEdge = options.maxEdge ?? MAX_EDGE;
+	const quality = options.quality ?? JPEG_QUALITY;
 	if (!isUploadableImage(file))
 		throw new ImageUploadError(
 			`${label} harus berformat JPG, PNG, atau WebP dengan ukuran maksimal 10 MB.`,
@@ -43,7 +49,7 @@ export async function prepareImageForUpload(file: File, label = "Foto") {
 		throw new ImageUploadError(`${label} tidak bisa dibaca. Pilih file lain.`);
 	});
 	try {
-		const scale = Math.min(1, MAX_EDGE / Math.max(bitmap.width, bitmap.height));
+		const scale = Math.min(1, maxEdge / Math.max(bitmap.width, bitmap.height));
 		const canvas = document.createElement("canvas");
 		canvas.width = Math.max(1, Math.round(bitmap.width * scale));
 		canvas.height = Math.max(1, Math.round(bitmap.height * scale));
@@ -66,7 +72,7 @@ export async function prepareImageForUpload(file: File, label = "Foto") {
 								),
 							),
 				"image/jpeg",
-				JPEG_QUALITY,
+				quality,
 			),
 		);
 	} finally {
