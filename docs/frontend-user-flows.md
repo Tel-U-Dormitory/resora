@@ -51,14 +51,14 @@ Baris berkelompok berikut menyebut setiap path dari file halaman yang ditemukan,
 | `/ditmawa/[halaman]` | Ditmawa: `organisasi`, `kegiatan`, `kehadiran`, `kinerja`, `pelanggaran`, `kebersihan`, `berita-acara`; slug lain 404 |
 | `/events` | NEED-001; agenda, manage, DT, pendaftaran dan riwayat lewat parameter `view` |
 | `/events/new` | NEED-001; draft biasa, DT atau registrasi lewat parameter |
-| `/events/[eventId]` | NEED-001; detail/kelola/absensi, kartu registrasi, perizinan event (modal), verifikasi izin HCO (tab Kehadiran), dan penilaian event |
+| `/events/[eventId]` | NEED-001; detail/kelola/absensi, kartu registrasi, perizinan event (modal, bukti foto/video wajib), status `Izin` + detail izin dan verifikasi HCO (tab Kehadiran), dan penilaian event |
 | `/events/[eventId]/edit` | NEED-001; draft/advanced edit |
 | `/events/[eventId]/registration` | NEED-001; konfigurasi dan laporan registrasi |
 | `/events/points` | NEED-001; gerbang lalu redirect `/penilaian?tab=points` |
 | `/committees` | NEED-001; daftar dan dialog kepanitiaan |
 | `/committees/[committeeId]` | NEED-001; divisi, keanggotaan dan pemeliharaan |
 | `/scan` | NEED-001; scanner/galeri (pojok kanan atas)/lokasi/izin/hasil/recovery/diagnosis |
-| `/attendance/history` | NEED-001; riwayat pribadi, sheet detail, dan perizinan kehadiran (modal + aturan pasca-event darurat) |
+| `/attendance/history` | NEED-001; riwayat pribadi, sheet detail, dan perizinan kehadiran (modal; default kegiatan terdekat berikutnya, bukti foto/video wajib, aturan pasca-event darurat) |
 | `/broadcasts` | NEED-001; Inbox aktif, pengelolaan; DT diarahkan ke portal DT |
 | `/broadcasts/history` | NEED-001; pengumuman lampau/arsip baca-saja |
 | `/penilaian` | Penilaian/Forms; tab sesuai capability |

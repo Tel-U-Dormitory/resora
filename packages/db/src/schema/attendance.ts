@@ -1,5 +1,6 @@
 import { defineRelationsPart, sql } from "drizzle-orm";
 import {
+	bigint,
 	boolean,
 	check,
 	doublePrecision,
@@ -247,6 +248,81 @@ export const attendanceExcuseRequests = pgTable(
 	],
 ).enableRLS();
 
+export type AttendanceExcuseMediaKind = "IMAGE" | "VIDEO";
+
+/**
+ * Evidence files (photo/video) for an excuse request, stored in the private
+ * object-storage bucket. A row is created when an upload is verified and stays
+ * unattached (`excuse_request_id` NULL) until the request is submitted.
+ */
+export const attendanceExcuseMedia = pgTable(
+	"attendance_excuse_media",
+	{
+		id: uuid("id").defaultRandom().primaryKey(),
+		excuseRequestId: uuid("excuse_request_id").references(
+			() => attendanceExcuseRequests.id,
+			{ onDelete: "cascade" },
+		),
+		uploaderUserId: text("uploader_user_id")
+			.notNull()
+			.references(() => user.id),
+		mediaKind: text("media_kind").$type<AttendanceExcuseMediaKind>().notNull(),
+		privateObjectKey: text("private_object_key").notNull(),
+		contentType: text("content_type").notNull(),
+		sizeBytes: bigint("size_bytes", { mode: "number" }).notNull(),
+		width: integer("width"),
+		height: integer("height"),
+		createdAt: timestamp("created_at", { withTimezone: true })
+			.notNull()
+			.defaultNow(),
+	},
+	(t) => [
+		uniqueIndex("attendance_excuse_media_private_key_idx").on(
+			t.privateObjectKey,
+		),
+		index("attendance_excuse_media_request_idx").on(t.excuseRequestId),
+		index("attendance_excuse_media_uploader_idx").on(
+			t.uploaderUserId,
+			t.createdAt,
+		),
+		check(
+			"attendance_excuse_media_kind_valid",
+			sql`${t.mediaKind} IN ('IMAGE', 'VIDEO')`,
+		),
+		check("attendance_excuse_media_size_positive", sql`${t.sizeBytes} > 0`),
+	],
+).enableRLS();
+
+export const attendanceExcuseUploadIntents = pgTable(
+	"attendance_excuse_upload_intents",
+	{
+		id: uuid("id").defaultRandom().primaryKey(),
+		uploaderUserId: text("uploader_user_id")
+			.notNull()
+			.references(() => user.id),
+		temporaryObjectKey: text("temporary_object_key").notNull(),
+		contentType: text("content_type").notNull(),
+		resultMediaId: uuid("result_media_id").references(
+			() => attendanceExcuseMedia.id,
+			{ onDelete: "set null" },
+		),
+		expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+		consumedAt: timestamp("consumed_at", { withTimezone: true }),
+		createdAt: timestamp("created_at", { withTimezone: true })
+			.notNull()
+			.defaultNow(),
+	},
+	(t) => [
+		uniqueIndex("attendance_excuse_upload_intents_temporary_key_idx").on(
+			t.temporaryObjectKey,
+		),
+		index("attendance_excuse_upload_intents_uploader_expiry_idx").on(
+			t.uploaderUserId,
+			t.expiresAt,
+		),
+	],
+).enableRLS();
+
 export const attendanceRelations = defineRelationsPart(
 	{
 		events,
@@ -256,6 +332,8 @@ export const attendanceRelations = defineRelationsPart(
 		attendanceRecords,
 		attendanceAuditLogs,
 		attendanceExcuseRequests,
+		attendanceExcuseMedia,
+		attendanceExcuseUploadIntents,
 		eventAuditLogs,
 		eventDeletionAudits,
 		user,

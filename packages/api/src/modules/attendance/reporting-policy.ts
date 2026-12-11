@@ -15,6 +15,25 @@ export function presence(hasRecord: boolean, eventStatus: string) {
 			: ("PENDING" as const);
 }
 
+/**
+ * A participant without an attendance record whose absence excuse is pending
+ * or approved is reported as EXCUSED ("Izin"). Late excuses never replace the
+ * attendance status, and rejected excuses fall back to the normal status.
+ */
+export function excusedPresence(
+	base: "PRESENT" | "ABSENT" | "PENDING",
+	excuse: { status: string; excuseKind: string } | null,
+): "PRESENT" | "ABSENT" | "PENDING" | "EXCUSED" {
+	if (
+		base !== "PRESENT" &&
+		excuse &&
+		excuse.excuseKind !== "LATE_EXCUSED" &&
+		(excuse.status === "PENDING" || excuse.status === "APPROVED")
+	)
+		return "EXCUSED";
+	return base;
+}
+
 export function lateMinutes(
 	attendanceAt: Date | null,
 	startsAt: Date,

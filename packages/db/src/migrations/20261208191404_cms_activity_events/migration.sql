@@ -1,0 +1,2 @@
+ALTER TABLE "cms_contents" ADD COLUMN "starts_at" timestamp with time zone;--> statement-breakpoint
+ALTER TABLE "cms_contents" DROP CONSTRAINT "cms_contents_section_category_consistent", ADD CONSTRAINT "cms_contents_section_category_consistent" CHECK (("section" = 'PRESTASI' AND "category" IS NULL AND "starts_at" IS NULL) OR ("section" = 'ARTIKEL' AND "category" IS NOT NULL AND "starts_at" IS NULL) OR ("section" = 'EVENT' AND "category" IS NULL AND "starts_at" IS NOT NULL));

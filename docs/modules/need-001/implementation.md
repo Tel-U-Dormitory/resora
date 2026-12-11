@@ -105,7 +105,7 @@ Diambil dari pernyataan `import` pada file di bagian 2; versi dari `package.json
 1. **Event & Absensi (`/events`, `/events/[eventId]`, `/scan`, `/attendance/history`):**
    - Pengelola event adalah SR HCO atau SUPERADMIN (ADAPTIF khusus event DT). Peserta melihat agenda `Sedang berlangsung`, `Akan datang`, `Sudah lewat`; pengelola (`?view=manage` atau `?view=dt`) membuat draft, menyusun roster (lego filter departemen/jabatan/komite/allDt), mempublish snapshot, mengaktifkan sesi QR, memantau rekap & memverifikasi pengajuan izin (`Tab Kehadiran`).
    - Scanner (`/scan`) membaca QR dengan `qr-scanner`, mengambil koordinat GPS (ceiling akurasi runtime `<= 40 m`), mendukung retry tanpa kehilangan QR di memori, dan menyediakan tombol cepat **Izin**.
-   - Riwayat (`/attendance/history`) menampilkan riwayat `EARLY`/`ON_TIME`/`LATE`/`ABSENT` dan form pengajuan izin (`LATE_EXCUSED`, `ABSENT_5K`, `ABSENT_NON_5K`).
+   - Riwayat (`/attendance/history`) menampilkan riwayat `EARLY`/`ON_TIME`/`LATE`/`ABSENT`/`EXCUSED` (Izin) dan form pengajuan izin (`LATE_EXCUSED`, `ABSENT_5K`, `ABSENT_NON_5K`).
 2. **Kepanitiaan (`/committees`) & Pengumuman (`/broadcasts`):**
    - SR HCO/SUPERADMIN membuat kepanitiaan, divisi, katalog jabatan (`committee_position_catalog`), dan menambah anggota massal (1–30 kandidat SR/DT).
    - Broadcast dikelola Departemen INTI, KADEP, atau SUPERADMIN (dibaca SR aktif), memiliki masa tayang maksimal 7 hari (168 jam) dan tampil di Beranda.
@@ -494,6 +494,12 @@ Cari kode yang muncul di respons/log, lalu buka lokasinya untuk melihat syarat y
 | `EVENT_VISIBILITY_CONFLICT` | `api:application/internal-events/administration.ts:43` |
 | `EXCUSE_5K_CATEGORY_REQUIRED` | `api:modules/attendance/attendance.inputs.ts:102` |
 | `EXCUSE_ALREADY_APPROVED` | `api:modules/attendance/attendance-excuse.service.ts:99` |
+| `EXCUSE_EVIDENCE_REQUIRED` | `api:modules/attendance/attendance.inputs.ts` (Zod `mediaIds.min(1)`) |
+| `EXCUSE_MEDIA_DUPLICATE` | `api:modules/attendance/attendance.inputs.ts` |
+| `EXCUSE_MEDIA_INVALID` | `api:modules/attendance/attendance-excuse.service.ts` (`submitExcuseRequest`, `completeExcuseUpload`) |
+| `EXCUSE_STORAGE_UNAVAILABLE` | `api:modules/attendance/attendance-excuse.service.ts` (R2 belum dikonfigurasi) |
+| `EXCUSE_UPLOAD_EXPIRED` | `api:modules/attendance/attendance-excuse.service.ts` (`completeExcuseUpload`) |
+| `EXCUSE_UPLOAD_NOT_FOUND` | `api:modules/attendance/attendance-excuse.service.ts` (`completeExcuseUpload`) |
 | `EXCUSE_REQUEST_NOT_FOUND` | `api:modules/attendance/attendance-excuse.service.ts:285` |
 | `Event unavailable` | `api:application/internal-events/context.ts:107`, `api:application/internal-events/queries.ts:161`, `api:application/internal-events/queries.ts:197` (+2) |
 | `Event/session state does not permit this action` | `api:application/internal-events/context.ts:156`, `api:modules/attendance/sessions/session-commands.ts:62` |
@@ -537,8 +543,8 @@ Cari kode yang muncul di respons/log, lalu buka lokasinya untuk melihat syarat y
 
 **`attendance.*`** — `packages/api/src/transport/attendance.router.ts`
 
-- query (`protectedProcedure`): `ownDashboardSummary`, `pointsPeriods`, `exportPointsCsv`, `pointsRecap`, `eventAuditHistory`, `deletedDraftHistory`, `auditHistory`, `recap`, `exportCsv`, `ownHistory`, `listMyExcuseRequests`, `listEventExcuseRequests`, `list`, `detail`, `directory`, `preview`, `qr`
-- mutation (`protectedProcedure`): `setScoringMode`, `setVisibility`, `deleteDraft`, `advancedEdit`, `manualInsert`, `manualCorrect`, `submitExcuseRequest`, `reviewExcuseRequest`, `checkIn`, `create`, `editDraft`, `editMetadata`, `publish`, `activate`, `revokeQr`, `reissueQr`, `close`
+- query (`protectedProcedure`): `ownDashboardSummary`, `pointsPeriods`, `exportPointsCsv`, `pointsRecap`, `eventAuditHistory`, `deletedDraftHistory`, `auditHistory`, `recap`, `exportCsv`, `ownHistory`, `listMyExcuseRequests`, `listEventExcuseRequests`, `excuseDetail`, `list`, `detail`, `directory`, `preview`, `qr`
+- mutation (`protectedProcedure`): `setScoringMode`, `setVisibility`, `deleteDraft`, `advancedEdit`, `manualInsert`, `manualCorrect`, `submitExcuseRequest`, `excuseUploadIntent`, `completeExcuseUpload`, `reviewExcuseRequest`, `checkIn`, `create`, `editDraft`, `editMetadata`, `publish`, `activate`, `revokeQr`, `reissueQr`, `close`
 
 **`activity.*`** — `packages/api/src/transport/activity.router.ts`
 
@@ -554,6 +560,42 @@ Cari kode yang muncul di respons/log, lalu buka lokasinya untuk melihat syarat y
 
 - query (`protectedProcedure`): `list`, `latest`, `detail`
 - mutation (`protectedProcedure`): `create`, `update`, `archive`
+
+## 9a. Perizinan Kehadiran dengan Bukti Foto/Video (11 Des 2026)
+
+Scope bisnis: [PRD NEED-001 §Perizinan kehadiran dengan bukti](prd.md). Semua tabel dan logika milik modul **Attendance**; tidak ada join ke tabel modul lain.
+
+**Data (migration `20261211014848_attendance_excuse_media`)**
+
+| Tabel | Isi |
+| --- | --- |
+| `attendance_excuse_media` | Satu baris per file bukti terverifikasi: `media_kind` (`IMAGE`/`VIDEO`), `private_object_key` (unik), `content_type`, `size_bytes`, dimensi foto. `excuse_request_id` NULL selama belum dikirim; FK ke `attendance_excuse_requests` `ON DELETE CASCADE`. |
+| `attendance_excuse_upload_intents` | Sesi unggah 5 menit per file (staging key `attendance-excuse/tmp/<uuid>`), `consumed_at` + `result_media_id` untuk idempotensi. |
+
+**Alur unggah** (pola yang sama dengan clean-dorm/pelanggaran, ADR 0006 shared kernel)
+
+1. Browser mengompres file: foto via `prepareImageForUpload` (1280 px, JPEG 0,7); video via `apps/web/src/utils/video-compress.ts` — video diputar ke canvas yang diperkecil (sisi terpanjang 854 px) lalu direkam ulang `MediaRecorder` (prioritas MP4/H.264, fallback WebM) ±600 kbps + audio 48 kbps. Hanya API bawaan browser (tanpa dependency baru); proses berjalan secepat durasi video, karena itu video dibatasi 60 detik. Bila browser tidak mendukung, file asli dipakai jika ≤ 15 MB.
+2. `attendance.excuseUploadIntent({ contentType })` → signed PUT privat (`If-None-Match: *`); browser PUT langsung ke R2.
+3. `attendance.completeExcuseUpload({ uploadIntentId })` membaca ulang byte (≤ 15 MB), memverifikasi gambar (`validateImageBytes`, decode penuh) atau struktur container video (`utils/uploaded-video.ts`: ISO-BMFF `ftyp`/`moov`/`mdat|moof`, WebM EBML), lalu menyalin ke `attendance-excuse/media/<uuid>` dan membuat baris media.
+4. `attendance.submitExcuseRequest({ …, mediaIds })` wajib 1–3 `mediaIds` unik milik pengaju yang belum terpasang (atau sudah terpasang ke izin yang sama). Saat memperbarui izin, media yang dilepas dihapus dari DB dan objeknya dihapus dari R2 setelah commit.
+
+**Rekap & detail HCO**
+
+- `attendance.recap` membaca `readEventExcuseSummaries(eventId)` (tabel Attendance sendiri) dan menambah `excuse` per peserta serta `counts.excused`. `excusedPresence()` (`reporting-policy.ts`) menurunkan `presence = "EXCUSED"` hanya untuk peserta tanpa record dengan izin tidak hadir `PENDING`/`APPROVED`. CSV ikut menulis `EXCUSED`. Poin (`points-policy`) tidak berubah: tetap hanya izin `APPROVED`.
+- `attendance.ownHistory` memakai aturan yang sama lewat `readOwnExcuseSummaries(userId, eventIds)`: riwayat pribadi SR (Profil › Kehadiran, `/attendance/history`, aktivitas dashboard) menampilkan **Izin** beserta ringkasan `excuse` alih-alih *Tidak hadir*.
+- `attendance.excuseDetail({ excuseId })` untuk pemilik atau peninjau HCO (`canManageInternalEvent` / `canManageManualAttendance`); nama pengguna dan judul event diambil lewat `identity.public` (`getUserDisplayNames`) dan `events.public` (`readEventSummaries`). URL media ditandatangani **hanya** di endpoint ini, berumur 30 menit (`createPrivateDownloadUrl(key, expiresInSeconds)`, batas 1 jam) supaya cukup untuk pemutaran video.
+- UI: `excuse-detail.tsx` memakai `<video preload="metadata">` sehingga browser mengambil header lalu potongan byte (HTTP 206 Range) saat diputar/di-seek — tanpa mengunduh seluruh file. Query detail `staleTime` 20 menit dan tidak refetch saat fokus agar sumber video tidak berganti di tengah pemutaran. Daftar izin hanya memuat ringkasan (`media` tanpa URL).
+
+**File utama**
+
+- API: `packages/api/src/modules/attendance/attendance-excuse.service.ts`, `attendance.inputs.ts`, `attendance.contracts.ts` (batas: 3 file, 15 MB, 60 detik), `reporting.ts`, `reporting-policy.ts`, `packages/api/src/utils/uploaded-video.ts`, `packages/storage/src/index.ts`.
+- Web: `apps/web/src/features/attendance/excuse-requests.tsx` (form bersama), `excuse-evidence.tsx` (picker + pipeline unggah), `excuse-detail.tsx`, `excuse-labels.ts`, `event-recap.tsx`, `apps/web/src/utils/video-compress.ts`.
+
+**Batasan yang diketahui**
+
+- File yang diunggah tetapi tidak pernah dikirim tetap tersimpan sebagai media tanpa izin (TBD: job pembersihan).
+- Output WebM dari `MediaRecorder` (browser tanpa MP4 recorder) tidak menyimpan durasi; pemutaran tetap progresif, tetapi seek kurang presisi.
+- Belum ada adaptive bitrate (beberapa resolusi/segmen HLS/DASH); satu file terkompresi diputar bertahap via Range.
 
 ---
 

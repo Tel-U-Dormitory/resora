@@ -104,8 +104,8 @@ are Identity infrastructure.
 
 **Shared technical kernel.** Cross-cutting technical helpers with several callers
 live in `packages/api/src/utils/` (database clock, LIKE escaping, Jakarta date, the
-uploaded-image pipeline) and `apps/web/src/utils/` (image compression and presigned
-upload). They hold no business rules, permissions or tables. Business data stays
+uploaded-image pipeline, uploaded-video container checks) and `apps/web/src/utils/`
+(image and video compression, presigned upload). They hold no business rules, permissions or tables. Business data stays
 isolated: every module keeps its own upload-intent, media and audit tables.
 
 **One sanctioned cross-owner read.** Authentication (`packages/auth/src/sr-access.ts`)

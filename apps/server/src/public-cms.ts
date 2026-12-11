@@ -1,11 +1,17 @@
 import {
+	cmsPublicEventListSchema,
 	cmsPublicListSchema,
 	cmsPublicSlugSchema,
+	cmsStructuredPageSlugSchema,
 } from "@resora/api/modules/cms/cms.contracts";
 import {
 	cmsPublicTaxonomy,
+	getPublishedAsramaPhotoTour,
 	getPublishedCmsContent,
+	getPublishedEvent,
+	getPublishedStructuredPage,
 	listPublishedCmsContents,
+	listPublishedEvents,
 } from "@resora/api/modules/cms/cms.public";
 import type { Database } from "@resora/db";
 import type { ObjectStorage } from "@resora/storage";
@@ -88,6 +94,99 @@ export function createPublicCmsRouter(services: {
 			sendPublic(res, content);
 		} catch {
 			unavailable(res);
+		}
+	});
+	router.get("/photo-tours/asrama", async (req, res) => {
+		if (Object.keys(req.query).length > 0) {
+			res.set("Cache-Control", "no-store");
+			res.status(400).json({ code: "INVALID_QUERY" });
+			return;
+		}
+		try {
+			const tour = await getPublishedAsramaPhotoTour(
+				services.db,
+				services.storage,
+			);
+			if (!tour) {
+				res.set("Cache-Control", "no-store");
+				res.status(404).json({ code: "NOT_FOUND" });
+				return;
+			}
+			sendPublic(res, tour);
+		} catch {
+			res.set("Cache-Control", "no-store");
+			res.status(503).json({ code: "PUBLIC_CONTENT_UNAVAILABLE" });
+		}
+	});
+	router.get("/pages/:slug", async (req, res) => {
+		if (Object.keys(req.query).length > 0) {
+			res.set("Cache-Control", "no-store");
+			res.status(400).json({ code: "INVALID_QUERY" });
+			return;
+		}
+		const slug = cmsStructuredPageSlugSchema.safeParse(req.params.slug);
+		if (!slug.success) {
+			res.set("Cache-Control", "no-store");
+			res.status(404).json({ code: "NOT_FOUND" });
+			return;
+		}
+		try {
+			const page = await getPublishedStructuredPage(services.db, slug.data);
+			if (!page) {
+				res.set("Cache-Control", "no-store");
+				res.status(404).json({ code: "NOT_FOUND" });
+				return;
+			}
+			sendPublic(res, page);
+		} catch {
+			res.set("Cache-Control", "no-store");
+			res.status(503).json({ code: "PUBLIC_CONTENT_UNAVAILABLE" });
+		}
+	});
+	router.get("/events", async (req, res) => {
+		const parsed = cmsPublicEventListSchema.safeParse(req.query);
+		if (!parsed.success) {
+			res.set("Cache-Control", "no-store");
+			res.status(400).json({ code: "INVALID_QUERY" });
+			return;
+		}
+		try {
+			sendPublic(
+				res,
+				await listPublishedEvents(services.db, services.storage, parsed.data),
+			);
+		} catch {
+			res.set("Cache-Control", "no-store");
+			res.status(503).json({ code: "PUBLIC_CONTENT_UNAVAILABLE" });
+		}
+	});
+	router.get("/events/:slug", async (req, res) => {
+		if (Object.keys(req.query).length > 0) {
+			res.set("Cache-Control", "no-store");
+			res.status(400).json({ code: "INVALID_QUERY" });
+			return;
+		}
+		const slug = cmsPublicSlugSchema.safeParse(req.params.slug);
+		if (!slug.success) {
+			res.set("Cache-Control", "no-store");
+			res.status(404).json({ code: "NOT_FOUND" });
+			return;
+		}
+		try {
+			const event = await getPublishedEvent(
+				services.db,
+				services.storage,
+				slug.data,
+			);
+			if (!event) {
+				res.set("Cache-Control", "no-store");
+				res.status(404).json({ code: "NOT_FOUND" });
+				return;
+			}
+			sendPublic(res, event);
+		} catch {
+			res.set("Cache-Control", "no-store");
+			res.status(503).json({ code: "PUBLIC_CONTENT_UNAVAILABLE" });
 		}
 	});
 	router.use((_req, res) => {

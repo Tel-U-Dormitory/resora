@@ -114,6 +114,7 @@ test("production isolates ingress, database and runtime credentials", () => {
 	const apiGroups = [
 		"/api/auth",
 		"/trpc",
+		"/api/v1/public/cms",
 		"/api/public/cms",
 		"/api/public/aspirasi",
 	];

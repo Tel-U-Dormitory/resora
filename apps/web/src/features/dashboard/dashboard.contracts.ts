@@ -46,7 +46,7 @@ export type DashboardActivity = {
 };
 
 export type DashboardAttendanceActivity = DashboardActivity & {
-	presence: "PRESENT" | "PENDING" | "ABSENT";
+	presence: "PRESENT" | "PENDING" | "ABSENT" | "EXCUSED";
 };
 
 export type DashboardFixture = {

@@ -29,6 +29,7 @@ services:
         Host(`${RESORA_PUBLIC_HOST:-resora.telkomdormitory.com}`) &&
         (Path(`/api/auth`) || PathPrefix(`/api/auth/`) ||
         Path(`/trpc`) || PathPrefix(`/trpc/`) ||
+        Path(`/api/v1/public/cms`) || PathPrefix(`/api/v1/public/cms/`) ||
         Path(`/api/public/cms`) || PathPrefix(`/api/public/cms/`) ||
         Path(`/api/public/aspirasi`) || PathPrefix(`/api/public/aspirasi/`) ||
         Path(`/api/admin/database-backup`))

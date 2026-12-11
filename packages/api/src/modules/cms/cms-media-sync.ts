@@ -1,9 +1,12 @@
 import { randomUUID } from "node:crypto";
 import type { Database, DatabaseTransaction } from "@resora/db";
 import {
+	cmsActivityVideos,
 	cmsContentMedia,
 	cmsContents,
 	cmsMedia,
+	cmsPhotoTourItems,
+	cmsPhotoTours,
 	cmsPublicRenditions,
 } from "@resora/db/schema/cms";
 import type { ObjectStorage } from "@resora/storage";
@@ -19,6 +22,80 @@ export type MediaSyncResult = {
 	failed?: boolean;
 };
 
+export type PublicMediaReferenceCollector = (
+	tx: DatabaseTransaction | Database,
+) => Promise<readonly string[]>;
+
+export function planPublicMediaReconciliation(
+	desiredMediaIds: Iterable<string>,
+	active: readonly { id: string; mediaId: string }[],
+) {
+	const desired = new Set(desiredMediaIds);
+	const activeIds = new Set(active.map((item) => item.mediaId));
+	const retire = active.filter((item) => !desired.has(item.mediaId));
+	const missing = [...desired].filter((id) => !activeIds.has(id));
+	return { desired, retire, missing };
+}
+
+async function publishedCmsContentMediaIds(tx: DatabaseTransaction | Database) {
+	const rows = await tx
+		.selectDistinct({ mediaId: cmsContentMedia.mediaId })
+		.from(cmsContentMedia)
+		.innerJoin(cmsContents, eq(cmsContents.id, cmsContentMedia.contentId))
+		.where(eq(cmsContents.status, "PUBLISHED"));
+	return rows.map((row) => row.mediaId);
+}
+
+async function publishedPhotoTourMediaIds(tx: DatabaseTransaction | Database) {
+	const rows = await tx
+		.selectDistinct({ mediaId: cmsPhotoTourItems.mediaId })
+		.from(cmsPhotoTourItems)
+		.innerJoin(
+			cmsPhotoTours,
+			eq(cmsPhotoTours.slug, cmsPhotoTourItems.tourSlug),
+		)
+		.where(eq(cmsPhotoTours.status, "PUBLISHED"));
+	return rows.map((row) => row.mediaId);
+}
+
+async function publishedActivityVideoMediaIds(
+	tx: DatabaseTransaction | Database,
+) {
+	const rows = await tx
+		.select({
+			mediaId: cmsActivityVideos.mediaId,
+			posterMediaId: cmsActivityVideos.posterMediaId,
+		})
+		.from(cmsActivityVideos)
+		.innerJoin(cmsContents, eq(cmsContents.id, cmsActivityVideos.contentId))
+		.where(eq(cmsContents.status, "PUBLISHED"));
+	const ids: string[] = [];
+	for (const row of rows) {
+		if (row.mediaId) ids.push(row.mediaId);
+		if (row.posterMediaId) ids.push(row.posterMediaId);
+	}
+	return ids;
+}
+
+// Consumer reference collectors. Editorial contents, photo tours, and uploaded
+// activity videos/posters share one advisory-locked reconciliation.
+const defaultReferenceCollectors: readonly PublicMediaReferenceCollector[] = [
+	publishedCmsContentMediaIds,
+	publishedPhotoTourMediaIds,
+	publishedActivityVideoMediaIds,
+];
+
+export async function collectDesiredMediaIds(
+	tx: DatabaseTransaction | Database,
+	collectors: readonly PublicMediaReferenceCollector[] = defaultReferenceCollectors,
+) {
+	const merged = new Set<string>();
+	for (const collect of collectors) {
+		for (const mediaId of await collect(tx)) merged.add(mediaId);
+	}
+	return [...merged];
+}
+
 export async function pendingMediaSyncCount(
 	tx: DatabaseTransaction | Database,
 ) {
@@ -31,20 +108,10 @@ export async function pendingMediaSyncCount(
 				isNull(cmsPublicRenditions.deletedAt),
 			),
 		);
-	const desired = await desiredMediaIds(tx);
+	const desired = await collectDesiredMediaIds(tx);
 	const active = await activeRenditions(tx);
-	const activeIds = new Set(active.map((item) => item.mediaId));
-	const missing = desired.filter((id) => !activeIds.has(id)).length;
-	return (row?.value ?? 0) + missing;
-}
-
-async function desiredMediaIds(tx: DatabaseTransaction | Database) {
-	const rows = await tx
-		.selectDistinct({ mediaId: cmsContentMedia.mediaId })
-		.from(cmsContentMedia)
-		.innerJoin(cmsContents, eq(cmsContents.id, cmsContentMedia.contentId))
-		.where(eq(cmsContents.status, "PUBLISHED"));
-	return rows.map((row) => row.mediaId);
+	const { missing } = planPublicMediaReconciliation(desired, active);
+	return (row?.value ?? 0) + missing.length;
 }
 
 async function activeRenditions(tx: DatabaseTransaction | Database) {
@@ -74,10 +141,12 @@ export async function syncPublicMedia(
 			await tx.execute(
 				sql`SELECT pg_advisory_xact_lock(hashtextextended('cms_public_renditions', 0))`,
 			);
-			const desired = new Set(await desiredMediaIds(tx));
+			const desiredIds = await collectDesiredMediaIds(tx);
 			const active = await activeRenditions(tx);
-			const activeIds = new Set(active.map((item) => item.mediaId));
-			const retire = active.filter((item) => !desired.has(item.mediaId));
+			const { retire, missing } = planPublicMediaReconciliation(
+				desiredIds,
+				active,
+			);
 			if (retire.length)
 				await tx
 					.update(cmsPublicRenditions)
@@ -88,7 +157,6 @@ export async function syncPublicMedia(
 							retire.map((item) => item.id),
 						),
 					);
-			const missing = [...desired].filter((id) => !activeIds.has(id));
 			let pendingPublish = missing.length;
 			if (storage && missing.length) {
 				const originals = await tx

@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { eventIdSchema, reasonSchema } from "../events/events.public";
+import { excuseMaxMediaCount, excuseMediaTypes } from "./attendance.contracts";
 
 // Validated inputs owned by Attendance; transport mounts them under `attendance.*`.
 
@@ -93,6 +94,14 @@ export const submitExcuseRequestSchema = z
 		category5k: z.string().trim().min(1).max(80).nullable().optional(),
 		reason: z.string().trim().min(3).max(1000),
 		evidenceUrl: z.url().max(500).nullable().optional(),
+		/** Verified evidence uploads (photo/video); at least one is required. */
+		mediaIds: z
+			.array(z.uuid())
+			.min(1, "EXCUSE_EVIDENCE_REQUIRED")
+			.max(excuseMaxMediaCount)
+			.refine((ids) => new Set(ids).size === ids.length, {
+				message: "EXCUSE_MEDIA_DUPLICATE",
+			}),
 	})
 	.strict()
 	.refine(
@@ -117,3 +126,13 @@ export const reviewExcuseRequestSchema = z
 		reviewNote: z.string().trim().min(1).max(500).nullable().optional(),
 	})
 	.strict();
+
+export const excuseUploadIntentSchema = z
+	.object({ contentType: z.enum(excuseMediaTypes) })
+	.strict();
+
+export const excuseCompleteUploadSchema = z
+	.object({ uploadIntentId: z.uuid() })
+	.strict();
+
+export const excuseDetailSchema = z.object({ excuseId: z.uuid() }).strict();

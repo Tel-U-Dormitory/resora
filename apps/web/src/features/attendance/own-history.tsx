@@ -2,7 +2,13 @@
 
 import { BottomSheet } from "@resora/ui/components/bottom-sheet";
 import { useInfiniteQuery } from "@tanstack/react-query";
-import { CalendarX2, CheckCheck, CircleSlash, Clock3 } from "lucide-react";
+import {
+	CalendarX2,
+	CheckCheck,
+	CircleSlash,
+	Clock3,
+	FileCheck2,
+} from "lucide-react";
 import { useState } from "react";
 import {
 	eventErrorMessage,
@@ -60,6 +66,7 @@ const presenceIcon = {
 	PRESENT: { icon: CheckCheck, tone: "success" },
 	PENDING: { icon: Clock3, tone: "warning" },
 	ABSENT: { icon: CircleSlash, tone: "danger" },
+	EXCUSED: { icon: FileCheck2, tone: "info" },
 } as const;
 
 /**
