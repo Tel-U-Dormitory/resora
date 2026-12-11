@@ -79,6 +79,16 @@ const errorMessages: Record<string, string> = {
 		"Sesi unggah sudah kedaluwarsa. Pilih gambar lagi.",
 	CMS_CATEGORY_INVALID: "Pilih kategori untuk artikel.",
 	CMS_TEXT_INVALID: "Ada karakter yang tidak didukung pada teks.",
+	CMS_PHOTO_FOCUS_INVALID:
+		"Format titik fokus harus dua persentase 0..100, contoh: 58% 45%.",
+	CMS_PHOTO_TOUR_MINIMUM_REQUIRED:
+		"Tur foto membutuhkan minimal 3 foto udara (aerial) dan 2 foto dekat (close-ups) untuk diterbitkan.",
+	CMS_DATE_INVALID: "Tanggal dan waktu kegiatan tidak valid.",
+	CMS_YOUTUBE_URL_INVALID:
+		"Tautan YouTube tidak valid. Gunakan tautan youtube.com/watch, youtu.be, atau youtube.com/shorts.",
+	CMS_VIDEO_INVALID: "File bukan video MP4 (H.264/AAC) yang valid.",
+	CMS_VIDEO_TOO_LARGE: "Ukuran video melebihi batas maksimum 100 MB.",
+	CMS_VIDEO_DURATION_EXCEEDED: "Durasi video melebihi batas maksimum 5 menit.",
 };
 
 export function cmsErrorMessage(error: unknown) {
@@ -103,4 +113,110 @@ export function toParagraphs(body: string) {
 		.split(/\n\s*\n/)
 		.map((part) => part.trim())
 		.filter(Boolean);
+}
+
+export type EditorDraftTarget = {
+	id: string;
+	version: number;
+};
+
+export type PersistDraftResult<TUpdateResult = void> = EditorDraftTarget & {
+	createdNow: boolean;
+	updateResult?: TUpdateResult;
+};
+
+/**
+ * Persists editor state without creating duplicate drafts on retry.
+ * Once `create` succeeds, `onTargetChange` records the authoritative `{ id, version }`
+ * immediately so a subsequent publish failure retries the same draft.
+ */
+export async function persistEditorDraft<TPayload, TUpdateResult>(params: {
+	target: EditorDraftTarget | null;
+	dirty: boolean;
+	payload: TPayload;
+	create: (
+		payload: TPayload,
+	) => Promise<{ contentId: string; version: number }>;
+	update: (
+		input: TPayload & { contentId: string; expectedVersion: number },
+	) => Promise<{ version: number } & TUpdateResult>;
+	onTargetChange: (target: EditorDraftTarget) => void;
+	onBaselineSynced: () => void;
+}): Promise<PersistDraftResult<TUpdateResult>> {
+	if (!params.target) {
+		const created = await params.create(params.payload);
+		const nextTarget = { id: created.contentId, version: created.version };
+		params.onTargetChange(nextTarget);
+		params.onBaselineSynced();
+		return { ...nextTarget, createdNow: true };
+	}
+	if (!params.dirty) {
+		return { ...params.target, createdNow: false };
+	}
+	const updated = await params.update({
+		contentId: params.target.id,
+		expectedVersion: params.target.version,
+		...params.payload,
+	});
+	const nextTarget = { id: params.target.id, version: updated.version };
+	params.onTargetChange(nextTarget);
+	params.onBaselineSynced();
+	return { ...nextTarget, createdNow: false, updateResult: updated };
+}
+
+export class PublishAfterCreateError extends Error {
+	readonly target: EditorDraftTarget;
+	readonly causeError: unknown;
+
+	constructor(target: EditorDraftTarget, causeError: unknown) {
+		super(cmsErrorMessage(causeError));
+		this.name = "PublishAfterCreateError";
+		this.target = target;
+		this.causeError = causeError;
+	}
+}
+
+export async function publishEditorDraft<
+	TPayload,
+	TUpdateResult,
+	TPublishResult extends { version: number },
+>(params: {
+	target: EditorDraftTarget | null;
+	dirty: boolean;
+	payload: TPayload;
+	create: (
+		payload: TPayload,
+	) => Promise<{ contentId: string; version: number }>;
+	update: (
+		input: TPayload & { contentId: string; expectedVersion: number },
+	) => Promise<{ version: number } & TUpdateResult>;
+	publish: (input: {
+		contentId: string;
+		expectedVersion: number;
+	}) => Promise<TPublishResult>;
+	onTargetChange: (target: EditorDraftTarget) => void;
+	onBaselineSynced: () => void;
+	onUpdateResult?: (result: TUpdateResult) => void;
+}): Promise<{ target: EditorDraftTarget; publishResult: TPublishResult }> {
+	const saved = await persistEditorDraft(params);
+	if (saved.updateResult !== undefined) {
+		params.onUpdateResult?.(saved.updateResult);
+	}
+	try {
+		const publishResult = await params.publish({
+			contentId: saved.id,
+			expectedVersion: saved.version,
+		});
+		const publishedTarget = { id: saved.id, version: publishResult.version };
+		params.onTargetChange(publishedTarget);
+		return { target: publishedTarget, publishResult };
+	} catch (error) {
+		if (saved.createdNow) {
+			throw new PublishAfterCreateError(
+				{ id: saved.id, version: saved.version },
+				error,
+			);
+		}
+		throw error;
+	}
 }
