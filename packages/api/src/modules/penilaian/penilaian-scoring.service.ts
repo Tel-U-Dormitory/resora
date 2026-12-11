@@ -30,16 +30,42 @@ import {
 	evaluationPeriodIdSchema,
 	eventEvaluationTaskSchema,
 	listDepartmentTasksSchema,
+	manualEvaluatorOptionsSchema,
 	submitDepartmentEvaluationSchema,
 	submitEventEvaluationSchema,
 	upsertManualEvaluationScoreSchema,
 } from "./penilaian.contracts";
 import {
+	buildEventEvaluationMatrix,
 	canEvaluateDepartmentTarget,
 	canManagePeriodGovernance,
 	canManageRoutineEvaluation,
+	departmentEvaluatorRole,
+	fixedQuarterForPeriod,
+	isIntiMember,
 	resolveEventEvaluatorTargets,
 } from "./penilaian-policy";
+
+function isEvaluationWindowClosed(closesAt: Date | null, now = new Date()) {
+	return closesAt instanceof Date && now.getTime() > closesAt.getTime();
+}
+
+/** Inti SR assess the committee PIC (keputusan PM 11 Des 2026). */
+function ownIntiSet(identity: Parameters<typeof isIntiMember>[0]) {
+	return identity && isIntiMember(identity)
+		? new Set([identity.userId])
+		: undefined;
+}
+
+function evaluatorLabel(
+	routing: ReturnType<typeof resolveEventEvaluatorTargets>,
+	labelByCode: ReadonlyMap<string, string>,
+) {
+	if (routing.roleScope === "INTI_SR") return "Inti SR · penilai PIC";
+	return routing.positionCode
+		? `${labelByCode.get(routing.positionCode) ?? routing.positionCode}${routing.divisionName ? ` · ${routing.divisionName}` : ""}`
+		: "Peserta Event";
+}
 
 /**
  * Pedoman §3: an event is assessed on what happened, so peer scores open only
@@ -395,6 +421,7 @@ export async function listMyEventEvaluationTasks(
 					roster,
 					scopeByCode,
 					period.evaluatorRulesConfig,
+					{ intiUserIds: ownIntiSet(live), category: pe.category },
 				);
 				if (routing.roleScope === "NONE" && routing.targetUserIds.length === 0)
 					continue;
@@ -414,9 +441,7 @@ export async function listMyEventEvaluationTasks(
 							submittedMap.get(`${pe.periodEventId}:${member.userId}`) ?? null,
 					}));
 
-				const evaluatorRoleLabel = routing.positionCode
-					? `${labelByCode.get(routing.positionCode) ?? routing.positionCode}${routing.divisionName ? ` · ${routing.divisionName}` : ""}`
-					: "Peserta Event";
+				const evaluatorRoleLabel = evaluatorLabel(routing, labelByCode);
 
 				tasks.push({
 					periodEventId: pe.periodEventId,
@@ -428,8 +453,9 @@ export async function listMyEventEvaluationTasks(
 					evaluationClosesAt: pe.evaluationClosesAt?.toISOString() ?? null,
 					eventEnded: hasEventEnded(event.endsAt, undefined, event.status),
 					canSubmit:
-						period.status !== "FINAL" &&
-						hasEventEnded(event.endsAt, undefined, event.status),
+						period.status === "OPEN" &&
+						hasEventEnded(event.endsAt, undefined, event.status) &&
+						!isEvaluationWindowClosed(pe.evaluationClosesAt),
 					evaluatorRoleLabel,
 					targets,
 				});
@@ -502,6 +528,7 @@ export async function getEventEvaluationTaskForEvent(
 				roster,
 				scopeByCode,
 				entry.evaluatorRulesConfig,
+				{ intiUserIds: ownIntiSet(live), category: entry.category },
 			);
 			const allowedTargetSet = new Set(routing.targetUserIds);
 			if (allowedTargetSet.size === 0) {
@@ -542,11 +569,10 @@ export async function getEventEvaluationTaskForEvent(
 				evaluationClosesAt: entry.evaluationClosesAt?.toISOString() ?? null,
 				eventEnded: hasEventEnded(event.endsAt, undefined, event.status),
 				canSubmit:
-					entry.periodStatus !== "FINAL" &&
-					hasEventEnded(event.endsAt, undefined, event.status),
-				evaluatorRoleLabel: routing.positionCode
-					? `${labelByCode.get(routing.positionCode) ?? routing.positionCode}${routing.divisionName ? ` · ${routing.divisionName}` : ""}`
-					: "Peserta Event",
+					entry.periodStatus === "OPEN" &&
+					hasEventEnded(event.endsAt, undefined, event.status) &&
+					!isEvaluationWindowClosed(entry.evaluationClosesAt),
+				evaluatorRoleLabel: evaluatorLabel(routing, labelByCode),
 				targets: roster
 					.filter((member) => allowedTargetSet.has(member.userId))
 					.map((member) => ({
@@ -592,6 +618,9 @@ export async function submitEventEvaluation(
 		if (!period) fail("NOT_FOUND", "EVALUATION_PERIOD_NOT_FOUND");
 		if (period.status === "FINAL")
 			fail("CONFLICT", "EVALUATION_PERIOD_FINALIZED");
+		// FR-EVAL-037: a reopened period only accepts audited HCO corrections.
+		if (period.status === "REVISING")
+			fail("CONFLICT", "EVALUATION_PERIOD_IN_REVISION");
 
 		const [periodEvent] = await tx
 			.select()
@@ -607,6 +636,8 @@ export async function submitEventEvaluation(
 			)
 			.for("share");
 		if (!periodEvent) fail("NOT_FOUND", "EVALUATION_PERIOD_EVENT_NOT_FOUND");
+		if (isEvaluationWindowClosed(periodEvent.evaluationClosesAt))
+			fail("CONFLICT", "EVENT_EVALUATION_CLOSED");
 
 		const [event] = await readEvent(tx, periodEvent.eventId);
 		if (!event || (event.status !== "PUBLISHED" && event.status !== "CLOSED"))
@@ -624,7 +655,8 @@ export async function submitEventEvaluation(
 		const targetInRoster = roster.some(
 			(member) => member.userId === data.targetUserId,
 		);
-		if (!evaluatorInRoster) fail("FORBIDDEN", "EVALUATOR_NOT_IN_EVENT_ROSTER");
+		if (!evaluatorInRoster && !isIntiMember(live))
+			fail("FORBIDDEN", "EVALUATOR_NOT_IN_EVENT_ROSTER");
 		if (!targetInRoster) fail("BAD_REQUEST", "TARGET_NOT_IN_EVENT_ROSTER");
 		const scopeByCode = new Map(
 			positionCatalog.map((item) => [item.code, item.evaluationScope]),
@@ -634,7 +666,10 @@ export async function submitEventEvaluation(
 			roster,
 			scopeByCode,
 			period.evaluatorRulesConfig,
+			{ intiUserIds: ownIntiSet(live), category: periodEvent.category },
 		);
+		if (!evaluatorInRoster && routing.targetUserIds.length === 0)
+			fail("FORBIDDEN", "EVALUATOR_NOT_IN_EVENT_ROSTER");
 		if (!routing.targetUserIds.includes(data.targetUserId)) {
 			fail("FORBIDDEN", "EVENT_TARGET_OUT_OF_ROLE_SCOPE");
 		}
@@ -710,8 +745,7 @@ export async function listMyDepartmentEvaluationTasks(
 ) {
 	if (identity.actor !== "SR")
 		fail("FORBIDDEN", "SR_EVALUATOR_IDENTITY_REQUIRED");
-	const { evaluationPeriodId, quarterNumber } =
-		listDepartmentTasksSchema.parse(input);
+	const parsed = listDepartmentTasksSchema.parse(input);
 
 	return db.transaction(
 		async (tx) => {
@@ -723,18 +757,23 @@ export async function listMyDepartmentEvaluationTasks(
 				.select({
 					id: evaluationPeriods.id,
 					srPeriodId: evaluationPeriods.srPeriodId,
-					startsOn: evaluationPeriods.startsOn,
-					endsOn: evaluationPeriods.endsOn,
+					periodKind: evaluationPeriods.periodKind,
+					quarterNumber: evaluationPeriods.quarterNumber,
 					status: evaluationPeriods.status,
 				})
 				.from(evaluationPeriods)
-				.where(eq(evaluationPeriods.id, evaluationPeriodId));
+				.where(eq(evaluationPeriods.id, parsed.evaluationPeriodId));
 			if (!period) fail("NOT_FOUND", "EVALUATION_PERIOD_NOT_FOUND");
+			const lockedQuarter = fixedQuarterForPeriod(period);
+			const quarterNumber = lockedQuarter ?? parsed.quarterNumber;
 
 			const roster = await readSrPeriodEvaluationRoster(tx, period.srPeriodId);
-			const submitted = await tx
+			// Pedoman §4.1: one department evaluation per SR per quarter, whoever
+			// filled it (own KADEP, or KADEP HCO as substitute).
+			const filled = await tx
 				.select({
 					targetUserId: evaluationDepartmentScores.targetUserId,
+					evaluatorUserId: evaluationDepartmentScores.evaluatorUserId,
 					commitment: evaluationDepartmentScores.commitment,
 					teamwork: evaluationDepartmentScores.teamwork,
 					attitude: evaluationDepartmentScores.attitude,
@@ -746,15 +785,14 @@ export async function listMyDepartmentEvaluationTasks(
 					and(
 						eq(
 							evaluationDepartmentScores.evaluationPeriodId,
-							evaluationPeriodId,
+							parsed.evaluationPeriodId,
 						),
-						eq(evaluationDepartmentScores.quarterNumber, quarterNumber),
-						eq(evaluationDepartmentScores.evaluatorUserId, live.userId),
+						lockedQuarter === null
+							? eq(evaluationDepartmentScores.quarterNumber, quarterNumber)
+							: undefined,
 					),
 				);
-			const submittedMap = new Map(
-				submitted.map((row) => [row.targetUserId, row]),
-			);
+			const filledMap = new Map(filled.map((row) => [row.targetUserId, row]));
 
 			const targets = roster
 				.filter((member) =>
@@ -764,19 +802,34 @@ export async function listMyDepartmentEvaluationTasks(
 						positionCode: member.currentPositionCode,
 					}),
 				)
-				.map((member) => ({
-					userId: member.userId,
-					nim: member.nim,
-					name: member.name,
-					departmentCode: member.currentDepartmentCode,
-					positionCode: member.currentPositionCode,
-					buildingName: member.currentBuildingName,
-					submission: submittedMap.get(member.userId) ?? null,
-				}));
+				.map((member) => {
+					const row = filledMap.get(member.userId) ?? null;
+					return {
+						userId: member.userId,
+						nim: member.nim,
+						name: member.name,
+						departmentCode: member.currentDepartmentCode,
+						positionCode: member.currentPositionCode,
+						buildingName: member.currentBuildingName,
+						// Another evaluator's scores stay private; only the fact is shown.
+						submission:
+							row && row.evaluatorUserId === live.userId
+								? {
+										commitment: row.commitment,
+										teamwork: row.teamwork,
+										attitude: row.attitude,
+										contribution: row.contribution,
+										submittedAt: row.submittedAt,
+									}
+								: null,
+						filledByOther: Boolean(row && row.evaluatorUserId !== live.userId),
+					};
+				});
 
 			return {
 				quarterNumber,
-				canSubmit: period.status !== "FINAL",
+				quarterLocked: lockedQuarter !== null,
+				canSubmit: period.status === "OPEN",
 				targets,
 			};
 		},
@@ -800,18 +853,25 @@ export async function submitDepartmentEvaluation(
 		if (live?.actor !== "SR")
 			fail("FORBIDDEN", "SR_EVALUATOR_IDENTITY_REQUIRED");
 
+		// UPDATE lock serializes concurrent submissions for the same target.
 		const [period] = await tx
 			.select({
 				id: evaluationPeriods.id,
 				srPeriodId: evaluationPeriods.srPeriodId,
+				periodKind: evaluationPeriods.periodKind,
+				quarterNumber: evaluationPeriods.quarterNumber,
 				status: evaluationPeriods.status,
 			})
 			.from(evaluationPeriods)
 			.where(eq(evaluationPeriods.id, data.evaluationPeriodId))
-			.for("share");
+			.for("update");
 		if (!period) fail("NOT_FOUND", "EVALUATION_PERIOD_NOT_FOUND");
 		if (period.status === "FINAL")
 			fail("CONFLICT", "EVALUATION_PERIOD_FINALIZED");
+		if (period.status === "REVISING")
+			fail("CONFLICT", "EVALUATION_PERIOD_IN_REVISION");
+		const lockedQuarter = fixedQuarterForPeriod(period);
+		const quarterNumber = lockedQuarter ?? data.quarterNumber;
 
 		const roster = await readSrPeriodEvaluationRoster(tx, period.srPeriodId);
 		const target = roster.find((member) => member.userId === data.targetUserId);
@@ -826,27 +886,25 @@ export async function submitDepartmentEvaluation(
 		)
 			fail("FORBIDDEN", "DEPARTMENT_EVALUATION_NOT_AUTHORIZED");
 
-		const [existing] = await tx
-			.select({ id: evaluationDepartmentScores.id })
-			.from(evaluationDepartmentScores)
-			.where(
-				and(
-					eq(
-						evaluationDepartmentScores.evaluationPeriodId,
-						data.evaluationPeriodId,
-					),
-					eq(evaluationDepartmentScores.quarterNumber, data.quarterNumber),
-					eq(evaluationDepartmentScores.evaluatorUserId, live.userId),
-					eq(evaluationDepartmentScores.targetUserId, data.targetUserId),
-				),
+		const existing = await findDepartmentScore(
+			tx,
+			period.id,
+			data.targetUserId,
+			lockedQuarter === null ? quarterNumber : null,
+		);
+		if (existing)
+			fail(
+				"CONFLICT",
+				existing.evaluatorUserId === live.userId
+					? "EVALUATION_DUPLICATE_SUBMISSION"
+					: "DEPARTMENT_EVALUATION_ALREADY_FILLED",
 			);
-		if (existing) fail("CONFLICT", "EVALUATION_DUPLICATE_SUBMISSION");
 
 		const [inserted] = await tx
 			.insert(evaluationDepartmentScores)
 			.values({
 				evaluationPeriodId: data.evaluationPeriodId,
-				quarterNumber: data.quarterNumber,
+				quarterNumber,
 				evaluatorUserId: live.userId,
 				targetUserId: data.targetUserId,
 				targetDepartmentCode: target.currentDepartmentCode,
@@ -884,7 +942,7 @@ export async function submitDepartmentEvaluation(
 			reason: "Pengiriman penilaian departemen triwulanan SR",
 			beforeState: null,
 			afterState: {
-				quarterNumber: data.quarterNumber,
+				quarterNumber,
 				targetDepartmentCode: target.currentDepartmentCode,
 				targetPositionCode: target.currentPositionCode,
 				commitment: data.commitment,
@@ -898,9 +956,216 @@ export async function submitDepartmentEvaluation(
 	});
 }
 
+/** Quarter `null` = any quarter (quarterly periods hold a single evaluation). */
+async function findDepartmentScore(
+	tx: DatabaseTransaction,
+	evaluationPeriodId: string,
+	targetUserId: string,
+	quarterNumber: number | null,
+) {
+	const rows = await tx
+		.select()
+		.from(evaluationDepartmentScores)
+		.where(
+			and(
+				eq(evaluationDepartmentScores.evaluationPeriodId, evaluationPeriodId),
+				eq(evaluationDepartmentScores.targetUserId, targetUserId),
+				quarterNumber === null
+					? undefined
+					: eq(evaluationDepartmentScores.quarterNumber, quarterNumber),
+			),
+		);
+	return (
+		rows.sort((a, b) => a.submittedAt.getTime() - b.submittedAt.getTime())[0] ??
+		null
+	);
+}
+
+type ManualPeriod = {
+	id: string;
+	srPeriodId: string;
+	periodKind: string;
+	quarterNumber: number | null;
+	evaluatorRulesConfig: Parameters<typeof resolveEventEvaluatorTargets>[3];
+};
+
+async function readManualPeriod(
+	tx: DatabaseTransaction,
+	evaluationPeriodId: string,
+	lock: boolean,
+) {
+	const query = tx
+		.select({
+			id: evaluationPeriods.id,
+			srPeriodId: evaluationPeriods.srPeriodId,
+			periodKind: evaluationPeriods.periodKind,
+			quarterNumber: evaluationPeriods.quarterNumber,
+			status: evaluationPeriods.status,
+			evaluatorRulesConfig: evaluationPeriods.evaluatorRulesConfig,
+		})
+		.from(evaluationPeriods)
+		.where(eq(evaluationPeriods.id, evaluationPeriodId));
+	const [period] = await (lock ? query.for("update") : query);
+	if (!period) fail("NOT_FOUND", "EVALUATION_PERIOD_NOT_FOUND");
+	return period;
+}
+
+/** Valid evaluators of one target on one period event (same rules as the recap). */
+async function eventEvaluatorsForTarget(
+	tx: DatabaseTransaction,
+	period: ManualPeriod,
+	periodEventId: string,
+	targetUserId: string,
+	periodRoster: Awaited<ReturnType<typeof readSrPeriodEvaluationRoster>>,
+) {
+	const [periodEvent] = await tx
+		.select({
+			id: evaluationPeriodEvents.id,
+			eventId: evaluationPeriodEvents.eventId,
+			category: evaluationPeriodEvents.category,
+		})
+		.from(evaluationPeriodEvents)
+		.where(
+			and(
+				eq(evaluationPeriodEvents.id, periodEventId),
+				eq(evaluationPeriodEvents.evaluationPeriodId, period.id),
+			),
+		);
+	if (!periodEvent) fail("NOT_FOUND", "EVALUATION_PERIOD_EVENT_NOT_FOUND");
+	const [roster, positionCatalog] = await Promise.all([
+		invitationSnapshots(tx, periodEvent.eventId),
+		readCommitteePositionCatalog(tx, false),
+	]);
+	const eventRoster = roster.filter((member) => member.positionCode !== "DT");
+	if (!eventRoster.some((member) => member.userId === targetUserId))
+		fail("BAD_REQUEST", "TARGET_NOT_IN_EVENT_ROSTER");
+	const matrix = buildEventEvaluationMatrix(
+		eventRoster,
+		new Map(positionCatalog.map((item) => [item.code, item.evaluationScope])),
+		period.evaluatorRulesConfig,
+		{
+			intiUserIds: new Set(
+				periodRoster
+					.filter((member) => member.currentDepartmentCode === "INTI")
+					.map((member) => member.userId),
+			),
+			category: periodEvent.category,
+		},
+	);
+	return {
+		periodEvent,
+		evaluatorUserIds: matrix.evaluatorsByTarget.get(targetUserId) ?? [],
+	};
+}
+
 /**
- * Manual score input/override by Kadep HCO, SUPERADMIN, or HCO member granted
- * EVALUATION_MANUAL_MANAGE. Always records mandatory reason + audit trail.
+ * Options for HCO backfill: who the score can be recorded on behalf of, and
+ * whether that evaluator already has a score.
+ */
+export async function listManualEvaluatorOptions(
+	db: Database,
+	identity: ActiveIdentity,
+	input: z.input<typeof manualEvaluatorOptionsSchema>,
+) {
+	if (!canManageRoutineEvaluation(identity))
+		fail("FORBIDDEN", "EVALUATION_MANUAL_MANAGE_REQUIRED");
+	const data = manualEvaluatorOptionsSchema.parse(input);
+
+	return db.transaction(
+		async (tx) => {
+			const live = await getLiveOperationalIdentity(tx, identity.userId);
+			const allowed =
+				canManagePeriodGovernance(live) ||
+				(await canManageManualEvaluation(tx, live));
+			if (!live || !allowed)
+				fail("FORBIDDEN", "EVALUATION_MANUAL_MANAGE_REQUIRED");
+			const period = await readManualPeriod(tx, data.evaluationPeriodId, false);
+			const periodRoster = await readSrPeriodEvaluationRoster(
+				tx,
+				period.srPeriodId,
+			);
+			const byId = new Map(
+				periodRoster.map((member) => [member.userId, member]),
+			);
+			const describe = (userId: string) => {
+				const member = byId.get(userId);
+				return {
+					userId,
+					name: member?.name ?? userId,
+					nim: member?.nim ?? "",
+					departmentCode: member?.currentDepartmentCode ?? "",
+				};
+			};
+
+			if (data.targetKind === "EVENT") {
+				if (!data.periodEventId)
+					fail("BAD_REQUEST", "MANUAL_EVALUATION_TARGET_INCOMPLETE");
+				const { evaluatorUserIds } = await eventEvaluatorsForTarget(
+					tx,
+					period,
+					data.periodEventId,
+					data.targetUserId,
+					periodRoster,
+				);
+				const filled = new Set(
+					(
+						await tx
+							.select({
+								evaluatorUserId: evaluationEventScores.evaluatorUserId,
+							})
+							.from(evaluationEventScores)
+							.where(
+								and(
+									eq(evaluationEventScores.periodEventId, data.periodEventId),
+									eq(evaluationEventScores.targetUserId, data.targetUserId),
+								),
+							)
+					).map((row) => row.evaluatorUserId),
+				);
+				return {
+					fixedQuarter: null,
+					evaluators: evaluatorUserIds.map((userId) => ({
+						...describe(userId),
+						hasScore: filled.has(userId),
+					})),
+				};
+			}
+
+			const target = byId.get(data.targetUserId);
+			if (!target) fail("NOT_FOUND", "TARGET_SR_NOT_IN_PERIOD_ROSTER");
+			const primary = periodRoster.filter(
+				(member) =>
+					member.userId !== target.userId &&
+					departmentEvaluatorRole(
+						{
+							departmentCode: member.currentDepartmentCode,
+							positionCode: member.currentPositionCode,
+						},
+						{
+							departmentCode: target.currentDepartmentCode,
+							positionCode: target.currentPositionCode,
+						},
+					) === "primary",
+			);
+			return {
+				fixedQuarter: fixedQuarterForPeriod(period),
+				evaluators: primary.map((member) => ({
+					...describe(member.userId),
+					hasScore: false,
+				})),
+			};
+		},
+		// Not "read only": the live-identity check reads with FOR SHARE.
+		{ isolationLevel: "repeatable read" },
+	);
+}
+
+/**
+ * HCO backfill (Kadep HCO, SUPERADMIN, or HCO member granted
+ * EVALUATION_MANUAL_MANAGE): records scores from HCO backup data on behalf of
+ * the real evaluator so every calculation lives in RESORA. The HCO user is kept
+ * as `enteredByUserId`; HCO never becomes an extra evaluator. Reason + audit
+ * are mandatory.
  */
 export async function upsertManualEvaluationScore(
 	db: Database,
@@ -919,34 +1184,36 @@ export async function upsertManualEvaluationScore(
 		if (!live || !allowed)
 			fail("FORBIDDEN", "EVALUATION_MANUAL_MANAGE_REQUIRED");
 
-		const [period] = await tx
-			.select({
-				id: evaluationPeriods.id,
-				srPeriodId: evaluationPeriods.srPeriodId,
-				status: evaluationPeriods.status,
-			})
-			.from(evaluationPeriods)
-			.where(eq(evaluationPeriods.id, data.evaluationPeriodId))
-			.for("update");
-		if (!period) fail("NOT_FOUND", "EVALUATION_PERIOD_NOT_FOUND");
+		const period = await readManualPeriod(tx, data.evaluationPeriodId, true);
 		if (period.status === "FINAL")
 			fail("CONFLICT", "EVALUATION_PERIOD_FINALIZED");
+		if (data.targetUserId === live.userId)
+			fail("FORBIDDEN", "SELF_CORRECTION_NOT_ALLOWED");
+		const periodRoster = await readSrPeriodEvaluationRoster(
+			tx,
+			period.srPeriodId,
+		);
+		const scores = {
+			commitment: data.commitment,
+			teamwork: data.teamwork,
+			attitude: data.attitude,
+			contribution: data.contribution,
+		};
 
 		if (data.targetKind === "EVENT") {
-			const periodEventId = data.periodEventId!;
-			const [periodEvent] = await tx
-				.select({
-					id: evaluationPeriodEvents.id,
-					eventId: evaluationPeriodEvents.eventId,
-				})
-				.from(evaluationPeriodEvents)
-				.where(
-					and(
-						eq(evaluationPeriodEvents.id, periodEventId),
-						eq(evaluationPeriodEvents.evaluationPeriodId, period.id),
-					),
-				);
-			if (!periodEvent) fail("NOT_FOUND", "EVALUATION_PERIOD_EVENT_NOT_FOUND");
+			const periodEventId = data.periodEventId;
+			const evaluatorUserId = data.evaluatorUserId;
+			if (!periodEventId || !evaluatorUserId)
+				fail("BAD_REQUEST", "MANUAL_EVALUATION_TARGET_INCOMPLETE");
+			const { evaluatorUserIds } = await eventEvaluatorsForTarget(
+				tx,
+				period,
+				periodEventId,
+				data.targetUserId,
+				periodRoster,
+			);
+			if (!evaluatorUserIds.includes(evaluatorUserId))
+				fail("BAD_REQUEST", "MANUAL_EVALUATOR_NOT_VALID_FOR_TARGET");
 
 			const [existing] = await tx
 				.select()
@@ -954,19 +1221,17 @@ export async function upsertManualEvaluationScore(
 				.where(
 					and(
 						eq(evaluationEventScores.periodEventId, periodEventId),
-						eq(evaluationEventScores.evaluatorUserId, live.userId),
+						eq(evaluationEventScores.evaluatorUserId, evaluatorUserId),
 						eq(evaluationEventScores.targetUserId, data.targetUserId),
 					),
-				);
+				)
+				.for("update");
 
 			const [saved] = existing
 				? await tx
 						.update(evaluationEventScores)
 						.set({
-							commitment: data.commitment,
-							teamwork: data.teamwork,
-							attitude: data.attitude,
-							contribution: data.contribution,
+							...scores,
 							comment: data.comment ?? existing.comment,
 							isManualOverride: true,
 							overrideReason: data.reason,
@@ -979,24 +1244,26 @@ export async function upsertManualEvaluationScore(
 						.values({
 							evaluationPeriodId: period.id,
 							periodEventId,
-							evaluatorUserId: live.userId,
+							evaluatorUserId,
 							targetUserId: data.targetUserId,
-							commitment: data.commitment,
-							teamwork: data.teamwork,
-							attitude: data.attitude,
-							contribution: data.contribution,
+							...scores,
 							comment: data.comment ?? null,
 							isManualOverride: true,
 							overrideReason: data.reason,
 							enteredByUserId: live.userId,
 						})
 						.returning();
+			if (!saved)
+				throw new TRPCError({
+					code: "INTERNAL_SERVER_ERROR",
+					message: "EVENT_SCORE_SAVE_FAILED",
+				});
 
 			await tx.insert(evaluationAudits).values({
 				evaluationPeriodId: period.id,
 				targetUserId: data.targetUserId,
 				entityType: "MANUAL_SCORE",
-				entityId: saved?.id ?? null,
+				entityId: saved.id,
 				actorUserId: live.userId,
 				action: existing
 					? "MANUAL_EVENT_SCORE_UPDATED"
@@ -1012,41 +1279,61 @@ export async function upsertManualEvaluationScore(
 					: null,
 				afterState: {
 					periodEventId,
-					commitment: data.commitment,
-					teamwork: data.teamwork,
-					attitude: data.attitude,
-					contribution: data.contribution,
+					onBehalfOfUserId: evaluatorUserId,
+					...scores,
 				},
 			});
 
-			return { kind: "EVENT" as const, id: saved!.id };
+			return { kind: "EVENT" as const, id: saved.id };
 		}
 
-		const quarterNumber = data.quarterNumber!;
-		const roster = await readSrPeriodEvaluationRoster(tx, period.srPeriodId);
-		const target = roster.find((member) => member.userId === data.targetUserId);
+		const target = periodRoster.find(
+			(member) => member.userId === data.targetUserId,
+		);
 		if (!target) fail("NOT_FOUND", "TARGET_SR_NOT_IN_PERIOD_ROSTER");
+		const lockedQuarter = fixedQuarterForPeriod(period);
+		const quarterNumber = lockedQuarter ?? data.quarterNumber;
+		if (!quarterNumber)
+			fail("BAD_REQUEST", "MANUAL_EVALUATION_TARGET_INCOMPLETE");
 
-		const [existing] = await tx
-			.select()
-			.from(evaluationDepartmentScores)
-			.where(
-				and(
-					eq(evaluationDepartmentScores.evaluationPeriodId, period.id),
-					eq(evaluationDepartmentScores.quarterNumber, quarterNumber),
-					eq(evaluationDepartmentScores.evaluatorUserId, live.userId),
-					eq(evaluationDepartmentScores.targetUserId, data.targetUserId),
-				),
-			);
+		const primaryEvaluators = periodRoster.filter(
+			(member) =>
+				member.userId !== target.userId &&
+				departmentEvaluatorRole(
+					{
+						departmentCode: member.currentDepartmentCode,
+						positionCode: member.currentPositionCode,
+					},
+					{
+						departmentCode: target.currentDepartmentCode,
+						positionCode: target.currentPositionCode,
+					},
+				) === "primary",
+		);
+		if (
+			data.evaluatorUserId &&
+			!primaryEvaluators.some((m) => m.userId === data.evaluatorUserId)
+		)
+			fail("BAD_REQUEST", "MANUAL_EVALUATOR_NOT_VALID_FOR_TARGET");
+
+		// Pedoman §4.1: one department value per SR per quarter — update it in place.
+		const existing = await findDepartmentScore(
+			tx,
+			period.id,
+			data.targetUserId,
+			lockedQuarter === null ? quarterNumber : null,
+		);
+		const evaluatorUserId =
+			existing?.evaluatorUserId ??
+			data.evaluatorUserId ??
+			primaryEvaluators[0]?.userId ??
+			live.userId;
 
 		const [saved] = existing
 			? await tx
 					.update(evaluationDepartmentScores)
 					.set({
-						commitment: data.commitment,
-						teamwork: data.teamwork,
-						attitude: data.attitude,
-						contribution: data.contribution,
+						...scores,
 						comment: data.comment ?? existing.comment,
 						isManualOverride: true,
 						overrideReason: data.reason,
@@ -1059,26 +1346,28 @@ export async function upsertManualEvaluationScore(
 					.values({
 						evaluationPeriodId: period.id,
 						quarterNumber,
-						evaluatorUserId: live.userId,
+						evaluatorUserId,
 						targetUserId: data.targetUserId,
 						targetDepartmentCode: target.currentDepartmentCode,
 						targetPositionCode: target.currentPositionCode,
-						commitment: data.commitment,
-						teamwork: data.teamwork,
-						attitude: data.attitude,
-						contribution: data.contribution,
+						...scores,
 						comment: data.comment ?? null,
 						isManualOverride: true,
 						overrideReason: data.reason,
 						enteredByUserId: live.userId,
 					})
 					.returning();
+		if (!saved)
+			throw new TRPCError({
+				code: "INTERNAL_SERVER_ERROR",
+				message: "DEPARTMENT_SCORE_SAVE_FAILED",
+			});
 
 		await tx.insert(evaluationAudits).values({
 			evaluationPeriodId: period.id,
 			targetUserId: data.targetUserId,
 			entityType: "MANUAL_SCORE",
-			entityId: saved?.id ?? null,
+			entityId: saved.id,
 			actorUserId: live.userId,
 			action: existing
 				? "MANUAL_DEPARTMENT_SCORE_UPDATED"
@@ -1093,14 +1382,12 @@ export async function upsertManualEvaluationScore(
 					}
 				: null,
 			afterState: {
-				quarterNumber,
-				commitment: data.commitment,
-				teamwork: data.teamwork,
-				attitude: data.attitude,
-				contribution: data.contribution,
+				quarterNumber: saved.quarterNumber,
+				onBehalfOfUserId: saved.evaluatorUserId,
+				...scores,
 			},
 		});
 
-		return { kind: "DEPARTMENT" as const, id: saved!.id };
+		return { kind: "DEPARTMENT" as const, id: saved.id };
 	});
 }

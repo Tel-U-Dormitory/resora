@@ -171,7 +171,10 @@ Semua pemeriksaan hak akses wajib ditegakkan di server (*server-enforced authori
    - `Kontribusi` (0–100): keaktifan dan kontribusi terhadap keberhasilan kegiatan.
    - Penilai memberikan skor langsung dalam rentang integer/numerik `0–100` untuk masing-masing indikator (bukan pengurangan dari 100).
 3. **Evaluator & Target:**
-   - Penilai event ditentukan berdasarkan `committee_position_catalog.evaluationScope` (default: `PIC`, `KADIV`, `SEKRE`, `BENDAHARA`, `ANGGOTA`) pada roster kepanitiaan event (`FR-EVAL-003`, `031`).
+   - Penilai event ditentukan berdasarkan `committee_position_catalog.evaluationScope` (default: `PIC`, `KADIV`, `WAKADIV`, `SEKRE`, `BENDAHARA`, `ANGGOTA`) pada roster kepanitiaan event (`FR-EVAL-003`, `031`).
+   - **Pembaruan 11 Des 2026 (keputusan PM):** **PIC dinilai oleh Inti SR** (anggota departemen `INTI` aktif), bukan oleh panitia lain. Inti SR otomatis menjadi penilai PIC walau tidak tercantum di roster event. `WAKADIV` menilai anggota divisinya pada event Tahunan/Bulanan dan **tidak menilai** pada event Mingguan (Pedoman §3.4–§3.6).
+   - Target yang tidak memiliki penilai sah berstatus **"tanpa penilai"** dan memblokir finalisasi (Pedoman §13.9); hanya nilai dari penilai sah yang dihitung.
+   - **Input nilai manual HCO (Pembaruan 11 Des 2026, keputusan PM):** tujuannya melengkapi nilai yang belum masuk dari **data backup HCO** agar seluruh perhitungan ada di RESORA. Nilai event dicatat **atas nama penilai sahnya** (bukan menambah HCO sebagai penilai baru); nilai departemen satu per target per triwulan. Semua tercatat di audit log dengan `enteredByUserId` HCO.
    - Target penilaian adalah seluruh SR yang tercantum dalam roster event tersebut.
    - Setiap evaluator eligible **wajib** menilai seluruh target pada roster event **kecuali dirinya sendiri** (*self-evaluation* ditolak server).
    - Pengiriman ganda untuk kombinasi `(periode, event, evaluator, target)` yang sama ditolak (`FR-EVAL-018`, `031`).
@@ -243,7 +246,9 @@ Semua pemeriksaan hak akses wajib ditegakkan di server (*server-enforced authori
      - `Rapat All Panitia`: maksimal **10 poin** (khusus rapat seluruh panitia, bukan rapat divisi).
      - `Event besar seluruh SR`: maksimal **10 poin**.
      - `Event sebagian panitia`: maksimal **6 poin** (menggunakan faktor pengali `0,6`).
-     - `Sidak`: poin maksimal **dapat diatur oleh Admin/HCO**.
+     - `Sidak`: poin maksimal **dapat diatur oleh Admin/HCO**. **Pembaruan 11 Des 2026 (keputusan PM):** Sidak adalah kegiatan **seluruh SR**, sehingga event Sidak di RESORA bernilai maksimal **10 poin**; fallback Sidak manual memakai `sidakMaxPoints` periode (default 10).
+   - Jenis kegiatan disimpan di `events.activityClassification` dan diatur HCO di **Kelola Event → Penilaian Kehadiran** (`REGULAR_EVENT`, `RAPAT_ALL_PANITIA`, `SIDAK`, `RAPAT_DEPARTEMEN`). Rapat divisi/departemen tidak pernah dihitung. Event yang diarsipkan tetap dihitung dalam penilaian.
+   - Fallback manual ditolak bila kegiatan yang sama (tanggal & jenis) sudah tercatat lewat absensi RESORA untuk anggota tersebut, supaya tidak terhitung dua kali.
    - Tabel skor kehadiran pada Pedoman §7.3 (untuk kegiatan poin maksimal 10; dikalikan `0,6` untuk kegiatan poin maksimal 6):
      - Hadir tepat waktu: `10` (atau `6`)
      - Terlambat dengan izin: `8` (atau `4,8`)

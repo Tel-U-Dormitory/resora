@@ -247,6 +247,24 @@ const errorMessages: Record<string, string> = {
 		"Sudah ada respons lain dari responden dan target yang sama di komponen penilaian.",
 	FORM_RATE_LIMITED:
 		"Terlalu banyak permintaan dalam waktu singkat. Coba lagi sebentar.",
+	EVALUATION_WEIGHTS_LOCKED:
+		"Bobot penilaian dikunci sesuai Pedoman §2 dan tidak dapat diubah.",
+	EVENT_EVALUATION_CLOSED:
+		"Tenggat penilaian event sudah lewat. Hubungi HCO bila nilai perlu dimasukkan.",
+	EVALUATION_PERIOD_IN_REVISION:
+		"Periode sedang direvisi HCO. Nilai tidak dapat dikirim sampai revisi selesai.",
+	DEPARTMENT_EVALUATION_ALREADY_FILLED:
+		"Anggota ini sudah dinilai oleh penilai lain pada triwulan ini.",
+	MANUAL_EVALUATOR_NOT_VALID_FOR_TARGET:
+		"Penilai yang dipilih bukan penilai sah untuk anggota ini di event tersebut.",
+	ATTENDANCE_FALLBACK_COVERED_BY_RESORA_EVENT:
+		"Kegiatan ini sudah tercatat lewat absensi RESORA untuk anggota tersebut, sehingga tidak boleh diinput ulang.",
+	EVALUATOR_NOT_IN_EVENT_ROSTER:
+		"Anda tidak memiliki target penilaian di event ini.",
+	TARGET_NOT_IN_EVENT_ROSTER:
+		"SR ini tidak terdaftar sebagai peserta/panitia event tersebut, sehingga tidak bisa dinilai di event ini.",
+	TARGET_SR_NOT_IN_PERIOD_ROSTER:
+		"SR ini tidak terdaftar di roster periode kepengurusan ini.",
 };
 
 export function penilaianErrorMessage(error: unknown): string {
@@ -366,9 +384,15 @@ export function eventLockMessage(task: {
 	canSubmit: boolean;
 	eventEnded: boolean;
 	endsAt: string;
+	evaluationClosesAt?: string | null;
 }) {
 	if (task.canSubmit) return undefined;
 	if (!task.eventEnded)
 		return `Penilaian dibuka setelah event selesai (${lockDateFormatter.format(new Date(task.endsAt))}).`;
-	return "Periode sudah final. Nilai tidak dapat dikirim lagi.";
+	if (
+		task.evaluationClosesAt &&
+		new Date(task.evaluationClosesAt).getTime() < Date.now()
+	)
+		return `Tenggat penilaian sudah lewat (${lockDateFormatter.format(new Date(task.evaluationClosesAt))}). Hubungi HCO bila nilai Anda perlu dimasukkan.`;
+	return "Periode sudah final atau sedang direvisi HCO. Nilai tidak dapat dikirim.";
 }

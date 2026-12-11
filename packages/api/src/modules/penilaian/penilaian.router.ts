@@ -20,6 +20,7 @@ import {
 	listGformImportsSchema,
 	listModerationCommentsSchema,
 	listPointTransactionsSchema,
+	manualEvaluatorOptionsSchema,
 	memberDetailSchema,
 	moderateCommentSchema,
 	openEvaluationRevisionSchema,
@@ -86,6 +87,7 @@ import {
 	configurePeriodEvent,
 	getEventEvaluationTaskForEvent,
 	listCandidateEventsForPeriod,
+	listManualEvaluatorOptions,
 	listMyDepartmentEvaluationTasks,
 	listMyEventEvaluationTasks,
 	submitDepartmentEvaluation,
@@ -165,6 +167,11 @@ export const penilaianRouter = router({
 		.input(submitDepartmentEvaluationSchema)
 		.mutation(({ ctx, input }) =>
 			submitDepartmentEvaluation(ctx.db, ctx.identity, input),
+		),
+	manualEvaluatorOptions: protectedProcedure
+		.input(manualEvaluatorOptionsSchema)
+		.query(({ ctx, input }) =>
+			listManualEvaluatorOptions(ctx.db, ctx.identity, input),
 		),
 	upsertManualScore: protectedProcedure
 		.input(upsertManualEvaluationScoreSchema)

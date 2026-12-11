@@ -67,6 +67,7 @@ test("one membership and an exact same-committee composite division FK are enfor
 	expect(committeePositionCodes).toEqual([
 		"PIC",
 		"KADIV",
+		"WAKADIV",
 		"SEKRE",
 		"BENDAHARA",
 		"ANGGOTA",

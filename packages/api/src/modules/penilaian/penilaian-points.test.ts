@@ -2,6 +2,7 @@ import { afterEach, beforeEach, expect, spyOn, test } from "bun:test";
 import type { ActiveIdentity } from "@resora/auth/sr-access";
 import type { Database } from "@resora/db";
 import * as attendancePublic from "../attendance/attendance.public";
+import * as eventsPublic from "../events/events.public";
 import * as identityPublic from "../identity/identity.public";
 import { calculateFallbackAttendancePoints } from "./penilaian.contracts";
 import {
@@ -51,6 +52,8 @@ let readSpy: ReturnType<typeof spyOn>;
 let rosterSpy: ReturnType<typeof spyOn>;
 let namesSpy: ReturnType<typeof spyOn>;
 let attendanceSpy: ReturnType<typeof spyOn>;
+let scoringEventsSpy: ReturnType<typeof spyOn>;
+let scoringInvitesSpy: ReturnType<typeof spyOn>;
 
 beforeEach(() => {
 	liveIdentity = hcoMember;
@@ -84,6 +87,14 @@ beforeEach(() => {
 			["inti-1", "Ketum"],
 		]),
 	);
+	scoringEventsSpy = spyOn(
+		eventsPublic,
+		"closedEventsForScoring",
+	).mockResolvedValue([]);
+	scoringInvitesSpy = spyOn(
+		eventsPublic,
+		"scoringInvitationSnapshots",
+	).mockResolvedValue([]);
 	attendanceSpy = spyOn(
 		attendancePublic,
 		"readPeriodAttendancePoints",
@@ -120,6 +131,8 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+	scoringEventsSpy.mockRestore();
+	scoringInvitesSpy.mockRestore();
 	liveSpy.mockRestore();
 	readSpy.mockRestore();
 	rosterSpy.mockRestore();
@@ -418,4 +431,69 @@ test("point transactions follow KADEP proposal, HCO/Inti approval, and net calcu
 		evaluationPeriodId: periodId,
 	});
 	expect(listed.netTotalsByUser["rnd-member"]?.net).toBe(15);
+});
+
+test("recordAttendanceFallback refuses an activity already counted by a RESORA event (no double count)", async () => {
+	let call = 0;
+	const tx = {
+		select: () => ({
+			from: () => ({
+				where: () => {
+					call++;
+					if (call === 1)
+						return {
+							for: async () => [
+								{
+									id: periodId,
+									srPeriodId: "sr-p1",
+									status: "OPEN",
+									sidakMaxPoints: 10,
+								},
+							],
+						};
+					return Promise.resolve([]);
+				},
+			}),
+		}),
+		insert: () => {
+			throw new Error("must not insert");
+		},
+	};
+	const db = {
+		transaction: async (run: (t: typeof tx) => unknown) => run(tx),
+	} as unknown as Database;
+	scoringEventsSpy.mockResolvedValue([
+		{
+			eventId: "ev-sidak",
+			title: "Sidak Malam",
+			scoringMode: "INCLUDED",
+			activityClassification: "SIDAK",
+		},
+	]);
+	scoringInvitesSpy.mockResolvedValue([
+		{ eventId: "ev-sidak", userId: "rnd-member" },
+	]);
+	await expect(
+		recordAttendanceFallback(db, hcoMember, {
+			evaluationPeriodId: periodId,
+			targetUserId: "rnd-member",
+			activityType: "SIDAK",
+			activityTitle: "Sidak Malam",
+			activityDate: "2026-10-10",
+			attendanceStatus: "HADIR_TEPAT_WAKTU",
+			notes: "Dari backup HCO",
+		}),
+	).rejects.toMatchObject({
+		message: "ATTENDANCE_FALLBACK_COVERED_BY_RESORA_EVENT",
+	});
+});
+
+test("fallback points keep full precision (Pedoman §13.14)", () => {
+	expect(
+		calculateFallbackAttendancePoints(
+			"EVENT_SEBAGIAN",
+			"TERLAMBAT_TANPA_IZIN_MAX_15",
+			10,
+		).earnedPoints,
+	).toBe((7 * 6) / 10);
 });

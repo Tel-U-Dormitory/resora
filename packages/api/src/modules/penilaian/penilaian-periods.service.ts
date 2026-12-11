@@ -47,6 +47,14 @@ function fail(
 	throw new TRPCError({ code, message });
 }
 
+/** Pedoman §2: component weights are fixed and cannot be customised per period. */
+function assertPedomanWeights(
+	weights: Parameters<typeof isCustomEvaluationWeights>[0],
+) {
+	if (isCustomEvaluationWeights(weights))
+		fail("BAD_REQUEST", "EVALUATION_WEIGHTS_LOCKED");
+}
+
 export async function listSrTenureOptions(
 	db: Database,
 	identity: ActiveIdentity,
@@ -156,8 +164,8 @@ export async function createEvaluationPeriod(
 
 		const startsOn = data.startsOn ?? srPeriod.startsOn;
 		const endsOn = data.endsOn ?? srPeriod.endsOn;
-		const weightsConfig =
-			data.weightsConfig ?? DEFAULT_EVALUATION_WEIGHTS_CONFIG;
+		assertPedomanWeights(data.weightsConfig);
+		const weightsConfig = DEFAULT_EVALUATION_WEIGHTS_CONFIG;
 		const evaluatorRulesConfig =
 			data.evaluatorRulesConfig ?? DEFAULT_EVALUATION_RULES_CONFIG;
 
@@ -261,8 +269,8 @@ export async function generateQuarterlyPeriods(
 				.where(eq(evaluationPeriods.isActive, true));
 		}
 
-		const weightsConfig =
-			data.weightsConfig ?? DEFAULT_EVALUATION_WEIGHTS_CONFIG;
+		assertPedomanWeights(data.weightsConfig);
+		const weightsConfig = DEFAULT_EVALUATION_WEIGHTS_CONFIG;
 		const evaluatorRulesConfig =
 			data.evaluatorRulesConfig ?? DEFAULT_EVALUATION_RULES_CONFIG;
 		const createdRows = [];
@@ -407,6 +415,7 @@ export async function updateEvaluationPeriodConfig(
 				? data.performanceThreshold
 				: period.performanceThreshold;
 		const nextSchedules = data.schedules ?? period.schedules;
+		assertPedomanWeights(data.weightsConfig);
 		const nextWeights = data.weightsConfig ?? period.weightsConfig;
 		const nextRules = data.evaluatorRulesConfig ?? period.evaluatorRulesConfig;
 

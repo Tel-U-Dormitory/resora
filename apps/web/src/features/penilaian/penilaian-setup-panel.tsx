@@ -8,7 +8,6 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
 	CalendarPlus,
 	Plus,
-	RotateCcw,
 	Save,
 	ShieldCheck,
 	SlidersHorizontal,
@@ -144,7 +143,6 @@ export function PenilaianSetupPanel({
 	});
 
 	// 3. Weights & Rules config state
-	const initialWeights = period.weightsConfig ?? PEDOMAN_DEFAULT_WEIGHTS;
 	const initialRules: RulesConfig = period.evaluatorRulesConfig ?? {
 		allowPostDeadlinePartial: true,
 		committeePeerSameDivision: true,
@@ -160,13 +158,6 @@ export function PenilaianSetupPanel({
 
 	const [startsOn, setStartsOn] = useState(period.startsOn ?? "");
 	const [endsOn, setEndsOn] = useState(period.endsOn ?? "");
-	const [wAnnual, setWAnnual] = useState(String(initialWeights.annual * 100));
-	const [wMonthly, setWMonthly] = useState(
-		String(initialWeights.monthly * 100),
-	);
-	const [wWeekly, setWWeekly] = useState(String(initialWeights.weekly * 100));
-	const [wDept, setWDept] = useState(String(initialWeights.department * 100));
-	const [wGform, setWGform] = useState(String(initialWeights.gform * 100));
 	const [allowPartial, setAllowPartial] = useState(
 		initialRules.allowPostDeadlinePartial,
 	);
@@ -195,7 +186,6 @@ export function PenilaianSetupPanel({
 	});
 
 	const handleSaveConfig = () => {
-		const parsePct = (val: string) => Math.max(0, Number(val) / 100);
 		const categories = categories5kText
 			.split("\n")
 			.map((line) => line.trim())
@@ -212,13 +202,6 @@ export function PenilaianSetupPanel({
 			evaluationPeriodId: period.id,
 			startsOn: startsOn.trim() || null,
 			endsOn: endsOn.trim() || null,
-			weightsConfig: {
-				annual: parsePct(wAnnual),
-				monthly: parsePct(wMonthly),
-				weekly: parsePct(wWeekly),
-				department: parsePct(wDept),
-				gform: parsePct(wGform),
-			},
 			evaluatorRulesConfig: {
 				allowPostDeadlinePartial: allowPartial,
 				committeePeerSameDivision: peerSameDiv,
@@ -438,10 +421,12 @@ export function PenilaianSetupPanel({
 			{/* 3. Bobot, Rentang Tanggal, Kelengkapan & 5K */}
 			<PenilaianSection
 				title="Bobot Komponen, Aturan Penilai & Kategori Izin 5K"
-				description="Default terkunci sesuai Pedoman (25% / 10% / 10% / 25% / 50%). Perubahan kustom wajib disertai alasan dan dicatat di log audit."
+				description="Bobot dikunci sesuai Pedoman §2 (25% / 10% / 10% / 25% / 50%) dan tidak dapat diubah per periode."
 				action={
 					period.isCustomWeights ? (
-						<StatusDot tone="warning">Bobot Kustom</StatusDot>
+						<StatusDot tone="warning">
+							Data lama berbobot kustom — perhitungan memakai bobot Pedoman
+						</StatusDot>
 					) : (
 						<StatusDot tone="success">Sesuai Pedoman</StatusDot>
 					)
@@ -478,81 +463,30 @@ export function PenilaianSetupPanel({
 									Bobot Penilaian (%)
 									<InfoTip content="Sesuai Pedoman §2 & §10, setiap event dikalikan bobotnya lalu dijumlahkan (tidak dipotong di 100)." />
 								</span>
-								<Button
-									type="button"
-									size="sm"
-									variant="ghost"
-									disabled={isLocked}
-									leftIcon={
-										<RotateCcw className="size-3.5" aria-hidden="true" />
-									}
-									onClick={() => {
-										setWAnnual("25");
-										setWMonthly("10");
-										setWWeekly("10");
-										setWDept("25");
-										setWGform("50");
-									}}
-								>
-									Reset ke Default Pedoman
-								</Button>
 							</div>
 							<div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
-								<FieldGroup label="Event Tahunan (%)">
-									<Input
-										type="number"
-										step="1"
-										min="0"
-										max="200"
-										disabled={isLocked}
-										value={wAnnual}
-										onChange={(e) => setWAnnual(e.target.value)}
-									/>
-								</FieldGroup>
-								<FieldGroup label="Event Bulanan (%)">
-									<Input
-										type="number"
-										step="1"
-										min="0"
-										max="200"
-										disabled={isLocked}
-										value={wMonthly}
-										onChange={(e) => setWMonthly(e.target.value)}
-									/>
-								</FieldGroup>
-								<FieldGroup label="Event Mingguan (%)">
-									<Input
-										type="number"
-										step="1"
-										min="0"
-										max="200"
-										disabled={isLocked}
-										value={wWeekly}
-										onChange={(e) => setWWeekly(e.target.value)}
-									/>
-								</FieldGroup>
-								<FieldGroup label="Departemen (%)">
-									<Input
-										type="number"
-										step="1"
-										min="0"
-										max="200"
-										disabled={isLocked}
-										value={wDept}
-										onChange={(e) => setWDept(e.target.value)}
-									/>
-								</FieldGroup>
-								<FieldGroup label="GForm SR & Maba (%)">
-									<Input
-										type="number"
-										step="1"
-										min="0"
-										max="200"
-										disabled={isLocked}
-										value={wGform}
-										onChange={(e) => setWGform(e.target.value)}
-									/>
-								</FieldGroup>
+								{(
+									[
+										[
+											"Event Tahunan (per event)",
+											PEDOMAN_DEFAULT_WEIGHTS.annual,
+										],
+										[
+											"Event Bulanan (per event)",
+											PEDOMAN_DEFAULT_WEIGHTS.monthly,
+										],
+										[
+											"Event Mingguan (per event)",
+											PEDOMAN_DEFAULT_WEIGHTS.weekly,
+										],
+										["Departemen", PEDOMAN_DEFAULT_WEIGHTS.department],
+										["GForm SR & Maba", PEDOMAN_DEFAULT_WEIGHTS.gform],
+									] as const
+								).map(([label, weight]) => (
+									<FieldGroup key={label} label={label}>
+										<Input value={`${weight * 100}%`} readOnly disabled />
+									</FieldGroup>
+								))}
 							</div>
 						</div>
 

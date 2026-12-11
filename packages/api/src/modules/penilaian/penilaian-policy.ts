@@ -1,6 +1,7 @@
 import {
 	DEFAULT_EVALUATION_RULES_CONFIG,
 	DEFAULT_EVALUATION_WEIGHTS_CONFIG,
+	type EvaluationEventCategory,
 	type EvaluationRulesConfig,
 	type EvaluationWeightsConfig,
 } from "@resora/db/schema/penilaian";
@@ -131,6 +132,18 @@ export function departmentEvaluatorRole(
 	return evaluatorIsKadepHco ? "manager" : null;
 }
 
+/**
+ * Pedoman §4.1/§5.1: a quarterly evaluation period holds exactly one department
+ * evaluation and one GForm cycle, so its quarter is fixed by the period itself.
+ * Custom (multi-quarter) periods let HCO pick the quarter (summed per §4.3).
+ */
+export function fixedQuarterForPeriod(period: {
+	periodKind: string;
+	quarterNumber: number | null;
+}): number | null {
+	return period.periodKind === "QUARTERLY" ? (period.quarterNumber ?? 1) : null;
+}
+
 export function canEvaluateDepartmentTarget(
 	evaluator: Identity,
 	target: {
@@ -155,10 +168,14 @@ export const DEFAULT_POSITION_SCOPES: Readonly<
 > = {
 	PIC: "ALL_COMMITTEE",
 	KADIV: "OWN_DIVISION",
+	WAKADIV: "OWN_DIVISION",
 	SEKRE: "PEER_DIVISION",
 	BENDAHARA: "PEER_DIVISION",
 	ANGGOTA: "PEER_DIVISION",
 };
+
+/** Pedoman §3.6: Event Mingguan dinilai oleh PIC, Kadiv, dan anggota (tanpa Wakadiv). */
+const WEEKLY_EXCLUDED_EVALUATOR_POSITIONS = new Set(["WAKADIV"]);
 
 function resolveScopeForPosition(
 	positionCode: string | null,
@@ -173,12 +190,44 @@ function resolveScopeForPosition(
 	);
 }
 
+export type EventEvaluatorRoutingOptions = {
+	/**
+	 * Active Inti SR of the evaluation period. Keputusan PM (11 Des 2026):
+	 * PIC/Ketua Pelaksana is assessed by Inti SR, not by fellow committee members.
+	 */
+	intiUserIds?: ReadonlySet<string>;
+	category?: EvaluationEventCategory;
+};
+
+function isCommitteeStructuredRoster(
+	roster: readonly EventRosterParticipant[],
+) {
+	return roster.some((member) =>
+		Boolean(member.committeePosition && member.committeeDivision),
+	);
+}
+
+/** Committee lead (PIC) = position whose scope covers the whole committee. */
+function isCommitteeLead(
+	member: EventRosterParticipant,
+	scopeByCode?: ReadonlyMap<string, CommitteeEvaluationScope>,
+) {
+	return (
+		Boolean(member.committeePosition) &&
+		resolveScopeForPosition(member.committeePosition, scopeByCode) ===
+			"ALL_COMMITTEE"
+	);
+}
+
 /**
  * Automated event evaluator routing (Pedoman §3.4–§3.6 + HCO position catalog).
  * - Committee events route targets strictly by position scope and division:
  *   PIC (ALL_COMMITTEE) -> all other committee members;
- *   KADIV (OWN_DIVISION) -> all other members in same division (+ optional peers);
+ *   KADIV/WAKADIV (OWN_DIVISION) -> all other members in same division (+ optional peers);
  *   SEKRE/BENDAHARA/ANGGOTA (PEER_DIVISION) -> same-division peers/Kadiv (when enabled).
+ *   PIC itself is assessed only by Inti SR (`options.intiUserIds`), who need not
+ *   be on the event roster.
+ *   Event Mingguan: WAKADIV does not evaluate (Pedoman §3.6).
  * - Non-committee SR events default to all-participants peer evaluation (non-self).
  */
 export function resolveEventEvaluatorTargets(
@@ -186,30 +235,54 @@ export function resolveEventEvaluatorTargets(
 	roster: readonly EventRosterParticipant[],
 	scopeByCode?: ReadonlyMap<string, CommitteeEvaluationScope>,
 	rules: Partial<EvaluationRulesConfig> = DEFAULT_EVALUATION_RULES_CONFIG,
+	options: EventEvaluatorRoutingOptions = {},
 ): {
 	targetUserIds: string[];
-	roleScope: CommitteeEvaluationScope | "GENERAL_PARTICIPANT";
+	roleScope: CommitteeEvaluationScope | "GENERAL_PARTICIPANT" | "INTI_SR";
 	positionCode: string | null;
 	divisionName: string | null;
 } {
+	const committeeStructured = isCommitteeStructuredRoster(roster);
+	const isInti = options.intiUserIds?.has(evaluatorUserId) ?? false;
+	// PIC targets reserved for Inti SR on committee events.
+	const leadTargetIds = committeeStructured
+		? roster
+				.filter(
+					(member) =>
+						member.userId !== evaluatorUserId &&
+						isCommitteeLead(member, scopeByCode),
+				)
+				.map((member) => member.userId)
+		: [];
+	const leadSet = new Set(leadTargetIds);
 	const evaluator = roster.find((member) => member.userId === evaluatorUserId);
+
 	if (!evaluator) {
-		return {
-			targetUserIds: [],
-			roleScope: "NONE",
-			positionCode: null,
-			divisionName: null,
-		};
+		return isInti && leadTargetIds.length > 0
+			? {
+					targetUserIds: leadTargetIds,
+					roleScope: "INTI_SR",
+					positionCode: null,
+					divisionName: null,
+				}
+			: {
+					targetUserIds: [],
+					roleScope: "NONE",
+					positionCode: null,
+					divisionName: null,
+				};
 	}
 
-	const isCommitteeStructured = roster.some((member) =>
-		Boolean(member.committeePosition && member.committeeDivision),
-	);
 	const others = roster.filter((member) => member.userId !== evaluatorUserId);
 
-	if (!isCommitteeStructured || !evaluator.committeePosition) {
+	if (!committeeStructured || !evaluator.committeePosition) {
+		const targets = others
+			.map((member) => member.userId)
+			.filter((id) => !leadSet.has(id));
 		return {
-			targetUserIds: others.map((member) => member.userId),
+			targetUserIds: isInti
+				? [...new Set([...targets, ...leadTargetIds])]
+				: targets,
 			roleScope: "GENERAL_PARTICIPANT",
 			positionCode: evaluator.committeePosition,
 			divisionName: evaluator.committeeDivision,
@@ -226,9 +299,16 @@ export function resolveEventEvaluatorTargets(
 	const kadivPeers =
 		rules.kadivEvaluatesPeers ??
 		DEFAULT_EVALUATION_RULES_CONFIG.kadivEvaluatesPeers;
+	const excludedForCategory =
+		options.category === "WEEKLY" &&
+		WEEKLY_EXCLUDED_EVALUATOR_POSITIONS.has(
+			evaluator.committeePosition.trim().toUpperCase(),
+		);
 
 	let targets: EventRosterParticipant[] = [];
-	if (scope === "ALL_COMMITTEE") {
+	if (excludedForCategory) {
+		targets = [];
+	} else if (scope === "ALL_COMMITTEE") {
 		targets = others;
 	} else if (scope === "OWN_DIVISION") {
 		targets = others.filter((member) => {
@@ -259,8 +339,13 @@ export function resolveEventEvaluatorTargets(
 			: [];
 	}
 
+	const routed = targets
+		.map((member) => member.userId)
+		.filter((id) => !leadSet.has(id));
 	return {
-		targetUserIds: targets.map((member) => member.userId),
+		targetUserIds: isInti
+			? [...new Set([...routed, ...leadTargetIds])]
+			: routed,
 		roleScope: scope,
 		positionCode: evaluator.committeePosition,
 		divisionName: evaluator.committeeDivision,
@@ -271,6 +356,7 @@ export function buildEventEvaluationMatrix(
 	roster: readonly EventRosterParticipant[],
 	scopeByCode?: ReadonlyMap<string, CommitteeEvaluationScope>,
 	rules: Partial<EvaluationRulesConfig> = DEFAULT_EVALUATION_RULES_CONFIG,
+	options: EventEvaluatorRoutingOptions = {},
 ) {
 	const targetsByEvaluator = new Map<string, string[]>();
 	const evaluatorsByTarget = new Map<string, string[]>();
@@ -279,17 +365,24 @@ export function buildEventEvaluationMatrix(
 		evaluatorsByTarget.set(member.userId, []);
 	}
 
-	for (const evaluator of roster) {
+	const rosterIds = new Set(roster.map((member) => member.userId));
+	const evaluatorIds = [
+		...rosterIds,
+		...[...(options.intiUserIds ?? [])].filter((id) => !rosterIds.has(id)),
+	];
+	for (const evaluatorId of evaluatorIds) {
 		const { targetUserIds } = resolveEventEvaluatorTargets(
-			evaluator.userId,
+			evaluatorId,
 			roster,
 			scopeByCode,
 			rules,
+			options,
 		);
-		targetsByEvaluator.set(evaluator.userId, targetUserIds);
+		if (targetUserIds.length === 0 && !rosterIds.has(evaluatorId)) continue;
+		targetsByEvaluator.set(evaluatorId, targetUserIds);
 		for (const targetId of targetUserIds) {
 			const list = evaluatorsByTarget.get(targetId) ?? [];
-			list.push(evaluator.userId);
+			list.push(evaluatorId);
 			evaluatorsByTarget.set(targetId, list);
 		}
 	}
