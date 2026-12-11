@@ -217,7 +217,7 @@ test("private Traefik templates require dedicated client trust, socket-source ra
 	expect(resolver).toContain("CF_DNS_API_TOKEN_FILE:");
 });
 
-test("CI gates both publications; only main can enter gated production deployment", () => {
+test("CI gates both publications; only main publications reach Coolify deployment", () => {
 	type Step = {
 		uses?: string;
 		run?: string;
@@ -226,7 +226,7 @@ test("CI gates both publications; only main can enter gated production deploymen
 	};
 	type Workflow = {
 		name: string;
-		on: Record<string, { branches: string[] } | null>;
+		on: Record<string, Record<string, unknown> | null>;
 		permissions: Record<string, string>;
 		concurrency?: {
 			group: string;
@@ -255,6 +255,7 @@ test("CI gates both publications; only main can enter gated production deploymen
 	const quality = readWorkflow("ci");
 	const verify = readWorkflow("docker-verify");
 	const publish = readWorkflow("docker-publish");
+	const coolify = readWorkflow("deploy-coolify");
 	expect(quality.name).toBe("CI — Code Quality");
 	expect(verify.name).toBe("CI — Docker Build");
 	expect(publish.name).toBe("CD — Publish Images");
@@ -270,12 +271,16 @@ test("CI gates both publications; only main can enter gated production deploymen
 		"cancel-in-progress": false,
 		queue: "max",
 	});
-	for (const workflow of [quality, verify, publish]) {
+	for (const workflow of [quality, verify, publish, coolify]) {
 		const secretReferences = [
 			...JSON.stringify(workflow).matchAll(/secrets\.([A-Z_]+)/g),
 		].map((match) => match[1]);
 		expect(secretReferences).toEqual(
-			workflow === publish ? ["GITHUB_TOKEN", "VPS_SSH_KEY"] : [],
+			workflow === publish
+				? ["GITHUB_TOKEN"]
+				: workflow === coolify
+					? ["COOLIFY_TOKEN"]
+					: [],
 		);
 		expect(workflow.permissions).toEqual({ contents: "read" });
 		for (const job of Object.values(workflow.jobs)) {
@@ -288,29 +293,35 @@ test("CI gates both publications; only main can enter gated production deploymen
 		contents: "read",
 		packages: "write",
 	});
-	expect(publish.jobs.publish?.outputs).toEqual({
-		// biome-ignore lint/suspicious/noTemplateCurlyInString: Literal Actions expression.
-		server_digest: "${{ steps.server.outputs.digest }}",
-		// biome-ignore lint/suspicious/noTemplateCurlyInString: Literal Actions expression.
-		web_digest: "${{ steps.web.outputs.digest }}",
+	expect(Object.keys(publish.jobs).sort()).toEqual(["publish", "quality"]);
+	expect(coolify.name).toBe("CD — Deploy to Coolify");
+	expect(coolify.on.workflow_run).toEqual({
+		workflows: [publish.name],
+		types: ["completed"],
+		branches: ["main"],
 	});
-	const deploy = publish.jobs.deploy;
-	expect(deploy?.needs).toBe("publish");
-	expect(deploy?.if).toBe("github.ref == 'refs/heads/main'");
-	expect(deploy?.environment).toBe("production");
-	expect(deploy?.permissions).toEqual({ contents: "read" });
-	for (const step of deploy?.steps ?? []) {
-		if (step.uses || step.run === "bash scripts/deploy-prod-ssh.sh")
-			expect((step as Step & { if: string }).if).toBe(
-				"vars.CD_ENABLED == 'true'",
-			);
+	expect(Object.keys(coolify.on).sort()).toEqual([
+		"workflow_dispatch",
+		"workflow_run",
+	]);
+	expect(coolify.concurrency).toEqual({
+		group: "deploy-coolify",
+		"cancel-in-progress": false,
+	});
+	const coolifyDeploy = coolify.jobs.deploy;
+	expect(coolifyDeploy?.environment).toBe("production");
+	expect(coolifyDeploy?.if).toContain(
+		"github.event.workflow_run.conclusion == 'success'",
+	);
+	for (const step of coolifyDeploy?.steps ?? [])
 		expect(step["continue-on-error"]).not.toBe(true);
-	}
-	const publishWorkflow = readFileSync(
-		new URL(".github/workflows/docker-publish.yml", root),
+	const coolifyWorkflow = readFileSync(
+		new URL(".github/workflows/deploy-coolify.yml", root),
 		"utf8",
 	);
-	expect(publishWorkflow).not.toMatch(/\bVPS_(USER|DEPLOY_PATH)\b/);
+	// Releases that change migrations stop before any Coolify change.
+	expect(coolifyWorkflow).toContain("-- packages/db/src/migrations");
+	expect(coolifyWorkflow).not.toMatch(/\bVPS_[A-Z_]+\b|CD_ENABLED/);
 	const qualityJob = Object.values(quality.jobs)[0];
 	expect(qualityJob?.name).toBe("CI — Code Quality");
 	expect(
