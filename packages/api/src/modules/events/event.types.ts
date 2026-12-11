@@ -1,9 +1,11 @@
+import type { EventActivityClassification } from "@resora/db/schema/events";
 import type { z } from "zod";
 import type { CommitteePosition } from "../committee/committee.contracts";
 import type { rosterSchema } from "./event.inputs";
 
 export type RosterCriteria = z.output<typeof rosterSchema>;
 export type EventVisibility = "VISIBLE" | "HIDDEN" | "ARCHIVED";
+export type { EventActivityClassification };
 export type EventFact = {
 	id: string;
 	title: string;
@@ -18,6 +20,8 @@ export type EventFact = {
 	committeeId: string | null;
 	snapshotCommitteeName: string | null;
 	attendanceScoringMode: "INCLUDED" | "EXCLUDED" | null;
+	/** Pedoman §7.1–7.2 activity type; decides the attendance maximum points. */
+	activityClassification?: EventActivityClassification;
 	publishedAt: Date | null;
 	closedAt: Date | null;
 	createdAt: Date;
@@ -72,9 +76,15 @@ export type EventAuditEvidence = {
 	beforeState:
 		| EventEditAuditState
 		| { visibility: EventVisibility }
-		| { attendanceScoringMode: EventFact["attendanceScoringMode"] };
+		| {
+				attendanceScoringMode: EventFact["attendanceScoringMode"];
+				activityClassification?: EventActivityClassification;
+		  };
 	afterState:
 		| EventEditAuditState
 		| { visibility: EventVisibility }
-		| { attendanceScoringMode: EventFact["attendanceScoringMode"] };
+		| {
+				attendanceScoringMode: EventFact["attendanceScoringMode"];
+				activityClassification?: EventActivityClassification;
+		  };
 };

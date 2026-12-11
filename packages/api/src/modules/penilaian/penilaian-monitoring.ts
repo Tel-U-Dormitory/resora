@@ -37,10 +37,18 @@ export function buildEventProgress(
 ) {
 	const participants = [...new Set(event.participantUserIds)];
 	const participantSet = new Set(participants);
+	// Inti SR evaluate the PIC without being on the event roster.
+	const evaluators = [
+		...new Set([
+			...participants,
+			...(event.expectedTargetsByEvaluator?.keys() ?? []),
+		]),
+	];
+	const evaluatorSet = new Set(evaluators);
 	const perEvaluator = new Map<string, Set<string>>();
 	for (const row of submissions) {
 		if (
-			!participantSet.has(row.evaluatorUserId) ||
+			!evaluatorSet.has(row.evaluatorUserId) ||
 			!participantSet.has(row.targetUserId) ||
 			row.evaluatorUserId === row.targetUserId
 		)
@@ -52,7 +60,7 @@ export function buildEventProgress(
 	let expectedPairs = 0;
 	let submittedPairs = 0;
 	const pendingEvaluators: PendingEvaluator[] = [];
-	for (const userId of participants) {
+	for (const userId of evaluators) {
 		const expectedTargets = event.expectedTargetsByEvaluator?.get(userId);
 		const expectedCount = expectedTargets
 			? expectedTargets.length

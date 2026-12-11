@@ -1,5 +1,5 @@
 import type { AuthConfig } from "@resora/auth";
-import type { ActiveIdentity } from "@resora/auth/sr-access";
+import { type ActiveIdentity, getDtAccessStatus } from "@resora/auth/sr-access";
 import type { Database, DatabaseTransaction } from "@resora/db";
 import {
 	dtAssignmentHistories,
@@ -16,12 +16,14 @@ import {
 	getDtAccountIdentities,
 	getLiveOperationalIdentity,
 	getUserDisplayNames,
+	hasSuperadminPrivilege,
 	issueDtTemporaryPassword,
 	provisionDtUser,
 	revokeUserSessions,
 } from "../identity/identity.public";
 import {
 	type activateDtMembershipSchema,
+	type adminCreateDtAccountSchema,
 	type archiveDtMembershipSchema,
 	computeEffectiveDtStatus,
 	type endDtMembershipSchema,
@@ -486,6 +488,136 @@ export async function registerDtCandidate(
 
 		return { membershipId: created.id, userId: targetUserId };
 	});
+}
+
+function requireSuperadmin(identity: ActiveIdentity | null | undefined) {
+	if (!hasSuperadminPrivilege(identity)) {
+		throw new TRPCError({ code: "FORBIDDEN", message: "SUPERADMIN_REQUIRED" });
+	}
+}
+
+/**
+ * SUPERADMIN-only: membuat akun DT baru dan keanggotaan ACTIVE secara atomik
+ * (tanpa tahap calon). NIM/email yang sudah dipakai ditolak; DT lama yang
+ * didaftarkan ulang tetap melalui alur Pengelola DT.
+ */
+export async function adminCreateDtAccount(
+	db: Database,
+	identity: ActiveIdentity,
+	authConfig: AuthConfig | undefined,
+	input: z.infer<typeof adminCreateDtAccountSchema>,
+) {
+	requireSuperadmin(identity);
+	if (!authConfig) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR" });
+	try {
+		return await db.transaction(async (tx) => {
+			const live = await getLiveOperationalIdentity(tx, identity.userId);
+			requireSuperadmin(live);
+			if (!live) {
+				throw new TRPCError({
+					code: "FORBIDDEN",
+					message: "SUPERADMIN_REQUIRED",
+				});
+			}
+			await tx.execute(
+				sql`SELECT pg_advisory_xact_lock(hashtext('resora:dt-provisioning'))`,
+			);
+			const validBuildingId = await validateBuildingReference(
+				tx,
+				input.buildingId,
+			);
+			const matches = await findExistingIdentityByNimOrEmail(
+				tx,
+				input.nim,
+				input.email,
+			);
+			if (matches.some((row) => row.nim === input.nim)) {
+				throw new TRPCError({ code: "CONFLICT", message: "DT_NIM_EXISTS" });
+			}
+			if (matches.length) {
+				throw new TRPCError({ code: "CONFLICT", message: "DT_EMAIL_EXISTS" });
+			}
+			const userId = await provisionDtUser(tx, authConfig, {
+				name: input.name,
+				nim: input.nim,
+				email: input.email,
+			});
+			const { temporaryPassword } = await issueDtTemporaryPassword(
+				tx,
+				authConfig,
+				userId,
+				false,
+			);
+			const now = new Date();
+			const reason = "Pembuatan akun DT oleh SUPERADMIN";
+			const [created] = await tx
+				.insert(dtMemberships)
+				.values({
+					userId,
+					periodName: input.periodName,
+					status: "ACTIVE",
+					startsOn: input.startsOn,
+					endsOn: input.endsOn,
+					departmentCode: null,
+					buildingId: validBuildingId,
+					workProgram: input.workProgram ?? null,
+					registrationNotes: "",
+					registeredByUserId: live.userId,
+					reviewedByUserId: live.userId,
+					reviewedAt: now,
+					decisionReason: reason,
+				})
+				.returning();
+			if (!created) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR" });
+			await tx.insert(dtAssignmentHistories).values({
+				membershipId: created.id,
+				userId,
+				departmentCode: null,
+				buildingId: validBuildingId,
+				workProgram: created.workProgram,
+				reason,
+				assignedByUserId: live.userId,
+				effectiveFrom: now,
+			});
+			await tx.insert(dtAudits).values({
+				membershipId: created.id,
+				targetUserId: userId,
+				actorUserId: live.userId,
+				action: "MEMBERSHIP_ACTIVATED",
+				reason,
+				beforeState: null,
+				afterState: {
+					status: created.status,
+					periodName: created.periodName,
+					startsOn: created.startsOn,
+					endsOn: created.endsOn,
+					...assignmentSnapshot(created),
+				},
+			});
+			// Returned once after commit; never stored.
+			return {
+				membershipId: created.id,
+				userId,
+				name: input.name,
+				nim: input.nim,
+				email: input.email,
+				temporaryPassword,
+			};
+		});
+	} catch (error) {
+		if (error instanceof TRPCError) throw error;
+		const failure = error as { code?: string; cause?: { code?: string } };
+		if ((failure.code ?? failure.cause?.code) === "23505") {
+			throw new TRPCError({
+				code: "CONFLICT",
+				message: "DT_NIM_OR_EMAIL_EXISTS",
+			});
+		}
+		throw new TRPCError({
+			code: "INTERNAL_SERVER_ERROR",
+			message: "ACCOUNT_CREATE_OUTCOME_UNCONFIRMED",
+		});
+	}
 }
 
 export async function activateDtMembership(
@@ -1061,6 +1193,37 @@ export async function getLatestDtMembershipsByUserIds(
 		}
 	}
 	return map;
+}
+
+/** Membaca keanggotaan ACTIVE yang sedang berjalan milik satu DT untuk kartu identitas. */
+export async function getActiveDtMembershipsForUser(
+	db: Database,
+	userId: string,
+	today: string,
+) {
+	if ((await getDtAccessStatus(db, userId)) !== "ACTIVE") return null;
+	const memberships = await db
+		.select({
+			periodName: dtMemberships.periodName,
+			startsOn: dtMemberships.startsOn,
+			endsOn: dtMemberships.endsOn,
+			workProgram: dtMemberships.workProgram,
+			buildingId: dtMemberships.buildingId,
+		})
+		.from(dtMemberships)
+		.where(
+			and(eq(dtMemberships.userId, userId), eq(dtMemberships.status, "ACTIVE")),
+		)
+		.orderBy(desc(dtMemberships.createdAt));
+	return (
+		memberships.find(
+			(row) =>
+				row.startsOn !== null &&
+				row.endsOn !== null &&
+				row.startsOn <= today &&
+				row.endsOn >= today,
+		) ?? null
+	);
 }
 
 export async function syncAdminDtBuildingAssignment(

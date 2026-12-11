@@ -65,6 +65,13 @@ Daftar file sumber (tanpa file tes), diambil dari repository. Path dikelompokkan
 - `apps/web/src/features/identity/`: `public.ts`, `server.ts`
 - `apps/web/src/features/identity/server/`: `server-session.ts`, `sr-dashboard.tsx`
 
+### QR identitas SR/DT
+
+- **Siapa:** hanya akun `SR` dan `DT`. Menu **QR identitas** ada di Profil → tab Akun, dibuka sebagai modal/sheet (`features/identity/card/identity-qr-panel.tsx`) dengan aksi Unduh QR, Salin link, Lihat hasil scan. Ditmawa/SYSTEM_ADMIN tidak mendapat QR (`IDENTITY_CARD_SR_DT_ONLY`).
+- **Token permanen (bisa dicetak):** `<userId>.<HMAC-SHA256 terpotong>` dengan kunci `BETTER_AUTH_SECRET`; tidak disimpan di database, tanpa migrasi (`api:modules/identity/identity-card.ts`). Merotasi `BETTER_AUTH_SECRET` membuat semua QR tercetak tidak berlaku. QR satu orang tidak bisa dicabut terpisah; status selalu dihitung ulang saat scan.
+- **Endpoint:** `identity.identityCard` (protected) mengembalikan `path` + gambar QR (PNG data URL). URL web absolut hanya ditanam di gambar QR, tidak dikirim sebagai teks, karena `CORS_ORIGIN` ditandai sensitif oleh pemindai kebocoran config. `identity.publicIdentityCard` (public, tanpa login) dipakai halaman `/i/<token>` (noindex).
+- **Isi hasil scan:** SR aktif (akun aktif + periode SR mencakup hari ini, WIB) → nama, role, jabatan · departemen, gedung, periode. DT aktif (`getDtAccessStatus` = `ACTIVE`) → nama, role, gedung, periode, program kerja. SR/DT tidak aktif → hanya nama, role, status **Tidak aktif**. Token salah/aktor lain → **QR tidak valid** (`IDENTITY_CARD_INVALID`, 404). Belum ada rate limit khusus; token 132-bit tidak dapat ditebak.
+
 ### Backup database (SUPERADMIN)
 
 UI `features/identity/accounts/database-backup.tsx` memanggil `POST /api/admin/database-backup` (`apps/server/src/app.ts`, logika di `apps/server/src/database-backup.ts`). Bukan SUPERADMIN → `403 SUPERADMIN_REQUIRED`. Kode error: `BACKUP_BUSY`, `BACKUP_UNAVAILABLE`; batas ukuran 128 MiB. Hanya database primary lokal yang dipilih secara eksplisit yang bisa diekspor. Tes: `pnpm test:backup`.

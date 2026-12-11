@@ -4,7 +4,6 @@ import { Input } from "@resora/ui/components/input";
 import { Label } from "@resora/ui/components/label";
 import { useRef, useState } from "react";
 import { toast } from "sonner";
-import { Page, PageBanner } from "@/components/native/page";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { queryErrorMessage } from "@/utils/request-error";
@@ -28,15 +27,7 @@ export default function DitmawaAccountForm() {
 	const [values, setValues] = useState({ name: "", username: "", email: "" });
 
 	return (
-		<Page
-			title="Akun Ditmawa"
-			subtitle="Akun pengawas institusi, hanya baca"
-			back="/admin/users"
-			className="resora-administration mx-auto w-full max-w-3xl"
-		>
-			<PageBanner tone="info">
-				Password awal dihasilkan otomatis dan wajib diganti saat login pertama.
-			</PageBanner>
+		<>
 			{credentials ? (
 				<Card>
 					<CardHeader>
@@ -188,6 +179,6 @@ export default function DitmawaAccountForm() {
 					</CardContent>
 				</Card>
 			)}
-		</Page>
+		</>
 	);
 }

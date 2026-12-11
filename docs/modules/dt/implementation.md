@@ -39,7 +39,9 @@ Daftar file sumber (tanpa file tes), diambil dari repository. Path dikelompokkan
 
 ### Router dan operasi admin akun DT
 
-Router DT ada di `packages/api/src/transport/dt.router.ts` (bukan di `modules/dt/`). Selain operasi keanggotaan, tersedia `adminListAccounts`, `adminUpdateAccount`, `adminArchiveAccount`, `adminResetPassword` untuk SUPERADMIN (`application/dt/`). Daftar lengkap di bagian 9.
+Router DT ada di `packages/api/src/transport/dt.router.ts` (bukan di `modules/dt/`). Selain operasi keanggotaan, tersedia `adminListAccounts`, `adminCreateAccount`, `adminUpdateAccount`, `adminArchiveAccount`, `adminResetPassword` untuk SUPERADMIN (`application/dt/`). Daftar lengkap di bagian 9.
+
+`adminCreateAccount` (SUPERADMIN saja, `modules/dt/dt.service.ts`) membuat akun DT baru beserta keanggotaan `ACTIVE` dalam satu transaksi — tanpa tahap calon — lalu mengembalikan password sementara sekali. NIM/email yang sudah dipakai ditolak (`DT_NIM_EXISTS`/`DT_EMAIL_EXISTS`); DT lama tetap didaftarkan ulang lewat `/dt`. Audit: `MEMBERSHIP_ACTIVATED` dengan `beforeState` null. UI: halaman Tambah akun `/admin/users/new?role=dt` — dropdown **Jenis akun** (SR / DT / Ditmawa) mengganti isian form sesuai role tanpa pindah halaman; `/admin/users/ditmawa` membuka halaman yang sama dengan role Ditmawa.
 
 ---
 
@@ -261,7 +263,7 @@ Cari kode yang muncul di respons/log, lalu buka lokasinya untuk melihat syarat y
 **`dt.*`** — `packages/api/src/transport/dt.router.ts`
 
 - query (`protectedProcedure`): `myCapabilities`, `references`, `list`, `detail`, `participationRecap`, `myPortal`, `adminListAccounts`
-- mutation (`protectedProcedure`): `registerCandidate`, `activate`, `reject`, `extendPeriod`, `endMembership`, `archive`, `updateAssignment`, `resetPassword`, `adminUpdateAccount`, `adminArchiveAccount`, `adminResetPassword`
+- mutation (`protectedProcedure`): `registerCandidate`, `activate`, `reject`, `extendPeriod`, `endMembership`, `archive`, `updateAssignment`, `resetPassword`, `adminCreateAccount`, `adminUpdateAccount`, `adminArchiveAccount`, `adminResetPassword`
 
 ---
 

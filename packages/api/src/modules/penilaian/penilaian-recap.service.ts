@@ -2,7 +2,6 @@ import type { ActiveIdentity } from "@resora/auth/sr-access";
 import type { Database, DatabaseTransaction } from "@resora/db";
 import {
 	DEFAULT_EVALUATION_RULES_CONFIG,
-	DEFAULT_EVALUATION_WEIGHTS_CONFIG,
 	type EvaluationRulesConfig,
 	type EvaluationWeightsConfig,
 	evaluationAttendanceFallbacks,
@@ -63,6 +62,24 @@ function fail(
 	throw new TRPCError({ code, message });
 }
 
+/** Pedoman §13.9: an unfinished component is never stored as 0. */
+function requireScore(value: number | null): number {
+	if (value === null)
+		fail("PRECONDITION_FAILED", "EVALUATION_INCOMPLETE_CANNOT_FINALIZE");
+	return value;
+}
+
+/** Keputusan PM (11 Des 2026): Inti SR menilai PIC event kepanitiaan. */
+export function intiUserIdsFromRoster(
+	roster: ReadonlyArray<{ userId: string; currentDepartmentCode: string }>,
+) {
+	return new Set(
+		roster
+			.filter((member) => member.currentDepartmentCode === "INTI")
+			.map((member) => member.userId),
+	);
+}
+
 export async function loadLivePeriodComputation(
 	tx: Database | DatabaseTransaction,
 	period: {
@@ -71,6 +88,7 @@ export async function loadLivePeriodComputation(
 		startsOn?: string | null;
 		endsOn?: string | null;
 		status: "OPEN" | "FINAL" | "REVISING";
+		periodKind?: "QUARTERLY" | "CUSTOM";
 		performanceThreshold: number | null;
 		weightsConfig?: EvaluationWeightsConfig;
 		evaluatorRulesConfig?: EvaluationRulesConfig;
@@ -119,6 +137,7 @@ export async function loadLivePeriodComputation(
 			period.startsOn && period.endsOn
 				? { startsOn: period.startsOn, endsOn: period.endsOn }
 				: undefined,
+			true,
 		),
 		tx
 			.select({
@@ -153,13 +172,17 @@ export async function loadLivePeriodComputation(
 		positionCatalog.map((item) => [item.code, item.evaluationScope]),
 	);
 	const rules = period.evaluatorRulesConfig ?? DEFAULT_EVALUATION_RULES_CONFIG;
+	const intiUserIds = intiUserIdsFromRoster(roster);
 	const titles = new Map(eventRows.map((event) => [event.id, event.title]));
 	const rosters = Map.groupBy(invitationRows, (row) => row.eventId);
 	const periodEvents = periodEventRows.map((pe) => {
 		const eventRoster = (rosters.get(pe.eventId) ?? []).filter(
 			(member) => member.positionCode !== "DT",
 		);
-		const matrix = buildEventEvaluationMatrix(eventRoster, scopeByCode, rules);
+		const matrix = buildEventEvaluationMatrix(eventRoster, scopeByCode, rules, {
+			intiUserIds,
+			category: pe.category,
+		});
 		return {
 			periodEventId: pe.id,
 			eventId: pe.eventId,
@@ -205,11 +228,28 @@ export async function loadLivePeriodComputation(
 		adjustmentsByUserId.set(item.targetUserId, entry);
 	}
 
+	// Pedoman §7: an event whose attendance scoring mode is still unset loses its
+	// points silently, so it must be classified before the period is finalized.
+	const unclassifiedEvents = attendancePrimary.availableEvents.filter(
+		(event) =>
+			event.scoringMode === null &&
+			event.activityClassification !== "RAPAT_DEPARTEMEN",
+	);
+	const periodBlockers = unclassifiedEvents.length
+		? [
+				`${unclassifiedEvents.length} event kehadiran belum ditentukan dihitung/tidak (${unclassifiedEvents
+					.slice(0, 3)
+					.map((event) => event.title)
+					.join(", ")}${unclassifiedEvents.length > 3 ? ", …" : ""})`,
+			]
+		: [];
+
 	return calculatePeriodEvaluations({
 		periodStatus: period.status,
 		performanceThreshold: period.performanceThreshold,
-		weightsConfig: period.weightsConfig ?? DEFAULT_EVALUATION_WEIGHTS_CONFIG,
 		allowPostDeadlinePartial: rules.allowPostDeadlinePartial,
+		singleQuarterPeriod: (period.periodKind ?? "QUARTERLY") === "QUARTERLY",
+		periodBlockers,
 		roster: roster.map((r) => ({
 			userId: r.userId,
 			nim: r.nim ?? "",
@@ -259,6 +299,7 @@ export async function getPeriodCompletenessStatus(
 				assessedCount: computed.assessedCount,
 				unassessedCount: computed.unassessedCount,
 				totalRosterCount: computed.totalRosterCount,
+				periodBlockers: computed.periodBlockers,
 				incompleteMembers: computed.members
 					.filter((m) => !m.isComplete)
 					.map((m) => ({
@@ -313,12 +354,12 @@ export async function finalizeEvaluationPeriod(
 				snapshotPositionCode: member.target.positionCode,
 				snapshotBuildingCode: member.target.buildingCode,
 				snapshotBuildingName: member.target.buildingName,
-				annualWeighted: member.annualWeighted ?? 0,
-				monthlyWeighted: member.monthlyWeighted ?? 0,
-				weeklyWeighted: member.weeklyWeighted ?? 0,
-				departmentWeighted: member.departmentWeighted ?? 0,
-				gformWeighted: member.gformWeighted ?? 0,
-				totalWeightedScore: member.totalWeightedScore ?? 0,
+				annualWeighted: requireScore(member.annualWeighted),
+				monthlyWeighted: requireScore(member.monthlyWeighted),
+				weeklyWeighted: requireScore(member.weeklyWeighted),
+				departmentWeighted: requireScore(member.departmentWeighted),
+				gformWeighted: requireScore(member.gformWeighted),
+				totalWeightedScore: requireScore(member.totalWeightedScore),
 				attendancePointsTotal: member.attendancePointsTotal,
 				netAdjustmentPoints: member.netAdjustmentPoints,
 				externalScoreAverage: member.externalScoreAverage,
@@ -762,6 +803,10 @@ export async function getEvaluationMonitoring(
 					participants,
 					scopeByCode,
 					period.evaluatorRulesConfig,
+					{
+						intiUserIds: intiUserIdsFromRoster(roster),
+						category: candidate.configured.category,
+					},
 				);
 				events.push(
 					buildEventProgress(
@@ -805,6 +850,7 @@ export async function getEvaluationMonitoring(
 				readinessStatus: computed.readinessStatus,
 				assessedCount: computed.assessedCount,
 				totalRosterCount: computed.totalRosterCount,
+				periodBlockers: computed.periodBlockers,
 				uncategorizedEventCount: candidates.filter(
 					(c) => !c.configured && !c.otherPeriodName,
 				).length,

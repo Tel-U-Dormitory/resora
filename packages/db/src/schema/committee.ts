@@ -25,6 +25,7 @@ export type CommitteeEvaluationScope =
 export const committeePositionCodes = [
 	"PIC",
 	"KADIV",
+	"WAKADIV",
 	"SEKRE",
 	"BENDAHARA",
 	"ANGGOTA",
@@ -47,6 +48,12 @@ export const DEFAULT_COMMITTEE_POSITION_CATALOG: ReadonlyArray<{
 		label: "Kepala Divisi",
 		evaluationScope: "OWN_DIVISION",
 		sortOrder: 20,
+	},
+	{
+		code: "WAKADIV",
+		label: "Wakil Kepala Divisi",
+		evaluationScope: "OWN_DIVISION",
+		sortOrder: 25,
 	},
 	{
 		code: "SEKRE",
