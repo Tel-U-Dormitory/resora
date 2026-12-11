@@ -120,7 +120,9 @@ export async function listPublishedCmsContents(
 ) {
 	const filter = and(
 		eq(cmsContents.status, "PUBLISHED"),
-		input.section ? eq(cmsContents.section, input.section) : undefined,
+		input.section
+			? eq(cmsContents.section, input.section)
+			: inArray(cmsContents.section, [...CMS_SECTIONS]),
 		input.category ? eq(cmsContents.category, input.category) : undefined,
 		input.categories
 			? inArray(cmsContents.category, input.categories)
@@ -159,7 +161,11 @@ export async function getPublishedCmsContent(
 		.select({ ...summaryFields, body: cmsContents.body })
 		.from(cmsContents)
 		.where(
-			and(eq(cmsContents.slug, slug), eq(cmsContents.status, "PUBLISHED")),
+			and(
+				eq(cmsContents.slug, slug),
+				eq(cmsContents.status, "PUBLISHED"),
+				inArray(cmsContents.section, [...CMS_SECTIONS]),
+			),
 		);
 	if (!row) return null;
 	const images = (await publicImages(db, storage, [row.id])).get(row.id) ?? [];

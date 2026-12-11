@@ -12,6 +12,12 @@ Sumber mesin: [OpenAPI 3.1](https://github.com/Tel-U-Dormitory/landing-page-asra
 Tipe DTO dan mapping konsumen: [phase6-contracts.ts](https://github.com/Tel-U-Dormitory/landing-page-asrama/blob/feat/cms-landing-page-integration/src/features/public-content/phase6-contracts.ts).
 Source frontend berada di repository mandiri landing-page-asrama; backend berada di resora-v2.
 
+> **Catatan audit P00, 9 Desember 2026:** dokumen ini kontrak target historis versi 0.1.0,
+> bukan canonical OpenAPI backend yang telah final. Baseline bisnis terbaru: kegiatan
+> editorial CMS; semua gedung aktif dan SR aktif roster periode berjalan otomatis dari
+> Identity. JSON OpenAPI/DTO belum diubah P00; video, slug/role/period dan consumer foto
+> masih pekerjaan P01. Lihat implementation canonical pada repository masing-masing.
+
 ## Cakupan dan bukti frontend
 
 | Konsumen | Field yang dipakai | Sumber aktual |
@@ -99,11 +105,11 @@ Detail langsung:
 
 Summary/description dapat null; title dan startsAt wajib valid. List tidak membawa description.
 Tidak ada rosterCriteria, participants, attendance, createdByUserId atau status operasional.
-Backend wajib menyediakan persetujuan publik internet yang eksplisit; internal PUBLISHED/
-VISIBLE tidak cukup. Isi internal tidak boleh otomatis disalin menjadi deskripsi publik.
-Pemilihan publisher, eligibility CLOSED/HIDDEN/ARCHIVED dan retensi kegiatan selesai tetap
-keputusan business policy backend yang harus diselesaikan sebelum endpoint aktif; tidak
-menambah field status privat ke response untuk memindahkan keputusan itu ke frontend.
+Baseline roadmap 9 Desember 2026: kegiatan ditulis manual sebagai konten editorial CMS,
+bukan publikasi record Events operasional. Hanya lifecycle PUBLISHED CMS yang dikirim;
+tidak ada approval queue, sinkronisasi/pembatalan berdasarkan status Events, atau penyalinan
+isi internal otomatis. Metadata foto/video merupakan perluasan P01/P06/P07, belum ada
+pada DTO/renderer event existing. Semantik tanggal/waktu dan pagination perlu difinalisasi P01.
 
 ## Profil Senior Resident
 
@@ -131,12 +137,13 @@ Filter malformed → 400. Tidak ada endpoint detail profil karena frontend tidak
 List kecil belum memerlukan pagination. Urutan: urutan gedung katalog, name ASC dengan
 kolasi Indonesia, slug ASC untuk tie-break. Seluruh filter diterapkan di backend.
 
-Nama harus nama publik yang disetujui, bukan membuka user/account object. NIM, email,
-telepon, user ID, account status, password flags, foto dan audit tidak masuk DTO.
-Backend menetapkan sumber role/periodLabel, persetujuan publik dan eligibility. Gunakan
-acuan kalender periode resmi backend (tanggal inklusif Asia/Jakarta), bukan Date + 24 jam
-pada mapper fixture frontend. Overlap periode harus diselesaikan eksplisit oleh backend;
-frontend tidak memilih periode aktif sendiri dari data keanggotaan privat.
+Baseline roadmap 9 Desember 2026: semua SR aktif dalam roster periode berjalan tampil
+otomatis melalui public interface Identity, tanpa profil duplikat atau approval/toggle
+individual. Public allowlist tetap tepat enam field; NIM, email, telepon, user ID, room,
+status akun, password flags, foto dan audit tidak masuk DTO. Backend menetapkan sumber
+role/periodLabel dan public slug yang stabil. Gunakan kalender periode resmi backend
+(tanggal inklusif Asia/Jakarta), bukan Date+24 jam pada mapper fixture. Overlap periode
+masih memerlukan desain P01; frontend tidak memilih periode aktif dari data privat.
 
 ## Katalog gedung
 
@@ -158,8 +165,8 @@ GET /api/public/buildings
 ```
 
 Semua field wajib; group adalah Putra atau Putri, sortOrder integer >= 0, unik dalam katalog.
-API mengembalikan items terurut sortOrder ASC. Katalog mencakup seluruh gedung publik yang
-relevan walaupun belum mempunyai SR. Initial expected catalog mengikuti 18 gedung frontend:
+API mengembalikan items terurut sortOrder ASC. Katalog target mencakup seluruh gedung Identity aktif secara otomatis (tanpa toggle), termasuk gedung yang
+belum mempunyai SR. Initial expected catalog mengikuti 18 gedung frontend:
 A–F kemudian 1–12, sortOrder 0..17. API jangan melakukan inner join yang menghilangkan
 building tanpa profil. Slug harus sama pada profil SR, query filter dan explorer.
 
@@ -230,7 +237,12 @@ GET /api/public/cms/photo-tours/asrama
 }
 ```
 
-Kontrak lengkap membutuhkan minimal 3 aerial dan 2 closeUps. CinematicHero existing
+**Temuan audit P00:** minimum 3/2 pada OpenAPI belum cukup untuk seluruh UI existing.
+HomeScenes memakai 4/4, cover profil SR mengakses closeUps[2], dan dekorasi footer
+mengakses closeUps[3]. P01/P08 harus membuat semua consumer resilient; P00 tidak
+mengubah minimum/schema atau kode renderer. Test mapper 4/4 yang lulus bukan bukti aman 3/2.
+
+Kontrak target historis membutuhkan minimal 3 aerial dan 2 closeUps. CinematicHero existing
 mengakses aerial[0], aerial[2] dan closeUps[1]; syarat ini berasal dari source frontend,
 bukan aturan kuota foto baru. Sebelum publish, CMS harus memvalidasi kelengkapan, atau
 implementasi frontend berikutnya perlu terlebih dahulu menghapus ketergantungan indeks.

@@ -1117,6 +1117,7 @@ async function expectFailure(
 				present: 1,
 				pending: 1,
 				absent: 0,
+				excused: 0,
 			});
 			const latest = await caller("hco").attendance.recap(second);
 			expect(latest.event.committeeName).toBe("Synthetic renamed committee");
@@ -1130,6 +1131,7 @@ async function expectFailure(
 				present: 1,
 				pending: 0,
 				absent: 1,
+				excused: 0,
 			});
 			await expectFailure(caller("sr").attendance.recap(first), {
 				code: "FORBIDDEN",

@@ -1,0 +1,140 @@
+name: CD — Deploy to Coolify
+
+# Deploys the image pair published by "CD — Publish Images" to Coolify.
+# Never runs database migrations: a release that changes
+# packages/db/src/migrations stops here and must be deployed by hand after
+# `pnpm db:migrate prod` (see docs/setup.md#11-main-server-cicd).
+
+on:
+  workflow_run:
+    workflows: ["CD — Publish Images"]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      sha:
+        description: Full commit SHA to deploy (empty = latest main)
+        required: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-coolify
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    # Environment variables are not visible in a job-level `if`, so COOLIFY_AUTO_DEPLOY is checked per step.
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
+    # Same environment as the old SSH job: its secrets, variables and protection rules apply.
+    environment: production
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      # Manual runs (deploy a given SHA, rollback) always work; automatic runs need COOLIFY_AUTO_DEPLOY=true.
+      - name: Auto-deploy disabled
+        if: github.event_name != 'workflow_dispatch' && vars.COOLIFY_AUTO_DEPLOY != 'true'
+        run: echo 'COOLIFY_AUTO_DEPLOY is not true; nothing deployed.'
+      - uses: actions/checkout@v6
+        if: github.event_name == 'workflow_dispatch' || vars.COOLIFY_AUTO_DEPLOY == 'true'
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Deploy to Coolify
+        if: github.event_name == 'workflow_dispatch' || vars.COOLIFY_AUTO_DEPLOY == 'true'
+        shell: bash
+        env:
+          COOLIFY_URL: ${{ vars.COOLIFY_URL }}
+          COOLIFY_TOKEN: ${{ secrets.COOLIFY_TOKEN }}
+          WEB_UUID: ${{ vars.COOLIFY_WEB_UUID }}
+          SERVER_UUID: ${{ vars.COOLIFY_SERVER_UUID }}
+          SHA: ${{ inputs.sha || github.event.workflow_run.head_sha || github.sha }}
+        run: |
+          set -euo pipefail
+          : "${COOLIFY_URL:?vars.COOLIFY_URL is not set}" "${COOLIFY_TOKEN:?the COOLIFY_TOKEN secret is not set}"
+          : "${WEB_UUID:?vars.COOLIFY_WEB_UUID is not set}" "${SERVER_UUID:?vars.COOLIFY_SERVER_UUID is not set}"
+          [[ $SHA =~ ^[0-9a-f]{40}$ ]] || { echo "::error::SHA must be 40 hex characters: $SHA"; exit 1; }
+
+          api() {
+            curl -fsS --retry 3 --retry-all-errors \
+              -H "Authorization: Bearer ${COOLIFY_TOKEN}" \
+              -H 'Accept: application/json' -H 'Content-Type: application/json' "$@"
+          }
+          current_tag() { api "${COOLIFY_URL}/api/v1/applications/$1" | jq -r '.docker_registry_image_tag'; }
+          set_tag() {
+            api -X PATCH "${COOLIFY_URL}/api/v1/applications/$1" \
+              -d "{\"docker_registry_image_tag\":\"$2\"}" >/dev/null
+          }
+          deploy() {
+            local id status
+            id=$(api -X POST "${COOLIFY_URL}/api/v1/deploy?uuid=$1&force=false" | jq -r '.deployments[0].deployment_uuid // empty')
+            [[ -n $id ]] || { echo "::error::Coolify returned no deployment for $1"; return 1; }
+            echo "Deployment $1: $id"
+            for _ in $(seq 1 120); do
+              status=$(api "${COOLIFY_URL}/api/v1/deployments/${id}" | jq -r '.status')
+              case "$status" in
+                finished) echo "Deployment $1 finished."; return 0 ;;
+                failed|cancelled*) echo "::error::Deployment $1 is $status"; return 1 ;;
+              esac
+              sleep 10
+            done
+            echo "::error::Deployment $1 timed out"; return 1
+          }
+
+          prev_server=$(current_tag "$SERVER_UUID")
+          prev_web=$(current_tag "$WEB_UUID")
+          echo "server: ${prev_server} -> ${SHA}"
+          echo "web:    ${prev_web} -> ${SHA}"
+          if [[ $prev_server == "$SHA" && $prev_web == "$SHA" ]]; then
+            echo "This version is already running. Nothing to deploy."
+            exit 0
+          fi
+
+          # Guard: never ship a schema change automatically.
+          for prev in "$prev_server" "$prev_web"; do
+            if ! git cat-file -e "${prev}^{commit}" 2>/dev/null; then
+              echo "::error::Running commit ${prev} is not in the repository. Deploy manually."
+              exit 1
+            fi
+            if ! git diff --quiet "$prev" "$SHA" -- packages/db/src/migrations; then
+              echo "::error::This release changes packages/db/src/migrations. Run the migration, then deploy manually."
+              git diff --stat "$prev" "$SHA" -- packages/db/src/migrations
+              exit 1
+            fi
+          done
+
+          # Server first: the web image proxies /api/auth and /trpc to it.
+          if [[ $prev_server != "$SHA" ]]; then
+            set_tag "$SERVER_UUID" "$SHA"
+            if ! deploy "$SERVER_UUID"; then
+              set_tag "$SERVER_UUID" "$prev_server"
+              echo "::error::resora-server failed; tag restored to ${prev_server}. The old container keeps serving."
+              exit 1
+            fi
+          fi
+
+          set_tag "$WEB_UUID" "$SHA"
+          if ! deploy "$WEB_UUID"; then
+            set_tag "$WEB_UUID" "$prev_web"
+            echo "::error::resora-web failed; tag restored to ${prev_web}. The old container keeps serving."
+            if [[ $prev_server != "$SHA" ]]; then
+              set_tag "$SERVER_UUID" "$prev_server"
+              deploy "$SERVER_UUID" || echo "::error::resora-server rollback to ${prev_server} failed. Roll back manually in Coolify."
+            fi
+            exit 1
+          fi
+
+          echo "Resora ${SHA} is live (server + web)."
+          {
+            echo "### Resora deployed"
+            echo "| app | before | after |"
+            echo "|---|---|---|"
+            echo "| resora-server | \`${prev_server}\` | \`${SHA}\` |"
+            echo "| resora-web | \`${prev_web}\` | \`${SHA}\` |"
+            echo
+            echo "Rollback: run this workflow manually with sha = \`${prev_web}\`."
+          } >> "$GITHUB_STEP_SUMMARY"

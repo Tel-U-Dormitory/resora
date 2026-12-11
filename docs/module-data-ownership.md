@@ -10,7 +10,7 @@ public data API for domain consumers.
 | Identity | user_profiles, sr_profiles, departments, positions, buildings, sr_periods, sr_period_memberships, system_privileges, user_permission_grants, account audit; Accounts/Provisioning are internal |
 | Auth provider (Identity infrastructure) | user, account, session, verification, `password_reset_audit` and provider `rate_limit` |
 | Events | events, event_participants, event_audit_logs, event_deletion_audits (defined in `schema/events.ts`) |
-| Attendance | attendance_sessions, qr_challenges, attendance_records, attendance_audit_logs |
+| Attendance | attendance_sessions, qr_challenges, attendance_records, attendance_audit_logs, attendance_excuse_requests, attendance_excuse_media, attendance_excuse_upload_intents (excuse evidence in private object storage) |
 | Activity | activity_registration_configs, activity_registration_sessions, and activity_registrations (P2-01 configuration, class/session quotas, and participant history for existing Events records) |
 | Committee | committees, committee_divisions, committee_members |
 | Broadcast | broadcasts |

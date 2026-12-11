@@ -18,6 +18,7 @@ import {
 	Trophy,
 } from "lucide-react";
 import type { Route } from "next";
+import Link from "next/link";
 import { useState } from "react";
 import { toast } from "sonner";
 import {
@@ -132,6 +133,41 @@ export function CmsContentList() {
 				/>
 			}
 		>
+			<nav
+				aria-label="Bagian CMS"
+				className="mb-4 flex flex-wrap items-center gap-2"
+			>
+				<Link
+					href="/cms/buildings"
+					className="inline-flex items-center rounded-full border border-border bg-surface-subtle px-3 py-1 text-caption text-foreground hover:bg-muted"
+				>
+					Metadata Gedung
+				</Link>
+				<Link
+					href="/cms/senior-residents"
+					className="inline-flex items-center rounded-full border border-border bg-surface-subtle px-3 py-1 text-caption text-foreground hover:bg-muted"
+				>
+					Pratinjau SR Publik
+				</Link>
+				<Link
+					href="/cms/photo-tour"
+					className="inline-flex items-center rounded-full border border-border bg-surface-subtle px-3 py-1 text-caption text-foreground hover:bg-muted"
+				>
+					Tur Foto
+				</Link>
+				<Link
+					href="/cms/pages"
+					className="inline-flex items-center rounded-full border border-border bg-surface-subtle px-3 py-1 text-caption text-foreground hover:bg-muted"
+				>
+					Informasi Terstruktur
+				</Link>
+				<Link
+					href={"/cms/events" as Route}
+					className="inline-flex items-center rounded-full border border-border bg-surface-subtle px-3 py-1 text-caption text-foreground hover:bg-muted"
+				>
+					Kegiatan
+				</Link>
+			</nav>
 			{data && data.pendingMediaSync > 0 && (
 				<div
 					role="status"

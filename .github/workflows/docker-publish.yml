@@ -7,7 +7,8 @@ on:
 permissions:
   contents: read
 
-# Serialize each branch through deployment; retain up to 100 pending runs.
+# Serialize publication per branch; retain up to 100 pending runs.
+# Deployment runs in deploy-coolify.yml after this workflow succeeds on main.
 concurrency:
   group: ghcr-publish-${{ github.ref_name }}
   cancel-in-progress: false
@@ -24,9 +25,6 @@ jobs:
       packages: write
     runs-on: ubuntu-latest
     timeout-minutes: 40
-    outputs:
-      server_digest: ${{ steps.server.outputs.digest }}
-      web_digest: ${{ steps.web.outputs.digest }}
     steps:
       - uses: actions/checkout@v6
         with:
@@ -77,33 +75,3 @@ jobs:
           secret-files: |
             web_env=apps/web/.env.example
             server_env=apps/server/.env.example
-
-  deploy:
-    needs: publish
-    if: github.ref == 'refs/heads/main'
-    environment: production
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    permissions:
-      contents: read
-    steps:
-      # Environment-scoped vars are available after entering the environment.
-      # Do not put CD_ENABLED at job level: environment vars are unavailable there.
-      - name: Deployment disabled
-        if: vars.CD_ENABLED != 'true'
-        run: echo 'Production deployment disabled; no SSH connection will be made.'
-      - uses: actions/checkout@v6
-        if: vars.CD_ENABLED == 'true'
-        with:
-          persist-credentials: false
-      - name: Deploy exact published pair
-        if: vars.CD_ENABLED == 'true'
-        shell: bash
-        env:
-          VPS_HOST: ${{ vars.VPS_HOST }}
-          VPS_PORT: ${{ vars.VPS_PORT }}
-          VPS_KNOWN_HOSTS: ${{ vars.VPS_KNOWN_HOSTS }}
-          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
-          SERVER_DIGEST: ${{ needs.publish.outputs.server_digest }}
-          WEB_DIGEST: ${{ needs.publish.outputs.web_digest }}
-        run: bash scripts/deploy-prod-ssh.sh

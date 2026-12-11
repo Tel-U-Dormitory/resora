@@ -20,6 +20,10 @@ export function getApiRewrites(upstream: string | undefined) {
 		},
 		{ source: "/trpc/:path*", destination: `${url.origin}/trpc/:path*` },
 		{
+			source: "/api/v1/public/cms/:path*",
+			destination: `${url.origin}/api/v1/public/cms/:path*`,
+		},
+		{
 			source: "/api/public/cms/:path*",
 			destination: `${url.origin}/api/public/cms/:path*`,
 		},

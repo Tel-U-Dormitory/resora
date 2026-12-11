@@ -6,6 +6,9 @@ export {
 	auditHistorySchema,
 	type CheckInInput,
 	checkInSchema,
+	excuseCompleteUploadSchema,
+	excuseDetailSchema,
+	excuseUploadIntentSchema,
 	exportCsvSchema,
 	listEventExcusesSchema,
 	manualCorrectSchema,
@@ -18,8 +21,13 @@ export {
 	submitExcuseRequestSchema,
 } from "./attendance.inputs";
 export {
+	completeExcuseUpload,
+	createExcuseUploadIntent,
+	type EventExcuseSummary,
+	excuseDetail,
 	listEventExcuseRequests,
 	listMyExcuseRequests,
+	readEventExcuseSummaries,
 	reviewExcuseRequest,
 	submitExcuseRequest,
 } from "./attendance-excuse.service";
