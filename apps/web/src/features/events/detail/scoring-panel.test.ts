@@ -273,6 +273,43 @@ test("scoring form validates changes and sends one scoped mutation; pending bloc
 	expect(unchanged.requests).toEqual([]);
 });
 
+test("Pedoman §7: activity type is sent only when changed; rapat divisi cannot be included", () => {
+	const f = fixture("INCLUDED");
+	const submitWith = (data: Record<string, string>) => {
+		const form = f.render().find((node) => node.type === "form");
+		if (!form) throw Error("Expected scoring form");
+		const original = globalThis.FormData;
+		try {
+			globalThis.FormData = class {
+				constructor(private value: Record<string, string>) {}
+				get(key: string) {
+					return this.value[key] ?? null;
+				}
+			} as unknown as typeof FormData;
+			(form.props.onSubmit as (event: unknown) => void)({
+				preventDefault() {},
+				currentTarget: data,
+			});
+		} finally {
+			globalThis.FormData = original;
+		}
+	};
+	submitWith({ scoringMode: "INCLUDED", activityClassification: "SIDAK" });
+	expect(f.requests).toEqual([
+		{
+			eventId: "event-a",
+			scoringMode: "INCLUDED",
+			activityClassification: "SIDAK",
+		},
+	]);
+	submitWith({
+		scoringMode: "INCLUDED",
+		activityClassification: "RAPAT_DEPARTEMEN",
+	});
+	expect(f.requests).toHaveLength(1);
+	expect(f.errors.at(-1)).toContain("tidak dihitung");
+});
+
 test("failed scoring mutation leaves prior mode and form intact; shared action guard refreshes only after success", async () => {
 	const f = fixture("INCLUDED");
 	let attempts = 0;
@@ -343,7 +380,7 @@ test("failed scoring mutation leaves prior mode and form intact; shared action g
 	expect(attempts).toBe(1);
 	expect(f.view.event.attendanceScoringMode).toBe("INCLUDED");
 	expect(f.render().find((node) => node.type === "form")?.props.key).toBe(
-		"event-a:INCLUDED",
+		"event-a:INCLUDED:REGULAR_EVENT",
 	);
 	expect(f.errors).toContain("safe error");
 	expect(refreshes).toBe(0);

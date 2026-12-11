@@ -271,6 +271,9 @@ async function storeResponse(
 	let gformResponseId: string | null = null;
 	try {
 		if (form.linkedComponent !== "NONE") {
+			// Pedoman §13.9: a response without scale answers is not a 0 score.
+			if (scaleTotal === null)
+				fail("BAD_REQUEST", "FORM_LINKED_RESPONSE_WITHOUT_SCALE");
 			const [copy] = await tx
 				.insert(evaluationGformResponses)
 				.values({
@@ -283,7 +286,7 @@ async function storeResponse(
 					targetUserId: input.target.userId,
 					buildingCode: input.buildingCode,
 					answers: scaleValues,
-					totalScore: scaleTotal ?? 0,
+					totalScore: scaleTotal,
 					comment: paragraphComment(questions, normalized),
 					// The publishing HCO account stands in as importer for form-sourced rows.
 					importedByUserId: form.createdByUserId,
@@ -823,6 +826,8 @@ async function setExclusion(
 					.filter((q) => q.kind === "SCALE_5")
 					.map((q) => response.answers[q.id])
 					.filter((v): v is number => typeof v === "number");
+				if (response.scaleTotal === null || scaleValues.length === 0)
+					fail("BAD_REQUEST", "FORM_LINKED_RESPONSE_WITHOUT_SCALE");
 				const [copy] = await tx
 					.insert(evaluationGformResponses)
 					.values({
@@ -835,7 +840,7 @@ async function setExclusion(
 						targetUserId: response.targetUserId,
 						buildingCode: response.buildingCode,
 						answers: scaleValues,
-						totalScore: response.scaleTotal ?? 0,
+						totalScore: response.scaleTotal,
 						comment: paragraphComment(questions, response.answers),
 						importedByUserId: form.createdByUserId,
 					})

@@ -270,6 +270,12 @@ export const upsertManualEvaluationScoreSchema = z
 		periodEventId: z.uuid().optional(),
 		quarterNumber: z.number().int().min(1).max(12).optional(),
 		targetUserId: z.string().trim().min(1).max(128),
+		/**
+		 * Backfill from HCO backup data: the score is recorded on behalf of the
+		 * real evaluator (must be a valid evaluator for the target). Required for
+		 * EVENT; optional for DEPARTMENT (defaults to the primary evaluator).
+		 */
+		evaluatorUserId: z.string().trim().min(1).max(128).optional(),
 		commitment: indicatorScoreSchema,
 		teamwork: indicatorScoreSchema,
 		attitude: indicatorScoreSchema,
@@ -280,10 +286,21 @@ export const upsertManualEvaluationScoreSchema = z
 	.strict()
 	.refine(
 		(v) =>
-			(v.targetKind === "EVENT" && Boolean(v.periodEventId)) ||
-			(v.targetKind === "DEPARTMENT" && Boolean(v.quarterNumber)),
+			(v.targetKind === "EVENT" &&
+				Boolean(v.periodEventId) &&
+				Boolean(v.evaluatorUserId)) ||
+			v.targetKind === "DEPARTMENT",
 		{ message: "MANUAL_EVALUATION_TARGET_INCOMPLETE" },
 	);
+
+export const manualEvaluatorOptionsSchema = z
+	.object({
+		evaluationPeriodId: z.uuid(),
+		targetKind: z.enum(["EVENT", "DEPARTMENT"]),
+		periodEventId: z.uuid().optional(),
+		targetUserId: z.string().trim().min(1).max(128),
+	})
+	.strict();
 
 export const submitEventEvaluationSchema = z
 	.object({
@@ -403,10 +420,8 @@ export function calculateFallbackAttendancePoints(
 				? sidakMaxPoints
 				: 10;
 	const base = ATTENDANCE_STATUS_BASE_10[status];
-	return {
-		maxPoints,
-		earnedPoints: Math.round((base / 10) * maxPoints * 100) / 100,
-	};
+	// Pedoman §13.14: full precision; rounding happens only when displayed.
+	return { maxPoints, earnedPoints: (base * maxPoints) / 10 };
 }
 
 export const recordAttendanceFallbackSchema = z

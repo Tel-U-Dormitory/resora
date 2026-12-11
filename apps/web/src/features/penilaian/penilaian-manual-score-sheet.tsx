@@ -36,6 +36,7 @@ export function ManualScoreSheet({
 	const [periodEventId, setPeriodEventId] = useState("");
 	const [quarterNumber, setQuarterNumber] = useState("1");
 	const [targetUserId, setTargetUserId] = useState("");
+	const [evaluatorUserId, setEvaluatorUserId] = useState("");
 	const [commitment, setCommitment] = useState("85");
 	const [teamwork, setTeamwork] = useState("85");
 	const [attitude, setAttitude] = useState("85");
@@ -53,6 +54,27 @@ export function ManualScoreSheet({
 	const configuredEvents = (eventsQuery.data ?? []).filter(
 		(ev) => ev.configured !== null,
 	);
+
+	// Backfill is recorded on behalf of a valid evaluator for the chosen target.
+	const optionsReady =
+		Boolean(targetUserId) &&
+		(targetKind === "DEPARTMENT" || Boolean(periodEventId));
+	const evaluatorOptions = useQuery({
+		...trpc.penilaian.manualEvaluatorOptions.queryOptions({
+			evaluationPeriodId,
+			targetKind,
+			periodEventId: targetKind === "EVENT" ? periodEventId : undefined,
+			targetUserId,
+		}),
+		enabled: open && optionsReady,
+		retry: false,
+		meta: { errorHandledLocally: true },
+	});
+	const evaluators = evaluatorOptions.data?.evaluators ?? [];
+	const fixedQuarter = evaluatorOptions.data?.fixedQuarter ?? null;
+	const selectedEvaluator = evaluators.some((e) => e.userId === evaluatorUserId)
+		? evaluatorUserId
+		: "";
 
 	const upsertManual = useMutation({
 		...trpc.penilaian.upsertManualScore.mutationOptions(),
@@ -77,9 +99,10 @@ export function ManualScoreSheet({
 			periodEventId: targetKind === "EVENT" ? periodEventId : undefined,
 			quarterNumber:
 				targetKind === "DEPARTMENT"
-					? Math.max(1, Number(quarterNumber) || 1)
+					? (fixedQuarter ?? Math.max(1, Number(quarterNumber) || 1))
 					: undefined,
 			targetUserId,
+			evaluatorUserId: selectedEvaluator || undefined,
 			commitment: parseScore(commitment),
 			teamwork: parseScore(teamwork),
 			attitude: parseScore(attitude),
@@ -92,14 +115,15 @@ export function ManualScoreSheet({
 	const canSubmit =
 		Boolean(targetUserId) &&
 		reason.trim().length >= 3 &&
-		(targetKind === "DEPARTMENT" || Boolean(periodEventId));
+		(targetKind === "DEPARTMENT" ||
+			(Boolean(periodEventId) && Boolean(selectedEvaluator)));
 
 	return (
 		<BottomSheet
 			open={open}
 			onOpenChange={onOpenChange}
-			title="Input / Edit Nilai Manual"
-			description="Khusus Kadep HCO, Superadmin, atau anggota HCO berizin. Setiap perubahan wajib beralasan dan tercatat di audit log."
+			title="Input Nilai dari Data Backup HCO"
+			description="Lengkapi nilai yang belum masuk dari data backup HCO. Nilai dicatat atas nama penilai aslinya (bukan menambah penilai), wajib beralasan, dan tercatat di audit log."
 			footer={
 				<Button
 					type="button"
@@ -139,6 +163,13 @@ export function ManualScoreSheet({
 							))}
 						</Select>
 					</FieldGroup>
+				) : fixedQuarter !== null ? (
+					<FieldGroup label="Triwulan">
+						<Input
+							value={`Triwulan ${fixedQuarter} (mengikuti periode)`}
+							readOnly
+						/>
+					</FieldGroup>
 				) : (
 					<FieldGroup label="Triwulan Ke-">
 						<Input
@@ -164,6 +195,41 @@ export function ManualScoreSheet({
 						))}
 					</Select>
 				</FieldGroup>
+
+				{optionsReady && (
+					<FieldGroup
+						label={
+							targetKind === "EVENT"
+								? "Atas Nama Penilai (wajib)"
+								: "Atas Nama Penilai (Kadep/Inti terkait)"
+						}
+					>
+						<Select
+							value={selectedEvaluator}
+							disabled={evaluatorOptions.isLoading}
+							onChange={(e) => setEvaluatorUserId(e.target.value)}
+						>
+							<option value="">
+								{evaluatorOptions.isLoading
+									? "Memuat penilai…"
+									: evaluatorOptions.error
+										? penilaianErrorMessage(evaluatorOptions.error)
+										: evaluators.length === 0
+											? "Tidak ada penilai yang ditetapkan untuk target ini"
+											: targetKind === "EVENT"
+												? "Pilih penilai…"
+												: "Otomatis (penilai utama)"}
+							</option>
+							{evaluators.map((ev) => (
+								<option key={ev.userId} value={ev.userId}>
+									{ev.name}
+									{ev.nim ? ` (${ev.nim})` : ""}
+									{ev.hasScore ? " · sudah ada nilai (akan dikoreksi)" : ""}
+								</option>
+							))}
+						</Select>
+					</FieldGroup>
+				)}
 
 				<div className="grid grid-cols-2 gap-3">
 					<FieldGroup label="Komitmen (0–100)">
@@ -215,7 +281,7 @@ export function ManualScoreSheet({
 
 				<FieldGroup label="Alasan Input/Edit Manual (Wajib)">
 					<Input
-						placeholder="Mis. Penilai event 0 orang pasca tenggat, diisi berdasarkan berita acara HCO"
+						placeholder="Mis. Diisi dari rekap backup HCO (spreadsheet penilaian event Triwulan I)"
 						value={reason}
 						onChange={(e) => setReason(e.target.value)}
 					/>
