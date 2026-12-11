@@ -52,79 +52,75 @@ export default function AccountCreateForm() {
 		) ?? [];
 	if (credentials)
 		return (
-			<>
-				<Card>
-					<CardHeader>
-						<h2 className="text-title">Akun SR berhasil dibuat</h2>
-					</CardHeader>
-					<CardContent className="space-y-5">
-						<dl className="grid gap-4 sm:grid-cols-2">
-							<div>
-								<dt className="text-body text-muted-foreground">
-									Nama lengkap
-								</dt>
-								<dd className="font-medium">{credentials.name}</dd>
-							</div>
-							<div>
-								<dt className="text-body text-muted-foreground">NIM</dt>
-								<dd className="font-medium">{credentials.nim}</dd>
-							</div>
-							<div className="sm:col-span-2">
-								<dt className="text-body text-muted-foreground">Email</dt>
-								<dd className="break-all font-medium">{credentials.email}</dd>
-							</div>
-						</dl>
-						<div className="space-y-2 rounded-lg border border-border bg-muted/40 p-4">
-							<Label htmlFor="initial-password">Password sementara</Label>
-							<Input
-								id="initial-password"
-								value={credentials.temporaryPassword}
-								readOnly
-								autoComplete="off"
-								spellCheck={false}
-								className="font-mono"
-							/>
-							<Button
-								variant="outline"
-								onClick={async () => {
-									try {
-										await navigator.clipboard.writeText(
-											credentials.temporaryPassword,
-										);
-										setCopyStatus(
-											"Password disalin. Berikan secara privat kepada pemilik akun.",
-										);
-									} catch {
-										setCopyStatus(
-											"Tidak dapat menyalin. Salin password secara manual dari kolom di atas.",
-										);
-									}
-								}}
-							>
-								Salin password
-							</Button>
-							<p role="status" className="text-body text-muted-foreground">
-								{copyStatus}
-							</p>
+			<Card>
+				<CardHeader>
+					<h2 className="text-title">Akun SR berhasil dibuat</h2>
+				</CardHeader>
+				<CardContent className="space-y-5">
+					<dl className="grid gap-4 sm:grid-cols-2">
+						<div>
+							<dt className="text-body text-muted-foreground">Nama lengkap</dt>
+							<dd className="font-medium">{credentials.name}</dd>
 						</div>
-						<p className="text-body text-muted-foreground">
-							Password ini hanya ditampilkan pada layar ini. Simpan dan berikan
-							secara privat sebelum meninggalkan halaman. Pemilik akun wajib
-							mengganti password saat login pertama.
-						</p>
+						<div>
+							<dt className="text-body text-muted-foreground">NIM</dt>
+							<dd className="font-medium">{credentials.nim}</dd>
+						</div>
+						<div className="sm:col-span-2">
+							<dt className="text-body text-muted-foreground">Email</dt>
+							<dd className="break-all font-medium">{credentials.email}</dd>
+						</div>
+					</dl>
+					<div className="space-y-2 rounded-lg border border-border bg-muted/40 p-4">
+						<Label htmlFor="initial-password">Password sementara</Label>
+						<Input
+							id="initial-password"
+							value={credentials.temporaryPassword}
+							readOnly
+							autoComplete="off"
+							spellCheck={false}
+							className="font-mono"
+						/>
 						<Button
-							onClick={() => {
-								setCredentials(null);
-								setCopyStatus("");
-								router.replace("/admin/users");
-								router.refresh();
+							variant="outline"
+							onClick={async () => {
+								try {
+									await navigator.clipboard.writeText(
+										credentials.temporaryPassword,
+									);
+									setCopyStatus(
+										"Password disalin. Berikan secara privat kepada pemilik akun.",
+									);
+								} catch {
+									setCopyStatus(
+										"Tidak dapat menyalin. Salin password secara manual dari kolom di atas.",
+									);
+								}
 							}}
 						>
-							Selesai dan kembali ke daftar
+							Salin password
 						</Button>
-					</CardContent>
-				</Card>
-			</>
+						<p role="status" className="text-body text-muted-foreground">
+							{copyStatus}
+						</p>
+					</div>
+					<p className="text-body text-muted-foreground">
+						Password ini hanya ditampilkan pada layar ini. Simpan dan berikan
+						secara privat sebelum meninggalkan halaman. Pemilik akun wajib
+						mengganti password saat login pertama.
+					</p>
+					<Button
+						onClick={() => {
+							setCredentials(null);
+							setCopyStatus("");
+							router.replace("/admin/users");
+							router.refresh();
+						}}
+					>
+						Selesai dan kembali ke daftar
+					</Button>
+				</CardContent>
+			</Card>
 		);
 	return (
 		<>

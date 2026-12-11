@@ -922,3 +922,11 @@ export async function getPublicCurrentSrRoster(
 	}
 	return { periodLabel, overlappingPeriodCount: overlappingCount, items };
 }
+
+export {
+	getBuildingNameById,
+	jakartaToday,
+	type PublicIdentityCard,
+	publicIdentityCardSchema,
+	resolvePublicIdentitySubject,
+} from "./identity-card";
