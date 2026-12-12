@@ -148,6 +148,10 @@ function fixture(file: string) {
 			__esModule: true,
 			default: "PasswordChangeForm",
 		},
+		"../card/identity-qr-panel": {
+			__esModule: true,
+			default: "IdentityQrPanel",
+		},
 	};
 	for (const group of ["avatar", "card", "skeleton"]) {
 		const names =

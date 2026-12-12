@@ -1,10 +1,32 @@
 import type { AttendanceExcuseKind } from "@resora/db/schema/attendance";
 import { classifyTiming, type TimingClass } from "./check-in/check-in-policy";
 
+/**
+ * Pedoman §7.1: rapat divisi/departemen is not an attendance activity; only
+ * Rapat All Panitia counts as a meeting.
+ */
+export function isAttendanceScoredActivity(event: {
+	activityClassification?: string | null;
+}) {
+	return event.activityClassification !== "RAPAT_DEPARTEMEN";
+}
+
+/**
+ * Pedoman §7.2 maximum points per activity:
+ * - Rapat All Panitia: 10
+ * - Sidak: 10 (keputusan PM 11 Des 2026: Sidak termasuk kegiatan all SR)
+ * - Event besar seluruh SR: 10; event dengan sebagian SR sebagai panitia: 6
+ */
 export function eventMaximumPoints(event: {
 	organizationContext: string;
 	rosterCriteria: { allSr?: boolean; exclude?: string[] } | null;
-}) {
+	activityClassification?: string | null;
+}): 10 | 6 {
+	if (
+		event.activityClassification === "RAPAT_ALL_PANITIA" ||
+		event.activityClassification === "SIDAK"
+	)
+		return 10;
 	// Historical counts cannot prove coverage. Only the persisted SR all-SR rule can.
 	return event.organizationContext === "SR" &&
 		event.rosterCriteria?.allSr === true &&

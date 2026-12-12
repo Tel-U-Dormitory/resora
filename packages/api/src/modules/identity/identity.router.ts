@@ -59,6 +59,7 @@ import {
 	canManageManualAttendance,
 	isValidSrAssignment,
 } from "./identity.public";
+import { getMyIdentityCard } from "./identity-card";
 import {
 	canAccessDailyLog,
 	canManageAspiration,
@@ -135,6 +136,9 @@ export const identityRouter = router({
 		.mutation(({ ctx, input }) =>
 			resetDitmawaPassword(ctx.db, ctx.identity, ctx.authConfig, input),
 		),
+	identityCard: protectedProcedure.query(({ ctx }) =>
+		getMyIdentityCard(ctx.identity, ctx.authConfig),
+	),
 	profile: protectedProcedure.query(async ({ ctx }) => {
 		if (ctx.identity.actor === "DITMAWA") {
 			const [profile] = await ctx.db

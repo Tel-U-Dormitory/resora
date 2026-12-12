@@ -1,5 +1,5 @@
-import { DitmawaAccountForm } from "@/features/identity/public";
+import { AccountCreatePage } from "@/features/identity/public";
 
 export default function DitmawaAccountPage() {
-	return <DitmawaAccountForm />;
+	return <AccountCreatePage initialRole="ditmawa" />;
 }

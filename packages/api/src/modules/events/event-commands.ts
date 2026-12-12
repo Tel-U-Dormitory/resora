@@ -20,10 +20,15 @@ export async function changeAttendanceScoringMode(
 	db: Db,
 	eventId: string,
 	attendanceScoringMode: NonNullable<EventFact["attendanceScoringMode"]>,
+	activityClassification?: NonNullable<EventFact["activityClassification"]>,
 ) {
 	await db
 		.update(events)
-		.set({ attendanceScoringMode })
+		.set(
+			activityClassification
+				? { attendanceScoringMode, activityClassification }
+				: { attendanceScoringMode },
+		)
 		.where(eq(events.id, eventId));
 }
 

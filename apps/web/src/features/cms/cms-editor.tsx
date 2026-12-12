@@ -18,6 +18,7 @@ import {
 	ArrowUp,
 	EyeOff,
 	ImagePlus,
+	Images,
 	Send,
 	Star,
 	Trash2,
@@ -37,6 +38,7 @@ import {
 } from "@/utils/image-upload";
 import { trpc, trpcClient } from "@/utils/trpc";
 import { StatusPill } from "./cms-list";
+import { CmsMediaPickerSheet } from "./cms-media-picker";
 import {
 	auditActionLabel,
 	CMS_CATEGORIES,
@@ -46,7 +48,11 @@ import {
 	type CmsSection,
 	cmsErrorMessage,
 	contentTypeLabel,
+	type EditorDraftTarget,
 	formatWib,
+	PublishAfterCreateError,
+	persistEditorDraft,
+	publishEditorDraft,
 	toParagraphs,
 } from "./cms-ui";
 
@@ -122,8 +128,14 @@ export function CmsEditor({ contentId }: { contentId?: string }) {
 	const [baseline, setBaseline] = useState<Draft>(emptyDraft);
 	const [uploading, setUploading] = useState(0);
 	const [confirmUnpublish, setConfirmUnpublish] = useState(false);
+	const [mediaPickerOpen, setMediaPickerOpen] = useState(false);
+	const [createdTarget, setCreatedTarget] = useState<EditorDraftTarget | null>(
+		null,
+	);
 	const fileInput = useRef<HTMLInputElement>(null);
 	const loadedVersion = useRef<number | null>(null);
+
+	const activeContentId = contentId ?? createdTarget?.id;
 
 	const detailQuery = useQuery({
 		...trpc.cms.detail.queryOptions({ contentId: contentId ?? "" }),
@@ -131,6 +143,12 @@ export function CmsEditor({ contentId }: { contentId?: string }) {
 		meta: { errorHandledLocally: true },
 	});
 	const detail = detailQuery.data;
+
+	const currentTarget: EditorDraftTarget | null = contentId
+		? detail
+			? { id: contentId, version: detail.version }
+			: null
+		: createdTarget;
 
 	// Reset the form only when a new server version arrives, never over local edits.
 	useEffect(() => {
@@ -177,35 +195,37 @@ export function CmsEditor({ contentId }: { contentId?: string }) {
 			);
 	}
 
-	async function save(): Promise<{ id: string; version: number } | null> {
+	async function save(): Promise<EditorDraftTarget | null> {
 		const problem = validate(draft);
 		if (problem) {
 			toast.error(problem);
 			setTab("write");
 			return null;
 		}
-		if (!contentId) {
-			const created = await trpcClient.cms.create.mutate(payload(draft));
-			setBaseline(draft);
-			return { id: created.contentId, version: created.version };
-		}
-		if (!detail) return null;
-		if (!dirty) return { id: contentId, version: detail.version };
-		const updated = await trpcClient.cms.update.mutate({
-			contentId,
-			expectedVersion: detail.version,
-			...payload(draft),
+		if (contentId && !currentTarget) return null;
+		const saved = await persistEditorDraft({
+			target: currentTarget,
+			dirty,
+			payload: payload(draft),
+			create: (data) => trpcClient.cms.create.mutate(data),
+			update: (data) => trpcClient.cms.update.mutate(data),
+			onTargetChange: (next) => {
+				if (!contentId) setCreatedTarget(next);
+				loadedVersion.current = next.version;
+			},
+			onBaselineSynced: () => setBaseline(draft),
 		});
-		reportMediaSync(updated);
-		setBaseline(draft);
-		return { id: contentId, version: updated.version };
+		if (saved.updateResult) reportMediaSync(saved.updateResult);
+		return { id: saved.id, version: saved.version };
 	}
 
 	const saveMutation = useMutation({
 		mutationFn: save,
 		onSuccess: async (saved) => {
 			if (!saved) return;
-			toast.success(contentId ? "Perubahan disimpan." : "Draft disimpan.");
+			toast.success(
+				activeContentId ? "Perubahan disimpan." : "Draft disimpan.",
+			);
 			await invalidate();
 			if (!contentId) router.replace(`/cms/${saved.id}`);
 		},
@@ -214,14 +234,29 @@ export function CmsEditor({ contentId }: { contentId?: string }) {
 
 	const publishMutation = useMutation({
 		mutationFn: async () => {
-			const saved = await save();
-			if (!saved) return null;
-			const result = await trpcClient.cms.publish.mutate({
-				contentId: saved.id,
-				expectedVersion: saved.version,
+			const problem = validate(draft);
+			if (problem) {
+				toast.error(problem);
+				setTab("write");
+				return null;
+			}
+			if (contentId && !currentTarget) return null;
+			const { target, publishResult } = await publishEditorDraft({
+				target: currentTarget,
+				dirty,
+				payload: payload(draft),
+				create: (data) => trpcClient.cms.create.mutate(data),
+				update: (data) => trpcClient.cms.update.mutate(data),
+				publish: (data) => trpcClient.cms.publish.mutate(data),
+				onTargetChange: (next) => {
+					if (!contentId) setCreatedTarget(next);
+					loadedVersion.current = next.version;
+				},
+				onBaselineSynced: () => setBaseline(draft),
+				onUpdateResult: (updated) => reportMediaSync(updated),
 			});
-			reportMediaSync(result);
-			return saved.id;
+			reportMediaSync(publishResult);
+			return target.id;
 		},
 		onSuccess: async (id) => {
 			if (!id) return;
@@ -229,7 +264,16 @@ export function CmsEditor({ contentId }: { contentId?: string }) {
 			await invalidate();
 			if (!contentId) router.replace(`/cms/${id}`);
 		},
-		onError: (error) => toast.error(cmsErrorMessage(error)),
+		onError: async (error) => {
+			if (error instanceof PublishAfterCreateError) {
+				await invalidate();
+				toast.error(
+					`Draft sudah tersimpan, tetapi gagal diterbitkan: ${cmsErrorMessage(error.causeError)} Coba terbitkan ulang tanpa membuat draft baru.`,
+				);
+				return;
+			}
+			toast.error(cmsErrorMessage(error));
+		},
 	});
 
 	const unpublishMutation = useMutation({
@@ -611,15 +655,53 @@ export function CmsEditor({ contentId }: { contentId?: string }) {
 										className="sr-only"
 										onChange={(event) => void handleFiles(event.target.files)}
 									/>
-									<Button
-										variant="outline"
-										leftIcon={<ImagePlus size={16} aria-hidden="true" />}
-										loading={uploading > 0}
-										disabled={busy || draft.media.length >= CMS_MAX_IMAGES}
-										onClick={() => fileInput.current?.click()}
-									>
-										{uploading > 0 ? "Mengunggah gambar…" : "Tambah gambar"}
-									</Button>
+									<div className="flex flex-wrap gap-2">
+										<Button
+											variant="outline"
+											leftIcon={<ImagePlus size={16} aria-hidden="true" />}
+											loading={uploading > 0}
+											disabled={busy || draft.media.length >= CMS_MAX_IMAGES}
+											onClick={() => fileInput.current?.click()}
+										>
+											{uploading > 0 ? "Mengunggah gambar…" : "Tambah gambar"}
+										</Button>
+										<Button
+											type="button"
+											variant="outline"
+											leftIcon={<Images size={16} aria-hidden="true" />}
+											disabled={busy || draft.media.length >= CMS_MAX_IMAGES}
+											onClick={() => setMediaPickerOpen(true)}
+										>
+											Pilih dari Media CMS
+										</Button>
+									</div>
+									<CmsMediaPickerSheet
+										open={mediaPickerOpen}
+										onOpenChange={setMediaPickerOpen}
+										selectedIds={new Set(draft.media.map((m) => m.mediaId))}
+										onSelect={(selected) =>
+											setDraft((current) => {
+												if (
+													current.media.length >= CMS_MAX_IMAGES ||
+													current.media.some(
+														(m) => m.mediaId === selected.mediaId,
+													)
+												)
+													return current;
+												return {
+													...current,
+													media: [
+														...current.media,
+														{
+															mediaId: selected.mediaId,
+															altText: "",
+															previewUrl: selected.previewUrl,
+														},
+													],
+												};
+											})
+										}
+									/>
 									<p className="font-normal text-caption text-muted-foreground">
 										JPG, PNG, atau WebP maksimal 10 MB. Gambar diperkecil
 										otomatis dan hanya menjadi publik saat konten diterbitkan.

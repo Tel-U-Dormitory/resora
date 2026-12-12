@@ -12,6 +12,7 @@ import { protectedProcedure, router } from "../index";
 import {
 	activateDtMembershipSchema,
 	adminArchiveDtAccountSchema,
+	adminCreateDtAccountSchema,
 	adminResetDtAccountPasswordSchema,
 	adminUpdateDtAccountSchema,
 	archiveDtMembershipSchema,
@@ -25,6 +26,7 @@ import {
 } from "../modules/dt/dt.contracts";
 import {
 	activateDtMembership,
+	adminCreateDtAccount,
 	archiveDtMembership,
 	authorizeDtManager,
 	authorizeDtPersonal,
@@ -101,6 +103,11 @@ export const dtRouter = router({
 	adminListAccounts: protectedProcedure
 		.input(z.void())
 		.query(({ ctx }) => listAdminDtAccounts(ctx.db, ctx.identity)),
+	adminCreateAccount: protectedProcedure
+		.input(adminCreateDtAccountSchema)
+		.mutation(({ ctx, input }) =>
+			adminCreateDtAccount(ctx.db, ctx.identity, ctx.authConfig, input),
+		),
 	adminUpdateAccount: protectedProcedure
 		.input(adminUpdateDtAccountSchema)
 		.mutation(({ ctx, input }) =>

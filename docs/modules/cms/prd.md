@@ -9,6 +9,8 @@
 Integrasi konten inti dan kontrak Fase 6 dipertahankan melalui API; tidak menambah UI publik
 ke sistem utama. Bukti CLI/HTTP sebelumnya tidak dianggap pengujian browser/UAT setelah pemindahan.
 
+> **Baseline lanjutan 9 Desember 2026:** penugasan roadmap P00–P11 menetapkan kegiatan editorial milik CMS (tanpa Events operasional), gedung aktif otomatis, SR aktif roster periode berjalan otomatis melalui Identity, tiga informasi terstruktur, tur foto/shared media, serta YouTube/upload video sebagai pekerjaan berikutnya. Tidak ada editor/toggle publikasi profil SR atau gedung. Bagian keputusan 30 November di bawah dipertahankan sebagai riwayat scope awal; status kode, gap, verifikasi dan keputusan P01 terdapat pada [laporan Fase 0](implementation.md#11-fase-0--audit-dan-baseline-integrasi-9-desember-2026). Belum ada perubahan runtime/schema.
+
 ## 1. Batas cakupan (arahan pengguna 30 November 2026)
 
 - Landing page publik dibangun sebagai **layanan dan stack terpisah**. RESORA hanya menjadi **CMS dan sistem backend**: halaman editor di RESORA dan API baca publik yang dikonsumsi landing page.

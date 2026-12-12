@@ -381,6 +381,7 @@ test("recap starts at historical snapshots including missing records; origin/GPS
 		present: 1,
 		pending: 1,
 		absent: 0,
+		excused: 0,
 	});
 	expect(report.participants[0]).toMatchObject(participant);
 	f.event.status = "CLOSED";
@@ -439,6 +440,7 @@ test("Phase 4 recap exposes historical committee snapshots, nullable guests and 
 		present: 1,
 		pending: 1,
 		absent: 0,
+		excused: 0,
 	});
 	expect(f.state.transactionOptions).toEqual([
 		{ isolationLevel: "repeatable read", accessMode: "read only" },

@@ -39,17 +39,42 @@ export async function setScoringMode(
 				code: "CONFLICT",
 				message: "SCORING_MODE_REQUIRES_PUBLISHED_EVENT",
 			});
-		if (event.attendanceScoringMode === data.scoringMode)
-			return { scoringMode: data.scoringMode, changed: false };
 		const previousMode = event.attendanceScoringMode;
-		await changeAttendanceScoringMode(tx, event.id, data.scoringMode);
+		const previousClassification =
+			event.activityClassification ?? "REGULAR_EVENT";
+		const nextClassification =
+			data.activityClassification ?? previousClassification;
+		if (
+			previousMode === data.scoringMode &&
+			previousClassification === nextClassification
+		)
+			return { scoringMode: data.scoringMode, changed: false };
+		await changeAttendanceScoringMode(
+			tx,
+			event.id,
+			data.scoringMode,
+			nextClassification,
+		);
+		const classificationChanged = previousClassification !== nextClassification;
 		await appendEventAudit(tx, {
 			eventId: event.id,
 			actorUserId: identity.userId,
 			action: "ATTENDANCE_SCORING_MODE_CHANGED",
-			reason: `Klasifikasi penilaian kehadiran diubah dari ${previousMode ?? "Belum diklasifikasikan"} menjadi ${data.scoringMode}.`,
-			beforeState: { attendanceScoringMode: previousMode },
-			afterState: { attendanceScoringMode: data.scoringMode },
+			reason: classificationChanged
+				? `Klasifikasi penilaian kehadiran diubah dari ${previousMode ?? "Belum diklasifikasikan"} (${previousClassification}) menjadi ${data.scoringMode} (${nextClassification}).`
+				: `Klasifikasi penilaian kehadiran diubah dari ${previousMode ?? "Belum diklasifikasikan"} menjadi ${data.scoringMode}.`,
+			beforeState: classificationChanged
+				? {
+						attendanceScoringMode: previousMode,
+						activityClassification: previousClassification,
+					}
+				: { attendanceScoringMode: previousMode },
+			afterState: classificationChanged
+				? {
+						attendanceScoringMode: data.scoringMode,
+						activityClassification: nextClassification,
+					}
+				: { attendanceScoringMode: data.scoringMode },
 		});
 		return { scoringMode: data.scoringMode, changed: true };
 	});

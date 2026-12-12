@@ -31,6 +31,7 @@ import type {
 	CmsStatus,
 	cmsCompleteUploadSchema,
 	cmsCreateContentSchema,
+	cmsListMediaSchema,
 	cmsListSchema,
 	cmsTransitionSchema,
 	cmsUpdateContentSchema,
@@ -83,35 +84,23 @@ function randomSuffix() {
 
 type MediaInput = { mediaId: string; altText: string }[];
 
-// A media ID grants nothing by itself: an editor may attach only an image they
-// uploaded, or one already attached to the same content item.
+// Authorized CMS editors (active Media SR or SUPERADMIN, verified by requireEditor)
+// may reuse any verified cms_media asset across editorial items and photo tours.
 async function assertMediaAttachable(
 	tx: Tx,
-	userId: string,
+	_userId: string,
 	media: MediaInput,
-	contentId?: string,
+	_contentId?: string,
 ) {
 	if (!media.length) return;
-	const ids = media.map((item) => item.mediaId);
+	const ids = [...new Set(media.map((item) => item.mediaId))];
 	const rows = await tx
-		.select({ id: cmsMedia.id, uploaderUserId: cmsMedia.uploaderUserId })
+		.select({ id: cmsMedia.id })
 		.from(cmsMedia)
 		.where(inArray(cmsMedia.id, ids));
-	const attached = contentId
-		? new Set(
-				(
-					await tx
-						.select({ mediaId: cmsContentMedia.mediaId })
-						.from(cmsContentMedia)
-						.where(eq(cmsContentMedia.contentId, contentId))
-				).map((row) => row.mediaId),
-			)
-		: new Set<string>();
-	const byId = new Map(rows.map((row) => [row.id, row]));
+	const byId = new Set(rows.map((row) => row.id));
 	for (const id of ids) {
-		const row = byId.get(id);
-		if (!row || (row.uploaderUserId !== userId && !attached.has(id)))
-			fail("CMS_MEDIA_NOT_ATTACHABLE", "BAD_REQUEST");
+		if (!byId.has(id)) fail("CMS_MEDIA_NOT_ATTACHABLE", "BAD_REQUEST");
 	}
 }
 
@@ -584,7 +573,9 @@ export async function listCmsContents(
 	return db.transaction(async (tx) => {
 		await requireEditor(tx, identity);
 		const filter = and(
-			input.section ? eq(cmsContents.section, input.section) : undefined,
+			input.section
+				? eq(cmsContents.section, input.section)
+				: inArray(cmsContents.section, ["ARTIKEL", "PRESTASI"]),
 			input.category ? eq(cmsContents.category, input.category) : undefined,
 			input.status ? eq(cmsContents.status, input.status) : undefined,
 			input.query
@@ -688,4 +679,44 @@ export async function cmsContentDetail(
 		})),
 		storageAvailable: Boolean(storage),
 	};
+}
+
+// Reusable verified CMS image picker for authorized editors (P05).
+// Returns short-lived signed preview URLs only; never exposes privateObjectKey.
+export async function listCmsMedia(
+	db: Database,
+	storage: ObjectStorage | undefined,
+	identity: ActiveIdentity,
+	input: z.infer<typeof cmsListMediaSchema>,
+) {
+	precheck(identity);
+	const { rows, total } = await db.transaction(async (tx) => {
+		await requireEditor(tx, identity);
+		const mediaRows = await tx
+			.select({
+				mediaId: cmsMedia.id,
+				privateObjectKey: cmsMedia.privateObjectKey,
+				contentType: cmsMedia.contentType,
+				width: cmsMedia.width,
+				height: cmsMedia.height,
+				createdAt: cmsMedia.createdAt,
+			})
+			.from(cmsMedia)
+			.where(eq(cmsMedia.mediaKind, "IMAGE"))
+			.orderBy(desc(cmsMedia.createdAt), desc(cmsMedia.id))
+			.limit(input.limit)
+			.offset(input.offset);
+		const [totalRow] = await tx
+			.select({ value: count() })
+			.from(cmsMedia)
+			.where(eq(cmsMedia.mediaKind, "IMAGE"));
+		return { rows: mediaRows, total: totalRow?.value ?? 0 };
+	});
+	const items = await Promise.all(
+		rows.map(async ({ privateObjectKey, ...item }) => ({
+			...item,
+			previewUrl: await privateDownloadUrl(storage, privateObjectKey),
+		})),
+	);
+	return { items, total, storageAvailable: Boolean(storage) };
 }

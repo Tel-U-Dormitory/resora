@@ -297,6 +297,18 @@ export function PenilaianMonitoringPanel({
 
 	return (
 		<PenilaianStack>
+			{!isFinal && (data.periodBlockers?.length ?? 0) > 0 && (
+				<PenilaianCallout
+					tone="warning"
+					title="Periode belum bisa difinalisasi"
+				>
+					<ul className="list-disc space-y-1 pl-5">
+						{data.periodBlockers?.map((blocker) => (
+							<li key={blocker}>{blocker}</li>
+						))}
+					</ul>
+				</PenilaianCallout>
+			)}
 			{/* Top 4 MaterialM pastel KPI cards */}
 			<div className="n-stat-grid">
 				<StatCard

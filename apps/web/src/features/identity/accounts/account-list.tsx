@@ -13,7 +13,6 @@ import {
 	RotateCcw,
 	Search,
 	SlidersHorizontal,
-	UserCog,
 } from "lucide-react";
 import Link from "next/link";
 import { type ReactNode, useEffect, useState } from "react";
@@ -132,19 +131,15 @@ export default function AccountList({
 				/>
 			}
 			fab={
-				accountTab === "sr" ? (
-					<Fab
-						href="/admin/users/new"
-						icon={<Plus aria-hidden="true" />}
-						label="Tambah akun"
-					/>
-				) : (
-					<Fab
-						href="/dt"
-						icon={<UserCog aria-hidden="true" />}
-						label="Kelola keanggotaan DT"
-					/>
-				)
+				<Fab
+					href={
+						accountTab === "sr"
+							? "/admin/users/new"
+							: "/admin/users/new?role=dt"
+					}
+					icon={<Plus aria-hidden="true" />}
+					label="Tambah akun"
+				/>
 			}
 		>
 			{accountTab === "dt" ? (

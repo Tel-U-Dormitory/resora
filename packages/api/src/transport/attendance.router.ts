@@ -12,6 +12,9 @@ import {
 	eventListSchema,
 	eventMetadataSchema,
 	eventVisibilitySchema,
+	excuseCompleteUploadSchema,
+	excuseDetailSchema,
+	excuseUploadIntentSchema,
 	exportCsvSchema,
 	listEventExcusesSchema,
 	manualCorrectSchema,
@@ -26,6 +29,9 @@ import { protectedProcedure, router } from "../index";
 import {
 	auditHistory,
 	checkIn,
+	completeExcuseUpload,
+	createExcuseUploadIntent,
+	excuseDetail,
 	exportCsv,
 	exportPointsCsv,
 	listEventExcuseRequests,
@@ -109,7 +115,22 @@ export const attendanceRouter = router({
 	submitExcuseRequest: protectedProcedure
 		.input(submitExcuseRequestSchema)
 		.mutation(({ ctx, input }) =>
-			submitExcuseRequest(ctx.db, ctx.identity, input),
+			submitExcuseRequest(ctx.db, ctx.storage, ctx.identity, input),
+		),
+	excuseUploadIntent: protectedProcedure
+		.input(excuseUploadIntentSchema)
+		.mutation(({ ctx, input }) =>
+			createExcuseUploadIntent(ctx.db, ctx.storage, ctx.identity, input),
+		),
+	completeExcuseUpload: protectedProcedure
+		.input(excuseCompleteUploadSchema)
+		.mutation(({ ctx, input }) =>
+			completeExcuseUpload(ctx.db, ctx.storage, ctx.identity, input),
+		),
+	excuseDetail: protectedProcedure
+		.input(excuseDetailSchema)
+		.query(({ ctx, input }) =>
+			excuseDetail(ctx.db, ctx.storage, ctx.identity, input),
 		),
 	listMyExcuseRequests: protectedProcedure.query(({ ctx }) =>
 		listMyExcuseRequests(ctx.db, ctx.identity),

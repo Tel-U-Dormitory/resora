@@ -60,9 +60,24 @@ export const eventMetadataSchema = eventIdSchema.extend({
 	description: z.string().max(5000),
 });
 export const attendanceScoringModeSchema = z.enum(["INCLUDED", "EXCLUDED"]);
-export const setScoringModeSchema = eventIdSchema.extend({
-	scoringMode: attendanceScoringModeSchema,
-});
+export const activityClassificationSchema = z.enum([
+	"REGULAR_EVENT",
+	"RAPAT_ALL_PANITIA",
+	"RAPAT_DEPARTEMEN",
+	"SIDAK",
+]);
+export const setScoringModeSchema = eventIdSchema
+	.extend({
+		scoringMode: attendanceScoringModeSchema,
+		activityClassification: activityClassificationSchema.optional(),
+	})
+	// Pedoman §7.1: rapat divisi/departemen is never counted.
+	.refine(
+		(value) =>
+			value.activityClassification !== "RAPAT_DEPARTEMEN" ||
+			value.scoringMode === "EXCLUDED",
+		{ message: "RAPAT_DIVISI_NOT_SCORED" },
+	);
 export type SetScoringModeInput = z.infer<typeof setScoringModeSchema>;
 
 export const visibilitySchema = z.enum(["VISIBLE", "HIDDEN", "ARCHIVED"]);

@@ -40,6 +40,44 @@ import {
 } from "../../cms-public-read";
 
 const TEST_DB_URL = process.env.CMS_TEST_DATABASE_URL;
+
+export function guardCmsTestDatabaseUrl(value: string) {
+	const parsed = new URL(value);
+	const loopback = ["127.0.0.1", "localhost", "::1", "[::1]"].includes(
+		parsed.hostname,
+	);
+	const dbName = parsed.pathname.replace(/^\/+/, "");
+	const hasHostOverride = parsed.searchParams.has("host");
+	if (
+		!["postgres:", "postgresql:"].includes(parsed.protocol) ||
+		!loopback ||
+		!dbName ||
+		!/test/i.test(dbName) ||
+		hasHostOverride ||
+		parsed.hash
+	) {
+		throw new Error(
+			"CMS integration tests require an isolated loopback test database URL (CMS_TEST_DATABASE_URL)",
+		);
+	}
+	return value;
+}
+
+test("CMS integration test DB guard rejects remote, shared, or non-test URLs", () => {
+	for (const unsafe of [
+		"postgresql://user:pass@ep-cool-host.neon.tech/resora_cms_test",
+		"postgresql://127.0.0.1:5432/resora",
+		"postgresql://127.0.0.1:5432/postgres",
+		"postgresql://127.0.0.1:5432/resora_cms_test?host=remote.invalid",
+		"http://127.0.0.1:5432/resora_cms_test",
+	]) {
+		expect(() => guardCmsTestDatabaseUrl(unsafe)).toThrow();
+	}
+	expect(
+		guardCmsTestDatabaseUrl("postgresql://127.0.0.1:5432/resora_cms_test"),
+	).toBe("postgresql://127.0.0.1:5432/resora_cms_test");
+});
+
 const authConfig: AuthConfig = {
 	BETTER_AUTH_URL: "http://127.0.0.1:3000",
 	CORS_ORIGIN: "http://127.0.0.1:3001",
@@ -113,7 +151,7 @@ function fakeStorage() {
 if (!TEST_DB_URL) {
 	test.skip("CMS integration tests require CMS_TEST_DATABASE_URL", () => {});
 } else {
-	const db = createDb({ DATABASE_URL: TEST_DB_URL });
+	const db = createDb({ DATABASE_URL: guardCmsTestDatabaseUrl(TEST_DB_URL) });
 	const r2 = fakeStorage();
 	type Identity = NonNullable<Awaited<ReturnType<typeof getActiveIdentity>>>;
 	let mediaEditor!: Identity;

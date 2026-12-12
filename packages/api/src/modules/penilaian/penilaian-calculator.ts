@@ -1,7 +1,4 @@
-import {
-	DEFAULT_EVALUATION_WEIGHTS_CONFIG,
-	type EvaluationWeightsConfig,
-} from "@resora/db/schema/penilaian";
+import type { EvaluationWeightsConfig } from "@resora/db/schema/penilaian";
 import {
 	EVALUATION_WEIGHTS,
 	type EvaluationReadinessStatus,
@@ -57,6 +54,19 @@ export type RosterTargetInput = {
 	buildingName: string;
 };
 
+/**
+ * LENGKAP: semua penilai wajib sudah mengisi.
+ * PARSIAL_SETELAH_TENGGAT: tenggat lewat, dihitung dari penilai sah yang mengisi.
+ * BELUM_LENGKAP: masih ada penilai wajib yang belum mengisi.
+ * TANPA_PENILAI: tidak ada penilai yang ditetapkan untuk target ini (Pedoman §13.9:
+ * tidak boleh dianggap 0 maupun dianggap lengkap).
+ */
+export type EventComponentStatus =
+	| "LENGKAP"
+	| "PARSIAL_SETELAH_TENGGAT"
+	| "BELUM_LENGKAP"
+	| "TANPA_PENILAI";
+
 export type MemberEventBreakdown = {
 	periodEventId: string;
 	eventId: string;
@@ -68,6 +78,9 @@ export type MemberEventBreakdown = {
 	submittedEvaluators: number;
 	missingEvaluatorUserIds: string[];
 	isPartialAfterDeadline: boolean;
+	/** Rows from users who are not valid evaluators for this target (ignored). */
+	ignoredScoreCount: number;
+	status: EventComponentStatus;
 	rawAverage: number | null;
 	weightedScore: number | null;
 	isComplete: boolean;
@@ -105,11 +118,6 @@ export function indicatorMean(input: IndicatorInput): number {
 	);
 }
 
-function sumNullable(values: Array<number | null>): number | null {
-	if (values.some((v) => v === null)) return null;
-	return values.reduce<number>((acc, v) => acc + (v ?? 0), 0);
-}
-
 function sumKnown(values: Array<number | null>): number {
 	return values.reduce<number>((acc, v) => acc + (v ?? 0), 0);
 }
@@ -119,6 +127,14 @@ export function calculatePeriodEvaluations(params: {
 	performanceThreshold: number | null;
 	weightsConfig?: EvaluationWeightsConfig;
 	allowPostDeadlinePartial?: boolean;
+	/**
+	 * Periode triwulanan = satu penilaian Departemen dan satu siklus GForm
+	 * (Pedoman §4.1, §5.1: evaluasi tiap 3 bulan). Semua baris diperlakukan
+	 * sebagai satu kelompok sehingga bobot tidak terhitung berulang.
+	 */
+	singleQuarterPeriod?: boolean;
+	/** Period-level reasons that must block finalization (e.g. unclassified attendance). */
+	periodBlockers?: string[];
 	now?: Date;
 	roster: RosterTargetInput[];
 	periodEvents: PeriodEventConfigInput[];
@@ -131,16 +147,18 @@ export function calculatePeriodEvaluations(params: {
 	>;
 	adjustmentsByUserId: Map<string, { additions: number; deductions: number }>;
 }) {
-	const weights = params.weightsConfig ?? DEFAULT_EVALUATION_WEIGHTS_CONFIG;
+	// Pedoman §2: bobot resmi tetap; konfigurasi periode tidak dapat menggantinya.
 	const allowPostDeadlinePartial = params.allowPostDeadlinePartial ?? true;
+	const singleQuarter = params.singleQuarterPeriod ?? false;
+	const periodBlockers = params.periodBlockers ?? [];
 	const now = params.now ?? new Date();
 	const weightByCategory: Record<"ANNUAL" | "MONTHLY" | "WEEKLY", number> = {
-		ANNUAL: weights.annual ?? EVALUATION_WEIGHTS.ANNUAL,
-		MONTHLY: weights.monthly ?? EVALUATION_WEIGHTS.MONTHLY,
-		WEEKLY: weights.weekly ?? EVALUATION_WEIGHTS.WEEKLY,
+		ANNUAL: EVALUATION_WEIGHTS.ANNUAL,
+		MONTHLY: EVALUATION_WEIGHTS.MONTHLY,
+		WEEKLY: EVALUATION_WEIGHTS.WEEKLY,
 	};
-	const departmentWeight = weights.department ?? EVALUATION_WEIGHTS.DEPARTMENT;
-	const gformWeight = weights.gform ?? EVALUATION_WEIGHTS.GFORM;
+	const departmentWeight = EVALUATION_WEIGHTS.DEPARTMENT;
+	const gformWeight = EVALUATION_WEIGHTS.GFORM;
 	const eventRosterSets = new Map(
 		params.periodEvents.map((pe) => [
 			pe.periodEventId,
@@ -180,20 +198,23 @@ export function calculatePeriodEvaluations(params: {
 			const rosterSet = eventRosterSets.get(pe.periodEventId);
 			if (!rosterSet?.has(target.userId)) continue;
 
-			const expectedList = pe.expectedEvaluatorsByTarget?.get(target.userId);
-			const expectedEvaluators = expectedList
-				? expectedList.length
-				: Math.max(0, rosterSet.size - 1);
-			const submitted =
+			// Pedoman §3.3: only *valid* evaluators count — the routed evaluator set.
+			const expectedList =
+				pe.expectedEvaluatorsByTarget?.get(target.userId) ??
+				[...rosterSet].filter((id) => id !== target.userId);
+			const expectedSet = new Set(expectedList);
+			const allRows =
 				eventScoresByKey.get(`${pe.periodEventId}::${target.userId}`) ?? [];
+			const submitted = allRows.filter((row) =>
+				expectedSet.has(row.evaluatorUserId),
+			);
 			const submittedEvaluatorSet = new Set(
 				submitted.map((item) => item.evaluatorUserId),
 			);
-			const missingEvaluatorUserIds = expectedList
-				? expectedList.filter((id) => !submittedEvaluatorSet.has(id))
-				: [...rosterSet].filter(
-						(id) => id !== target.userId && !submittedEvaluatorSet.has(id),
-					);
+			const missingEvaluatorUserIds = expectedList.filter(
+				(id) => !submittedEvaluatorSet.has(id),
+			);
+			const expectedEvaluators = expectedList.length;
 			const isPastDeadline =
 				pe.evaluationClosesAt instanceof Date &&
 				now.getTime() > pe.evaluationClosesAt.getTime();
@@ -201,83 +222,76 @@ export function calculatePeriodEvaluations(params: {
 				allowPostDeadlinePartial &&
 				isPastDeadline &&
 				submitted.length >= 1 &&
-				submitted.length < expectedEvaluators;
-			const hasValidEvaluators =
-				expectedEvaluators > 0 &&
-				(submitted.length >= expectedEvaluators || isPartialAfterDeadline);
+				missingEvaluatorUserIds.length > 0;
 			const weight = weightByCategory[pe.category];
 
-			if (hasValidEvaluators) {
-				const rawAverage =
-					submitted.reduce((sum, item) => sum + indicatorMean(item), 0) /
-					submitted.length;
-				const weightedScore = rawAverage * weight;
-				eventBreakdowns.push({
-					periodEventId: pe.periodEventId,
-					eventId: pe.eventId,
-					title: pe.title,
-					category: pe.category,
-					weight,
-					isMandatory: pe.isMandatory,
-					expectedEvaluators,
-					submittedEvaluators: submitted.length,
-					missingEvaluatorUserIds,
-					isPartialAfterDeadline,
-					rawAverage,
-					weightedScore,
-					isComplete: true,
-				});
-			} else {
-				if (pe.isMandatory && expectedEvaluators > 0) {
-					missingComponents.push(`Event ${pe.category}: ${pe.title}`);
-				}
-				eventBreakdowns.push({
-					periodEventId: pe.periodEventId,
-					eventId: pe.eventId,
-					title: pe.title,
-					category: pe.category,
-					weight,
-					isMandatory: pe.isMandatory,
-					expectedEvaluators,
-					submittedEvaluators: submitted.length,
-					missingEvaluatorUserIds,
-					isPartialAfterDeadline: false,
-					rawAverage: null,
-					weightedScore: null,
-					isComplete: expectedEvaluators === 0,
-				});
+			let status: EventComponentStatus;
+			if (expectedEvaluators === 0) status = "TANPA_PENILAI";
+			else if (missingEvaluatorUserIds.length === 0) status = "LENGKAP";
+			else if (isPartialAfterDeadline) status = "PARSIAL_SETELAH_TENGGAT";
+			else status = "BELUM_LENGKAP";
+			const isComplete =
+				status === "LENGKAP" || status === "PARSIAL_SETELAH_TENGGAT";
+
+			const rawAverage = isComplete
+				? submitted.reduce((sum, item) => sum + indicatorMean(item), 0) /
+					submitted.length
+				: null;
+			if (!isComplete && pe.isMandatory) {
+				missingComponents.push(
+					status === "TANPA_PENILAI"
+						? `Event ${pe.category}: ${pe.title} (belum ada penilai yang ditetapkan)`
+						: `Event ${pe.category}: ${pe.title}`,
+				);
 			}
+			eventBreakdowns.push({
+				periodEventId: pe.periodEventId,
+				eventId: pe.eventId,
+				title: pe.title,
+				category: pe.category,
+				weight,
+				isMandatory: pe.isMandatory,
+				expectedEvaluators,
+				submittedEvaluators: submitted.length,
+				missingEvaluatorUserIds,
+				isPartialAfterDeadline: status === "PARSIAL_SETELAH_TENGGAT",
+				ignoredScoreCount: allRows.length - submitted.length,
+				status,
+				rawAverage,
+				weightedScore: rawAverage === null ? null : rawAverage * weight,
+				isComplete,
+			});
 		}
 
-		const byCategory = (cat: "ANNUAL" | "MONTHLY" | "WEEKLY") =>
-			eventBreakdowns
-				.filter((b) => b.category === cat && (b.isMandatory || b.isComplete))
-				.map((b) => b.weightedScore);
+		// Pedoman §2/§3: weight each event separately, then sum. An incomplete
+		// mandatory event makes the category unknown (never 0, §13.9); an
+		// incomplete optional event is left out.
+		const byCategory = (cat: "ANNUAL" | "MONTHLY" | "WEEKLY") => {
+			const rows = eventBreakdowns.filter((b) => b.category === cat);
+			if (rows.some((b) => b.isMandatory && !b.isComplete)) return null;
+			return rows.reduce((sum, b) => sum + (b.weightedScore ?? 0), 0);
+		};
 
-		const annualWeighted = sumNullable(byCategory("ANNUAL"));
-		const monthlyWeighted = sumNullable(byCategory("MONTHLY"));
-		const weeklyWeighted = sumNullable(byCategory("WEEKLY"));
+		const annualWeighted = byCategory("ANNUAL");
+		const monthlyWeighted = byCategory("MONTHLY");
+		const weeklyWeighted = byCategory("WEEKLY");
 
-		// Department evaluation (25%): grouped by quarterNumber and summed across quarters.
+		// Department evaluation (25%, Pedoman §4): one value per quarter, weighted
+		// and summed across quarters (§4.3). A quarterly period is one quarter.
 		const deptRows = deptScoresByUser.get(target.userId) ?? [];
 		let departmentScoreAverage: number | null = null;
 		let departmentWeighted: number | null = null;
 		if (deptRows.length === 0) {
 			missingComponents.push("Penilaian Departemen (25%)");
 		} else {
-			const byQuarter = new Map<number, DepartmentScoreInput[]>();
-			for (const row of deptRows) {
-				const q = byQuarter.get(row.quarterNumber) ?? [];
-				q.push(row);
-				byQuarter.set(row.quarterNumber, q);
-			}
-			const quarterMeans: number[] = [];
-			for (const qRows of byQuarter.values()) {
-				const mean =
+			const byQuarter = Map.groupBy(deptRows, (row) =>
+				singleQuarter ? 1 : row.quarterNumber,
+			);
+			const quarterMeans = [...byQuarter.values()].map(
+				(qRows) =>
 					qRows.reduce((sum, item) => sum + indicatorMean(item), 0) /
-					qRows.length;
-				quarterMeans.push(mean);
-			}
+					qRows.length,
+			);
 			departmentScoreAverage =
 				quarterMeans.reduce((sum, val) => sum + val, 0) / quarterMeans.length;
 			departmentWeighted = quarterMeans.reduce(
@@ -286,25 +300,20 @@ export function calculatePeriodEvaluations(params: {
 			);
 		}
 
-		// GForm SR/Maba (50%): average per cycle * 0.50, summed across cycles.
+		// GForm SR/Maba (50%, Pedoman §5.4–5.5): mean of valid responses * 0.50.
 		const gformRows = gformByUser.get(target.userId) ?? [];
 		let gformScoreAverage: number | null = null;
 		let gformWeighted: number | null = null;
 		if (gformRows.length === 0) {
 			missingComponents.push("Impor GForm SR & Maba (50%)");
 		} else {
-			const byCycle = new Map<number, GformResponseInput[]>();
-			for (const row of gformRows) {
-				const list = byCycle.get(row.cycleNumber) ?? [];
-				list.push(row);
-				byCycle.set(row.cycleNumber, list);
-			}
-			const cycleMeans: number[] = [];
-			for (const cRows of byCycle.values()) {
-				const mean =
-					cRows.reduce((sum, item) => sum + item.totalScore, 0) / cRows.length;
-				cycleMeans.push(mean);
-			}
+			const byCycle = Map.groupBy(gformRows, (row) =>
+				singleQuarter ? 1 : row.cycleNumber,
+			);
+			const cycleMeans = [...byCycle.values()].map(
+				(cRows) =>
+					cRows.reduce((sum, item) => sum + item.totalScore, 0) / cRows.length,
+			);
 			gformScoreAverage =
 				cycleMeans.reduce((sum, val) => sum + val, 0) / cycleMeans.length;
 			gformWeighted = cycleMeans.reduce(
@@ -327,6 +336,10 @@ export function calculatePeriodEvaluations(params: {
 					departmentWeighted +
 					gformWeighted
 				: null;
+		if (isComplete && totalWeightedScore === null) {
+			// Invariant: a complete member always has a total (guards B1).
+			throw new Error("EVALUATION_COMPLETE_WITHOUT_TOTAL");
+		}
 
 		const knownWeightedPartial =
 			sumKnown(eventBreakdowns.map((b) => b.weightedScore)) +
@@ -392,7 +405,10 @@ export function calculatePeriodEvaluations(params: {
 			params.gformResponses.length === 0)
 	) {
 		readinessStatus = "BELUM_TERSEDIA";
-	} else if (members.every((m) => m.isComplete)) {
+	} else if (
+		periodBlockers.length === 0 &&
+		members.every((m) => m.isComplete)
+	) {
 		readinessStatus = "SIAP_DIFINALISASI";
 	} else {
 		readinessStatus = "BELUM_LENGKAP";
@@ -403,6 +419,7 @@ export function calculatePeriodEvaluations(params: {
 		assessedCount: members.filter((m) => m.isComplete).length,
 		unassessedCount: members.filter((m) => !m.isComplete).length,
 		totalRosterCount: members.length,
+		periodBlockers,
 		members,
 	};
 }

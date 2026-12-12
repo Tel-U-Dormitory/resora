@@ -67,6 +67,16 @@ export const registerDtCandidateSchema = z
 	})
 	.strict();
 
+// SUPERADMIN: buat akun DT baru langsung berstatus ACTIVE dalam satu transaksi.
+export const adminCreateDtAccountSchema = registerDtCandidateSchema
+	.omit({ registrationNotes: true })
+	.extend({ startsOn: dateSchema, endsOn: dateSchema })
+	.strict()
+	.refine((input) => input.endsOn >= input.startsOn, {
+		message: "Tanggal berakhir harus sama dengan atau setelah tanggal mulai",
+		path: ["endsOn"],
+	});
+
 export const activateDtMembershipSchema = z
 	.object({
 		membershipId: z.uuid(),

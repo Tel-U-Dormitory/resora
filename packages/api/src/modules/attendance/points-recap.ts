@@ -26,6 +26,7 @@ import { pointsCsv } from "./points-csv";
 import {
 	attendancePoints,
 	eventMaximumPoints,
+	isAttendanceScoredActivity,
 	type PointsRecord,
 	type PointsSession,
 } from "./points-policy";
@@ -63,7 +64,9 @@ export function aggregateAttendancePoints(
 	approvedExcuses: readonly ApprovedExcuseRow[] = [],
 ) {
 	const events = sourceEvents.filter(
-		(event) => event.scoringMode === "INCLUDED" || event.scoringMode === null,
+		(event) =>
+			isAttendanceScoredActivity(event) &&
+			(event.scoringMode === "INCLUDED" || event.scoringMode === null),
 	);
 	const sessions = new Map(attendance.map((row) => [row.eventId, row.session]));
 	const records = new Map<string, Map<string, PointsRecord>>();
@@ -176,6 +179,7 @@ export async function readPeriodAttendancePoints(
 	onlyUserId?: string,
 	knownPeriod?: Awaited<ReturnType<typeof readSrPeriod>>,
 	dateRange?: { startsOn: string; endsOn: string },
+	includeArchived = false,
 ) {
 	const period = knownPeriod ?? (await readSrPeriod(tx, periodId));
 	if (!period)
@@ -196,10 +200,15 @@ export async function readPeriodAttendancePoints(
 		});
 	const selectedIds =
 		selectedEventIds === undefined ? null : new Set(selectedEventIds);
-	const events = eligibleEvents.filter((event) =>
-		selectedIds === null
-			? event.visibility !== "ARCHIVED"
-			: selectedIds.has(event.eventId),
+	// The attendance page hides archived events by default; the evaluation
+	// module passes `includeArchived` because archiving must not erase an SR's
+	// attendance points (Pedoman §15.8).
+	const events = eligibleEvents.filter(
+		(event) =>
+			isAttendanceScoredActivity(event) &&
+			(selectedIds === null
+				? includeArchived || event.visibility !== "ARCHIVED"
+				: selectedIds.has(event.eventId)),
 	);
 	const eventIds = events.map((row) => row.eventId);
 	const userIds = roster.map((row) => row.userId);
@@ -249,12 +258,20 @@ export async function readPeriodAttendancePoints(
 	return {
 		period: { ...period, timeZone: "Asia/Jakarta" as const },
 		availableEvents: eligibleEvents.map(
-			({ eventId, title, startsAt, scoringMode, visibility }) => ({
+			({
 				eventId,
 				title,
 				startsAt,
 				scoringMode,
 				visibility,
+				activityClassification,
+			}) => ({
+				eventId,
+				title,
+				startsAt,
+				scoringMode,
+				visibility,
+				activityClassification,
 			}),
 		),
 		...aggregateAttendancePoints(

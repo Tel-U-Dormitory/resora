@@ -11,6 +11,10 @@ import { and, desc, eq } from "drizzle-orm";
 import type { z } from "zod";
 import { readPeriodAttendancePoints } from "../attendance/attendance.public";
 import {
+	closedEventsForScoring,
+	scoringInvitationSnapshots,
+} from "../events/events.public";
+import {
 	getLiveOperationalIdentity,
 	getUserDisplayNames,
 	readOperationalIdentity,
@@ -79,6 +83,13 @@ export async function listPointProposalTargets(
 	);
 }
 
+const FALLBACK_TO_CLASSIFICATION = {
+	RAPAT_ALL_PANITIA: "RAPAT_ALL_PANITIA",
+	SIDAK: "SIDAK",
+	EVENT_BESAR: "REGULAR_EVENT",
+	EVENT_SEBAGIAN: "REGULAR_EVENT",
+} as const;
+
 export async function recordAttendanceFallback(
 	db: Database,
 	identity: ActiveIdentity,
@@ -126,6 +137,26 @@ export async function recordAttendanceFallback(
 				),
 			);
 		if (duplicate) fail("CONFLICT", "ATTENDANCE_FALLBACK_DUPLICATE");
+
+		// Fallback is only for activities outside RESORA attendance (FR-EVAL-034):
+		// refuse a manual row that would count an existing RESORA event twice.
+		const sameDayEvents = (
+			await closedEventsForScoring(tx, data.activityDate, data.activityDate)
+		).filter(
+			(event) =>
+				event.scoringMode === "INCLUDED" &&
+				FALLBACK_TO_CLASSIFICATION[data.activityType] ===
+					(event.activityClassification ?? "REGULAR_EVENT"),
+		);
+		if (sameDayEvents.length) {
+			const invited = await scoringInvitationSnapshots(
+				tx,
+				sameDayEvents.map((event) => event.eventId),
+				[data.targetUserId],
+			);
+			if (invited.length)
+				fail("CONFLICT", "ATTENDANCE_FALLBACK_COVERED_BY_RESORA_EVENT");
+		}
 
 		const { maxPoints, earnedPoints } = calculateFallbackAttendancePoints(
 			data.activityType,
@@ -199,6 +230,8 @@ export async function listAttendancePointsSummary(
 				.select({
 					id: evaluationPeriods.id,
 					srPeriodId: evaluationPeriods.srPeriodId,
+					startsOn: evaluationPeriods.startsOn,
+					endsOn: evaluationPeriods.endsOn,
 					status: evaluationPeriods.status,
 				})
 				.from(evaluationPeriods)
@@ -214,7 +247,18 @@ export async function listAttendancePointsSummary(
 				fail("FORBIDDEN", "EVALUATION_TARGET_ACCESS_DENIED");
 
 			const [primaryRecap, fallbacks] = await Promise.all([
-				readPeriodAttendancePoints(tx, period.srPeriodId),
+				// Same window and event set as the recap (loadLivePeriodComputation).
+				readPeriodAttendancePoints(
+					tx,
+					period.srPeriodId,
+					undefined,
+					undefined,
+					undefined,
+					period.startsOn && period.endsOn
+						? { startsOn: period.startsOn, endsOn: period.endsOn }
+						: undefined,
+					true,
+				),
 				tx
 					.select()
 					.from(evaluationAttendanceFallbacks)

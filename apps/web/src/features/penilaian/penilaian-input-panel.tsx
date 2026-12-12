@@ -116,7 +116,12 @@ export function PenilaianInputPanel({
 	const selectedTask =
 		tasks.find((t) => t.periodEventId === selectedEventId) ?? null;
 
-	const deptTargets = departmentTasks.data?.targets ?? [];
+	// Pedoman §4.1: one department evaluation per SR — targets already filled by
+	// another evaluator (e.g. KADEP HCO as substitute) are not shown again.
+	const allDeptTargets = departmentTasks.data?.targets ?? [];
+	const deptTargets = allDeptTargets.filter((t) => !t.filledByOther);
+	const filledByOtherCount = allDeptTargets.length - deptTargets.length;
+	const quarterLocked = departmentTasks.data?.quarterLocked ?? false;
 	const availableDeptCodes = useMemo(() => {
 		const codes = [...new Set(deptTargets.map((t) => t.departmentCode))].sort(
 			(a, b) => a.localeCompare(b),
@@ -482,20 +487,26 @@ export function PenilaianInputPanel({
 									))}
 								</Select>
 							)}
-							<Select
-								aria-label="Pilih triwulan"
-								className="h-9 w-36"
-								value={String(quarterNumber)}
-								onChange={(event) =>
-									setQuarterNumber(Number(event.target.value))
-								}
-							>
-								{[1, 2, 3, 4].map((q) => (
-									<option key={q} value={q}>
-										Triwulan {q}
-									</option>
-								))}
-							</Select>
+							{quarterLocked ? (
+								<StatusDot tone="neutral">
+									Triwulan {departmentTasks.data?.quarterNumber ?? 1}
+								</StatusDot>
+							) : (
+								<Select
+									aria-label="Pilih triwulan"
+									className="h-9 w-36"
+									value={String(quarterNumber)}
+									onChange={(event) =>
+										setQuarterNumber(Number(event.target.value))
+									}
+								>
+									{[1, 2, 3, 4].map((q) => (
+										<option key={q} value={q}>
+											Triwulan {q}
+										</option>
+									))}
+								</Select>
+							)}
 						</div>
 					}
 				>
@@ -515,43 +526,54 @@ export function PenilaianInputPanel({
 							/>
 						</div>
 					) : (
-						<TargetEvaluationList
-							embedded
-							idPrefix={`dept-${quarterNumber}-${effectiveDeptFilter}`}
-							targets={filteredDeptTargets.map((target) => ({
-								userId: target.userId,
-								name: target.name,
-								nim: target.nim ?? "",
-								subtitle: `${target.departmentCode} · ${target.positionCode} · ${target.buildingName}`,
-								submission: target.submission,
-							}))}
-							canSubmit={Boolean(departmentTasks.data?.canSubmit)}
-							isPending={submitDepartment.isPending}
-							drafts={Object.fromEntries(
-								filteredDeptTargets.flatMap((target) => {
-									const d = deptDrafts[`${quarterNumber}:${target.userId}`];
-									return d ? [[target.userId, d]] : [];
-								}),
+						<>
+							{filledByOtherCount > 0 && (
+								<div className="px-4 pt-4 sm:px-5">
+									<PenilaianCallout tone="info">
+										{filledByOtherCount} anggota sudah dinilai oleh penilai lain
+										pada triwulan ini, sehingga tidak ditampilkan lagi.
+									</PenilaianCallout>
+								</div>
 							)}
-							onDraftChange={(userId, next) =>
-								setDeptDrafts((prev) => ({
-									...prev,
-									[`${quarterNumber}:${userId}`]: next,
-								}))
-							}
-							onSubmit={(userId, scores) =>
-								submitDepartment.mutateAsync({
-									evaluationPeriodId,
-									quarterNumber,
-									targetUserId: userId,
-									...scores,
-								})
-							}
-							lockedMessage="Periode sudah final. Nilai tidak dapat dikirim lagi."
-							submitLabel="Kirim Nilai Departemen"
-							commentPlaceholder="Catatan evaluasi departemen opsional"
-							emptyMessage="Tidak ada target penilaian departemen yang menjadi kewenanganmu pada periode ini."
-						/>
+							<TargetEvaluationList
+								embedded
+								idPrefix={`dept-${quarterNumber}-${effectiveDeptFilter}`}
+								targets={filteredDeptTargets.map((target) => ({
+									userId: target.userId,
+									name: target.name,
+									nim: target.nim ?? "",
+									subtitle: `${target.departmentCode} · ${target.positionCode} · ${target.buildingName}`,
+									submission: target.submission,
+								}))}
+								canSubmit={Boolean(departmentTasks.data?.canSubmit)}
+								isPending={submitDepartment.isPending}
+								drafts={Object.fromEntries(
+									filteredDeptTargets.flatMap((target) => {
+										const d = deptDrafts[`${quarterNumber}:${target.userId}`];
+										return d ? [[target.userId, d]] : [];
+									}),
+								)}
+								onDraftChange={(userId, next) =>
+									setDeptDrafts((prev) => ({
+										...prev,
+										[`${quarterNumber}:${userId}`]: next,
+									}))
+								}
+								onSubmit={(userId, scores) =>
+									submitDepartment.mutateAsync({
+										evaluationPeriodId,
+										quarterNumber:
+											departmentTasks.data?.quarterNumber ?? quarterNumber,
+										targetUserId: userId,
+										...scores,
+									})
+								}
+								lockedMessage="Periode sudah final atau sedang direvisi HCO. Nilai tidak dapat dikirim."
+								submitLabel="Kirim Nilai Departemen"
+								commentPlaceholder="Catatan evaluasi departemen opsional"
+								emptyMessage="Tidak ada target penilaian departemen yang menjadi kewenanganmu pada periode ini."
+							/>
+						</>
 					)}
 				</DataCard>
 			)}

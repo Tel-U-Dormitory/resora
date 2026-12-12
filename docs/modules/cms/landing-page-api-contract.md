@@ -5,6 +5,8 @@ belum rilis/staging/UAT.** Keputusan D1–D5 didelegasikan pengguna pada Fase 1.
 Frontend berada di repository mandiri `landing-page-asrama`; backend di `resora-v2`.
 Branch integrasi dipakai pada masing-masing repository: `feat/cms-landing-page-integration` di resora-v2.
 
+> **Audit P00, 9 Desember 2026:** API core di bawah tetap implemented. Perluasan target kegiatan editorial CMS, Identity SR/gedung otomatis, informasi, foto dan video belum diimplementasikan. [Laporan canonical](implementation.md#11-fase-0--audit-dan-baseline-integrasi-9-desember-2026) membedakan scope roadmap baru, riwayat fase lama, dan hasil verifikasi aktual.
+
 ## 1. Cakupan dan arsitektur
 
 Konten inti: BERITA, DOKUMENTASI, PENGUMUMAN, PRESTASI. Event publik, profil SR,

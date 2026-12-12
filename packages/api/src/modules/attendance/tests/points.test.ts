@@ -14,7 +14,11 @@ import {
 	pointsSummaryValues,
 } from "../points.contracts";
 import { pointsCsv } from "../points-csv";
-import { attendancePoints, eventMaximumPoints } from "../points-policy";
+import {
+	attendancePoints,
+	eventMaximumPoints,
+	isAttendanceScoredActivity,
+} from "../points-policy";
 import {
 	aggregateAttendancePoints,
 	exportPointsCsv,
@@ -33,6 +37,7 @@ function event(overrides: Partial<Inputs[0][number]> = {}): Inputs[0][number] {
 		organizationContext: "SR",
 		committeeName: null,
 		scoringMode: "INCLUDED",
+		activityClassification: "REGULAR_EVENT",
 		visibility: "VISIBLE",
 		rosterCriteria: {
 			allSr: true,
@@ -101,6 +106,37 @@ test("maximum points use persisted SR all-SR/exclusion criteria, never counts or
 		{ organizationContext: "SR", rosterCriteria: { allSr: true } },
 	])
 		expect(eventMaximumPoints(value)).toBe(6);
+});
+
+test("Pedoman §7: maximum points follow the activity classification", () => {
+	const partial = {
+		rosterCriteria: { ...event().rosterCriteria, allSr: false },
+	};
+	expect(
+		eventMaximumPoints(
+			event({ ...partial, activityClassification: "RAPAT_ALL_PANITIA" }),
+		),
+	).toBe(10);
+	// Keputusan PM: Sidak adalah kegiatan all SR.
+	expect(
+		eventMaximumPoints(event({ ...partial, activityClassification: "SIDAK" })),
+	).toBe(10);
+	expect(
+		eventMaximumPoints(
+			event({ ...partial, activityClassification: "REGULAR_EVENT" }),
+		),
+	).toBe(6);
+	expect(
+		isAttendanceScoredActivity({ activityClassification: "RAPAT_DEPARTEMEN" }),
+	).toBe(false);
+	expect(
+		aggregateAttendancePoints(
+			[event({ activityClassification: "RAPAT_DEPARTEMEN" })],
+			[],
+			[],
+			[],
+		).events,
+	).toEqual([]);
 });
 
 test("10/6 scoring uses exact timestamp boundaries and non-default grace without rounded minutes", () => {
@@ -795,7 +831,14 @@ test("one selection step controls columns, every summary and CSV; defaults inclu
 		defaults.availableEvents.map((e) => [e.eventId, e.visibility]),
 	).toEqual(f.state.events.map((e) => [e.eventId, e.visibility]));
 	expect(Object.keys(fixtureValue(defaults.availableEvents[0])).sort()).toEqual(
-		["eventId", "title", "startsAt", "scoringMode", "visibility"].sort(),
+		[
+			"eventId",
+			"title",
+			"startsAt",
+			"scoringMode",
+			"visibility",
+			"activityClassification",
+		].sort(),
 	);
 	expect(defaults.participants[0]).toMatchObject({
 		attendedCount: 2,
