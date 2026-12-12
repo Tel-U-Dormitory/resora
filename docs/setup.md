@@ -901,8 +901,9 @@ always be deployed or restored. Restrict the environment to `main`.
 1. The workflow reads the tags currently running in Coolify and stops if both
    already equal the target SHA.
 2. If `packages/db/src/migrations` differs between the running SHA and the target,
-   it stops without touching Coolify. Apply the reviewed migration, then deploy
-   manually in Coolify (set the Docker image tag, deploy server first, then web).
+   it stops without touching Coolify. Apply the reviewed migration
+   (`pnpm db:migrate prod --apply --confirm <ref>`), then run the workflow
+   manually with `migrations_applied=true` to lift the guard for that run.
 3. Server deploys first because web proxies `/api/auth` and `/trpc` to it. Coolify
    keeps the old container until the new one is healthy.
 4. On failure the workflow restores the previous tag; if web fails after server
@@ -910,10 +911,10 @@ always be deployed or restored. Restrict the environment to `main`.
 
 **Rollback:** run *CD — Deploy to Coolify* manually with the previous SHA (shown in
 the summary of each successful run). SHA images remain in GHCR, independent of the
-host's Docker cleanup. A rollback across migrations is refused by the guard and
-must be done in Coolify after confirming schema compatibility
-([parallel operation and schema checks](parallel-vercel.md)). Application rollback
-never reverts the database. Do not use Coolify's own rollback button for RESORA:
+host's Docker cleanup. A rollback across migrations is refused by the guard; after
+confirming schema compatibility ([parallel operation and schema checks](parallel-vercel.md))
+re-run it with `migrations_applied=true`. Application rollback never reverts the
+database. Do not use Coolify's own rollback button for RESORA:
 Docker Image deployments are all recorded as `HEAD`.
 
 ### Password recovery (SMTP and manual fallback)
