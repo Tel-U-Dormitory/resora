@@ -2,8 +2,8 @@ name: CD — Deploy to Coolify
 
 # Deploys the image pair published by "CD — Publish Images" to Coolify.
 # Never runs database migrations: a release that changes
-# packages/db/src/migrations stops here and must be deployed by hand after
-# `pnpm db:migrate prod` (see docs/setup.md#11-main-server-cicd).
+# packages/db/src/migrations stops here; after `pnpm db:migrate prod --apply`
+# re-run it manually with migrations_applied=true (see docs/setup.md#11-main-server-cicd).
 
 on:
   workflow_run:
@@ -15,6 +15,10 @@ on:
       sha:
         description: Full commit SHA to deploy (empty = latest main)
         required: false
+      migrations_applied:
+        description: Set true only after `pnpm db:migrate prod --apply` has run for this release; lifts the migration guard
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -53,6 +57,7 @@ jobs:
           WEB_UUID: ${{ vars.COOLIFY_WEB_UUID }}
           SERVER_UUID: ${{ vars.COOLIFY_SERVER_UUID }}
           SHA: ${{ inputs.sha || github.event.workflow_run.head_sha || github.sha }}
+          MIGRATIONS_APPLIED: ${{ inputs.migrations_applied }}
         run: |
           set -euo pipefail
           : "${COOLIFY_URL:?vars.COOLIFY_URL is not set}" "${COOLIFY_TOKEN:?the COOLIFY_TOKEN secret is not set}"
@@ -100,8 +105,8 @@ jobs:
               echo "::error::Running commit ${prev} is not in the repository. Deploy manually."
               exit 1
             fi
-            if ! git diff --quiet "$prev" "$SHA" -- packages/db/src/migrations; then
-              echo "::error::This release changes packages/db/src/migrations. Run the migration, then deploy manually."
+            if [[ ${MIGRATIONS_APPLIED:-false} != "true" ]] && ! git diff --quiet "$prev" "$SHA" -- packages/db/src/migrations; then
+              echo "::error::This release changes packages/db/src/migrations. Run the migration, then re-run this workflow manually with migrations_applied=true."
               git diff --stat "$prev" "$SHA" -- packages/db/src/migrations
               exit 1
             fi
