@@ -17,10 +17,10 @@
 	--border: #e0e6eb;
 	--border-control: #7b8893;
 	/* Brand + MaterialM proportions */
-	--primary: #d9362b;
+	--primary: #ff6f6f;
 	--primary-foreground: #ffffff;
-	--primary-hover: #c42d23;
-	--primary-pressed: #b3261d;
+	--primary-hover: #ff8585;
+	--primary-pressed: #f25f5f;
 	--primary-text: #c03838;
 	--secondary: #ffb900;
 	--secondary-foreground: #111c2d;
@@ -366,7 +366,7 @@ body:has(.resora-workspace) {
 	stroke: currentColor;
 }
 
-/* WCAG 2.2 AA: white on primary red #d9362b (4.65:1), white on purple accent (4.7:1). */
+/* WCAG 2.2 AA: dark ink on coral (6.3:1), white on purple accent (4.7:1). */
 :root:has(.resora-workspace)
 :is(button, [data-slot="button"], a, [data-resora-button]):is(
 	.bg-primary,

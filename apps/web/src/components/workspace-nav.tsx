@@ -166,10 +166,11 @@ export function WorkspaceNav({
 											className="resora-menu-item"
 											aria-disabled="true"
 											data-disabled="true"
+											title={`${item.title} (segera hadir)`}
 										>
 											<Icon size={20} strokeWidth={1.75} aria-hidden="true" />
 											<span className="resora-menu-label">{item.title}</span>
-											<span className="resora-menu-badge">Segera</span>
+											<span className="sr-only">, segera hadir</span>
 										</span>
 									</li>
 								);
