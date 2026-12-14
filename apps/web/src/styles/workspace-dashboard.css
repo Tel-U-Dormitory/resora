@@ -39,7 +39,7 @@
 	position: relative;
 	overflow: hidden;
 	border: 1px solid var(--border);
-	border-radius: 1.125rem;
+	border-radius: 1rem;
 	background: var(--tile-bg);
 	box-shadow: none;
 	transition:
@@ -79,7 +79,7 @@
 	justify-content: center;
 	width: 1.875rem;
 	height: 1.875rem;
-	border-radius: 999px;
+	border-radius: 9999px;
 	border: 1px solid var(--border);
 	background: var(--surface-subtle);
 	color: var(--text-secondary);
@@ -104,7 +104,7 @@
 	width: 2.25rem;
 	height: 2.25rem;
 	flex-shrink: 0;
-	border-radius: 0.6875rem;
+	border-radius: 0.75rem;
 	background: var(--surface-subtle);
 	color: var(--text-secondary);
 }
@@ -209,7 +209,7 @@
 	justify-content: center;
 	width: 2.625rem;
 	height: 2.625rem;
-	border-radius: 999px;
+	border-radius: 9999px;
 	background: var(--surface-subtle);
 	color: var(--foreground);
 	transition: transform 140ms ease;
@@ -310,7 +310,7 @@
 		width: auto;
 		padding: 0.625rem 0.875rem;
 		border: 1px solid var(--border);
-		border-radius: 0.875rem;
+		border-radius: 0.75rem;
 		background: var(--surface);
 		text-align: left;
 		transition:
@@ -325,7 +325,7 @@
 		width: 2.375rem;
 		height: 2.375rem;
 		flex-shrink: 0;
-		border-radius: 0.625rem;
+		border-radius: 0.5rem;
 	}
 	.resora-quick-label {
 		font-size: 0.8125rem;
@@ -485,7 +485,7 @@
 	width: 2.25rem;
 	height: 2.25rem;
 	flex-shrink: 0;
-	border-radius: 0.625rem;
+	border-radius: 0.5rem;
 	background: var(--info-tint);
 	color: var(--info);
 }

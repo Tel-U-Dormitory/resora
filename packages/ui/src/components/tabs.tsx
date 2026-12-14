@@ -15,7 +15,7 @@ function Tabs({ className, ...props }: TabsPrimitive.Root.Props) {
 
 /**
  * The one tab control for the app: shadcn/ui tabs (base-lyra markup and tokens,
- * muted track with 3px padding) plus a Base UI indicator that slides to the
+ * muted track with 2px padding) plus a Base UI indicator that slides to the
  * active tab. Track radius = tab radius + padding, so the corners stay concentric.
  */
 function TabsList({ className, children, ...props }: TabsPrimitive.List.Props) {
@@ -23,7 +23,7 @@ function TabsList({ className, children, ...props }: TabsPrimitive.List.Props) {
 		<TabsPrimitive.List
 			data-slot="tabs-list"
 			className={cn(
-				"relative inline-flex h-11 w-fit max-w-full items-center overflow-x-auto rounded-lg bg-muted p-[3px] text-muted-foreground [scrollbar-width:none] [&::-webkit-scrollbar]:hidden",
+				"relative inline-flex h-11 w-fit max-w-full items-center overflow-x-auto rounded-lg bg-muted p-0.5 text-muted-foreground [scrollbar-width:none] [&::-webkit-scrollbar]:hidden",
 				className,
 			)}
 			{...props}
