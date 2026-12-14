@@ -94,6 +94,8 @@ const errorMessages: Record<string, string> = {
 	CMS_VIDEO_INVALID: "File bukan video MP4 (H.264/AAC) yang valid.",
 	CMS_VIDEO_TOO_LARGE: "Ukuran video melebihi batas maksimum 100 MB.",
 	CMS_VIDEO_DURATION_EXCEEDED: "Durasi video melebihi batas maksimum 5 menit.",
+	CMS_VIDEO_NOT_FASTSTART:
+		"Durasi video tidak terbaca. Ekspor ulang MP4 dengan opsi faststart (moov di awal file).",
 };
 
 export function cmsErrorMessage(error: unknown) {

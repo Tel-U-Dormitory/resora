@@ -284,6 +284,7 @@ export function CmsActivityEditor({ contentId }: { contentId?: string }) {
 	const [attempted, setAttempted] = useState(false);
 	const [videoPickerOpen, setVideoPickerOpen] = useState(false);
 	const [uploading, setUploading] = useState(0);
+	const [uploadPercent, setUploadPercent] = useState(0);
 	const [youtubeInput, setYoutubeInput] = useState("");
 	const videoInput = useRef<HTMLInputElement>(null);
 	const loadedVersion = useRef<number | null>(null);
@@ -529,7 +530,11 @@ export function CmsActivityEditor({ contentId }: { contentId?: string }) {
 		for (const file of [...files].slice(0, Math.max(0, room))) {
 			setUploading((n) => n + 1);
 			try {
-				const uploaded = await uploadCmsImage(file, "Gambar kegiatan");
+				const uploaded = await uploadCmsImage(
+					file,
+					"Gambar kegiatan",
+					(_stage, percent) => setUploadPercent(percent),
+				);
 				setDraft((prev) => ({
 					...prev,
 					media: [
@@ -555,7 +560,9 @@ export function CmsActivityEditor({ contentId }: { contentId?: string }) {
 		for (const file of [...files].slice(0, Math.max(0, room))) {
 			setUploading((n) => n + 1);
 			try {
-				const uploaded = await uploadCmsVideo(file);
+				const uploaded = await uploadCmsVideo(file, (_stage, percent) =>
+					setUploadPercent(percent),
+				);
 				setDraft((prev) => ({
 					...prev,
 					videos: [
@@ -783,6 +790,7 @@ export function CmsActivityEditor({ contentId }: { contentId?: string }) {
 						}
 						onFiles={handleFiles}
 						uploading={uploading > 0}
+						uploadPercent={uploadPercent}
 						busy={busy}
 					/>
 
@@ -921,7 +929,7 @@ export function CmsActivityEditor({ contentId }: { contentId?: string }) {
 								disabled={busy || draft.videos.length >= MAX_ACTIVITY_VIDEOS}
 								onClick={() => videoInput.current?.click()}
 							>
-								Unggah MP4
+								{uploading > 0 ? `Mengunggah… ${uploadPercent}%` : "Unggah MP4"}
 							</Button>
 							<Button
 								type="button"

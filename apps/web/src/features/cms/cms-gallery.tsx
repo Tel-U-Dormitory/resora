@@ -104,6 +104,7 @@ export function CmsMediaGallery() {
 	const [page, setPage] = useState(0);
 	const [preview, setPreview] = useState<CmsMediaItem | null>(null);
 	const [queue, setQueue] = useState<UploadQueueItem[]>([]);
+	const failedFiles = useRef<File[]>([]);
 	const [uploading, setUploading] = useState(false);
 	const [dragging, setDragging] = useState(false);
 	const [confirmDelete, setConfirmDelete] = useState(false);
@@ -279,6 +280,8 @@ export function CmsMediaGallery() {
 	// Leave the finished queue on screen briefly, then clear it.
 	useEffect(() => {
 		if (uploading || queue.length === 0) return;
+		// Failed files stay on screen until retried or dismissed.
+		if (queue.some((item) => item.status === "failed")) return;
 		const timer = window.setTimeout(() => setQueue([]), 4000);
 		return () => window.clearTimeout(timer);
 	}, [uploading, queue]);
@@ -293,6 +296,7 @@ export function CmsMediaGallery() {
 	async function handleFiles(files: File[]) {
 		if (!files.length || uploading) return;
 		const shown: number[] = [];
+		failedFiles.current = [];
 		setUploading(true);
 		setQueue(
 			files.map((file) => ({ name: file.name, status: "queued", percent: 0 })),
@@ -310,6 +314,7 @@ export function CmsMediaGallery() {
 				shown.push(index);
 			} catch (error) {
 				setItem(index, { status: "failed" });
+				failedFiles.current.push(file);
 				toast.error(`${file.name}: ${cmsErrorMessage(error)}`);
 			}
 		}
@@ -480,7 +485,12 @@ export function CmsMediaGallery() {
 					{config.rule} File tetap privat sampai dipakai konten yang terbit.
 				</p>
 			</div>
-			<CmsUploadQueue items={queue} noun={config.noun} />
+			<CmsUploadQueue
+				items={queue}
+				noun={config.noun}
+				onRetry={() => void handleFiles([...failedFiles.current])}
+				onDismiss={() => setQueue([])}
+			/>
 			{storageMissing && (
 				<p role="status" className="text-body text-warning">
 					Penyimpanan media belum dikonfigurasi di server ini.

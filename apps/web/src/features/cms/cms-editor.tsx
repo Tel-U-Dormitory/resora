@@ -90,6 +90,7 @@ export function CmsEditor({ contentId }: { contentId?: string }) {
 	const [draft, setDraft] = useState<Draft>(emptyDraft);
 	const [baseline, setBaseline] = useState<Draft>(emptyDraft);
 	const [uploading, setUploading] = useState(0);
+	const [uploadPercent, setUploadPercent] = useState(0);
 	const [attempted, setAttempted] = useState(false);
 	const [createdTarget, setCreatedTarget] = useState<EditorDraftTarget | null>(
 		null,
@@ -308,7 +309,11 @@ export function CmsEditor({ contentId }: { contentId?: string }) {
 		for (const file of selected) {
 			setUploading((value) => value + 1);
 			try {
-				const uploaded = await uploadCmsImage(file);
+				const uploaded = await uploadCmsImage(
+					file,
+					undefined,
+					(_stage, percent) => setUploadPercent(percent),
+				);
 				setDraft((current) => ({
 					...current,
 					media: [
@@ -517,6 +522,7 @@ export function CmsEditor({ contentId }: { contentId?: string }) {
 								}
 								onFiles={handleFiles}
 								uploading={uploading > 0}
+								uploadPercent={uploadPercent}
 								busy={busy}
 							/>
 						</>

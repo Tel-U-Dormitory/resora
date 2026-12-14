@@ -1,6 +1,7 @@
 "use client";
 
 import { Check, Circle, Loader2, TriangleAlert, Upload } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
 export type UploadItemStatus =
@@ -82,9 +83,14 @@ function StatusIcon({ status }: { status: UploadItemStatus }) {
 export function CmsUploadQueue({
 	items,
 	noun,
+	onRetry,
+	onDismiss,
 }: {
 	items: UploadQueueItem[];
 	noun: string;
+	/** Re-sends the files that failed; shown once the queue has finished. */
+	onRetry?: () => void;
+	onDismiss?: () => void;
 }) {
 	const total = items.length;
 	if (total === 0) return null;
@@ -163,6 +169,21 @@ export function CmsUploadQueue({
 					style={{ width: `${percent}%` }}
 				/>
 			</div>
+
+			{complete && failed > 0 && (onRetry || onDismiss) && (
+				<div className="flex flex-wrap justify-end gap-2">
+					{onDismiss && (
+						<Button variant="ghost" size="sm" onClick={onDismiss}>
+							Tutup
+						</Button>
+					)}
+					{onRetry && (
+						<Button variant="outline" size="sm" onClick={onRetry}>
+							Coba lagi ({failed})
+						</Button>
+					)}
+				</div>
+			)}
 
 			{total > 1 && (
 				<ul className="max-h-40 space-y-1 overflow-y-auto">

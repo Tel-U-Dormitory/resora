@@ -213,12 +213,24 @@ export function ConfirmDialog({
 	);
 }
 
-/** Asks before unsaved edits are lost, on reload and on in-app links. */
+/** Marks the "Back" entry that UnsavedGuard intercepts. */
+const BACK_NAVIGATION = "\0back";
+
+/**
+ * Asks before unsaved edits are lost: on reload, on in-app links and on the
+ * browser Back button. Back cannot be cancelled, so while the form is dirty one
+ * same-URL history entry sits on top; Back pops it and we re-push it.
+ */
 function UnsavedGuard({ dirty }: { dirty: boolean }) {
 	const router = useRouter();
 	const [pending, setPending] = useState<string | null>(null);
+	const sentinel = useRef(false);
+	const leaving = useRef(false);
 	useEffect(() => {
 		if (!dirty) return;
+		leaving.current = false;
+		window.history.pushState(window.history.state, "", window.location.href);
+		sentinel.current = true;
 		const warn = (event: BeforeUnloadEvent) => event.preventDefault();
 		const intercept = (event: MouseEvent) => {
 			if (event.button !== 0 || event.metaKey || event.ctrlKey) return;
@@ -234,12 +246,26 @@ function UnsavedGuard({ dirty }: { dirty: boolean }) {
 			event.preventDefault();
 			setPending(`${url.pathname}${url.search}`);
 		};
+		const onPopState = () => {
+			if (leaving.current) return;
+			window.history.pushState(window.history.state, "", window.location.href);
+			setPending(BACK_NAVIGATION);
+		};
 		window.addEventListener("beforeunload", warn);
+		window.addEventListener("popstate", onPopState);
 		document.addEventListener("click", intercept, true);
 		return () => {
 			window.removeEventListener("beforeunload", warn);
+			window.removeEventListener("popstate", onPopState);
 			document.removeEventListener("click", intercept, true);
 		};
+	}, [dirty]);
+	// Saved (not unmounted): drop the extra entry so Back needs one press again.
+	useEffect(() => {
+		if (dirty || !sentinel.current || leaving.current) return;
+		sentinel.current = false;
+		leaving.current = true;
+		window.history.back();
 	}, [dirty]);
 	return (
 		<ConfirmDialog
@@ -253,7 +279,12 @@ function UnsavedGuard({ dirty }: { dirty: boolean }) {
 			onConfirm={() => {
 				const href = pending;
 				setPending(null);
-				if (href) router.push(href as Route);
+				if (href === BACK_NAVIGATION) {
+					leaving.current = true;
+					window.history.go(-2);
+				} else if (href) {
+					router.push(href as Route);
+				}
 			}}
 		/>
 	);
@@ -514,12 +545,14 @@ export function CmsImageField({
 	onChange,
 	onFiles,
 	uploading,
+	uploadPercent,
 	busy,
 }: {
 	images: CmsEditorImage[];
 	onChange: (update: (current: CmsEditorImage[]) => CmsEditorImage[]) => void;
 	onFiles: (files: FileList | null) => Promise<unknown>;
 	uploading: boolean;
+	uploadPercent?: number;
 	busy: boolean;
 }) {
 	const fileInput = useRef<HTMLInputElement>(null);
@@ -644,7 +677,9 @@ export function CmsImageField({
 					disabled={busy || full}
 					onClick={() => fileInput.current?.click()}
 				>
-					{uploading ? "Mengunggah gambar…" : "Unggah gambar"}
+					{uploading
+						? `Mengunggah gambar… ${uploadPercent ?? 0}%`
+						: "Unggah gambar"}
 				</Button>
 				<Button
 					variant="outline"

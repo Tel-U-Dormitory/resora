@@ -97,12 +97,10 @@ test("MP4 header inspector validates ftyp container, size, duration, and rejects
 	});
 
 	const nonFaststart = makeSyntheticMp4Header({ faststart: false });
-	expect(inspectMp4HeaderBytes(nonFaststart, 5 * 1024 * 1024)).toEqual({
-		contentType: "video/mp4",
-		sizeBytes: 5 * 1024 * 1024,
-		durationSeconds: null,
-		faststart: false,
-	});
+	// Duration cannot be read, so the 5-minute limit cannot be enforced.
+	expect(() => inspectMp4HeaderBytes(nonFaststart, 5 * 1024 * 1024)).toThrow(
+		"CMS_VIDEO_NOT_FASTSTART",
+	);
 
 	// Exceeds 100 MB limit
 	expect(() => inspectMp4HeaderBytes(valid, CMS_MAX_VIDEO_BYTES + 1)).toThrow(

@@ -53,6 +53,7 @@ export function CmsPhotoTourManager() {
 	const [closeUps, setCloseUps] = useState<TourDraftItem[]>([]);
 	const [pickerOpen, setPickerOpen] = useState(false);
 	const [uploading, setUploading] = useState(0);
+	const [uploadPercent, setUploadPercent] = useState(0);
 	const fileInput = useRef<HTMLInputElement>(null);
 	const loadedVersion = useRef<number | null>(null);
 	const [baseline, setBaseline] = useState(() => tourSignature([], []));
@@ -177,7 +178,11 @@ export function CmsPhotoTourManager() {
 		for (const file of [...files]) {
 			setUploading((n) => n + 1);
 			try {
-				const uploaded = await uploadCmsImage(file, "Foto tur");
+				const uploaded = await uploadCmsImage(
+					file,
+					"Foto tur",
+					(_stage, percent) => setUploadPercent(percent),
+				);
 				setCurrentItems((prev) => [
 					...prev,
 					{
@@ -298,7 +303,7 @@ export function CmsPhotoTourManager() {
 					disabled={busy}
 					onClick={() => fileInput.current?.click()}
 				>
-					{uploading > 0 ? "Mengunggah…" : "Unggah foto baru"}
+					{uploading > 0 ? `Mengunggah… ${uploadPercent}%` : "Unggah foto baru"}
 				</Button>
 				<Button
 					type="button"
