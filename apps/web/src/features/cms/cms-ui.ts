@@ -65,6 +65,11 @@ const errorMessages: Record<string, string> = {
 	CMS_ACCESS_DENIED:
 		"Akun Anda tidak memiliki akses CMS. Hanya Departemen Media dan Superadmin yang dapat mengelola konten.",
 	CMS_CONTENT_NOT_FOUND: "Konten tidak ditemukan atau sudah tidak tersedia.",
+	CMS_MEDIA_NOT_FOUND: "Media sudah tidak ada di galeri.",
+	CMS_DELETE_CONFIRMATION_REQUIRED:
+		'Ketik "hapus konten" untuk menghapus permanen konten yang sudah terbit atau ditarik.',
+	CMS_MEDIA_IN_USE:
+		"Media ini masih dipakai konten, tur foto, atau video kegiatan. Lepaskan dari sana dulu, lalu hapus.",
 	CMS_VERSION_CONFLICT:
 		"Konten ini baru saja diubah orang lain. Muat ulang untuk melihat versi terbaru sebelum menyimpan.",
 	CMS_TRANSITION_INVALID:

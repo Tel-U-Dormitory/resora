@@ -2,15 +2,28 @@ import { randomBytes, randomUUID } from "node:crypto";
 import type { ActiveIdentity } from "@resora/auth/sr-access";
 import type { Database, DatabaseTransaction } from "@resora/db";
 import {
+	cmsActivityVideos,
 	cmsAudits,
 	cmsContentMedia,
 	cmsContents,
 	cmsMedia,
+	cmsPhotoTourItems,
+	cmsPublicRenditions,
 	cmsUploadIntents,
 } from "@resora/db/schema/cms";
 import type { ObjectStorage } from "@resora/storage";
 import { TRPCError } from "@trpc/server";
-import { and, asc, count, desc, eq, ilike, inArray, or } from "drizzle-orm";
+import {
+	and,
+	asc,
+	count,
+	desc,
+	eq,
+	ilike,
+	inArray,
+	or,
+	sql,
+} from "drizzle-orm";
 import type { z } from "zod";
 import { databaseNow, escapeLike } from "../../utils/database";
 import {
@@ -31,14 +44,21 @@ import type {
 	CmsStatus,
 	cmsCompleteUploadSchema,
 	cmsCreateContentSchema,
+	cmsDeleteContentSchema,
+	cmsDeleteMediaManySchema,
+	cmsDeleteMediaSchema,
 	cmsListMediaSchema,
 	cmsListSchema,
 	cmsTransitionSchema,
 	cmsUpdateContentSchema,
 	cmsUploadIntentSchema,
 } from "./cms.contracts";
-import { CMS_MAX_IMAGE_BYTES } from "./cms.contracts";
-import { pendingMediaSyncCount, syncPublicMedia } from "./cms-media-sync";
+import { CMS_MAX_IMAGE_BYTES, isCmsDeleteConfirmation } from "./cms.contracts";
+import {
+	CMS_PREVIEW_URL,
+	pendingMediaSyncCount,
+	syncPublicMedia,
+} from "./cms-media-sync";
 
 type Tx = DatabaseTransaction;
 
@@ -63,6 +83,26 @@ async function requireEditor(tx: Tx, identity: ActiveIdentity) {
 
 function precheck(identity: ActiveIdentity) {
 	if (!canManageCms(identity)) fail("CMS_ACCESS_DENIED", "FORBIDDEN");
+}
+
+/**
+ * Read-only endpoints. The database is ~100 ms away per round-trip, so instead
+ * of one transaction running every query in turn, the live editor check runs in
+ * its own short transaction while the reads go out on other pool connections:
+ * the waits overlap instead of adding up. Nothing is returned unless the check
+ * passes (Promise.all rejects with it). Writes keep their locking transaction.
+ */
+export async function readAsEditor<T>(
+	db: Database,
+	identity: ActiveIdentity,
+	read: () => Promise<T>,
+): Promise<T> {
+	precheck(identity);
+	const [, result] = await Promise.all([
+		db.transaction((tx) => requireEditor(tx, identity)),
+		read(),
+	]);
+	return result;
 }
 
 export function createCmsSlug(title: string, suffix = randomSuffix()) {
@@ -254,6 +294,7 @@ export async function completeCmsUpload(
 			previewUrl: await privateDownloadUrl(
 				objectStorage,
 				media.privateObjectKey,
+				CMS_PREVIEW_URL,
 			),
 			replayed: true,
 		};
@@ -312,7 +353,11 @@ export async function completeCmsUpload(
 			mediaId: result,
 			width: validated.width,
 			height: validated.height,
-			previewUrl: await privateDownloadUrl(objectStorage, finalKey),
+			previewUrl: await privateDownloadUrl(
+				objectStorage,
+				finalKey,
+				CMS_PREVIEW_URL,
+			),
 			replayed: false,
 		};
 	} catch (error) {
@@ -512,6 +557,48 @@ export async function unpublishCmsContent(
 	};
 }
 
+/**
+ * Deletes an editorial item (article, prestasi or kegiatan) for good, with its
+ * media links, video links and audit trail. A DRAFT was never public and needs no
+ * confirmation phrase. A PUBLISHED or withdrawn item also needs the typed phrase
+ * (checked here, not only in the UI); deleting a PUBLISHED one withdraws it from
+ * the website, which the media sync after commit finishes. Gallery media files are
+ * kept, so they can be reused. The audit rows go too: they reference the content.
+ */
+export async function deleteCmsContent(
+	db: Database,
+	storage: ObjectStorage | undefined,
+	identity: ActiveIdentity,
+	input: z.infer<typeof cmsDeleteContentSchema>,
+) {
+	precheck(identity);
+	await db.transaction(async (tx) => {
+		await requireEditor(tx, identity);
+		const content = await lockContent(
+			tx,
+			input.contentId,
+			input.expectedVersion,
+		);
+		if (
+			content.status !== "DRAFT" &&
+			!isCmsDeleteConfirmation(input.confirmation)
+		)
+			fail("CMS_DELETE_CONFIRMATION_REQUIRED", "BAD_REQUEST");
+		await tx
+			.delete(cmsContentMedia)
+			.where(eq(cmsContentMedia.contentId, content.id));
+		await tx
+			.delete(cmsActivityVideos)
+			.where(eq(cmsActivityVideos.contentId, content.id));
+		await tx.delete(cmsAudits).where(eq(cmsAudits.contentId, content.id));
+		await tx.delete(cmsContents).where(eq(cmsContents.id, content.id));
+	});
+	return {
+		contentId: input.contentId,
+		mediaSync: await syncAfterCommit(db, storage),
+	};
+}
+
 export async function retryCmsMediaSync(
 	db: Database,
 	storage: ObjectStorage | undefined,
@@ -569,9 +656,7 @@ export async function listCmsContents(
 	identity: ActiveIdentity,
 	input: z.infer<typeof cmsListSchema>,
 ) {
-	precheck(identity);
-	return db.transaction(async (tx) => {
-		await requireEditor(tx, identity);
+	return readAsEditor(db, identity, async () => {
 		const filter = and(
 			input.section
 				? eq(cmsContents.section, input.section)
@@ -585,19 +670,19 @@ export async function listCmsContents(
 					)
 				: undefined,
 		);
-		const rows = await tx
-			.select(listFields)
-			.from(cmsContents)
-			.where(filter)
-			.orderBy(desc(cmsContents.updatedAt), desc(cmsContents.id))
-			.limit(input.limit)
-			.offset(input.offset);
-		const [total] = await tx
-			.select({ value: count() })
-			.from(cmsContents)
-			.where(filter);
+		const [rows, [total], pendingMediaSync] = await Promise.all([
+			db
+				.select(listFields)
+				.from(cmsContents)
+				.where(filter)
+				.orderBy(desc(cmsContents.updatedAt), desc(cmsContents.id))
+				.limit(input.limit)
+				.offset(input.offset),
+			db.select({ value: count() }).from(cmsContents).where(filter),
+			pendingMediaSyncCount(db),
+		]);
 		const names = await getUserDisplayNames(
-			tx,
+			db,
 			rows.flatMap((row) =>
 				[
 					row.createdByUserId,
@@ -609,7 +694,7 @@ export async function listCmsContents(
 		return {
 			items: rows.map((row) => withNames(row, names)),
 			total: total?.value ?? 0,
-			pendingMediaSync: await pendingMediaSyncCount(tx),
+			pendingMediaSync,
 		};
 	});
 }
@@ -620,39 +705,39 @@ export async function cmsContentDetail(
 	identity: ActiveIdentity,
 	contentId: string,
 ) {
-	precheck(identity);
-	const detail = await db.transaction(async (tx) => {
-		await requireEditor(tx, identity);
-		const [content] = await tx
-			.select({ ...listFields, body: cmsContents.body })
-			.from(cmsContents)
-			.where(eq(cmsContents.id, contentId));
+	const detail = await readAsEditor(db, identity, async () => {
+		const [[content], media, audits] = await Promise.all([
+			db
+				.select({ ...listFields, body: cmsContents.body })
+				.from(cmsContents)
+				.where(eq(cmsContents.id, contentId)),
+			db
+				.select({
+					mediaId: cmsContentMedia.mediaId,
+					altText: cmsContentMedia.altText,
+					position: cmsContentMedia.position,
+					privateObjectKey: cmsMedia.privateObjectKey,
+					width: cmsMedia.width,
+					height: cmsMedia.height,
+				})
+				.from(cmsContentMedia)
+				.innerJoin(cmsMedia, eq(cmsMedia.id, cmsContentMedia.mediaId))
+				.where(eq(cmsContentMedia.contentId, contentId))
+				.orderBy(asc(cmsContentMedia.position)),
+			db
+				.select({
+					id: cmsAudits.id,
+					action: cmsAudits.action,
+					actorUserId: cmsAudits.actorUserId,
+					createdAt: cmsAudits.createdAt,
+				})
+				.from(cmsAudits)
+				.where(eq(cmsAudits.contentId, contentId))
+				.orderBy(desc(cmsAudits.createdAt))
+				.limit(30),
+		]);
 		if (!content) fail("CMS_CONTENT_NOT_FOUND", "NOT_FOUND");
-		const media = await tx
-			.select({
-				mediaId: cmsContentMedia.mediaId,
-				altText: cmsContentMedia.altText,
-				position: cmsContentMedia.position,
-				privateObjectKey: cmsMedia.privateObjectKey,
-				width: cmsMedia.width,
-				height: cmsMedia.height,
-			})
-			.from(cmsContentMedia)
-			.innerJoin(cmsMedia, eq(cmsMedia.id, cmsContentMedia.mediaId))
-			.where(eq(cmsContentMedia.contentId, contentId))
-			.orderBy(asc(cmsContentMedia.position));
-		const audits = await tx
-			.select({
-				id: cmsAudits.id,
-				action: cmsAudits.action,
-				actorUserId: cmsAudits.actorUserId,
-				createdAt: cmsAudits.createdAt,
-			})
-			.from(cmsAudits)
-			.where(eq(cmsAudits.contentId, contentId))
-			.orderBy(desc(cmsAudits.createdAt))
-			.limit(30);
-		const names = await getUserDisplayNames(tx, [
+		const names = await getUserDisplayNames(db, [
 			content.createdByUserId,
 			content.updatedByUserId,
 			...(content.publishedByUserId ? [content.publishedByUserId] : []),
@@ -664,7 +749,11 @@ export async function cmsContentDetail(
 	const media = await Promise.all(
 		detail.media.map(async ({ privateObjectKey, ...item }) => ({
 			...item,
-			previewUrl: await privateDownloadUrl(storage, privateObjectKey),
+			previewUrl: await privateDownloadUrl(
+				storage,
+				privateObjectKey,
+				CMS_PREVIEW_URL,
+			),
 		})),
 	);
 	return {
@@ -689,34 +778,168 @@ export async function listCmsMedia(
 	identity: ActiveIdentity,
 	input: z.infer<typeof cmsListMediaSchema>,
 ) {
-	precheck(identity);
-	const { rows, total } = await db.transaction(async (tx) => {
-		await requireEditor(tx, identity);
-		const mediaRows = await tx
-			.select({
-				mediaId: cmsMedia.id,
-				privateObjectKey: cmsMedia.privateObjectKey,
-				contentType: cmsMedia.contentType,
-				width: cmsMedia.width,
-				height: cmsMedia.height,
-				createdAt: cmsMedia.createdAt,
-			})
-			.from(cmsMedia)
-			.where(eq(cmsMedia.mediaKind, "IMAGE"))
-			.orderBy(desc(cmsMedia.createdAt), desc(cmsMedia.id))
-			.limit(input.limit)
-			.offset(input.offset);
-		const [totalRow] = await tx
-			.select({ value: count() })
-			.from(cmsMedia)
-			.where(eq(cmsMedia.mediaKind, "IMAGE"));
+	const { rows, total } = await readAsEditor(db, identity, async () => {
+		const [mediaRows, [totalRow]] = await Promise.all([
+			db
+				.select({
+					mediaId: cmsMedia.id,
+					privateObjectKey: cmsMedia.privateObjectKey,
+					contentType: cmsMedia.contentType,
+					width: cmsMedia.width,
+					height: cmsMedia.height,
+					sizeBytes: cmsMedia.sizeBytes,
+					durationSeconds: cmsMedia.durationSeconds,
+					createdAt: cmsMedia.createdAt,
+				})
+				.from(cmsMedia)
+				.where(eq(cmsMedia.mediaKind, input.kind))
+				.orderBy(desc(cmsMedia.createdAt), desc(cmsMedia.id))
+				.limit(input.limit)
+				.offset(input.offset),
+			db
+				.select({ value: count() })
+				.from(cmsMedia)
+				.where(eq(cmsMedia.mediaKind, input.kind)),
+		]);
 		return { rows: mediaRows, total: totalRow?.value ?? 0 };
 	});
 	const items = await Promise.all(
 		rows.map(async ({ privateObjectKey, ...item }) => ({
 			...item,
-			previewUrl: await privateDownloadUrl(storage, privateObjectKey),
+			previewUrl: await privateDownloadUrl(
+				storage,
+				privateObjectKey,
+				CMS_PREVIEW_URL,
+			),
 		})),
 	);
 	return { items, total, storageAvailable: Boolean(storage) };
+}
+
+/**
+ * Deletes gallery media that no content uses. The rows go in one transaction
+ * and the files only AFTER it commits: R2 calls are slow, so inside the
+ * transaction they would hold the row and advisory locks the whole time, and a
+ * failure halfway would roll the rows back after some files were already gone
+ * (rows pointing at nothing: the broken thumbnails). Now the worst case is a
+ * leftover file with no row (invisible, harmless), reported as `storageFailed`.
+ * Deleting an already-missing object is a no-op, so an orphaned row can still
+ * be removed. Media still used by content (draft or live) is skipped.
+ */
+async function removeCmsMedia(
+	db: Database,
+	storage: ObjectStorage | undefined,
+	identity: ActiveIdentity,
+	mediaIds: string[],
+) {
+	precheck(identity);
+	const objects = requireStorage(storage, "CMS_STORAGE_UNAVAILABLE");
+	const result = await db.transaction(async (tx) => {
+		await requireEditor(tx, identity);
+		// Same lock as public rendition sync, so no rendition appears mid-delete.
+		await tx.execute(
+			sql`SELECT pg_advisory_xact_lock(hashtextextended('cms_public_renditions', 0))`,
+		);
+		const found = await tx
+			.select({
+				id: cmsMedia.id,
+				privateObjectKey: cmsMedia.privateObjectKey,
+			})
+			.from(cmsMedia)
+			.where(inArray(cmsMedia.id, mediaIds))
+			.for("update");
+		const foundIds = found.map((media) => media.id);
+		if (!foundIds.length)
+			return {
+				deleted: [] as string[],
+				inUse: [] as string[],
+				notFound: mediaIds,
+				keys: [] as { bucket: "public" | "private"; key: string }[],
+			};
+		// One round-trip for every "still used?" check (DB is ~100 ms away).
+		const usage = await tx.execute<{ id: string }>(sql`
+			SELECT ${cmsContentMedia.mediaId} AS id FROM ${cmsContentMedia}
+				WHERE ${cmsContentMedia.mediaId} IN ${foundIds}
+			UNION SELECT ${cmsPhotoTourItems.mediaId} FROM ${cmsPhotoTourItems}
+				WHERE ${cmsPhotoTourItems.mediaId} IN ${foundIds}
+			UNION SELECT ${cmsActivityVideos.mediaId} FROM ${cmsActivityVideos}
+				WHERE ${cmsActivityVideos.mediaId} IN ${foundIds}
+			UNION SELECT ${cmsActivityVideos.posterMediaId} FROM ${cmsActivityVideos}
+				WHERE ${cmsActivityVideos.posterMediaId} IN ${foundIds}`);
+		const used = new Set(usage.rows.map((row) => row.id));
+		const removable = found.filter((media) => !used.has(media.id));
+		const removableIds = removable.map((media) => media.id);
+		const result = {
+			deleted: removableIds,
+			inUse: foundIds.filter((id) => used.has(id)),
+			notFound: mediaIds.filter((id) => !foundIds.includes(id)),
+			keys: [] as { bucket: "public" | "private"; key: string }[],
+		};
+		if (!removableIds.length) return result;
+
+		const renditions = await tx
+			.delete(cmsPublicRenditions)
+			.where(inArray(cmsPublicRenditions.mediaId, removableIds))
+			.returning({
+				publicObjectKey: cmsPublicRenditions.publicObjectKey,
+				deletedAt: cmsPublicRenditions.deletedAt,
+			});
+		// A consumed intent must keep its result media (CHECK), so it goes with it.
+		await tx
+			.delete(cmsUploadIntents)
+			.where(inArray(cmsUploadIntents.resultMediaId, removableIds));
+		await tx.delete(cmsMedia).where(inArray(cmsMedia.id, removableIds));
+		result.keys = [
+			...renditions
+				.filter((rendition) => !rendition.deletedAt)
+				.map((rendition) => ({
+					bucket: "public" as const,
+					key: rendition.publicObjectKey,
+				})),
+			...removable.map((media) => ({
+				bucket: "private" as const,
+				key: media.privateObjectKey,
+			})),
+		];
+		return result;
+	});
+	// Committed. Now the files, all at once (independent calls, ~0.2-0.5 s each).
+	const outcomes = await Promise.allSettled(
+		result.keys.map(({ bucket, key }) =>
+			bucket === "public"
+				? objects.deletePublicObject(key)
+				: objects.deletePrivateObject(key),
+		),
+	);
+	const storageFailed = outcomes.filter(
+		(outcome) => outcome.status === "rejected",
+	).length;
+	if (storageFailed)
+		console.error(
+			`[cms] ${storageFailed} object(s) left in storage after media delete`,
+		);
+	const { keys: _keys, ...summary } = result;
+	return { ...summary, storageFailed };
+}
+
+export async function deleteCmsMedia(
+	db: Database,
+	storage: ObjectStorage | undefined,
+	identity: ActiveIdentity,
+	input: z.infer<typeof cmsDeleteMediaSchema>,
+) {
+	const result = await removeCmsMedia(db, storage, identity, [input.mediaId]);
+	if (result.notFound.length) fail("CMS_MEDIA_NOT_FOUND", "NOT_FOUND");
+	if (result.inUse.length) fail("CMS_MEDIA_IN_USE", "CONFLICT");
+	return { mediaId: input.mediaId, storageFailed: result.storageFailed };
+}
+
+/** Bulk gallery delete: removes what is unused, reports what was skipped. */
+export async function deleteCmsMediaMany(
+	db: Database,
+	storage: ObjectStorage | undefined,
+	identity: ActiveIdentity,
+	input: z.infer<typeof cmsDeleteMediaManySchema>,
+) {
+	return removeCmsMedia(db, storage, identity, input.mediaIds);
 }

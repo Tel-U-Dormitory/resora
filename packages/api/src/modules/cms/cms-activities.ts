@@ -47,7 +47,11 @@ import type {
 	cmsVideoUploadIntentSchema,
 } from "./cms.contracts";
 import { createCmsSlug } from "./cms.service";
-import { pendingMediaSyncCount, syncPublicMedia } from "./cms-media-sync";
+import {
+	CMS_PREVIEW_URL,
+	pendingMediaSyncCount,
+	syncPublicMedia,
+} from "./cms-media-sync";
 import {
 	CMS_VIDEO_HEADER_INSPECT_BYTES,
 	inspectMp4HeaderBytes,
@@ -380,6 +384,7 @@ export async function completeCmsVideoUpload(
 			previewUrl: await privateDownloadUrl(
 				objectStorage,
 				media.privateObjectKey,
+				CMS_PREVIEW_URL,
 			),
 			replayed: true,
 		};
@@ -468,7 +473,11 @@ export async function completeCmsVideoUpload(
 			mediaId,
 			sizeBytes: validated.sizeBytes,
 			durationSeconds: validated.durationSeconds,
-			previewUrl: await privateDownloadUrl(objectStorage, finalKey),
+			previewUrl: await privateDownloadUrl(
+				objectStorage,
+				finalKey,
+				CMS_PREVIEW_URL,
+			),
 			replayed: false,
 		};
 	} catch (error) {
@@ -544,8 +553,19 @@ export async function listCmsActivities(
 	input: z.infer<typeof cmsActivityListSchema>,
 ) {
 	precheck(identity);
-	return db.transaction(async (tx) => {
-		await requireLiveEditor(tx, identity);
+	// Same overlap as readAsEditor in cms.service: check and reads in parallel.
+	const [, result] = await Promise.all([
+		db.transaction((tx) => requireLiveEditor(tx, identity)),
+		listActivityRows(db, input),
+	]);
+	return result;
+}
+
+async function listActivityRows(
+	db: Database,
+	input: z.infer<typeof cmsActivityListSchema>,
+) {
+	{
 		const filter = and(
 			eq(cmsContents.section, CMS_ACTIVITY_SECTION),
 			input.status ? eq(cmsContents.status, input.status) : undefined,
@@ -556,31 +576,31 @@ export async function listCmsActivities(
 					)
 				: undefined,
 		);
-		const rows = await tx
-			.select({
-				id: cmsContents.id,
-				slug: cmsContents.slug,
-				title: cmsContents.title,
-				summary: cmsContents.summary,
-				startsAt: cmsContents.startsAt,
-				status: cmsContents.status,
-				version: cmsContents.version,
-				updatedByUserId: cmsContents.updatedByUserId,
-				updatedAt: cmsContents.updatedAt,
-				publishedAt: cmsContents.publishedAt,
-			})
-			.from(cmsContents)
-			.where(filter)
-			.orderBy(desc(cmsContents.startsAt), desc(cmsContents.updatedAt))
-			.limit(input.limit)
-			.offset(input.offset);
-		const [total] = await tx
-			.select({ value: count() })
-			.from(cmsContents)
-			.where(filter);
+		const [rows, [total], pendingMediaSync] = await Promise.all([
+			db
+				.select({
+					id: cmsContents.id,
+					slug: cmsContents.slug,
+					title: cmsContents.title,
+					summary: cmsContents.summary,
+					startsAt: cmsContents.startsAt,
+					status: cmsContents.status,
+					version: cmsContents.version,
+					updatedByUserId: cmsContents.updatedByUserId,
+					updatedAt: cmsContents.updatedAt,
+					publishedAt: cmsContents.publishedAt,
+				})
+				.from(cmsContents)
+				.where(filter)
+				.orderBy(desc(cmsContents.startsAt), desc(cmsContents.updatedAt))
+				.limit(input.limit)
+				.offset(input.offset),
+			db.select({ value: count() }).from(cmsContents).where(filter),
+			pendingMediaSyncCount(db),
+		]);
 		const names = rows.length
 			? await getUserDisplayNames(
-					tx,
+					db,
 					rows.map((row) => row.updatedByUserId),
 				)
 			: new Map<string, string>();
@@ -598,9 +618,9 @@ export async function listCmsActivities(
 				updatedByName: names.get(row.updatedByUserId) ?? null,
 			})),
 			total: total?.value ?? 0,
-			pendingMediaSync: await pendingMediaSyncCount(tx),
+			pendingMediaSync,
 		};
-	});
+	}
 }
 
 export async function cmsActivityDetail(
@@ -684,7 +704,11 @@ export async function cmsActivityDetail(
 	const media = await Promise.all(
 		detail.media.map(async ({ privateObjectKey, ...item }) => ({
 			...item,
-			previewUrl: await privateDownloadUrl(storage, privateObjectKey),
+			previewUrl: await privateDownloadUrl(
+				storage,
+				privateObjectKey,
+				CMS_PREVIEW_URL,
+			),
 		})),
 	);
 	return {

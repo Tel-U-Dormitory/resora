@@ -5,26 +5,17 @@ import { Input } from "@resora/ui/components/input";
 import { Label } from "@resora/ui/components/label";
 import { Textarea } from "@resora/ui/components/textarea";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import {
-	ArrowDown,
-	ArrowLeft,
-	ArrowUp,
-	EyeOff,
-	Plus,
-	RefreshCw,
-	Send,
-	Trash2,
-} from "lucide-react";
-import Link from "next/link";
+import { ArrowDown, ArrowUp, Plus, Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
-import { AppBarAction, Page } from "@/components/native/page";
+import { ChipTabs } from "@/components/native/chip-tabs";
+import { Page, RefreshButton } from "@/components/native/page";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { IconAction } from "@/components/ui/icon-action";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { trpc, trpcClient } from "@/utils/trpc";
-import { StatusPill } from "./cms-list";
+import { CmsNav, CmsPublishBar, ConfirmDialog, FieldHint } from "./cms-shared";
 import { cmsErrorMessage, formatWib } from "./cms-ui";
 
 type DraftCard = {
@@ -40,6 +31,10 @@ export function CmsStructuredPagesManager() {
 	const [intro, setIntro] = useState("");
 	const [items, setItems] = useState<DraftCard[]>([]);
 	const [loadedKeyVersion, setLoadedKeyVersion] = useState<string | null>(null);
+	const [baseline, setBaseline] = useState(() => JSON.stringify(["", []]));
+	const [pendingKey, setPendingKey] = useState<CmsStructuredSectionKey | null>(
+		null,
+	);
 
 	const pagesQuery = useQuery({
 		...trpc.cms.pages.queryOptions(),
@@ -54,13 +49,13 @@ export function CmsStructuredPagesManager() {
 		const signature = `${current.sectionKey}:${current.version}`;
 		if (loadedKeyVersion === signature) return;
 		setLoadedKeyVersion(signature);
+		const nextItems = current.items.map((item) => ({
+			title: item.title,
+			text: item.text ?? "",
+		}));
 		setIntro(current.intro);
-		setItems(
-			current.items.map((item) => ({
-				title: item.title,
-				text: item.text ?? "",
-			})),
-		);
+		setItems(nextItems);
+		setBaseline(JSON.stringify([current.intro, nextItems]));
 	}, [current, loadedKeyVersion]);
 
 	const invalidate = () =>
@@ -85,7 +80,7 @@ export function CmsStructuredPagesManager() {
 		},
 		onSuccess: async (result) => {
 			if (!result) return;
-			toast.success("Section informasi disimpan.");
+			toast.success("Bagian informasi disimpan.");
 			await invalidate();
 		},
 		onError: (error) => toast.error(cmsErrorMessage(error)),
@@ -107,7 +102,7 @@ export function CmsStructuredPagesManager() {
 		},
 		onSuccess: async (result) => {
 			if (!result) return;
-			toast.success("Section informasi diterbitkan ke website.");
+			toast.success("Bagian informasi diterbitkan ke website.");
 			await invalidate();
 		},
 		onError: (error) => toast.error(cmsErrorMessage(error)),
@@ -123,7 +118,7 @@ export function CmsStructuredPagesManager() {
 		},
 		onSuccess: async (result) => {
 			if (!result) return;
-			toast.success("Section informasi ditarik dari website.");
+			toast.success("Bagian informasi ditarik dari website.");
 			await invalidate();
 		},
 		onError: (error) => toast.error(cmsErrorMessage(error)),
@@ -139,6 +134,13 @@ export function CmsStructuredPagesManager() {
 		});
 	}
 
+	const dirty =
+		loadedKeyVersion !== null && JSON.stringify([intro, items]) !== baseline;
+	const status = current?.status ?? "DRAFT";
+	const selectSection = (key: CmsStructuredSectionKey) => {
+		setSelectedKey(key);
+		setLoadedKeyVersion(null);
+	};
 	const busy =
 		saveMutation.isPending ||
 		publishMutation.isPending ||
@@ -146,109 +148,60 @@ export function CmsStructuredPagesManager() {
 
 	return (
 		<Page
-			title="Informasi Terstruktur"
-			subtitle="Kelola tiga section tetap (dorm-life, sr-organization, sr-roles) dalam format plain text"
+			title="Halaman Informasi"
+			subtitle="Teks pengantar dan kartu informasi untuk tiga bagian halaman website"
+			toolbar={<CmsNav />}
+			task
 			actions={
-				<AppBarAction
-					label="Perbarui section informasi"
-					icon={<RefreshCw aria-hidden="true" />}
+				<RefreshButton
+					label="Refresh section informasi"
 					onClick={() => void invalidate()}
 				/>
 			}
 		>
-			<div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-				<Link
-					href="/cms"
-					className="inline-flex items-center gap-1.5 text-body text-link underline"
-				>
-					<ArrowLeft className="h-4 w-4" aria-hidden="true" />
-					Kembali ke CMS
-				</Link>
-				{current && (
-					<div className="flex items-center gap-2">
-						<StatusPill status={current.status} />
-						<span className="text-caption text-muted-foreground">
-							Halaman: /{current.pageSlug} · v{current.version}
-							{current.updatedAt ? ` · ${formatWib(current.updatedAt)}` : ""}
-						</span>
-					</div>
-				)}
-			</div>
-
-			<Tabs
+			<ChipTabs
+				label="Bagian informasi"
 				value={selectedKey}
-				onValueChange={(value) => {
-					setSelectedKey(value as CmsStructuredSectionKey);
-					setLoadedKeyVersion(null);
+				onValueChange={(key) => {
+					if (key === selectedKey) return;
+					if (dirty) setPendingKey(key);
+					else selectSection(key);
 				}}
-			>
-				<TabsList className="mb-4 flex-wrap">
-					{sections.map((section) => (
-						<TabsTrigger key={section.sectionKey} value={section.sectionKey}>
-							{section.label}
-						</TabsTrigger>
-					))}
-				</TabsList>
-			</Tabs>
+				options={sections.map((section) => ({
+					value: section.sectionKey,
+					label: section.label,
+				}))}
+			/>
 
-			<div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+			<div className="flex flex-wrap items-center justify-between gap-3">
 				<Tabs
 					value={mode}
 					onValueChange={(value) => setMode(value as "edit" | "preview")}
 				>
-					<TabsList>
-						<TabsTrigger value="edit">Editor</TabsTrigger>
+					<TabsList aria-label="Mode editor informasi">
+						<TabsTrigger value="edit">Tulis</TabsTrigger>
 						<TabsTrigger value="preview">Pratinjau</TabsTrigger>
 					</TabsList>
 				</Tabs>
-
-				<div className="flex flex-wrap gap-2">
-					<Button
-						type="button"
-						variant="outline"
-						disabled={busy || !current}
-						loading={saveMutation.isPending}
-						onClick={() => saveMutation.mutate()}
-					>
-						Simpan draft
-					</Button>
-					{current?.status === "PUBLISHED" ? (
-						<Button
-							type="button"
-							variant="outline"
-							disabled={busy}
-							loading={unpublishMutation.isPending}
-							leftIcon={<EyeOff size={15} aria-hidden="true" />}
-							onClick={() => unpublishMutation.mutate()}
-						>
-							Tarik dari website
-						</Button>
-					) : (
-						<Button
-							type="button"
-							disabled={busy || !current}
-							loading={publishMutation.isPending}
-							leftIcon={<Send size={15} aria-hidden="true" />}
-							onClick={() => publishMutation.mutate()}
-						>
-							Terbitkan
-						</Button>
-					)}
-				</div>
+				{current && (
+					<p className="text-caption text-muted-foreground">
+						Tampil di halaman /{current.pageSlug}
+						{current.updatedAt
+							? ` · diubah ${formatWib(current.updatedAt)}`
+							: ""}
+					</p>
+				)}
 			</div>
 
 			{mode === "preview" ? (
 				<Card>
 					<CardContent className="space-y-4 pt-6">
 						<div>
-							<p className="text-caption text-muted-foreground">
-								Key: {selectedKey}
-							</p>
 							<h2 className="font-semibold text-title">
 								{current?.label ?? selectedKey}
 							</h2>
 							<p className="mt-1 text-body text-text-secondary">
-								{intro.trim() || "(Belum ada intro)"}
+								{intro.trim() || "(Belum ada teks pengantar)"}
 							</p>
 						</div>
 						{items.length === 0 ? (
@@ -279,15 +232,16 @@ export function CmsStructuredPagesManager() {
 			) : (
 				<div className="space-y-5">
 					<div className="space-y-1.5">
-						<Label htmlFor="cms-page-intro">Intro section</Label>
+						<Label htmlFor="cms-page-intro">Teks pengantar</Label>
 						<Textarea
 							id="cms-page-intro"
 							rows={3}
 							maxLength={600}
 							value={intro}
 							onChange={(e) => setIntro(e.target.value)}
-							placeholder="Ringkasan pengantar untuk section ini…"
+							placeholder="Ringkasan pengantar untuk bagian ini…"
 						/>
+						<FieldHint length={intro.length} max={600} />
 					</div>
 
 					<div className="space-y-3">
@@ -309,7 +263,7 @@ export function CmsStructuredPagesManager() {
 
 						{items.length === 0 ? (
 							<p className="rounded-2xl border border-border border-dashed p-6 text-center text-body text-muted-foreground">
-								Belum ada kartu informasi pada section ini.
+								Belum ada kartu informasi pada bagian ini.
 							</p>
 						) : (
 							<ul className="space-y-3">
@@ -371,7 +325,7 @@ export function CmsStructuredPagesManager() {
 										</div>
 										<div className="space-y-1.5">
 											<Label htmlFor={`card-text-${index}`}>
-												Isi teks (opsional, plain text)
+												Isi teks (opsional)
 											</Label>
 											<Textarea
 												id={`card-text-${index}`}
@@ -396,6 +350,34 @@ export function CmsStructuredPagesManager() {
 					</div>
 				</div>
 			)}
+
+			<CmsPublishBar
+				status={status}
+				dirty={dirty}
+				busy={busy || !current}
+				subject="bagian informasi"
+				saveLabel={status === "PUBLISHED" ? "Simpan perubahan" : "Simpan draft"}
+				saveDisabled={!dirty}
+				saving={saveMutation.isPending}
+				onSave={() => saveMutation.mutate()}
+				publishing={publishMutation.isPending}
+				onPublish={() => publishMutation.mutate()}
+				unpublishing={unpublishMutation.isPending}
+				onUnpublish={() => unpublishMutation.mutateAsync()}
+			/>
+			<ConfirmDialog
+				open={pendingKey !== null}
+				onOpenChange={(open) => {
+					if (!open) setPendingKey(null);
+				}}
+				title="Pindah tanpa menyimpan?"
+				description="Perubahan pada bagian ini belum disimpan dan akan hilang."
+				confirmLabel="Pindah bagian"
+				onConfirm={() => {
+					if (pendingKey) selectSection(pendingKey);
+					setPendingKey(null);
+				}}
+			/>
 		</Page>
 	);
 }

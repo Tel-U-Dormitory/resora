@@ -1,44 +1,26 @@
 "use client";
 
-import {
-	Dialog,
-	DialogClose,
-	DialogContent,
-	DialogDescription,
-	DialogTitle,
-} from "@resora/ui/components/dialog";
 import { Input } from "@resora/ui/components/input";
 import { Label } from "@resora/ui/components/label";
 import { Select } from "@resora/ui/components/select";
 import { Textarea } from "@resora/ui/components/textarea";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import {
-	ArrowDown,
-	ArrowLeft,
-	ArrowUp,
-	EyeOff,
-	ImagePlus,
-	Images,
-	Send,
-	Star,
-	Trash2,
-} from "lucide-react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
+import { ListMessage, ListSkeleton } from "@/components/native/list";
+import { Page } from "@/components/native/page";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import { IconAction } from "@/components/ui/icon-action";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import {
-	ImageUploadError,
-	prepareImageForUpload,
-	putToPresignedUrl,
-} from "@/utils/image-upload";
 import { trpc, trpcClient } from "@/utils/trpc";
-import { StatusPill } from "./cms-list";
-import { CmsMediaPickerSheet } from "./cms-media-picker";
+import {
+	type CmsEditorImage,
+	CmsImageField,
+	CmsPublishBar,
+	EditorCard,
+	FieldHint,
+} from "./cms-shared";
 import {
 	auditActionLabel,
 	CMS_CATEGORIES,
@@ -55,12 +37,7 @@ import {
 	publishEditorDraft,
 	toParagraphs,
 } from "./cms-ui";
-
-type EditorImage = {
-	mediaId: string;
-	altText: string;
-	previewUrl: string | null;
-};
+import { uploadCmsImage } from "./cms-upload";
 
 type Draft = {
 	section: CmsSection;
@@ -68,7 +45,7 @@ type Draft = {
 	title: string;
 	summary: string;
 	body: string;
-	media: EditorImage[];
+	media: CmsEditorImage[];
 };
 
 const emptyDraft: Draft = {
@@ -106,20 +83,6 @@ function validate(draft: Draft) {
 	return null;
 }
 
-async function uploadImage(file: File) {
-	const blob = await prepareImageForUpload(file, "Gambar");
-	const intent = await trpcClient.cms.createUploadIntent.mutate({
-		contentType: "image/jpeg",
-	});
-	if (!(await putToPresignedUrl(intent.upload, blob)))
-		throw new ImageUploadError(
-			"Gambar gagal diunggah. Periksa koneksi lalu coba lagi.",
-		);
-	return trpcClient.cms.completeUpload.mutate({
-		uploadIntentId: intent.uploadIntentId,
-	});
-}
-
 export function CmsEditor({ contentId }: { contentId?: string }) {
 	const router = useRouter();
 	const queryClient = useQueryClient();
@@ -127,12 +90,10 @@ export function CmsEditor({ contentId }: { contentId?: string }) {
 	const [draft, setDraft] = useState<Draft>(emptyDraft);
 	const [baseline, setBaseline] = useState<Draft>(emptyDraft);
 	const [uploading, setUploading] = useState(0);
-	const [confirmUnpublish, setConfirmUnpublish] = useState(false);
-	const [mediaPickerOpen, setMediaPickerOpen] = useState(false);
+	const [attempted, setAttempted] = useState(false);
 	const [createdTarget, setCreatedTarget] = useState<EditorDraftTarget | null>(
 		null,
 	);
-	const fileInput = useRef<HTMLInputElement>(null);
 	const loadedVersion = useRef<number | null>(null);
 
 	const activeContentId = contentId ?? createdTarget?.id;
@@ -143,6 +104,19 @@ export function CmsEditor({ contentId }: { contentId?: string }) {
 		meta: { errorHandledLocally: true },
 	});
 	const detail = detailQuery.data;
+
+	// Apply the server's answer at once (new version/status), so the buttons are
+	// usable right away; the background refetch only fills in names and history.
+	function patchDetail(patch: {
+		version: number;
+		status?: "DRAFT" | "PUBLISHED" | "UNPUBLISHED";
+	}) {
+		if (!contentId) return;
+		loadedVersion.current = patch.version;
+		queryClient.setQueryData(trpc.cms.detail.queryKey({ contentId }), (old) =>
+			old ? { ...old, ...patch } : old,
+		);
+	}
 
 	const currentTarget: EditorDraftTarget | null = contentId
 		? detail
@@ -171,12 +145,6 @@ export function CmsEditor({ contentId }: { contentId?: string }) {
 	}, [detail]);
 
 	const dirty = !sameDraft(draft, baseline);
-	useEffect(() => {
-		if (!dirty) return;
-		const warn = (event: BeforeUnloadEvent) => event.preventDefault();
-		window.addEventListener("beforeunload", warn);
-		return () => window.removeEventListener("beforeunload", warn);
-	}, [dirty]);
 
 	const invalidate = () =>
 		queryClient.invalidateQueries({ queryKey: trpc.cms.pathKey() });
@@ -195,11 +163,19 @@ export function CmsEditor({ contentId }: { contentId?: string }) {
 			);
 	}
 
+	// Shows the inline errors and moves focus to the first field to fix.
+	function reportProblem(problem: string) {
+		toast.error(problem);
+		setTab("write");
+		setAttempted(true);
+		const field = draft.title.trim().length < 3 ? "cms-title" : "cms-body";
+		requestAnimationFrame(() => document.getElementById(field)?.focus());
+	}
+
 	async function save(): Promise<EditorDraftTarget | null> {
 		const problem = validate(draft);
 		if (problem) {
-			toast.error(problem);
-			setTab("write");
+			reportProblem(problem);
 			return null;
 		}
 		if (contentId && !currentTarget) return null;
@@ -212,6 +188,7 @@ export function CmsEditor({ contentId }: { contentId?: string }) {
 			onTargetChange: (next) => {
 				if (!contentId) setCreatedTarget(next);
 				loadedVersion.current = next.version;
+				patchDetail({ version: next.version });
 			},
 			onBaselineSynced: () => setBaseline(draft),
 		});
@@ -226,7 +203,8 @@ export function CmsEditor({ contentId }: { contentId?: string }) {
 			toast.success(
 				activeContentId ? "Perubahan disimpan." : "Draft disimpan.",
 			);
-			await invalidate();
+			patchDetail({ version: saved.version });
+			void invalidate();
 			if (!contentId) router.replace(`/cms/${saved.id}`);
 		},
 		onError: (error) => toast.error(cmsErrorMessage(error)),
@@ -236,8 +214,7 @@ export function CmsEditor({ contentId }: { contentId?: string }) {
 		mutationFn: async () => {
 			const problem = validate(draft);
 			if (problem) {
-				toast.error(problem);
-				setTab("write");
+				reportProblem(problem);
 				return null;
 			}
 			if (contentId && !currentTarget) return null;
@@ -251,18 +228,20 @@ export function CmsEditor({ contentId }: { contentId?: string }) {
 				onTargetChange: (next) => {
 					if (!contentId) setCreatedTarget(next);
 					loadedVersion.current = next.version;
+					patchDetail({ version: next.version });
 				},
 				onBaselineSynced: () => setBaseline(draft),
 				onUpdateResult: (updated) => reportMediaSync(updated),
 			});
 			reportMediaSync(publishResult);
-			return target.id;
+			return target;
 		},
-		onSuccess: async (id) => {
-			if (!id) return;
+		onSuccess: (target) => {
+			if (!target) return;
 			toast.success("Konten diterbitkan ke website.");
-			await invalidate();
-			if (!contentId) router.replace(`/cms/${id}`);
+			patchDetail({ version: target.version, status: "PUBLISHED" });
+			void invalidate();
+			if (!contentId) router.replace(`/cms/${target.id}`);
 		},
 		onError: async (error) => {
 			if (error instanceof PublishAfterCreateError) {
@@ -284,22 +263,40 @@ export function CmsEditor({ contentId }: { contentId?: string }) {
 				expectedVersion: detail.version,
 			});
 			reportMediaSync(result);
+			return result;
+		},
+		onSuccess: (result) => {
+			if (!result) return;
+			toast.success("Konten ditarik dari website.");
+			patchDetail({ version: result.version, status: "UNPUBLISHED" });
+			void invalidate();
+		},
+		onError: (error) => toast.error(cmsErrorMessage(error)),
+	});
+
+	const deleteMutation = useMutation({
+		mutationFn: async (confirmation: string | undefined) => {
+			if (!contentId || !detail) return;
+			const result = await trpcClient.cms.deleteContent.mutate({
+				contentId,
+				expectedVersion: detail.version,
+				confirmation,
+			});
+			reportMediaSync(result);
 		},
 		onSuccess: async () => {
-			setConfirmUnpublish(false);
-			toast.success("Konten ditarik dari website.");
-			await invalidate();
+			toast.success("Konten dihapus.");
+			router.replace("/cms");
+			void invalidate();
 		},
-		onError: (error) => {
-			setConfirmUnpublish(false);
-			toast.error(cmsErrorMessage(error));
-		},
+		onError: (error) => toast.error(cmsErrorMessage(error)),
 	});
 
 	const busy =
 		saveMutation.isPending ||
 		publishMutation.isPending ||
 		unpublishMutation.isPending ||
+		deleteMutation.isPending ||
 		uploading > 0;
 
 	async function handleFiles(files: FileList | null) {
@@ -311,7 +308,7 @@ export function CmsEditor({ contentId }: { contentId?: string }) {
 		for (const file of selected) {
 			setUploading((value) => value + 1);
 			try {
-				const uploaded = await uploadImage(file);
+				const uploaded = await uploadCmsImage(file);
 				setDraft((current) => ({
 					...current,
 					media: [
@@ -329,106 +326,53 @@ export function CmsEditor({ contentId }: { contentId?: string }) {
 				setUploading((value) => value - 1);
 			}
 		}
-		if (fileInput.current) fileInput.current.value = "";
-	}
-
-	function moveImage(index: number, target: number) {
-		setDraft((current) => {
-			const media = [...current.media];
-			const [item] = media.splice(index, 1);
-			if (!item) return current;
-			media.splice(target, 0, item);
-			return { ...current, media };
-		});
 	}
 
 	const paragraphs = useMemo(() => toParagraphs(draft.body), [draft.body]);
 
+	const pageTitle = contentId ? "Edit konten" : "Tulis konten";
 	if (contentId && detailQuery.isPending)
 		return (
-			<section className="resora-page">
-				<p role="status" className="text-body text-muted-foreground">
-					Memuat konten…
-				</p>
-			</section>
+			<Page title={pageTitle} back="/cms">
+				<ListSkeleton rows={4} label="Memuat konten…" />
+			</Page>
 		);
 	if (contentId && detailQuery.isError)
 		return (
-			<section className="resora-page space-y-3">
-				<p role="alert" className="text-body text-danger">
-					{cmsErrorMessage(detailQuery.error)}
-				</p>
-				<Link href="/cms" className="text-body text-link underline">
-					Kembali ke daftar konten
-				</Link>
-			</section>
+			<Page title={pageTitle} back="/cms">
+				<ListMessage
+					alert
+					title="Konten belum bisa dimuat"
+					description={cmsErrorMessage(detailQuery.error)}
+					action={
+						<Button
+							variant="outline"
+							onClick={() => void detailQuery.refetch()}
+						>
+							Coba lagi
+						</Button>
+					}
+				/>
+			</Page>
 		);
 
 	const status = detail?.status ?? "DRAFT";
-	const canPublish = status !== "PUBLISHED";
+	const titleError =
+		attempted && draft.title.trim().length < 3
+			? "Judul minimal 3 karakter."
+			: null;
+	const bodyError =
+		attempted && !draft.body.trim() ? "Isi konten wajib diisi." : null;
 
 	return (
-		<section className="resora-page space-y-5">
-			<header className="space-y-3">
-				<Link
-					href="/cms"
-					className="focus-ring inline-flex items-center gap-1.5 rounded-lg text-body text-muted-foreground hover:text-foreground"
-				>
-					<ArrowLeft size={16} aria-hidden="true" /> Daftar konten
-				</Link>
-				<div className="flex flex-wrap items-start justify-between gap-3">
-					<div className="min-w-0 space-y-1">
-						<div className="flex flex-wrap items-center gap-2">
-							<h1 className="text-foreground text-title">
-								{contentId ? "Edit konten" : "Tulis konten"}
-							</h1>
-							<StatusPill status={status} />
-							{dirty && (
-								<span className="font-normal text-caption text-muted-foreground">
-									Perubahan belum disimpan
-								</span>
-							)}
-						</div>
-						<p className="font-normal text-caption text-muted-foreground">
-							{status === "PUBLISHED"
-								? "Konten ini tampil di website. Perubahan yang disimpan langsung terlihat publik."
-								: "Draft dan pratinjau hanya terlihat oleh editor CMS."}
-						</p>
-					</div>
-					<div className="flex w-full flex-wrap justify-end gap-2 sm:w-auto">
-						{status === "PUBLISHED" && (
-							<Button
-								variant="outline"
-								leftIcon={<EyeOff size={16} aria-hidden="true" />}
-								disabled={busy}
-								onClick={() => setConfirmUnpublish(true)}
-							>
-								Tarik dari website
-							</Button>
-						)}
-						<Button
-							variant={canPublish ? "outline" : "primary"}
-							loading={saveMutation.isPending}
-							disabled={busy || (Boolean(contentId) && !dirty)}
-							onClick={() => saveMutation.mutate()}
-						>
-							{contentId ? "Simpan perubahan" : "Simpan draft"}
-						</Button>
-						{canPublish && (
-							<Button
-								leftIcon={<Send size={16} aria-hidden="true" />}
-								loading={publishMutation.isPending}
-								disabled={busy}
-								onClick={() => publishMutation.mutate()}
-							>
-								{dirty ? "Simpan & terbitkan" : "Terbitkan"}
-							</Button>
-						)}
-					</div>
-				</div>
-			</header>
-
-			<div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_18rem]">
+		<Page title={pageTitle} back="/cms" task>
+			<div
+				className={
+					detail
+						? "grid gap-5 lg:grid-cols-[minmax(0,1fr)_18rem]"
+						: "grid gap-5"
+				}
+			>
 				<div className="min-w-0 space-y-4">
 					<Tabs
 						value={tab}
@@ -441,8 +385,8 @@ export function CmsEditor({ contentId }: { contentId?: string }) {
 					</Tabs>
 
 					{tab === "write" ? (
-						<Card>
-							<CardContent className="grid gap-4 p-4 sm:p-5">
+						<>
+							<EditorCard title="Isi konten">
 								<div className="grid gap-4 sm:grid-cols-2">
 									<div className="space-y-1.5">
 										<Label htmlFor="cms-section">Bagian</Label>
@@ -501,12 +445,21 @@ export function CmsEditor({ contentId }: { contentId?: string }) {
 										value={draft.title}
 										maxLength={200}
 										required
+										placeholder="Contoh: Penerimaan penghuni baru 2026"
+										aria-invalid={titleError ? true : undefined}
+										aria-describedby="cms-title-hint"
 										onChange={(event) =>
 											setDraft((current) => ({
 												...current,
 												title: event.target.value,
 											}))
 										}
+									/>
+									<FieldHint
+										id="cms-title-hint"
+										error={titleError}
+										length={draft.title.length}
+										max={200}
 									/>
 								</div>
 								<div className="space-y-1.5">
@@ -529,9 +482,9 @@ export function CmsEditor({ contentId }: { contentId?: string }) {
 											}))
 										}
 									/>
-									<p className="font-normal text-caption text-muted-foreground">
+									<FieldHint length={draft.summary.length} max={400}>
 										Tampil di kartu daftar dan saat tautan dibagikan.
-									</p>
+									</FieldHint>
 								</div>
 								<div className="space-y-1.5">
 									<Label htmlFor="cms-body">Isi</Label>
@@ -539,6 +492,7 @@ export function CmsEditor({ contentId }: { contentId?: string }) {
 										id="cms-body"
 										rows={12}
 										maxLength={50_000}
+										aria-invalid={bodyError ? true : undefined}
 										value={draft.body}
 										className="min-h-64 text-body"
 										onChange={(event) =>
@@ -548,167 +502,24 @@ export function CmsEditor({ contentId }: { contentId?: string }) {
 											}))
 										}
 									/>
-									<p className="font-normal text-caption text-muted-foreground">
+									<FieldHint error={bodyError}>
 										Pisahkan paragraf dengan satu baris kosong.
-									</p>
+									</FieldHint>
 								</div>
-
-								<fieldset className="space-y-3">
-									<legend className="text-label">
-										Gambar{" "}
-										<span className="font-normal text-muted-foreground">
-											({draft.media.length}/{CMS_MAX_IMAGES}, gambar pertama
-											menjadi sampul)
-										</span>
-									</legend>
-									{draft.media.length > 0 && (
-										<ul className="grid gap-3 sm:grid-cols-2">
-											{draft.media.map((item, index) => (
-												<li
-													key={item.mediaId}
-													className="space-y-2 rounded-xl border border-border bg-surface p-2.5"
-												>
-													<div className="relative overflow-hidden rounded-lg bg-surface-subtle">
-														{item.previewUrl ? (
-															// Short-lived signed private URL; not optimised or cached by Next.
-															// biome-ignore lint/performance/noImgElement: private signed preview
-															<img
-																src={item.previewUrl}
-																alt={item.altText || `Gambar ${index + 1}`}
-																className="aspect-video w-full object-cover"
-															/>
-														) : (
-															<div className="flex aspect-video items-center justify-center font-normal text-caption text-muted-foreground">
-																Pratinjau tidak tersedia
-															</div>
-														)}
-														{index === 0 && (
-															<span className="absolute top-2 left-2 rounded-md bg-black/65 px-2 py-0.5 text-caption text-white">
-																Sampul
-															</span>
-														)}
-													</div>
-													<Input
-														aria-label={`Teks alternatif gambar ${index + 1}`}
-														placeholder="Teks alternatif (deskripsi gambar)"
-														maxLength={200}
-														value={item.altText}
-														onChange={(event) =>
-															setDraft((current) => ({
-																...current,
-																media: current.media.map((media) =>
-																	media.mediaId === item.mediaId
-																		? { ...media, altText: event.target.value }
-																		: media,
-																),
-															}))
-														}
-													/>
-													<div className="flex justify-end gap-1">
-														{index > 0 && (
-															<IconAction
-																label={`Jadikan gambar ${index + 1} sampul`}
-																tooltip="Jadikan sampul"
-																icon={<Star size={15} aria-hidden="true" />}
-																onClick={() => moveImage(index, 0)}
-															/>
-														)}
-														<IconAction
-															label={`Geser gambar ${index + 1} ke atas`}
-															tooltip="Geser ke atas"
-															disabled={index === 0}
-															icon={<ArrowUp size={15} aria-hidden="true" />}
-															onClick={() => moveImage(index, index - 1)}
-														/>
-														<IconAction
-															label={`Geser gambar ${index + 1} ke bawah`}
-															tooltip="Geser ke bawah"
-															disabled={index === draft.media.length - 1}
-															icon={<ArrowDown size={15} aria-hidden="true" />}
-															onClick={() => moveImage(index, index + 1)}
-														/>
-														<IconAction
-															label={`Lepas gambar ${index + 1}`}
-															tooltip="Lepas gambar"
-															tone="danger"
-															icon={<Trash2 size={15} aria-hidden="true" />}
-															onClick={() =>
-																setDraft((current) => ({
-																	...current,
-																	media: current.media.filter(
-																		(media) => media.mediaId !== item.mediaId,
-																	),
-																}))
-															}
-														/>
-													</div>
-												</li>
-											))}
-										</ul>
-									)}
-									<input
-										ref={fileInput}
-										id="cms-images"
-										type="file"
-										accept="image/jpeg,image/png,image/webp"
-										multiple
-										className="sr-only"
-										onChange={(event) => void handleFiles(event.target.files)}
-									/>
-									<div className="flex flex-wrap gap-2">
-										<Button
-											variant="outline"
-											leftIcon={<ImagePlus size={16} aria-hidden="true" />}
-											loading={uploading > 0}
-											disabled={busy || draft.media.length >= CMS_MAX_IMAGES}
-											onClick={() => fileInput.current?.click()}
-										>
-											{uploading > 0 ? "Mengunggah gambar…" : "Tambah gambar"}
-										</Button>
-										<Button
-											type="button"
-											variant="outline"
-											leftIcon={<Images size={16} aria-hidden="true" />}
-											disabled={busy || draft.media.length >= CMS_MAX_IMAGES}
-											onClick={() => setMediaPickerOpen(true)}
-										>
-											Pilih dari Media CMS
-										</Button>
-									</div>
-									<CmsMediaPickerSheet
-										open={mediaPickerOpen}
-										onOpenChange={setMediaPickerOpen}
-										selectedIds={new Set(draft.media.map((m) => m.mediaId))}
-										onSelect={(selected) =>
-											setDraft((current) => {
-												if (
-													current.media.length >= CMS_MAX_IMAGES ||
-													current.media.some(
-														(m) => m.mediaId === selected.mediaId,
-													)
-												)
-													return current;
-												return {
-													...current,
-													media: [
-														...current.media,
-														{
-															mediaId: selected.mediaId,
-															altText: "",
-															previewUrl: selected.previewUrl,
-														},
-													],
-												};
-											})
-										}
-									/>
-									<p className="font-normal text-caption text-muted-foreground">
-										JPG, PNG, atau WebP maksimal 10 MB. Gambar diperkecil
-										otomatis dan hanya menjadi publik saat konten diterbitkan.
-									</p>
-								</fieldset>
-							</CardContent>
-						</Card>
+							</EditorCard>
+							<CmsImageField
+								images={draft.media}
+								onChange={(update) =>
+									setDraft((current) => ({
+										...current,
+										media: update(current.media),
+									}))
+								}
+								onFiles={handleFiles}
+								uploading={uploading > 0}
+								busy={busy}
+							/>
+						</>
 					) : (
 						<Card>
 							<CardContent className="p-4 sm:p-6">
@@ -727,6 +538,8 @@ export function CmsEditor({ contentId }: { contentId?: string }) {
 									{draft.media[0]?.previewUrl && (
 										// biome-ignore lint/performance/noImgElement: private signed preview
 										<img
+											loading="lazy"
+											decoding="async"
 											src={draft.media[0].previewUrl}
 											alt={draft.media[0].altText}
 											className="w-full rounded-xl object-cover"
@@ -754,6 +567,8 @@ export function CmsEditor({ contentId }: { contentId?: string }) {
 												item.previewUrl ? (
 													// biome-ignore lint/performance/noImgElement: private signed preview
 													<img
+														loading="lazy"
+														decoding="async"
 														key={item.mediaId}
 														src={item.previewUrl}
 														alt={item.altText}
@@ -774,54 +589,52 @@ export function CmsEditor({ contentId }: { contentId?: string }) {
 				</div>
 
 				<aside className="space-y-4">
-					<Card>
-						<CardContent className="space-y-3 p-4 text-body">
-							<h2 className="text-subtitle">Informasi konten</h2>
-							<dl className="grid gap-2.5">
-								<InfoRow
-									label="Status"
-									value={<StatusPill status={status} />}
-								/>
-								{detail && (
-									<>
-										<InfoRow
-											label="Dibuat"
-											value={`${formatWib(detail.createdAt)}${detail.createdByName ? ` · ${detail.createdByName}` : ""}`}
-										/>
-										<InfoRow
-											label="Terakhir diubah"
-											value={`${formatWib(detail.updatedAt)}${detail.updatedByName ? ` · ${detail.updatedByName}` : ""}`}
-										/>
-										{detail.publishedAt && (
+					{detail && (
+						<Card>
+							<CardContent className="space-y-3 p-4 text-body">
+								<h2 className="text-subtitle">Informasi konten</h2>
+								<dl className="grid gap-2.5">
+									{detail && (
+										<>
 											<InfoRow
-												label="Diterbitkan"
-												value={`${formatWib(detail.publishedAt)}${detail.publishedByName ? ` · ${detail.publishedByName}` : ""}`}
+												label="Dibuat"
+												value={`${formatWib(detail.createdAt)}${detail.createdByName ? ` · ${detail.createdByName}` : ""}`}
 											/>
-										)}
-										{detail.status === "UNPUBLISHED" && (
 											<InfoRow
-												label="Ditarik"
-												value={formatWib(detail.unpublishedAt)}
+												label="Terakhir diubah"
+												value={`${formatWib(detail.updatedAt)}${detail.updatedByName ? ` · ${detail.updatedByName}` : ""}`}
 											/>
-										)}
-										<InfoRow
-											label="Slug tautan"
-											value={
-												<code className="break-all font-normal text-caption">
-													{detail.slug}
-												</code>
-											}
-										/>
-									</>
+											{detail.publishedAt && (
+												<InfoRow
+													label="Diterbitkan"
+													value={`${formatWib(detail.publishedAt)}${detail.publishedByName ? ` · ${detail.publishedByName}` : ""}`}
+												/>
+											)}
+											{detail.status === "UNPUBLISHED" && (
+												<InfoRow
+													label="Ditarik"
+													value={formatWib(detail.unpublishedAt)}
+												/>
+											)}
+											<InfoRow
+												label="Alamat tautan (slug)"
+												value={
+													<code className="break-all font-normal text-caption">
+														{detail.slug}
+													</code>
+												}
+											/>
+										</>
+									)}
+								</dl>
+								{detail && !detail.storageAvailable && (
+									<p className="font-normal text-caption text-muted-foreground">
+										Penyimpanan gambar belum dikonfigurasi di server ini.
+									</p>
 								)}
-							</dl>
-							{detail && !detail.storageAvailable && (
-								<p className="font-normal text-caption text-muted-foreground">
-									Penyimpanan gambar belum dikonfigurasi di server ini.
-								</p>
-							)}
-						</CardContent>
-					</Card>
+							</CardContent>
+						</Card>
+					)}
 					{detail && detail.audits.length > 0 && (
 						<Card>
 							<CardContent className="space-y-3 p-4 text-body">
@@ -845,38 +658,27 @@ export function CmsEditor({ contentId }: { contentId?: string }) {
 				</aside>
 			</div>
 
-			<Dialog open={confirmUnpublish} onOpenChange={setConfirmUnpublish}>
-				<DialogContent>
-					<DialogTitle className="mb-2 text-title">
-						Tarik konten dari website?
-					</DialogTitle>
-					<DialogDescription className="text-body text-muted-foreground">
-						Konten dan gambarnya berhenti tampil di website. Salinan yang sudah
-						diunduh atau dibagikan orang lain tidak bisa ditarik. Anda dapat
-						menerbitkannya lagi kapan saja.
-					</DialogDescription>
-					<div className="mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-						<DialogClose
-							render={
-								<Button
-									variant="outline"
-									disabled={unpublishMutation.isPending}
-								/>
-							}
-						>
-							Batal
-						</DialogClose>
-						<Button
-							variant="danger"
-							loading={unpublishMutation.isPending}
-							onClick={() => unpublishMutation.mutate()}
-						>
-							Tarik dari website
-						</Button>
-					</div>
-				</DialogContent>
-			</Dialog>
-		</section>
+			<CmsPublishBar
+				status={status}
+				dirty={dirty}
+				busy={busy}
+				subject="konten"
+				saveLabel={contentId ? "Simpan perubahan" : "Simpan draft"}
+				saveDisabled={Boolean(contentId) && !dirty}
+				saving={saveMutation.isPending}
+				onSave={() => saveMutation.mutate()}
+				publishing={publishMutation.isPending}
+				onPublish={() => publishMutation.mutate()}
+				unpublishing={unpublishMutation.isPending}
+				onUnpublish={() => unpublishMutation.mutateAsync()}
+				deleting={deleteMutation.isPending}
+				onDelete={
+					contentId
+						? (confirmation) => deleteMutation.mutateAsync(confirmation)
+						: undefined
+				}
+			/>
+		</Page>
 	);
 }
 

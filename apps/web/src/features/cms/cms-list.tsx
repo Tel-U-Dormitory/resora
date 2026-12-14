@@ -1,18 +1,20 @@
 "use client";
 
 import { BottomSheet } from "@resora/ui/components/bottom-sheet";
-import { Input } from "@resora/ui/components/input";
 import { Label } from "@resora/ui/components/label";
 import { Select } from "@resora/ui/components/select";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+	keepPreviousData,
+	useMutation,
+	useQuery,
+	useQueryClient,
+} from "@tanstack/react-query";
 import {
 	ChevronLeft,
 	ChevronRight,
 	FileText,
 	Plus,
-	RefreshCw,
 	RotateCcw,
-	Search,
 	SlidersHorizontal,
 	TriangleAlert,
 	Trophy,
@@ -21,6 +23,7 @@ import type { Route } from "next";
 import Link from "next/link";
 import { useState } from "react";
 import { toast } from "sonner";
+import { ChipTabs } from "@/components/native/chip-tabs";
 import {
 	ListGroup,
 	ListMessage,
@@ -30,11 +33,13 @@ import {
 	StatusDot,
 	type Tone,
 } from "@/components/native/list";
-import { AppBarAction, Fab, Page } from "@/components/native/page";
+import { Fab, Page, RefreshButton } from "@/components/native/page";
 import { Button } from "@/components/ui/button";
 import { IconAction } from "@/components/ui/icon-action";
+import { cn } from "@/lib/utils";
 import { trpc, trpcClient } from "@/utils/trpc";
 import { useDebouncedValue } from "@/utils/use-debounced-value";
+import { CmsNav, SearchField } from "./cms-shared";
 import {
 	CMS_CATEGORIES,
 	CMS_CATEGORY_LABELS,
@@ -44,24 +49,18 @@ import {
 	cmsErrorMessage,
 	contentTypeLabel,
 	formatWib,
-	statusBadgeClass,
 	statusLabel,
 } from "./cms-ui";
 
 const PAGE_SIZE = 20;
 
+const STATUS_TABS = [
+	{ value: "" as const, label: "Semua" },
+	...CMS_STATUSES.map((code) => ({ value: code, label: statusLabel(code) })),
+] as const;
+
 // "Jenis" folds section + category into one filter: PRESTASI or an article category.
 type TypeFilter = "" | "PRESTASI" | CmsCategory;
-
-export function StatusPill({ status }: { status: CmsStatus }) {
-	return (
-		<span
-			className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-caption ${statusBadgeClass[status]}`}
-		>
-			{statusLabel(status)}
-		</span>
-	);
-}
 
 export function CmsContentList() {
 	const queryClient = useQueryClient();
@@ -82,6 +81,8 @@ export function CmsContentList() {
 			offset: page * PAGE_SIZE,
 		}),
 		meta: { errorHandledLocally: true },
+		// Keep the current rows on screen while a new filter loads, so tabs switch instantly.
+		placeholderData: keepPreviousData,
 	});
 	const syncMutation = useMutation({
 		mutationFn: () => trpcClient.cms.retryMediaSync.mutate(),
@@ -115,9 +116,8 @@ export function CmsContentList() {
 			title="CMS Website"
 			subtitle="Berita, pengumuman, dokumentasi, dan prestasi untuk website asrama"
 			actions={
-				<AppBarAction
-					label="Perbarui daftar konten"
-					icon={<RefreshCw aria-hidden="true" />}
+				<RefreshButton
+					label="Refresh daftar konten"
 					onClick={() =>
 						void queryClient.invalidateQueries({
 							queryKey: trpc.cms.pathKey(),
@@ -132,42 +132,8 @@ export function CmsContentList() {
 					label="Tulis konten"
 				/>
 			}
+			toolbar={<CmsNav />}
 		>
-			<nav
-				aria-label="Bagian CMS"
-				className="mb-4 flex flex-wrap items-center gap-2"
-			>
-				<Link
-					href="/cms/buildings"
-					className="inline-flex items-center rounded-full border border-border bg-surface-subtle px-3 py-1 text-caption text-foreground hover:bg-muted"
-				>
-					Metadata Gedung
-				</Link>
-				<Link
-					href="/cms/senior-residents"
-					className="inline-flex items-center rounded-full border border-border bg-surface-subtle px-3 py-1 text-caption text-foreground hover:bg-muted"
-				>
-					Pratinjau SR Publik
-				</Link>
-				<Link
-					href="/cms/photo-tour"
-					className="inline-flex items-center rounded-full border border-border bg-surface-subtle px-3 py-1 text-caption text-foreground hover:bg-muted"
-				>
-					Tur Foto
-				</Link>
-				<Link
-					href="/cms/pages"
-					className="inline-flex items-center rounded-full border border-border bg-surface-subtle px-3 py-1 text-caption text-foreground hover:bg-muted"
-				>
-					Informasi Terstruktur
-				</Link>
-				<Link
-					href={"/cms/events" as Route}
-					className="inline-flex items-center rounded-full border border-border bg-surface-subtle px-3 py-1 text-caption text-foreground hover:bg-muted"
-				>
-					Kegiatan
-				</Link>
-			</nav>
 			{data && data.pendingMediaSync > 0 && (
 				<div
 					role="status"
@@ -198,26 +164,15 @@ export function CmsContentList() {
 
 			<div className="flex flex-col gap-3">
 				<div className="flex items-center gap-2">
-					<div className="relative min-w-0 flex-1">
-						<Search
-							size={16}
-							aria-hidden="true"
-							className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-muted-foreground"
-						/>
-						<Input
-							id="cms-search"
-							type="search"
-							aria-label="Cari judul atau ringkasan konten"
-							maxLength={160}
-							placeholder="Cari judul atau ringkasan…"
-							value={search}
-							className="h-11 rounded-xl pl-9"
-							onChange={(event) => {
-								setSearch(event.target.value);
-								setPage(0);
-							}}
-						/>
-					</div>
+					<SearchField
+						label="Cari judul atau ringkasan konten"
+						placeholder="Cari judul atau ringkasan…"
+						value={search}
+						onChange={(value) => {
+							setSearch(value);
+							setPage(0);
+						}}
+					/>
 					<button
 						type="button"
 						className="n-icon-btn relative size-11 rounded-xl border border-border bg-surface"
@@ -235,23 +190,15 @@ export function CmsContentList() {
 						)}
 					</button>
 				</div>
-				<fieldset className="n-chip-row border-0 p-0">
-					<legend className="sr-only">Status konten</legend>
-					{(["", ...CMS_STATUSES] as const).map((code) => (
-						<button
-							key={code || "all"}
-							type="button"
-							className="n-chip"
-							aria-pressed={status === code}
-							onClick={() => {
-								setStatus(code);
-								setPage(0);
-							}}
-						>
-							{code ? statusLabel(code) : "Semua"}
-						</button>
-					))}
-				</fieldset>
+				<ChipTabs
+					label="Status konten"
+					value={status}
+					options={STATUS_TABS}
+					onValueChange={(value) => {
+						setStatus(value);
+						setPage(0);
+					}}
+				/>
 			</div>
 
 			<BottomSheet
@@ -305,7 +252,9 @@ export function CmsContentList() {
 				</div>
 			</BottomSheet>
 
-			{listQuery.isPending ? (
+			{listQuery.isPending ||
+			// Never show a cached "empty" answer while a fresh one is on the way.
+			(!listQuery.isError && !data?.items.length && listQuery.isFetching) ? (
 				<ListSkeleton rows={5} label="Memuat konten…" />
 			) : listQuery.isError ? (
 				<ListMessage
@@ -334,11 +283,22 @@ export function CmsContentList() {
 							<Button variant="tonal" size="sm" onClick={resetFilters}>
 								Hapus filter
 							</Button>
-						) : undefined
+						) : (
+							<Link href="/cms/new" className="text-body text-link underline">
+								Tulis konten pertama
+							</Link>
+						)
 					}
 				/>
 			) : (
-				<section aria-labelledby="cms-list-label" className="space-y-2">
+				<section
+					aria-labelledby="cms-list-label"
+					aria-busy={listQuery.isPlaceholderData}
+					className={cn(
+						"space-y-2 transition-opacity duration-200 motion-reduce:transition-none",
+						listQuery.isPlaceholderData && "opacity-60",
+					)}
+				>
 					<SectionLabel id="cms-list-label">{data.total} konten</SectionLabel>
 					<ListGroup label="Daftar konten">
 						{data.items.map((item) => (
