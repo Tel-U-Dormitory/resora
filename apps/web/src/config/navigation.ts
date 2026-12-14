@@ -228,8 +228,13 @@ export function getSidebarGroups({
 		href: "/cms",
 		icon: "cms",
 		children: [
-			{ title: "Semua konten", href: "/cms" },
-			{ title: "Tulis konten", href: "/cms/new" },
+			{ title: "Artikel & Prestasi", href: "/cms" },
+			{ title: "Kegiatan", href: "/cms/events" },
+			{ title: "Galeri Media", href: "/cms/gallery" },
+			{ title: "Tur Foto", href: "/cms/photo-tour" },
+			{ title: "Informasi", href: "/cms/pages" },
+			{ title: "Gedung", href: "/cms/buildings" },
+			{ title: "Senior Resident", href: "/cms/senior-residents" },
 		],
 	};
 	const showCmsInMedia = departmentCode === "MEDIA" && canManageCms;

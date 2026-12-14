@@ -118,7 +118,7 @@
 	.resora-dash-hero-art {
 		display: none !important;
 	}
-	.resora-mode-tabs {
+	.resora-mode-sticky {
 		position: sticky;
 		top: calc(var(--evaluator-offset, 0px) + 3.75rem + 0.5rem);
 		z-index: 15;

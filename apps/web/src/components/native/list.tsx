@@ -4,6 +4,7 @@ import { ChevronRight, CircleAlert, Inbox } from "lucide-react";
 import type { Route } from "next";
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { ChipTabs } from "@/components/native/chip-tabs";
 import { cn } from "@/lib/utils";
 
 export type Tone =
@@ -251,21 +252,13 @@ export function Segmented<T extends string>({
 	label: string;
 }) {
 	return (
-		<fieldset className="n-segmented">
-			<legend className="sr-only">{label}</legend>
-			{options.map((option) => (
-				<button
-					key={option.value}
-					type="button"
-					aria-pressed={option.value === value}
-					className="n-segment"
-					onClick={() => onChange(option.value)}
-				>
-					{option.icon}
-					<span>{option.label}</span>
-				</button>
-			))}
-		</fieldset>
+		<ChipTabs
+			label={label}
+			value={value}
+			onValueChange={onChange}
+			fullWidth
+			options={options}
+		/>
 	);
 }
 

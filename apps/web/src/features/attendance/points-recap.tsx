@@ -11,18 +11,12 @@ import { Checkbox } from "@resora/ui/components/checkbox";
 import { Input } from "@resora/ui/components/input";
 import { Select } from "@resora/ui/components/select";
 import { useQuery } from "@tanstack/react-query";
-import {
-	ChevronLeft,
-	ChevronRight,
-	Download,
-	RefreshCw,
-	Search,
-	X,
-} from "lucide-react";
+import { ChevronLeft, ChevronRight, Download, Search, X } from "lucide-react";
 import { useRef, useState } from "react";
 import { toast } from "sonner";
 import { eventErrorMessage } from "@/components/event-feedback";
 import { FilterButton } from "@/components/native/filter";
+import { RefreshButton } from "@/components/native/page";
 import { Button } from "@/components/ui/button";
 import { IconAction } from "@/components/ui/icon-action";
 import { InfoTip } from "@/components/ui/info-tip";
@@ -227,12 +221,10 @@ export default function PointsRecap({
 								periodId ? undefined : "pointer-events-none opacity-50"
 							}
 						/>
-						<IconAction
-							label="Perbarui rekap poin"
-							tooltip="Perbarui rekap"
+						<RefreshButton
+							label="Refresh rekap poin"
 							loading={recap.isFetching}
 							disabled={!periodId || recap.isFetching || exporting}
-							icon={<RefreshCw size={15} aria-hidden="true" />}
 							onClick={() => recap.refetch()}
 						/>
 						<IconAction
@@ -430,18 +422,8 @@ export default function PointsRecap({
 											className="min-[1200px]:hidden"
 										>
 											<TabsList aria-label="Mode tampilan rekap">
-												<TabsTrigger
-													value="cards"
-													className="font-normal text-caption"
-												>
-													Ringkasan Kartu
-												</TabsTrigger>
-												<TabsTrigger
-													value="matrix"
-													className="font-normal text-caption"
-												>
-													Tabel Matriks
-												</TabsTrigger>
+												<TabsTrigger value="cards">Ringkasan Kartu</TabsTrigger>
+												<TabsTrigger value="matrix">Tabel Matriks</TabsTrigger>
 											</TabsList>
 										</Tabs>
 									)}

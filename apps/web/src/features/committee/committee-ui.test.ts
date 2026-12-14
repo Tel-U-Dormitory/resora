@@ -45,6 +45,10 @@ function fixture(file: string, extraExports = "") {
 		"next/link": { default: "Link" },
 		"next/navigation": { useRouter: () => ({ replace: () => {} }) },
 		"lucide-react": new Proxy({}, { get: (_, prop) => String(prop) }),
+		"@/components/native/chip-tabs": {
+			ChipTabs: "ChipTabs",
+			NavTabs: "NavTabs",
+		},
 		"@/components/native/list": {
 			ListGroup: "ListGroup",
 			ListMessage: "ListMessage",
