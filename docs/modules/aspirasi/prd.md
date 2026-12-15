@@ -1,22 +1,22 @@
 # PRD — Modul Aspirasi Anonim (PX-02)
 
 **Baseline sumber diperiksa:** 30 November 2026 (WIB), tab `PX-02 Aspirasi Anonim` (gid 402) pada [FR Modul Sistem](https://docs.google.com/spreadsheets/d/1oDqX5oEaxT7wscJVUJHIsRL_y6rlSXeiVOiDTx2hr2Y/edit?gid=402#gid=402) — FR-ASP-001 s.d. 021, semua berstatus *Approved* oleh PM.
-**Status:** implemented dan teruji lokal (CLI + browser lokal, data sintetis). Belum UAT, belum migration ke DEV, belum rilis.
+**Status (Phase 0, 16 Desember 2026):** FR-ASP-001 s.d. 021 memiliki implementasi pada `main@4b8dea71d99b60d250ec24f06856e60656f5c046` sesuai batas dan gap di bawah. Verifikasi lokal (CLI + browser, data sintetis) merupakan catatan historis; audit ini tidak mengulang pengujian, tidak memeriksa migration pada environment aktif, UAT atau rilis. Menu pengirim reguler tetap `Segera hadir`; pengelolaan dan API publik sudah memiliki jalur kode. [PRD utama](../../prd.md) dan [PRD Identity](../identity/prd.md) mengatur kebijakan lintas modul.
 
 ## 1. Keputusan desain (30 November 2026)
 
-Sheet menandai beberapa aktor/kebijakan sebagai "perlu ACC". Atas arahan pengguna (30 Nov 2026) keputusan diambil berdasarkan best practice dan dicatat di sini; PM tetap dapat mengubahnya. Aturan aktor terisolasi di `packages/api/src/modules/identity/identity-policy.ts`.
+Sheet menandai beberapa aktor/kebijakan sebagai "perlu ACC". Atas arahan pengguna (30 Nov 2026) keputusan diambil berdasarkan best practice dan dicatat di sini; PM tetap dapat mengubahnya; kebijakan full administrative access SYSTEM_ADMIN terbaru berlaku tanpa bypass maker-checker atau hak partisipasi. Aturan aktor terisolasi di `packages/api/src/modules/identity/identity-policy.ts`.
 
 | # | Topik | Keputusan | Alasan (best practice) |
 | --- | --- | --- | --- |
 | D1 | Pengirim (FR-ASP-001) | `canSubmitAspiration`: SR aktif dan DT aktif. Maba/penghuni lain ikut **setelah** mereka memiliki akun RESORA; tidak ada formulir publik tanpa login. | Kanal tanpa autentikasi tidak bisa dibatasi per orang (spam/serangan); login hanya dipakai untuk eligibility dan rate limit, bukan disimpan bersama aspirasi. |
-| D2 | Pengelola & moderator (FR-ASP-006..011, 017..020) | `canManageAspiration`: seluruh SR aktif Departemen HCO dan `SUPERADMIN` sah. | Konsisten dengan kewenangan HCO lain; satu departemen bertanggung jawab, akses diperiksa live di server. |
+| D2 | Pengelola & moderator (FR-ASP-006..011, 017..020) | `canManageAspiration`: seluruh SR aktif Departemen HCO dan `SUPERADMIN` sah, termasuk dedicated `SYSTEM_ADMIN`. Administrator dapat mengelola tanpa assignment SR/DT, tetapi tidak dapat mengirim sebagai SR/DT fiktif. | Konsisten dengan kewenangan HCO lain; satu departemen bertanggung jawab, akses diperiksa live di server. |
 | D3 | Publikasi (FR-ASP-012..015) | **Maker-checker:** penerbit harus berbeda dari orang yang terakhir menyimpan teks publik (`ASPIRATION_SELF_PUBLISH`; juga CHECK DB). Teks yang sedang terbit tidak disunting langsung: tarik → sunting → diterbitkan pengelola lain. Penarikan cukup satu orang. | Four-eyes untuk konten publik yang berisiko privasi; tindakan pengamanan (take-down) tidak boleh terhambat persetujuan kedua. |
 | D4 | Kategori (FR-ASP-002) | `SARAN`, `KRITIK`, `APRESIASI`, `KELUHAN` (kode + CHECK DB). | Sesuai usulan FR. |
 | D5 | Tujuan (FR-ASP-003) | Seluruh asrama (umum) atau satu gedung aktif. Pengelompokan penerima per departemen tidak dibuat. | Data gedung sudah ada; routing per departemen menambah aturan akses tanpa kebutuhan terkonfirmasi (YAGNI). |
 | D6 | Status (FR-ASP-010) | `MASUK → DITINJAU → DITINDAKLANJUTI → SELESAI`, plus `DITOLAK` (spam / menyerang privasi / tidak relevan) yang dapat dikembalikan ke Ditinjau. | Status usulan FR; penolakan dapat dikoreksi. |
-| D7 | Anti-spam (FR-ASP-019) | Maks. 3 aspirasi per akun per hari WIB, jeda 60 detik, konstanta di kode. Penghitung hari sebelumnya dihapus otomatis. | Proporsional tanpa mengekspos identitas; minimisasi data. UI konfigurasi ditunda sampai ada kebutuhan nyata. |
-| D8 | Pembukaan identitas (FR-ASP-004) | Sistem **tidak dapat** membuka identitas pengirim, termasuk untuk penyalahgunaan. Penyalahgunaan ditangani dengan penolakan, penanda sensitif, dan rate limit. | Privacy by design: klaim anonim di UI benar secara teknis (FR-ASP-021). |
+| D7 | Anti-spam (FR-ASP-019) | Maks. 3 aspirasi per akun per hari WIB, jeda 60 detik, konstanta di kode. Penghitung hari sebelumnya dihapus ketika kiriman berikutnya diproses. Implementasi jeda saat ini hanya untuk bucket tanggal WIB yang sama (CF-22); target jeda tetap 60 detik, termasuk lintas tengah malam. | Proporsional tanpa mengekspos identitas; minimisasi data. UI konfigurasi ditunda sampai ada kebutuhan nyata. |
+| D8 | Pembukaan identitas (FR-ASP-004) | Aplikasi **tidak menyediakan mekanisme** membuka identitas pengirim, termasuk untuk penyalahgunaan; tidak ada relasi langsung dengan akun. Batas korelasi oleh operator/infrastruktur tetap berlaku (§4). Penyalahgunaan ditangani dengan penolakan, penanda sensitif, dan rate limit. | Privacy by design: minimalkan data identitas dan jelaskan batas anonimitas (FR-ASP-021), bukan menjamin anonimitas absolut. |
 | D9 | Retensi | Aspirasi, catatan, dan riwayat disimpan selama masa operasional; tidak ada hapus permanen dari aplikasi. | Jejak audit moderasi; kebijakan purge mengikuti keputusan retensi sistem (PRD §6.4, masih TBD). |
 
 ## 2. Cakupan FR
@@ -32,14 +32,14 @@ Sheet menandai beberapa aktor/kebijakan sebagai "perlu ACC". Atas arahan penggun
 | 009, 010 | Tombol transisi status; tolak dengan alasan. Optimistic concurrency (`expectedVersion`). |
 | 011 | Catatan internal (tidak pernah dikirim ke API publik). |
 | 012, 013 | "Ajukan publikasi": teks publik terpisah (judul opsional) disunting dari isi asli → `CANDIDATE`; penyusun tercatat (`public_draft_by_user_id`). |
-| 014, 016 | "Terbitkan" oleh pengelola lain (D3) → `PUBLISHED`. API publik `GET /api/public/aspirasi/items` dan `/taxonomy` (tanpa kredensial, cache 60 dtk) hanya mengirim `id, category, categoryLabel, title, body (teks publik), publishedAt`. |
+| 014, 016 | "Terbitkan" oleh pengelola lain (D3) → `PUBLISHED`. API publik `GET /api/public/aspirasi/items` dan `/taxonomy` (tanpa kredensial, `Cache-Control: public, max-age=60, stale-while-revalidate=60`) hanya mengirim `id, category, categoryLabel, title, body (teks publik), publishedAt`. |
 | 015 | "Tarik dari website" dengan alasan → `WITHDRAWN`. |
 | 017 | Riwayat moderasi (audit append-only); entri "Aspirasi masuk" tanpa aktor. |
 | 018 | Ringkasan agregat jumlah per status dan per jenis + jumlah sensitif/terbit. |
 | 019 | Lihat D7; pesan jelas untuk pengirim saat batas tercapai. |
 | 020 | Penanda sensitif + catatan. Aspirasi sensitif/ditolak tidak bisa diajukan/diterbitkan (service + CHECK `aspirations_published_safe`). Yang sedang terbit harus ditarik dulu. |
 
-Integrasi tampilan di landing page (FR-CMS-012) tetap di layanan landing page terpisah; RESORA hanya menyediakan API baca publik.
+Integrasi tampilan di landing page (FR-CMS-012) tetap di layanan landing page terpisah; RESORA menyediakan API baca publik Aspirasi pada `/api/public/aspirasi/{items,taxonomy}` (bukan bagian dari sembilan endpoint CMS `/api/v1/public/cms`). API publik sudah tersedia dalam kode; integrasi konsumen/landing dan cache production belum diverifikasi. Tidak perlu memindahkan ownership moderasi ke CMS.
 
 ## 3. Data (tabel milik modul `aspiration`)
 
@@ -52,26 +52,26 @@ Setiap klaim di sheet kebijakan (`aspiration-submit.tsx` → `PolicyContent`) ha
 - Baris `aspirations` **tidak memiliki** kolom, foreign key, atau audit yang menunjuk akun pengirim. Audit `SUBMITTED` memiliki `actor_user_id = NULL` (dipaksa CHECK).
 - `submitted_at`, `updated_at` awal dan waktu audit kiriman dibulatkan ke menit.
 - Pengirim tidak menerima ID/kode aspirasi.
-- Penghitung dari hari sebelumnya dihapus otomatis saat ada kiriman berikutnya.
+- Penghitung dari hari sebelumnya dihapus dalam transaksi kiriman berikutnya yang berhasil; tidak ada scheduled purge yang terbukti pada jalur ini. `last_submitted_at` counter menyimpan waktu presisi, berbeda dari timestamp aspirasi yang dibulatkan.
 - Anti-spam memakai `aspiration_submission_counters` dengan kunci HMAC-SHA256(secret server, user ID). Tabel ini tidak menyimpan user ID maupun ID aspirasi. Secret = secret auth server (`anonymousKeySecret` di context); rotasi secret mereset penghitung.
-- **Batas yang diketahui:** operator dengan akses database *dan* secret server, atau log infrastruktur (reverse proxy) yang mencatat waktu request per sesi, secara teoretis dapat mengorelasikan waktu kiriman. Aplikasi tidak menulis log per request. Isi tulisan sendiri juga dapat membuka identitas — UI mengingatkan pengirim.
+- **Batas yang diketahui:** operator dengan akses database *dan* secret server, atau log infrastruktur (reverse proxy) yang mencatat waktu request per sesi, secara teoretis dapat mengorelasikan waktu kiriman. Tidak ada relasi akun–aspirasi yang sengaja disimpan service pengiriman. Konfigurasi log aplikasi, proxy, tracing, backup dan akses operator pada environment aktif belum diverifikasi; jangan menjamin ketiadaan log per request. Isi tulisan sendiri juga dapat membuka identitas — UI mengingatkan pengirim.
 
 ## 5. Tindak lanjut
 
 - PM dapat meninjau ulang keputusan D1–D9; perubahan aktor cukup di `identity-policy.ts`.
 - Kebijakan retensi/purge sistem (D9) mengikuti keputusan PRD §6.4.
-- Penerapan migration ke DEV memerlukan persetujuan terpisah.
+- Penerapan migration ke environment tujuan memerlukan persetujuan terpisah; status migration DEV/production tidak diperiksa pada Phase 0.
 - UAT PM, uji perangkat nyata, dan pemeriksaan dark mode manual.
 
 ## 6. User flow frontend terimplementasi (6 Desember 2026)
 
-Bagian ini merekam hasil penelusuran statis kode frontend `resora-v2`, bukan rancangan baru, pengujian browser, bukti layanan tersedia pada suatu environment, atau persetujuan rilis. Status kebutuhan dan keputusan di atas tetap berlaku. Penyebutan izin mengacu pada gate halaman dan respons API yang dipakai UI; otorisasi tetap harus ditegakkan server.
+Bagian ini merekam hasil penelusuran statis kode frontend (snapshot historis `resora-v2`, direkonsiliasi terhadap `Tel-U-Dormitory/resora` pada baseline Phase 0), bukan rancangan baru, pengujian browser, bukti layanan tersedia pada suatu environment, atau persetujuan rilis. Status kebutuhan dan keputusan di atas tetap berlaku. Penyebutan izin mengacu pada gate halaman dan respons API yang dipakai UI; otorisasi tetap harus ditegakkan server.
 
 ### 6.1 Masuk modul dan pembagian akses
 
 1. Pengguna membuka `/aspirasi`. Halaman memeriksa sesi; tanpa sesi diarahkan ke `/login?reason=session`, dan kewajiban mengganti password menuju `/change-password`.
 2. Pemegang `canSubmitAspiration` mendapat formulir kirim. Bila hanya memiliki `canManageAspiration`, halaman mengarahkan ke `/aspirasi/kelola`; tanpa keduanya kembali ke `/dashboard`.
-3. Pengirim yang juga pengelola dapat menekan aksi **Kelola aspirasi masuk**. Halaman daftar dan detail pengelolaan memerlukan `canManageAspiration`; akses langsung tanpa izin kembali ke dashboard.
+3. Pengirim yang juga pengelola dapat menekan aksi **Kelola aspirasi masuk**. Menu pengiriman SR/DT tetap placeholder disabled; menu Kelola aspirasi mengikuti capability HCO/SUPERADMIN dan tersedia pada grup administrasi bagi dedicated SYSTEM_ADMIN. Halaman daftar dan detail pengelolaan memerlukan `canManageAspiration`; akses langsung tanpa izin kembali ke dashboard.
 4. URL detail `/aspirasi/kelola/[aspirationId]` memvalidasi bentuk UUID sebelum merender detail; ID tidak valid menghasilkan halaman tidak ditemukan.
 
 Sumber: [halaman pengiriman](../../../apps/web/src/app/(authenticated)/aspirasi/page.tsx), [halaman kelola](../../../apps/web/src/app/(authenticated)/aspirasi/kelola/page.tsx), [gate detail](../../../apps/web/src/app/(authenticated)/aspirasi/kelola/[aspirationId]/page.tsx).
@@ -123,7 +123,17 @@ Sumber: [kontrol sensitif, catatan dan riwayat](../../../apps/web/src/features/a
 2. Judul opsional: kosong atau minimal 3, maksimal 120 karakter. Isi publik 10–2.000 karakter setelah trim. **Simpan sebagai calon publikasi** nonaktif sampai valid; sukses menyimpan kandidat dan memberi tahu bahwa pengelola lain perlu memeriksa serta menerbitkan.
 3. Pada `CANDIDATE` atau `WITHDRAWN`, **Terbitkan** membuka konfirmasi yang hanya memperlihatkan judul/isi publik. Bila `preparedByViewer`, tombol nonaktif dan UI menjelaskan pemeriksaan oleh pengelola lain. Konfirmasi pengelola lain mengirim publish; sukses memperbarui status menjadi terbit menurut respons berikutnya.
 4. **Batalkan pengajuan** pada kandidat/ditarik langsung mengirim discard, tanpa sheet alasan. **Sunting teks** tersedia selama belum terbit. Aspirasi sensitif/ditolak menyembunyikan kelompok aksi tersebut dan menampilkan alasan blokir.
-5. Pada `PUBLISHED`, pengelola melihat waktu/penerbit dan **Tarik dari website**. Sheet mewajibkan alasan 3–300 karakter; konfirmasi nonaktif di bawah batas minimum. Sukses menampilkan status ditarik/alasan. UI menyatakan dampak cache sekitar 1–2 menit; latensi aktual tidak diukur dalam penelusuran ini.
+5. Pada `PUBLISHED`, pengelola melihat waktu/penerbit dan **Tarik dari website**. Sheet mewajibkan alasan 3–300 karakter; konfirmasi nonaktif di bawah batas minimum. Sukses menampilkan status ditarik/alasan. UI menyatakan dampak cache sekitar 1–2 menit. Origin menghapus item dari query publik setelah withdrawal, tetapi cache mengizinkan 60 detik freshness dan 60 detik stale-while-revalidate; perilaku cache downstream tidak diukur dan bukan jaminan SLA. Lihat CF-23.
 6. Untuk koreksi konten yang sudah terbit, flow UI ialah tarik → sunting teks publik → minta pengelola lain menerbitkan ulang. Isi asli, tujuan, catatan dan riwayat tidak menjadi pratinjau publik. Rendering website publik berada di repository landing page terpisah dan tidak diuji di sini.
 
 Sumber: [sheet publikasi](../../../apps/web/src/features/aspiration/aspiration-manage-detail.tsx).
+
+## 7. Rekonsiliasi Phase 0 dan acceptance target Phase 1 (16 Desember 2026)
+
+- **RBAC:** `identity-policy.ts` (canSubmitAspiration/canManageAspiration), `aspiration.service.ts` (live recheck), dan `navigation.ts` konsisten untuk pengelolaan HCO/SUPERADMIN. Source `navigation.test.ts` sengaja mempertahankan placeholder pengiriman. Tidak mengaktifkan menu reguler dalam revisi ini. Full administrative access tidak membolehkan self-publish atau mengungkap identitas pengirim.
+- **Lifecycle:** transisi rinci pada §6.4 adalah kontrak aktual; maker-checker berlaku untuk publish dari CANDIDATE maupun WITHDRAWN. WITHDRAWN boleh diterbitkan ulang tanpa penyuntingan jika pengelola bukan penyusun terakhir dan item masih aman; bila teks perlu koreksi, tarik → sunting → terbit oleh pengelola lain. Sensitif/ditolak tidak dapat terbit, termasuk oleh SYSTEM_ADMIN.
+- **CF-22 (Medium) — jeda lintas tanggal:** `aspiration.service.ts:166–199` menghapus counter tanggal sebelumnya, lalu conditional upsert berdasarkan `(subjectKey, windowDate)`. Kiriman pertama hari baru tidak memeriksa jeda terhadap hari sebelumnya. Target: pertahankan kuota per tanggal WIB, pastikan jeda minimal 60 detik juga lintas tengah malam secara atomik, dan minimalkan retensi counter. Uji batas 23:59:59/00:00:00 WIB, 59/60 detik, concurrency serta kuota harian.
+- **CF-23 (Medium, rekomendasi hardening) — penarikan dan cache:** `apps/server/src/public-aspiration.ts` menggunakan `max-age=60, stale-while-revalidate=60`. Untuk takedown karena privasi, target rekomendasi ialah revalidasi/invalidasi cache yang terukur dan tidak melayani konten ditarik melebihi batas yang disetujui; jangan menjanjikan penghapusan dari cache/salinan pihak ketiga. Tetapkan SLA bersama PM dan uji origin, CDN serta landing sebelum rilis. Tidak mengubah D3 atau mengklaim withdrawal langsung pada semua cache.
+- **SEC-06 (temuan keamanan existing) — secret bersama:** counter HMAC menggunakan secret auth server. Rekomendasi audit keamanan: secret terpisah dengan domain separation dan rotasi terencana; verifikasi dampak kuota, log, backup, dan pembatasan akses operator. Tidak menyimpan identifier pengirim atau menambah fitur deanonymization.
+- **FG-CMS-01:** tampilan publik Aspirasi pada landing tetap memerlukan verifikasi consumer dan UAT; API publik Aspirasi sudah ada. Retensi D9 tetap TBD.
+- **Bukti:** `aspiration.contracts.ts`, `aspiration.service.ts`, `aspiration-public-read.ts`, `schema/aspiration.ts`, `public-aspiration.ts`, route `/aspirasi/*`, `navigation.test.ts`, `aspiration.integration.test.ts`. Source tests dibaca, tidak dijalankan. Tidak ada perubahan kode, schema atau environment.

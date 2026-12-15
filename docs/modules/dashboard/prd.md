@@ -2,16 +2,18 @@
 
 ## 1. Batas dan sumber
 
-Snapshot **6 Desember 2026**, penelusuran statis frontend `resora-v2`. Persyaratan P1-04 tetap mengikuti [PRD utama](../../prd.md) dan dokumen DASH di folder ini. Dokumen ini menjelaskan perilaku kode, tidak menyatakan UAT/rilis atau menambahkan persetujuan bisnis. Flow dashboard aktor Ditmawa dirinci terpisah pada [PRD Ditmawa](ditmawa-prd.md).
+**Revisi 1 — Phase 0, 15 Desember 2026.** Baseline `Tel-U-Dormitory/resora@4b8dea71d99b60d250ec24f06856e60656f5c046`; snapshot 6 Desember 2026 pada `resora-v2` adalah histori. Penelusuran ulang mencakup route, komponen, capability, source query dan policy backend terkait. Persyaratan P1-04 tetap mengikuti [PRD utama](../../prd.md) dan dokumen DASH di folder ini. Dokumen ini menjelaskan perilaku kode, tidak menyatakan UAT/rilis atau menambahkan persetujuan bisnis. Flow dashboard aktor Ditmawa dirinci terpisah pada [PRD Ditmawa](ditmawa-prd.md).
+
+**Boundary P1-04:** Dashboard RESORA adalah modul frontend yang mengonsumsi ringkasan API pemilik data; bukan aggregator backend Ditmawa. Tidak menambah tabel dashboard. Kalkulasi business rules tetap pada modul sumber; frontend boleh memformat, menghitung rasio presentasi dari hitungan yang sah, dan menyusun visualisasi. [Design System](../../design-system.md) mengikuti baseline teknis v2, Plus Jakarta Sans, shell 1200px (PM-01–03).
 
 Sumber utama: [pemilihan dashboard berdasarkan sesi](../../../apps/web/src/features/identity/server/sr-dashboard.tsx), [metrik API aktual](../../../apps/web/src/features/dashboard/live-dashboard-metrics.tsx), [detail metrik](../../../apps/web/src/features/dashboard/dashboard-metrics.tsx), [mode dan koneksi](../../../apps/web/src/features/dashboard/dashboard-preview-context.tsx).
 
 ## 2. DASH-FE-01 — Membuka Beranda dan memilih cakupan
 
 1. Pengguna membuka `/dashboard` setelah login; sesi tidak ada → login, wajib ganti password → rotasi. Aktor Ditmawa mendapatkan komponen oversight sendiri.
-2. SR, DT dan SYSTEM_ADMIN mendapatkan salam/nama serta badge aktor. Mode manajemen tersedia jika sesi mempunyai `canManageBroadcast`, `canAccessPenilaianWorkspace`, atau SUPERADMIN; akun ini default ke Manajemen, lainnya Personal.
-3. Pilih Personal/Manajemen untuk mengganti `?mode=`. Mode yang tidak diizinkan/tidak dikenal jatuh ke default yang diizinkan; pilihan mode tidak memberi hak baca backend baru.
-4. Metrik mengambil data dari API modul sumber secara terpisah. Penilaian dibaca untuk SR/SUPERADMIN, Pelanggaran untuk SR/SUPERADMIN; query kepanitiaan/kehadiran pribadi hanya berjalan pada mode Personal. DT tidak diberi metrik Penilaian/Pelanggaran aktual oleh props halaman.
+2. SR, DT dan SYSTEM_ADMIN mendapatkan salam/nama serta badge aktor. Mode manajemen **pada kode saat ini** tersedia jika sesi mempunyai `canManageBroadcast`, `canAccessPenilaianWorkspace`, atau SUPERADMIN; akun ini default ke Manajemen, lainnya Personal. Ini gate presentasi, bukan bukti seluruh data manajemen berizin. `SYSTEM_ADMIN` saat ini masih dapat memilih Personal; target kebijakan PM 15 Desember: administratif lintas modul tanpa peran peserta SR/DT palsu (CF-14).
+3. Pilih Personal/Manajemen untuk mengganti `?mode=`. Mode yang tidak diizinkan/tidak dikenal jatuh ke default yang diizinkan; pilihan mode tidak memberi hak baca backend baru. Target: kemampuan tiap kartu/detail/ekspor mengikuti capability modul sumber dan periode/status data, termasuk pembatasan pra-final Penilaian; jangan mengartikan izin broadcast sebagai izin semua data manajemen (CF-14).
+4. Metrik mengambil data dari API modul sumber secara terpisah. Penilaian dibaca untuk SR/SUPERADMIN, Pelanggaran untuk SR/SUPERADMIN; query kepanitiaan/kehadiran pribadi hanya berjalan pada mode Personal. DT tidak diberi metrik Penilaian/Pelanggaran aktual oleh props halaman. Query personal membership dan kehadiran di `live-dashboard-metrics.tsx` serta `dashboard-committee-card.tsx` hanya menguji mode/fixture, belum menguji eligibility peserta; SYSTEM_ADMIN dapat memicu query pribadi lewat mode tersebut. Backend tetap menentukan akses; hasil audit tidak menunjukkan impersonasi atau kebocoran.
 5. Offline menampilkan banner bahwa data yang sudah dimuat mungkin belum terbaru. Sumber yang loading/gagal/tidak tersedia tampil sebagai state sendiri; tidak ada transaksi simpan data pada ringkasan dashboard.
 6. Halaman runtime menetapkan `previewFixtures=null` dan `simulateRequests=false`. Komponen bernama PreviewProvider juga mengatur mode URL dashboard aktual; namanya bukan bukti seluruh dashboard adalah demo.
 
@@ -48,7 +50,7 @@ Sumber utama: [pemilihan dashboard berdasarkan sesi](../../../apps/web/src/featu
 1. Pada mode Personal dengan summary Penilaian ready dan nilai final bukan null, ikon `Unduh Rekap Penilaian Pribadi (CSV)` muncul pada kartu statistik; CTA yang sama tersedia pada detail Penilaian.
 2. Klik → frontend meminta `penilaian.exportRecapCsv` untuk periode summary dan `aggregateOnly=false`; tombol loading/disabled selama permintaan.
 3. Respons filename/content diteruskan ke utilitas unduh CSV. Gagal → toast pesan error, tombol kembali aktif.
-4. Ini CSV rekap pribadi aktual; bukan ekspor seluruh dashboard atau ekspor PDF/Excel produksi.
+4. Ini pemanggilan ekspor CSV aktual, bukan ekspor seluruh dashboard atau ekspor PDF/Excel produksi. **CF-17 — scope tidak konsisten dengan label:** `exportEvaluationRecapCsv` memakai `getEvaluationRecapList` dan `applyScopeAndFilters`; jika `canViewFinalAllMembers` bernilai true, hasil tidak dibatasi ke user sendiri. Pemanggilan Dashboard tidak memasok target pribadi. Pengelola eligible berpotensi menerima beberapa/seluruh baris yang berizin pada CTA berlabel pribadi. Target: API/export scope personal eksplisit berdasarkan identitas sesi, bukan filter nama di frontend; ekspor manajemen terpisah dengan label/capability yang jelas. Ini bukan bukti ekspor kepada aktor tanpa izin.
 
 ## 7. DASH-FE-06 — Menindaklanjuti shortcut
 
@@ -81,6 +83,18 @@ Sumber: [dialog ekspor contoh](../../../apps/web/src/features/dashboard/dashboar
 
 - Komponen mendukung fixture sintetis dan skenario loading/error/offline untuk pengembangan; bila fixture dipasang, UI memberi label `Preview sintetis · Bukan data nyata`. Halaman `/dashboard` saat ini tidak memasok fixture atau pemilih skenario.
 - `Ekspor contoh` PDF/XLSX hanya aktif bila fixture ada, mode manajemen, izin mode tersedia, data ready dan metadata ekspor tersedia. Dialog memilih format yang diizinkan, periode contoh terkunci, request dapat dibatalkan ketika ditutup, lalu mengunduh file contoh. Kode ini bukan fitur ekspor PDF/XLSX live.
+- Kebutuhan ekspor PDF/Excel untuk manajemen sesuai baseline PM tetap dipertahankan sebagai implementation gap; preview sintetis tidak memenuhi acceptance. Tidak ada perluasan izin data sensitif melalui Dashboard; gunakan policy modul sumber.
 - Tidak ada filter global periode lintas modul pada Beranda SR/DT/admin: Penilaian mengikuti periode evaluasi dari sumber, kehadiran mengikuti periode menjabat, Pelanggaran mengikuti bulan berjalan.
 - Modul Sarana, Prestasi, Projects, dan survei/fitur mendatang yang disabled di launcher tidak mempunyai flow operasional hanya karena labelnya ada. Inventaris lengkap dan batas modul ada pada [peta flow frontend](../../frontend-user-flows.md).
 - Penelusuran tidak menjalankan browser, API, ekspor aktual, database, atau UAT. Flow mendeskripsikan kode pada tanggal snapshot; data dan keberhasilan runtime belum diverifikasi dalam pekerjaan ini.
+
+## 11. Phase 0 — target dan temuan audit kode
+
+| ID | Bukti / kondisi saat ini | Target verifikasi Phase 1 |
+| --- | --- | --- |
+| CF-13 | `identity-policy.ts:36–44`, `dashboard.router.ts`, `ditmawa/layout.tsx`: oversight Ditmawa khusus DITMAWA | Sediakan akses baca administratif SYSTEM_ADMIN ke oversight sesuai keputusan full access; tidak menyamar sebagai DITMAWA, tidak memperluas hak Ditmawa/SR/DT biasa. Lihat PRD Ditmawa. |
+| CF-14 | `sr-dashboard.tsx`, `dashboard-preview-context.tsx`, `live-dashboard-metrics.tsx`: mode manajemen memakai capability gabungan; mode personal dapat dipilih admin, query personal belum seluruhnya participant-gated | Pisahkan eligibility mode, per-metrik, scope ekspor dan participant query. SYSTEM_ADMIN tidak membutuhkan data pribadi SR/DT; backend tetap final authority. |
+| CF-17 | `live-dashboard-metrics.tsx:148–164` memanggil `penilaian.exportRecapCsv` tanpa target pribadi; `penilaian-analytics.service.ts` menentukan scope berdasarkan hak baca rekap | CTA personal selalu menghasilkan hanya rekap akun peserta sendiri; ekspor organisasi merupakan aksi terpisah dan berizin. Uji SR biasa, Inti, KADEP, HCO dan administrator. |
+| FG-DASH-01 | Detail kehadiran Manajemen masih fallback dan Kebersihan belum terhubung; PDF/Excel live belum tersedia | Pertahankan requirement dan gunakan public API modul sumber, bukan fixture atau perhitungan bisnis di FE. |
+
+CF-05 (matriks poin kehadiran) tetap berlaku untuk tautan modul Penilaian. Audit ini tidak menjalankan browser, API, database, unit/integration test atau ekspor. Tidak mengubah source code. Target teknis baru adalah rekomendasi audit atas baseline PM, bukan hasil implementasi.

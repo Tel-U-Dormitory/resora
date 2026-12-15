@@ -1,7 +1,7 @@
 # PRD — Modul Manajemen Dorm Team (DT)
 
 **Modul:** P2-04 Manajemen DT  
-**Baseline sumber diperiksa:** 28 November 2026 (WIB)  
+**Baseline requirement:** 28 November 2026 (WIB); audit Phase 0: 16 Desember 2026 WIB, `main@4b8dea71d99b60d250ec24f06856e60656f5c046`  
 **Pengelola utama yang ditetapkan:** Departemen **Adaptif** (`ADAPTIF`) dan `SUPERADMIN` sah  
 **Aktor baru yang ditetapkan:** `DT` (Dorm Team — pembantu bawahan Senior Resident)  
 **Status dokumen:** PRD modul untuk MVP Manajemen DT berdasarkan tab `P2-04 Manajemen DT` pada spreadsheet *FR Modul Sistem* serta arahan implementasi MVP (Pengelola = Departemen Adaptif, Role = `DT`); bukan bukti UAT atau rilis produksi. Item bertanda **TBD** atau bergantung pada modul **PX** diisolasi dari implementasi MVP.
@@ -11,7 +11,7 @@
 ## 1. Sumber dan batas dokumen
 
 - [FR Modul Sistem — Tab P2-04 Manajemen DT](https://docs.google.com/spreadsheets/d/1oDqX5oEaxT7wscJVUJHIsRL_y6rlSXeiVOiDTx2hr2Y/edit#gid=204): `A1:G23` (`FR-DT-001` s.d. `FR-DT-022`).
-- [PRD sistem](../../prd.md), [Technical Architecture](../../architecture.md), [Data Ownership](../../module-data-ownership.md), [ADR 0006](../../decisions/0006-modular-monolith.md), dan [Design System RESORA v1.1](../../design-system.md) berlaku penuh untuk autentikasi, otorisasi server-side, isolasi kepemilikan tabel domain, dan standar UI/UX.
+- [PRD sistem](../../prd.md), [Technical Architecture](../../architecture.md), [Data Ownership](../../module-data-ownership.md), [ADR 0006](../../decisions/0006-modular-monolith.md), dan [Design System RESORA (baseline teknis v2, PM-01–03)](../../design-system.md) berlaku penuh untuk autentikasi, otorisasi server-side, isolasi kepemilikan tabel domain, dan standar UI/UX.
 - Referensi arahan pengguna (28 November 2026):
   1. Pengelola DT adalah **Departemen Adaptif** (`departmentCode = 'ADAPTIF'`).
   2. Dibuat **role `DT`** sebagai aktor pembantu bawahan SR (`actor = 'DT'`).
@@ -63,7 +63,7 @@ Seluruh 22 FR pada tab `P2-04 Manajemen DT` dipetakan ke cakupan **MVP** atau **
 | `FR-DT-014` | Lihat event dan kepanitiaan yang diikuti DT | **Ya (MVP)** | Tampil pada halaman detail DT (`ADAPTIF`) dan workspace/portal DT (`/dt`) untuk diri sendiri | Hanya event `PUBLISHED`/`CLOSED` yang mengundang DT dan kepanitiaan tempat DT terdaftar |
 | `FR-DT-015` | Akses modul berita acara harian sesuai hak akses DT | **Di luar MVP (Dependensi PX)** | Menu sidebar DT tampil sebagai `"Segera hadir"` (`#berita-acara-harian`); akses DT ke `/berita-acara` belum diaktifkan | Menunggu keputusan kewenangan DT atas modul Berita Acara Harian (`PX-03`) |
 | `FR-DT-016` | Buat atau ikut mengelola catatan harian hanya jika diberi kewenangan | **Di luar MVP (Dependensi PX)** | Ditunda hingga keputusan kewenangan DT disahkan | Menunggu keputusan kewenangan draft vs submit penuh |
-| `FR-DT-017` | Kirim aspirasi anonim melalui fitur yang diperuntukkan bagi DT | **Di luar MVP (Dependensi PX)** | Menu sidebar DT tampil sebagai `"Segera hadir"` (`#aspirasi-anonim`); akses DT ke `/aspirasi` masih dinonaktifkan di navigasi | Menunggu aktivasi menu `PX-02 Aspirasi Anonim` untuk DT |
+| `FR-DT-017` | Kirim aspirasi anonim melalui fitur yang diperuntukkan bagi DT | **Di luar MVP (Dependensi PX)** | Menu sidebar DT tampil sebagai `"Segera hadir"` (`#aspirasi-anonim`); route `/aspirasi` dan policy `canSubmitAspiration` menerima DT eligible, tetapi entri navigasi belum aktif | Menunggu keputusan rilis/aktivasi menu `PX-02 Aspirasi Anonim` untuk DT; kemampuan route/API sudah tersedia |
 | `FR-DT-018` | Lihat status aktif atau berakhirnya keanggotaan DT sendiri | **Ya (MVP)** | `DT` aktif melihat status keanggotaan aktif, masa berlaku, penugasan, dan riwayat periode terdahulu di `/dt` & `/profile`. Jika seluruh keanggotaan berakhir, layar login menampilkan pesan khusus bahwa masa keanggotaan DT telah berakhir | Mantan DT tanpa keanggotaan aktif tidak diberi sesi login |
 | `FR-DT-019` | Cabut akses khusus DT saat masa keanggotaannya berakhir | **Ya (MVP)** | Otomatis di server (`getActiveIdentity` mengecek `status = 'ACTIVE'` & tanggal `startsOn..endsOn` WIB) + pencabutan sesi segera saat Adaptif mengakhiri/mengarsipkan keanggotaan | Revalidasi setiap request dan sesi |
 | `FR-DT-020` | Arsipkan riwayat DT yang sudah tidak aktif tanpa menghapus data historis | **Ya (MVP)** | Pengelola DT dapat mengarsipkan (`ARCHIVED`) keanggotaan berstatus `ENDED` atau melewati `endsOn`; data histori absensi, kepanitiaan, penugasan, dan audit tetap tersimpan | Tidak ada penghapusan fisik |
@@ -72,7 +72,7 @@ Seluruh 22 FR pada tab `P2-04 Manajemen DT` dipetakan ke cakupan **MVP** atau **
 
 ### Di luar scope MVP (Guardrails)
 
-1. **Modul PX (`FR-DT-015`, `016`, `017`):** Modul Berita Acara Harian (`PX-03`) dan Aspirasi Anonim (`PX-02`) sudah tersedia di backend/web, tetapi entri navigasinya untuk DT (dan SR) saat ini dinonaktifkan dengan badge `"Segera hadir"`; akses DT ke fitur tersebut belum diaktifkan.
+1. **Modul PX (`FR-DT-015`, `016`, `017`):** Modul Berita Acara Harian (`PX-03`) dan Aspirasi Anonim (`PX-02`) sudah tersedia di backend/web, tetapi entri navigasinya untuk DT (dan SR) saat ini dinonaktifkan dengan badge `"Segera hadir"`; akses DT ke Berita Acara belum diaktifkan, sedangkan route/API Aspirasi sudah mengizinkan DT eligible. Placeholder navigasi bukan bukti penolakan API. PM-05 mempertahankan placeholder Berita Acara; status rilis Aspirasi dibahas pada Batch 7.
 2. **Skor poin partisipasi DT (`FR-DT-012`):** Catatan FR menyatakan *"Skor poin partisipasi belum disepakati"*. Rekap MVP menampilkan jumlah kehadiran, status ketepatan waktu, dan keterlibatan kepanitiaan **tanpa** rumus skor poin otomatis.
 3. **Validasi wajib penghuni aktif (`FR-DT-002`):** RESORA belum memiliki direktori master mahasiswa/penghuni. Pendaftaran calon DT menggunakan input manual tervalidasi tanpa validasi ke master mahasiswa.
 4. **Penilaian Kinerja SR (`penilaian` / P1-01) & Broadcast SR (`broadcast`):** `DT` adalah pembantu bawahan SR, bukan subjek evaluasi KPI SR (`sr_profiles` / `sr_period_memberships`) dan tidak otomatis memperoleh hak baca pengumuman internal SR (`canReadBroadcast`) maupun `Pelanggaran`/`Penilaian SR`.
@@ -115,7 +115,7 @@ Semua otorisasi ditegakkan di server pada setiap prosedur tRPC dan pemeriksaan i
 
 ### 5.3 Perpanjangan, Pengakhiran, Pengarsipan, dan Pencabutan Akses (`FR-DT-005`, `018`–`020`)
 
-1. **Perpanjang periode (`extend`):** hanya berlaku untuk keanggotaan `ACTIVE` (termasuk yang telah melewati `endsOn` namun belum diarsipkan/diakhiri) dengan `newEndsOn > currentEndsOn` dan `reason` opsional/wajib. Riwayat periode sebelumnya tetap tercatat dalam audit before/after.
+1. **Perpanjang periode (`extend`):** hanya berlaku untuk keanggotaan `ACTIVE` (termasuk yang telah melewati `endsOn` namun belum diarsipkan/diakhiri) dengan `newEndsOn > currentEndsOn` dan `reason` wajib (1–500 karakter menurut `extendDtPeriodSchema`). Riwayat periode sebelumnya tetap tercatat dalam audit before/after.
 2. **Akhiri keanggotaan (`end`):** berlaku untuk status `ACTIVE`; wajib `reason` non-kosong; mengubah status menjadi `ENDED`, menyimpan `endedAt` dan `endedReason`, **segera menghapus sesi Better Auth** pengguna tersebut (jika tidak ada keanggotaan aktif lain), dan menutup penugasan berjalan.
 3. **Arsipkan (`archive`):** berlaku untuk keanggotaan `ENDED` (atau `ACTIVE` yang `endsOn < today` / `REJECTED`); mengubah status menjadi `ARCHIVED`, mencabut sesi aktif jika masih ada, dan mempertahankan seluruh data keanggotaan, riwayat penugasan, audit, kepanitiaan, serta rekor kehadiran untuk audit historis.
 4. **Pencabutan otomatis (`FR-DT-019`):** `getActiveIdentity` memeriksa keanggotaan `ACTIVE` dengan rentang tanggal Jakarta (`startsOn <= today <= endsOn`) pada setiap permintaan terautentikasi dan pembuatan sesi login. Begitu melewati `endsOn`, akses ditolak seketika tanpa menunggu cron job.
@@ -173,7 +173,7 @@ Semua otorisasi ditegakkan di server pada setiap prosedur tRPC dan pemeriksaan i
 
 ## 8. User flow frontend terimplementasi (6 Desember 2026)
 
-Bagian ini merupakan snapshot hasil baca kode frontend `resora-v2`, bukan perubahan persetujuan bisnis, hasil transaksi nyata, UAT atau rilis. Flow memakai query/mutasi tRPC yang terhubung ke modul DT dan modul terkait; tidak memakai data demonstrasi. Pembatasan tombol/halaman menjelaskan perilaku frontend dan tidak menggantikan otorisasi API.
+Bagian ini merupakan snapshot awal hasil baca kode frontend `resora-v2` (historis), dengan koreksi Phase 0 terhadap `main@4b8dea7`, bukan perubahan persetujuan bisnis, hasil transaksi nyata, UAT atau rilis. Flow memakai query/mutasi tRPC yang terhubung ke modul DT dan modul terkait; tidak memakai data demonstrasi. Pembatasan tombol/halaman menjelaskan perilaku frontend dan tidak menggantikan otorisasi API.
 
 ### 8.1 Masuk sebagai pengelola atau anggota DT
 
@@ -239,7 +239,7 @@ Bagian ini merupakan snapshot hasil baca kode frontend `resora-v2`, bukan peruba
 
 ### 8.7 Reset password dan kredensial sementara oleh pengelola DT
 
-1. Pada ACTIVE, pilih **Reset password**. Konfirmasi menjelaskan sesi aktif akan dicabut dan anggota wajib mengganti password ketika login. Kolom alasan bersifat opsional/default; handler reset ini mengirim membership ID, tidak meneruskan isi alasan ke mutasi.
+1. Pada ACTIVE, pilih **Reset password**. Konfirmasi menjelaskan sesi aktif akan dicabut dan anggota wajib mengganti password ketika login. Kolom alasan bersifat opsional/default; handler reset ini mengirim membership ID, tidak meneruskan isi alasan ke mutasi. Backend `resetDtPassword` menggunakan alasan tetap `Reset password akun DT oleh pengelola`. **CF-20:** UI tidak boleh memberi kesan alasan yang diketik akan tersimpan. Target audit: hilangkan input yang tidak digunakan atau teruskan alasan yang sah melalui kontrak dan audit; rekomendasi minimum adalah hilangkan field yang tidak digunakan bila tidak ada requirement alasan khusus.
 2. **Reset password** menunggu API; jika berhasil membuka dialog kredensial sementara, menyegarkan data dan menutup konfirmasi. Error ditampilkan melalui toast.
 3. Dialog kredensial hasil aktivasi/reset memperlihatkan nama, NIM sebagai username, email dan password sementara read-only. **Salin** memakai clipboard; sukses menampilkan Tersalin dan petunjuk pembagian privat, gagal menawarkan salin manual.
 4. **Selesai** menghapus dialog dari state. UI menyatakan password tampil sekali dan tidak bisa dilihat kembali melalui dialog ini; tidak ada pengiriman email/WA otomatis atau penyimpanan credential alternatif oleh flow frontend.
@@ -272,7 +272,7 @@ Bagian ini merupakan snapshot hasil baca kode frontend `resora-v2`, bukan peruba
 **Aktor/titik masuk:** SUPERADMIN melalui `/admin/users`, kategori **Akun DT**. Layout admin mengarahkan pengguna non-SUPERADMIN ke dashboard. Ini flow pemeliharaan akun Identity/DT yang berbeda dari arsip keanggotaan pada §8.6.
 
 1. Pilih **Akun DT**; UI mengambil snapshot akun DT dan referensi gedung, disimpan dalam cache sesi query tanpa refetch otomatis saat fokus/reconnect. Cari nama/NIM/email secara lokal, filter gedung dan status aktif/nonaktif, lalu gunakan pagination 20 akun per halaman. **Perbarui data akun DT** memuat snapshot baru.
-2. Loading/error dengan **Coba kembali** serta tidak ada hasil ditangani. Hasil kosong berfilter menawarkan **Hapus filter**; tanpa filter menawarkan **Daftarkan di Kelola DT**. FAB **Kelola keanggotaan DT** menuju `/dt`; pembuatan calon tidak dilakukan pada panel akun ini.
+2. Loading/error dengan **Coba kembali** serta tidak ada hasil ditangani. Hasil kosong berfilter menawarkan **Hapus filter**; tanpa filter menawarkan **Daftarkan di Kelola DT**. FAB **Kelola keanggotaan DT** menuju `/dt`; pembuatan calon tidak dilakukan pada panel akun ini. Backend juga menyediakan `dt.adminCreateAccount` untuk SUPERADMIN: membuat akun baru dan membership ACTIVE atomik tanpa tahap CANDIDATE; ini jalur administratif berbeda, bukan pendaftaran ulang calon. Keterjangkauan CTA direct-create dari UI aktif belum dipastikan pada audit ini.
 3. **Edit data akun DT** membuka modal nama, email, status aktif, serta gedung hanya untuk membership ACTIVE/CANDIDATE. Nama wajib maksimum 200, email wajib bertipe email, dan gedung wajib ketika field itu tersedia. NIM tidak dapat diubah dari modal ini.
 4. **Simpan perubahan** mengirim data beserta `expectedUpdatedAt` snapshot; UI mencegah submit ganda dan menonaktifkan kontrol selama pending. Sukses menyegarkan query admin/DT, menutup modal dan memberi toast; konflik/kesalahan API tampil via toast untuk pemulihan pengguna.
 5. Ikon **Arsipkan akun DT** hanya menjalankan aksi jika akun aktif; akun yang sudah diarsipkan diberi penanda nonaktif. Dialog **Nonaktifkan akun DT?** menjelaskan sesi dicabut dan riwayat disimpan, serta dapat diaktifkan kembali melalui Edit. Konfirmasi **Nonaktifkan akun DT** mengirim versi snapshot, kemudian refresh/toast. Ini penonaktifan akun, bukan penghapusan riwayat membership.
@@ -283,4 +283,15 @@ Bagian ini merupakan snapshot hasil baca kode frontend `resora-v2`, bukan peruba
 
 ### 8.11 Batas verifikasi dan cakupan yang belum menjadi flow frontend
 
-Semua flow ini diperiksa dari route, state, kontrol, handler dan pesan di kode. Tidak ada browser, login, reset password, pengiriman credential, database, perubahan environment atau data nyata yang dijalankan. Ketepatan tampilan/perangkat, otorisasi lintas akun dan keberhasilan mutasi belum dibuktikan runtime. Form daftar/penugasan tidak menyediakan pemilih departemen; rekap tidak menyediakan skor poin partisipasi atau ekspor; integrasi PX dan keputusan bisnis di luar MVP tetap mengikuti guardrail PRD. Field dialog berada pada state komponen, tanpa flow pemulihan draft setelah reload yang dinyatakan terimplementasi.
+Semua flow ini diperiksa dari route, state, kontrol, handler dan pesan di kode. Tidak ada browser, login, reset password, pengiriman credential, database, perubahan environment atau data nyata yang dijalankan. Ketepatan tampilan/perangkat, otorisasi lintas akun dan keberhasilan mutasi belum dibuktikan runtime. Form daftar/penugasan tidak menyediakan pemilih departemen; rekap tidak menyediakan skor poin partisipasi atau ekspor; integrasi PX dan keputusan bisnis di luar MVP tetap mengikuti guardrail PRD yang telah direkonsiliasi (Aspirasi route/API eligible, menu placeholder; Berita Acara DT pending). Field dialog berada pada state komponen, tanpa flow pemulihan draft setelah reload yang dinyatakan terimplementasi.
+
+## 9. Phase 0 — Rekonsiliasi current baseline
+
+- **RBAC:** `identity-policy.ts:47–55`, `dt-policy.ts`, dan route `/dt` konsisten menerima semua SR Adaptif eligible dan SUPERADMIN sah untuk administrasi. SYSTEM_ADMIN tidak memerlukan assignment SR/DT. Hak administratif tidak menciptakan keanggotaan, undangan, check-in, atau riwayat pribadi palsu.
+- **Lifecycle:** status efektif dihitung dari status tersimpan dan tanggal WIB; `extendDtPeriod` hanya menerima ACTIVE dengan tanggal akhir baru lebih besar, termasuk ACTIVE yang sudah expired. `archiveDtMembership` menerima ENDED, EXPIRED, REJECTED; menutup riwayat assignment dan mencabut sesi akun. Jangan menyamakan nonaktif akun dengan arsip membership. Audit dampak pencabutan sesi jika akun memiliki keanggotaan historis lain pada Phase 1.
+- **Kredensial:** aktivasi mengembalikan password sementara; gate aktual Identity membedakan `mustChangePassword` dan `passwordResetRequired`. DT biasa tidak dipaksa rotasi hanya karena flag pertama; reset administratif wajib rotasi. Jangan mengklaim pengiriman kredensial atau password plaintext tersimpan. CF-20 merujuk reset reason yang tidak diteruskan, bukan bukti audit reset hilang.
+- **Jalur admin langsung:** `packages/api/src/transport/dt.router.ts:106–109` dan `dt.service.ts:504–622` menyediakan direct create untuk SUPERADMIN; verifikasi discoverability UI pada Phase 1. Pendaftaran ulang DT lama tetap melalui lifecycle calon yang sah.
+- **Identitas:** kartu verifikasi QR publik `/i/[token]` adalah fitur Identity terpisah yang mendukung SR/DT sesuai status; rujuk PRD Identity. Bukan token absensi, login, atau izin akses admin; tidak menambah FR penilaian DT.
+- **Integrasi:** DT eligible dapat mengakses route/API Aspirasi dan pendaftaran yang tersedia; menu tetap placeholder. Berita Acara DT belum eligible. DT tidak memperoleh poin partisipasi otomatis, privilege SR, akses pengumuman internal SR, atau Penilaian SR. Pertahankan semua FR-DT-001–FR-DT-022 dan AC01–AC10, termasuk dependensi yang masih pending.
+- **Desain:** baseline PM-01–03 adalah Plus Jakarta Sans, breakpoint shell 1200px, token v2; rekonsiliasi visual pada P0.4 dan audit kode berikutnya.
+- `implementation.md` tidak diubah. Ini hasil baca source, bukan verifikasi UAT, runtime, database, credential handoff, atau deployment.

@@ -2,7 +2,7 @@
 
 ## 1. Batas dokumentasi
 
-Snapshot **8 Desember 2026**, berdasarkan route dan handler pada `resora-v2`. Dokumen ini merinci antarmuka terimplementasi dan melengkapi [foundation](foundation.md), [spesifikasi draf](inspection-drafts.md), dan [PRD utama](../../prd.md). Ketiganya tetap menjadi rujukan persyaratan; observasi kode tidak mengubah persetujuan bisnis.
+Snapshot awal **8 Desember 2026** (`resora-v2` historis); direkonsiliasi pada Phase 0 (16 Desember 2026 WIB) terhadap `main@4b8dea71d99b60d250ec24f06856e60656f5c046`. Dokumen ini merinci antarmuka terimplementasi dan melengkapi [foundation](foundation.md), [spesifikasi draf](inspection-drafts.md), dan [PRD utama](../../prd.md). Ketiganya tetap menjadi rujukan persyaratan; observasi kode tidak mengubah persetujuan bisnis.
 
 ## 2. Akses dan peta halaman
 
@@ -12,7 +12,7 @@ Snapshot **8 Desember 2026**, berdasarkan route dan handler pada `resora-v2`. Do
 | `/kebersihan-kamar/inspeksi/<periodId>/<roomId>` | Gerbang SR yang sama; eligibilitas target juga bergantung respons API | Isi/lanjutkan draf atau baca laporan terkirim |
 | `/kebersihan-kamar/periode` | Route memeriksa sesi/rotasi; komponen menunggu `management`, `null` berarti tidak berhak | Membuat atau mengubah periode inspeksi |
 
-Sumber: [workspace route](../../../apps/web/src/app/(authenticated)/kebersihan-kamar/page.tsx), [route inspeksi](../../../apps/web/src/app/(authenticated)/kebersihan-kamar/inspeksi/[periodId]/[roomId]/page.tsx), [route pengelolaan](../../../apps/web/src/app/(authenticated)/kebersihan-kamar/periode/page.tsx). Tombol pengelolaan pada workspace mengikuti `canManage` dari API; pada navigasi sidebar, `SUPERADMIN` juga memiliki entri **Kebersihan Kamar** (`/kebersihan-kamar/periode`) di grup **Senior Resident**. Ini bukan klaim bahwa setiap SR atau setiap pemilik URL berhak mengelola periode; backend tetap menentukan izin dan cakupan gedung.
+Sumber: [workspace route](../../../apps/web/src/app/(authenticated)/kebersihan-kamar/page.tsx), [route inspeksi](../../../apps/web/src/app/(authenticated)/kebersihan-kamar/inspeksi/[periodId]/[roomId]/page.tsx), [route pengelolaan](../../../apps/web/src/app/(authenticated)/kebersihan-kamar/periode/page.tsx). Tombol pengelolaan pada workspace mengikuti `canManage` dari API; pada navigasi sidebar, `SUPERADMIN` juga memiliki entri **Kebersihan Kamar** (`/kebersihan-kamar/periode`) di grup **Senior Resident**. Ini bukan klaim bahwa setiap SR atau setiap pemilik URL berhak mengelola periode; backend tetap menentukan izin dan cakupan gedung. `canManagePeriods` menerima KADEP Adaptif, SUPERADMIN sah, atau identitas operasional dengan grant aktif `CLEAN_DORM_PERIOD_MANAGE`. `hasCleanDormPeriodGrant` memeriksa grant yang belum dicabut; provisioning melalui katalog/API/UI Identity belum tersedia (PM-04/CF-03). Target yang disetujui adalah integrasi grant/revoke teraudit, tanpa mengarang eligibility penerima/penerbit sebelum ditetapkan.
 
 ## 3. CD-01 — Memilih periode dan kamar
 
@@ -51,7 +51,7 @@ Sumber: [InspectionDraftForm dan CleanDormInspection](../../../apps/web/src/feat
 7. Bila `attachmentsAvailable=false`, tombol tambah tidak tersedia dan tampil peringatan penyimpanan media belum dikonfigurasi. UI tetap mewajibkan media toilet/kamar untuk final; tidak ada bypass kelengkapan saat penyimpanan tidak tersedia.
 8. Selama ada unggahan, aksi simpan/final dan input penilaian yang menggunakan state busy tidak dapat digunakan. Status error file sendiri tidak otomatis dihitung sebagai media siap.
 
-**Batas penguncian kontrol:** tombol tambah/hapus media memakai `editable`, bukan `busy`. Karena itu kontrol media dapat tetap tersedia selama mutasi simpan/final berlangsung; jangan menganggap seluruh form terkunci seragam. Sesudah respons sukses, daftar media diisi ulang dari hasil server.
+**Batas penguncian kontrol:** tombol tambah/hapus media memakai `editable`, bukan `busy`. Karena itu kontrol media dapat tetap tersedia selama mutasi simpan/final berlangsung; jangan menganggap seluruh form terkunci seragam. Respons sukses simpan mengganti daftar media dari hasil server. **CF-18:** perubahan media yang dibuat setelah snapshot submit berpotensi hilang atau menjadi upload tak terpasang. Target Phase 1: kontrol dan handler tambah/hapus media harus menolak interaksi selama save/finalize pending, tanpa merusak mekanisme unggah paralel yang sah; uji perubahan terlambat dan kegagalan request.
 
 ## 6. CD-04 — Menyimpan dan melanjutkan draf
 
@@ -78,10 +78,10 @@ Sumber: [CleanDormManagement](../../../apps/web/src/features/clean-dorm/period-m
 
 1. Pengelola memilih `Kelola periode` dari workspace, atau membuka `/kebersihan-kamar/periode`. Komponen memuat akses management; `null` menampilkan tidak memiliki akses dan tidak membuka form. Query gagal menyediakan retry.
 2. Isi Nama periode (wajib, maksimum 120), Mulai (WIB), Selesai (WIB), dan centang gedung yang diperiksa. Tanggal memakai input datetime-local termasuk detik, dikonversi dari WIB ke ISO saat dikirim.
-3. Pilih minimal satu gedung. UI menerangkan cakupan adalah kamar aktif (`is_active = true`) pada gedung terpilih saat disimpan; kamar nonaktif otomatis dikecualikan dari target periode baru. Tidak ada pemilih kamar individual dalam form ini.
+3. Pilih minimal satu gedung. Backend menolak gedung nonaktif atau gedung tanpa kamar aktif; target dibuat atomik bersama periode. UI menerangkan cakupan adalah kamar aktif (`is_active = true`) pada gedung terpilih saat disimpan; kamar nonaktif otomatis dikecualikan dari target periode baru. Tidak ada pemilih kamar individual dalam form ini.
 4. `Simpan periode` memvalidasi selesai harus sesudah mulai serta minimal satu gedung. Kesalahan tampil di area tanggal/gedung; permintaan tidak dikirim.
 5. Data valid dikirim melalui createPeriod, tombol menunjukkan `Menyimpan…`. Sukses menginvalidasi query, mereset form ke mode tambah, dan menampilkan toast `Periode disimpan`.
-6. Daftar kanan/bawah menampilkan nama, badge status, jadwal dan `Ubah`. Jika belum ada periode, tampil empty state. Tidak ada tombol publish/open/close manual; UI menampilkan status dari API.
+6. Daftar kanan/bawah menampilkan nama, badge status, jadwal dan `Ubah`. Jika belum ada periode, tampil empty state. Tidak ada tombol publish/open/close manual; UI menampilkan status dari API berdasarkan waktu database (UPCOMING sebelum mulai, OPEN mulai inklusif sampai akhir eksklusif, ENDED sejak waktu akhir).
 
 ## 9. CD-07 — Mengubah periode
 
@@ -93,4 +93,13 @@ Sumber: [CleanDormManagement](../../../apps/web/src/features/clean-dorm/period-m
 
 ## 10. Batas verifikasi
 
-Semua flow di atas ditelusuri dari kode frontend dan kontrak yang diimpor langsung oleh UI. Tidak dilakukan unggahan, simpan/finalisasi, pembuatan periode, pengecekan kredensial, browser, atau pengujian database. Ringkasan agregat Clean-Dorm di dashboard Ditmawa merupakan flow baca terpisah pada [PRD Ditmawa](../dashboard/ditmawa-prd.md).
+Semua flow di atas ditelusuri dari kode frontend dan kontrak yang diimpor langsung oleh UI. Tidak dilakukan unggahan, simpan/finalisasi, pembuatan periode, pengecekan kredensial, browser, atau pengujian database. Ringkasan agregat Clean-Dorm di dashboard Ditmawa hanya menghitung inspeksi finalized dan tidak membawa nomor kamar, identitas pemeriksa, media atau catatan konflik. Ini merupakan flow baca terpisah pada [PRD Ditmawa](../dashboard/ditmawa-prd.md).
+
+## 11. Phase 0 — Baseline rekonsiliasi dan target audit kode
+
+- **PM-01–03:** Plus Jakarta Sans, shell 1200px, token Design System v2 (bottom sheet 24px). Ini target konsistensi bersama, bukan klaim seluruh computed style sudah diuji.
+- **PM-04 / CF-03 (High):** pertahankan KADEP Adaptif, SUPERADMIN sah dan grant aktif `CLEAN_DORM_PERIOD_MANAGE`. Bukti: `packages/api/src/modules/clean-dorm/clean-dorm.service.ts:44–64`, `identity/identity.public.ts:173–190`, `identity/permission-catalog.ts:7–10`. Katalog Identity sekarang hanya memuat dua permission manual HCO; belum ada alur provisioning/pencabutan grant Clean-Dorm dalam aplikasi. Tetapkan eligibility dan issuer yang sah, pastikan revoke berlaku pada request berikutnya, audit grant/revoke, dan uji akses negatif. Grant pengelolaan periode bukan hak menjadi pemeriksa.
+- **CF-19 (High, cakupan administratif):** SYSTEM_ADMIN sudah dapat mengelola periode melalui `/kebersihan-kamar/periode`, tetapi workspace inventory/inspeksi dan `requireInspector` masih khusus SR dengan gedung penempatan. Target kebijakan full administrative access: admin dapat membaca laporan dan mengelola inventory lintas gedung lewat konteks gedung eksplisit dan jalur administratif teraudit. Jangan membuat assignment SR palsu, menulis inspeksi seolah SR, mengubah laporan final, atau menambah fitur revisi/penghapusan yang belum disetujui. Validasi cakupan akses administratif detail pada Phase 1; operasi pribadi SR tetap assignment-scoped.
+- **CF-18 (Medium):** gap kontrol media saat mutasi, dijelaskan di CD-03. Bukti `inspection-form.tsx:529–605`.
+- **Inventory dan inspeksi:** pertahankan ID FR-CLEAN-001, FR-CLEAN-003–010, FR-CLEAN-011–019 dari foundation sesuai status aslinya (FR-CLEAN-002 removed; FR-CLEAN-018 deferred). Draft parsial memakai versi dan ownership; finalisasi memerlukan tiga rating, status konflik, deskripsi bila ada konflik, serta minimal satu lampiran toilet dan kamar tidur. Skor dan status laporan berasal dari backend. Tidak ada auto-restore, purge, ekspor, atau reopen final baru yang disahkan oleh rekonsiliasi ini.
+- `foundation.md`, `inspection-drafts.md`, `implementation.md` dan `local-uat.md` tetap referensi historis/teknis; akan diselaraskan pada P0.3. Tidak ada pengujian runtime baru, upload R2, migrasi, atau perubahan kode.

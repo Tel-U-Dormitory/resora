@@ -1,11 +1,11 @@
 # PRD — Modul Berita Acara Harian SR (PX-03)
 
-**Baseline sumber diperiksa:** 30 November 2026 (WIB), tab gid 403 pada [FR Modul Sistem](https://docs.google.com/spreadsheets/d/1oDqX5oEaxT7wscJVUJHIsRL_y6rlSXeiVOiDTx2hr2Y/edit?gid=403#gid=403) — FR-LOG-001 s.d. 024, semua *Approved* oleh PM.
-**Status:** FR-LOG-001..018, 023, 024 diimplementasikan dan teruji lokal (CLI + browser lokal, data sintetis). FR-LOG-019..022 (versi publik) **belum** — catatan FR menyatakan status kebutuhan tetap *Pending*. Belum UAT, belum migration ke DEV, belum rilis.
+**Baseline sumber diperiksa:** 30 November 2026 (WIB), tab gid 403 pada [FR Modul Sistem](https://docs.google.com/spreadsheets/d/1oDqX5oEaxT7wscJVUJHIsRL_y6rlSXeiVOiDTx2hr2Y/edit?gid=403#gid=403) — FR-LOG-001 s.d. 024; FR-LOG-001..018, 023, 024 berstatus Approved menurut baseline dokumen, sedangkan 019..022 tetap Pending sebagaimana catatan FR. Tidak mengubah status stakeholder.
+**Status (Phase 0, 16 Desember 2026):** FR-LOG-001..018, 023, 024 memiliki implementasi pada `main@4b8dea71d99b60d250ec24f06856e60656f5c046`; catatan verifikasi lokal (CLI + browser, data sintetis) bersifat historis. FR-LOG-019..022 (versi publik) **belum** dan tetap Pending. Ringkasan institusional Ditmawa sudah memiliki read-model terpisah. Tidak ada verifikasi baru atas migration, runtime, UAT atau rilis. [PRD utama](../../prd.md) dan [PRD Identity](../identity/prd.md) mengatur kebijakan lintas modul.
 
 ## 1. Arah produk
 
-Atas permintaan pengguna (30 Nov 2026), laporan disajikan seperti linimasa media sosial (X/Instagram): setiap laporan adalah *post* dengan avatar penulis, konteks (gedung/departemen/kegiatan), ringkasan sebagai judul, uraian, grid foto, dan status review. Form BA formal tidak dibuat (FR-LOG-003). Gaya visual mengikuti design system yang ada (token MaterialM coral, komponen `native/`); hanya pola tata letak feed yang baru (`styles/daily-log.css`).
+Atas permintaan pengguna (30 Nov 2026), laporan disajikan seperti linimasa media sosial (X/Instagram): setiap laporan adalah *post* dengan avatar penulis, konteks (gedung/departemen/kegiatan), ringkasan sebagai judul, uraian, grid foto, dan status review. Form BA formal tidak dibuat (FR-LOG-003). Gaya visual mengikuti baseline teknis Design System v2 (token MaterialM coral, komponen `native/`, Plus Jakarta Sans, shell 1200px sesuai PM-01–03); hanya pola tata letak feed yang baru (`styles/daily-log.css`).
 
 ## 2. Keputusan desain (30 November 2026)
 
@@ -13,9 +13,9 @@ Beberapa aktor di sheet bertanda "perlu ACC". Seperti PX-02, keputusan diambil b
 
 | # | Topik | Keputusan | Alasan |
 | --- | --- | --- | --- |
-| D1 | Penulis (001, 008) | SR aktif dengan penugasan sah. Pada navigasi sidebar SR dan DT saat ini menu `Berita Acara Harian` dinonaktifkan dengan badge `"Segera hadir"` (`#berita-acara-harian`), sedangkan route `/berita-acara/*` tetap terimplementasi untuk SR aktif. **DT belum** diberi akses (menunggu ACC). | FR menandai akses DT perlu ACC dan bergantung P2. |
+| D1 | Penulis (001, 008) | SR aktif dengan penugasan sah. Pada navigasi sidebar SR dan DT saat ini menu `Berita Acara Harian` dinonaktifkan dengan badge `"Segera hadir"` (`#berita-acara-harian`), sedangkan route `/berita-acara/*` tetap terimplementasi untuk SR aktif. **DT belum** diberi akses (menunggu ACC). PM-05 mempertahankan placeholder reguler; dedicated SYSTEM_ADMIN membutuhkan entry point pengawasan administratif aktif (CF-24), bukan hak penulis. | FR menandai akses DT perlu ACC dan bergantung P2. |
 | D2 | Konteks (002) | Gedung = gedung penugasan sendiri; Departemen = departemen sendiri; Kegiatan = event (published/closed, tidak diarsipkan) yang mengundang penulis. Pimpinan SR boleh memilih gedung/departemen mana pun. Judul kegiatan disimpan sebagai snapshot. | "Konteks berdasarkan assignment/tenure yang sah". |
-| D3 | Pengawas (010–012, 015–017, 024) | Pimpinan SR (Departemen INTI) dan SUPERADMIN: seluruh laporan. KADEP: laporan berkonteks departemennya atau ditulis anggota departemennya (snapshot saat dibuat). **Kepala gedung belum ada di data organisasi → TBD.** | Memakai jabatan yang sudah ada; tidak membuat peran baru. |
+| D3 | Pengawas (010–012, 015–017, 024) | Pimpinan SR (Departemen INTI) dan SUPERADMIN, termasuk dedicated SYSTEM_ADMIN: seluruh laporan terkirim (termasuk terbatas), bukan draf privat milik orang lain. KADEP: laporan berkonteks departemennya atau ditulis anggota departemennya (snapshot saat dibuat). **Kepala gedung belum ada di data organisasi → TBD.** | Memakai jabatan yang sudah ada; tidak membuat peran baru. |
 | D4 | Visibilitas (009) | Penulis selalu melihat laporannya (termasuk draf). SR lain melihat laporan terkirim yang **tidak terbatas** dengan konteks gedungnya, departemennya, atau kegiatan (lintas SR). Laporan **terbatas** hanya untuk penulis dan pengawas. Catatan tindak lanjut & riwayat hanya untuk penulis dan pengawas. | "Tidak semua SR otomatis melihat laporan sensitif"; konten sensitif tidak otomatis publik (004). |
 | D5 | Koreksi (013, 014) | Draf bebas disunting/dihapus penulis. Laporan terkirim hanya dikoreksi **penulis**, selama status review belum *Selesai*; setiap koreksi menyimpan nilai sebelum/sesudah di riwayat. Koreksi oleh reviewer belum dibuka (perlu ACC) — reviewer memakai catatan tindak lanjut. Laporan terkirim tidak dapat dihapus. | Audit diperlukan karena laporan menjadi sumber organisasi. |
 | D6 | Review (015, 016) | `MENUNGGU` saat dikirim → pengawas memilih `DITINJAU`, `PERLU_TINDAK_LANJUT`, atau `SELESAI` (bebas berpindah di antara ketiganya, tidak kembali ke Menunggu). Penulis tidak dapat mereview laporannya sendiri (juga CHECK DB). | "Jangan menganggap laporan internal otomatis disetujui"; SOP review belum ada sehingga status dibuat sederhana. |
@@ -55,18 +55,18 @@ Batas tanggal aktivitas: tidak boleh di masa depan (WIB) dan tidak lebih dari 36
 
 ## 6. Tindak lanjut
 
-- PM meninjau D1–D10, terutama akses DT dan peran kepala gedung.
+- Pertahankan D1–D10 yang disepakati dan PM-05. Akses penulis DT, peran kepala gedung, dan koreksi oleh reviewer tetap memerlukan keputusan tersendiri; tidak dianggap disetujui oleh full administrative access.
 - Unggah foto belum diuji ujung-ke-ujung (R2 sengaja dimatikan saat verifikasi lokal agar tidak menulis ke bucket remote).
 - FR-LOG-019..022 menunggu keputusan alur publikasi CMS.
-- Penerapan migration ke DEV memerlukan persetujuan terpisah; UAT PM, uji perangkat nyata, dark mode manual.
+- Penerapan migration ke environment tujuan memerlukan persetujuan terpisah; UAT PM, uji perangkat nyata, dark mode manual. Status migration pada environment aktif belum diverifikasi.
 
 ## 7. User flow frontend terimplementasi (6 Desember 2026)
 
-Hasil ini berasal dari penelusuran statis route, komponen dan handler frontend `resora-v2`. Ini bukan pengujian browser, pemeriksaan environment/database, UAT atau bukti rilis. Kebutuhan yang masih Pending tetap Pending; rincian berikut mendeskripsikan kode yang ada.
+Hasil ini berasal dari penelusuran statis route, komponen dan handler frontend snapshot historis `resora-v2`, direkonsiliasi terhadap `Tel-U-Dormitory/resora` pada baseline Phase 0. Ini bukan pengujian browser, pemeriksaan environment/database, UAT atau bukti rilis. Kebutuhan yang masih Pending tetap Pending; rincian berikut mendeskripsikan kode yang ada.
 
 ### 7.1 Akses dan pilihan tampilan
 
-1. Semua halaman Berita Acara memerlukan sesi. Tanpa sesi menuju `/login?reason=session`, kewajiban password menuju `/change-password`, dan tanpa `canAccessDailyLog` menuju `/dashboard`.
+1. Semua halaman Berita Acara internal memerlukan sesi. Dedicated SYSTEM_ADMIN lolos capability oversight ALL tanpa hak tulis; menu reguler tetap disabled dan jalur administrator belum discoverable pada navigasi yang diaudit. Tanpa sesi menuju `/login?reason=session`, kewajiban password menuju `/change-password`, dan tanpa `canAccessDailyLog` menuju `/dashboard`.
 2. `/berita-acara` menampilkan **Beranda** (`ALL`). **Milik saya** (`MINE`) tersedia bagi `canWriteDailyLog`; **Perlu review** (`REVIEW`) bagi `canOverseeDailyLog`. Pilihan tampilan mengganti parameter query linimasa.
 3. Pemegang hak tulis mendapat tombol **Tulis** ke `/berita-acara/tulis`. Akses langsung tanpa hak tulis kembali ke feed. Pengawas mendapat menu **Ringkasan & ekspor**; akses langsung `/berita-acara/ringkasan` tanpa hak pengawasan kembali ke feed.
 4. Halaman detail `/berita-acara/[logId]`, riwayat gedung `/berita-acara/gedung/[buildingId]`, dan parameter edit `tulis?id=…` memeriksa format UUID; nilai tidak valid menjadi not found. Visibilitas isi dan hak per laporan tetap mengikuti API, bukan sekadar akses route.
@@ -146,3 +146,12 @@ Sumber: [profil gedung](../../../apps/web/src/features/daily-log/daily-log-build
 6. Toast melaporkan jumlah laporan, atau bahwa hanya baris pertama diekspor dan filter perlu dipersempit jika `truncated`. Kegagalan menampilkan pesan; tidak ada klaim file berhasil dibuat sebelum respons API diterima.
 
 Sumber: [summary dan download](../../../apps/web/src/features/daily-log/daily-log-summary.tsx), [filter responsif](../../../apps/web/src/components/native/filter.tsx), [serialisasi CSV](../../../apps/web/src/features/daily-log/daily-log-ui.ts).
+
+## 8. Rekonsiliasi Phase 0 dan acceptance target Phase 1 (16 Desember 2026)
+
+- **Ownership:** modul Daily-log menguasai laporan, lampiran, catatan dan audit. Ditmawa menggunakan `readPublishedDailyLogs` dari `daily-log.public.ts`/`daily-log-oversight.ts` melalui Dashboard, bukan mengakses tabel langsung. CMS tidak memiliki workflow publikasi Berita Acara; penanda kandidat bukan persetujuan publikasi.
+- **Oversight Ditmawa:** query hanya `SUBMITTED` dan `isRestricted=false` dengan tanggal aktivitas dalam rentang, pagination, konteks, lokasi, ringkasan dan status review. DTO tidak mengirim nama/ID penulis, uraian lengkap, foto atau catatan review; ringkasan bebas teks tetap membutuhkan review privasi. Tidak ada tindakan tulis, review, koreksi, ekspor Ditmawa atau akses detail privat melalui read-model tersebut. FR-LOG-019..022 tetap Pending; istilah `readPublishedDailyLogs` bukan status publikasi website.
+- **PM-05 / CF-24 (High) — akses administratif:** `identity-policy.ts:88–114` memberi SUPERADMIN oversight ALL, tetapi bukan hak penulis untuk dedicated SYSTEM_ADMIN; `daily-log.service.ts:153–189` menolak draf milik orang lain, mengizinkan laporan terkirim dalam scope, dan menolak self-review. `berita-acara/guard.ts` mengikuti capability tersebut. `navigation.ts:256–267, 341–359, 507–520` masih menampilkan placeholder dan tidak menyediakan link pengawasan admin aktif. Target: sediakan entry point administratif berdasarkan capability bagi dedicated SYSTEM_ADMIN, sementara menu reguler tetap `Segera hadir` sesuai PM-05. Uji admin membaca/review laporan terkirim, tidak membuat laporan sebagai SR, tidak mengakses draf privat orang lain, tidak self-review; SR/DT reguler tetap sesuai gate. Jangan menambahkan hak reviewer mengubah isi laporan secara sepihak.
+- **Lifecycle dan privacy:** D5 dan D6 tetap berlaku; koreksi oleh penulis sebelum SELESAI dengan version check dan audit; laporan terkirim tidak bisa dihapus. Foto bersifat private, URL akses pendek setelah cek visibilitas. Retensi, pencabutan URL yang sudah diterbitkan, dan pengujian media R2 end-to-end belum diverifikasi; tidak menjanjikan hasil penghapusan storage/CDN tanpa uji.
+- **FG-CMS-01 / FG07:** publikasi website (FR-LOG-019..022) dan akses penulis DT tetap belum tersedia; tidak mengubah status berdasarkan keberadaan penanda kandidat atau read-model Ditmawa.
+- **Bukti:** `daily-log.service.ts`, `daily-log.contracts.ts`, `schema/daily-log.ts`, `daily-log-oversight.ts`, `identity-policy.ts`, route `/berita-acara/*`, `navigation.test.ts`, `daily-log.integration.test.ts`. Source tests dibaca, tidak dijalankan. Tidak ada perubahan code, schema, migration atau environment.

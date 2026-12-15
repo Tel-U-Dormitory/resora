@@ -1,7 +1,6 @@
 # Dashboard Ditmawa — PRD modul & status implementasi backend
 
-Status: **backend dan frontend dasar implemented (lokal, diuji)**; assignment, ekspor, permission granular, dan integrasi kalender **belum**.
-Branch: `feat/ditmawa-dashboard`. Sumber kebutuhan: PRD Ditmawa Dashboard V1.1 (PM baseline).
+**Revisi 1 — Phase 0, 15 Desember 2026.** Baseline `Tel-U-Dormitory/resora@4b8dea71d99b60d250ec24f06856e60656f5c046`. Backend dan frontend oversight dasar tersedia di kode; bukti uji lokal pada §6–7 adalah historis. Assignment, ekspor, permission granular, integrasi kalender, isu sosial dan evaluasi eksternal **belum lengkap**. `feat/ditmawa-dashboard` adalah branch historis. Sumber kebutuhan: PRD Ditmawa Dashboard V1.1 (PM baseline), [PRD utama](../../prd.md) dan keputusan PM 15 Desember. Tidak menyatakan deployment/UAT baru.
 
 ## 1. Prinsip
 
@@ -9,6 +8,8 @@ Dashboard Ditmawa adalah *institutional oversight dashboard*: read-only, agregat
 Visibilitas ditentukan oleh kewenangan institusi, cakupan, dan sensitivitas data — bukan sekadar
 adanya akun Ditmawa. Modul sumber memiliki data dan aturan bisnisnya; dashboard hanya
 mengorkestrasi dan mengagregasi lintas modul lewat `*.public.ts`.
+
+Dashboard ini berbeda dari P1-04 Dashboard RESORA (frontend yang mengonsumsi API modul sumber langsung). Target pemisahan read-only tetap berlaku untuk Ditmawa; full administrative access SYSTEM_ADMIN tidak mengubah Ditmawa menjadi admin. Design mengikuti baseline teknis v2, Plus Jakarta Sans, shell 1200px (PM-01–03).
 
 ## 2. Arsitektur (modular monolith + public interface + aggregation layer)
 
@@ -24,7 +25,7 @@ Browser ──tRPC dashboard.ditmawa.*──► dashboard.router (ditmawaProcedu
 ```
 
 - Lokasi: `packages/api/src/modules/dashboard/` (`contracts`, `policy` di Identity, `service`, `sources`, `router`).
-- Tidak ada tabel, migrasi, database, atau microservice baru. Dashboard tidak mengimpor tabel/ORM modul lain
+- Tidak ada tabel bisnis/migrasi khusus dashboard pada implementasi agregasi saat ini, database atau microservice baru. Kebutuhan assignment/izin/audit mendatang belum menentukan skema. Dashboard tidak mengimpor tabel/ORM modul lain
   (ditegakkan `scripts/check-architecture.ts`).
 - Setiap modul sumber menambah operasi baca agregat sempit (`*-oversight.ts` → `*.public.ts`) yang
   mengembalikan DTO, bukan baris mentah:
@@ -34,7 +35,7 @@ Browser ──tRPC dashboard.ditmawa.*──► dashboard.router (ditmawaProcedu
 | Identity | `canAccessDitmawaDashboard`, `readOrganizationSummary` | gerbang akses; jumlah SR aktif & per departemen |
 | Events | `readEventOversight` | kegiatan PUBLISHED/CLOSED non-HIDDEN: judul, status, penyelenggara, waktu |
 | Attendance | `readAttendanceAggregate` | hadir/tidak hadir/poin agregat dan per departemen (tanpa baris per orang) |
-| Penilaian | `readFinalEvaluationAggregate` | hanya periode **FINAL**: rata-rata, kelengkapan, ambang, per departemen |
+| Penilaian | `readFinalEvaluationAggregate` | periode evaluasi `isActive=true` hanya bila **FINAL**: rata-rata, kelengkapan, ambang, per departemen; bukan fallback otomatis ke final terakhir |
 | Violations | `readViolationAggregate` | total aktif per jenis & gedung (tanpa pelanggar/pelapor/narasi) |
 | Clean-Dorm | `readCleanlinessAggregate` | inspeksi **final** per periode & gedung: skor rata-rata, kamar terinspeksi |
 | Daily-log | `readPublishedDailyLogs` | berita acara SUBMITTED non-restricted: tanggal, jenis, konteks, ringkasan |
@@ -45,9 +46,10 @@ Browser ──tRPC dashboard.ditmawa.*──► dashboard.router (ditmawaProcedu
   sehingga akun Ditmawa tidak dapat lolos autentikasi. Kini mengembalikan identitas `{ actor: "DITMAWA" }`
   (aktif, bukan superadmin, tanpa profil SR). Semua modul lain tetap menolaknya karena mengharuskan `SR`/`DT`/superadmin.
 - Gerbang: akun aktif, bukan `passwordResetRequired`/wajib ganti password. Dibaca ulang dari DB tiap request.
-- Seluruh endpoint adalah `query` (tidak ada mutasi). Role lain (SR, DT, SYSTEM_ADMIN) → `FORBIDDEN`.
+- Seluruh 13 endpoint pada `dashboard.ditmawa.*` adalah `query` (tidak ada mutasi). **Perilaku aktual:** role lain (SR, DT, SYSTEM_ADMIN) → `FORBIDDEN`, termasuk administrator; gate `canAccessDitmawaDashboard` dan layout Ditmawa sama-sama membatasi aktor.
+- **Target PM full administrative access (CF-13):** dedicated SYSTEM_ADMIN yang sah harus mempunyai akses administratif baca untuk oversight lintas modul. Pertahankan identitas SYSTEM_ADMIN dan gate server/live privilege; tidak impersonasi Ditmawa, tidak membuka data baru bagi Ditmawa/SR/DT biasa, tidak mengubah akses read-only Ditmawa. Rekomendasi jalur admin eksplisit atau capability terpisah; desain teknis diuji Phase 1.
 - Permission code granular PRD §7 (mis. `dormitory_violation.summary.read`) **belum diimplementasikan**:
-  katalog permission saat ini hanya `ATTENDANCE_MANUAL_MANAGE` dan tidak mengenal Ditmawa. V1 memberi
+  katalog permission saat ini berisi `ATTENDANCE_MANUAL_MANAGE` dan `EVALUATION_MANUAL_MANAGE`, tidak mengenal Ditmawa. V1 memberi
   setiap akun Ditmawa aktif akses *ringkasan agregat* sesuai matriks §5; akses detail ditolak karena tidak ada endpoint detail.
 
 ## 4. API (`dashboard.ditmawa.*`, tRPC query)
@@ -59,7 +61,7 @@ Browser ──tRPC dashboard.ditmawa.*──► dashboard.router (ditmawaProcedu
   daftar panjang menerima `page` (≥1) dan `pageSize` (≤50). Periode tak dikenal ditolak, tidak diganti diam-diam.
 - Setiap seksi mengembalikan `SectionResult`: `ready | empty | unavailable | coming_soon | error`.
   Satu sumber gagal hanya menurunkan seksinya menjadi `error` (pesan generik; detail hanya di log server).
-- `overview` menjalankan seksi secara paralel (tanpa N+1; setiap seksi adalah satu transaksi baca `repeatable read`).
+- `overview` menjalankan seksi secara paralel melalui public interface. Operasi sumber yang diperiksa memakai transaksi baca `repeatable read` terpisah; bukan snapshot atomik lintas seluruh seksi. `overview` memanggil Attendance melalui `attendance` dan `points` secara terpisah, keduanya memanggil `sources.attendance(period.id)`; resolusi periode juga berulang pada seksi periodik (CF-16). Jangan mengklaim bebas query duplikat/N+1 tanpa pengukuran. Target: reuse hasil agregat per request untuk periode sama, pertahankan isolasi error dan batas modul.
 - KPI kehadiran dihitung sebagai rasio hitungan hadir/(hadir+tidak hadir), bukan poin; null bila penyebut 0.
 
 ## 5. Matriks sumber data (hasil verifikasi repositori)
@@ -70,8 +72,8 @@ Browser ──tRPC dashboard.ditmawa.*──► dashboard.router (ditmawaProcedu
 | FR-03 Kegiatan | Sebagian | tanpa lokasi (tidak ada kolom lokasi di Events) dan tanpa dokumentasi |
 | FR-04 Timeline Google Calendar | Belum | `coming_soon` (tidak ada OAuth/sync/kalender) |
 | FR-05 Kehadiran | Ada (agregat) | detail individu ditunda hingga model assignment |
-| FR-06 Penilaian | Ada (agregat FINAL) | draft, komentar rahasia, GForm mentah tidak pernah keluar |
-| FR-07 Evaluasi eksternal | Belum | `coming_soon`; butuh tabel assignment (EVENT/SR/DEPARTMENT/PERIOD) + audit |
+| FR-06 Penilaian | Ada (agregat FINAL) | periode aktif harus FINAL; periode OPEN/REVISING tidak dibaca walau ada final lama. Draft, komentar rahasia dan GForm mentah tidak dikirim. Kebutuhan detail individu berscope tetap gap. |
+| FR-07 Evaluasi eksternal | Belum | `coming_soon`; butuh model assignment (EVENT/SR/DEPARTMENT/PERIOD) + audit; skema dan kewenangan belum final. |
 | FR-08 Isu sosial | Belum | `coming_soon`; modul backend belum ada, tidak ada data tiruan |
 | FR-09 Berita acara | Ada | hanya SUBMITTED & tidak restricted; **isi (`body`) tidak dikirim** — lihat keputusan PM |
 | FR-10 Pelanggaran MABA | Ada (agregat) | status penanganan tidak ada di modul sumber; detail individu tidak diekspos |
@@ -79,7 +81,9 @@ Browser ──tRPC dashboard.ditmawa.*──► dashboard.router (ditmawaProcedu
 | FR-12 Poin | Ada (agregat kehadiran) | tanpa riwayat transaksi personal |
 | FR-13 Ekspor PDF/Excel | Belum | butuh izin ekspor, audit, dan format file |
 
-## 6. Verifikasi
+## 6. Verifikasi historis
+
+Catatan uji dari baseline lama dipertahankan; source test pada main dibaca, bukan dijalankan ulang dalam Phase 0.
 
 - `bun --no-env-file test packages/api/src/modules/dashboard`: 9 unit test (policy, state seksi, kegagalan sumber, periode, paginasi).
 - Integrasi terjaga `DASHBOARD_TEST_DATABASE_URL` (`dashboard/tests/integration`): identitas Ditmawa aktif/nonaktif dan seluruh query sumber
@@ -122,16 +126,16 @@ Browser ──tRPC dashboard.ditmawa.*──► dashboard.router (ditmawaProcedu
 6. Definisi status penanganan pelanggaran yang akan diekspos (belum ada di Violations).
 7. Penyimpangan migrasi: lihat catatan di bawah.
 
-## 9. Temuan di luar cakupan
+## 9. Temuan di luar cakupan (historis)
 
 Migrasi `20261202003825_clean_dorm_recording_and_media` gagal pada database baru: `DROP COLUMN "mattress"`
 sudah menghapus constraint `clean_dorm_inspections_ratings_range`, sehingga `DROP CONSTRAINT` berikutnya error.
 Ini sudah ada di `dev-local` sebelum branch ini dan tidak diubah di sini (migrasi terapan tidak boleh diedit);
-verifikasi lokal memakai salinan yang ditambal (`IF EXISTS`) di luar repo. Perlu migrasi perbaikan oleh pemilik Clean-Dorm.
+verifikasi lokal memakai salinan yang ditambal (`IF EXISTS`) di luar repo. Perlu verifikasi ulang oleh pemilik Clean-Dorm pada Phase 1 sebelum menentukan remediasi; tidak menyimpulkan kondisi migration chain saat ini dari catatan ini saja.
 
 ## 10. User flow frontend terimplementasi (6 Desember 2026)
 
-Bagian ini adalah observasi statis kode `resora-v2`, melengkapi status/kebutuhan di atas tanpa mengubah keputusan PM. Tidak dilakukan browser, akses database, login akun, ekspor, atau UAT pada penelusuran ini. Bukti lama di §6–7 tetap bukti historis, bukan pengujian yang dijalankan ulang.
+Bagian ini adalah observasi statis historis kode `resora-v2`, diberi anotasi Phase 0 terhadap `main@4b8dea7`, melengkapi status/kebutuhan di atas tanpa mengubah keputusan PM. Tidak dilakukan browser, akses database, login akun, ekspor, atau UAT pada penelusuran ini. Bukti lama di §6–7 tetap bukti historis, bukan pengujian yang dijalankan ulang.
 
 Sumber: [pemilihan dashboard](../../../apps/web/src/features/identity/server/sr-dashboard.tsx), [Beranda Ditmawa](../../../apps/web/src/features/dashboard/ditmawa-dashboard.tsx), [halaman detail](../../../apps/web/src/features/dashboard/ditmawa-pages.tsx), [periode dan komponen state](../../../apps/web/src/features/dashboard/ditmawa-ui.tsx), [layout khusus Ditmawa](../../../apps/web/src/app/(authenticated)/ditmawa/layout.tsx), [slug route](../../../apps/web/src/app/(authenticated)/ditmawa/[halaman]/page.tsx).
 
@@ -166,7 +170,7 @@ Sumber: [pemilihan dashboard](../../../apps/web/src/features/identity/server/sr-
 1. Pilih tile kegiatan atau `Lihat semua`, lalu pilih periode SR.
 2. Baca total kegiatan, selesai dan berjalan/terjadwal. Tabel memuat judul, waktu mulai WIB, status dan penyelenggara (atau `—`).
 3. Gunakan Sebelumnya/Berikutnya bila lebih dari satu halaman; permintaan menggunakan 10 item per halaman. Tombol batas dan tombol selama query fetching disabled.
-4. Jika periode pilihan berbeda dari periode pada state pagination terakhir, halaman efektif menjadi 1. Jika pengguna kembali ke periode pada state pagination itu tanpa memakai pager pada periode lain, nomor halaman lama dapat muncul kembali (misalnya A halaman 3 → B halaman 1 → A halaman 3). `placeholderData` mempertahankan data query sebelumnya saat permintaan baru berlangsung; jangan menganggap baris langsung sudah sesuai periode baru sebelum respons diterima.
+4. Jika periode pilihan berbeda dari periode pada state pagination terakhir, halaman efektif menjadi 1. Jika pengguna kembali ke periode pada state pagination itu tanpa memakai pager pada periode lain, nomor halaman lama dapat muncul kembali (misalnya A halaman 3 → B halaman 1 → A halaman 3). `placeholderData` mempertahankan data query sebelumnya saat permintaan baru berlangsung; jangan menganggap baris langsung sudah sesuai periode baru sebelum respons diterima. CF-15: label periode dapat berbeda dari data yang masih ditampilkan. Target: sembunyikan atau tandai data lama dengan periode asal secara jelas; reset paging pada perubahan periode dan cegah pembacaan data lama sebagai hasil baru.
 5. Baris tabel tidak membuka event detail, peserta, QR, lokasi atau dokumentasi; tidak ada CTA buat event. Kembali lewat breadcrumb/menu.
 
 ### DIT-FE-05 — Kehadiran dan poin (`/ditmawa/kehadiran`)
@@ -202,12 +206,26 @@ Sumber: [pemilihan dashboard](../../../apps/web/src/features/identity/server/sr-
 
 1. Pilih `Lihat semua` berita acara atau menu terkait, lalu pilih periode SR.
 2. Baca arsip berisi tanggal kegiatan WIB, konteks gedung/departemen, jenis kegiatan dan ringkasan.
-3. Gunakan paginasi 10 item; tombol batas/fetching disabled. Periode yang berbeda dari state pagination terakhir memakai halaman efektif 1; kembali ke periode tersimpan tanpa memakai pager periode lain dapat memulihkan nomor halaman lama, sama seperti daftar kegiatan. Data sebelumnya dapat tetap tampak selama query baru berlangsung.
+3. Gunakan paginasi 10 item; tombol batas/fetching disabled. Periode yang berbeda dari state pagination terakhir memakai halaman efektif 1; kembali ke periode tersimpan tanpa memakai pager periode lain dapat memulihkan nomor halaman lama, sama seperti daftar kegiatan. Data sebelumnya dapat tetap tampak selama query baru berlangsung. CF-15: target konsistensi label/periode dan state fetching sama dengan DIT-FE-04.
 4. Tidak ada tautan baca body lengkap, nama penulis, lampiran atau komentar dari item arsip ini. Pembatasan tersebut berbeda dari feed operasional SR.
 
 ### DIT-FE-10 — Fitur mendatang dan batas error aktual
 
 - Timeline Google Calendar, Isu sosial MABA dan Evaluasi eksternal tampil `Segera hadir`; menu disabled dan panel Beranda hanya menjelaskan status. Tidak ada flow OAuth kalender, assignment evaluator, input nilai eksternal atau pengelolaan isu sosial.
 - Ekspor PDF/Excel, izin granular dan assignment pengawasan belum mempunyai kontrol pada UI ini. Keberadaan endpoint query atau kebutuhan PRD tidak menjadi bukti flow ekspor tersedia.
-- `SectionNotice` menangani state yang **dikembalikan** API. Halaman detail belum mempunyai cabang `query.isError` atau retry sendiri; jika request transport gagal sebelum memberi data, `SectionNotice` dengan section undefined dapat tetap menampilkan skeleton. Ini batas implementasi yang perlu dibedakan dari state error per sumber pada respons sukses.
+- `SectionNotice` menangani state yang **dikembalikan** API. Halaman detail belum mempunyai cabang `query.isError` atau retry sendiri; jika request transport gagal sebelum memberi data, `SectionNotice` dengan section undefined dapat tetap menampilkan skeleton. Ini batas implementasi yang perlu dibedakan dari state error per sumber pada respons sukses (CF-15). Target: state error transport eksplisit, retry terkontrol, dan data stale/forbidden tidak dipresentasikan sebagai ready baru.
 - Nilai KPI null ditampilkan `—`; nol yang datang sebagai nilai ready tetap nol. Tabel/grafik dibentuk dari response aktual, bukan fixture preview Dashboard RESORA.
+
+## 11. Phase 0 — temuan kode, batas scope dan acceptance lanjutan
+
+| ID | Bukti / kondisi aktual | Target Phase 1 |
+| --- | --- | --- |
+| CF-13 | `identity-policy.ts:36–44`, `dashboard.router.ts:11–19`, `ditmawa/layout.tsx`: DITMAWA-only | Akses oversight administratif untuk SYSTEM_ADMIN sesuai PM, tanpa impersonasi atau perubahan hak biasa; uji API dan route. |
+| CF-15 | `ditmawa-pages.tsx` ActivitiesPage/DailyMinutesPage menggunakan `placeholderData`; detail tidak menangani error transport secara eksplisit; `SectionNotice` skeleton jika section undefined | Periode, pager, dan response harus konsisten; explicit error/retry; clear/label stale data. |
+| CF-16 | `dashboard.service.ts:125–154,244–274`: agregat Attendance dan pemilihan periode dipanggil berulang dalam overview | Reuse per request dengan periode sama, ukur query count/latensi dan jaga section-level failure; bukan Redis/warehouse baru. |
+| SEC-10 | `dashboard.service.ts:30` mencatat object error mentah | Logging terstruktur/redaksi; jangan log query parameters/data sensitif; verifikasi error paths. Tidak ada bukti kebocoran log aktual dalam audit ini. |
+| FG-DIT-01 | FR-07, FR-08, FR-04 `coming_soon`; detail berscope, permission granular, assignment, FR-13 PDF/Excel belum tersedia | Pertahankan requirement dan privacy gates; tetapkan pemilik/assignment/cakupan/izin ekspor dan audit sebelum membuka akses. |
+
+**Semantik data aktual:** rasio kehadiran memakai count `attendedCount/(attendedCount+absentCount)` dari recap poin Attendance (kegiatan dinilai), bukan seluruh event atau seluruh populasi SR secara otomatis. Kelompok departemen memakai assignment saat ini. Kinerja hanya periode evaluasi aktif yang FINAL. Clean-Dorm mengambil sampai enam periode inspeksi terbaru, target dan inspeksi finalized; skor rata-rata dari bathroom/room/odor. Violations memakai incidentDate dan `deletedAt IS NULL`. Daily-log memakai `SUBMITTED` dan `isRestricted=false`; summary masih dapat mengandung narasi sensitif, sehingga review field, redaksi dan scope diperlukan sebelum memperluas akses. Body, penulis, media dan review notes tidak dibaca pada projection tersebut; tidak menjadikan SUBMITTED sinonim approval final tanpa keputusan PM.
+
+**Guardrail:** tidak mengubah requirement detail individu, assignment evaluator eksternal, permission granular, ekspor, atau status penanganan pelanggaran menjadi fitur selesai. Pertahankan keputusan terbuka §8; rekomendasi admin read path, deduplikasi, dan UX error adalah target audit berikutnya. Source test dibaca, tidak dijalankan; tidak ada validasi database aktif atau UAT baru. Tidak ada source code, database, konfigurasi, atau permission grant yang diubah.

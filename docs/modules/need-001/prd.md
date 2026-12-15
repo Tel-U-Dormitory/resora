@@ -1,10 +1,10 @@
-# Product Requirements Document — RESORA
+# Product Requirements Document — NEED-001 / Events, Attendance, Committee, Broadcast & Activity Registration
 
-**Document type:** System-wide Product Requirements Document  
-**Version:** 0.3.1 — repository convention clarified 2026-10-11  
+**Document type:** Module PRD — NEED-001, Events, Attendance, Committee, Broadcast and Activity Registration  
+**Version:** 0.3.2 — Phase 0 reconciliation (2026-12-15)  
 **Product:** RESORA (working name)  
 **Owner and final prioritization/release approver:** Project Manager, RnD Senior Residents  
-**Status:** Working product baseline. Business rules explicitly identified as *PM-confirmed* are agreed for planning; stakeholder UAT, deployment approval, and unvalidated modules remain pending.
+**Status:** Working module baseline; approved requirements and historical records retained. Current code observations refer to `main@4b8dea71d99b60d250ec24f06856e60656f5c046`. The [Master PRD](../../prd.md) and [Identity PRD](../identity/prd.md) govern current cross-module policy; older duplicated system-wide sections below are historical where superseded. Code presence is not runtime, migration, UAT or release evidence.
 
 > **Document boundary:** This PRD answers **what RESORA must do, for whom, under whose authority, and in what delivery scope**. Detailed folder structures, code boundaries, API patterns, transaction design, schema constraints, and environments belong in [Technical Architecture](../../architecture.md). Detailed business workflows and test cases belong in each module PRD and acceptance-test specification.
 
@@ -14,9 +14,13 @@
 
 **PM password-policy update (2026-10-14):** Regular SR, including HCO/KADEP/INTI, can enter the dashboard and use their authorized features with initial credentials. Password rotation is voluntary through Profile. Mandatory first-password-change applies only to SYSTEM_ADMIN and SR with an explicit SUPERADMIN grant. This supersedes earlier blanket SR first-login requirements below; activation, valid assignment, live privileges and all business/audit checks remain. Provisioning still sets `must_change_password=true`; the flag is retained until successful rotation, without bulk updates. Server-derived `requiresPasswordChange` controls access/redirects separately from the stored flag.
 
+**PM decision (2026-12-15):** dedicated SYSTEM_ADMIN with valid explicit SUPERADMIN privilege has full administrative access across modules/departments, including registration. Administrative scope must not require or fabricate SR/DT assignments, participant registrations or attendance. Retain resource ownership, lifecycle, audit, eligibility, maker-checker and integrity checks. PM-06 retains regular SR/DT/KADEP menu placeholders; the dedicated administrator requires a functional management entry. See §6.2 and Phase 0 reconciliation notes below.
+
+**Current password gate:** the 2026-10-14 decision supersedes mandatory first-login rotation for ordinary SR. Code also requires rotation when `passwordResetRequired` is true, or when `mustChangePassword` is true for SYSTEM_ADMIN, DITMAWA or SUPERADMIN. The 2026-10-19 reset rule remains valid. Ordinary SR initial-credential UI wording needs alignment; no new password policy is invented.
+
 ## 1. Product overview and objectives
 
-RESORA is an integrated digital platform for operations and services related to the Telkom University dormitory and Senior Residents (SR). Its candidate domains include internal SR attendance, student activities, inspections, resident services, SR performance, inventory, content/CoD, feedback, and analytics. Public landing pages, content delivery, and management interfaces may use distinct subdomains within the same product; final hostnames remain undecided.
+RESORA is an integrated digital platform for operations and services related to the Telkom University dormitory and Senior Residents (SR). Its candidate domains include internal SR attendance, student activities, inspections, resident services, SR performance, inventory, content/CoD, feedback, and analytics. The approved application hostname is `resora.telkomdormitory.com`; the apex `telkomdormitory.com` is the landing page. Domain assignment does not prove deployment.
 
 **Problems to address:** fragmented forms and spreadsheets, inconsistent operational records, limited traceability of changes and decisions, duplicate manual processes, and access to information that is not consistently controlled. The magnitude of each problem, numerical targets, and non-SR workflow details require validation by the respective domain owner.
 
@@ -28,7 +32,7 @@ RESORA is an integrated digital platform for operations and services related to 
 
 - The Project Manager (PM) sets sequencing, resolves cross-module conflicts, and approves release. Owners affected by a feature must validate their workflow, permissions, and data access before stakeholder UAT or rollout.
 - The RESORA master workbook is the register of **NEED IDs, official FR IDs, priority labels, ownership, dependencies, and decisions**. The synchronized 2026-10-11 baseline has **12 NEEDs, FR-001–FR-134 (134 FRs), and 27 backlog items**. Historical priority/release labels do **not** automatically constitute approved MVP scope.
-- This system-wide PRD covers product-wide rules and capability boundaries. Individual module PRDs describe approved feature behavior; acceptance documents describe testable outcomes; Architecture describes technical realization; ADRs preserve decisions and rationale.
+- This module PRD retains the historical product-wide context for traceability; the Master PRD governs current product-wide rules. Module-specific sections describe approved feature behavior; acceptance documents describe testable outcomes; Architecture describes technical realization; ADRs preserve decisions and rationale.
 - Change control requires aligning the master FR, affected PRD, acceptance criteria, Architecture/data-model references, and ADR before development of the changed feature. Never use a stale module document to override a later explicit PM decision.
 
 **Decision terminology**
@@ -46,10 +50,12 @@ RESORA is an integrated digital platform for operations and services related to 
 
 | Primary actor | Role in RESORA | Login readiness |
 | --- | --- | --- |
-| `SR` | Senior Resident and internal operational departments | First controlled pilot actor; NIM/password flow pending implementation. |
+| `SR` | Senior Resident and internal operational departments | NIM/password implemented; active identity, assignment and tenure required. |
+| `DT` | Dorm Team | Login and eligible membership flow implemented; participant registration/history available to eligible DT. |
 | `MAHASISWA` | Student/dormitory user, including eligible new students | Required for NEED-007 later; login mechanism/provisioning not finalized. |
 | `ASUS` | Dormitory operational/administrative stakeholder | Deferred. |
-| `DITMAWA` | University administration stakeholder | Deferred. |
+| `DITMAWA` | University administration stakeholder | Account and oversight flows implemented; not an ordinary participant. |
+| `SYSTEM_ADMIN` | Dedicated administrator | Administrative username, live explicit SUPERADMIN and required password/session gates; not an SR/DT participant. |
 
 A user has **exactly one primary actor**. Every SR has one department, one position/jabatan, and one building assignment. Departments include INTI plus the seven existing departments; see the canonical organization dictionary. `KADEP` is a position, not an actor; **Inti** means department `INTI`; executive positions belong only to INTI and non-INTI departments accept KADEP/SEKDEP/ANGGOTA. `SUPERADMIN` is an explicitly granted system privilege, **not** an actor or an automatic benefit of RnD membership. SA-03 adds the distinct primary actor `SYSTEM_ADMIN` for a new dedicated administrative account: no NIM/SR profile/organization assignment, and no SR participant rights. Only users granted that privilege may maintain SR department/position/building/active status, with audit. SA-01 grants eligible active SUPERADMIN cross-department operational access, including HCO/KADEP HCO and Adaptif policies; resource lifecycle, invitation/target validation and audit remain mandatory.
 
@@ -61,8 +67,8 @@ Backend authorization must verify active account, actor, department, relevant po
 | --- | --- | --- | --- |
 | Core Identity / SR directory (`MOD-01`) | RnD with authoritative data source | Explicitly privileged administrators for SR assignments | Membership in RnD alone grants no `SUPERADMIN` rights. |
 | Internal SR events and attendance (`NEED-001`, `MOD-03`) | **HCO** | Authorized active HCO members: create event, select audience, QR/session, geofence, recap/CSV | No general-student event attendance operations. |
-| Manual insertion/correction for internal SR | **HCO** | **KADEP HCO or explicit eligible SUPERADMIN**, mandatory reason and audit | Without explicit SUPERADMIN, ordinary HCO, KADEP of another department, and Adaptif cannot perform these actions. |
-| General activity registration (`NEED-007`, `MOD-06`) | **Adaptif** | Authorized Adaptif management of registration, quotas and cancellation | Rights to create activities for other departments remain a separate, unconfirmed policy. |
+| Manual insertion/correction for internal SR | **HCO** | **KADEP HCO, eligible SUPERADMIN, or eligible HCO with active `ATTENDANCE_MANUAL_MANAGE` grant**, mandatory reason and audit | Ordinary HCO without a grant and non-HCO without SUPERADMIN remain denied. Committee position is not authority. |
+| General activity registration (`NEED-007`, `MOD-06`) | **Adaptif** (original general-student scope); owning department for current registration | Current code: eligible SR KADEP, own department. Approved PM-06: dedicated SYSTEM_ADMIN cross-department administration. | General student onboarding separate; current SR-KADEP-only gate is an implementation gap for SYSTEM_ADMIN. |
 | General activity attendance (`NEED-007`, `MOD-03`) | **Adaptif** | **All authorized Adaptif operators**: configure location/radius, activate/close session, QR, manual insertion/correction | HCO has **no role** in these attendance sessions; KADEP status is not required for an authorized Adaptif operator. |
 | SR KPI/performance (`NEED-005`, `MOD-07`) | HCO and SR leadership | Specific assessment permissions TBD | Attendance does not automatically determine KPI scoring. |
 
@@ -70,9 +76,9 @@ Attendance data has a **contextual owner** although its implementation is shared
 
 ## 5. Functional domains and delivery sequence
 
-The following are candidate product NEEDs; their owners, scope, and status are not uniformly approved.
+The following is the historical NEED registry from the earlier system-wide baseline, retained for traceability. Its delivery statements are historical, not the current status; see the Master PRD for the current cross-module inventory and §7 plus the Phase 0 notes for this module.
 
-| NEED | Candidate capability | Initial owner | Current scope/delivery statement |
+| NEED | Candidate capability | Initial owner | Historical scope/delivery statement |
 | --- | --- | --- | --- |
 | `NEED-001` | Digital attendance for **internal SR meetings/events** | HCO | **First implementation focus; PM-confirmed feature rules**, HCO UAT pending. |
 | `NEED-002` | Resident inspection/sidak | Adaptif + Ditmawa | Further stakeholder validation. |
@@ -101,17 +107,17 @@ Core reusable capabilities include identity/RBAC, verified SR roster, notificati
 
 ### 6.1 NEED-001 — internal SR attendance
 
-HCO creates an internal event and constructs its audience in **composable “lego” fashion**: all active SR; one or more departments; all **KADEP across departments**; chosen individual members; or any combination. **Inti** selects department INTI; **Inti + KADEP** unions INTI with KADEP from the seven other departments. Group filters use UNION; explicit exclusion wins over inclusion. HCO may add or remove individuals from the **draft preview**, and a final deduplicated **participant snapshot** is stored atomically when the event is published. This invitation gives the SR the **right to check in**, not an automatic `PRESENT` record. Changing a user's later department/position does not rewrite the invitation history. Edit/remove after **publication** is **not yet authorized** and requires a separate amendment policy.
+HCO creates an internal event and constructs its audience in **composable “lego” fashion**: all active SR; one or more departments; all **KADEP across departments**; chosen individual members; or any combination. **Inti** selects department INTI; **Inti + KADEP** unions INTI with KADEP from the seven other departments. Group filters use UNION; explicit exclusion wins over inclusion. HCO may add or remove individuals from the **draft preview**, and a final deduplicated **participant snapshot** is stored atomically when the event is published. This invitation gives the SR the **right to check in**, not an automatic `PRESENT` record. Changing a user's later department/position does not rewrite the invitation history. The original ordinary-edit restriction remains; later audited advanced edit permits eligible SUPERADMIN to amend allowed published configuration/snapshot fields subject to lifecycle and audit policy. See the implemented frontend flow below.
 
-Authorized HCO manages event, QR, radius, reporting and explicit closure. The initial NEED-001 event has **one attendance session**, distinct from event publication/schedule and login sessions. QR challenges belong to that session; shared attendance uniqueness is **`(session_id, user_id)`**. Explicit HCO event closure closes its session and invalidates the QR atomically. Phase 4 uses an internal-only UNIQUE NOT NULL session FK to Attendance-owned events. Create event/session atomically, session initially INACTIVE; publish does not activate it. There is no standalone close-session endpoint/UI. Future Activity binding is deferred; no shared registry is created. Confirmed defaults and rules:
+Authorized HCO manages event, QR, radius, reporting and explicit closure. The initial NEED-001 event has **one attendance session**, distinct from event publication/schedule and login sessions. QR challenges belong to that session; shared attendance uniqueness is **`(session_id, user_id)`**. Explicit HCO event closure closes its session and invalidates the QR atomically. The historical Phase 4 foundation uses an internal-only UNIQUE NOT NULL session FK to Attendance-owned events. Create event/session atomically, session initially INACTIVE; publish does not activate it. There is no standalone close-session endpoint/UI. The original Phase 4 foundation deferred Activity binding; Activity registration now exists, but registration-to-attendance eligibility remains a separate verification gate. No universal shared registry is implied. Confirmed defaults and rules:
 
 | Rule | NEED-001 baseline |
 | --- | --- |
 | QR | Static, unpredictable, session-bound with validated event/context association; default **6 hours from activation**, configurable, revocable/reissuable explicitly; no automatic rotation. |
-| Geofence | HCO selects Dorm Hall (latitude **-6.9712891**, longitude **107.628339**) by default or places/drags a pin on the provided map; existing event coordinates are preserved when editing. HCO sets radius; **20 m default**, configurable. Backend calculates distance; browser GPS is untrusted. Runtime accepts accuracy <=40 m (one backend constant); radius is configurable only in DRAFT and frozen at publication. |
+| Geofence | HCO selects Dorm Hall (latitude **-6.9712891**, longitude **107.628339**) by default or places/drags a pin on the provided map; existing event coordinates are preserved when editing. HCO sets radius; **20 m default**, configurable. Backend calculates distance; browser GPS is untrusted. Runtime accepts accuracy <=40 m (one backend constant); ordinary editing freezes radius at publication; authorized audited advanced edit is a separate flow subject to its own lifecycle and integrity rules. |
 | Check-in time | Scan allowed **before scheduled start and after scheduled end**, as long as session and QR are still active/valid. |
 | Timing & excuses | `EARLY` before start; `ON_TIME` from start through start + grace **inclusive**; `LATE` afterward (**15-minute default grace**). Verified `attendance_excuse_requests` (`LATE_EXCUSED`, `ABSENT_5K`, `ABSENT_NON_5K`) are managed by HCO in Kelola Event → Tab Kehadiran. Every excuse requires **at least one photo/video evidence file** (max 3) stored in private object storage; a link is optional extra evidence (see *Perizinan kehadiran dengan bukti*, 2026-12-11). |
-| Manual entry / correction | **KADEP HCO or explicit eligible SUPERADMIN**, mandatory reason, overridable effective `attendance_at`, immutable `recorded_at`, preserved original source and append-only before/after audit. |
+| Manual entry / correction | **KADEP HCO, explicit eligible SUPERADMIN, or eligible HCO with an active `ATTENDANCE_MANUAL_MANAGE` grant**, mandatory reason, overridable effective `attendance_at`, immutable `recorded_at`, preserved original source and append-only before/after audit. |
 | Presence | Record exists → `PRESENT`; missing record → `PENDING` until HCO explicitly closes event, then `ABSENT`. A missing record with a **pending or approved absence excuse** (`ABSENT_5K`/`ABSENT_NON_5K`) is reported as `EXCUSED` ("Izin"); late excuses and rejected excuses keep the base status. Expired QR/end of schedule alone does not close event. |
 | Reports | HCO sees and exports **every invited SR**, including pending/absent; CSV required, XLSX optional; SR sees only own event/history. |
 
@@ -121,17 +127,21 @@ The **official NEED-001 FR set** is `FR-086` (recap) and `FR-119–FR-130` (even
 
 ### 6.2 NEED-007 — Adaptif activity registration and attendance
 
+**Historical NEED-007 baseline:** the original general-student/Adaptif requirements below are retained; they must not be read as evidence that registration-based attendance or general student login is already delivered.
+
 Adaptif configures the event registration form with a **positive maximum capacity** or **unlimited** capacity. A successful registration immediately establishes attendance eligibility **while not cancelled**; there is **no confirmation/approval step required** for eligibility. When a limited-capacity event is full, new registrations are **rejected automatically**, not accepted into an implicit waitlist. A cancellation releases a slot for new applicants **if registration is still open**. Concurrent requests must not exceed capacity.
 
-A participant (mahasiswa/maba, or another eligible RESORA user including SR) **must log in** and have an **active successful registration** to check in. Authorized **Adaptif** operators alone set session location/radius and manage QR/session and manual insertion/correction, with mandatory reason and audit. HCO does not take part. Attendance uses **the same MOD-03 engine**, but eligibility comes from the **MOD-06 registration domain**, not an SR invitation snapshot. The exact student onboarding/login flow and module-wide event-creation permissions remain to be specified before NEED-007 release.
+A participant (mahasiswa/maba, or another eligible RESORA user including SR) **must log in** and have an **active successful registration** to check in. Authorized **Adaptif** operators in the original general-activity scope set session location/radius and manage QR/session and manual insertion/correction, with mandatory reason and audit. HCO does not take part merely by virtue of department membership. Dedicated eligible SYSTEM_ADMIN retains administrative authority under the approved PM policy. Attendance uses **the same MOD-03 engine**, but eligibility comes from the **MOD-06 registration domain**, not an SR invitation snapshot. The exact student onboarding/login flow and module-wide event-creation permissions remain to be specified before NEED-007 release.
+
+**Current implementation and approved PM-06 target:** department-owned management supports SR KADEP (frontend `registrationOperator`, backend `registrationDepartment`) within their own department. Dedicated SYSTEM_ADMIN must additionally manage all departments via explicit resource/target department, including configuration, sessions, lists and reports; no fake SR assignment or participant self-registration. The administrator entry must be usable while ordinary SR/DT and KADEP registration menu placeholders remain disabled. Self-register/cancel, history, quota and window are implemented for eligible SR/DT; waiting-list and reconfirmation flags and class/session configuration do not establish participant waiting-list, confirmation or session selection flows. Attendance integration and general student onboarding remain separate verification/delivery gates.
 
 Applicable existing activity FRs include `FR-040`, `FR-042–FR-047`, with Adaptif-specific session/manual FRs `FR-133–FR-134`. NEED-007 is **not** implicitly included in the NEED-001 pilot deliverable.
 
 ## 7. Current delivery scope, milestones and implementation state
 
-The earlier plan identifies **2026-10-18 as a target for a controlled NEED-001 pilot**. Treat this as a **planning target**, not evidence that release is feasible or approved; reassess scope, readiness and UAT against actual team capacity before committing.
+The earlier **2026-10-18** controlled pilot target is historical. The table below retains October phase evidence; it is not a current implementation inventory. See the Phase 0 reconciliation notes at the end of this document.
 
-| Capability | Current known state | Next gate |
+| Capability | Historical phase evidence | Gate recorded at that time |
 | --- | --- | --- |
 | Next.js/Express/tRPC monorepo and technical scaffold | Present in repository | Keep builds, lint/type-check and configuration stable. |
 | PostgreSQL/Drizzle identity foundation | **Three reviewed migrations applied and verified on Supabase Development** (Phase 2A/2A.5/2A.6). | Do not modify applied identity migrations without reviewed follow-up migration. |
@@ -145,11 +155,11 @@ The earlier plan identifies **2026-10-18 as a target for a controlled NEED-001 p
 
 **No database migration or production action is authorized merely by this PRD.** Migration review and explicit approval are required; local disposable DB tests and Supabase Development must be clearly distinguished from production.
 
-**Phase 5 PM decision (2026-10-12):** successful QR check-in stores one latitude/longitude/accuracy measurement as DOUBLE PRECISION on the attendance record. Failed scans and continuous location history are not stored. Explain this before GPS permission. Raw GPS is excluded from general responses, recaps and exports; dedicated audit access and retention require decisions before Production/real pilot. Manual attendance GPS is nullable. Initial maximum accuracy is 20 m, tunable to 30 m through one backend constant after UAT.
+**Phase 5 PM decision (2026-10-12):** successful QR check-in stores one latitude/longitude/accuracy measurement as DOUBLE PRECISION on the attendance record. Failed scans and continuous location history are not stored. Explain this before GPS permission. Raw GPS is excluded from general responses, recaps and exports; dedicated audit access and retention require decisions before Production/real pilot. Manual attendance GPS is nullable. Initial maximum accuracy is 20 m, tunable to 30 m through one backend constant after UAT. **Current observation:** `MAX_GPS_ACCURACY_M = 40` in `check-in-policy.ts`, consistent with the November location-acquisition baseline and the 40 m rule in §6.1. This supersedes older 20/30 m accuracy text for documentation; event radius (default 20 m) is a separate strict distance check.
 
-**Phase 6 PM final decisions:** KADEP HCO alone may insert/correct/audit attendance on PUBLISHED with INACTIVE/ACTIVE session or CLOSED/CLOSED, never DRAFT. Effective time must be <= server now and, for CLOSED, <= events.closed_at; CLOSED insertion requires explicit time. No scheduled-end cutoff or extra backdate window. Existing records of inactive historical invitees may be corrected, but new inactive/ineligible insertion is denied. Preserve original recorded_at, source, recorded_by_user_id, initial manual_reason and GPS; update only attendance_at/timing_class/updated_at and append mandatory-reason before/after audit atomically. Manual operations cannot reopen event/session/QR or change snapshots/frozen policy.
+**Phase 6 historical decisions (authorization superseded by SA-01 and subsequent manual-attendance delegation):** KADEP HCO may insert/correct/audit attendance on PUBLISHED with INACTIVE/ACTIVE session or CLOSED/CLOSED, never DRAFT. Effective time must be <= server now and, for CLOSED, <= events.closed_at; CLOSED insertion requires explicit time. No scheduled-end cutoff or extra backdate window. Existing records of inactive historical invitees may be corrected, but new inactive/ineligible insertion is denied. Preserve original recorded_at, source, recorded_by_user_id, initial manual_reason and GPS; update only attendance_at/timing_class/updated_at and append mandatory-reason before/after audit atomically. Manual operations cannot reopen event/session/QR or change snapshots/frozen policy.
 
-HCO recap/CSV starts from every invitation snapshot LEFT JOIN records by session/user. Presence is derived PRESENT/PENDING/ABSENT, with missing time/timing/source/duration NULL. Lateness is max(0, ceil(minutes after grace)), zero for EARLY/ON_TIME. Own history is session-user-only with bounded pagination, no arbitrary userId. UTF-8 CSV uses quoting/formula defense, an apostrophe text marker retaining NIM leading zeros without formulas, WIB timestamps and blank missing fields. No raw GPS, credentials or internal audit JSON. GPS/audit/export retention and export-access audit remain release decisions. See the canonical data model section 21 for implementation/verification limits.
+HCO recap/CSV starts from every invitation snapshot LEFT JOIN records by session/user. Base presence is derived PRESENT/PENDING/ABSENT, with missing time/timing/source/duration NULL. The later excuse workflow adds EXCUSED for pending/approved absence excuses as specified in §6.1; scoring consumes approved excuses only. Lateness is max(0, ceil(minutes after grace)), zero for EARLY/ON_TIME. Own history is session-user-only with bounded pagination, no arbitrary userId. UTF-8 CSV uses quoting/formula defense, an apostrophe text marker retaining NIM leading zeros without formulas, WIB timestamps and blank missing fields. No raw GPS, credentials or internal audit JSON. GPS/audit/export retention and export-access audit remain release decisions. See the canonical data model section 21 for implementation/verification limits.
 
 ## 8. Authentication, authorization and data governance
 
@@ -204,7 +214,7 @@ RESORA follows a **TypeScript modular monolith** with Next.js frontend, Express 
 
 A NEED is ready for owner validation only when its official FRs map to verifiable test cases, negative permission tests pass, critical state transitions and concurrent operations are tested, data integrity is checked against the real user workflow, and privacy/security behavior is reviewed. A release additionally needs approved migration/recovery steps, backup/restore verification, operational ownership and PM sign-off.
 
-**NEED-001 UAT** must cover HCO's combined participant builder and snapshot, QR validity and session activation, distance checks, start/grace timing boundaries, duplicate scans, inactive/not-invited SR, KADEP-only manual changes with audit, explicit closure, and CSV including non-attendees. **NEED-007** has an independent Adaptif acceptance gate for successful/uncancelled registrations, quota concurrency, returned slots, login, Adaptif-only session control and manual audit.
+**NEED-001 UAT** must cover HCO's combined participant builder and snapshot, QR validity and session activation, distance checks, start/grace timing boundaries, duplicate scans, inactive/not-invited SR, manual changes by KADEP HCO, eligible SUPERADMIN or eligible HCO with active delegated permission, rejection of other actors, mandatory audit, explicit closure, and CSV including non-attendees. **NEED-007** has an independent Adaptif acceptance gate for successful/uncancelled registrations, quota concurrency, returned slots, login, authorized Adaptif session control in the original general-activity scope, dedicated SYSTEM_ADMIN administrative access, and manual audit. Separately verify PM-06 cross-department registration management and negative authorization cases; do not treat participant registration as an administrative identity.
 
 ## 14. Requirements traceability and change control
 
@@ -216,23 +226,23 @@ Official reference for SR attendance: **FR-086 and FR-119–FR-130**. Core depen
 
 ## 15. Open decisions (do not infer answers)
 
-1. **NEED-001:** future invitee amendment/cancel/reopen policy; none is implemented in Phase 4. INTI membership and publication freeze of all session configuration are final.
+1. **NEED-001:** ordinary publication freeze remains the default; authorized advanced edit exists. Remaining cancellation/reopen and other lifecycle amendments require explicit policy and verification. Do not infer broader permissions from advanced edit.
 2. **Location and manual attendance:** permissible radius range, GPS retention and dedicated audit access, audit/export retention/access and export-access logging; Phase 6 effective-time bounds/lateness rounding confirmed.
 3. **Identity:** complete real SR roster, secure first-credential handoff, operational password recovery/SMTP, and login/provisioning for mahasiswa/maba.
-4. **Shared attendance architecture:** future Activity-to-session parent reference and registration consistency. Phase 4 internal event ownership, exactly-one session and close-event-only lifecycle are final; no universal cross-module FK is selected.
-5. **NEED-007:** creation privileges for activities outside Adaptif, full module MVP/UAT policy, and configurable registration-window edges; **capacity, cancellation and immediate eligibility rules are already confirmed**.
-5. **Product/release:** NFR numerical thresholds, privacy retention, physical hosting/domains, budgets, backup targets, UAT participants and release dates.
-6. **Other NEEDs:** domain-specific stakeholder workflows, permissions, scoring and data rights remain unapproved unless separately documented.
+4. **Shared attendance architecture:** verify the registration-to-attendance eligibility contract and consistency against ADR 0006 and current implementation. Preserve exactly-one attendance session and its explicit lifecycle; registration classes/sessions are separate configuration concepts.
+5. **NEED-007:** general-student onboarding, remaining activity-attendance integration and full module MVP/UAT remain separate. Current department-owned management and approved SYSTEM_ADMIN administrative access follow PM-06; capacity, cancellation and immediate eligibility are historical approved baseline rules. Participant waiting-list, reconfirmation and session selection are not delivered in the audited path.
+6. **Product/release:** NFR numerical thresholds, privacy retention, physical hosting readiness, budgets, backup targets, UAT participants and release dates. Domain assignment is already decided.
+7. **Other NEEDs:** domain-specific stakeholder workflows, permissions, scoring and data rights remain unapproved unless separately documented.
 
 ## 16. Document map and handover references
 
 | Reference | Role |
 | --- | --- |
-| `docs/prd.md` | This system-wide business/product baseline. |
+| `docs/prd.md` | Master system-wide business/product baseline. |
 | `docs/architecture.md` | Implementation architecture, target FE/BE folder conventions, data boundaries, environments. |
-| `docs/modules/need-001/prd.md` | Detailed HCO/SR attendance behavior; must use the revised version aligned with this PRD. |
+| `docs/modules/need-001/prd.md` | This module PRD; aligned to the Master PRD and approved PM decisions. |
 | `docs/modules/need-001/acceptance-tests.md` | NEED-001 roster/session scenarios and historical identity test evidence; unbuilt domain scenarios await implementation/UAT. |
-| `docs/modules/need-001/resora-need-001-data-model.md` | Canonical roster-builder and session-based domain proposal; Phase 4 internal binding is implemented; future Activity binding and listed later policy gates remain open. |
+| `docs/modules/need-001/resora-need-001-data-model.md` | Canonical roster-builder and session-based domain proposal; Historical Phase 4 binding and later evolution; reconcile data model and registration-to-attendance contract during technical documentation review. |
 | `docs/decisions/` | ADR and historical decisions; obsolete assumptions must be superseded explicitly. |
 | `docs/setup.md` | Verified local setup and technical commands. |
 | `AGENTS.md` | Repository assistant/developer instructions. |
@@ -240,7 +250,7 @@ Official reference for SR attendance: **FR-086 and FR-119–FR-130**. Core depen
 
 **Handover rule:** The PRD, detailed NEED PRD, Architecture, FR Master and acceptance tests must agree before beginning attendance-domain migrations or event feature implementation. A document update does not change source code or authorize deployment.
 
-**Phase 4 PM FINAL (2026-10-11):** roster/schedule and center/radius/late-grace/QR TTL are immutable after publication; only title/description may change. HCO manages internal events regardless of creator; non-HCO can view only published events inviting them. INTI and explicit SUPERADMIN grant no HCO operational bypass. No cancel/reopen/republish, scanner, attendance record or export is delivered in this phase.
+**Historical Phase 4 PM FINAL (2026-10-11; privilege restriction superseded by SA-01/SA-03; advanced edit and subsequent delivery recorded below):** roster/schedule and center/radius/late-grace/QR TTL are immutable after publication; only title/description may change. HCO manages internal events regardless of creator; non-HCO can view only published events inviting them. INTI and explicit SUPERADMIN grant no HCO operational bypass. No cancel/reopen/republish, scanner, attendance record or export is delivered in this phase.
 
 ### Approved administrator account lifecycle update (2026-10-19)
 
@@ -275,7 +285,7 @@ A scan taking over three seconds offers positioning/light guidance, gallery sele
 
 ## iPhone location acquisition fixes (2026-11-17)
 
-Location acquisition keeps the existing runtime accuracy ceiling of 40 m and strict event radius. A fresh reading at <=10 m accuracy can complete immediately; other acceptable readings receive up to three seconds for refinement, selecting the most accurate fresh original reading (newest on equal accuracy), never averaging coordinates or selecting proximity to the event. The overall acquisition deadline remains 20 seconds; cancellation/denial discards candidates and clears timers/watchers. This is an acquisition improvement, not an approval to widen geofences or a claim that all Apple-device failures are resolved. Older 20 m policy text remains a documentation discrepancy requiring explicit reconciliation; this fix does not alter the runtime ceiling.
+Location acquisition keeps the existing runtime accuracy ceiling of 40 m and strict event radius. A fresh reading at <=10 m accuracy can complete immediately; other acceptable readings receive up to three seconds for refinement, selecting the most accurate fresh original reading (newest on equal accuracy), never averaging coordinates or selecting proximity to the event. The overall acquisition deadline remains 20 seconds; cancellation/denial discards candidates and clears timers/watchers. This is an acquisition improvement, not an approval to widen geofences or a claim that all Apple-device failures are resolved. The earlier 20/30 m GPS accuracy text is historical; the reconciled current ceiling is 40 m, distinct from the event radius.
 
 Pending location acquisition pauses when the document is hidden, discards its candidates and watcher, and allows one fresh acquisition window on return. Further interruptions require explicit retry; resolved pre-background positions are discarded before another scan. Out-of-radius failures retain the QR only in component memory for a fresh-location retry, with all server validity/eligibility checks repeated. Expired/revoked QR still requires rescanning. The error dialog distinguishes location causes and explains iPhone OS/browser/site permissions without claiming that the web app can detect Precise Location status.
 
@@ -283,7 +293,7 @@ A collapsed, copyable location diagnosis is available during acquisition and in 
 
 ## User flow frontend terimplementasi — kegiatan, kepanitiaan, registrasi, absensi, dan broadcast (6 Desember 2026)
 
-Bagian ini mencatat perilaku yang ditemukan pada kode frontend **`resora-v2` per 6 Desember 2026**, terpisah dari persyaratan dan catatan historis di atas. Statusnya **terimplementasi berdasarkan penelusuran statis**, bukan hasil uji browser, UAT, atau bukti rilis. Flag izin dan status yang dikirim API mengendalikan visibilitas kontrol; penyembunyian kontrol bukan bukti otorisasi server. Alur baru atau berbeda dari kebutuhan lama di sini dicatat sebagai fakta implementasi, bukan persetujuan perubahan proses bisnis.
+Bagian ini mencatat perilaku yang ditemukan pada kode frontend **snapshot historis `resora-v2` per 6 Desember 2026**, dengan anotasi Phase 0 terhadap repository `Tel-U-Dormitory/resora@4b8dea7`, terpisah dari persyaratan dan catatan historis di atas. Statusnya **terimplementasi berdasarkan penelusuran statis**, bukan hasil uji browser, UAT, atau bukti rilis. Flag izin dan status yang dikirim API mengendalikan visibilitas kontrol; penyembunyian kontrol bukan bukti otorisasi server. Alur baru atau berbeda dari kebutuhan lama di sini dicatat sebagai fakta implementasi, bukan persetujuan perubahan proses bisnis.
 
 ### Peta halaman, aktor, dan cakupan
 
@@ -294,8 +304,8 @@ Bagian ini mencatat perilaku yang ditemukan pada kode frontend **`resora-v2` per
 | Kelola kegiatan DT | `/events?view=dt`, `/events/new?scope=dt` | `canManageDtEvents`; mode daftar membatasi `isDtScoped`; terhubung dengan portal `/dt`. |
 | Detail dan editor | `/events/[eventId]`, `/events/new`, `/events/[eventId]/edit` | Hak kelola, mode advanced edit, undangan, dan hak melihat QR DT mengikuti hasil API. |
 | Kepanitiaan | `/committees`, `/committees/[committeeId]` | Layout memerlukan `canManageCommittee`; jika tidak, kembali ke `/dashboard`; UUID detail tidak valid menghasilkan 404. |
-| Pendaftaran departemen | `/events?view=registration`, `/events/new?registration=1`, `/events/[eventId]/registration` | Route aktif diakses langsung via URL; tombol menu **Kelola pendaftaran** pada sidebar saat ini dinonaktifkan (`disabled: true`, badge `"Segera hadir"`). Helper frontend menerima aktor `SR`, posisi `KADEP`, yang lolos rotasi password. |
-| Riwayat pendaftaran pribadi | `/events?view=registration-history[&registrationId=…]` | Route aktif diakses langsung via URL; tombol menu **Pendaftaran Event** pada sidebar SR saat ini dinonaktifkan (`disabled: true`, badge `"Segera hadir"`). |
+| Pendaftaran departemen | `/events?view=registration`, `/events/new?registration=1`, `/events/[eventId]/registration` | Route aktif diakses langsung via URL; tombol menu **Kelola pendaftaran** pada sidebar saat ini dinonaktifkan (`disabled: true`, badge `"Segera hadir"`). Gate saat ini: SR KADEP eligible dalam departemen sendiri. Target PM-06: dedicated SYSTEM_ADMIN memiliki jalur administratif lintas departemen; gap kode belum diperbaiki. |
+| Riwayat pendaftaran pribadi | `/events?view=registration-history[&registrationId=…]` | Route aktif diakses langsung via URL; tombol menu **Pendaftaran Event** pada sidebar SR/DT saat ini dinonaktifkan (`disabled: true`, badge `"Segera hadir"`). Route riwayat untuk SR/DT eligible, bukan SYSTEM_ADMIN. |
 | Scan dan riwayat absensi | `/scan`, `/attendance/history` | Riwayat halaman khusus hanya SR/DT, aktor lain dialihkan ke `/profile`; akses shell scan tersedia mengikuti konteks akun. |
 | Matriks poin absensi | `/penilaian?tab=points` | Tautan hanya dengan `canReadAttendancePoints`; URL lama `/events/points` memeriksa flag lalu redirect ke Penilaian. |
 | Pengumuman | `/broadcasts`, `/broadcasts/history`, widget di Beranda | `canManageBroadcast` untuk buat; izin edit/arsip per item berasal dari API. Halaman aktif mengalihkan DT ke `/dt`; route riwayat tidak memiliki redirect DT yang sama. |
@@ -385,7 +395,7 @@ Sumber kedua flow panitia: [daftar](../../../apps/web/src/features/committee/com
 
 ### Pendaftaran — daftar pengelolaan dan membuat event
 
-1. SR KADEP yang memenuhi helper route membuka **Kelola pendaftaran**. Daftar khusus departemen memuat maksimal 20 event per halaman, judul, jadwal, status event, konfigurasi aktif/nonaktif, jadwal pendaftaran dan kuota. **Pengaturan pendaftaran** membuka `/events/[eventId]/registration`.
+1. Pada kode saat ini, SR KADEP yang memenuhi helper route membuka `/events?view=registration` melalui URL langsung (menu reguler disabled). Target admin lintas departemen PM-06 belum diimplementasikan. Daftar khusus departemen memuat maksimal 20 event per halaman, judul, jadwal, status event, konfigurasi aktif/nonaktif, jadwal pendaftaran dan kuota. **Pengaturan pendaftaran** membuka `/events/[eventId]/registration`.
 2. Jika akun/departemen respons berbeda dengan konteks halaman, data tidak ditampilkan dan pengguna diminta **Muat ulang halaman**. Akses ditolak menampilkan pesan tanpa tombol buat; error jaringan/offline memiliki retry. Data cache tidak ditampilkan sebagai hasil baru sebelum fetch setelah mount selesai.
 3. **Buat event pendaftaran** membuka `/events/new?registration=1`. Form memakai informasi, jadwal dan lokasi/konfigurasi sesi seperti event, ditambah pengaturan pendaftaran; tidak menampilkan roster undangan manual. Default pengaturan pendaftaran aktif, tanpa jendela waktu, tanpa batas kuota.
 4. Pengguna mengisi pengaturan dan **Simpan draft**. Data dibuat melalui API Activity, masih berupa draft, dengan toast berhasil; diarahkan ke halaman pengaturan event tersebut. Publikasi tetap aksi event tersendiri, bukan akibat menyalakan pendaftaran.
@@ -459,12 +469,13 @@ Sumber: [rekap, export, manual dan audit](../../../apps/web/src/features/attenda
 
 1. SR/DT membuka riwayat dari Profil atau `/attendance/history`. Daftar awal 25 kegiatan memuat status hadir/belum/tidak hadir dan waktu. **Muat lagi** mengambil halaman berikut sesuai `nextOffset`; kegagalan memuat tambahan mempertahankan baris yang sudah ada, sedangkan kegagalan refresh utama menyembunyikan cache lama dan menawarkan retry. Offline diberi banner bahwa data mungkin belum terbaru.
 2. Menekan baris membuka bottom sheet detail status, check-in, ketepatan/telat, metode, jadwal serta status kegiatan. Kosong menjelaskan kegiatan yang mengundang pengguna akan muncul. Tidak ada pengubahan catatan pribadi dari sheet ini.
-3. Pengguna membuka `/penilaian?tab=points`; **pengelola rutin (`canManageRoutine`)** menekan **Matriks per kegiatan** untuk membuka komponen matriks Attendance, lalu memilih periode SR. Flag tautan `canReadAttendancePoints` sendiri tidak otomatis membuka matriks. Komponen matriks tidak otomatis memilih periode. Pergantian periode mereset pilihan event, pencarian, arsip dan halaman. Daftar periode/rekap memiliki loading/error/retry; periode atau anggota yang kosong dijelaskan. **Tutup matriks per kegiatan** menyembunyikan komponen kembali.
+3. **Flow matriks historis (langkah 3–6):** Pengguna membuka `/penilaian?tab=points`; **pengelola rutin (`canManageRoutine`)** menekan **Matriks per kegiatan** untuk membuka komponen matriks Attendance, lalu memilih periode SR. Flag tautan `canReadAttendancePoints` sendiri tidak otomatis membuka matriks. Komponen matriks tidak otomatis memilih periode. Pergantian periode mereset pilihan event, pencarian, arsip dan halaman. Daftar periode/rekap memiliki loading/error/retry; periode atau anggota yang kosong dijelaskan. **Tutup matriks per kegiatan** menyembunyikan komponen kembali.
+   **Temuan Phase 0:** `/events/points` sekarang hanya redirect ke `/penilaian?tab=points`. `penilaian/workspace.tsx` merender `PenilaianPointsPanel`, tetapi panel yang diperiksa tidak merender `PointsRecap` atau tombol Matriks per kegiatan. Panel menampilkan ringkasan `penilaian.attendancePointsSummary`; komponen Attendance `points-recap.tsx` dan API rekap tetap ada. Keterjangkauan flow matriks/filter/CSV dari UI aktif perlu audit Phase 1; jangan mengklaim alur berikut aktif atau menghapus requirement F3.
 4. **Filter event** membuka sheet checkbox event. Default memilih event nonarsip yang disediakan server; **Tampilkan event yang diarsipkan** hanya membuka opsi arsip, tidak otomatis memilihnya. **Kosongkan** memilih nol event; **Reset default** mengembalikan pilihan draft default; **Terapkan filter** baru memperbarui matriks/CSV dan menutup sheet. Pilihan belum diterapkan ditandai eksplisit.
 5. Pengguna dapat mencari NIM/nama, memakai pagination 15 SR dan berpindah **Ringkasan Kartu / Tabel Matriks** pada layar yang menyediakan switch. Tabel dapat digeser horizontal; identitas departemen/gedung adalah data kini sementara undangan/scoring mengikuti snapshot event. UI membedakan tidak diundang (`—`), tidak hadir pada event dinilai (`0`), dan penilaian belum lengkap; total parsial diberi peringatan belum final.
 6. **Perbarui rekap** meminta data kembali. **Export CSV Semua SR** mengekspor seluruh anggota periode dengan event yang sudah diterapkan, terlepas pencarian/pagination layar. Saat export pilihan periode/event dikunci; sukses memberi toast, gagal memberi pesan. Nol event dipilih dijelaskan sebagai tidak ada event dihitung, bukan penilaian final.
 
-Sumber: [riwayat pribadi](../../../apps/web/src/features/attendance/own-history.tsx), [pembuka matriks dan capability](../../../apps/web/src/features/penilaian/penilaian-points-panel.tsx), [matriks poin](../../../apps/web/src/features/attendance/points-recap.tsx), [redirect URL lama](../../../apps/web/src/app/(authenticated)/events/points/page.tsx). Rekap poin ini merupakan integrasi Attendance yang dipasang pada workspace Penilaian; berbeda dari input nilai evaluasi maupun transaksi poin Penilaian.
+Sumber: [riwayat pribadi](../../../apps/web/src/features/attendance/own-history.tsx), [pembuka matriks dan capability](../../../apps/web/src/features/penilaian/penilaian-points-panel.tsx), [matriks poin](../../../apps/web/src/features/attendance/points-recap.tsx), [redirect URL lama](../../../apps/web/src/app/(authenticated)/events/points/page.tsx). Matriks Attendance berbeda dari ringkasan poin, input nilai evaluasi, dan transaksi poin Penilaian. Keterjangkauan matriks di UI aktif belum terkonfirmasi pada jalur yang diaudit.
 
 ### Broadcast — membaca inbox, widget Beranda dan riwayat
 
@@ -504,7 +515,18 @@ Disetujui PM pada 11 Desember 2026. Melengkapi aturan izin di [PRD Penilaian §4
 | Kompresi | Perangkat pengguna mengompres sebelum unggah: foto → JPEG sisi terpanjang 1280 px, kualitas 0,7; video → sisi terpanjang 854 px (±480p), ±600 kbps video + 48 kbps audio. |
 | Pemutaran video | Streaming progresif berbasis HTTP Range (206) seperti pengiriman bertahap YouTube: hanya header yang dimuat saat detail dibuka, potongan berikutnya diambil saat diputar/di-seek. Media hanya dimuat saat detail izin dibuka. |
 | Rekap HCO | Di **Kelola Event → Tab Kehadiran**, peserta yang mengajukan izin langsung terlihat: status `Izin` (absensi) atau status dasar + penanda izin (terlambat/ditolak), donut menambah segmen **Izin**, dan HCO dapat membuka **detail izin** (jenis, kategori, alasan, bukti foto/video, catatan) serta Setujui/Tolak dari detail tersebut. |
-| Akses | Detail izin hanya untuk pemilik izin dan peninjau HCO (aturan akses verifikasi yang sama); peninjau tidak dapat memverifikasi izinnya sendiri. |
+| Akses | Detail izin hanya untuk pemilik izin dan peninjau yang sah sesuai policy HCO/SUPERADMIN (aturan akses verifikasi yang sama); peninjau tidak dapat memverifikasi izinnya sendiri. |
 | Data lama | Izin yang diajukan sebelum aturan ini tetap sah tanpa file; detail menampilkan "tidak ada file bukti". Memperbarui izin wajib menyertakan bukti. |
 
 **TBD:** pembersihan otomatis file bukti yang diunggah tetapi tidak pernah dikirim (yatim), serta masa retensi file bukti setelah periode penilaian final.
+
+## Phase 0 — Rekonsiliasi current baseline (15 Desember 2026)
+
+- **Ownership:** ADR 0006 memisahkan Attendance, Activity, Committee, Broadcast dan Identity; jangan menganggap duplikasi historis PRD utama sebagai aturan ownership baru. Rujuk implementation.md dan PRD utama untuk status lintas modul.
+- **Attendance:** PM-07 menetapkan batas LATE 15 menit dihitung sejak akhir grace, bukan jam mulai. EARLY/ON_TIME 10/6; LATE ≤15 menit setelah grace dengan izin 8/4.8, tanpa izin 7/4.2; LATE >15 menit dengan izin 6/3.6, tanpa izin 5/3; ABSENT 5K approved 4/2.4, non-5K approved 3/1.8, alfa 0. Pending izin absensi boleh tampil EXCUSED pada recap, tetapi poin hanya memakai izin APPROVED. NOT_INVITED tidak memperoleh skor/maksimum; data tidak konsisten unscorable. `points-policy.ts` dan source test `points.test.ts` mendukung threshold aktual. Konfirmasi HCO tetap gate validasi.
+- **Klasifikasi event:** `RAPAT_DEPARTEMEN` tidak dinilai; `RAPAT_ALL_PANITIA` dan `SIDAK` maksimum 10, event all-SR dengan roster persisted tanpa pengecualian maksimum 10, lainnya 6. Preserve aturan histori dan klasifikasi nullable/INCLUDED/EXCLUDED; evaluasi fallback dan penetapan Sidak perlu sinkron dengan PRD Penilaian.
+- **Committee:** posisi kepanitiaan terpisah dari role sistem; `WAKADIV` ditambahkan melalui migration `20261211090000_committee_wakadiv_position` dengan scope OWN_DIVISION. Katalog posisi dan bulk add member tetap mengikuti policy HCO/SUPERADMIN. Kehadiran migration tidak membuktikan deployment.
+- **Registration:** current management gate, target SYSTEM_ADMIN, dan keterbatasan fitur tercatat di §6.2. Acceptance Phase 1: administrator dapat memilih/menangani departemen sah tanpa assignment palsu; KADEP tetap own-department; aktor tanpa hak ditolak; lifecycle, quota, audit dan participant gates tetap berlaku; menu admin discoverable, menu reguler disabled. Source navigation tests sengaja mempertahankan placeholder.
+- **Broadcast:** backend `canReadBroadcast` hanya SR eligible/SUPERADMIN; route `/broadcasts` mengalihkan DT ke `/dt`, sedangkan `/broadcasts/history` tidak. Catat inkonsistensi route guard untuk Phase 1 (bukan bukti data bocor); target kedua route mengikuti policy backend yang sama.
+- **Recovery/release:** password recovery telah ada; SMTP delivery, current remote migrations and production status tidak diverifikasi. Tabel fase awal, `resora-v2` dan target pilot merupakan histori.
+- **Open code findings:** CF-04 registration administrator gap; CF-05 attendance matrix entry-point/visibility (trace all callers and preserve F3); CF-06 Broadcast route guard inconsistency; CF-07 SR create-account wording vs approved voluntary first rotation. Code/source tests dibaca, tidak dijalankan. Tidak ada perubahan code, schema, permission atau environment.

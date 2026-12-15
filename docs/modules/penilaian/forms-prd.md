@@ -2,7 +2,8 @@
 
 **Modul induk:** P1-01 Penilaian & Analitik (`penilaian`) — kapabilitas baru `forms`  
 **Sumber:** tab `P3-01 Penilaian Sesama SR` (`FR-PEER-001`–`024`) dan `P3-02 Penilaian Maba ke SR` (`FR-MABA-001`–`024`) pada [FR Modul Sistem](https://docs.google.com/spreadsheets/d/1oDqX5oEaxT7wscJVUJHIsRL_y6rlSXeiVOiDTx2hr2Y/edit), dibaca 29 November 2026; [PRD Penilaian](prd.md); [Architecture](../../architecture.md); [ADR 0006](../../decisions/0006-modular-monolith.md); [spesifikasi mobile-native](../../design/mobile-native-spec.md).  
-**Status dokumen:** **Terimplementasi (MVP)** — `evaluation_forms`, `evaluation_form_questions`, `evaluation_form_responses`, route `/penilaian/isi`, dan tautan publik `/f/[token]` sudah terimplementasi pada DB, API (`penilaian.forms.*`), dan frontend. UAT produksi tetap memerlukan persetujuan PM terpisah.
+**Versi:** Phase 0 — Batch 3, revisi 1 (15 Desember 2026).  
+**Status dokumen:** MVP memiliki skema `evaluation_forms`, `evaluation_form_questions`, `evaluation_form_responses`, `public_form_rate_limits`, route `/penilaian/isi` dan `/f/[token]`, serta API `penilaian.forms.*`/`penilaianPublicForm.*` pada `main@4b8dea71d99b60d250ec24f06856e60656f5c046`. Persetujuan MVP D-F1/D-F2 tidak mengubah seluruh FR P3 menjadi Approved; status kode bukan bukti migrasi remote, UAT atau rilis.
 
 ---
 
@@ -15,12 +16,12 @@ Arahan pengguna (29 November 2026):
 3. Formulir dapat ditujukan **khusus SR (login)** atau **pihak eksternal tanpa login** (Maba/penghuni, dan pihak lain).
 4. Kerjakan **MVP** dulu, dengan UI/UX **mobile-native** dan gaya visual yang ada.
 
-### 1.1 Konflik dengan keputusan yang sudah disetujui (wajib diputuskan PM)
+### 1.1 Konflik historis dan penyelesaian MVP (29 November 2026)
 
 | ID | Konflik | Usulan |
 | --- | --- | --- |
-| **K1** | PRD Penilaian §3 butir 2 dan `FR-EVAL-033` (Approved): respons GForm SR/Maba masuk lewat **impor file, bukan form in-app**; P3 berstatus Pending. | Formulir in-app menjadi **jalur tambahan**, bukan pengganti. Impor file GForm tetap berlaku. Kedua jalur menulis ke tabel respons yang sama dengan deduplikasi yang sama. |
-| **K2** | PRD Penilaian §3 butir 6: jangan membangun autentikasi baru untuk mahasiswa/pihak eksternal. | Responden eksternal **tidak login dan tidak punya akun**. Tidak ada autentikasi baru. Integritas dijaga lewat tautan rahasia per formulir, rate limit, dan pengecualian respons oleh HCO (lihat D-F2). |
+| **K1** | PRD Penilaian §3 butir 2 dan `FR-EVAL-033` (Approved): respons GForm SR/Maba masuk lewat **impor file, bukan form in-app**; P3 berstatus Pending. | **D-F1 disetujui:** Formulir in-app menjadi **jalur tambahan**, bukan pengganti. Impor file GForm tetap berlaku. Kedua jalur menulis ke tabel respons yang sama dengan deduplikasi yang sama. |
+| **K2** | PRD Penilaian §3 butir 6: jangan membangun autentikasi baru untuk mahasiswa/pihak eksternal. | **D-F2 disetujui:** Responden eksternal **tidak login dan tidak punya akun**. Tidak ada autentikasi baru. Integritas dijaga lewat tautan rahasia per formulir, rate limit, dan pengecualian respons oleh HCO (lihat D-F2). |
 
 ---
 
@@ -28,7 +29,7 @@ Arahan pengguna (29 November 2026):
 
 1. HCO membuat instrumen penilaian SR sendiri tanpa bergantung pada Google Form dan tanpa impor manual.
 2. SR menilai rekan dan pihak eksternal menilai SR langsung dari ponsel, satu target per layar, dalam waktu singkat.
-3. Respons dari formulir yang ditautkan ke komponen penilaian **langsung masuk** ke perhitungan Penilaian (komponen GForm SR/Maba 50% atau Evaluasi Eksternal), dengan aturan yang sama dengan impor: lengkap, non-self, dan tanpa duplikat.
+3. Respons valid dari formulir yang ditautkan ke komponen penilaian **langsung masuk** ke perhitungan Penilaian (komponen GForm SR/Maba 50% atau Evaluasi Eksternal), dengan aturan yang sama dengan impor: lengkap, non-self, dan tanpa duplikat.
 4. Privasi responden mengikuti D07: identitas dan komentar hanya untuk HCO dan SUPERADMIN.
 
 **Bukan tujuan MVP:** survei umum di luar penilaian SR, editor bercabang/logika lompat, draft respons, edit setelah kirim, notifikasi, akun baru untuk eksternal, CAPTCHA pihak ketiga.
@@ -72,8 +73,8 @@ Agar hasilnya sama dengan Pedoman dan rumus P1-01 tidak berubah:
 
 - **DRAFT:** HCO bebas mengubah semuanya. Belum bisa diisi.
 - **PUBLISHED:** bisa diisi selama `opensAt ≤ sekarang < closesAt`. Pertanyaan, audiens, cakupan, dan komponen **terkunci**. Judul, deskripsi, dan `closesAt` masih bisa diubah.
-- **CLOSED:** ditutup manual oleh HCO atau otomatis saat `closesAt` lewat. Tidak menerima respons.
-- Formulir pada periode evaluasi berstatus `FINAL` tidak menerima respons dan tidak bisa dipublikasikan ulang, mengikuti aturan finalisasi P1-01.
+- **CLOSED:** ditutup manual oleh HCO atau berstatus efektif CLOSED saat `closesAt` lewat (`effectiveFormStatus` tidak menulis status DB hanya karena waktu habis). Tidak menerima respons.
+- Formulir pada periode evaluasi berstatus `FINAL` tidak menerima respons dan tidak bisa dipublikasikan ulang. Gate create/update/questions/publish/exclusion memblokir FINAL. Close PUBLISHED dan delete DRAFT tanpa respons masih tersedia di backend; keduanya tidak mengubah nilai final, tetapi batas lifecycle perlu konsisten dengan target governance. Saat REVISING pengiriman masih diizinkan oleh kode form (CF-10), berbeda dari event/departemen. Jangan menganggap kebijakan revisi sudah seragam.
 - Draft dapat dihapus. Formulir yang sudah memiliki respons tidak dapat dihapus.
 
 ---
@@ -138,7 +139,7 @@ Traceability ke tab P3 dicantumkan di kolom terakhir. Baris P3 yang tidak tercan
 | Isi formulir audiens `SR` | Bila SR aktif | Bila SR aktif (bukan `SYSTEM_ADMIN`) | Ya | Tidak |
 | Isi formulir audiens `EKSTERNAL` | Lewat tautan publik | Lewat tautan publik | Lewat tautan publik | Ya, selama terbuka |
 
-"HCO aktif" mengikuti pemetaan PRD Penilaian §4.1. Seluruh pemeriksaan dilakukan di server.
+"HCO aktif" mengikuti pemetaan PRD Penilaian §4.1 dan capability routine. SYSTEM_ADMIN memiliki hak administratif penuh pada pengelolaan formulir dan laporan; tidak memperoleh hak submit sebagai SR atau memalsukan responden. Tautan publik tanpa login tetap jalur responden eksternal, bukan impersonasi administratif. Seluruh pemeriksaan dilakukan di server.
 
 ### 5.2 Validasi respons (server)
 
@@ -152,20 +153,20 @@ Traceability ke tab P3 dicantumkan di kolom terakhir. Baris P3 yang tidak tercan
 ### 5.3 Privasi
 
 - Identitas responden disimpan untuk deduplikasi dan audit, tetapi hanya diproyeksikan ke HCO dan SUPERADMIN.
-- Endpoint publik hanya mengembalikan judul, deskripsi, pertanyaan, daftar gedung, dan nama SR per gedung untuk formulir yang sedang terbuka.
+- Endpoint publik untuk form terbuka mengembalikan informasi instrumen, pilihan gedung dan identitas tampilan target SR beserta identifier teknis yang diperlukan untuk submit. Tidak boleh mengekspos NIM target, komentar, identitas responden lain atau data nilai. D-F3 (publikasi nama/gedung) masih default sementara; verifikasi DTO dan cakupan pada Phase 1.
 - Token publik formulir acak dan tidak dapat ditebak. Menutup formulir langsung mematikan seluruh endpoint publiknya.
 
 ### 5.4 Keamanan endpoint publik
 
-- Rate limit per IP pada pengiriman dan pembacaan daftar target. Saat ini belum ada rate limiter tRPC umum (hanya Better Auth); MVP menambahkan limiter sederhana khusus endpoint ini.
-- Honeypot field anti-bot. Tanpa CAPTCHA pihak ketiga.
+- Rate limiter khusus publik sudah tersedia di `forms/public-rate-limit.ts` dan dipanggil oleh `penilaianPublicForm.get`, `targets`, `submit`. Budget read bersama 60/menit, submit 20/menit per client IP; IP tak diketahui memakai bucket `unknown`. Penyimpanan PostgreSQL `public_form_rate_limits` dengan batas 10.000 bucket per jenis dan pembersihan expired; admission diserialisasi per jenis dengan advisory lock. Audit kapasitas/contension SEC-03 tetap terbuka. Ini bukan klaim limiter tRPC universal atau verifikasi produksi.
+- Honeypot field anti-bot: field terisi menghasilkan respons sukses semu tanpa menyimpan jawaban pada server (`submitPublicForm`). Tanpa CAPTCHA pihak ketiga. NIM/nama adalah identitas yang diklaim responden, bukan verifikasi kepemilikan identitas; deduplikasi dan pengecualian HCO tidak menghilangkan risiko penyalahgunaan.
 - Batas ukuran input dan jumlah jawaban mengikuti §3.1.
 
 ---
 
 ## 6. Desain UX mobile-native (ringkas)
 
-Mengikuti [mobile-native-spec](../../design/mobile-native-spec.md) dan **gaya visual yang ada** (token MaterialM, komponen existing). Hanya tata letak dan interaksi yang dirancang untuk ponsel.
+Mengikuti [mobile-native-spec](../../design/mobile-native-spec.md), [Design System v2](../../design/design-system-v2.md) sebagai baseline teknis PM-01–03, dan **gaya visual yang ada** (Plus Jakarta Sans, shell 1200px, token/komponen existing). Rute publik tetap di luar shell. Hanya tata letak dan interaksi yang dirancang untuk ponsel.
 
 | Layar | Pola |
 | --- | --- |
@@ -180,17 +181,18 @@ Desktop memakai komponen yang sama dengan lebar konten maksimal.
 
 ## 7. Di luar MVP
 
-`FR-PEER-008` draft respons · `FR-PEER-011` edit setelah kirim · `FR-PEER-023` / `FR-MABA-021` ekspor khusus formulir (ekspor rekap P1-01 tetap berlaku) · `FR-MABA-016` ambang minimum responden · `FR-MABA-010` integrasi Aspirasi Anonim (P4-02) · notifikasi/pengingat · logika bercabang · unggah file · formulir umum di luar penilaian SR.
+`FR-PEER-008` draft respons · `FR-PEER-011` edit setelah kirim · `FR-PEER-023` / `FR-MABA-021` ekspor khusus formulir (ekspor rekap P1-01 tetap berlaku) · `FR-MABA-016` pengaturan ambang minimum responden pada fitur formulir (di luar MVP ini; requirement minimum persentase kelengkapan GForm P1-01 tetap menunggu angka/denominator HCO, lihat D04 dan FG-EVAL-01) · `FR-MABA-010` integrasi Aspirasi Anonim (P4-02) · notifikasi/pengingat · logika bercabang · unggah file · formulir umum di luar penilaian SR.
 
 ---
 
 ## 8. Arsitektur dan data (keputusan teknis — didelegasikan ke Nafi/Codex)
 
 - **Kepemilikan:** tetap di modul `penilaian` sebagai kapabilitas `packages/api/src/modules/penilaian/forms/` dan `apps/web/src/features/penilaian/forms/`. Tidak ada modul atau domain baru.
-- **Tabel baru (prefiks `evaluation_` sesuai PRD Penilaian §6):**
+- **Tabel kapabilitas yang ditemukan pada schema (lihat PRD Penilaian §6/§11):**
   - `evaluation_forms` (periode, judul, deskripsi, audiens, cakupan, komponen, siklus, status, jendela waktu, token publik, pembuat).
   - `evaluation_form_questions` (formulir, urutan, jenis, judul, deskripsi, wajib, opsi).
   - `evaluation_form_responses` (formulir, kunci responden, identitas responden, target, gedung, jawaban jsonb, `gform_response_id` untuk deduplikasi impor GForm, total skala, status dikecualikan + alasan, serta kolom moderasi komentar `comment_moderation_status` / `comment_moderated_by_user_id` / `comment_moderated_at` / `comment_moderation_reason`).
+  - `public_form_rate_limits` menyimpan bucket rate limit publik lintas instance.
   - Audit memakai `evaluation_audits` yang ada.
 - **Integrasi komponen:** respons tertaut ditulis ke `evaluation_gform_responses` dengan `sourceReference = form:<id>`. Kolom asal (`IMPORT`/`FORM`) ditambahkan, dan `imported_by_user_id` menjadi nullable untuk asal `FORM`. Migrasi lokal saja; penerapan ke database remote butuh ACC terpisah (D10).
 - **Identitas:** roster, gedung, dan nama SR dibaca lewat `identity.public.ts` (`readSrPeriodEvaluationRoster`, `getActiveBuildings`, `getLiveOperationalIdentity`). Tanpa query langsung ke tabel Identity.
@@ -206,7 +208,7 @@ Desktop memakai komponen yang sama dengan lebar konten maksimal.
 | **D-F1** | Setujui formulir in-app sebagai **jalur tambahan** untuk komponen GForm SR/Maba dan Eksternal (konflik K1)? | **Disetujui:** jalur tambahan; impor file tetap ada. |
 | **D-F2** | Bagaimana mengenali responden eksternal tanpa login? (a) isian **NIM + nama** wajib, deduplikasi berdasarkan NIM yang dinormalisasi; (b) tautan unik per responden yang dibagikan HCO; (c) anonim penuh tanpa deduplikasi. | **Disetujui: (a) NIM + nama.** Risiko: NIM orang lain bisa dipakai; mitigasi lewat pengecualian HCO (`FORM-10`). |
 | **D-F3** | Nama SR per gedung boleh tampil di tautan publik selama formulir terbuka? | **Default sementara** (akan disesuaikan): ya, hanya nama + gedung. |
-| **D-F4** | Respons SR dan Maba digabung dalam satu komponen 50% (seperti GForm saat ini) atau dipisah? (`FR-MABA-018`) | **Default sementara** (akan disesuaikan): digabung, sama dengan perilaku impor saat ini. |
+| **D-F4** | Respons SR dan Maba digabung dalam satu komponen 50% (seperti GForm saat ini) atau dipisah? (`FR-MABA-018`) | **Default sementara**: digabung untuk siklus yang sama; kode publikasi menolak form komponen sama yang tumpang tindih waktu dengan siklus berbeda, agar SR/Maba tidak dihitung dua kali. Agregasi lintas siklus dijumlahkan mengikuti D04 PRD induk. |
 | **D-F5** | Cakupan target penilaian sesama SR: segedung, sedepartemen, atau dipilih per formulir? (`FR-PEER-002`–`004`) | **Default sementara** (akan disesuaikan): dipilih HCO per formulir. |
 | **D-F6** | Branch kerja: lanjut di `feat/modul-penilaian-sr` atau branch lain? | **Disetujui:** branch baru `feat/form-penilaian` dari `dev-local`. |
 
@@ -226,7 +228,7 @@ Desktop memakai komponen yang sama dengan lebar konten maksimal.
 
 ## 11. User flow frontend terimplementasi (6 Desember 2026)
 
-Snapshot ini berasal dari penelusuran statis frontend `resora-v2`. Status Draft/Pending dan keputusan PM pada bagian sebelumnya tetap berlaku; keberadaan UI/API tidak mengubah persetujuan P3, tidak membuktikan UAT atau rilis. Komponen pengelola, pengisian SR dan pengisian publik terhubung ke query/mutasi tRPC. Hanya **Pratinjau** pengelola merupakan simulasi lokal yang tidak mengirim respons.
+Snapshot ini berasal dari penelusuran statis frontend historis `resora-v2` (6 Desember), dengan anotasi Phase 0 terhadap `main@4b8dea7`. Status Draft/Pending di luar MVP yang disetujui tetap berlaku; keberadaan UI/API tidak mengubah persetujuan P3, tidak membuktikan UAT atau rilis. Komponen pengelola, pengisian SR dan pengisian publik terhubung ke query/mutasi tRPC. Hanya **Pratinjau** pengelola merupakan simulasi lokal yang tidak mengirim respons.
 
 ### 11.1 Titik masuk dan daftar formulir pengelola
 
@@ -269,7 +271,7 @@ Snapshot ini berasal dari penelusuran statis frontend `resora-v2`. Status Draft/
 3. **Publikasikan** hanya muncul pada DRAFT dan periode bukan FINAL; nonaktif bila syarat belum terpenuhi atau pending. Setelah API sukses, status/detail dimuat ulang dan toast menyatakan formulir siap diisi.
 4. PUBLISHED menawarkan **Tutup formulir**. Klik pertama membuka peringatan bahwa formulir tidak dapat dibuka kembali; **Ya, tutup** mengirim mutasi, **Batal** membatalkan. Tidak ada flow buka ulang pada UI.
 5. DRAFT tanpa respons menawarkan **Hapus draft** dengan konfirmasi permanen **Ya, hapus**. Sukses menghapus pilihan detail dan kembali ke daftar. Tombol konfirmasi nonaktif selama mutasi.
-6. FINAL mengunci pembuatan/publikasi serta pengecualian respons. Namun tombol lifecycle tutup/hapus memeriksa status/keberadaan respons tanpa kondisi FINAL eksplisit pada komponennya; jangan menganggap semua aksi detail hilang hanya karena banner FINAL tampil.
+6. FINAL mengunci pembuatan/publikasi serta pengecualian respons. Namun tombol lifecycle tutup/hapus memeriksa status/keberadaan respons tanpa kondisi FINAL eksplisit. `closeForm`/`deleteForm` pada backend juga tidak memeriksa status periode FINAL; close hanya untuk PUBLISHED, delete hanya DRAFT tanpa respons. Jangan menganggap semua aksi detail terkunci; evaluasi apakah lifecycle administratif non-skoring ini memang boleh saat final, tanpa mengubah snapshot nilai.
 
 **Sumber:** [lifecycle dan pratinjau](../../../apps/web/src/features/penilaian/forms/forms-manager-panel.tsx), [validasi publikasi](../../../packages/api/src/modules/penilaian/forms/forms.contracts.ts).
 
@@ -283,7 +285,7 @@ Snapshot ini berasal dari penelusuran statis frontend `resora-v2`. Status Draft/
 
 ### 11.6 Pengisian SR: daftar formulir → target → isi → kembali ke target
 
-**Rute:** `/penilaian/isi`; guard mengharuskan aktor SR, sesi valid, dan password telah diganti. SUPERADMIN non-SR tidak mendapatkan jalur ini hanya dari grant admin.
+**Rute:** `/penilaian/isi`; guard mengharuskan aktor SR, sesi valid, dan lolos `requiresPasswordChange`; rotasi awal SR biasa sukarela sesuai keputusan 14 Oktober, rotasi wajib yang berlaku tetap ditegakkan. SUPERADMIN non-SR tidak mendapatkan jalur ini hanya dari grant admin.
 
 1. SR membuka halaman langsung atau melalui **Buka Formulir** di tab Input Penilaian. UI memuat formulir terbuka, progres target sudah dinilai/total, sisa waktu dan status Selesai. Loading, error dengan **Coba lagi**, dan belum ada formulir terbuka dibedakan.
 2. Pilih formulir untuk memuat tugas/target. UI menampilkan progres, tanggal tutup, segmen **Belum / Sudah**, kelompok departemen dan penanda target berikutnya. Jika target lebih dari sepuluh, tersedia pencarian nama; pencarian melintasi kedua segmen dan mendahulukan target belum selesai.
@@ -329,3 +331,18 @@ Snapshot ini berasal dari penelusuran statis frontend `resora-v2`. Status Draft/
 6. Ringkasan memiliki loading/error dengan retry; detail target memiliki loading/error; target tidak ada atau respons belum ada memiliki empty state. Pembatasan UI ini bukan bukti bahwa server selalu menghapus data sensitif dari DTO; penelusuran tidak melakukan audit keamanan atau transaksi nyata.
 
 **Sumber:** [hasil dan respons](../../../apps/web/src/features/penilaian/forms/form-results-panel.tsx).
+
+
+---
+
+## 12. Phase 0 — Anotasi implementasi dan gap (15 Desember 2026)
+
+**Baseline:** `main@4b8dea71d99b60d250ec24f06856e60656f5c046`. Sumber: `packages/api/src/modules/penilaian/forms/{forms.service.ts,forms.contracts.ts,forms.router.ts,public-rate-limit.ts}`, schema `penilaian.ts`, dan [PRD induk §11](prd.md#11-phase-0--baseline-implementasi-dan-register-gap-15-desember-2026).
+
+- **Lifecycle:** public form status OPEN hanya saat PUBLISHED dan dalam jendela waktu, periode bukan FINAL. DRAFT/closed/not-yet tidak memberi jalur submit. Waktu habis merupakan effective CLOSED, bukan bukti cron. Periode FINAL menolak respons; penutupan/penghapusan draft memiliki gate terpisah seperti §3.3.
+- **Integrasi:** form tertaut mensyaratkan 20/10 skala wajib; `scaleTotal` null ditolak untuk respons tertaut. Penyimpanan respons dan data komponen dilakukan dalam transaksi. Deduplikasi lintas form/impor memakai sumber, siklus, responden dan target sesuai kontrak induk. Jangan menyamakan satu siklus dengan seluruh periode multi-siklus.
+- **Scope:** public identity NIM/nama belum terverifikasi kampus. D-F3–D-F5 tetap default sementara; jangan mengklaim validasi stakeholder selesai. Admin dapat mengelola, mengecualikan, memulihkan dan membaca hasil sesuai capability; tidak boleh membuat submission palsu atas nama SR.
+- **CF-10:** submit SR/publik menerima periode REVISING selama form terbuka, berbeda dengan penilaian event/departemen yang menolak submit rutin saat REVISING. Rekomendasi konsistensi: revisi administratif teraudit, kecuali kebijakan buka kembali instrumen secara eksplisit disetujui PM/HCO.
+- **FG-EVAL-01:** minimum responden belum menjadi blocker yang terverifikasi; threshold/denominator ditetapkan HCO. Konfirmasi scope form-specific threshold vs completeness P1-01, tanpa angka buatan.
+- **SEC-03:** rate limiter telah tersedia; advisory lock per jenis dan kuota bucket dapat menjadi titik contention. Uji kapasitas, konfigurasi client IP, error handling dan fail-closed behavior. Belum ada pengukuran produksi dari audit ini.
+- **Acceptance tambahan:** uji no-self dan deduplikasi lintas impor/form, kombinasi audience/scope/role/cycle, publish overlap, close/expiry, exclusion/restore atomik, privacy DTO, SR vs SYSTEM_ADMIN, FINAL/REVISING, dan error/refresh UI. Audit sumber tidak menjalankan test, browser, DB, atau deployment.

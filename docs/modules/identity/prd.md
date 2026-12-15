@@ -2,9 +2,29 @@
 
 ## 1. Batas dan sumber
 
-Baseline observasi: **6 Desember 2026**, kode frontend `resora-v2/apps/web`. Dokumen ini melengkapi aturan identitas pada [PRD utama](../../prd.md) dan [NEED-001](../need-001/prd.md); tidak menetapkan izin atau persetujuan bisnis baru. “Terimplementasi” berarti route, komponen, dan handler ditemukan pada kode, **bukan** bukti runtime, UAT, pengiriman email, atau rilis. Penelusuran ini statis tanpa browser, koneksi database, maupun perubahan lingkungan.
+Baseline observasi awal: **6 Desember 2026**, kode frontend historis `resora-v2/apps/web`. Pembaruan faktual Phase 0: **14 Desember 2026**, repository `Tel-U-Dormitory/resora`, `main@4b8dea71d99b60d250ec24f06856e60656f5c046`. Revisi keputusan PM: **15 Desember 2026**. Flow lama dipertahankan; observasi kode dan target normatif yang baru disetujui dibedakan secara eksplisit. Dokumen ini melengkapi aturan identitas pada [PRD utama](../../prd.md) dan [NEED-001](../need-001/prd.md); mengikuti keputusan PM terbaru pada PRD utama §15, tanpa menetapkan izin tambahan secara sepihak. “Terimplementasi” berarti route, komponen, dan handler ditemukan pada kode, **bukan** bukti runtime, UAT, pengiriman email, atau rilis. Penelusuran ini statis tanpa browser, koneksi database, maupun perubahan lingkungan.
 
 UI mengikuti Next.js App Router, React, TanStack Query, Better Auth, dan komponen bersama RESORA. Capability sesi menentukan menu yang terlihat; otorisasi tetap harus ditegakkan backend. Flow keanggotaan serta akun DT dirinci di [PRD DT](../dt/prd.md). Flow presensi dan riwayat yang ditampilkan di Profil dirinci di [NEED-001](../need-001/prd.md).
+
+### Matriks aktor dan batas akses aktual
+
+| Aktor | Login / eligibility | Akses khusus |
+| --- | --- | --- |
+| SR | NIM/username dan password, akun/assignment/tenure valid | Fitur pribadi, riwayat dan QR identitas; manajemen sesuai capability. |
+| DT | NIM/username dan password; keanggotaan DT aktif | Portal DT, riwayat/QR sesuai eligibility; bukan SR struktural. |
+| DITMAWA | Username/password, akun aktif | Dashboard oversight read-only dalam scope implementasi; bukan peserta SR. |
+| SYSTEM_ADMIN | Username/password, akun aktif dan SUPERADMIN grant eksplisit | Target PM: akses administratif penuh lintas modul/departemen, termasuk pengelolaan pendaftaran event; bukan aktor peserta SR/DT. Gap implementasi dicatat di bawah. |
+| MAHASISWA / ASUS | Tidak ada flow login umum terimplementasi sebagai aktor operasional | Public form atau evaluasi eksternal tidak sama dengan hak login. |
+
+SUPERADMIN adalah privilege eksplisit, bukan primary actor atau hak otomatis Departemen RnD. Hak akses tetap diverifikasi server; menu/route tidak menentukan otorisasi. Sumber: [live identity dan password gate](../../../packages/auth/src/sr-access.ts), [auth](../../../packages/auth/src/index.ts), [policy Identity](../../../packages/api/src/modules/identity/identity-policy.ts).
+
+### Akses administratif penuh — target PM 15 Desember 2026
+
+Akun dedicated `SYSTEM_ADMIN` yang dikendalikan PM/developer, dengan privilege `SUPERADMIN` eksplisit dan gate sesi/password terpenuhi, berhak mengelola seluruh modul operasional/administratif yang telah tersedia, lintas departemen. Keanggotaan RnD biasa bukan dasar pemberian privilege. Akses harus diperiksa backend dan tercermin pada capability sesi, route guard, navigasi desktop/mobile dan aksi UI. Untuk resource milik departemen, scope admin harus dipilih eksplisit atau mengikuti owner resource; jangan memalsukan `departmentCode`, jabatan KADEP, atau profil SR.
+
+Batas: bukan peserta SR/DT; tidak memperoleh roster/QR check-in pribadi, registrasi sebagai peserta, riwayat kehadiran pribadi, atau impersonasi. Full access tidak membatalkan lifecycle, integritas, audit, persetujuan wajib/maker-checker, atau validasi target. SA-01/SA-03 existing tetap berlaku; keputusan tidak memberikan grant baru kepada anggota RnD.
+
+**Gap terverifikasi pada baseline kode:** `registrationOperator()` di frontend dan `registrationDepartment()` di backend masih mensyaratkan SR KADEP. Dedicated SYSTEM_ADMIN tidak dapat mengakses manajemen pendaftaran tersebut. Target perbaikan: akses admin lintas departemen yang sah dengan scope resource yang jelas, tanpa memperluas akses pengguna biasa. Audit konsistensi modul lainnya sebelum menyatakan full access telah terimplementasi.
 
 ## 2. Halaman awal, login, dan gerbang sesi
 
@@ -31,6 +51,8 @@ Sumber: [halaman awal](../../../apps/web/src/features/landing/welcome-page.tsx),
 
 **Batas:** pembacaan sesi server menangkap kegagalan API sebagai sesi `null`; pengalihan login dapat juga terjadi ketika backend gagal memverifikasi sesi, bukan hanya saat cookie kedaluwarsa.
 
+**Gate aktual (Phase 0):** `requiresPasswordChange()` true jika `passwordResetRequired === true`, atau `mustChangePassword` true untuk SYSTEM_ADMIN, DITMAWA, atau identity dengan `isSuperadmin === true`. Flag `mustChangePassword` saja pada SR/DT biasa bukan gate wajib. Ini deskripsi implementasi, bukan pengubahan kebijakan historis first-login. Jika ketentuan lama menyatakan semua SR wajib rotasi pada login pertama, tandai sebagai perbedaan untuk review PM; jangan ubah kode atau hapus ketentuan lama.
+
 ## 3. Pemulihan dan perubahan password
 
 Sumber: [pemulihan password](../../../apps/web/src/features/identity/auth/password-recovery-form.tsx), [perubahan password](../../../apps/web/src/features/identity/auth/password-change-form.tsx), [route rotasi wajib](../../../apps/web/src/app/change-password/page.tsx).
@@ -50,7 +72,7 @@ Sumber: [pemulihan password](../../../apps/web/src/features/identity/auth/passwo
 3. Isi Password baru dan Konfirmasi password baru. Password harus 8–128 karakter dan konfirmasi sama; kegagalan validasi menampilkan toast tanpa mengirim permintaan.
 4. Pilih `Simpan password baru`; tombol `Memproses…` dan field terkunci sampai respons diterima.
 5. Sukses mengosongkan password, konfirmasi, serta token dan menampilkan pesan untuk login dengan password baru. Tidak otomatis masuk; gunakan tautan login.
-6. Token ditolak/kedaluwarsa atau password ditolak → toast meminta tautan baru. Rate limit dan gangguan jaringan mempunyai pesan tersendiri. UI menyampaikan bahwa seluruh sesi diakhiri; efek server tidak diuji pada penelusuran ini.
+6. Token ditolak/kedaluwarsa atau password ditolak → toast meminta tautan baru. Rate limit dan gangguan jaringan mempunyai pesan tersendiri. UI menyampaikan bahwa seluruh sesi diakhiri; konfigurasi Better Auth aktual menetapkan `resetPasswordTokenExpiresIn: 900` dan `revokeSessionsOnPasswordReset: true`. Token reset sekali pakai dan recovery bergantung konfigurasi server/SMTP. Efek transaksi, pengiriman email, dan sesi nyata tidak diuji pada penelusuran ini.
 
 ### ID-05 — Rotasi wajib dan ganti password dari Profil
 
@@ -72,7 +94,7 @@ Sumber: [konfigurasi navigasi](../../../apps/web/src/config/navigation.ts), [she
 2. Desktop menyediakan menu modul yang dapat diperkecil; preferensi disimpan di localStorage. Tautan submenu mengikuti modul/tab aktif. Skip link menuju konten utama tersedia.
 3. Mobile menyediakan Beranda, Inbox, Profil dan Apps. DT mendapat Portal DT menggantikan Inbox; Ditmawa tidak mendapat Inbox/Portal DT. Aksi Scan QR terpisah hanya ditampilkan untuk SR/DT.
 4. `Apps` membuka bottom sheet launcher berisi modul yang diizinkan. Tombol Back browser menutup launcher lebih dahulu. Memilih aplikasi mengganti entri launcher dengan tujuan agar Back kembali ke halaman sebelumnya.
-5. Daftar `Segera hadir` bersifat disabled; tidak membuka flow operasional. Menu, label, serta grup mengikuti konfigurasi aktual, termasuk pengelolaan hanya untuk capability terkait.
+5. Daftar `Segera hadir` bersifat disabled; tidak membuka flow operasional melalui menu itu. Menu, label, serta grup mengikuti konfigurasi aktual, termasuk pengelolaan hanya untuk capability terkait. Keberadaan route/backend tidak berarti menu aktif untuk semua aktor. PM-05 dan PM-06 menetapkan menu reguler Berita Acara dan Pendaftaran Event tetap `Segera hadir`; source `navigation.test.ts` secara eksplisit menguji placeholder disabled meski route tersedia. Untuk dedicated SYSTEM_ADMIN, target PM-06 adalah entri pengelolaan pendaftaran yang dapat digunakan dan akses administratif lintas departemen; oversight administratif Berita Acara mengikuti kebijakan full access. Ini target perbaikan, bukan kondisi menu saat ini. Tidak ada perubahan menu atau kode pada Phase 0.
 6. Komponen tab berbasis URL menerima hanya id yang diizinkan; parameter tidak valid memakai tab default. Pergantian tab menggunakan `replaceState`, sehingga bukan penambahan entri riwayat untuk setiap tab.
 
 ### ID-07 — Melihat Profil dan pengaturan pribadi
@@ -83,6 +105,7 @@ Sumber: [konfigurasi navigasi](../../../apps/web/src/config/navigation.ts), [she
 4. Kehadiran memuat riwayat kegiatan pribadi. Akun menampilkan data baca-saja: SR (NIM, email, departemen, jabatan, gedung); DT (NIM, email, periode, masa berlaku, gedung tugas dan program kerja); akun lainnya (username dan email). Data belum tersedia memakai label pengganti.
 5. Pilih `Tema gelap` untuk toggle light/dark, tersimpan pada perangkat; tombol menunggu komponen terpasang. Tidak ada opsi mengikuti tema sistem pada pengaturan ini.
 6. Pilih `Ganti password` untuk flow ID-05. Tidak ada form edit nama, email, organisasi, foto, atau gedung pribadi pada halaman ini.
+7. SR/DT yang memiliki bagian Kehadiran juga mendapat aksi `QR identitas` di bagian data diri; lihat ID-19. SYSTEM_ADMIN dan Ditmawa tidak mendapat kartu identitas SR/DT.
 
 ### ID-08 — Keluar akun
 
@@ -112,7 +135,7 @@ Sumber: [daftar akun](../../../apps/web/src/features/identity/accounts/account-l
 3. Validasi UI: seluruh pilihan/input wajib; nama maksimum 200 karakter dan tidak hanya spasi; NIM 3–30 huruf/angka/titik/underscore; email berformat email. Jabatan disabled sebelum departemen dipilih.
 4. Pilih `Buat akun SR`. Submit ganda ditahan dan kontrol dikunci selama `Membuat akun…`.
 5. Sukses mengganti form menjadi ringkasan nama/NIM/email dan password sementara sekali tampil. `Salin password` memberi status berhasil atau meminta salin manual jika clipboard gagal. Password berada pada state komponen, bukan cache query.
-6. Pilih `Selesai dan kembali ke daftar`; state kredensial dibersihkan lalu kembali `/admin/users`. Frontend menjelaskan kewajiban mengganti password saat login pertama.
+6. Pilih `Selesai dan kembali ke daftar`; state kredensial dibersihkan lalu kembali `/admin/users`. Frontend menjelaskan kewajiban mengganti password saat login pertama. Wording UI ini perlu diverifikasi terhadap gate aktual di ID-02; flag awal SR biasa tidak otomatis mewajibkan rotasi. Jangan mengubah UI atau policy pada batch ini.
 7. NIM/email duplikat, kombinasi departemen-jabatan salah, dan referensi nonaktif mempunyai pesan khusus. Kegagalan tidak terklasifikasi menyatakan hasil belum pasti dan meminta memeriksa daftar sebelum mencoba lagi.
 
 ### ID-11 — Edit, aktivasi kembali, dan pengarsipan
@@ -138,7 +161,7 @@ Sumber: [reset administrator](../../../apps/web/src/features/identity/accounts/a
 Sumber: [dialog hak akses](../../../apps/web/src/features/identity/permissions/account-permissions-dialog.tsx).
 
 1. Pilih `Kelola Hak Akses` → dialog memuat ulang hak akses target, menunggu data pascamount yang cocok dengan userId target.
-2. Baca identitas, katalog izin, status eksplisit, izin bawaan jabatan, serta akses efektif. Katalog kosong diberi penjelasan; tidak diasumsikan tersedia editor role/SUPERADMIN universal.
+2. Baca identitas, katalog izin, status eksplisit, izin bawaan jabatan, serta akses efektif. Katalog aktual memuat `ATTENDANCE_MANUAL_MANAGE` (input/koreksi absensi manual dan audit terkait) dan `EVALUATION_MANUAL_MANAGE` (input/koreksi manual, konfigurasi awal, moderasi komentar sesuai policy Penilaian), keduanya dengan `eligibleDepartment: HCO`. Katalog kosong diberi penjelasan; tidak diasumsikan tersedia editor role/SUPERADMIN universal. Sumber: [permission catalog](../../../packages/api/src/modules/identity/permission-catalog.ts). `CLEAN_DORM_PERIOD_MANAGE` tersedia pada schema/dikonsumsi backend Clean-Dorm namun belum tercantum dalam katalog umum; PM-04 menyetujui mempertahankan grant dan mengintegrasikan alur grant/revoke yang ter-audit melalui Identity. Provisioning/pencabutan melalui katalog/API/UI umum belum ada; aturan issuer dan eligibility penerima harus divalidasi sebelum implementasi. Jangan mengasumsikan grant sudah dapat dikelola melalui dialog ini.
 3. Centang izin yang eligible untuk grant. Checkbox izin intrinsik dikunci; akun yang tidak memenuhi syarat tidak dapat diberi grant baru, tetapi grant tersimpan masih dapat dicabut.
 4. Simpan hanya aktif bila ada perubahan yang valid. Pencabutan pertama membuka peringatan dan mengganti CTA menjadi `Cabut Izin`; `Batal` membatalkan tahap konfirmasi, sedangkan klik konfirmasi mengirim perubahan.
 5. Sukses memperbarui data/menampilkan toast dan mempertahankan dialog. Setelah sukses maupun gagal frontend menginvalidasi query; kegagalan refresh juga diberitahukan. Conflict, target tidak eligible, akun hilang dan izin intrinsik memiliki pesan tersendiri.
@@ -194,3 +217,29 @@ Sumber: [konfigurasi evaluator](../../../apps/web/src/features/identity/evaluato
 2. Klik label role → seluruh pilihan disabled dan role tujuan bertuliskan `Masuk…`; browser POST id role ke endpoint evaluator, bukan mengedit role akun dari UI.
 3. Sukses me-reload pathname saat ini; jika berasal dari `/` atau `/login`, pindah ke `/dashboard`. Role baru tetap melalui guard halaman tujuan. Kegagalan memberi toast dan membuka kembali pilihan.
 4. Ini alat pengembangan, bukan flow pergantian role pengguna produksi. Tidak ada konfigurasi akun atau kredensial evaluator yang dibuat/diubah dalam pendokumentasian ini.
+
+
+## 8. QR identitas SR/DT — tambahan flow Phase 0
+
+### ID-19 — Menampilkan dan memverifikasi kartu identitas
+
+Sumber: [Profil](../../../apps/web/src/features/identity/profile/sr-profile.tsx), [route publik](../../../apps/web/src/app/i/[token]/page.tsx), [server identity-card](../../../packages/api/src/modules/identity/identity-card.ts), [Identity implementation](implementation.md).
+
+1. SR/DT eligible membuka `/profile`, tab Akun, bagian Data diri → `QR identitas`. Bottom sheet memuat QR milik user yang sedang login; UI menawarkan tampilkan, unduh, atau cetak QR verifikasi.
+2. Backend hanya mengizinkan aktor SR/DT meminta kartu sendiri. QR mengarah ke `/i/[token]` dan berbeda dari QR check-in kegiatan; scan kartu identitas tidak membuat catatan attendance.
+3. Pemindai membuka halaman publik tanpa login. Server memvalidasi signature token dan mengambil status aktual, bukan mengandalkan status ketika dicetak.
+4. SR aktif: nama, role, jabatan/departemen, gedung, periode. DT aktif: nama, role, gedung, periode, program kerja jika tersedia. SR/DT tidak aktif: nama, role, status tidak aktif saja. Token salah, subjek tidak ditemukan, atau aktor lain → QR tidak valid; backend `IDENTITY_CARD_INVALID`/NOT_FOUND.
+5. Kartu menggunakan token permanen bertanda tangan HMAC, tidak menyimpan status dalam token; rotasi secret autentikasi membatalkan QR yang dicetak. Tidak ada klaim revokasi individual atau rate limit khusus pada baseline ini. NIM, email, kontak, credential dan detail attendance tidak termasuk DTO publik.
+
+**Acceptance berdasarkan kode (belum diuji ulang):** SR/DT eligible dapat memperoleh kartu sendiri; aktor lain ditolak server; status kartu mengikuti eligibility aktual; token tidak sah tidak menghasilkan identitas; DTO terbatas pada field kartu; scan tidak mengubah attendance. Verifikasi perangkat/cetak dan UAT tetap terpisah.
+
+## 9. Catatan rekonsiliasi Phase 0
+
+- PM-01 dan PM-02 (resolved): Plus Jakarta Sans; shell mobile/tablet <1200px, desktop ≥1200px; breakpoint 1024px dan pointer coarse mengatur kepadatan/target kontrol, bukan shell.
+- PM-03 (baseline disetujui): gunakan DS v2 sebagai baseline teknis, radius sheet 24px; pertahankan requirement approved yang belum disupersede. Rekonsiliasi dokumen dan inkonsistensi kode masih menjadi tindak lanjut.
+- PM-04 (target disetujui): pertahankan grant Clean-Dorm, integrasikan provisioning/revocation melalui Identity; issuer/eligibility dan implementasi perlu diverifikasi.
+- PM-05 (resolved): menu Berita Acara reguler tetap disabled; akses route/backend mengikuti eligibility. DT penulis dan publikasi umum tetap pending.
+- PM-06 (target disetujui): menu pendaftaran reguler tetap disabled hingga rilis; dedicated SYSTEM_ADMIN berhak mengelola pendaftaran lintas departemen, termasuk entri administratif yang dapat digunakan. Gate SR KADEP saat ini merupakan gap kode, bukan pembatasan target administrator.
+- PM-07: PM menyetujui basis keterlambatan setelah grace period; konfirmasi HCO tetap merupakan gate validasi. Lihat [PRD utama §15](../../prd.md#15-open-decisions-do-not-infer-answers).
+- Perbedaan historical first-login rule dengan `requiresPasswordChange()` dicatat sebagai observasi tambahan; tidak menetapkan keputusan baru.
+- Tidak ada perubahan kode, schema, data, permission, environment, maupun deployment. Pengiriman SMTP, runtime dan UAT tidak diverifikasi pada batch ini.
