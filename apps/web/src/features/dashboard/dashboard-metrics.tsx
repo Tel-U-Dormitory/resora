@@ -671,7 +671,7 @@ function DashboardMetricDetailView({
 									key={item.id}
 									value={item.id}
 									disabled={isComingSoon}
-									className="snap-start font-normal text-caption"
+									className="snap-start"
 								>
 									<span>{item.title}</span>
 									{isComingSoon && (

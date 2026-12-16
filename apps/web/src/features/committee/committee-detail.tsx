@@ -21,6 +21,7 @@ import {
 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { ChipTabs } from "@/components/native/chip-tabs";
 import {
 	ListGroup,
 	ListMessage,
@@ -520,26 +521,21 @@ export default function CommitteeDetail({
 							/>
 						</div>
 						{data.divisions.length > 1 && (
-							<fieldset className="n-chip-row border-0 p-0">
-								<legend className="sr-only">Saring anggota per divisi</legend>
-								{[{ id: "", name: "Semua divisi" }, ...data.divisions].map(
-									(division) => (
-										<button
-											key={division.id || "all"}
-											type="button"
-											className="n-chip"
-											aria-pressed={activeDivision === division.id}
-											onClick={() => {
-												setDivisionFilter(division.id);
-												setPage(0);
-											}}
-										>
-											{division.name}
-											{division.id ? ` · ${memberCount(division.id)}` : ""}
-										</button>
-									),
-								)}
-							</fieldset>
+							<ChipTabs
+								label="Saring anggota per divisi"
+								value={activeDivision}
+								onValueChange={(id) => {
+									setDivisionFilter(id);
+									setPage(0);
+								}}
+								options={[
+									{ id: "", name: "Semua divisi" },
+									...data.divisions,
+								].map((division) => ({
+									value: division.id,
+									label: `${division.name}${division.id ? ` · ${memberCount(division.id)}` : ""}`,
+								}))}
+							/>
 						)}
 						{!members.length ? (
 							<ListMessage

@@ -16,6 +16,10 @@ import { and, count, eq, inArray, isNotNull, isNull, sql } from "drizzle-orm";
 // public images; older immutable copies still need separate expiry/purge.
 const publicCacheControl = "public, max-age=300, must-revalidate";
 
+// Editor previews of private originals: one stable signed URL per 30-minute
+// window, so the browser reuses its cached copy instead of re-downloading.
+export const CMS_PREVIEW_URL = { cacheWindowSeconds: 1800 } as const;
+
 export type MediaSyncResult = {
 	pendingPublish: number;
 	pendingWithdrawal: number;
@@ -89,27 +93,27 @@ export async function collectDesiredMediaIds(
 	tx: DatabaseTransaction | Database,
 	collectors: readonly PublicMediaReferenceCollector[] = defaultReferenceCollectors,
 ) {
-	const merged = new Set<string>();
-	for (const collect of collectors) {
-		for (const mediaId of await collect(tx)) merged.add(mediaId);
-	}
-	return [...merged];
+	// Independent reads: on a pool they overlap; inside a transaction pg queues them.
+	const lists = await Promise.all(collectors.map((collect) => collect(tx)));
+	return [...new Set(lists.flat())];
 }
 
 export async function pendingMediaSyncCount(
 	tx: DatabaseTransaction | Database,
 ) {
-	const [row] = await tx
-		.select({ value: count() })
-		.from(cmsPublicRenditions)
-		.where(
-			and(
-				isNotNull(cmsPublicRenditions.retiredAt),
-				isNull(cmsPublicRenditions.deletedAt),
+	const [[row], desired, active] = await Promise.all([
+		tx
+			.select({ value: count() })
+			.from(cmsPublicRenditions)
+			.where(
+				and(
+					isNotNull(cmsPublicRenditions.retiredAt),
+					isNull(cmsPublicRenditions.deletedAt),
+				),
 			),
-		);
-	const desired = await collectDesiredMediaIds(tx);
-	const active = await activeRenditions(tx);
+		collectDesiredMediaIds(tx),
+		activeRenditions(tx),
+	]);
 	const { missing } = planPublicMediaReconciliation(desired, active);
 	return (row?.value ?? 0) + missing.length;
 }
@@ -167,26 +171,35 @@ export async function syncPublicMedia(
 					})
 					.from(cmsMedia)
 					.where(inArray(cmsMedia.id, missing));
-				for (const original of originals) {
-					const publicObjectKey = `cms/${randomUUID()}`;
-					try {
-						await storage.copyPrivateObjectToPublic({
-							sourceKey: original.privateObjectKey,
-							targetKey: publicObjectKey,
+				// R2 copies are independent network calls (~0.2-0.5 s each): run them
+				// together, then record the ones that succeeded in one insert.
+				const copies = await Promise.all(
+					originals.map(async (original) => {
+						const publicObjectKey = `cms/${randomUUID()}`;
+						try {
+							await storage.copyPrivateObjectToPublic({
+								sourceKey: original.privateObjectKey,
+								targetKey: publicObjectKey,
+								contentType: original.contentType,
+								cacheControl: publicCacheControl,
+							});
+						} catch {
+							return null;
+						}
+						created.push(publicObjectKey);
+						return { original, publicObjectKey };
+					}),
+				);
+				const done = copies.filter((copy) => copy !== null);
+				if (done.length)
+					await tx.insert(cmsPublicRenditions).values(
+						done.map(({ original, publicObjectKey }) => ({
+							mediaId: original.id,
+							publicObjectKey,
 							contentType: original.contentType,
-							cacheControl: publicCacheControl,
-						});
-					} catch {
-						continue;
-					}
-					created.push(publicObjectKey);
-					await tx.insert(cmsPublicRenditions).values({
-						mediaId: original.id,
-						publicObjectKey,
-						contentType: original.contentType,
-					});
-					pendingPublish -= 1;
-				}
+						})),
+					);
+				pendingPublish -= done.length;
 			}
 			const withdrawals = await tx
 				.select({
@@ -201,22 +214,34 @@ export async function syncPublicMedia(
 					),
 				);
 			let pendingWithdrawal = withdrawals.length;
-			if (storage)
-				for (const item of withdrawals) {
-					try {
-						await storage.deletePublicObject(item.publicObjectKey);
-						await tx
-							.update(cmsPublicRenditions)
-							.set({ deletedAt: sql`clock_timestamp()`, lastError: null })
-							.where(eq(cmsPublicRenditions.id, item.id));
-						pendingWithdrawal -= 1;
-					} catch {
-						await tx
-							.update(cmsPublicRenditions)
-							.set({ lastError: "PUBLIC_DELETE_FAILED" })
-							.where(eq(cmsPublicRenditions.id, item.id));
-					}
-				}
+			if (storage && withdrawals.length) {
+				// Deletes run together; the outcome of each is then recorded.
+				const results = await Promise.all(
+					withdrawals.map((item) =>
+						storage.deletePublicObject(item.publicObjectKey).then(
+							() => true,
+							() => false,
+						),
+					),
+				);
+				const deletedIds = withdrawals
+					.filter((_, index) => results[index])
+					.map((item) => item.id);
+				const failedIds = withdrawals
+					.filter((_, index) => !results[index])
+					.map((item) => item.id);
+				if (deletedIds.length)
+					await tx
+						.update(cmsPublicRenditions)
+						.set({ deletedAt: sql`clock_timestamp()`, lastError: null })
+						.where(inArray(cmsPublicRenditions.id, deletedIds));
+				if (failedIds.length)
+					await tx
+						.update(cmsPublicRenditions)
+						.set({ lastError: "PUBLIC_DELETE_FAILED" })
+						.where(inArray(cmsPublicRenditions.id, failedIds));
+				pendingWithdrawal -= deletedIds.length;
+			}
 			return { pendingPublish, pendingWithdrawal };
 		});
 	} catch (error) {

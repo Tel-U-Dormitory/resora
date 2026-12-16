@@ -29,7 +29,7 @@ const variants = {
 
 /* Heights 32/40/48 (DS v2 §2); radius comes from the pill token. */
 const sizes = {
-	sm: "h-8 px-3.5 text-label gap-1.5",
+	sm: "h-9 px-3.5 text-label gap-1.5",
 	md: "h-10 px-5 text-action gap-2",
 	lg: "h-12 px-6 text-action gap-2",
 	icon: "size-10",

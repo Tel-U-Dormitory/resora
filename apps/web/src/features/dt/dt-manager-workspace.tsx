@@ -1,7 +1,6 @@
 "use client";
 
 import { BottomSheet } from "@resora/ui/components/bottom-sheet";
-
 import {
 	DropdownMenu,
 	DropdownMenuContent,
@@ -26,7 +25,6 @@ import {
 	MoreHorizontal,
 	Plus,
 	QrCode,
-	RefreshCw,
 	RotateCcw,
 	Search,
 	SlidersHorizontal,
@@ -36,7 +34,6 @@ import {
 	XCircle,
 } from "lucide-react";
 import type { Route } from "next";
-import { useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { toast } from "sonner";
 import { DonutWithLegend } from "@/components/charts/charts";
@@ -46,6 +43,7 @@ import {
 	formatEventSchedule,
 	statusMeta,
 } from "@/components/event-feedback";
+import { ChipTabs } from "@/components/native/chip-tabs";
 import {
 	ListGroup,
 	ListMessage,
@@ -54,7 +52,7 @@ import {
 	SectionLabel,
 	StatusDot,
 } from "@/components/native/list";
-import { AppBarAction, Fab, Page } from "@/components/native/page";
+import { Fab, Page, RefreshButton } from "@/components/native/page";
 import { StatCard } from "@/components/native/stat";
 import { usePageSubnav, useUrlTab } from "@/components/page-subnav";
 import { Button } from "@/components/ui/button";
@@ -411,36 +409,21 @@ export function DtManagerWorkspace() {
 			title="Manajemen Dorm Team"
 			subtitle="Calon, keanggotaan, penugasan, dan rekap partisipasi DT"
 			actions={
-				<AppBarAction
-					label="Perbarui data DT"
-					icon={
-						<RefreshCw
-							aria-hidden="true"
-							className={
-								listQuery.isFetching || eventsQuery.isFetching
-									? "animate-spin"
-									: undefined
-							}
-						/>
-					}
+				<RefreshButton
+					label="Refresh data DT"
+					loading={listQuery.isFetching || eventsQuery.isFetching}
 					onClick={() => void invalidateDt()}
 				/>
 			}
 			toolbar={
-				<fieldset className="n-segmented resora-subnav-tabs">
-					<legend className="sr-only">Navigasi manajemen Dorm Team</legend>
-					{tabs.map((tab) => (
-						<button
-							key={tab.id}
-							type="button"
-							className="n-segment"
-							aria-pressed={activeTab === tab.id}
-							onClick={() => setActiveTab(tab.id)}
-						>
-							{tab.label}
-						</button>
-					))}
-				</fieldset>
+				<ChipTabs
+					label="Navigasi manajemen Dorm Team"
+					className="resora-subnav-tabs"
+					fullWidth
+					value={activeTab}
+					onValueChange={setActiveTab}
+					options={tabs.map((tab) => ({ value: tab.id, label: tab.label }))}
+				/>
 			}
 			fab={
 				activeTab === "members" ? (

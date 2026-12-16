@@ -188,7 +188,6 @@ body:has(.resora-workspace) {
 		.resora-evaluator-role,
 		[data-resora-icon-action],
 		[role="tab"],
-		.resora-mode-tab,
 		.resora-camera-btn,
 		.resora-camera-segment-item
 	) {
@@ -236,7 +235,9 @@ body:has(.resora-workspace) {
 @media (max-width: 1023px), (pointer: coarse) {
 	:root:has(.resora-workspace)
 		:is(
-			button:not([data-resora-icon-action]):not([class^="n-"]),
+			button:not([data-resora-icon-action]):not([class^="n-"]):not(
+				[data-slot="tabs-trigger"]
+			),
 			input:not([type="checkbox"]):not([type="radio"]),
 			select,
 			[data-slot="button"]:not([data-resora-icon-action])
@@ -269,7 +270,7 @@ body:has(.resora-workspace) {
 :is(button[role="tab"], fieldset button[aria-pressed]):not(
 	.n-segment,
 	.n-chip,
-	.resora-mode-tab
+	[data-slot="tabs-trigger"]
 ) {
 	min-height: 2.125rem;
 	border-radius: var(--workspace-radius-sm);
@@ -281,7 +282,7 @@ body:has(.resora-workspace) {
 :root:has(.resora-workspace)
 	:is(button, [data-slot="button"]):disabled:not([aria-busy="true"]):not(
 		.bg-transparent
-	):not([class^="n-"]) {
+	):not([class^="n-"]):not([data-slot="tabs-trigger"]) {
 	background: var(--surface-subtle);
 	color: var(--text-secondary);
 	opacity: 1;
@@ -533,15 +534,15 @@ body:has(.resora-workspace) {
 }
 @media (hover: hover) {
 	:root:has(.resora-workspace)
-		:is(button, [data-slot="button"]):not([class^="n-"]):not(:disabled):not(
-			.bg-primary
-		):not(.bg-accent):not(.bg-destructive):not(.bg-danger):not(
-			.resora-rail-button
-		):not(.resora-nav-item):not(.resora-scan-action):not(.resora-mode-tab):not(
-			.resora-evaluator-role
-		):not(.resora-camera-btn):not(.resora-camera-segment-item):not(
-			[data-resora-button]
-		):hover {
+		:is(button, [data-slot="button"]):not([class^="n-"]):not(
+			[data-slot="tabs-trigger"]
+		):not(:disabled):not(.bg-primary):not(.bg-accent):not(.bg-destructive):not(
+			.bg-danger
+		):not(.resora-rail-button):not(.resora-nav-item):not(
+			.resora-scan-action
+		):not(.resora-evaluator-role):not(.resora-camera-btn):not(
+			.resora-camera-segment-item
+		):not([data-resora-button]):hover {
 		background-color: color-mix(in srgb, var(--primary) 8%, transparent);
 	}
 	:root:has(.resora-workspace)
@@ -551,7 +552,9 @@ body:has(.resora-workspace) {
 	}
 }
 :root:has(.resora-workspace)
-	:is(button, [data-slot="button"]):not([class^="n-"]):not(:disabled):active {
+	:is(button, [data-slot="button"]):not([class^="n-"]):not(
+		[data-slot="tabs-trigger"]
+	):not(:disabled):active {
 	transform: scale(0.97);
 }
 

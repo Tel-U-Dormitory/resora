@@ -184,9 +184,14 @@ export async function reserveUploadTarget(
 export async function privateDownloadUrl(
 	storage: ObjectStorage | undefined,
 	key: string,
+	options?: { cacheWindowSeconds?: number },
 ) {
 	if (!storage) return null;
 	return (
-		(await storage.createPrivateDownloadUrl(key).catch(() => null))?.url ?? null
+		(
+			await storage
+				.createPrivateDownloadUrl(key, undefined, options)
+				.catch(() => null)
+		)?.url ?? null
 	);
 }

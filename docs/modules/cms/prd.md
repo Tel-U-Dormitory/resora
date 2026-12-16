@@ -132,3 +132,39 @@ Sumber: [mutasi publikasi dan dialog penarikan](../../../apps/web/src/features/c
 5. Dampak pada landing page bergantung API publik/cache dan repository terpisah. Flow frontend publik, waktu propagasi aktual, URL media dan keberhasilan deployment tidak diuji oleh dokumentasi ini.
 
 Sumber: [banner dan retry media](../../../apps/web/src/features/cms/cms-list.tsx), [peringatan hasil mutasi dan metadata/audit](../../../apps/web/src/features/cms/cms-editor.tsx).
+
+### 6.7 Penyempurnaan UI/UX editor (9 Desember 2026)
+
+Catatan ini menggantikan detail presentasi pada §6.1–6.6 yang berbeda. Izin, API, status, dan transisi bisnis tidak berubah.
+
+- Enam bagian CMS (Artikel & Prestasi, Kegiatan, Tur Foto, Informasi, Gedung, Senior Resident) tampil sebagai submenu desktop dan baris chip di layar <1200px.
+- Semua editor memakai satu bar aksi lengket: status, penanda perubahan belum disimpan, simpan, terbitkan, dan tarik. Penarikan selalu meminta konfirmasi, termasuk Kegiatan, Tur Foto, dan Informasi.
+- Keluar dari editor yang belum disimpan (reload, tautan internal, ganti bagian Informasi) meminta konfirmasi. Tombol kembali/maju browser belum dilindungi.
+- Tur Foto dan Informasi menonaktifkan **Simpan** bila tidak ada perubahan. Titik fokus foto dapat dipilih dengan klik pada foto atau diketik.
+- Daftar Kegiatan berhalaman (20 per halaman); Gedung dan Senior Resident dapat dicari.
+- Label status UI: Draft, Terbit, Ditarik.
+
+### 6.8 Galeri Media (9 Desember 2026)
+
+Permintaan user: unggah foto/video sekali, pakai ulang di editor. Menggantikan pernyataan §6.3 butir 6 bahwa tidak ada media library.
+
+- `/cms/gallery`: tab Foto dan Video, unggah banyak file, pratinjau, 24 per halaman. Akses sama dengan CMS lain.
+- **Pilih dari Media CMS** menampilkan isi galeri; editor Kegiatan juga dapat memilih video yang sudah diunggah.
+- Memakai tabel `cms_media` dan alur unggah yang ada; tanpa migrasi. `cms.listMedia` menerima `kind` (`IMAGE` bawaan, atau `VIDEO`).
+- **Hapus media** (`cms.deleteMedia`, dari pratinjau di galeri, dengan dialog konfirmasi): menghapus permanen rendition publik dan file asli privat dari object storage, lalu baris metadata. Tidak bisa dikembalikan.
+  - Ditolak (`CMS_MEDIA_IN_USE`) bila media masih dipakai konten (draft atau terbit), tur foto, atau video kegiatan (termasuk poster). Editor harus melepasnya dulu.
+  - Baris database dihapus dulu dalam satu transaksi, file di storage sesudah commit (paralel). Bila sebagian file gagal dihapus, galeri tetap bersih dan server mengembalikan `storageFailed` (file yatim di storage, tidak terlihat; pembersihan terjadwal = TBD). Ini menghindari baris yang menunjuk file hilang (thumbnail rusak).
+  - Siapa pun dengan akses CMS dapat menghapus media dari galeri, termasuk unggahan editor lain. Belum ada jejak audit penghapusan media (TBD).
+- **Pilih & hapus massal** (`cms.deleteMediaMany`, maksimal 50 per permintaan): seperti Google Drive, centang kartu (atau Ctrl/⌘+klik, Shift+klik untuk rentang), lalu Hapus dari bar seleksi; Esc membatalkan pilihan. Seleksi berlaku per halaman dan per jenis (Foto/Video).
+  - Satu transaksi: media yang masih dipakai dilewati (dilaporkan `inUse`, tetap terpilih di layar), yang sudah tidak ada dilaporkan `notFound`, sisanya dihapus. Hasil menyertakan `storageFailed` (jumlah file yang gagal dihapus dari storage setelah commit).
+- Di luar cakupan (TBD): nama/keterangan media, pencarian, kebijakan retensi, dan audit hapus media.
+
+### 6.9 Hapus konten (14 Desember 2026)
+
+Berlaku untuk artikel, prestasi, dan kegiatan (`cms.deleteContent`, tombol di bar aksi editor).
+
+- **Draft** (belum pernah terbit): dihapus setelah satu dialog konfirmasi.
+- **Terbit atau Ditarik**: hapus permanen setelah dua langkah. Editor wajib mengetik `hapus konten` di dialog, lalu menekan tombol hapus. Server menolak (`CMS_DELETE_CONFIRMATION_REQUIRED`) bila frasa tidak sesuai, bukan hanya UI. Konten terbit otomatis ditarik dari website, lalu salinan publik gambarnya dihapus lewat sinkronisasi media.
+- Yang ikut terhapus: tautan media, tautan video kegiatan, dan riwayat audit item itu (baris audit terikat ke konten). Foto dan video di Galeri Media **tidak** dihapus dan bisa dipakai ulang.
+- Tidak bisa dikembalikan. Versi harus sama dengan versi terbaru (`CMS_VERSION_CONFLICT` bila sudah berubah).
+- TBD: jejak audit penghapusan yang bertahan setelah konten hilang, dan waktu propagasi ke landing page.

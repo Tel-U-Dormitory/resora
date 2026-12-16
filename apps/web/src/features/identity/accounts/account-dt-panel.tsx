@@ -19,7 +19,6 @@ import {
 	Copy,
 	KeyRound,
 	Pencil,
-	RefreshCw,
 	Search,
 	Trash2,
 	UserCog,
@@ -29,6 +28,7 @@ import { useRef, useState } from "react";
 import { toast } from "sonner";
 import { EmptyState } from "@/components/empty-state";
 import { FilterBar } from "@/components/native/filter";
+import { RefreshButton } from "@/components/native/page";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { IconAction } from "@/components/ui/icon-action";
@@ -177,11 +177,9 @@ export default function AccountDtPanel() {
 							</>
 						)}
 						trailing={
-							<IconAction
-								label="Perbarui data akun DT"
-								tooltip="Perbarui data"
+							<RefreshButton
+								label="Refresh data akun DT"
 								loading={query.isFetching}
-								icon={<RefreshCw size={15} aria-hidden="true" />}
 								onClick={() => void query.refetch()}
 							/>
 						}

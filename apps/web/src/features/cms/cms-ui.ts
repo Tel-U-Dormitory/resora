@@ -65,6 +65,11 @@ const errorMessages: Record<string, string> = {
 	CMS_ACCESS_DENIED:
 		"Akun Anda tidak memiliki akses CMS. Hanya Departemen Media dan Superadmin yang dapat mengelola konten.",
 	CMS_CONTENT_NOT_FOUND: "Konten tidak ditemukan atau sudah tidak tersedia.",
+	CMS_MEDIA_NOT_FOUND: "Media sudah tidak ada di galeri.",
+	CMS_DELETE_CONFIRMATION_REQUIRED:
+		'Ketik "hapus konten" untuk menghapus permanen konten yang sudah terbit atau ditarik.',
+	CMS_MEDIA_IN_USE:
+		"Media ini masih dipakai konten, tur foto, atau video kegiatan. Lepaskan dari sana dulu, lalu hapus.",
 	CMS_VERSION_CONFLICT:
 		"Konten ini baru saja diubah orang lain. Muat ulang untuk melihat versi terbaru sebelum menyimpan.",
 	CMS_TRANSITION_INVALID:
@@ -89,6 +94,8 @@ const errorMessages: Record<string, string> = {
 	CMS_VIDEO_INVALID: "File bukan video MP4 (H.264/AAC) yang valid.",
 	CMS_VIDEO_TOO_LARGE: "Ukuran video melebihi batas maksimum 100 MB.",
 	CMS_VIDEO_DURATION_EXCEEDED: "Durasi video melebihi batas maksimum 5 menit.",
+	CMS_VIDEO_NOT_FASTSTART:
+		"Durasi video tidak terbaca. Ekspor ulang MP4 dengan opsi faststart (moov di awal file).",
 };
 
 export function cmsErrorMessage(error: unknown) {

@@ -20,6 +20,7 @@ import {
 } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { toast } from "sonner";
+import { ChipTabs } from "@/components/native/chip-tabs";
 import {
 	DetailList,
 	ListGroup,
@@ -248,29 +249,29 @@ export function DesignSystemCatalog() {
 						</Card>
 					</Section>
 
-					<Section id="ds-chip" title="Chip filter">
-						<fieldset className="n-chip-row">
-							<legend className="sr-only">Jenis</legend>
-							{["Semua", "Merokok", "Mabuk", "Pulang malam", "Lainnya"].map(
-								(label) => (
-									<button
-										key={label}
-										type="button"
-										className="n-chip"
-										aria-pressed={chip === label}
-										onClick={() => setChip(label)}
-									>
-										{label}
-									</button>
-								),
-							)}
-						</fieldset>
+					<Section
+						id="ds-chip"
+						title="Filter pilihan tunggal"
+						note="Memakai komponen tab yang sama; baris yang panjang bisa digeser ke samping."
+					>
+						<ChipTabs
+							label="Jenis"
+							value={chip}
+							onValueChange={setChip}
+							options={[
+								"Semua",
+								"Merokok",
+								"Mabuk",
+								"Pulang malam",
+								"Lainnya",
+							].map((label) => ({ value: label, label }))}
+						/>
 					</Section>
 
 					<Section
 						id="ds-tabs"
 						title="Tab"
-						note="Satu gaya tab untuk semua modul (sama dengan Beranda): track putih berbentuk pill, tab aktif coral. Pakai Segmented untuk 2–4 tampilan setara."
+						note="Satu gaya tab untuk semua modul (shadcn/ui): track abu muda, tab aktif merah bertulisan putih yang bergeser. Pakai Segmented atau ChipTabs untuk tampilan setara dan filter pilihan tunggal; NavTabs untuk tautan antar halaman."
 					>
 						<Segmented
 							label="Contoh tab"

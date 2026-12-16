@@ -8,7 +8,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
 	ChartColumnBig,
 	PenSquare,
-	RefreshCw,
+	RotateCw,
 	Search,
 	SlidersHorizontal,
 	X,
@@ -137,8 +137,8 @@ export function DailyLogFeed({
 						]
 					: [
 							{
-								label: "Muat ulang",
-								icon: <RefreshCw aria-hidden="true" />,
+								label: "Refresh",
+								icon: <RotateCw aria-hidden="true" />,
 								onClick: () =>
 									void queryClient.invalidateQueries({
 										queryKey: ["dailyLog"],

@@ -5,6 +5,7 @@ import { Select } from "@resora/ui/components/select";
 import { useQuery } from "@tanstack/react-query";
 import { CalendarRange, Plus, RefreshCw, Settings2 } from "lucide-react";
 import { useMemo, useState } from "react";
+import { ChipTabs } from "@/components/native/chip-tabs";
 import {
 	DetailList,
 	ListMessage,
@@ -203,20 +204,17 @@ export function PenilaianWorkspace() {
 			menu={appBarMenu}
 			toolbar={
 				availableTabs.length > 1 ? (
-					<fieldset className="n-segmented resora-subnav-tabs print:hidden">
-						<legend className="sr-only">Navigasi modul penilaian SR</legend>
-						{availableTabs.map((tab) => (
-							<button
-								key={tab.id}
-								type="button"
-								className="n-segment"
-								aria-pressed={activeTab === tab.id}
-								onClick={() => setActiveTab(tab.id)}
-							>
-								{tab.label}
-							</button>
-						))}
-					</fieldset>
+					<ChipTabs
+						label="Navigasi modul penilaian SR"
+						className="resora-subnav-tabs print:hidden"
+						fullWidth
+						value={activeTab}
+						onValueChange={setActiveTab}
+						options={availableTabs.map((tab) => ({
+							value: tab.id,
+							label: tab.label,
+						}))}
+					/>
 				) : undefined
 			}
 		>
