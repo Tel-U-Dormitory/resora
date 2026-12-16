@@ -5,6 +5,11 @@
 	"files": [
 		"AGENTS.md",
 		"docs/architecture.md",
+		"docs/audit/phase-0/runtime-inventory.md",
+		"docs/audit/phase-0/code-compliance-register.md",
+		"docs/audit/phase-0/phase-1-backlog.md",
+		"docs/audit/phase-0/phase-0-audit-report.md",
+		"docs/audit/phase-0/phase-0-completion-report.md",
 		"docs/decisions/0001-stack-and-monorepo.md",
 		"docs/decisions/0002-identity-and-auth.md",
 		"docs/decisions/0003-event-qr-attendance.md",

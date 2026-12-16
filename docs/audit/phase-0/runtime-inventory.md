@@ -87,6 +87,8 @@ The [release guide](../../setup.md#11-main-server-cicd) describes Coolify, image
 
 Names below are traced from the composition root and router initializers. A public initializer does not remove any validation, ingress or service-level gate.
 
+The nested namespaces are [`dashboard.ditmawa`](../../../packages/api/src/modules/dashboard/dashboard.router.ts#L22) and [`penilaian.forms`](../../../packages/api/src/modules/penilaian/penilaian.router.ts#L106). The forms source also defines the separately mounted `penilaianPublicForm` router. The root includes `healthCheck` and `privateData`.
+
 - **activity** · [`packages/api/src/transport/activity.router.ts`](../../../packages/api/src/transport/activity.router.ts#L1)
 - **aspiration** · [`packages/api/src/modules/aspiration/aspiration.router.ts`](../../../packages/api/src/modules/aspiration/aspiration.router.ts#L1)
 - **attendance** · [`packages/api/src/transport/attendance.router.ts`](../../../packages/api/src/transport/attendance.router.ts#L1)
