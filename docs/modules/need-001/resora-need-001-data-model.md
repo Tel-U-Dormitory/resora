@@ -3,7 +3,7 @@
 **Version:** 0.9 · **Updated:** 2026-10-12 · **Status:** Phase 4/4.5 PM-accepted; Phase 5 migration/PostgreSQL verified Development; Phase 6 migration/targeted PostgreSQL verified Development with live-role gaps; Phase 7 quality review\
 **Target:** pilot presensi internal SR, 2026-10-18  
 **Canonical repository path:** `docs/modules/need-001/resora-need-001-data-model.md`\
-**Companion:** [NEED-001 PRD](prd.md), [architecture](../../architecture.md), [acceptance tests](acceptance-tests.md), [roadmap](roadmap.md)
+**Companion:** [NEED-001 PRD](prd.md), [architecture](../../architecture.md), [acceptance tests](acceptance-tests.md), [historical roadmap](https://github.com/Tel-U-Dormitory/resora/blob/264b3655ca61e5802460ed95edd6a6147adc00e4/docs/modules/need-001/roadmap.md)
 
 > **Scope:** logical PostgreSQL/Drizzle design, **not executable migration SQL**. Do not run migrations from this document. Better Auth's **actual schema contract** takes precedence for its four core tables and optional shared limiter model (§3). Preserve pnpm 10.33.4 package management, Bun 1.3.13 Express runtime, Next.js/tRPC/Drizzle/Better Auth and Varlock; Supabase is managed PostgreSQL accessed **through Express only**. Do not use Supabase Auth or direct browser/database connections.
 

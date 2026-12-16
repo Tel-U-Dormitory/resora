@@ -2,11 +2,9 @@
 
 ## Cakupan dan cara membaca
 
-Penelusuran **6 Desember 2026** menggunakan frontend **`resora-v2/`**, sesuai pilihan pengguna, pada baseline Git `ef5d140` beserta working tree saat penelusuran. Repository `resora/`, `koneksa-app/`, dan frontend website asrama terpisah tidak menjadi sumber flow dalam snapshot ini.
+Snapshot awal **6 Desember 2026** berasal dari `resora-v2/` pada `ef5d140` beserta working tree saat itu. Tabel diperbarui untuk checkpoint Phase 0 `0cf4cdd` pada 16 Desember 2026. Repositori frontend publik terpisah berada di luar observasi ini.
 
-Flow detail dimasukkan langsung ke PRD masing-masing modul; halaman ini merupakan indeks cakupan. Setiap bagian baru membedakan **perilaku yang ditemukan pada kode** dari persyaratan historis, persetujuan PM, hasil UAT dan rilis. Perbedaan tidak diselesaikan dengan mengubah bisnis atau kode secara diam-diam.
-
-Penelusuran mencakup seluruh **49 file halaman (`page.tsx`)** pada App Router, pemilihan aktor/layout guard, menu/capability, komponen fitur, handler query/mutasi, field/validasi, pending, gagal/kosong, pembatalan, konfirmasi, hasil dan keterbatasan. Route dinamis Ditmawa mewakili tujuh halaman agregat. Handler API evaluator merupakan penghubung alat pengembangan, bukan halaman fitur tambahan. Tidak dilakukan browser, screenshot, app launch, koneksi database, unggahan, pengiriman email, migrasi, seed, atau perubahan lingkungan.
+Indeks mencakup **57 file halaman** App Router, termasuk alias dan satu route dinamis Ditmawa dengan tujuh slug. Dua handler HTTP Next.js dicatat terpisah di [inventaris runtime](audit/phase-0/runtime-inventory.md). Flow detail tetap berada di PRD. Bukti checkpoint berasal dari pembacaan kode.
 
 ## PRD tujuan per modul
 
@@ -42,6 +40,7 @@ Baris berkelompok berikut menyebut setiap path dari file halaman yang ditemukan,
 | `/forgot-password` | Identity ID-03; permintaan tautan |
 | `/reset-password` | Identity ID-04; token hash dan password baru |
 | `/change-password` | Identity ID-05; rotasi wajib, jika tidak wajib redirect Profil |
+| `/i/[token]` | Identity ID-19; kartu identitas publik dari QR, projection minimal dan eligibility live |
 | `/profile` | Identity ID-05/07/08; riwayat/pengaturan/password/keluar |
 | `/admin/users` | Identity ID-09/11/12/13/17 dan DT §8.10; SR/DT/backup |
 | `/admin/users/new` | Identity ID-10; pembuatan akun SR |
@@ -54,7 +53,7 @@ Baris berkelompok berikut menyebut setiap path dari file halaman yang ditemukan,
 | `/events/[eventId]` | NEED-001; detail/kelola/absensi, kartu registrasi, perizinan event (modal, bukti foto/video wajib), status `Izin` + detail izin dan verifikasi HCO (tab Kehadiran), dan penilaian event |
 | `/events/[eventId]/edit` | NEED-001; draft/advanced edit |
 | `/events/[eventId]/registration` | NEED-001; konfigurasi dan laporan registrasi |
-| `/events/points` | NEED-001; gerbang lalu redirect `/penilaian?tab=points` |
+| `/events/points` | NEED-001; gerbang lalu redirect `/penilaian?tab=points`. Ringkasan aktif; keterjangkauan matriks penuh dicatat sebagai CF-05 |
 | `/committees` | NEED-001; daftar dan dialog kepanitiaan |
 | `/committees/[committeeId]` | NEED-001; divisi, keanggotaan dan pemeliharaan |
 | `/scan` | NEED-001; scanner/galeri (pojok kanan atas)/lokasi/izin/hasil/recovery/diagnosis |
@@ -68,7 +67,7 @@ Baris berkelompok berikut menyebut setiap path dari file halaman yang ditemukan,
 | `/aspirasi` | Aspirasi; kebijakan/kirim, atau redirect pengelola |
 | `/aspirasi/kelola` | Aspirasi; daftar/filter/ringkasan |
 | `/aspirasi/kelola/[aspirationId]` | Aspirasi; moderasi, catatan, audit dan publikasi |
-| `/berita-acara` | Berita Acara; feed semua/milik saya/review |
+| `/berita-acara` | Berita Acara; feed semua/milik saya/review. Rollout menu publik reguler tetap Segera hadir sesuai PM-05 |
 | `/berita-acara/tulis` | Berita Acara; buat atau edit via query `id` |
 | `/berita-acara/[logId]` | Berita Acara; detail/aksi sesuai hak |
 | `/berita-acara/gedung/[buildingId]` | Berita Acara; riwayat dan konteks gedung |
@@ -76,6 +75,13 @@ Baris berkelompok berikut menyebut setiap path dari file halaman yang ditemukan,
 | `/cms` | CMS; daftar/filter/sinkronisasi |
 | `/cms/new` | CMS; artikel atau prestasi baru |
 | `/cms/[contentId]` | CMS; editor/detail/preview/publikasi/audit |
+| `/cms/buildings` | CMS §7; metadata gedung dan fallback dari Identity |
+| `/cms/senior-residents` | CMS §7; preview roster publik dari Identity |
+| `/cms/pages` | CMS §7; informasi terstruktur dan publikasi section |
+| `/cms/photo-tour` | CMS §7; tur foto, urutan, fokus dan renditions |
+| `/cms/events` | CMS §7; daftar editorial |
+| `/cms/events/new` | CMS §7; buat konten event editorial |
+| `/cms/events/[contentId]` | CMS §7; detail, edit, media dan publikasi event editorial |
 | `/violations` | Pelanggaran aktual; daftar aktif |
 | `/violations/new` | Pelanggaran aktual; buat dan konfirmasi gedung |
 | `/violations/[reportId]` | Pelanggaran aktual; detail/bukti/edit/hapus/audit |

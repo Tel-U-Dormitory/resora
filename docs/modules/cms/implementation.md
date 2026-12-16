@@ -313,8 +313,7 @@ Fase berikutnya memerlukan review PM. Jangan otomatis menjalankan P01 atau mempe
 Acuan penugasan: `docs per sistem/CMS/resora-landing-integration-prompts.md` pada root workspace,
 Master Instruction dan P00. Roadmap baru menggunakan P00–P11; nomor “Fase 3/6” pada kontrak
 bertanggal 6 Desember adalah riwayat integrasi sebelumnya, bukan bukti fase roadmap baru selesai.
-Ringkasan lintas repository: [indeks handoff workspace](../../../../docs%20per%20sistem/CMS/README.md).
-Laporan konsumen: [implementasi landing](../../../../landing-page-asrama/docs/implementation.md).
+Indeks handoff workspace dan laporan implementasi konsumen pada snapshot ini berada di luar checkout RESORA. Handoff dalam repo tersedia pada [kontrak integrasi landing](landing-page-phase6-api-contract.md).
 
 Snapshot awal:
 

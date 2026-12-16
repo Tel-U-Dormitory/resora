@@ -11,7 +11,7 @@
 
 **2026-11-24 storage foundation:** [§10.3](#103-cloudflare-r2-object-storage--foundation-2026-11-24)
 records the implemented server-only R2 adapter and the remaining manual/provider
-and domain integration gates. The [PRD amendment](prd.md#64-upcoming-p1-files-and-publication--reviewed-2026-11-24)
+and domain integration gates. The [PRD amendment](prd.md#64-p1-files-and-publication--historical-planning-baseline-reviewed-2026-11-24)
 records the approved business scope separately from implementation state.
 
 > **Document boundary:** The [system-wide PRD](prd.md) owns **business rules, user actors, feature scope and ownership**; this document owns **how the implementation is organized, boundaries, constraints, interfaces, migration strategy and operations**. Module PRDs and FR Master are the authoritative reference for feature acceptance. A technical pattern written here does not grant new business permissions.
