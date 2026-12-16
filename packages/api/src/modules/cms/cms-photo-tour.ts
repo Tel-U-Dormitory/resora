@@ -25,7 +25,11 @@ import {
 	type cmsPhotoTourTransitionSchema,
 	type cmsSavePhotoTourSchema,
 } from "./cms.contracts";
-import { pendingMediaSyncCount, syncPublicMedia } from "./cms-media-sync";
+import {
+	CMS_PREVIEW_URL,
+	pendingMediaSyncCount,
+	syncPublicMedia,
+} from "./cms-media-sync";
 
 export const ASRAMA_PHOTO_TOUR_SLUG = "asrama" as const;
 
@@ -323,7 +327,11 @@ export async function getCmsPhotoTourDetail(
 	const itemsWithPreview = await Promise.all(
 		data.itemRows.map(async ({ privateObjectKey, ...item }) => ({
 			...item,
-			previewUrl: await privateDownloadUrl(storage, privateObjectKey),
+			previewUrl: await privateDownloadUrl(
+				storage,
+				privateObjectKey,
+				CMS_PREVIEW_URL,
+			),
 		})),
 	);
 	const aerial = itemsWithPreview.filter((item) => item.groupKey === "aerial");

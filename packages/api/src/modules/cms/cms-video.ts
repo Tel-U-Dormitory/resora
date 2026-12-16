@@ -135,13 +135,15 @@ export class UploadedVideoValidationError extends Error {
 	readonly code:
 		| "CMS_VIDEO_INVALID"
 		| "CMS_VIDEO_TOO_LARGE"
-		| "CMS_VIDEO_DURATION_EXCEEDED";
+		| "CMS_VIDEO_DURATION_EXCEEDED"
+		| "CMS_VIDEO_NOT_FASTSTART";
 
 	constructor(
 		code:
 			| "CMS_VIDEO_INVALID"
 			| "CMS_VIDEO_TOO_LARGE"
-			| "CMS_VIDEO_DURATION_EXCEEDED",
+			| "CMS_VIDEO_DURATION_EXCEEDED"
+			| "CMS_VIDEO_NOT_FASTSTART",
 	) {
 		super(code);
 		this.name = "UploadedVideoValidationError";
@@ -208,10 +210,13 @@ export function inspectMp4HeaderBytes(
 		pos += boxSize;
 	}
 
-	if (
-		durationSeconds !== null &&
-		durationSeconds > CMS_MAX_VIDEO_DURATION_SECONDS
-	) {
+	// The approved format is faststart MP4 (docs/modules/cms/implementation.md).
+	// Without a readable `moov` the 5-minute limit cannot be checked, so reject
+	// instead of letting an over-long video through.
+	if (durationSeconds === null) {
+		throw new UploadedVideoValidationError("CMS_VIDEO_NOT_FASTSTART");
+	}
+	if (durationSeconds > CMS_MAX_VIDEO_DURATION_SECONDS) {
 		throw new UploadedVideoValidationError("CMS_VIDEO_DURATION_EXCEEDED");
 	}
 

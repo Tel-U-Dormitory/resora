@@ -31,8 +31,8 @@ export const CMS_SECTION_LABELS: Record<CmsSection, string> = {
 };
 export const CMS_STATUS_LABELS: Record<CmsStatus, string> = {
 	DRAFT: "Draft",
-	PUBLISHED: "Published",
-	UNPUBLISHED: "Unpublished",
+	PUBLISHED: "Terbit",
+	UNPUBLISHED: "Ditarik",
 };
 
 export type CmsSection = (typeof CMS_SECTIONS)[number];
@@ -204,8 +204,38 @@ export const CMS_PHOTO_TOUR_MAX_PER_GROUP = 20;
 export const CMS_PHOTO_FOCUS_REGEX =
 	/^(?:100(?:\.0+)?|[0-9]{1,2}(?:\.[0-9]+)?)% (?:100(?:\.0+)?|[0-9]{1,2}(?:\.[0-9]+)?)%$/;
 
+// Typed by the editor before a published or withdrawn item is deleted for good.
+export const CMS_DELETE_CONFIRMATION = "hapus konten";
+
+export function isCmsDeleteConfirmation(value: string | undefined) {
+	return value?.trim().toLowerCase() === CMS_DELETE_CONFIRMATION;
+}
+
+export const cmsDeleteContentSchema = z
+	.object({
+		contentId: z.uuid(),
+		expectedVersion: z.number().int().positive(),
+		confirmation: z.string().max(40).optional(),
+	})
+	.strict();
+
+export const cmsDeleteMediaSchema = z.object({ mediaId: z.uuid() }).strict();
+
+/** Bulk delete from the gallery; one page (max 40) plus headroom. */
+export const CMS_DELETE_MEDIA_MAX = 50;
+export const cmsDeleteMediaManySchema = z
+	.object({
+		mediaIds: z
+			.array(z.uuid())
+			.min(1)
+			.max(CMS_DELETE_MEDIA_MAX)
+			.transform((ids) => [...new Set(ids)]),
+	})
+	.strict();
+
 export const cmsListMediaSchema = z
 	.object({
+		kind: z.enum(["IMAGE", "VIDEO"]).default("IMAGE"),
 		limit: z.number().int().min(1).max(40).default(24),
 		offset: z.number().int().min(0).max(100_000).default(0),
 	})

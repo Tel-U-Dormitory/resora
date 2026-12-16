@@ -5,6 +5,9 @@ import {
 	cmsContentIdSchema,
 	cmsCreateActivitySchema,
 	cmsCreateContentSchema,
+	cmsDeleteContentSchema,
+	cmsDeleteMediaManySchema,
+	cmsDeleteMediaSchema,
 	cmsListMediaSchema,
 	cmsListSchema,
 	cmsPhotoTourTransitionSchema,
@@ -23,6 +26,9 @@ import {
 	completeCmsUpload,
 	createCmsContent,
 	createCmsUploadIntent,
+	deleteCmsContent,
+	deleteCmsMedia,
+	deleteCmsMediaMany,
 	listCmsContents,
 	listCmsMedia,
 	publishCmsContent,
@@ -117,6 +123,21 @@ export const cmsRouter = router({
 		.input(cmsListMediaSchema)
 		.query(({ ctx, input }) =>
 			listCmsMedia(ctx.db, ctx.storage, ctx.identity, input),
+		),
+	deleteContent: protectedProcedure
+		.input(cmsDeleteContentSchema)
+		.mutation(({ ctx, input }) =>
+			deleteCmsContent(ctx.db, ctx.storage, ctx.identity, input),
+		),
+	deleteMedia: protectedProcedure
+		.input(cmsDeleteMediaSchema)
+		.mutation(({ ctx, input }) =>
+			deleteCmsMedia(ctx.db, ctx.storage, ctx.identity, input),
+		),
+	deleteMediaMany: protectedProcedure
+		.input(cmsDeleteMediaManySchema)
+		.mutation(({ ctx, input }) =>
+			deleteCmsMediaMany(ctx.db, ctx.storage, ctx.identity, input),
 		),
 	photoTourDetail: protectedProcedure.query(({ ctx }) =>
 		getCmsPhotoTourDetail(ctx.db, ctx.storage, ctx.identity),
