@@ -1,6 +1,6 @@
 # Spesifikasi IA dan interaksi
 
-Lampiran normatif [Design System 1.1](../design-system.md), 26 November 2026. Persyaratan target, bukan laporan fitur sudah berjalan.
+Lampiran normatif [Design System v2](design-system-v2.md), 26 November 2026. Persyaratan target, bukan laporan fitur sudah berjalan.
 
 ## 1. Shell dan navigasi
 

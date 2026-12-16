@@ -1,6 +1,6 @@
 # Panduan Kerja Frontend dan UX
 
-Panduan ini mengatur cara menerapkan skill desain pada pekerjaan frontend RESORA. Sumber kebenaran visual tetap [`design-system.md`](design-system.md); aturan produk tetap berasal dari PRD, dokumen modul, dan ADR yang disetujui.
+Panduan ini mengatur cara menerapkan skill desain pada pekerjaan frontend RESORA. Sumber kebenaran visual adalah [Design System v2](design/design-system-v2.md); aturan produk tetap berasal dari PRD, dokumen modul, dan ADR yang disetujui.
 
 ## Pemilihan skill
 

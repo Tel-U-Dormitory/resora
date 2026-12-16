@@ -1,7 +1,7 @@
 # RESORA — spesifikasi UI mobile-native (v2.0)
 
 Status: **disetujui arah oleh PM pada 29 November 2026; implementasi bertahap per modul; belum UAT.**
-Lampiran normatif [`design-system.md`](../design-system.md). Bila bertentangan dengan aturan presentasi mobile v1.3.x, dokumen ini menang untuk tampilan **< 1200px**; desktop mengikuti bahasa visual yang sama (lihat §7).
+Catatan pola mobile dan milestone implementasi. [Design System v2](design-system-v2.md) menetapkan baseline aktif untuk shell **< 1200px** maupun desktop. Keputusan dan bukti bertanggal di bawah tetap dipertahankan.
 
 ## 1. Keputusan PM (29 Nov 2026)
 

@@ -1,6 +1,6 @@
 # Verifikasi dan kepatuhan frontend
 
-Lampiran normatif [Design System 1.1](../design-system.md). Pemilik sign-off akhir: PM.
+Lampiran normatif [Design System v2](design-system-v2.md). Pemilik sign-off akhir: PM.
 
 ## Otorisasi tetap dan batas
 

@@ -1,5 +1,9 @@
 # RESORA — sumber kebenaran UI/UX dan frontend
 
+> **Indeks Phase 0.** [Design System v2](design/design-system-v2.md) adalah spesifikasi teknis kanonis (PM-01–PM-03). [Verifikasi frontend](design/verification.md), [interaksi](design/interaction-spec.md) dan [katalog](design/component-catalog.md) tetap menjadi rujukan pelengkap. Bagian berikut menyimpan baseline historis beserta anchor yang sudah dipakai.
+
+## Riwayat v1.3.1
+
 Versi **1.3.1** · 29 November 2026 · Pemilik keputusan dan sign-off: **PM**.
 Status: **arah dan persyaratan PM disetujui; spesifikasi turunan terdokumentasi; refactor belum diimplementasikan atau diterima melalui UAT**.
 

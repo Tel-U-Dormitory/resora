@@ -1,6 +1,6 @@
 # Katalog komponen dan UX copy
 
-Lampiran normatif [Design System 1.1](../design-system.md). Kontrak target lintas library; implementasi existing belum dinyatakan memenuhi semuanya.
+Lampiran normatif [Design System v2](design-system-v2.md). Kontrak target lintas library; implementasi existing belum dinyatakan memenuhi semuanya.
 
 ## Kontrak umum
 

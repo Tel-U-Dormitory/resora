@@ -1,9 +1,9 @@
 # RESORA Design System v2 — mobile-native, responsif
 
-Versi **2.0.0-draft** · 5 Desember 2026 · Status: **diusulkan**, menunggu review PM.
+Versi **2.0** · Baseline Phase 0, 16 Desember 2026 · **Spesifikasi teknis kanonis**, PM-01–PM-03.
 Katalog hidup: `/design-system` di server dev (padanan halaman library di Figma).
 
-Dokumen ini menyatukan [design-system.md](../design-system.md) v1.3.1 dan [mobile-native-spec.md](mobile-native-spec.md) DS 2.0 menjadi satu sumber. Bila bertentangan dengan keduanya, dokumen ini yang dipakai untuk `resora-v2`. KONEKSA hanya referensi pola, bukan sumber aturan.
+Dokumen ini menetapkan baseline untuk RESORA. [Indeks dan riwayat desain](../design-system.md) menyimpan keputusan versi lama. [Interaksi](interaction-spec.md), [katalog komponen](component-catalog.md), dan [verifikasi](verification.md) melengkapi v2. [Mobile-native](mobile-native-spec.md) menyimpan pola dan bukti pada tanggal masing-masing. Aturan produk dan izin tetap bersumber pada PRD dan policy server.
 
 ## 0. Prinsip
 
@@ -21,19 +21,22 @@ Tetap memakai brand dan token semantik yang sudah terpasang (`styles/workspace-f
 
 ### 1.2 Tipografi
 
-Satu keluarga: **Plus Jakarta Sans** (sudah dimuat lokal). Sembilan peran menggantikan ±19 ukuran ad-hoc. Utility Tailwind bernama sama.
+**Plus Jakarta Sans** adalah font utama aplikasi dan workspace (PM-01), dimuat lokal pada root layout. Monospace tetap menggunakan jalurnya sendiri. Default font paket UI dan registrasi font lain ditinjau terpisah dari hasil cascade aplikasi. Tabel mencatat peran `ds-tokens.css` pada baseline.
 
-| Utility | Ukuran / tinggi baris / bobot | Pemakaian |
-| --- | --- | --- |
-| `text-display` | 28 / 34 / 700 | Sapaan beranda, angka hero |
-| `text-headline` | 22 / 28 / 700 | Judul layar tujuan utama |
-| `text-title` | 18 / 24 / 650 | Judul layar turunan, judul sheet/dialog |
-| `text-subtitle` | 15 / 20 / 600 | Judul baris, judul kartu |
-| `text-body` | 14 / 20 / 400 | Teks utama, isi form |
-| `text-support` | 13 / 18 / 400 | Teks pendukung, metadata baris |
-| `text-label` | 12 / 16 / 600 | Label bagian, chip, badge, label field |
-| `text-caption` | 11 / 14 / 600 | Label navbar, keterangan kecil |
-| `text-metric` | 24 / 28 / 700, tabular | Angka statistik |
+| Utility | <1200px (ukuran/baris) | ≥1200px (ukuran/baris) | Bobot | Pemakaian |
+| --- | --- | --- | --- | --- |
+| `text-display` | 32/40 | 30/38 | 700 | Sapaan, hero |
+| `text-headline` | 24/32 | 24/32 | 700 | Judul layar utama |
+| `text-title` | 20/28 | 18/26 | 600 | Judul turunan, sheet/dialog |
+| `text-subtitle` | 16/24 | 14/20 | 600 | Judul baris/kartu |
+| `text-body` | 16/24 | 14/20 | 400 | Isi dan form |
+| `text-support` | 14/20 | 13/18 | 400 | Metadata |
+| `text-label` | 14/20 | 13/18 | 600 | Label, chip, badge |
+| `text-caption` | 12/16 | 12/16 | 600 | Dock dan keterangan |
+| `text-action` | 15/20 | 14/20 | 600 | Label aksi |
+| `text-metric` | 28/36 | 24/32 | 700 | Statistik |
+
+Angka dalam px mengasumsikan root 16px. Kode memakai rem.
 
 Input di ponsel minimal 16px (mencegah zoom iOS). Angka di tabel dan rekap memakai `tabular-nums`.
 
@@ -111,7 +114,15 @@ Setiap layar RESORA memakai salah satu templat ini.
 - Lebih dari satu tombol `primary` atau FAB di satu layar.
 - Breadcrumb di ponsel; app bar + kembali sudah cukup.
 
-## 6. Migrasi
+## 6. Cascade, aksesibilitas dan verifikasi
+
+- [Root layout](../../apps/web/src/app/layout.tsx#L27) memuat font. [CSS aplikasi](../../apps/web/src/index.css#L1) memuat default UI, workspace foundation, shell dan CSS fitur, native, daily-log, lalu DS token. Deklarasi aplikasi setelah import juga berlaku sesuai selector. Warna workspace menggunakan `:root:has(.resora-workspace)` dan varian dark. Alias workspace di [DS tokens](../../apps/web/src/styles/ds-tokens.css#L111) mengikuti urutan dan scope cascade. Deklarasi shared, alias migrasi, dan ukuran pada komponen harus dinilai sesuai scope.
+- PM-02 menetapkan shell desktop mulai 1200px. Batas 600px untuk grid, 768px untuk tabel, dan aturan `pointer: fine` pada 1024px melayani kebutuhan komponen. Hak akses ditentukan oleh capability server.
+- Warna workspace memakai coral, warna netral dan status semantik. Contoh dari [foundation](../../apps/web/src/styles/workspace-foundation.css#L7) adalah canvas `#f8fafd`/ `#111c2d` dan surface `#ffffff`/ `#1a2537` di light/dark. Gunakan token teks status dan border kontrol, ring fokus terlihat, legenda berlabel dan angka tabular. Uji kontras pada pasangan warna aktual.
+- Pastikan modal memiliki nama, fokus yang terkelola, penutupan yang dapat diakses, serta pemulihan fokus. Perlihatkan loading, kosong, error, pending dan hasil aksi pada konteks yang tepat. Pertahankan safe area dan hormati reduced motion. Rincian terdapat pada [kontrak interaksi](interaction-spec.md) dan [gate verifikasi](verification.md).
+- PM-03 menetapkan radius atas sheet 24px. `--ds-radius-sheet` bernilai `1.5rem`. [Native sheet](../../apps/web/src/styles/native.css#L778) masih hardcode `1.75rem` (CF-01). Style hasil render, kontras, fokus dan perilaku perangkat memerlukan verifikasi browser pada fase implementasi.
+
+## 7. Riwayat migrasi desain
 
 Per modul: bungkus dengan `Page` → koleksi jadi `ListGroup`/`ListRow` → tipe pakai utility §1.2 → hapus hex/radius/ukuran ad-hoc → filter jadi chip/sheet → verifikasi 375px, 768px, 1366px, terang dan gelap. Query, mutation, izin, dan logika bisnis tidak diubah.
 
