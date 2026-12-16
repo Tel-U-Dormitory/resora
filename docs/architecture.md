@@ -17,6 +17,16 @@ records the approved business scope separately from implementation state.
 > **Document boundary:** The [system-wide PRD](prd.md) owns **business rules, user actors, feature scope and ownership**; this document owns **how the implementation is organized, boundaries, constraints, interfaces, migration strategy and operations**. Module PRDs and FR Master are the authoritative reference for feature acceptance. A technical pattern written here does not grant new business permissions.
 
 
+## Phase 0 source checkpoint
+
+The current implementation was inspected at `0cf4cddc86686cc80e3bafdaac54d93790777d4d`. Application, schema, deployment and verification sources match the previously audited `4b8dea71d99b60d250ec24f06856e60656f5c046`. Sections with milestone dates retain their original scope and evidence. See the [runtime inventory](audit/phase-0/runtime-inventory.md) for source routes, procedures, tables and workspaces.
+
+- Next.js and Express communicate through tRPC and a limited set of HTTP routes. The [composition root](../packages/api/src/routers/index.ts) owns router mounting. Runtime services share the PostgreSQL/Drizzle and optional R2 adapters across the [persistent](../apps/server/src/index.ts) and [Vercel](../apps/server/src/vercel-app.ts) entrypoints. Runtime deployment evidence is recorded separately.
+- PostgreSQL schema files define constraints, RLS and DTO inputs to owner operations. RLS and revocations vary by table and migration. Verify the effective DB role and policies independently from application authorization. See [ownership and transaction boundaries](module-data-ownership.md).
+- Ditmawa oversight is a dedicated backend aggregation of domain-owned read DTOs. Personal and management views of the general Dashboard remain distinct. See the [dashboard implementation](modules/dashboard/implementation.md).
+- The canonical CMS public mount is `/api/v1/public/cms`. The legacy `/api/public/cms` mount shares the content router; directory and OpenAPI mounts are versioned only. Editorial CMS event content has its own state, slugs and media. Operational Events retains attendance and registration authority. See the [landing API contract](modules/cms/landing-page-api-contract.md).
+- Current repository CD uses reviewed SHA-tagged image publication and the Coolify API. The earlier forced-SSH/digest-pinned engine and Rumahweb/NPM topology are historical. See [ADR 0005](decisions/0005-deployment-and-integrations.md#amendment-coolify-deployment-2026-12-10).
+
 ## Current module boundaries — ADR 0006
 
 The 2026-11-06 refactor changes implementation ownership only. Earlier dated phase

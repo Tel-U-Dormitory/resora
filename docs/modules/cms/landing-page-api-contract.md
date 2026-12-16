@@ -7,6 +7,12 @@ Branch integrasi dipakai pada masing-masing repository: `feat/cms-landing-page-i
 
 > **Audit P00, 9 Desember 2026:** API core di bawah tetap implemented. Perluasan target kegiatan editorial CMS, Identity SR/gedung otomatis, informasi, foto dan video belum diimplementasikan. [Laporan canonical](implementation.md#11-fase-0--audit-dan-baseline-integrasi-9-desember-2026) membedakan scope roadmap baru, riwayat fase lama, dan hasil verifikasi aktual.
 
+## Status kontrak pada Phase 0
+
+Prefix publik kanonis adalah `/api/v1/public/cms`. [Mount Express](../../../apps/server/src/app.ts#L274) memakai router konten yang sama pada prefix legacy `/api/public/cms`. Gedung, direktori SR dan OpenAPI hanya dipasang pada v1. CMS editorial memiliki event, slug, media dan siklus publikasi sendiri. Daftar route tersedia di [inventaris runtime](../../audit/phase-0/runtime-inventory.md#express-public-reads) dan [kontrak perluasan](landing-page-phase6-api-contract.md).
+
+Kontrak core di bawah mencatat fase konten awal. Catatan audit P00 adalah snapshot 9 Desember. Status rilis, konfigurasi edge dan konsumsi frontend eksternal perlu bukti deployment tersendiri.
+
 ## 1. Cakupan dan arsitektur
 
 Konten inti: BERITA, DOKUMENTASI, PENGUMUMAN, PRESTASI. Event publik, profil SR,
@@ -34,7 +40,7 @@ Bukti frontend: [adapter](https://github.com/Tel-U-Dormitory/landing-page-asrama
 
 ## 2. Endpoint aktual
 
-Base path `/api/public/cms`, read-only publik tanpa token/cookie. GET/HEAD,
+Base path kanonis `/api/v1/public/cms`. Tiga route core di tabel ini juga tersedia melalui alias legacy `/api/public/cms`. Read-only publik tanpa token/cookie. GET/HEAD,
 OPTIONS 204; method write menghasilkan 405. CORS `*` tanpa credentials. API publik
 terpasang sebelum guard CORS terautentikasi; editor tetap memakai cms.* terproteksi.
 

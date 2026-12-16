@@ -1,5 +1,7 @@
 # Implementasi Modul `berita-acara` (`daily-log` — Berita Acara Harian SR)
 
+> **Phase 0 checkpoint (16 December 2026).** Existing feed, detail, author and review capabilities are represented in the source. Regular navigation remains Segera hadir under PM-05. A dedicated SYSTEM_ADMIN oversight entry and DT authoring remain tracked separately. The dated notes below retain their original scope.
+
 > **Status:** Modul baru terimplementasi di `resora-v2` (tidak ada di `resora` v1, kecuali 1 file seed temp `packages/api/tmp/daily-log-seed.ts`).  
 > **Lingkup:** Pencatatan laporan harian SR (konteks gedung, departemen, atau kegiatan), draf & koreksi berversi, lampiran foto privat R2 (maks 4 foto), linimasa & profil gedung, review pengawas (`INTI` / `KADEP` / `SUPERADMIN`), dan ekspor CSV.
 

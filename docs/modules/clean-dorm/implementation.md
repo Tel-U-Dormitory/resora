@@ -1,5 +1,7 @@
 # Implementasi Modul `clean-dorm` (Kebersihan Kamar)
 
+> **Phase 0 checkpoint (16 December 2026).** Current schema includes target inventory, inspection drafts, finalization and private evidence uploads. The period policy recognizes `CLEAN_DORM_PERIOD_MANAGE`; the Identity grant catalog is the remaining integration gap. Administrative inventory/detail parity is tracked separately. The dated notes below retain their original scope.
+
 > **Status:** Modul baru di `resora-v2` (tidak ada di `resora` v1).  
 > **Lingkup:** Manajemen lantai & kamar gedung (default 4 lantai / 94 kamar, custom CRUD, aktivasi/nonaktivasi beserta alasan), pengelolaan periode inspeksi (`ADAPTIF` `KADEP` / `SUPERADMIN`), pengisian draf & finalisasi inspeksi (3 aspek rating 1–5), dan unggah bukti foto/video privat ke Cloudflare R2.
 

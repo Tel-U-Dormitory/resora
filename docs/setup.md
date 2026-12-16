@@ -852,6 +852,8 @@ before clearing the go-live gate. No VPS/NPM settings have been changed here.
   remains pending PM review and approved operator execution.
 
 
+The Main Server workflow in §11 is the active release contract. Earlier Runtime/Vercel preparation and Rumahweb/NPM sections preserve milestone evidence. The [Coolify workflow](../.github/workflows/deploy-coolify.yml) accepts `migrations_applied` as an operator acknowledgement on manual runs. It does not inspect the live migration ledger or apply SQL. Record the approved revision, schema verification and current web/server image identities before a release or rollback. The repository does not establish current deployed versions.
+
 ## 11. Main Server CI/CD
 
 PM approved rebuilding production images from `main` and treating an approved

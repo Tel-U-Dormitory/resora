@@ -30,6 +30,8 @@ RESORA uses `resora.telkomdormitory.com`; the apex is reserved for the dormitory
 
 Use GHCR and host-owned Compose behind Coolify-managed Traefik with digest references, verified SSH, branch-scoped queued concurrency, host flock, private release/env snapshots, atomic state and checked rollback. No Watchtower, deployment service, runtime build, automatic migration or global image prune. Retain current/previous image pairs; cleanup is operator-reviewed. The exposed ingress credential must be rotated under separate supervision before activation. See [current CD runbook](../setup.md#11-main-server-cicd); older manual-only/deployment-pending statements above are historical.
 
+The November deployment procedure above is historical. For the current manual path, the workflow validates the SHA shape and the migration-diff acknowledgement. CI/publication provenance and rollback state require separate verification for a manually selected SHA.
+
 ## Amendment: Coolify deployment (2026-12-10)
 
 RESORA runs on the Main Server as two Coolify Docker Image applications (`resora-server`, `resora-web`). `CD — Deploy to Coolify` follows a successful main publication, sets both image tags to the commit SHA and deploys server then web; a failure restores the previous tag. Releases that change migrations stop for a manual, migration-first deployment. Rollback redeploys a previous SHA from GHCR. The SSH receiver, host engine, `CD_ENABLED` and `VPS_*` settings are retired. Traefik ingress templates under `deploy/traefik` remain in use. See [Main Server CI/CD](../setup.md#11-main-server-cicd).

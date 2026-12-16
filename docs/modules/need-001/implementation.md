@@ -1,5 +1,7 @@
 # Implementasi Modul `need-001` (Events, Attendance, Committee, Broadcast & Activity Registration)
 
+> **Phase 0 checkpoint (16 December 2026).** The route and API inventories reflect current source. Registration administration currently follows eligible SR KADEP and department ownership, with dedicated SYSTEM_ADMIN cross-department access approved and tracked for Phase 1. `/events/points` is a redirect into Penilaian; matrix discoverability remains a code verification item. Attendance lateness is measured after configured grace. The dated notes below retain their original scope.
+
 > **Status:** Diupgrade besar dari `resora` v1 dengan pemisahan owner `ADR 0006` serta penambahan modul `activity` / `event-registration`, `attendance_excuse_requests`, dan `committee_position_catalog`.  
 > **Lingkup:** Manajemen event internal & DT, undangan roster snapshot, sesi QR & geofence check-in, pengajuan & verifikasi izin (`LATE_EXCUSED`, `ABSENT_5K`, `ABSENT_NON_5K`), kepanitiaan, pengumuman (`broadcasts`), dan pendaftaran aktivitas (`activity`).
 

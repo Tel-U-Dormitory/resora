@@ -1,5 +1,7 @@
 # Implementasi Modul `cms` (CMS Konten Website & Media Publik)
 
+> **Phase 0 checkpoint (16 December 2026).** Public v1 serves contents, editorial events, directory, structured pages, photo tour and OpenAPI. The older content prefix shares the CMS content router. CMS owns editorial state and media, while Identity supplies approved directory DTOs and Events retains operational ownership. Video metadata checks and media-kind validation remain in the Phase 1 register. The dated notes below retain their original scope.
+
 > **Status:** Modul baru terimplementasi di `resora-v2` (tidak ada di `resora` v1).  
 > **Lingkup:** Editor artikel & prestasi untuk Departemen `MEDIA` / `SUPERADMIN` (`/cms`), manajemen galeri gambar (maks 10 gambar), sinkronisasi R2 bucket privat -> publik saat publish/unpublish (`cms_public_renditions`), serta REST API publik `/api/public/cms/*` untuk repository terpisah `landing-page-asrama`.
 

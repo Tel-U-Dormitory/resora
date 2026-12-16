@@ -16,11 +16,11 @@ public data API for domain consumers.
 | Broadcast | broadcasts |
 | Clean-Dorm | clean_dorm_floors, clean_dorm_rooms, clean_dorm_periods, clean_dorm_room_targets, clean_dorm_inspections, clean_dorm_media, clean_dorm_upload_intents |
 | Pelanggaran | violations_reports, violations_audits, violations_upload_intents, violations_offenders (identitas pelanggar turunan per NIM ternormalisasi, bukan master mahasiswa) |
-| CMS | cms_contents, cms_media, cms_upload_intents, cms_content_media, cms_public_renditions, cms_audits |
+| CMS | cms_contents, cms_media, cms_upload_intents, cms_content_media, cms_public_renditions, cms_audits, CMS directory, structured pages, photo tour and editorial event/media tables (see [CMS implementation](modules/cms/implementation.md)) |
 | Aspiration | aspirations, aspiration_notes, aspiration_audits, aspiration_submission_counters |
 | Daily log (`daily-log`) | daily_logs, daily_log_media, daily_log_upload_intents, daily_log_notes, daily_log_audits |
-| Penilaian (planned F1) | `evaluation_*` tables (evaluation periods, event/department assessments, GForm SR/Maba & external imports, fallback attendance entries, bonus/deduction point transactions, revision versions, and append-only evaluation audits) |
-| Dashboard (`dashboard`) | No tables. Ditmawa oversight read model composed at request time from source `.public` aggregate operations; never a copy of business data |
+| Penilaian | `evaluation_*` periods, linked events, scores, forms, responses, imports, attendance fallback, point transactions, snapshots and audits, plus `public_form_rate_limits` for anonymous form request quotas |
+| Dashboard (`dashboard`) | No tables. Dedicated Ditmawa oversight aggregates source `.public` operations at request time. The general dashboard has its own personal and management views. |
 | Manajemen DT (`dt`) | `dt_memberships`, `dt_assignment_histories`, `dt_audits` (periode, status keanggotaan, riwayat penugasan, dan audit append-only Dorm Team) |
 
 Identity supplies minimal display names and active SR/building facts through its

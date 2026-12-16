@@ -2,6 +2,8 @@
 
 Records include `Accepted`, `Proposed`, and `Deferred` decisions. `Accepted` means the user/PM explicitly chose it, not that implementation has been shipped. Normally a future decision that changes a record adds a new ADR. This explicitly requested 2026-10-10 synchronization updates existing ADRs in place with dated supersession notes; Git history retains the prior text. Record review date, consequences, and open verification.
 
+Read each record's dated amendments in order. ADR 0005's Coolify amendment is the current release path. The SSH/digest and NPM records retain historical value. ADR 0006 remains authoritative for code and persistence boundaries. Business rules and known gaps follow the [reconciled PRDs](../prd.md).
+
 | ADR | Topic | Status |
 |---|---|---|
 | [0001](0001-stack-and-monorepo.md) | Stack, pnpm/Bun, Supabase, monorepo | Accepted direction |

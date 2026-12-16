@@ -2,6 +2,8 @@
 
 This is a manual release operation. SA-03 authorizes local synthetic testing only; Production/Development migration and bootstrap require separate PM approval. Never upgrade an existing SR, fabricate an SR assignment, insert users in a migration, or run bootstrap at API startup.
 
+The dedicated actor's first-password gate remains part of SA-03. The [Identity PRD](modules/identity/prd.md) distinguishes this from the ordinary SR/DT path and from mandatory rotation after administrator reset. Full legitimate SUPERADMIN oversight is the approved cross-module target. Follow the [master PRD](prd.md#15-open-decisions-do-not-infer-answers) for scope and exceptions.
+
 ## Release order
 
 1. Review/approve the branch and both migrations: `20261013170324_sa02_account_management`, then `20261014034514_sa03_system_admin`. Preserve all earlier SQL/history. Verify the actual target project, migration hashes/schema and fresh backup/recovery readiness; do not assume Production is current.

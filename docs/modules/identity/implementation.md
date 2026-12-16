@@ -1,5 +1,7 @@
 # Implementasi Modul `identity` (Autentikasi, Akun, RBAC & Periode SR)
 
+> **Phase 0 checkpoint (16 December 2026).** The protected policy derives password rotation from `requiresPasswordChange()`: administrator-reset gates apply regardless of actor, while initial-password flags gate SYSTEM_ADMIN, DITMAWA and explicitly privileged SUPERADMIN. The first-login history below retains its original phase scope. Identity QR lookup rechecks active eligibility. The dated notes below retain their original scope.
+
 > **Status:** Terimplementasi penuh pada `resora-v2` (diupgrade dari `resora` v1).  
 > **Lingkup:** Autentikasi Better Auth, manajemen akun (`SR`, `DT`, `DITMAWA`, `SYSTEM_ADMIN`), periode kepengurusan (`sr_periods`), hak akses delegasi (`user_permission_grants`), dan audit akun/reset password.
 

@@ -1,5 +1,7 @@
 # Implementasi Modul `pelanggaran` (`violations`)
 
+> **Phase 0 checkpoint (16 December 2026).** Reports carry mandatory type and normalized offender linkage in the schema. The report list and dashboard are real flows. The older development preview remains a separate surface; dashboard drill-down filter propagation is tracked for Phase 1. The dated notes below retain their original scope.
+
 > **Status:** Modul baru terimplementasi penuh pada `resora-v2` (di `resora` v1 hanya berupa mockup HTML statis `fe modul pelanggaran.html`).  
 > **Lingkup:** Pencatatan pelanggaran mahasiswa beserta foto KTM privat (Cloudflare R2), normalisasi identitas pelanggar (`PLR-...`), daftar aktif, riwayat hapus (tombstone), edit/hapus berversi dengan audit, dan dashboard analitik pelanggaran.
 

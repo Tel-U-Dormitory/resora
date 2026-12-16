@@ -12,6 +12,10 @@
 
 See the environment and historical Vercel deployment guidance. [Repository setup](setup.md#8-vercel-deployment-preparation-phase-8a-not-deployed)
 
+## Deployment evidence
+
+Use [Main Server CI/CD](setup.md#11-main-server-cicd) for the repository's Coolify release path. Confirm the active Vercel web/API and Coolify image identities separately. Treat pool sizes below as trial values until operators have concurrent workload and Supabase limits. Use isolated migration and R2 fixtures for parity checks.
+
 ## Migration compatibility rehearsal
 
 The provisional Vercel comparison revision is `f02dcf1aca1c865bb801e7c21f55bf7f998ff74b`. Record the active web/API and rollback SHAs independently before choosing the rehearsal matrix. The reviewed `d4435d4` source adds 18 migrations over that baseline. This compatibility change adds only the public-form limiter table.

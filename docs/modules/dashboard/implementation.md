@@ -1,5 +1,7 @@
 # Implementasi Modul `dashboard` (Dashboard Utama & Portal Ditmawa)
 
+> **Phase 0 checkpoint (16 December 2026).** Ditmawa uses the dedicated `dashboard` aggregate API, separate from the general personal and management dashboard. Current Ditmawa authorization is actor-specific. Dedicated SYSTEM_ADMIN oversight is an approved target with a recorded implementation gap. The dated notes below retain their original scope.
+
 > **Status:** Modul baru di `resora-v2` (di `resora` v1 hanya berupa grid kartu aksi statis di `/dashboard`).  
 > **Lingkup:** Dashboard overview untuk `SR` / `DT` / `SYSTEM_ADMIN` (`/dashboard`) dan portal pengawasan read-only agregat untuk aktor `DITMAWA` (`/dashboard`, `/ditmawa/[halaman]`).
 

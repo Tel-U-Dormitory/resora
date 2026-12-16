@@ -2,8 +2,7 @@
 
 This existing monorepo was created with Better-T-Stack 3.44.3 (`bts.jsonc`). Phase 1 uses Supabase Development PostgreSQL through Express and Drizzle; Better Auth remains the authentication provider. No Supabase Auth or frontend database client is used. See [setup and the corrected scaffold command](docs/setup.md).
 
-The current implementation follows an enforced modular monolith with Identity,
-Events, Committee, Attendance and Broadcast. See [current architecture](docs/architecture.md),
+The current implementation follows an enforced modular monolith. The router composition root and the data ownership map cover the implemented domains. See [current architecture](docs/architecture.md),
 [data ownership](docs/module-data-ownership.md) and [ADR 0006](docs/decisions/0006-modular-monolith.md).
 Run `pnpm check:architecture` to verify boundaries. The structural refactor preserves
 existing business behavior and requires no new database migration; small unit tests remain colocated and integration/fixtures have dedicated folders.
@@ -46,7 +45,7 @@ If PowerShell blocks the Corepack `.ps1` shim, use `pnpm.cmd` without changing e
 This project uses PostgreSQL with Drizzle ORM. Configure the ignored `apps/server/.env`:
 
 1. Set `DATABASE_URL` to the Supabase **Session Pooler** URL (runtime).
-2. Set `DIRECT_DB_URL` to the Supabase **Direct Connection** URL (migration tooling).
+2. Configure `DIRECT_DB_URL` for legacy direct connectivity and local Drizzle tools as needed. Managed migrations use the independent, guarded target configuration in [Setup §4](docs/setup.md#4-version-controlled-migrations).
 3. Keep the existing Better Auth/CORS values and `apps/web/.env` public API URL. Use TLS in Supabase URLs; see [setup](docs/setup.md) for details. Never put database URLs in frontend env.
 
 Regenerate Varlock types and run the read-only connectivity checks (no auth tables required):

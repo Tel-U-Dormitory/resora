@@ -1,5 +1,7 @@
 # Implementasi Modul `aspirasi` (`aspiration` — Aspirasi Anonim)
 
+> **Phase 0 checkpoint (16 December 2026).** The submission path covers eligible SR and DT behind server authorization. Regular disabled navigation has its own rollout status. The public items/taxonomy routes serve the public projection; landing consumption and withdrawal cache behavior require separate evidence. The dated notes below retain their original scope.
+
 > **Status:** Modul baru terimplementasi di `resora-v2` (tidak ada di `resora` v1).  
 > **Lingkup:** Pengiriman aspirasi anonim struktural (`/aspirasi`), pembatasan anti-spam berbasis HMAC-SHA256 (`aspiration_submission_counters`), moderasi HCO/SUPERADMIN (`/aspirasi/kelola`), publikasi maker-checker, dan REST API publik `/api/public/aspirasi/*`.
 

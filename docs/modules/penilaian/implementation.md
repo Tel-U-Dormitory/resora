@@ -1,5 +1,7 @@
 # Implementasi Modul `penilaian` (Penilaian Kinerja SR & Formulir Custom)
 
+> **Phase 0 checkpoint (16 December 2026).** Current Penilaian includes forms, period and annual evaluation, point transactions, and read-only attendance projections. Public form requests use a PostgreSQL limiter distinct from Better Auth; the lifecycle and evaluator rules remain in the PRDs and HCO guideline. Governance, exports and matrix discoverability are Phase 1 review items. The dated notes below retain their original scope.
+
 > **Status:** Modul baru terimplementasi penuh pada `resora-v2` (`resora` v1 hanya memiliki 3 file prototipe non-aktif tanpa skema DB atau router).  
 > **Lingkup:** Orkestrasi periode penilaian (`QUARTERLY`/`CUSTOM`, `generateQuarterlyPeriods`), penilaian event & departemen (4 indikator 0–100), impor GForm & sinkronisasi Google Sheets, formulir kuesioner in-app & publik (`/penilaian/isi`, `/f/[token]`), moderasi komentar, transaksi poin, rekap triwulanan/tahunan, dan finalisasi berversi.
 

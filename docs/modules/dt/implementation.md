@@ -1,5 +1,7 @@
 # Implementasi Modul `dt` (Manajemen Dorm Team / DT)
 
+> **Phase 0 checkpoint (16 December 2026).** The source separates DT actor lifecycle and identity from SR. Committee and event projections can consume approved DT participation. DT Daily Log authoring remains pending under the Berita Acara PRD. The dated notes below retain their original scope.
+
 > **Status:** Modul baru di `resora-v2` (tidak ada di `resora` v1).  
 > **Lingkup:** Pendaftaran kandidat DT, aktivasi & penerbitan password sementara, manajemen periode & penugasan gedung/proker, portal pribadi DT (`/dt`), serta rekap partisipasi lintas kegiatan & kepanitiaan.
 

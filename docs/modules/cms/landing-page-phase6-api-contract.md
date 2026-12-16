@@ -1,5 +1,7 @@
 # Kontrak API Fase 6 — kebutuhan konsumen landing page
 
+> **Checkpoint Phase 0.** Bagian di bawah mempertahankan kontrak kebutuhan konsumen. Implementasi terkini memakai prefix `/api/v1/public/cms` dengan endpoint yang tercatat di [inventaris runtime](../../audit/phase-0/runtime-inventory.md#express-public-reads). Lihat [CMS implementation](implementation.md) untuk pemetaan field, editorial event, media foto/video dan batas verifikasinya.
+
 Tanggal: 6 Desember 2026. Versi kontrak: 0.1.0.
 
 **Status: kontrak frontend ditetapkan untuk handoff backend; endpoint belum diimplementasikan.**
