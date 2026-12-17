@@ -9,23 +9,32 @@ import {
 } from "@phosphor-icons/react";
 import { Badge } from "@resora/ui/components/badge";
 import { Button } from "@resora/ui/components/button";
-import { Card, CardBody, CardHeader } from "@resora/ui/components/card";
+import { Card, CardBody } from "@resora/ui/components/card";
 import { Dialog } from "@resora/ui/components/dialog";
 import { ListRow } from "@resora/ui/components/list-row";
 import { Segmented } from "@resora/ui/components/segmented";
 import type { Route } from "next";
 import { useRouter } from "next/navigation";
 import * as React from "react";
+import { AccountSheet } from "@/components/account-sheet";
 import { useAccess, useThemeSettings } from "@/components/providers";
 import { RouteGuard } from "@/components/route-guard";
 import { authClient } from "@/lib/auth-client";
 import { hasPermission } from "@/lib/rbac";
 import { clearClientCache } from "@/utils/trpc";
 
+/**
+ * EISD-exact `#settings` full-width layout (`step_77.png`):
+ * - Profile header card with "Akun saya" compact sheet trigger
+ * - Dedicated Mode ringan card (description left, right-aligned Segmented)
+ * - Dedicated Tampilan card (full-width Segmented with button-origin theme-reveal)
+ * - Account links + Keluar card
+ */
 export default function SayaPage() {
 	const router = useRouter();
 	const { access, refetch } = useAccess();
 	const { theme, liteMode, setTheme, setLiteMode } = useThemeSettings();
+	const [accountSheetOpen, setAccountSheetOpen] = React.useState(false);
 	const [logoutOpen, setLogoutOpen] = React.useState(false);
 	const [signingOut, setSigningOut] = React.useState(false);
 
@@ -47,40 +56,106 @@ export default function SayaPage() {
 
 	return (
 		<RouteGuard title="Saya">
-			<div className="mx-auto flex max-w-2xl flex-col gap-5">
+			<div className="flex flex-col gap-5">
 				<h1 className="rs-text-display text-[var(--rs-ink)]">
 					Saya
-					<span className="text-[var(--rs-accent)]" aria-hidden="true">
+					<span className="rs-heading-dot" aria-hidden="true">
 						.
 					</span>
 				</h1>
-				<Card wash="brand">
+
+				{/* EISD Profile header card with right "Akun saya" button */}
+				<Card surface="solid">
 					<CardBody>
-						<div className="flex items-center gap-4">
-							<span
-								className="inline-flex size-14 shrink-0 items-center justify-center overflow-hidden rounded-rs-full border border-[var(--rs-glass-edge)] bg-[var(--rs-surface)] p-1.5 shadow-[var(--rs-shadow-logo)]"
-								aria-hidden="true"
-							>
-								<img
-									src="/Logo-Teldorm.png"
-									alt=""
-									className="size-full object-contain"
-								/>
-							</span>
-							<div className="min-w-0 flex-1">
-								<h2 className="rs-text-title-2 truncate text-[var(--rs-ink)]">
-									{access.displayName}
-								</h2>
-								<div className="mt-1 flex flex-wrap items-center gap-2">
-									<Badge tone="info">{access.accountBadge}</Badge>
+						<div className="flex flex-wrap items-center justify-between gap-4">
+							<div className="flex min-w-0 items-center gap-4">
+								<span
+									className="inline-flex size-14 shrink-0 items-center justify-center overflow-hidden rounded-rs-full border border-[var(--rs-glass-edge)] bg-[var(--rs-surface)] p-1.5 shadow-[var(--rs-shadow-logo)]"
+									aria-hidden="true"
+								>
+									<img
+										src="/Logo-Teldorm.png"
+										alt=""
+										className="size-full object-contain"
+									/>
+								</span>
+								<div className="min-w-0">
+									<h2 className="rs-text-title-3 truncate text-[var(--rs-ink)]">
+										{access.displayName}
+									</h2>
+									<div className="mt-1 flex flex-wrap items-center gap-2">
+										<Badge tone="info" showDot={false}>
+											{access.accountBadge}
+										</Badge>
+									</div>
 								</div>
+							</div>
+							<Button
+								variant="secondary"
+								size="sm"
+								onClick={() => setAccountSheetOpen(true)}
+							>
+								Akun saya
+							</Button>
+						</div>
+					</CardBody>
+				</Card>
+
+				{/* EISD dedicated Mode ringan card (title+desc left, right-aligned segmented) */}
+				<Card surface="solid">
+					<CardBody>
+						<div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+							<div className="min-w-0 max-w-xl">
+								<h2 className="rs-text-title-3 text-[var(--rs-ink)]">
+									Mode ringan
+								</h2>
+								<p className="rs-text-footnote mt-1 text-[var(--rs-ink-muted)]">
+									Matikan efek blur kaca dan seluruh animasi agar lebih ringan
+									di perangkat lama atau baterai rendah.
+								</p>
+							</div>
+							<div className="shrink-0">
+								<Segmented
+									ariaLabel="Pilih mode ringan"
+									value={liteMode ? "on" : "off"}
+									onValueChange={(val) => setLiteMode(val === "on")}
+									options={[
+										{ value: "off", label: "Mati" },
+										{ value: "on", label: "Nyala" },
+									]}
+								/>
 							</div>
 						</div>
 					</CardBody>
 				</Card>
 
+				{/* EISD dedicated Tampilan card (full-width segmented) */}
+				<Card surface="solid">
+					<CardBody className="gap-3">
+						<h2 className="rs-text-title-3 text-[var(--rs-ink)]">Tampilan</h2>
+						<Segmented
+							ariaLabel="Pilih tema"
+							fullWidth
+							value={theme}
+							onValueChange={(next, origin) => setTheme(next, origin)}
+							options={[
+								{
+									value: "light",
+									label: "Terang",
+									icon: <Sun size={16} weight="bold" />,
+								},
+								{
+									value: "dark",
+									label: "Gelap",
+									icon: <Moon size={16} weight="bold" />,
+								},
+							]}
+						/>
+					</CardBody>
+				</Card>
+
 				{(canViewIdCard || hasDtPortal) && (
-					<Card padding="none" className="p-2">
+					<Card surface="solid" padding="none" className="p-2">
 						{canViewIdCard && (
 							<ListRow
 								data-testid="saya-id-card"
@@ -88,7 +163,7 @@ export default function SayaPage() {
 								title="Kartu identitas"
 								meta="Tampilkan QR identitas digital kamu"
 								showChevron
-								onPress={() => router.push("/saya" as Route)}
+								onPress={() => setAccountSheetOpen(true)}
 							/>
 						)}
 						{hasDtPortal && (
@@ -104,59 +179,33 @@ export default function SayaPage() {
 					</Card>
 				)}
 
-				<Card>
-					<CardHeader eyebrow="TAMPILAN" title="Tema dan performa" />
+				<Card surface="solid">
 					<CardBody>
-						<div className="flex flex-col gap-2">
-							<span className="rs-text-subhead text-[var(--rs-ink)]">Tema</span>
-							<Segmented
-								ariaLabel="Pilih tema"
-								fullWidth
-								value={theme}
-								onValueChange={(next, origin) => setTheme(next, origin)}
-								options={[
-									{
-										value: "light",
-										label: "Terang",
-										icon: <Sun size={16} weight="bold" />,
-									},
-									{
-										value: "dark",
-										label: "Gelap",
-										icon: <Moon size={16} weight="bold" />,
-									},
-								]}
-							/>
-						</div>
-						<div className="flex flex-col gap-2">
-							<span className="rs-text-subhead text-[var(--rs-ink)]">
-								Mode ringan
-							</span>
-							<Segmented
-								ariaLabel="Pilih mode ringan"
-								value={liteMode ? "on" : "off"}
-								onValueChange={(val) => setLiteMode(val === "on")}
-								options={[
-									{ value: "off", label: "Mati" },
-									{ value: "on", label: "Nyala" },
-								]}
-							/>
+						<div className="flex flex-wrap items-center justify-between gap-3">
+							<div>
+								<h2 className="rs-text-title-3 text-[var(--rs-ink)]">
+									Sesi akun
+								</h2>
+								<p className="rs-text-footnote mt-0.5 text-[var(--rs-ink-muted)]">
+									Keluar dari ruang kerja pada perangkat ini.
+								</p>
+							</div>
+							<Button
+								variant="danger"
+								size="md"
+								leadingIcon={<SignOut size={18} weight="bold" />}
+								onClick={() => setLogoutOpen(true)}
+							>
+								Keluar
+							</Button>
 						</div>
 					</CardBody>
 				</Card>
 
-				<Card>
-					<CardBody>
-						<Button
-							variant="danger"
-							block
-							leadingIcon={<SignOut size={18} />}
-							onClick={() => setLogoutOpen(true)}
-						>
-							Keluar
-						</Button>
-					</CardBody>
-				</Card>
+				<AccountSheet
+					open={accountSheetOpen}
+					onOpenChange={setAccountSheetOpen}
+				/>
 
 				<Dialog
 					open={logoutOpen}

@@ -167,7 +167,7 @@ export function ResoraShell({
 							type="button"
 							aria-label="Ke Beranda"
 							onClick={() => router.push(access.homePath as Route)}
-							className="inline-flex size-12 min-h-11 min-w-11 cursor-pointer items-center justify-center overflow-hidden rounded-rs-md border border-[var(--rs-glass-edge)] bg-[var(--rs-surface)] p-1.5 shadow-[var(--rs-shadow-logo)] transition-transform duration-[var(--rs-dur-press)] active:scale-[0.96]"
+							className="inline-flex size-11 min-h-11 min-w-11 cursor-pointer items-center justify-center overflow-hidden rounded-rs-md border border-[var(--rs-glass-edge)] bg-[var(--rs-surface)] p-1.5 shadow-[var(--rs-shadow-logo)] transition-transform duration-[var(--rs-dur-press)] active:scale-[0.95]"
 						>
 							<img
 								src="/Logo-Teldorm.png"
@@ -222,10 +222,10 @@ export function ResoraShell({
 								/>
 							</span>
 							<span className="flex min-w-0 flex-col leading-tight">
-								<span className="rs-text-footnote hidden max-w-28 truncate font-bold text-[var(--rs-ink)] sm:block">
+								<span className="rs-text-footnote hidden max-w-44 truncate font-bold text-[var(--rs-ink)] sm:block">
 									{access.displayName}
 								</span>
-								<span className="rs-text-caption max-w-28 truncate font-semibold text-[var(--rs-brand-ink)]">
+								<span className="rs-text-caption max-w-36 truncate font-semibold text-[var(--rs-brand-ink)] sm:max-w-44">
 									{access.accountBadge}
 								</span>
 							</span>

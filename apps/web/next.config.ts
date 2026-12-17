@@ -11,6 +11,7 @@ const nextConfig: NextConfig = {
 	},
 	typedRoutes: true,
 	reactCompiler: true,
+	devIndicators: false,
 	output: "standalone",
 	poweredByHeader: false,
 	env: {

@@ -38,7 +38,7 @@ export default function DitmawaPage() {
 				<div className="flex items-center justify-between gap-3">
 					<h1 className="rs-text-display text-[var(--rs-ink)]">
 						Ringkasan
-						<span className="text-[var(--rs-accent)]" aria-hidden="true">
+						<span className="rs-heading-dot" aria-hidden="true">
 							.
 						</span>
 					</h1>

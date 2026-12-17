@@ -188,6 +188,37 @@ async function main() {
 					}),
 				});
 			}
+			if (url.includes("attendance.listMyExcuseRequests")) {
+				return route.fulfill({
+					status: 200,
+					contentType: "application/json",
+					body: trpcStream([]),
+				});
+			}
+			if (url.includes("attendance.list")) {
+				return route.fulfill({
+					status: 200,
+					contentType: "application/json",
+					body: trpcStream({
+						events: [
+							{
+								id: "ev-live-1",
+								title: "Rapat Koordinasi Bulanan SR",
+								status: "PUBLISHED",
+								startsAt: new Date(Date.now() + 3_600_000).toISOString(),
+								endsAt: new Date(Date.now() + 7_200_000).toISOString(),
+							},
+							{
+								id: "ev-done-1",
+								title: "Briefing Pembukaan Semester",
+								status: "CLOSED",
+								startsAt: new Date(Date.now() - 86_400_000).toISOString(),
+								endsAt: new Date(Date.now() - 82_800_000).toISOString(),
+							},
+						],
+					}),
+				});
+			}
 			if (url.includes("attendance.ownHistory")) {
 				return route.fulfill({
 					status: 200,
@@ -324,8 +355,27 @@ async function main() {
 		await page.keyboard.press("Escape");
 		await page.getByRole("dialog").waitFor({ state: "hidden" });
 
-		// Flow A: Scan sukses (Target 07: <= 10s)
-		await page.getByRole("tab", { name: "Kode manual" }).click();
+		// Flow A: Segmented hold + drag liquid-glass pill (Kamera -> Kode manual) + Scan sukses (Target 07: <= 10s)
+		const segList = page.locator('[role="tablist"][aria-label="Mode pemindaian"]');
+		const camTabBox = await segList.getByRole("tab", { name: "Kamera" }).boundingBox();
+		const manualTabBox = await segList.getByRole("tab", { name: "Kode manual" }).boundingBox();
+		assert(camTabBox && manualTabBox, "Segmented tabs must have bounding boxes");
+		await page.mouse.move(
+			camTabBox.x + camTabBox.width / 2,
+			camTabBox.y + camTabBox.height / 2,
+		);
+		await page.mouse.down();
+		await page.waitForTimeout(140);
+		await page.mouse.move(
+			manualTabBox.x + manualTabBox.width / 2,
+			manualTabBox.y + manualTabBox.height / 2,
+			{ steps: 8 },
+		);
+		const segDragging = await segList.getAttribute("data-glass-dragging");
+		assert(segDragging === "true", "Hold + drag on Segmented must activate glass lens");
+		await page.mouse.up();
+		await page.waitForSelector("#manual-qr-token");
+		console.info("✓ Segmented hold + drag glass lens switches to Kode manual");
 		const t0 = Date.now();
 		await page.fill("#manual-qr-token", "valid-session-token-001");
 		await page.click('[data-testid="btn-submit-manual-qr"]');
@@ -436,6 +486,37 @@ async function main() {
 					body: trpcStream(hcoSession),
 				});
 			}
+			if (url.includes("attendance.listMyExcuseRequests")) {
+				return route.fulfill({
+					status: 200,
+					contentType: "application/json",
+					body: trpcStream([]),
+				});
+			}
+			if (url.includes("attendance.list")) {
+				return route.fulfill({
+					status: 200,
+					contentType: "application/json",
+					body: trpcStream({
+						events: [
+							{
+								id: "ev-live-1",
+								title: "Rapat Koordinasi Bulanan SR",
+								status: "PUBLISHED",
+								startsAt: new Date(Date.now() + 3_600_000).toISOString(),
+								endsAt: new Date(Date.now() + 7_200_000).toISOString(),
+							},
+							{
+								id: "ev-done-1",
+								title: "Briefing Pembukaan Semester",
+								status: "CLOSED",
+								startsAt: new Date(Date.now() - 86_400_000).toISOString(),
+								endsAt: new Date(Date.now() - 82_800_000).toISOString(),
+							},
+						],
+					}),
+				});
+			}
 			if (url.includes("attendance.ownHistory")) {
 				return route.fulfill({
 					status: 200,
@@ -513,18 +594,68 @@ async function main() {
 			fullPage: true,
 		});
 
-		// Account compact floating sheet (`Akun saya`) from top-right pill
+		// Account compact floating sheet (`Akun saya`) from top-right pill + drag-down to dismiss
 		await hcoPage.click('[data-testid="topbar-account-pill"]');
 		await hcoPage.waitForSelector('[data-testid="account-sheet-body"]');
 		await hcoPage.waitForTimeout(380);
 		await hcoPage.screenshot({
 			path: join(screenshotDir, "eisd-parity-account-sheet-desktop.png"),
 		});
-		await hcoPage.keyboard.press("Escape");
+		const dragHandleBox = await hcoPage
+			.locator('[data-testid="sheet-drag-handle"]')
+			.boundingBox();
+		assert(dragHandleBox, "Account sheet must have drag handle");
+		await hcoPage.mouse.move(
+			dragHandleBox.x + dragHandleBox.width / 2,
+			dragHandleBox.y + 14,
+		);
+		await hcoPage.mouse.down();
+		await hcoPage.mouse.move(
+			dragHandleBox.x + dragHandleBox.width / 2,
+			dragHandleBox.y + 160,
+			{ steps: 8 },
+		);
+		await hcoPage.mouse.up();
 		await hcoPage
 			.locator('[data-testid="account-sheet-body"]')
-			.waitFor({ state: "hidden" });
-		console.info("✓ Desktop Akun saya compact floating sheet opens & Esc closes");
+			.waitFor({ state: "hidden", timeout: 4000 });
+		console.info(
+			"✓ Desktop Akun saya compact floating sheet opens & drag-down dismisses smoothly",
+		);
+
+		// Kegiatan Agenda & Riwayat + Saya desktop screenshots & axe audit
+		await hcoPage.goto(`${baseUrl}/kegiatan`, { waitUntil: "networkidle" });
+		await hcoPage.waitForSelector('[data-testid="screen-KGT-01"]');
+		await hcoPage.waitForTimeout(420);
+		const kegiatanAxe = await new AxeBuilder({ page: hcoPage }).analyze();
+		assert(
+			kegiatanAxe.violations.length === 0,
+			`Axe violations on /kegiatan: ${JSON.stringify(kegiatanAxe.violations.map((v) => v.id))}`,
+		);
+		await hcoPage.screenshot({
+			path: join(screenshotDir, "eisd-parity-kegiatan-desktop-light.png"),
+			fullPage: true,
+		});
+		await hcoPage.goto(`${baseUrl}/kegiatan?segmen=riwayat`, {
+			waitUntil: "networkidle",
+		});
+		await hcoPage.waitForSelector('[data-testid="screen-ABS-06"]');
+		await hcoPage.waitForTimeout(420);
+		await hcoPage.screenshot({
+			path: join(screenshotDir, "eisd-parity-kegiatan-riwayat-desktop-light.png"),
+			fullPage: true,
+		});
+		await hcoPage.goto(`${baseUrl}/saya`, { waitUntil: "networkidle" });
+		await hcoPage.waitForTimeout(420);
+		const sayaAxe = await new AxeBuilder({ page: hcoPage }).analyze();
+		assert(
+			sayaAxe.violations.length === 0,
+			`Axe violations on /saya: ${JSON.stringify(sayaAxe.violations.map((v) => v.id))}`,
+		);
+		await hcoPage.screenshot({
+			path: join(screenshotDir, "eisd-parity-saya-desktop-light.png"),
+			fullPage: true,
+		});
 
 		await hcoPage.goto(`${baseUrl}/scan`, { waitUntil: "networkidle" });
 		await hcoPage.waitForSelector('[data-testid="screen-ABS-01"]');

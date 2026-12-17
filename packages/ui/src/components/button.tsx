@@ -10,7 +10,7 @@ export const buttonVariants = cva(
 	[
 		"relative inline-flex select-none items-center justify-center gap-2 font-bold",
 		"rounded-rs-full transition-[background-color,color,border-color,box-shadow,transform]",
-		"duration-[var(--rs-dur-instant)] ease-[var(--rs-ease-standard)]",
+		"duration-[var(--rs-dur-press)] ease-[var(--rs-ease-standard)]",
 		"active:scale-[0.97] disabled:pointer-events-none disabled:opacity-45",
 		"aria-disabled:pointer-events-none aria-disabled:opacity-45",
 		"cursor-pointer whitespace-nowrap",
@@ -19,8 +19,8 @@ export const buttonVariants = cva(
 		variants: {
 			variant: {
 				primary: [
-					"bg-[var(--rs-btn-primary-bg)] text-[var(--rs-btn-primary-fg)]",
-					"hover:bg-[var(--rs-btn-primary-hover)]",
+					"bg-[var(--rs-btn-primary-bg)] text-[var(--rs-btn-primary-fg)] shadow-[var(--rs-shadow-logo)]",
+					"hover:-translate-y-px hover:bg-[var(--rs-btn-primary-hover)]",
 				],
 				secondary: [
 					"border border-[var(--rs-btn-secondary-border)] bg-[var(--rs-btn-secondary-bg)] text-[var(--rs-btn-secondary-fg)]",
@@ -50,7 +50,7 @@ export const buttonVariants = cva(
 					/* 44x44px accessible hit area for sm buttons (05 §3 & 11 F-2) */
 					"before:absolute before:inset-x-0 before:-inset-y-1 before:content-['']",
 				],
-				md: "rs-text-callout h-11 min-h-11 px-5 font-bold",
+				md: "rs-text-callout h-11.5 min-h-11 px-5.5 font-bold",
 				lg: "rs-text-headline h-13 min-h-13 px-6",
 			},
 			block: {

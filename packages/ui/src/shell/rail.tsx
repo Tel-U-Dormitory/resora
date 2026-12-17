@@ -80,7 +80,7 @@ export function Rail({
 				"rs-glass fixed top-4 bottom-4 left-4 z-40 flex flex-col items-center justify-between rounded-rs-2xl py-4",
 				expanded
 					? "w-[var(--rs-sidebar-w)] items-stretch px-3"
-					: "w-[var(--rs-rail-w)] px-2.5",
+					: "w-[var(--rs-rail-w)] px-2",
 				className,
 			)}
 		>
@@ -162,16 +162,18 @@ export function Rail({
 			{bottomItem && (
 				<button
 					type="button"
+					aria-label={bottomItem.label}
+					title={bottomItem.label}
 					aria-current={bottomItem.id === activeId ? "page" : undefined}
 					onClick={() => {
 						setFlyoutId(null);
 						onSelect(bottomItem.id);
 					}}
 					className={cn(
-						"flex w-full cursor-pointer items-center rounded-rs-lg transition-[background-color,color,transform] duration-[var(--rs-dur-fast)] ease-[var(--rs-ease-out)] active:scale-[0.96]",
+						"flex cursor-pointer items-center transition-[background-color,color,transform] duration-[var(--rs-dur-fast)] ease-[var(--rs-ease-out)] active:scale-[0.95]",
 						expanded
-							? "min-h-11 gap-2.5 px-3 py-2 text-left"
-							: "min-h-15 flex-col justify-center gap-1 px-1.5 py-2 text-center",
+							? "min-h-11 w-full gap-2.5 rounded-rs-lg px-3 py-2 text-left"
+							: "size-13 items-center justify-center rounded-rs-lg",
 						bottomItem.id === activeId
 							? "bg-[var(--rs-rail-active-bg)] text-[var(--rs-rail-active-fg)] shadow-[var(--rs-shadow-nav-pill)]"
 							: "text-[var(--rs-ink-muted)] hover:bg-[var(--rs-brand-tint-2)] hover:text-[var(--rs-ink)]",
@@ -182,9 +184,9 @@ export function Rail({
 							? bottomItem.activeIcon
 							: bottomItem.icon}
 					</span>
-					<span className={expanded ? "rs-text-subhead" : "rs-text-caption"}>
-						{bottomItem.label}
-					</span>
+					{expanded && (
+						<span className="rs-text-subhead">{bottomItem.label}</span>
+					)}
 				</button>
 			)}
 

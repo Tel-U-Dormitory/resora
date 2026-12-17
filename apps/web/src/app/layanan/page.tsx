@@ -19,7 +19,7 @@ export default function LayananPage() {
 			<div className="flex flex-col gap-5">
 				<h1 className="rs-text-display text-[var(--rs-ink)]">
 					Layanan
-					<span className="text-[var(--rs-accent)]" aria-hidden="true">
+					<span className="rs-heading-dot" aria-hidden="true">
 						.
 					</span>
 				</h1>

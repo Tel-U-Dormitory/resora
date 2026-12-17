@@ -243,13 +243,14 @@ export default function BerandaPage() {
 												{section.description}
 											</p>
 										</div>
-										<Button
-											variant="secondary"
-											size="sm"
+										<button
+											type="button"
 											onClick={() => router.push(section.href as Route)}
+											className="inline-flex min-h-8.5 shrink-0 cursor-pointer items-center gap-1 rounded-rs-full border border-[var(--rs-line)] bg-[var(--rs-surface)] pr-2.5 pl-3.5 rs-text-footnote font-bold text-[var(--rs-brand-ink)] transition-[background-color,border-color,transform] duration-[var(--rs-dur-press)] hover:border-[var(--rs-brand-tint-2)] hover:bg-[var(--rs-brand-tint)] active:scale-[0.96]"
 										>
-											Buka
-										</Button>
+											<span>Buka</span>
+											<CaretRight size={13} weight="bold" aria-hidden="true" />
+										</button>
 									</div>
 								))}
 							</div>
@@ -443,7 +444,7 @@ export default function BerandaPage() {
 											src={tile.art}
 											alt=""
 											aria-hidden="true"
-											className="h-20 w-24 shrink-0 object-contain transition-transform duration-[var(--rs-dur-fast)] group-hover:scale-105"
+											className="h-24 w-28 shrink-0 self-end object-contain transition-transform duration-[var(--rs-dur-fast)] group-hover:scale-105"
 										/>
 									</button>
 								))}

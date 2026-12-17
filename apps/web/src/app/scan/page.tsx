@@ -305,7 +305,7 @@ export default function ScanPage() {
 				<div className="flex flex-wrap items-center justify-between gap-3">
 					<h1 className="rs-text-display text-[var(--rs-ink)]">
 						Scan
-						<span className="text-[var(--rs-accent)]" aria-hidden="true">
+						<span className="rs-heading-dot" aria-hidden="true">
 							.
 						</span>
 					</h1>

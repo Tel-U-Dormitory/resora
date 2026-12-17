@@ -15,12 +15,12 @@ export function ModulePlaceholder({
 	return (
 		<RouteGuard title={title}>
 			<div className="flex flex-col gap-5" data-testid={`screen-${screenId}`}>
-				<h2 className="rs-text-display text-[var(--rs-ink)]">
+				<h1 className="rs-text-display text-[var(--rs-ink)]">
 					{title}
-					<span className="text-[var(--rs-accent)]" aria-hidden="true">
+					<span className="rs-heading-dot" aria-hidden="true">
 						.
 					</span>
-				</h2>
+				</h1>
 				<Card>
 					<CardHeader eyebrow={screenId} title={title} />
 					<CardBody>
