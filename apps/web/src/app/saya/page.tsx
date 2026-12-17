@@ -2,8 +2,9 @@
 
 import {
 	IdentificationCard,
+	Moon,
 	SignOut,
-	UserCircle,
+	Sun,
 	UsersThree,
 } from "@phosphor-icons/react";
 import { Badge } from "@resora/ui/components/badge";
@@ -28,15 +29,6 @@ export default function SayaPage() {
 	const [logoutOpen, setLogoutOpen] = React.useState(false);
 	const [signingOut, setSigningOut] = React.useState(false);
 
-	const themePickerRef = React.useRef<HTMLDivElement>(null);
-
-	function handleThemeChange(next: "light" | "dark") {
-		const rect = themePickerRef.current?.getBoundingClientRect();
-		const origin = rect
-			? { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 }
-			: undefined;
-		setTheme(next, origin);
-	}
 	const canViewIdCard = hasPermission(access, "identity_card.view");
 	const hasDtPortal = hasPermission(access, "dt.portal");
 
@@ -66,10 +58,14 @@ export default function SayaPage() {
 					<CardBody>
 						<div className="flex items-center gap-4">
 							<span
-								className="inline-flex size-14 shrink-0 items-center justify-center rounded-rs-full bg-[var(--rs-brand-tint)] text-[var(--rs-brand-ink)]"
+								className="inline-flex size-14 shrink-0 items-center justify-center overflow-hidden rounded-rs-full border border-[var(--rs-glass-edge)] bg-[var(--rs-surface)] p-1.5 shadow-[var(--rs-shadow-logo)]"
 								aria-hidden="true"
 							>
-								<UserCircle size={32} weight="fill" />
+								<img
+									src="/Logo-Teldorm.png"
+									alt=""
+									className="size-full object-contain"
+								/>
 							</span>
 							<div className="min-w-0 flex-1">
 								<h2 className="rs-text-title-2 truncate text-[var(--rs-ink)]">
@@ -111,15 +107,24 @@ export default function SayaPage() {
 				<Card>
 					<CardHeader eyebrow="TAMPILAN" title="Tema dan performa" />
 					<CardBody>
-						<div ref={themePickerRef} className="flex flex-col gap-2">
+						<div className="flex flex-col gap-2">
 							<span className="rs-text-subhead text-[var(--rs-ink)]">Tema</span>
 							<Segmented
 								ariaLabel="Pilih tema"
+								fullWidth
 								value={theme}
-								onValueChange={handleThemeChange}
+								onValueChange={(next, origin) => setTheme(next, origin)}
 								options={[
-									{ value: "light", label: "Terang" },
-									{ value: "dark", label: "Gelap" },
+									{
+										value: "light",
+										label: "Terang",
+										icon: <Sun size={16} weight="bold" />,
+									},
+									{
+										value: "dark",
+										label: "Gelap",
+										icon: <Moon size={16} weight="bold" />,
+									},
 								]}
 							/>
 						</div>

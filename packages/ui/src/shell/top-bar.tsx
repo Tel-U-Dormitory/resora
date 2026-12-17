@@ -14,6 +14,7 @@ export interface TopBarProps {
 	title: string;
 	logoSlot?: React.ReactNode;
 	breadcrumbs?: readonly BreadcrumbItem[];
+	breadcrumbSuffix?: React.ReactNode;
 	onBack?: () => void;
 	backLabel?: string;
 	contextSlot?: React.ReactNode;
@@ -34,6 +35,7 @@ export function TopBar({
 	title,
 	logoSlot,
 	breadcrumbs,
+	breadcrumbSuffix,
 	onBack,
 	backLabel = "Kembali",
 	contextSlot,
@@ -121,6 +123,11 @@ export function TopBar({
 					) : (
 						<span className="rs-text-footnote font-bold text-[var(--rs-ink)]">
 							{title}
+						</span>
+					)}
+					{breadcrumbSuffix && (
+						<span className="ml-2 inline-flex items-center gap-2 border-l border-[var(--rs-line)] pl-3 rs-text-footnote text-[var(--rs-ink-muted)]">
+							{breadcrumbSuffix}
 						</span>
 					)}
 				</nav>

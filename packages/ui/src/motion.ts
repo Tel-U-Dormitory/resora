@@ -103,9 +103,23 @@ export function runThemeReveal(
 		applyTheme();
 		return;
 	}
-	if (origin) {
-		document.documentElement.style.setProperty("--rs-theme-x", `${origin.x}px`);
-		document.documentElement.style.setProperty("--rs-theme-y", `${origin.y}px`);
+	const fallbackEl =
+		document.activeElement instanceof HTMLElement
+			? document.activeElement.closest("button,[role='tab'],[role='radio']")
+			: null;
+	const rect = fallbackEl?.getBoundingClientRect();
+	const resolvedOrigin = origin ?? (rect
+		? { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 }
+		: null);
+	if (resolvedOrigin) {
+		document.documentElement.style.setProperty(
+			"--rs-theme-x",
+			`${resolvedOrigin.x}px`,
+		);
+		document.documentElement.style.setProperty(
+			"--rs-theme-y",
+			`${resolvedOrigin.y}px`,
+		);
 	}
 	doc.startViewTransition(applyTheme);
 }

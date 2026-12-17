@@ -1,0 +1,89 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 320" fill="none">
+  <defs>
+    <radialGradient id="skyAura" cx="0.6" cy="0.45" r="0.65">
+      <stop offset="0%" stop-color="#80C8FF" stop-opacity="0.72"/>
+      <stop offset="55%" stop-color="#5E85E6" stop-opacity="0.28"/>
+      <stop offset="100%" stop-color="#494CA0" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="cloudGrad" x1="120" y1="220" x2="340" y2="300" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.34"/>
+      <stop offset="100%" stop-color="#A8C7FF" stop-opacity="0.08"/>
+    </linearGradient>
+    <linearGradient id="heroGemL" x1="120" y1="30" x2="190" y2="165" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#00EE88"/>
+      <stop offset="100%" stop-color="#00AE62"/>
+    </linearGradient>
+    <linearGradient id="heroGemR" x1="190" y1="30" x2="265" y2="165" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#7F85F2"/>
+      <stop offset="100%" stop-color="#494CA0"/>
+    </linearGradient>
+    <linearGradient id="heroBody" x1="145" y1="160" x2="235" y2="290" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#4598FF"/>
+      <stop offset="100%" stop-color="#2F66D6"/>
+    </linearGradient>
+    <linearGradient id="boardGrad" x1="210" y1="130" x2="295" y2="235" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#F7F8FF"/>
+      <stop offset="100%" stop-color="#D9DDF7"/>
+    </linearGradient>
+    <filter id="heroDrop" x="-15%" y="-15%" width="130%" height="135%">
+      <feDropShadow dx="0" dy="14" stdDeviation="14" flood-color="#1E205A" flood-opacity="0.34"/>
+    </filter>
+  </defs>
+
+  <!-- Soft sky clouds backdrop -->
+  <circle cx="215" cy="145" r="150" fill="url(#skyAura)"/>
+  <ellipse cx="268" cy="272" rx="110" ry="40" fill="url(#cloudGrad)"/>
+  <ellipse cx="145" cy="285" rx="90" ry="30" fill="url(#cloudGrad)"/>
+
+  <!-- RESORA Mascot standing with checklist clipboard -->
+  <g filter="url(#heroDrop)">
+    <!-- Legs -->
+    <rect x="150" y="232" width="32" height="62" rx="16" fill="#2A5BC4"/>
+    <rect x="196" y="232" width="32" height="62" rx="16" fill="#3A77EB"/>
+    <ellipse cx="158" cy="294" rx="24" ry="12" fill="#4683F5"/>
+    <ellipse cx="218" cy="294" rx="24" ry="12" fill="#5A94FF"/>
+
+    <!-- Torso -->
+    <rect x="142" y="160" width="94" height="92" rx="44" fill="url(#heroBody)"/>
+
+    <!-- Left arm holding pencil -->
+    <path d="M148 184 C122 198 134 220 176 208" stroke="#4598FF" stroke-width="22" stroke-linecap="round" fill="none"/>
+
+    <!-- Diamond/Shield Mascot Head -->
+    <g transform="translate(188, 102)">
+      <path d="M0 -72 L-68 0 L0 72 L-14 0 Z" fill="url(#heroGemL)"/>
+      <path d="M0 -72 L68 0 L0 72 L14 0 Z" fill="url(#heroGemR)"/>
+      <path d="M0 -48 L44 0 L0 48 L-44 0 Z" fill="#EEF3FF"/>
+      <ellipse cx="-16" cy="-4" rx="8" ry="10.5" fill="#181A45"/>
+      <ellipse cx="16" cy="-4" rx="8" ry="10.5" fill="#181A45"/>
+      <circle cx="-18" cy="-8" r="3" fill="#FFFFFF"/>
+      <circle cx="14" cy="-8" r="3" fill="#FFFFFF"/>
+      <path d="M-10 14 C-5 24 5 24 10 14 Z" fill="#F0597A"/>
+    </g>
+
+    <!-- Clipboard held on right -->
+    <g transform="translate(216, 134) rotate(8)">
+      <rect width="78" height="96" rx="14" fill="#494CA0"/>
+      <rect x="5" y="7" width="68" height="82" rx="10" fill="url(#boardGrad)"/>
+      <rect x="24" y="-6" width="30" height="14" rx="7" fill="#7D81E4"/>
+      <!-- Checklist items -->
+      <rect x="14" y="22" width="14" height="14" rx="4" fill="#00D97A"/>
+      <path d="M17 29 L20 32 L25 26" stroke="#FFFFFF" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+      <rect x="34" y="26" width="30" height="6" rx="3" fill="#9FA3DA"/>
+      <rect x="14" y="44" width="14" height="14" rx="4" stroke="#7D81E4" stroke-width="2.2" fill="#FFFFFF"/>
+      <rect x="34" y="48" width="26" height="6" rx="3" fill="#B9BCE6"/>
+      <rect x="14" y="66" width="14" height="14" rx="4" stroke="#7D81E4" stroke-width="2.2" fill="#FFFFFF"/>
+      <rect x="34" y="70" width="22" height="6" rx="3" fill="#B9BCE6"/>
+    </g>
+
+    <!-- Yellow pencil -->
+    <g transform="translate(174, 186) rotate(24)">
+      <rect width="46" height="9" rx="4.5" fill="#FFC84D"/>
+      <polygon points="46,0 56,4.5 46,9" fill="#FFE6B3"/>
+      <polygon points="53,3 56,4.5 53,6" fill="#3B3E8A"/>
+    </g>
+
+    <!-- Right hand gripping clipboard -->
+    <circle cx="286" cy="204" r="14" fill="#5A94FF"/>
+  </g>
+</svg>

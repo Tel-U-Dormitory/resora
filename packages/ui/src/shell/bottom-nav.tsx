@@ -1,8 +1,12 @@
 "use client";
 
-import { SlidersHorizontal, SquaresFour, X } from "@phosphor-icons/react";
+import { PencilSimple, SquaresFour, X } from "@phosphor-icons/react";
 import { cn } from "@resora/ui/lib/utils";
-import { getStaggerStyle } from "@resora/ui/motion";
+import {
+	getStaggerStyle,
+	isLiteModeActive,
+	prefersReducedMotion,
+} from "@resora/ui/motion";
 import * as React from "react";
 
 export interface BottomNavTab {
@@ -35,9 +39,15 @@ export interface BottomNavProps {
 	className?: string;
 }
 
+const HOLD_DELAY_MS = 100;
+const DRAG_THRESHOLD_PX = 4;
+
 /**
- * EISD-exact floating mobile bottom nav (4 tabs with smooth sliding glass pill)
- * + separate round liquid-glass Menu cepat button & unified glass popup card.
+ * EISD-exact floating mobile bottom nav:
+ * - 4 tabs with sliding `.glass-pill`
+ * - Hold (>=100ms) or drag (>=4px) lifts a luminous liquid-glass lens pill that tracks
+ *   the finger/pointer smoothly and snaps into the nearest tab on release
+ * - Separate round Menu cepat button + unified translucent indigo glass popup card + Atur menu
  */
 export function BottomNav({
 	tabs,
@@ -62,25 +72,205 @@ export function BottomNav({
 		left: number;
 		width: number;
 	} | null>(null);
+	const [lensState, setLensState] = React.useState<{
+		active: boolean;
+		left: number;
+		width: number;
+		previewTabId: string;
+	} | null>(null);
+
+	const dragMetaRef = React.useRef<{
+		pointerId: number;
+		startX: number;
+		pillWidth: number;
+		lifted: boolean;
+		moved: boolean;
+		timer: number | null;
+	} | null>(null);
+	const suppressClickRef = React.useRef(false);
 	const menuId = React.useId();
 
 	const hasQuickMenu = quickActions.length > 0;
 	const isOnQuickItem = quickActions.some((item) => item.isCurrent);
 
+	const measureTabRect = React.useCallback((tabId: string) => {
+		const el = tabButtonRefs.current[tabId];
+		if (!el) return null;
+		return { left: el.offsetLeft, width: el.offsetWidth };
+	}, []);
+
 	// Measure active tab to drive smooth sliding glass-pill indicator
 	React.useEffect(() => {
 		const updatePill = () => {
-			const activeEl = tabButtonRefs.current[activeTabId];
-			if (!activeEl) return;
-			setPillRect({
-				left: activeEl.offsetLeft,
-				width: activeEl.offsetWidth,
-			});
+			const rect = measureTabRect(activeTabId);
+			if (rect) setPillRect(rect);
 		};
 		updatePill();
 		window.addEventListener("resize", updatePill);
 		return () => window.removeEventListener("resize", updatePill);
-	}, [activeTabId, tabs]);
+	}, [activeTabId, measureTabRect, tabs]);
+
+	React.useEffect(() => {
+		return () => {
+			if (dragMetaRef.current?.timer) {
+				window.clearTimeout(dragMetaRef.current.timer);
+			}
+		};
+	}, []);
+
+	const findNearestTabId = React.useCallback(
+		(centerX: number): string => {
+			let bestId = activeTabId;
+			let bestDist = Number.POSITIVE_INFINITY;
+			for (const tab of tabs) {
+				const el = tabButtonRefs.current[tab.id];
+				if (!el) continue;
+				const tabCenter = el.offsetLeft + el.offsetWidth / 2;
+				const dist = Math.abs(centerX - tabCenter);
+				if (dist < bestDist) {
+					bestDist = dist;
+					bestId = tab.id;
+				}
+			}
+			return bestId;
+		},
+		[activeTabId, tabs],
+	);
+
+	const computeLensPosition = React.useCallback(
+		(clientX: number, pillWidth: number) => {
+			const track = tabListRef.current;
+			if (!track) return null;
+			const trackRect = track.getBoundingClientRect();
+			const pad = 5;
+			const rawLeft = clientX - trackRect.left - pillWidth / 2;
+			const maxLeft = Math.max(pad, trackRect.width - pillWidth - pad);
+			const clampedLeft = Math.max(pad, Math.min(maxLeft, rawLeft));
+			const centerX = clampedLeft + pillWidth / 2;
+			const nearestId = findNearestTabId(centerX);
+			const nearestEl = tabButtonRefs.current[nearestId];
+			const targetWidth = nearestEl ? nearestEl.offsetWidth : pillWidth;
+			return {
+				left: Math.max(
+					pad,
+					Math.min(
+						Math.max(pad, trackRect.width - targetWidth - pad),
+						clientX - trackRect.left - targetWidth / 2,
+					),
+				),
+				width: targetWidth,
+				previewTabId: nearestId,
+			};
+		},
+		[findNearestTabId],
+	);
+
+	const handleTrackPointerDown = (
+		event: React.PointerEvent<HTMLDivElement>,
+	) => {
+		if (event.button !== 0 && event.pointerType === "mouse") return;
+		if (isLiteModeActive() || prefersReducedMotion()) return;
+		const track = tabListRef.current;
+		if (!track) return;
+
+		const currentRect =
+			measureTabRect(activeTabId) ?? pillRect ?? { left: 5, width: 64 };
+		const pointerId = event.pointerId;
+		const startX = event.clientX;
+
+		const timer = window.setTimeout(() => {
+			const meta = dragMetaRef.current;
+			if (!meta || meta.pointerId !== pointerId || meta.lifted) return;
+			meta.lifted = true;
+			const pos = computeLensPosition(startX, meta.pillWidth);
+			if (pos) {
+				setLensState({ active: true, ...pos });
+			}
+			try {
+				track.setPointerCapture(pointerId);
+			} catch {
+				// Pointer may already be released
+			}
+		}, HOLD_DELAY_MS);
+
+		dragMetaRef.current = {
+			pointerId,
+			startX,
+			pillWidth: currentRect.width,
+			lifted: false,
+			moved: false,
+			timer,
+		};
+	};
+
+	const handleTrackPointerMove = (
+		event: React.PointerEvent<HTMLDivElement>,
+	) => {
+		const meta = dragMetaRef.current;
+		if (!meta || meta.pointerId !== event.pointerId) return;
+		const dx = Math.abs(event.clientX - meta.startX);
+
+		if (!meta.lifted && dx >= DRAG_THRESHOLD_PX) {
+			if (meta.timer) {
+				window.clearTimeout(meta.timer);
+				meta.timer = null;
+			}
+			meta.lifted = true;
+			meta.moved = true;
+			try {
+				tabListRef.current?.setPointerCapture(event.pointerId);
+			} catch {
+				// ignore
+			}
+		}
+
+		if (meta.lifted) {
+			if (dx >= DRAG_THRESHOLD_PX) meta.moved = true;
+			const pos = computeLensPosition(event.clientX, meta.pillWidth);
+			if (pos) {
+				setLensState({ active: true, ...pos });
+			}
+		}
+	};
+
+	const finishDrag = (
+		event: React.PointerEvent<HTMLDivElement>,
+		cancelled: boolean,
+	) => {
+		const meta = dragMetaRef.current;
+		if (!meta || meta.pointerId !== event.pointerId) return;
+		if (meta.timer) {
+			window.clearTimeout(meta.timer);
+			meta.timer = null;
+		}
+		dragMetaRef.current = null;
+		try {
+			if (tabListRef.current?.hasPointerCapture(event.pointerId)) {
+				tabListRef.current.releasePointerCapture(event.pointerId);
+			}
+		} catch {
+			// ignore
+		}
+
+		if (!meta.lifted) return;
+
+		const finalPos = computeLensPosition(event.clientX, meta.pillWidth);
+		const targetTabId = finalPos?.previewTabId ?? lensState?.previewTabId;
+		setLensState(null);
+
+		if (!cancelled && targetTabId) {
+			const snapped = measureTabRect(targetTabId);
+			if (snapped) setPillRect(snapped);
+			suppressClickRef.current = true;
+			window.setTimeout(() => {
+				suppressClickRef.current = false;
+			}, 120);
+			setMenuOpen(false);
+			if (targetTabId !== activeTabId) {
+				onTabSelect(targetTabId);
+			}
+		}
+	};
 
 	React.useEffect(() => {
 		if (!menuOpen) return;
@@ -97,6 +287,10 @@ export function BottomNav({
 	}, [menuOpen]);
 
 	if (hidden) return null;
+
+	const displayedTabId = lensState?.active
+		? lensState.previewTabId
+		: activeTabId;
 
 	return (
 		<>
@@ -121,23 +315,37 @@ export function BottomNav({
 					className,
 				)}
 			>
-				{/* Floating 4-tab glass pill with smooth sliding indicator */}
+				{/* Floating 4-tab glass pill with EISD hold+drag liquid glass lens */}
 				<div
 					ref={tabListRef}
-					className="rs-glass-nav pointer-events-auto relative inline-flex h-[var(--rs-nav-h)] items-center gap-0.5 rounded-rs-full px-1.25"
+					data-glass-dragging={lensState?.active ? "true" : "false"}
+					onPointerDown={handleTrackPointerDown}
+					onPointerMove={handleTrackPointerMove}
+					onPointerUp={(e) => finishDrag(e, false)}
+					onPointerCancel={(e) => finishDrag(e, true)}
+					className="rs-glass-nav pointer-events-auto relative inline-flex h-[var(--rs-nav-h)] touch-none select-none items-center gap-0.5 rounded-rs-full px-1.25"
 				>
-					{pillRect && (
+					{(lensState || pillRect) && (
 						<span
 							aria-hidden="true"
+							data-testid="bottom-nav-glass-pill"
 							style={{
-								transform: `translateX(${pillRect.left}px)`,
-								width: `${pillRect.width}px`,
+								transform: lensState?.active
+									? `translateX(${lensState.left}px) scaleX(1.1) scaleY(1.26)`
+									: `translateX(${pillRect?.left ?? 0}px) scale(1)`,
+								width: `${lensState?.active ? lensState.width : (pillRect?.width ?? 0)}px`,
 							}}
-							className="pointer-events-none absolute top-1.25 bottom-1.25 left-0 z-0 rounded-rs-full bg-[var(--rs-nav-pill-bg)] shadow-[var(--rs-shadow-nav-pill)] transition-[transform,width] duration-[var(--rs-dur-slow)] ease-[var(--rs-ease-out)]"
+							className={cn(
+								"pointer-events-none absolute top-1.25 bottom-1.25 left-0 rounded-rs-full",
+								lensState?.active
+									? "rs-glass-lens-active z-20 transition-[transform,width] duration-[var(--rs-dur-press)] ease-[var(--rs-ease-out)]"
+									: "z-0 bg-[var(--rs-nav-pill-bg)] shadow-[var(--rs-shadow-nav-pill)] transition-[transform,width] duration-[var(--rs-dur-slow)] ease-[var(--rs-ease-out)]",
+							)}
 						/>
 					)}
 					{tabs.map((tab) => {
-						const isActive = tab.id === activeTabId;
+						const isActive = tab.id === displayedTabId;
+						const isRealActive = tab.id === activeTabId;
 						return (
 							<button
 								key={tab.id}
@@ -145,15 +353,16 @@ export function BottomNav({
 									tabButtonRefs.current[tab.id] = el;
 								}}
 								type="button"
-								aria-current={isActive ? "page" : undefined}
+								aria-current={isRealActive ? "page" : undefined}
 								onClick={() => {
+									if (suppressClickRef.current) return;
 									setMenuOpen(false);
 									onTabSelect(tab.id);
 								}}
 								className={cn(
 									"relative z-10 inline-flex h-13 min-h-11 min-w-12 cursor-pointer flex-col items-center justify-center gap-0.5 rounded-rs-full px-2.5",
 									"transition-[color,transform] duration-[var(--rs-dur-press)] ease-[var(--rs-ease-out)]",
-									"active:scale-[0.96]",
+									!lensState?.active && "active:scale-[0.96]",
 									isActive
 										? "text-[var(--rs-nav-active-fg)]"
 										: "text-[var(--rs-nav-fg)] hover:text-[var(--rs-ink)]",
@@ -225,7 +434,7 @@ export function BottomNav({
 											className="rs-quick-item flex min-h-11 w-full cursor-pointer items-center gap-3 rounded-rs-md px-3.5 py-2 text-left rs-text-callout font-semibold whitespace-nowrap hover:bg-[var(--rs-quick-menu-hover)]"
 										>
 											<span className="inline-flex shrink-0" aria-hidden="true">
-												<SlidersHorizontal size={18} weight="bold" />
+												<PencilSimple size={18} weight="bold" />
 											</span>
 											<span>{manageQuickMenuLabel}</span>
 										</button>

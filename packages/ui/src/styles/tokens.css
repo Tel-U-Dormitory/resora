@@ -133,6 +133,41 @@
 	--rs-raw-shadow-logo-light:
 		0 1px 2px rgba(16, 16, 40, 0.08), 0 8px 16px -10px rgba(41, 43, 110, 0.45);
 
+	/* Login, Account Compact Sheet, Hero Aura & Hold-Drag Glass Lens (EISD live) */
+	--rs-raw-auth-bezel-light: rgba(255, 255, 255, 0.72);
+	--rs-raw-auth-bezel-dark: rgba(26, 26, 38, 0.8);
+	--rs-raw-auth-stage-light: #d9f2e4;
+	--rs-raw-auth-stage-dark: #151828;
+	--rs-raw-account-card-light: linear-gradient(120deg, #e6f1ff, #f4f9ff);
+	--rs-raw-account-card-dark: linear-gradient(120deg, #171a33, #111325);
+	--rs-raw-account-row-light: #f5f8fd;
+	--rs-raw-account-row-dark: #161724;
+	--rs-raw-hero-bloom: radial-gradient(
+		58% 85% at 86% 24%,
+		rgba(116, 186, 255, 0.42),
+		transparent 68%
+	);
+	--rs-raw-hero-chip-bg: rgba(255, 255, 255, 0.16);
+	--rs-raw-hero-chip-border: rgba(255, 255, 255, 0.28);
+	--rs-raw-glass-lens-bg-light: rgba(255, 255, 255, 0.56);
+	--rs-raw-glass-lens-bg-dark: rgba(255, 255, 255, 0.16);
+	--rs-raw-glass-lens-edge-light: rgba(255, 255, 255, 0.96);
+	--rs-raw-glass-lens-edge-dark: rgba(255, 255, 255, 0.34);
+	--rs-raw-glass-lens-shadow-light:
+		inset 0 2px 3px rgba(255, 255, 255, 0.98),
+		inset 0 -2px 6px rgba(73, 76, 160, 0.14),
+		0 14px 28px -10px rgba(41, 43, 110, 0.44);
+	--rs-raw-glass-lens-shadow-dark:
+		inset 0 1px 2px rgba(255, 255, 255, 0.36),
+		inset 0 -2px 6px rgba(0, 217, 122, 0.12),
+		0 16px 32px -10px rgba(0, 0, 0, 0.85);
+	--rs-raw-tile-pink-light: linear-gradient(135deg, #f8eefb, #f2f4fd);
+	--rs-raw-tile-mint-light: linear-gradient(135deg, #e7f8ef, #eef8f4);
+	--rs-raw-tile-blue-light: linear-gradient(135deg, #eaf1fe, #f2f6ff);
+	--rs-raw-tile-pink-dark: linear-gradient(135deg, #21182c, #18192a);
+	--rs-raw-tile-mint-dark: linear-gradient(135deg, #0e241c, #141c24);
+	--rs-raw-tile-blue-dark: linear-gradient(135deg, #131c30, #161829);
+
 	/* ------------------------------------------------------------------------
 	   LAYER 2 — SEMANTIC TOKENS (Light Mode primary)
 	   ------------------------------------------------------------------------ */
@@ -148,7 +183,22 @@
 	--rs-accent: var(--rs-raw-mint-500);
 	--rs-accent-ink: var(--rs-raw-mint-700);
 	--rs-accent-tint: var(--rs-raw-mint-50);
-	--rs-hero: linear-gradient(135deg, var(--rs-brand) 0%, var(--rs-brand-strong) 100%);
+	--rs-hero:
+		var(--rs-raw-hero-bloom),
+		linear-gradient(135deg, var(--rs-brand) 0%, var(--rs-brand-strong) 100%);
+	--rs-hero-chip-bg: var(--rs-raw-hero-chip-bg);
+	--rs-hero-chip-border: var(--rs-raw-hero-chip-border);
+	--rs-auth-bezel: var(--rs-raw-auth-bezel-light);
+	--rs-auth-stage: var(--rs-raw-auth-stage-light);
+	--rs-account-card-bg: var(--rs-raw-account-card-light);
+	--rs-account-row-bg: var(--rs-raw-account-row-light);
+	--rs-glass-lens-bg: var(--rs-raw-glass-lens-bg-light);
+	--rs-glass-lens-edge: var(--rs-raw-glass-lens-edge-light);
+	--rs-glass-lens-shadow: var(--rs-raw-glass-lens-shadow-light);
+	--rs-glass-lens-blur: blur(8px) saturate(195%);
+	--rs-tile-pink: var(--rs-raw-tile-pink-light);
+	--rs-tile-mint: var(--rs-raw-tile-mint-light);
+	--rs-tile-blue: var(--rs-raw-tile-blue-light);
 
 	--rs-page: var(--rs-raw-gray-25);
 	--rs-band: var(--rs-raw-canvas-light);
@@ -267,7 +317,9 @@
 	--rs-radius-lg: 1.25rem;
 	--rs-radius-xl: 1.5rem;
 	--rs-radius-2xl: 1.75rem;
+	--rs-radius-compact: 1.875rem;
 	--rs-radius-panel: 2.125rem;
+	--rs-radius-stage: 2.875rem;
 	--rs-radius-full: 9999px;
 
 	/* Elevation / Shadows */
@@ -455,11 +507,23 @@
 	--rs-accent: var(--rs-raw-mint-500);
 	--rs-accent-ink: var(--rs-raw-mint-500);
 	--rs-accent-tint: var(--rs-raw-mint-950);
-	--rs-hero: linear-gradient(
-		135deg,
-		var(--rs-raw-indigo-800) 0%,
-		var(--rs-raw-indigo-500) 100%
-	);
+	--rs-hero:
+		var(--rs-raw-hero-bloom),
+		linear-gradient(
+			135deg,
+			var(--rs-raw-indigo-800) 0%,
+			var(--rs-raw-indigo-500) 100%
+		);
+	--rs-auth-bezel: var(--rs-raw-auth-bezel-dark);
+	--rs-auth-stage: var(--rs-raw-auth-stage-dark);
+	--rs-account-card-bg: var(--rs-raw-account-card-dark);
+	--rs-account-row-bg: var(--rs-raw-account-row-dark);
+	--rs-glass-lens-bg: var(--rs-raw-glass-lens-bg-dark);
+	--rs-glass-lens-edge: var(--rs-raw-glass-lens-edge-dark);
+	--rs-glass-lens-shadow: var(--rs-raw-glass-lens-shadow-dark);
+	--rs-tile-pink: var(--rs-raw-tile-pink-dark);
+	--rs-tile-mint: var(--rs-raw-tile-mint-dark);
+	--rs-tile-blue: var(--rs-raw-tile-blue-dark);
 
 	--rs-page: var(--rs-raw-black);
 	--rs-band: var(--rs-raw-canvas-dark);

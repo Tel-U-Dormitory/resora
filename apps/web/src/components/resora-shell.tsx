@@ -1,19 +1,45 @@
 "use client";
 
-import { Badge } from "@resora/ui/components/badge";
+import { CalendarBlank } from "@phosphor-icons/react";
 import { AppShell } from "@resora/ui/shell/app-shell";
 import type { Route } from "next";
 import { usePathname, useRouter } from "next/navigation";
-import type * as React from "react";
+import * as React from "react";
 import {
 	findScreenByPath,
 	getBottomNavTabs,
-	getQuickActions,
+	getQuickMenuCandidates,
 	getRailItems,
 	hasPermission,
+	resolveCustomQuickActions,
 } from "@/lib/rbac";
+import { AccountSheet } from "./account-sheet";
 import { NavIcon } from "./nav-icon";
 import { useAccess } from "./providers";
+import { QuickMenuSheet } from "./quick-menu-sheet";
+
+function useIndonesianClock() {
+	const [now, setNow] = React.useState<Date | null>(null);
+	React.useEffect(() => {
+		setNow(new Date());
+		const id = window.setInterval(() => setNow(new Date()), 30_000);
+		return () => window.clearInterval(id);
+	}, []);
+	if (!now) return null;
+	const dateLabel = now.toLocaleDateString("id-ID", {
+		weekday: "long",
+		day: "numeric",
+		month: "long",
+	});
+	const timeLabel = `${now
+		.toLocaleTimeString("id-ID", {
+			hour: "2-digit",
+			minute: "2-digit",
+			hour12: false,
+		})
+		.replace(":", ".")} WIB`;
+	return { dateLabel, timeLabel };
+}
 
 export function ResoraShell({
 	title,
@@ -25,6 +51,30 @@ export function ResoraShell({
 	const router = useRouter();
 	const pathname = usePathname();
 	const { access } = useAccess();
+	const clock = useIndonesianClock();
+	const [accountSheetOpen, setAccountSheetOpen] = React.useState(false);
+	const [quickMenuSheetOpen, setQuickMenuSheetOpen] = React.useState(false);
+	const [customQuickIds, setCustomQuickIds] = React.useState<string[] | null>(
+		null,
+	);
+
+	const storageKey = `resora-quick-menu:${access.session?.userId ?? "anon"}`;
+
+	React.useEffect(() => {
+		try {
+			const raw = window.localStorage.getItem(storageKey);
+			if (!raw) {
+				setCustomQuickIds(null);
+				return;
+			}
+			const parsed = JSON.parse(raw);
+			if (Array.isArray(parsed) && parsed.every((v) => typeof v === "string")) {
+				setCustomQuickIds(parsed);
+			}
+		} catch {
+			setCustomQuickIds(null);
+		}
+	}, [storageKey]);
 
 	const screen = findScreenByPath(pathname);
 	const pageTitle = title ?? screen?.title ?? "RESORA";
@@ -37,10 +87,48 @@ export function ResoraShell({
 		activeIcon: <NavIcon name={tab.icon} size={20} active />,
 	}));
 
-	const quickActions = getQuickActions(access).map((action) => ({
+	const quickCandidates = React.useMemo(
+		() => getQuickMenuCandidates(access),
+		[access],
+	);
+	const activeQuickList = React.useMemo(
+		() => resolveCustomQuickActions(access, customQuickIds),
+		[access, customQuickIds],
+	);
+	const selectedQuickIds = React.useMemo(
+		() => activeQuickList.map((item) => item.id),
+		[activeQuickList],
+	);
+
+	function persistQuickIds(nextIds: string[] | null) {
+		setCustomQuickIds(nextIds);
+		try {
+			if (!nextIds) {
+				window.localStorage.removeItem(storageKey);
+			} else {
+				window.localStorage.setItem(storageKey, JSON.stringify(nextIds));
+			}
+		} catch {
+			// ignore storage quota errors
+		}
+	}
+
+	function handleToggleQuickId(id: string) {
+		const candidate = quickCandidates.find((c) => c.id === id);
+		if (!candidate || candidate.locked) return;
+		const exists = selectedQuickIds.includes(id);
+		if (exists) {
+			const next = selectedQuickIds.filter((x) => x !== id);
+			persistQuickIds(next.length > 0 ? next : null);
+		} else if (selectedQuickIds.length < 4) {
+			persistQuickIds([...selectedQuickIds, id]);
+		}
+	}
+
+	const quickActions = activeQuickList.map((action) => ({
 		id: action.id,
 		label: action.label,
-		icon: <NavIcon name={action.icon} size={22} />,
+		icon: <NavIcon name={action.icon} size={20} />,
 		isCurrent: pathname === action.href,
 		onSelect: () => router.push(action.href as Route),
 	}));
@@ -58,76 +146,146 @@ export function ResoraShell({
 	}));
 
 	const activeTabId =
-		bottomTabs.find((tab) => pathname === tab.id || pathname.startsWith(`${tab.id}/`))
-			?.id ?? bottomTabs[0]?.id ?? "/beranda";
+		bottomTabs.find(
+			(tab) => pathname === tab.id || pathname.startsWith(`${tab.id}/`),
+		)?.id ??
+		bottomTabs[0]?.id ??
+		"/beranda";
 
 	const canReadBroadcast = hasPermission(access, "broadcast.read");
 	const isHome = pathname === "/beranda" || pathname === "/ditmawa";
 
 	return (
-		<AppShell
-			framed={!isHome}
-			pageKey={pathname}
-			topBar={{
-				title: pageTitle,
-				logoSlot: (
-					<button
-						type="button"
-						aria-label="Ke Beranda"
-						onClick={() => router.push(access.homePath as Route)}
-						className="inline-flex size-11 min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-rs-md border border-[var(--rs-glass-edge)] bg-[var(--rs-surface)] rs-text-headline text-[var(--rs-brand-ink)] shadow-[var(--rs-shadow-logo)] transition-transform duration-[var(--rs-dur-press)] active:scale-[0.96]"
-					>
-						R
-					</button>
-				),
-				breadcrumbs: breadcrumbs.map((crumb) => ({
-					label: crumb.label,
-					onClick: crumb.href
-						? () => router.push(crumb.href as Route)
+		<>
+			<AppShell
+				framed={!isHome}
+				pageKey={pathname}
+				topBar={{
+					title: pageTitle,
+					logoSlot: (
+						<button
+							type="button"
+							aria-label="Ke Beranda"
+							onClick={() => router.push(access.homePath as Route)}
+							className="inline-flex size-12 min-h-11 min-w-11 cursor-pointer items-center justify-center overflow-hidden rounded-rs-md border border-[var(--rs-glass-edge)] bg-[var(--rs-surface)] p-1.5 shadow-[var(--rs-shadow-logo)] transition-transform duration-[var(--rs-dur-press)] active:scale-[0.96]"
+						>
+							<img
+								src="/Logo-Teldorm.png"
+								alt="RESORA"
+								className="size-full object-contain"
+							/>
+						</button>
+					),
+					breadcrumbs: breadcrumbs.map((crumb) => ({
+						label: crumb.label,
+						onClick: crumb.href
+							? () => router.push(crumb.href as Route)
+							: undefined,
+					})),
+					breadcrumbSuffix:
+						isHome && clock ? (
+							<>
+								<CalendarBlank size={14} weight="bold" aria-hidden="true" />
+								<span>{clock.dateLabel}</span>
+								<span className="rs-tabular">{clock.timeLabel}</span>
+							</>
+						) : undefined,
+					contextSlot: (
+						<div className="rs-glass inline-flex h-11 items-center gap-2.5 rounded-rs-full px-4 rs-text-footnote">
+							<span className="font-bold text-[var(--rs-ink)]">
+								Tel-U Dormitory
+							</span>
+							<span className="h-3.5 w-px bg-[var(--rs-line-strong)]" />
+							<span className="rs-tabular text-[var(--rs-ink-muted)]">
+								2026/2027
+							</span>
+						</div>
+					),
+					onAnnouncementClick: canReadBroadcast
+						? () => router.push("/pengumuman" as Route)
 						: undefined,
-				})),
-				onAnnouncementClick: canReadBroadcast
-					? () => router.push("/pengumuman" as Route)
-					: undefined,
-				accountSlot: (
-					<button
-						type="button"
-						onClick={() => router.push("/saya" as Route)}
-						className="rs-glass inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-rs-full px-3 py-1.5 text-[var(--rs-ink)] transition-[background-color,transform] duration-[var(--rs-dur-press)] hover:bg-[var(--rs-brand-tint-2)] active:scale-[0.96]"
-					>
-						<span className="rs-text-footnote hidden max-w-28 truncate sm:inline">
-							{access.displayName}
-						</span>
-						<Badge tone="info" showDot={false}>
-							{access.accountBadge}
-						</Badge>
-					</button>
-				),
-			}}
-			rail={{
-				logo: (
-					<span className="inline-flex size-12 items-center justify-center rounded-rs-md border border-[var(--rs-line)] bg-[var(--rs-surface)] rs-text-title-3 text-[var(--rs-brand-ink)] shadow-[var(--rs-shadow-logo)]">
-						R
-					</span>
-				),
-				items: railItems,
-				bottomItem: {
-					id: "/saya",
-					label: "Saya",
-					icon: <NavIcon name="user" size={22} />,
-					activeIcon: <NavIcon name="user" size={22} active />,
-				},
-				activeId: pathname,
-				onSelect: (id) => router.push(id as Route),
-			}}
-			bottomNav={{
-				tabs: bottomTabs,
-				activeTabId,
-				onTabSelect: (id) => router.push(id as Route),
-				quickActions,
-			}}
-		>
-			{children}
-		</AppShell>
+					accountSlot: (
+						<button
+							type="button"
+							data-testid="topbar-account-pill"
+							aria-haspopup="dialog"
+							aria-expanded={accountSheetOpen}
+							onClick={() => setAccountSheetOpen(true)}
+							className="rs-glass inline-flex h-11 min-h-11 cursor-pointer items-center gap-2.5 rounded-rs-full pr-3.5 pl-1.5 text-left text-[var(--rs-ink)] transition-[background-color,transform] duration-[var(--rs-dur-press)] hover:bg-[var(--rs-brand-tint-2)] active:scale-[0.96]"
+						>
+							<span className="sr-only">Akun saya </span>
+							<span className="inline-flex size-8 shrink-0 items-center justify-center overflow-hidden rounded-rs-full border border-[var(--rs-glass-edge)] bg-[var(--rs-surface)] p-1">
+								<img
+									src="/Logo-Teldorm.png"
+									alt=""
+									className="size-full object-contain"
+								/>
+							</span>
+							<span className="flex min-w-0 flex-col leading-tight">
+								<span className="rs-text-footnote hidden max-w-28 truncate font-bold text-[var(--rs-ink)] sm:block">
+									{access.displayName}
+								</span>
+								<span className="rs-text-caption max-w-28 truncate font-semibold text-[var(--rs-brand-ink)]">
+									{access.accountBadge}
+								</span>
+							</span>
+						</button>
+					),
+				}}
+				rail={{
+					logo: (
+						<button
+							type="button"
+							aria-label="Ke Beranda"
+							onClick={() => router.push(access.homePath as Route)}
+							className="inline-flex size-12 cursor-pointer items-center justify-center overflow-hidden rounded-rs-md border border-[var(--rs-line)] bg-[var(--rs-surface)] p-1.5 shadow-[var(--rs-shadow-logo)] transition-transform duration-[var(--rs-dur-press)] active:scale-[0.96]"
+						>
+							<img
+								src="/Logo-Teldorm.png"
+								alt="RESORA"
+								className="size-full object-contain"
+							/>
+						</button>
+					),
+					items: railItems,
+					bottomItem: {
+						id: "/saya",
+						label: "Saya",
+						icon: <NavIcon name="user" size={22} />,
+						activeIcon: <NavIcon name="user" size={22} active />,
+					},
+					activeId: pathname,
+					onSelect: (id) => router.push(id as Route),
+				}}
+				bottomNav={{
+					tabs: bottomTabs,
+					activeTabId,
+					onTabSelect: (id) => router.push(id as Route),
+					quickActions,
+					onManageQuickMenu:
+						quickCandidates.length > 0
+							? () => setQuickMenuSheetOpen(true)
+							: undefined,
+				}}
+			>
+				{children}
+			</AppShell>
+
+			<AccountSheet
+				open={accountSheetOpen}
+				onOpenChange={setAccountSheetOpen}
+			/>
+
+			{quickCandidates.length > 0 && (
+				<QuickMenuSheet
+					open={quickMenuSheetOpen}
+					onOpenChange={setQuickMenuSheetOpen}
+					candidates={quickCandidates}
+					selectedIds={selectedQuickIds}
+					onToggle={handleToggleQuickId}
+					onReset={() => persistQuickIds(null)}
+				/>
+			)}
+		</>
 	);
 }

@@ -404,10 +404,10 @@ async function main() {
 				const menuItems = await page
 					.locator('[role="menu"][aria-label="Menu cepat"] [role="menuitem"]')
 					.allInnerTexts();
+				const expectedWithManage = [...roleCase.expectedQuickItems, "Atur menu"];
 				assert(
-					JSON.stringify(menuItems) ===
-						JSON.stringify(roleCase.expectedQuickItems),
-					`${roleCase.label}: expected quick items ${JSON.stringify(roleCase.expectedQuickItems)}, got ${JSON.stringify(menuItems)}`,
+					JSON.stringify(menuItems) === JSON.stringify(expectedWithManage),
+					`${roleCase.label}: expected quick items ${JSON.stringify(expectedWithManage)}, got ${JSON.stringify(menuItems)}`,
 				);
 				await page.keyboard.press("Escape");
 			} else {

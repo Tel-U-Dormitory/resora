@@ -797,6 +797,156 @@ export function getQuickActions(
 		.slice(0, 4);
 }
 
+export interface QuickMenuCandidate {
+	id: string;
+	label: string;
+	href: string;
+	icon: NavIconKey;
+	locked?: boolean;
+}
+
+const EXTRA_QUICK_MENU_POOL: readonly {
+	id: string;
+	label: string;
+	href: string;
+	icon: NavIconKey;
+	requiredAll: readonly PermissionKey[];
+}[] = [
+	{
+		id: "riwayat-kehadiran",
+		label: "Riwayat kehadiran",
+		href: "/kegiatan?segmen=riwayat",
+		icon: "calendar",
+		requiredAll: ["quick_menu.enabled", "events.view"],
+	},
+	{
+		id: "penilaian-saya",
+		label: "Penilaian",
+		href: "/penilaian",
+		icon: "assessment",
+		requiredAll: ["quick_menu.enabled", "penilaian.view"],
+	},
+	{
+		id: "poin-kehadiran",
+		label: "Poin kehadiran",
+		href: "/penilaian/poin",
+		icon: "assessment",
+		requiredAll: ["quick_menu.enabled", "penilaian.points_read"],
+	},
+	{
+		id: "formulir-penilaian",
+		label: "Formulir penilaian",
+		href: "/penilaian/formulir",
+		icon: "form",
+		requiredAll: ["quick_menu.enabled", "penilaian.forms_manage"],
+	},
+	{
+		id: "pengumuman-baca",
+		label: "Pengumuman",
+		href: "/pengumuman",
+		icon: "announcement",
+		requiredAll: ["quick_menu.enabled", "broadcast.read"],
+	},
+	{
+		id: "berita-acara-baca",
+		label: "Berita acara",
+		href: "/berita-acara",
+		icon: "dailyLog",
+		requiredAll: ["quick_menu.enabled", "daily_log.access"],
+	},
+	{
+		id: "aspirasi-kirim",
+		label: "Aspirasi",
+		href: "/aspirasi",
+		icon: "aspiration",
+		requiredAll: ["quick_menu.enabled", "aspiration.submit"],
+	},
+	{
+		id: "kelola-dt-cepat",
+		label: "Dorm Team",
+		href: "/dt",
+		icon: "dt",
+		requiredAll: ["quick_menu.enabled", "dt.manage"],
+	},
+	{
+		id: "kelola-cms-cepat",
+		label: "Website asrama",
+		href: "/cms",
+		icon: "cms",
+		requiredAll: ["quick_menu.enabled", "cms.manage"],
+	},
+];
+
+/**
+ * Full RBAC-permitted candidate pool for the EISD "Atur menu" customizer sheet.
+ * Scan stays locked at slot #1 whenever the user holds `attendance.scan` (05 §10.6).
+ */
+export function getQuickMenuCandidates(
+	access: ResolvedAccess,
+): QuickMenuCandidate[] {
+	if (!hasPermission(access, "quick_menu.enabled")) return [];
+	const seen = new Set<string>();
+	const candidates: QuickMenuCandidate[] = [];
+
+	for (const item of QUICK_MENU_MATRIX) {
+		if (!hasAllPermissions(access, item.requiredAll)) continue;
+		if (seen.has(item.id)) continue;
+		seen.add(item.id);
+		candidates.push({
+			id: item.id,
+			label: item.label,
+			href: item.href,
+			icon: item.icon,
+			locked: item.id === "scan",
+		});
+	}
+
+	for (const extra of EXTRA_QUICK_MENU_POOL) {
+		if (!hasAllPermissions(access, extra.requiredAll)) continue;
+		if (seen.has(extra.id)) continue;
+		seen.add(extra.id);
+		candidates.push({
+			id: extra.id,
+			label: extra.label,
+			href: extra.href,
+			icon: extra.icon,
+		});
+	}
+
+	return candidates;
+}
+
+export function resolveCustomQuickActions(
+	access: ResolvedAccess,
+	customIds: readonly string[] | null,
+): QuickMenuCandidate[] {
+	const candidates = getQuickMenuCandidates(access);
+	if (candidates.length === 0) return [];
+	if (!customIds || customIds.length === 0) {
+		return getQuickActions(access).map((item) => ({
+			id: item.id,
+			label: item.label,
+			href: item.href,
+			icon: item.icon,
+			locked: item.id === "scan",
+		}));
+	}
+
+	const byId = new Map(candidates.map((c) => [c.id, c]));
+	const picked: QuickMenuCandidate[] = [];
+	const lockedItems = candidates.filter((c) => c.locked);
+	for (const locked of lockedItems) {
+		picked.push(locked);
+	}
+	for (const id of customIds) {
+		if (picked.length >= 4) break;
+		const match = byId.get(id);
+		if (!match || picked.some((p) => p.id === match.id)) continue;
+		picked.push(match);
+	}
+	return picked.slice(0, 4);
+}
+
 const HOME_SECTION_MATRIX: readonly HomeSectionDefinition[] = [
 	{
 		id: "perlu-tindakan",

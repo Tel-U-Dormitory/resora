@@ -193,6 +193,13 @@
 	animation: rs-quick-popup-in var(--rs-dur-popup) var(--rs-ease-spring) both;
 }
 
+.rs-glass-lens-active {
+	background: var(--rs-glass-lens-bg);
+	border: 1px solid var(--rs-glass-lens-edge);
+	box-shadow: var(--rs-glass-lens-shadow);
+	backdrop-filter: var(--rs-glass-lens-blur);
+}
+
 .rs-scrim {
 	background: var(--rs-scrim);
 	backdrop-filter: var(--rs-scrim-blur);
@@ -353,14 +360,16 @@
 	}
 }
 
-::view-transition-old(root),
-::view-transition-new(root) {
+::view-transition-old(root) {
 	animation: none;
 	mix-blend-mode: normal;
+	z-index: 1;
 }
 
 ::view-transition-new(root) {
-	animation: rs-theme-reveal var(--rs-dur-theme) var(--rs-ease-theme);
+	animation: rs-theme-reveal var(--rs-dur-theme) var(--rs-ease-theme) both;
+	mix-blend-mode: normal;
+	z-index: 9999;
 }
 
 .rs-page-enter > * {

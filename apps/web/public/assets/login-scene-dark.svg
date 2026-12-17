@@ -1,0 +1,136 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 760" fill="none">
+  <defs>
+    <linearGradient id="bgWallD" x1="0" y1="0" x2="900" y2="760" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#192826"/>
+      <stop offset="55%" stop-color="#181C32"/>
+      <stop offset="100%" stop-color="#141428"/>
+    </linearGradient>
+    <radialGradient id="lampGlowD" cx="0.28" cy="0.22" r="0.6">
+      <stop offset="0%" stop-color="#5B60D6" stop-opacity="0.34"/>
+      <stop offset="100%" stop-color="#000000" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="mintGlowD" cx="0.65" cy="0.8" r="0.55">
+      <stop offset="0%" stop-color="#00D97A" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#000000" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="floorGradD" x1="0" y1="560" x2="0" y2="760" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#1D2238"/>
+      <stop offset="100%" stop-color="#111322"/>
+    </linearGradient>
+    <linearGradient id="deskTopD" x1="90" y1="440" x2="540" y2="480" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#35A97C"/>
+      <stop offset="100%" stop-color="#227E5B"/>
+    </linearGradient>
+    <linearGradient id="deskSideD" x1="90" y1="468" x2="540" y2="495" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#1B664A"/>
+      <stop offset="100%" stop-color="#134B36"/>
+    </linearGradient>
+    <linearGradient id="indigoBodyD" x1="250" y1="290" x2="410" y2="540" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#585DC8"/>
+      <stop offset="100%" stop-color="#323578"/>
+    </linearGradient>
+    <linearGradient id="mascotGemLD" x1="235" y1="165" x2="335" y2="330" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#00E080"/>
+      <stop offset="100%" stop-color="#009E58"/>
+    </linearGradient>
+    <linearGradient id="mascotGemRD" x1="335" y1="165" x2="430" y2="330" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#7B7FE0"/>
+      <stop offset="100%" stop-color="#494CA0"/>
+    </linearGradient>
+    <filter id="softShadowD" x="-15%" y="-15%" width="130%" height="140%">
+      <feDropShadow dx="0" dy="16" stdDeviation="18" flood-color="#000000" flood-opacity="0.45"/>
+    </filter>
+  </defs>
+
+  <rect width="900" height="760" fill="url(#bgWallD)"/>
+  <rect width="900" height="760" fill="url(#lampGlowD)"/>
+  <rect width="900" height="760" fill="url(#mintGlowD)"/>
+  <rect y="575" width="900" height="185" fill="url(#floorGradD)"/>
+  <path d="M0 575 H900" stroke="#FFFFFF" stroke-opacity="0.08" stroke-width="2"/>
+
+  <!-- Wall clock -->
+  <g filter="url(#softShadowD)" transform="translate(430,115)">
+    <circle r="44" fill="#494CA0"/>
+    <circle r="37" fill="#23253B"/>
+    <circle r="3.5" fill="#A9ACF5"/>
+    <line x1="0" y1="0" x2="-12" y2="-16" stroke="#E2E4FA" stroke-width="4" stroke-linecap="round"/>
+    <line x1="0" y1="0" x2="18" y2="-8" stroke="#00D97A" stroke-width="3.2" stroke-linecap="round"/>
+  </g>
+
+  <!-- Side cabinet -->
+  <g filter="url(#softShadowD)">
+    <rect x="44" y="340" width="132" height="236" rx="22" fill="#24273E"/>
+    <rect x="60" y="360" width="100" height="58" rx="12" fill="#2E324E"/>
+    <rect x="94" y="385" width="32" height="6" rx="3" fill="#666AA0"/>
+    <rect x="60" y="432" width="100" height="58" rx="12" fill="#2E324E"/>
+    <rect x="94" y="457" width="32" height="6" rx="3" fill="#666AA0"/>
+    <rect x="60" y="504" width="100" height="56" rx="12" fill="#2E324E"/>
+    <rect x="94" y="528" width="32" height="6" rx="3" fill="#666AA0"/>
+    <path d="M86 300 H126 L120 338 H92 Z" fill="#373B5A"/>
+    <path d="M106 300 C92 272 78 278 86 254 C99 266 106 282 106 300Z" fill="#1D9765"/>
+    <path d="M106 300 C118 270 134 274 128 248 C114 262 107 280 106 300Z" fill="#2DC486"/>
+  </g>
+
+  <ellipse cx="345" cy="654" rx="220" ry="30" fill="#000000" opacity="0.45"/>
+
+  <!-- Ergonomic Chair -->
+  <g filter="url(#softShadowD)">
+    <rect x="310" y="294" width="150" height="170" rx="58" fill="#494CA0"/>
+    <rect x="372" y="500" width="20" height="115" rx="10" fill="#3B3F5E"/>
+    <path d="M312 630 L382 608 L452 630" stroke="#3B3F5E" stroke-width="14" stroke-linecap="round" stroke-linejoin="round"/>
+    <circle cx="312" cy="638" r="10" fill="#6367BA"/>
+    <circle cx="382" cy="638" r="10" fill="#6367BA"/>
+    <circle cx="452" cy="638" r="10" fill="#6367BA"/>
+  </g>
+
+  <!-- RESORA Mascot -->
+  <g filter="url(#softShadowD)">
+    <rect x="282" y="476" width="44" height="132" rx="22" fill="#2C2E6E"/>
+    <rect x="336" y="476" width="44" height="132" rx="22" fill="#3B3E8A"/>
+    <ellipse cx="294" cy="612" rx="34" ry="18" fill="#494CA0"/>
+    <ellipse cx="352" cy="612" rx="34" ry="18" fill="#5A5EB8"/>
+    <rect x="270" y="346" width="128" height="142" rx="56" fill="url(#indigoBodyD)"/>
+    <g transform="translate(334, 248)">
+      <path d="M0 -98 L-94 0 L0 98 L-18 0 Z" fill="url(#mascotGemLD)"/>
+      <path d="M0 -98 L94 0 L0 98 L18 0 Z" fill="url(#mascotGemRD)"/>
+      <path d="M0 -68 L62 0 L0 68 L-62 0 Z" fill="#1E2036"/>
+      <ellipse cx="-22" cy="-6" rx="11" ry="14" fill="#0B0B14"/>
+      <ellipse cx="22" cy="-6" rx="11" ry="14" fill="#0B0B14"/>
+      <circle cx="-25" cy="-11" r="4" fill="#FFFFFF"/>
+      <circle cx="19" cy="-11" r="4" fill="#FFFFFF"/>
+      <circle cx="-18" cy="1" r="2" fill="#00D97A"/>
+      <circle cx="26" cy="1" r="2" fill="#00D97A"/>
+      <path d="M-14 18 C-8 32 8 32 14 18 Z" fill="#F0597A"/>
+    </g>
+    <path d="M278 392 C250 412 246 438 264 448 C280 456 300 444 306 436" stroke="#494CA0" stroke-width="26" stroke-linecap="round" fill="none"/>
+    <path d="M388 392 C398 418 370 444 342 448" stroke="#5A5EB8" stroke-width="26" stroke-linecap="round" fill="none"/>
+  </g>
+
+  <!-- Desk -->
+  <g filter="url(#softShadowD)">
+    <path d="M132 480 L108 656" stroke="#393D5E" stroke-width="18" stroke-linecap="round"/>
+    <path d="M478 480 L504 656" stroke="#2D304C" stroke-width="18" stroke-linecap="round"/>
+    <rect x="86" y="452" width="442" height="32" rx="16" fill="url(#deskSideD)"/>
+    <rect x="86" y="440" width="442" height="30" rx="15" fill="url(#deskTopD)"/>
+    <line x1="108" y1="444" x2="506" y2="444" stroke="#FFFFFF" stroke-opacity="0.2" stroke-width="2.5" stroke-linecap="round"/>
+  </g>
+
+  <!-- Laptop, notebook & mug -->
+  <g filter="url(#softShadowD)">
+    <polygon points="164,362 292,374 306,448 182,448" fill="#494CA0"/>
+    <rect x="172" y="442" width="166" height="12" rx="6" fill="#23254D"/>
+    <circle cx="236" cy="404" r="10" fill="#00D97A"/>
+    <rect x="342" y="434" width="76" height="18" rx="6" fill="#333754"/>
+    <rect x="434" y="400" width="42" height="48" rx="12" fill="#5E63BA"/>
+    <path d="M476 412 C492 412 492 436 476 436" stroke="#5E63BA" stroke-width="7" fill="none" stroke-linecap="round"/>
+  </g>
+
+  <!-- Floor plant -->
+  <g filter="url(#softShadowD)" transform="translate(532, 392)">
+    <path d="M36 160 C12 96 -4 62 12 24 C30 56 38 110 38 160Z" fill="#1C8C5D"/>
+    <path d="M42 160 C40 84 48 34 62 6 C66 54 56 108 46 160Z" fill="#24AA72"/>
+    <path d="M48 160 C68 104 94 74 88 38 C68 72 54 114 48 160Z" fill="#2FD08C"/>
+    <path d="M12 152 H74 L66 232 C65 240 58 246 50 246 H36 C28 246 21 240 20 232 Z" fill="#2E324E"/>
+    <ellipse cx="43" cy="152" rx="31" ry="8" fill="#22253C"/>
+  </g>
+</svg>

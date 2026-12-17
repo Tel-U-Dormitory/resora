@@ -256,6 +256,22 @@ async function main() {
 		await page.screenshot({
 			path: join(screenshotDir, "eisd-parity-quickmenu-hp-light.png"),
 		});
+		// Open "Atur menu" customizer sheet from Menu cepat & verify toggle/reset
+		await page.getByRole("menuitem", { name: "Atur menu" }).click();
+		await page.waitForSelector('[data-testid="quick-menu-customizer-list"]');
+		await page.waitForTimeout(380);
+		await page.screenshot({
+			path: join(screenshotDir, "eisd-parity-atur-menu-hp.png"),
+		});
+		await page.keyboard.press("Escape");
+		await page
+			.locator('[data-testid="quick-menu-customizer-list"]')
+			.waitFor({ state: "hidden" });
+		console.info("✓ Menu cepat 'Atur menu' customizer sheet works & Esc closes");
+
+		// Re-open Menu cepat and confirm Escape restores focus to trigger
+		await quickMenuBtn.click();
+		await page.getByRole("menu", { name: "Menu cepat" }).waitFor({ state: "visible" });
 		await page.keyboard.press("Escape");
 		await page.getByRole("menu", { name: "Menu cepat" }).waitFor({ state: "hidden" });
 		const focusRestored = await page.evaluate(
@@ -264,13 +280,34 @@ async function main() {
 		assert(focusRestored, "Escape on Menu cepat must restore focus to trigger");
 		console.info("✓ Menu cepat glass card opens & Escape restores focus");
 
-		// Beranda HP 375 Light screenshot
+		// Beranda HP 375 Light screenshot + Hold-Drag Glass Lens Pill test
 		await page.goto(`${baseUrl}/beranda`, { waitUntil: "networkidle" });
 		await page.waitForTimeout(450);
 		await page.screenshot({
 			path: join(screenshotDir, "eisd-parity-beranda-hp-light.png"),
 			fullPage: true,
 		});
+		const navTrack = page.locator('nav[aria-label="Navigasi mobile"] .rs-glass-nav');
+		const berandaBox = await navTrack.getByRole("button", { name: "Beranda" }).boundingBox();
+		const kegiatanBox = await navTrack.getByRole("button", { name: "Kegiatan" }).boundingBox();
+		assert(berandaBox && kegiatanBox, "Bottom nav tabs must have bounding boxes");
+		await page.mouse.move(
+			berandaBox.x + berandaBox.width / 2,
+			berandaBox.y + berandaBox.height / 2,
+		);
+		await page.mouse.down();
+		await page.waitForTimeout(140);
+		await page.mouse.move(
+			kegiatanBox.x + kegiatanBox.width / 2,
+			kegiatanBox.y + kegiatanBox.height / 2,
+			{ steps: 8 },
+		);
+		const isDragging = await navTrack.getAttribute("data-glass-dragging");
+		assert(isDragging === "true", "Hold + drag on bottom nav must activate glass lens");
+		await page.mouse.up();
+		await page.waitForURL("**/kegiatan", { timeout: 5000 });
+		console.info("✓ BottomNav hold + drag glass lens switches to nearest tab (/kegiatan)");
+
 		await page.goto(`${baseUrl}/scan`, { waitUntil: "networkidle" });
 		await page.waitForSelector('[data-testid="screen-ABS-01"]');
 
@@ -476,6 +513,19 @@ async function main() {
 			fullPage: true,
 		});
 
+		// Account compact floating sheet (`Akun saya`) from top-right pill
+		await hcoPage.click('[data-testid="topbar-account-pill"]');
+		await hcoPage.waitForSelector('[data-testid="account-sheet-body"]');
+		await hcoPage.waitForTimeout(380);
+		await hcoPage.screenshot({
+			path: join(screenshotDir, "eisd-parity-account-sheet-desktop.png"),
+		});
+		await hcoPage.keyboard.press("Escape");
+		await hcoPage
+			.locator('[data-testid="account-sheet-body"]')
+			.waitFor({ state: "hidden" });
+		console.info("✓ Desktop Akun saya compact floating sheet opens & Esc closes");
+
 		await hcoPage.goto(`${baseUrl}/scan`, { waitUntil: "networkidle" });
 		await hcoPage.waitForSelector('[data-testid="screen-ABS-01"]');
 		await hcoPage.waitForTimeout(450);
@@ -563,6 +613,61 @@ async function main() {
 		);
 		await dtCtx.close();
 		console.info("✓ DT /kegiatan/ev-1/izin honest unavailable notice passed");
+
+		// 4. Login `/masuk` Light & Dark desktop + HP screenshots + button-origin theme reveal check
+		const loginCtx = await browser.newContext({
+			viewport: { width: 1280, height: 800 },
+		});
+		const loginPage = await loginCtx.newPage();
+		await loginPage.route("**/trpc/**", (route) =>
+			route.fulfill({
+				status: 200,
+				contentType: "application/json",
+				body: trpcStream(null),
+			}),
+		);
+		await loginPage.goto(`${baseUrl}/masuk`, { waitUntil: "networkidle" });
+		await loginPage.waitForTimeout(420);
+		const loginLightAxe = await new AxeBuilder({ page: loginPage }).analyze();
+		assert(
+			loginLightAxe.violations.length === 0,
+			`Axe violations on /masuk light: ${JSON.stringify(loginLightAxe.violations.map((v) => v.id))}`,
+		);
+		await loginPage.screenshot({
+			path: join(screenshotDir, "eisd-parity-login-desktop-light.png"),
+		});
+		const darkBtn = loginPage.locator('[data-testid="login-theme-dark"]');
+		const darkBtnBox = await darkBtn.boundingBox();
+		assert(darkBtnBox, "Login dark theme button must exist");
+		await darkBtn.click();
+		await loginPage.waitForTimeout(700);
+		const revealCoords = await loginPage.evaluate(() => ({
+			x: Number.parseFloat(
+				document.documentElement.style.getPropertyValue("--rs-theme-x") || "0",
+			),
+			y: Number.parseFloat(
+				document.documentElement.style.getPropertyValue("--rs-theme-y") || "0",
+			),
+			theme: document.documentElement.dataset.theme,
+		}));
+		assert(
+			revealCoords.theme === "dark" &&
+				Math.abs(revealCoords.x - (darkBtnBox.x + darkBtnBox.width / 2)) < 4 &&
+				Math.abs(revealCoords.y - (darkBtnBox.y + darkBtnBox.height / 2)) < 4,
+			`Theme reveal origin must match clicked button center, got ${JSON.stringify(revealCoords)} vs ${JSON.stringify(darkBtnBox)}`,
+		);
+		const loginDarkAxe = await new AxeBuilder({ page: loginPage }).analyze();
+		assert(
+			loginDarkAxe.violations.length === 0,
+			`Axe violations on /masuk dark: ${JSON.stringify(loginDarkAxe.violations.map((v) => v.id))}`,
+		);
+		await loginPage.screenshot({
+			path: join(screenshotDir, "eisd-parity-login-desktop-dark.png"),
+		});
+		await loginCtx.close();
+		console.info(
+			"✓ Login Light & Dark axe clean + theme reveal radiates from clicked button center",
+		);
 
 		console.info("ALL FASE 5 ATTENDANCE PLAYWRIGHT TESTS PASSED.");
 	} finally {

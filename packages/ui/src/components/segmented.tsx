@@ -3,6 +3,7 @@
 import { Tabs as BaseTabs } from "@base-ui/react/tabs";
 import { cn } from "@resora/ui/lib/utils";
 import { cva, type VariantProps } from "class-variance-authority";
+import * as React from "react";
 
 const segmentedListVariants = cva(
 	"relative inline-flex items-center rounded-rs-full bg-[var(--rs-seg-track-bg)] p-1",
@@ -22,6 +23,7 @@ const segmentedListVariants = cva(
 export interface SegmentedOption<T extends string = string> {
 	value: T;
 	label: string;
+	icon?: React.ReactNode;
 	badge?: number;
 	disabled?: boolean;
 }
@@ -29,7 +31,7 @@ export interface SegmentedOption<T extends string = string> {
 export interface SegmentedProps<T extends string = string>
 	extends VariantProps<typeof segmentedListVariants> {
 	value: T;
-	onValueChange: (value: T) => void;
+	onValueChange: (value: T, origin?: { x: number; y: number }) => void;
 	options: readonly SegmentedOption<T>[];
 	ariaLabel: string;
 	className?: string;
@@ -43,10 +45,18 @@ export function Segmented<T extends string = string>({
 	fullWidth,
 	className,
 }: SegmentedProps<T>) {
+	const lastOriginRef = React.useRef<{ x: number; y: number } | undefined>(
+		undefined,
+	);
+
 	return (
 		<BaseTabs.Root
 			value={value}
-			onValueChange={(next) => onValueChange(next as T)}
+			onValueChange={(next) => {
+				const origin = lastOriginRef.current;
+				lastOriginRef.current = undefined;
+				onValueChange(next as T, origin);
+			}}
 			className={cn(
 				fullWidth ? "w-full" : "inline-block max-w-full",
 				className,
@@ -69,6 +79,13 @@ export function Segmented<T extends string = string>({
 						key={option.value}
 						value={option.value}
 						disabled={option.disabled}
+						onClick={(event) => {
+							const rect = event.currentTarget.getBoundingClientRect();
+							lastOriginRef.current = {
+								x: rect.left + rect.width / 2,
+								y: rect.top + rect.height / 2,
+							};
+						}}
 						className={cn(
 							"relative z-10 inline-flex min-h-11 items-center justify-center gap-1.5 rounded-rs-full px-4",
 							"rs-text-footnote cursor-pointer select-none whitespace-nowrap",
@@ -78,6 +95,11 @@ export function Segmented<T extends string = string>({
 							fullWidth && "flex-1",
 						)}
 					>
+						{option.icon && (
+							<span className="inline-flex shrink-0" aria-hidden="true">
+								{option.icon}
+							</span>
+						)}
 						<span>{option.label}</span>
 						{typeof option.badge === "number" && (
 							<span className="rs-tabular rounded-rs-full bg-[var(--rs-brand-tint)] px-1.5 py-0.5 text-[var(--rs-brand-ink)]">

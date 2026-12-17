@@ -4,6 +4,7 @@ import { ToastProvider } from "@resora/ui/components/toast";
 import { runThemeReveal } from "@resora/ui/motion";
 import { QueryClientProvider, useQuery } from "@tanstack/react-query";
 import * as React from "react";
+import { flushSync } from "react-dom";
 import { type ResolvedAccess, resolveAccess } from "@/lib/rbac";
 import { queryClient, trpc } from "@/utils/trpc";
 
@@ -59,7 +60,9 @@ function ThemeStateProvider({ children }: { children: React.ReactNode }) {
 				const root = document.documentElement;
 				root.classList.toggle("dark", next === "dark");
 				root.dataset.theme = next;
-				setThemeState(next);
+				flushSync(() => {
+					setThemeState(next);
+				});
 			}, origin);
 		},
 		[theme],

@@ -25,6 +25,15 @@ const sheetPopupVariants = cva(
 					"inset-y-0 right-0 w-[min(30rem,100vw)] rounded-l-rs-panel",
 					"data-[starting-style]:translate-x-full data-[ending-style]:translate-x-full",
 				],
+				/**
+				 * EISD `.sheet.compact`: slides UP from bottom on BOTH mobile (bottom sheet)
+				 * and desktop (380px floating rounded-30px card at bottom-6 right-6).
+				 */
+				compact: [
+					"inset-x-0 bottom-0 max-h-[88dvh] rounded-t-[var(--rs-radius-compact)] pb-[env(safe-area-inset-bottom)]",
+					"md:inset-x-auto md:right-6 md:bottom-6 md:w-[23.75rem] md:max-h-[calc(100dvh-3rem)] md:rounded-[var(--rs-radius-compact)] md:pb-0",
+					"data-[starting-style]:translate-y-full data-[ending-style]:translate-y-full",
+				],
 			},
 			detent: {
 				half: "max-h-[55dvh]",
@@ -80,12 +89,25 @@ export function Sheet({
 						className,
 					)}
 				>
-					{side === "bottom" && (
-						<div className="flex justify-center pt-2.5 pb-1" aria-hidden="true">
-							<span className="h-1.25 w-10.5 rounded-rs-full bg-[var(--rs-sheet-handle)]" />
+					{(side === "bottom" || side === "compact") && (
+						<div
+							className={cn(
+								"flex justify-center pt-2.5 pb-1",
+								side === "compact" && "md:hidden",
+							)}
+							aria-hidden="true"
+						>
+							<span className="h-1.25 w-11.5 rounded-rs-full bg-[var(--rs-sheet-handle)]" />
 						</div>
 					)}
-					<div className="flex items-start justify-between gap-3 border-b border-[var(--rs-line)] px-6 py-4.5">
+					<div
+						className={cn(
+							"flex items-start justify-between gap-3 px-6",
+							side === "compact"
+								? "pt-5 pb-3"
+								: "border-b border-[var(--rs-line)] py-4.5",
+						)}
+					>
 						<div className="min-w-0 flex-1">
 							<BaseDialog.Title className="rs-text-title-3 text-[var(--rs-ink)]">
 								{title}

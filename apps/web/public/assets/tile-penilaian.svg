@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 100" fill="none">
+  <defs>
+    <filter id="cardSh" x="-15%" y="-15%" width="130%" height="140%">
+      <feDropShadow dx="0" dy="8" stdDeviation="8" flood-color="#292B6E" flood-opacity="0.16"/>
+    </filter>
+  </defs>
+  <g filter="url(#cardSh)">
+    <rect x="16" y="18" width="84" height="62" rx="14" fill="#FFFFFF"/>
+    <rect x="28" y="32" width="38" height="8" rx="4" fill="#C4C7EB"/>
+    <rect x="28" y="46" width="26" height="6" rx="3" fill="#E1E3F7"/>
+    <rect x="28" y="60" width="44" height="6" rx="3" fill="#00D97A"/>
+    <circle cx="86" cy="36" r="13" fill="#494CA0"/>
+    <text x="86" y="41" text-anchor="middle" fill="#FFFFFF" font-family="system-ui,sans-serif" font-size="13" font-weight="800">A</text>
+  </g>
+</svg>
