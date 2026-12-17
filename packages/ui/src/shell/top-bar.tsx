@@ -57,9 +57,9 @@ export function TopBar({
 					</button>
 				)}
 
-				<h1 className="rs-text-title-3 truncate text-[var(--rs-ink)] md:hidden">
+				<span className="rs-text-title-3 truncate text-[var(--rs-ink)] md:hidden">
 					{title}
-				</h1>
+				</span>
 
 				<nav
 					aria-label="Lokasi"

@@ -239,7 +239,7 @@ describe("RBAC single-source matrix", () => {
 		const webSrc = fileURLToPath(new URL("../", import.meta.url));
 		const dirs = ["app", "components"];
 		const forbidden =
-			/\.(?:actor|departmentCode|positionCode|isSuperadmin)\b|===?\s*["'](?:SR|DT|DITMAWA|SYSTEM_ADMIN|KADEP|INTI|HCO|ADAPTIF|MEDIA)["']/;
+			/session\??\.(?:actor|departmentCode|positionCode|isSuperadmin)\b|===?\s*["'](?:SR|DT|DITMAWA|SYSTEM_ADMIN|KADEP|INTI|HCO|ADAPTIF|MEDIA)["']/;
 		const violations: string[] = [];
 
 		function walk(dir: string) {

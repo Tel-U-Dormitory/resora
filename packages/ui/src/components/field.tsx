@@ -308,3 +308,65 @@ export function TextAreaField({
 		</BaseField.Root>
 	);
 }
+
+export interface SelectOption {
+	value: string;
+	label: string;
+	disabled?: boolean;
+}
+
+export interface SelectFieldProps
+	extends Omit<React.SelectHTMLAttributes<HTMLSelectElement>, "className"> {
+	label: string;
+	options: readonly SelectOption[];
+	helper?: string;
+	error?: string;
+	className?: string;
+	selectClassName?: string;
+}
+
+export function SelectField({
+	id,
+	name,
+	label,
+	options,
+	helper,
+	error,
+	required,
+	disabled,
+	className,
+	selectClassName,
+	...selectProps
+}: SelectFieldProps) {
+	return (
+		<Field
+			id={id}
+			name={name}
+			label={label}
+			helper={helper}
+			error={error}
+			required={required}
+			disabled={disabled}
+			className={className}
+		>
+			<select
+				id={id}
+				name={name}
+				required={required}
+				disabled={disabled}
+				aria-invalid={Boolean(error) || undefined}
+				className={cn(
+					"rs-text-body w-full min-w-0 cursor-pointer bg-transparent text-[var(--rs-field-fg)] focus:outline-none",
+					selectClassName,
+				)}
+				{...selectProps}
+			>
+				{options.map((opt) => (
+					<option key={opt.value} value={opt.value} disabled={opt.disabled}>
+						{opt.label}
+					</option>
+				))}
+			</select>
+		</Field>
+	);
+}

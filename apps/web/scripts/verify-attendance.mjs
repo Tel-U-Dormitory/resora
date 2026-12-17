@@ -1,0 +1,473 @@
+import { spawn } from "node:child_process";
+import { existsSync, mkdirSync, readdirSync } from "node:fs";
+import { createRequire } from "node:module";
+import { homedir } from "node:os";
+import { dirname, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const currentDir = dirname(fileURLToPath(import.meta.url));
+const webRoot = resolve(currentDir, "..");
+const uiPkg = resolve(webRoot, "../../packages/ui/package.json");
+const requireFromUi = createRequire(uiPkg);
+const { chromium } = requireFromUi("playwright");
+const AxeBuilder = requireFromUi("@axe-core/playwright").default;
+
+const screenshotDir = join(webRoot, "e2e-screenshots");
+
+function resolveChromiumExecutable() {
+	const defaultPath = chromium.executablePath();
+	if (existsSync(defaultPath)) return defaultPath;
+	const cacheDir = join(homedir(), ".cache", "ms-playwright");
+	if (existsSync(cacheDir)) {
+		const dirs = readdirSync(cacheDir)
+			.filter((d) => d.startsWith("chromium-"))
+			.sort()
+			.reverse();
+		for (const dir of dirs) {
+			const candidate = join(cacheDir, dir, "chrome-linux64", "chrome");
+			if (existsSync(candidate)) return candidate;
+		}
+	}
+	return undefined;
+}
+
+function makeSession(overrides) {
+	return {
+		userId: "u-sr-1",
+		nim: "1202220001",
+		name: overrides.name ?? "Alya SR",
+		mustChangePassword: false,
+		requiresPasswordChange: false,
+		departmentCode: "SOSIAL",
+		positionCode: "ANGGOTA",
+		buildingId: null,
+		dtMembership: null,
+		canAccessPenilaianWorkspace: false,
+		canManageInternalEvents: false,
+		canManageBroadcast: false,
+		canManageCommittee: false,
+		canManageEventScoring: false,
+		canReadAttendancePoints: false,
+		canManageInternalAttendanceManually: false,
+		canOperateGeneralActivity: false,
+		canManageDt: false,
+		canManageCms: false,
+		canSubmitAspiration: true,
+		canManageAspiration: false,
+		canAccessDailyLog: true,
+		canWriteDailyLog: true,
+		canOverseeDailyLog: false,
+		isSuperadmin: false,
+		...overrides,
+	};
+}
+
+function trpcStream(data) {
+	return `${JSON.stringify({ 0: [[{ result: { data } }]] })}\n`;
+}
+
+function trpcError(code, message) {
+	return `${JSON.stringify({
+		0: [
+			[
+				{
+					error: {
+						json: { message, code: -32003, data: { code, httpStatus: 403 } },
+					},
+				},
+			],
+		],
+	})}\n`;
+}
+
+function assert(cond, msg) {
+	if (!cond) throw new Error(`ASSERTION FAILED: ${msg}`);
+}
+
+async function waitForServer(url, retries = 30) {
+	for (let i = 0; i < retries; i += 1) {
+		try {
+			const res = await fetch(url);
+			if (res.status < 500) return;
+		} catch {
+			// retry
+		}
+		await new Promise((r) => setTimeout(r, 300));
+	}
+	throw new Error(`Timed out waiting for ${url}`);
+}
+
+async function injectGeo(page, accuracyRef) {
+	await page.addInitScript(() => {
+		window.__mockGeoAccuracy = 12;
+		Object.defineProperty(navigator, "geolocation", {
+			configurable: true,
+			value: {
+				getCurrentPosition(success) {
+					success({
+						coords: {
+							latitude: -6.973,
+							longitude: 107.63,
+							accuracy: window.__mockGeoAccuracy,
+						},
+						timestamp: Date.now(),
+					});
+				},
+			},
+		});
+	});
+	if (accuracyRef !== undefined) {
+		await page.evaluate((acc) => {
+			window.__mockGeoAccuracy = acc;
+		}, accuracyRef);
+	}
+}
+
+async function main() {
+	mkdirSync(screenshotDir, { recursive: true });
+	const port = 3213;
+	const baseUrl = `http://127.0.0.1:${port}`;
+	const nextBin = join(webRoot, "node_modules/.bin/next");
+
+	const serverProc = spawn(
+		nextBin,
+		["start", "--port", String(port), "--hostname", "127.0.0.1"],
+		{
+			cwd: webRoot,
+			env: { ...process.env, NEXT_PUBLIC_SERVER_URL: baseUrl },
+			stdio: "ignore",
+		},
+	);
+
+	const browser = await chromium.launch({
+		headless: true,
+		executablePath: resolveChromiumExecutable(),
+	});
+
+	try {
+		await waitForServer(`${baseUrl}/masuk`);
+
+		// ------------------------------------------------------------------
+		// 1. SR: 4 scan flows + Target 07 (<=10s, 1-retry GPS recovery) + axe + keyboard + lite
+		// ------------------------------------------------------------------
+		const srSession = makeSession({ actor: "SR" });
+		let checkInMode = "success";
+
+		const ctx = await browser.newContext({
+			viewport: { width: 375, height: 812 },
+		});
+		const page = await ctx.newPage();
+		await injectGeo(page);
+
+		await page.route("**/trpc/**", async (route) => {
+			const url = route.request().url();
+			if (url.includes("identity.session")) {
+				return route.fulfill({
+					status: 200,
+					contentType: "application/json",
+					body: trpcStream(srSession),
+				});
+			}
+			if (url.includes("attendance.checkIn")) {
+				if (checkInMode === "expired") {
+					return route.fulfill({
+						status: 200,
+						contentType: "application/json",
+						body: trpcError("FORBIDDEN", "QR_EXPIRED"),
+					});
+				}
+				return route.fulfill({
+					status: 200,
+					contentType: "application/json",
+					body: trpcStream({
+						status:
+							checkInMode === "duplicate" ? "ALREADY_CHECKED_IN" : "CHECKED_IN",
+						eventName: "Rapat Koordinasi Bulanan",
+						attendanceAt: new Date().toISOString(),
+						timingClass: "ON_TIME",
+					}),
+				});
+			}
+			if (url.includes("attendance.ownHistory")) {
+				return route.fulfill({
+					status: 200,
+					contentType: "application/json",
+					body: trpcStream({
+						items: [
+							{
+								attendanceId: "att-1",
+								attendanceAt: new Date().toISOString(),
+								source: "QR",
+								timingClass: "ON_TIME",
+								presence: "PRESENT",
+								excuse: null,
+								event: {
+									id: "ev-1",
+									title: "Rapat Koordinasi Bulanan",
+									status: "PUBLISHED",
+									startsAt: new Date().toISOString(),
+									endsAt: new Date().toISOString(),
+								},
+							},
+						],
+						nextOffset: null,
+					}),
+				});
+			}
+			if (url.includes("attendance.listMyExcuseRequests")) {
+				return route.fulfill({
+					status: 200,
+					contentType: "application/json",
+					body: trpcStream([]),
+				});
+			}
+			if (url.includes("attendance.list")) {
+				return route.fulfill({
+					status: 200,
+					contentType: "application/json",
+					body: trpcStream({ events: [] }),
+				});
+			}
+			return route.fulfill({
+				status: 200,
+				contentType: "application/json",
+				body: trpcStream(null),
+			});
+		});
+
+		await page.goto(`${baseUrl}/scan`, { waitUntil: "networkidle" });
+		await page.waitForSelector('[data-testid="screen-ABS-01"]');
+
+		// Light mode HP 375 screenshot for EISD comparison
+		await page.screenshot({
+			path: join(screenshotDir, "fase-5-absensi-scan-hp-375.png"),
+			fullPage: true,
+		});
+
+		// Axe audit on /scan
+		const scanAxe = await new AxeBuilder({ page }).analyze();
+		assert(
+			scanAxe.violations.length === 0,
+			`Axe violations on /scan: ${JSON.stringify(scanAxe.violations.map((v) => v.id))}`,
+		);
+
+		// Keyboard Esc on ABS-13 Panduan izin sheet
+		await page.getByRole("button", { name: "Panduan izin" }).click();
+		await page.getByRole("dialog").waitFor({ state: "visible" });
+		await page.keyboard.press("Escape");
+		await page.getByRole("dialog").waitFor({ state: "hidden" });
+
+		// Flow A: Scan sukses (Target 07: <= 10s)
+		await page.getByRole("tab", { name: "Kode manual" }).click();
+		const t0 = Date.now();
+		await page.fill("#manual-qr-token", "valid-session-token-001");
+		await page.click('[data-testid="btn-submit-manual-qr"]');
+		await page.waitForSelector('[data-testid="scan-result-success"]');
+		const elapsedMs = Date.now() - t0;
+		assert(
+			elapsedMs <= 10_000,
+			`Target 07 failed: scan took ${elapsedMs}ms (> 10000ms)`,
+		);
+		console.info(`✓ Flow 1 (Scan sukses): ${elapsedMs}ms (target ≤10s)`);
+
+		// Flow B: Lokasi kurang akurat (>40m) -> Segarkan lokasi -> pulih 1 percobaan
+		await page.evaluate(() => {
+			window.__mockGeoAccuracy = 75;
+		});
+		await page.click('[data-testid="btn-submit-manual-qr"]');
+		await page.waitForSelector('[data-testid="scan-result-error"]');
+		await page.waitForSelector('[data-testid="btn-refresh-gps"]');
+		await page.evaluate(() => {
+			window.__mockGeoAccuracy = 10;
+		});
+		await page.click('[data-testid="btn-refresh-gps"]');
+		await page.waitForSelector('[data-testid="scan-result-success"]');
+		console.info("✓ Flow 2 (Lokasi kurang akurat -> pulih 1 percobaan) passed");
+
+		// Flow C: Scan gagal (QR_EXPIRED) + Detail teknis sheet + Esc
+		checkInMode = "expired";
+		await page.click('[data-testid="btn-submit-manual-qr"]');
+		await page.waitForSelector('[data-testid="scan-result-error"]');
+		const errText = await page
+			.locator('[data-testid="scan-result-error"]')
+			.innerText();
+		assert(!errText.includes("Gagal"), "Error message must not use 'Gagal'");
+		await page.getByRole("button", { name: "Detail teknis" }).click();
+		await page.getByRole("dialog").waitFor({ state: "visible" });
+		await page.keyboard.press("Escape");
+		await page.getByRole("dialog").waitFor({ state: "hidden" });
+		console.info("✓ Flow 3 (Scan gagal + diagnosis sheet + Esc) passed");
+
+		// Flow D: Scan ganda (ALREADY_CHECKED_IN)
+		checkInMode = "duplicate";
+		await page.click('[data-testid="btn-submit-manual-qr"]');
+		await page.waitForSelector('[data-testid="scan-result-success"]');
+		const dupText = await page
+			.locator('[data-testid="scan-result-success"]')
+			.innerText();
+		assert(
+			dupText.includes("sudah tercatat sebelumnya"),
+			`Duplicate message mismatch: ${dupText}`,
+		);
+		console.info("✓ Flow 4 (Scan ganda) passed");
+
+		// Mode ringan check on /scan
+		await page.evaluate(() => {
+			document.documentElement.classList.add("lite");
+			document.documentElement.dataset.lite = "true";
+		});
+		const liteMetrics = await page.evaluate(() => {
+			const nav = document.querySelector(".rs-glass-nav");
+			return {
+				blur: nav ? getComputedStyle(nav).backdropFilter : "none",
+				dur: nav ? getComputedStyle(nav).transitionDuration : "0s",
+			};
+		});
+		assert(
+			liteMetrics.blur === "none" && liteMetrics.dur === "0s",
+			`Mode ringan failed: ${JSON.stringify(liteMetrics)}`,
+		);
+		console.info("✓ Mode ringan disables blur & transitions on /scan");
+
+		// Riwayat ABS-06 + axe
+		await page.goto(`${baseUrl}/kegiatan?segmen=riwayat`, {
+			waitUntil: "networkidle",
+		});
+		await page.waitForSelector('[data-testid="screen-ABS-06"]');
+		const riwayatAxe = await new AxeBuilder({ page }).analyze();
+		assert(
+			riwayatAxe.violations.length === 0,
+			`Axe violations on /kegiatan?segmen=riwayat: ${JSON.stringify(riwayatAxe.violations.map((v) => v.id))}`,
+		);
+
+		// SR dasar denied on /penilaian/poin
+		await page.goto(`${baseUrl}/penilaian/poin`, { waitUntil: "networkidle" });
+		await page.waitForSelector('[data-testid="forbidden-view"]');
+		console.info("✓ SR dasar: Riwayat axe clean & /penilaian/poin denied");
+		await ctx.close();
+
+		// ------------------------------------------------------------------
+		// 2. Desktop 1280 screenshot of /scan + HCO /penilaian/poin + DT /izin
+		// ------------------------------------------------------------------
+		const hcoCtx = await browser.newContext({
+			viewport: { width: 1280, height: 800 },
+		});
+		const hcoPage = await hcoCtx.newPage();
+		const hcoSession = makeSession({
+			actor: "SR",
+			departmentCode: "HCO",
+			canManageInternalEvents: true,
+			canReadAttendancePoints: true,
+			canManageInternalAttendanceManually: true,
+		});
+		await hcoPage.route("**/trpc/**", async (route) => {
+			const url = route.request().url();
+			if (url.includes("identity.session")) {
+				return route.fulfill({
+					status: 200,
+					contentType: "application/json",
+					body: trpcStream(hcoSession),
+				});
+			}
+			if (url.includes("attendance.pointsPeriods")) {
+				return route.fulfill({
+					status: 200,
+					contentType: "application/json",
+					body: trpcStream([
+						{
+							periodId: "11111111-1111-4111-8111-111111111111",
+							name: "Periode 2026/2027",
+							startsOn: "2026-01-01",
+							endsOn: "2026-12-31",
+						},
+					]),
+				});
+			}
+			if (url.includes("attendance.pointsRecap")) {
+				return route.fulfill({
+					status: 200,
+					contentType: "application/json",
+					body: trpcStream({
+						events: [],
+						participants: [
+							{
+								userId: "u-1",
+								name: "Alya Putri",
+								currentBuildingName: "Gedung 5",
+								attendedCount: 3,
+								totalPoints: 18,
+							},
+						],
+					}),
+				});
+			}
+			return route.fulfill({
+				status: 200,
+				contentType: "application/json",
+				body: trpcStream(null),
+			});
+		});
+
+		await hcoPage.goto(`${baseUrl}/scan`, { waitUntil: "networkidle" });
+		await hcoPage.waitForSelector('[data-testid="screen-ABS-01"]');
+		await hcoPage.screenshot({
+			path: join(screenshotDir, "fase-5-absensi-scan-desktop-1280.png"),
+			fullPage: true,
+		});
+
+		await hcoPage.goto(`${baseUrl}/penilaian/poin`, {
+			waitUntil: "networkidle",
+		});
+		await hcoPage.waitForSelector('[data-testid="screen-ABS-12"]');
+		const poinAxe = await new AxeBuilder({ page: hcoPage }).analyze();
+		assert(
+			poinAxe.violations.length === 0,
+			`Axe violations on /penilaian/poin: ${JSON.stringify(poinAxe.violations.map((v) => v.id))}`,
+		);
+		await hcoCtx.close();
+		console.info("✓ HCO desktop 1280 /scan screenshot + /penilaian/poin axe clean");
+
+		// 3. DT on /kegiatan/ev-1/izin (honest unavailable state)
+		const dtCtx = await browser.newContext({
+			viewport: { width: 375, height: 812 },
+		});
+		const dtPage = await dtCtx.newPage();
+		await dtPage.route("**/trpc/identity.session*", (route) =>
+			route.fulfill({
+				status: 200,
+				contentType: "application/json",
+				body: trpcStream(
+					makeSession({
+						actor: "DT",
+						name: "Gilang DT",
+						departmentCode: null,
+						positionCode: null,
+						canAccessDailyLog: false,
+						canWriteDailyLog: false,
+					}),
+				),
+			}),
+		);
+		await dtPage.goto(`${baseUrl}/kegiatan/ev-1/izin`, {
+			waitUntil: "networkidle",
+		});
+		await dtPage.waitForSelector('[data-testid="screen-ABS-05"]');
+		const dtIzinText = await dtPage.locator("main").innerText();
+		assert(
+			dtIzinText.includes("belum tersedia"),
+			"DT /izin must show honest unavailable notice",
+		);
+		await dtCtx.close();
+		console.info("✓ DT /kegiatan/ev-1/izin honest unavailable notice passed");
+
+		console.info("ALL FASE 5 ATTENDANCE PLAYWRIGHT TESTS PASSED.");
+	} finally {
+		await browser.close();
+		serverProc.kill("SIGTERM");
+	}
+}
+
+main().catch((err) => {
+	console.error(err);
+	process.exit(1);
+});

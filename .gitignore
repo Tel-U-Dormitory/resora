@@ -74,3 +74,6 @@ temp
 # Storybook build & screenshot artifacts
 storybook-static/
 storybook-screenshots/
+
+# Playwright E2E screenshots
+e2e-screenshots/

@@ -11,7 +11,8 @@
 		"check-types": "tsc --noEmit",
 		"start": "next start --port 3001",
 		"env:generate": "varlock codegen",
-		"verify:rbac": "node scripts/verify-rbac.mjs"
+		"verify:rbac": "node scripts/verify-rbac.mjs",
+		"verify:attendance": "node scripts/verify-attendance.mjs"
 	},
 	"dependencies": {
 		"@resora/api": "workspace:*",

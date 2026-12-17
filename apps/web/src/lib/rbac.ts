@@ -19,6 +19,8 @@ export type PermissionKey =
 	| "hub.layanan"
 	| "quick_menu.enabled"
 	| "attendance.scan"
+	| "excuse.submit"
+	| "excuse.review"
 	| "events.view"
 	| "events.manage"
 	| "events.manage_internal"
@@ -161,11 +163,13 @@ export function resolveAccess(
 
 	if (isSr) {
 		perms.add("violations.report");
+		perms.add("excuse.submit");
 	}
 
 	if (session.canManageInternalEvents) {
 		perms.add("events.manage_internal");
 		perms.add("events.manage");
+		perms.add("excuse.review");
 		perms.add("penilaian.manage");
 		perms.add("penilaian.forms_manage");
 	}
@@ -173,6 +177,7 @@ export function resolveAccess(
 	if (session.canManageInternalAttendanceManually) {
 		perms.add("events.manual_attendance");
 		perms.add("events.manage");
+		perms.add("excuse.review");
 	}
 
 	if (session.canManageEventScoring) {
@@ -229,6 +234,7 @@ export function resolveAccess(
 	if (isSuperadmin || isSystemAdmin) {
 		perms.add("admin.manage");
 		perms.add("events.manage");
+		perms.add("excuse.review");
 		perms.add("penilaian.manage");
 		perms.add("penilaian.forms_manage");
 	}
@@ -333,6 +339,17 @@ export const SCREEN_MATRIX: readonly ScreenDefinition[] = [
 			{ label: "Beranda", href: "/beranda" },
 			{ label: "Penilaian", href: "/penilaian" },
 			{ label: "Kelola" },
+		],
+	},
+	{
+		id: "ABS-12",
+		path: "/penilaian/poin",
+		title: "Poin kehadiran",
+		requiredAny: ["penilaian.points_read"],
+		breadcrumbs: [
+			{ label: "Beranda", href: "/beranda" },
+			{ label: "Penilaian", href: "/penilaian" },
+			{ label: "Poin kehadiran" },
 		],
 	},
 	{

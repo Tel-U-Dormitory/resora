@@ -1,5 +1,9 @@
 import { MagnifyingGlass } from "@phosphor-icons/react";
-import { TextAreaField, TextField } from "@resora/ui/components/field";
+import {
+	SelectField,
+	TextAreaField,
+	TextField,
+} from "@resora/ui/components/field";
 import type { Meta, StoryObj } from "@storybook/react";
 import { ThemeMatrix } from "./theme-matrix";
 
@@ -40,6 +44,15 @@ export const SemuaKeadaan: Story = {
 					label="Periode"
 					defaultValue="2026/2027"
 					disabled
+				/>
+				<SelectField
+					id="field-select"
+					label="Jenis izin"
+					options={[
+						{ value: "LATE_EXCUSED", label: "Terlambat berizin" },
+						{ value: "ABSENT_5K", label: "Tidak hadir (5K)" },
+						{ value: "ABSENT_NON_5K", label: "Tidak hadir (Non-5K)" },
+					]}
 				/>
 				<TextAreaField
 					id="field-notes"
