@@ -1,9 +1,11 @@
 import {
 	Browsers,
+	Buildings,
 	CalendarDots,
 	ChartBar,
 	ChatCircleDots,
 	ClipboardText,
+	GearSix,
 	House,
 	IdentificationCard,
 	Megaphone,
@@ -55,5 +57,9 @@ export function NavIcon({
 			return <Browsers size={size} weight={weight} />;
 		case "admin":
 			return <IdentificationCard size={size} weight={weight} />;
+		case "settings":
+			return <GearSix size={size} weight={weight} />;
+		case "dorm":
+			return <Buildings size={size} weight={weight} />;
 	}
 }

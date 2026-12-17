@@ -58,7 +58,9 @@ export type NavIconKey =
 	| "aspiration"
 	| "dt"
 	| "cms"
-	| "admin";
+	| "admin"
+	| "settings"
+	| "dorm";
 
 export interface ResolvedAccess {
 	session: SessionIdentity | null;
@@ -611,21 +613,42 @@ const RAIL_MATRIX: readonly NavItemDefinition[] = [
 		label: "Kegiatan",
 		href: "/kegiatan",
 		icon: "calendar",
-		requiredAny: ["events.view"],
-	},
-	{
-		id: "/scan",
-		label: "Scan",
-		href: "/scan",
-		icon: "scan",
-		requiredAny: ["attendance.scan"],
+		requiredAny: ["events.view", "attendance.scan"],
+		children: [
+			{
+				id: "/kegiatan",
+				label: "Agenda kegiatan",
+				href: "/kegiatan",
+				icon: "calendar",
+				requiredAny: ["events.view"],
+			},
+			{
+				id: "/scan",
+				label: "Scan kehadiran",
+				href: "/scan",
+				icon: "scan",
+				requiredAny: ["attendance.scan"],
+			},
+			{
+				id: "/kegiatan?segmen=riwayat",
+				label: "Riwayat kehadiran",
+				href: "/kegiatan?segmen=riwayat",
+				icon: "form",
+				requiredAny: ["events.view"],
+			},
+		],
 	},
 	{
 		id: "/penilaian",
 		label: "Penilaian",
 		href: "/penilaian",
 		icon: "assessment",
-		requiredAny: ["penilaian.view"],
+		requiredAny: [
+			"penilaian.view",
+			"penilaian.points_read",
+			"penilaian.manage",
+			"penilaian.forms_manage",
+		],
 		children: [
 			{
 				id: "/penilaian",
@@ -633,6 +656,13 @@ const RAIL_MATRIX: readonly NavItemDefinition[] = [
 				href: "/penilaian",
 				icon: "assessment",
 				requiredAny: ["penilaian.view"],
+			},
+			{
+				id: "/penilaian/poin",
+				label: "Poin kehadiran",
+				href: "/penilaian/poin",
+				icon: "calendar",
+				requiredAny: ["penilaian.points_read"],
 			},
 			{
 				id: "/penilaian/kelola",
@@ -643,7 +673,7 @@ const RAIL_MATRIX: readonly NavItemDefinition[] = [
 			},
 			{
 				id: "/penilaian/formulir",
-				label: "Formulir",
+				label: "Formulir penilaian",
 				href: "/penilaian/formulir",
 				icon: "form",
 				requiredAny: ["penilaian.forms_manage"],
@@ -652,31 +682,80 @@ const RAIL_MATRIX: readonly NavItemDefinition[] = [
 	},
 	{
 		id: "/berita-acara",
-		label: "Berita acara",
+		label: "Asrama",
 		href: "/berita-acara",
-		icon: "dailyLog",
-		requiredAny: ["daily_log.access"],
+		icon: "dorm",
+		requiredAny: [
+			"daily_log.access",
+			"violations.report",
+			"aspiration.submit",
+			"aspiration.manage",
+		],
+		children: [
+			{
+				id: "/berita-acara",
+				label: "Berita acara",
+				href: "/berita-acara",
+				icon: "dailyLog",
+				requiredAny: ["daily_log.access"],
+			},
+			{
+				id: "/pelanggaran",
+				label: "Pelanggaran",
+				href: "/pelanggaran",
+				icon: "violation",
+				requiredAny: ["violations.report", "admin.manage"],
+			},
+			{
+				id: "/aspirasi",
+				label: "Aspirasi",
+				href: "/aspirasi",
+				icon: "aspiration",
+				requiredAny: ["aspiration.submit", "aspiration.manage"],
+			},
+		],
 	},
 	{
-		id: "/dt",
-		label: "Dorm Team",
+		id: "/kelola",
+		label: "Kelola",
 		href: "/dt",
-		icon: "dt",
-		requiredAny: ["dt.manage"],
-	},
-	{
-		id: "/cms",
-		label: "Website",
-		href: "/cms",
-		icon: "cms",
-		requiredAny: ["cms.manage"],
-	},
-	{
-		id: "/admin/akun",
-		label: "Admin",
-		href: "/admin/akun",
-		icon: "admin",
-		requiredAny: ["admin.manage"],
+		icon: "services",
+		requiredAny: [
+			"dt.manage",
+			"cms.manage",
+			"broadcast.manage",
+			"admin.manage",
+		],
+		children: [
+			{
+				id: "/dt",
+				label: "Dorm Team",
+				href: "/dt",
+				icon: "dt",
+				requiredAny: ["dt.manage"],
+			},
+			{
+				id: "/cms",
+				label: "Website asrama",
+				href: "/cms",
+				icon: "cms",
+				requiredAny: ["cms.manage"],
+			},
+			{
+				id: "/pengumuman",
+				label: "Kelola pengumuman",
+				href: "/pengumuman",
+				icon: "announcement",
+				requiredAny: ["broadcast.manage"],
+			},
+			{
+				id: "/admin/akun",
+				label: "Administrasi akun",
+				href: "/admin/akun",
+				icon: "admin",
+				requiredAny: ["admin.manage"],
+			},
+		],
 	},
 ];
 
@@ -688,10 +767,22 @@ export function getRailItems(access: ResolvedAccess): NavItemDefinition[] {
 			const visibleChildren = item.children.filter((child) =>
 				hasAnyPermission(access, child.requiredAny),
 			);
-			result.push({
-				...item,
-				children: visibleChildren.length > 1 ? visibleChildren : undefined,
-			});
+			if (visibleChildren.length === 0) continue;
+			if (visibleChildren.length === 1) {
+				const only = visibleChildren[0];
+				if (only) {
+					result.push({
+						...only,
+						children: undefined,
+					});
+				}
+			} else {
+				result.push({
+					...item,
+					href: visibleChildren[0]?.href ?? item.href,
+					children: visibleChildren,
+				});
+			}
 		} else {
 			result.push(item);
 		}

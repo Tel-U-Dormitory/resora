@@ -855,15 +855,55 @@ async function main() {
 			.getByText("Lihat rekap kehadiran")
 			.waitFor({ state: "visible", timeout: 3000 });
 		console.info("✓ Kegiatan EISD Agenda grouping & chevron expand strip work");
-		// Desktop Rail vertical hold + drag liquid-glass lens test
+		// Desktop Rail category flyout: verify sibling-mounted backdrop-blur over page content + axe
 		const railTrack = hcoPage.locator('aside nav [data-glass-dragging]');
+		await railTrack.getByRole("button", { name: "Penilaian" }).click();
+		await hcoPage.waitForSelector('[data-testid="rail-flyout-menu"]');
+		await hcoPage.waitForTimeout(260);
+		const flyoutCheck = await hcoPage.evaluate(() => {
+			const el = document.querySelector('[data-testid="rail-flyout-menu"]');
+			if (!el) return null;
+			const cs = getComputedStyle(el);
+			return {
+				insideAside: Boolean(el.closest("aside")),
+				backdropFilter: cs.backdropFilter,
+				itemCount: el.querySelectorAll('[role="menuitem"]').length,
+			};
+		});
+		assert(
+			flyoutCheck &&
+				!flyoutCheck.insideAside &&
+				flyoutCheck.backdropFilter.includes("blur(") &&
+				flyoutCheck.itemCount >= 2,
+			`Rail flyout must mount outside <aside> with real backdrop-blur: ${JSON.stringify(flyoutCheck)}`,
+		);
+		const flyoutAxe = await new AxeBuilder({ page: hcoPage }).analyze();
+		assert(
+			flyoutAxe.violations.length === 0,
+			`Axe violations on Rail flyout: ${JSON.stringify(flyoutAxe.violations.map((v) => v.id))}`,
+		);
+		await hcoPage.screenshot({
+			path: join(screenshotDir, "eisd-parity-rail-flyout-desktop-light.png"),
+		});
+		await hcoPage.keyboard.press("Escape");
+		await hcoPage
+			.locator('[data-testid="rail-flyout-menu"]')
+			.waitFor({ state: "hidden", timeout: 3000 });
+		console.info(
+			"✓ Desktop Rail centered categories & blurred sibling flyout verified (axe clean)",
+		);
+
+		// Desktop Rail vertical hold + drag liquid-glass lens test
 		const railKegiatanBox = await railTrack
 			.getByRole("button", { name: "Kegiatan" })
 			.boundingBox();
-		const railScanBox = await railTrack
-			.getByRole("button", { name: "Scan" })
+		const railPenilaianBox = await railTrack
+			.getByRole("button", { name: "Penilaian" })
 			.boundingBox();
-		assert(railKegiatanBox && railScanBox, "Desktop rail buttons must have boxes");
+		assert(
+			railKegiatanBox && railPenilaianBox,
+			"Desktop rail category buttons must have boxes",
+		);
 		await hcoPage.mouse.move(
 			railKegiatanBox.x + railKegiatanBox.width / 2,
 			railKegiatanBox.y + railKegiatanBox.height / 2,
@@ -871,19 +911,24 @@ async function main() {
 		await hcoPage.mouse.down();
 		await hcoPage.waitForTimeout(140);
 		await hcoPage.mouse.move(
-			railScanBox.x + railScanBox.width / 2,
-			railScanBox.y + railScanBox.height / 2,
+			railPenilaianBox.x + railPenilaianBox.width / 2,
+			railPenilaianBox.y + railPenilaianBox.height / 2,
 			{ steps: 8 },
 		);
 		const railDragging = await railTrack.getAttribute("data-glass-dragging");
-		assert(railDragging === "true", "Hold + drag on Desktop Rail must activate glass lens");
+		assert(
+			railDragging === "true",
+			"Hold + drag on Desktop Rail must activate glass lens",
+		);
 		await hcoPage.waitForTimeout(160);
 		await hcoPage.screenshot({
 			path: join(screenshotDir, "eisd-parity-liquid-glass-rail.png"),
 		});
 		await hcoPage.mouse.up();
-		await hcoPage.waitForURL("**/scan", { timeout: 5000 });
-		console.info("✓ Desktop Rail vertical hold + drag glass lens switches to /scan");
+		await hcoPage.waitForURL("**/penilaian", { timeout: 5000 });
+		console.info(
+			"✓ Desktop Rail vertical hold + drag glass lens switches to /penilaian",
+		);
 		await hcoPage.goto(`${baseUrl}/kegiatan?segmen=riwayat`, {
 			waitUntil: "networkidle",
 		});

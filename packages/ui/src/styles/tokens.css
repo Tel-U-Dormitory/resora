@@ -92,6 +92,7 @@
 	--rs-raw-scrim-dark: rgba(0, 0, 0, 0.66);
 
 	--rs-raw-glass-light-bg: rgba(255, 255, 255, 0.5);
+	--rs-raw-glass-light-flyout: rgba(255, 255, 255, 0.72);
 	--rs-raw-glass-light-strong: rgba(255, 255, 255, 0.82);
 	--rs-raw-glass-light-thick: rgba(255, 255, 255, 0.93);
 	--rs-raw-glass-light-inner: rgba(255, 255, 255, 0.68);
@@ -99,6 +100,7 @@
 	--rs-raw-glass-highlight-light: inset 0 1px 0 rgba(255, 255, 255, 0.95);
 
 	--rs-raw-glass-dark-bg: rgba(26, 26, 38, 0.52);
+	--rs-raw-glass-dark-flyout: rgba(20, 20, 32, 0.76);
 	--rs-raw-glass-dark-strong: rgba(20, 20, 30, 0.86);
 	--rs-raw-glass-dark-thick: rgba(18, 18, 27, 0.94);
 	--rs-raw-glass-dark-inner: rgba(255, 255, 255, 0.05);
@@ -229,6 +231,7 @@
 
 	/* Glass layers (EISD 4-tier glass system) */
 	--rs-glass-bg: var(--rs-raw-glass-light-bg);
+	--rs-glass-flyout-bg: var(--rs-raw-glass-light-flyout);
 	--rs-glass-bg-strong: var(--rs-raw-glass-light-strong);
 	--rs-glass-bg-thick: var(--rs-raw-glass-light-thick);
 	--rs-glass-bg-inner: var(--rs-raw-glass-light-inner);
@@ -548,6 +551,7 @@
 	--rs-warning-bg: var(--rs-raw-amber-950);
 
 	--rs-glass-bg: var(--rs-raw-glass-dark-bg);
+	--rs-glass-flyout-bg: var(--rs-raw-glass-dark-flyout);
 	--rs-glass-bg-strong: var(--rs-raw-glass-dark-strong);
 	--rs-glass-bg-thick: var(--rs-raw-glass-dark-thick);
 	--rs-glass-bg-inner: var(--rs-raw-glass-dark-bg);
@@ -592,6 +596,7 @@
 [data-lite="true"],
 html.lite {
 	--rs-glass-bg: var(--rs-raw-lite-glass-light);
+	--rs-glass-flyout-bg: var(--rs-surface);
 	--rs-glass-bg-strong: var(--rs-raw-lite-glass-strong-light);
 	--rs-glass-bg-thick: var(--rs-surface);
 	--rs-glass-bg-inner: var(--rs-surface);
@@ -623,6 +628,7 @@ html.lite {
 [data-theme="dark"][data-lite="true"],
 html.dark.lite {
 	--rs-glass-bg: var(--rs-raw-lite-glass-dark);
+	--rs-glass-flyout-bg: var(--rs-surface);
 	--rs-glass-bg-strong: var(--rs-raw-lite-glass-strong-dark);
 	--rs-glass-bg-thick: var(--rs-surface);
 	--rs-glass-bg-inner: var(--rs-surface);

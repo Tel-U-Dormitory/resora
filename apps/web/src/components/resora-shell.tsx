@@ -172,11 +172,13 @@ export function ResoraShell({
 	const railItems = getRailItems(access).map((item) => ({
 		id: item.id,
 		label: item.label,
+		href: item.href,
 		icon: <NavIcon name={item.icon} size={22} />,
 		activeIcon: <NavIcon name={item.icon} size={22} active />,
 		children: item.children?.map((child) => ({
 			id: child.id,
 			label: child.label,
+			href: child.href,
 			icon: <NavIcon name={child.icon} size={18} />,
 		})),
 	}));
@@ -304,8 +306,8 @@ export function ResoraShell({
 					bottomItem: {
 						id: "/saya",
 						label: "Saya",
-						icon: <NavIcon name="user" size={22} />,
-						activeIcon: <NavIcon name="user" size={22} active />,
+						icon: <NavIcon name="settings" size={22} />,
+						activeIcon: <NavIcon name="settings" size={22} active />,
 					},
 					activeId: pathname,
 					onSelect: (id) => router.push(id as Route),

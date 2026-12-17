@@ -130,6 +130,13 @@
 	backdrop-filter: var(--rs-glass-blur);
 }
 
+.rs-glass-flyout {
+	background: var(--rs-glass-flyout-bg);
+	border: 1px solid var(--rs-glass-edge);
+	box-shadow: var(--rs-glass-shadow-strong);
+	backdrop-filter: var(--rs-glass-blur);
+}
+
 .rs-glass-thick {
 	background: var(--rs-glass-bg-thick);
 	border: 1px solid var(--rs-glass-edge);
