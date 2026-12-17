@@ -8,31 +8,59 @@ import { flushSync } from "react-dom";
 import { type ResolvedAccess, resolveAccess } from "@/lib/rbac";
 import { queryClient, trpc } from "@/utils/trpc";
 
-export type ThemeMode = "light" | "dark";
+export type ThemePreference = "light" | "dark" | "system";
+export type ResolvedThemeMode = "light" | "dark";
 
 interface ThemeContextValue {
-	theme: ThemeMode;
+	/** User preference: Terang / Gelap / Sistem */
+	theme: ThemePreference;
+	/** Effective active theme resolved against OS preference */
+	resolvedTheme: ResolvedThemeMode;
 	liteMode: boolean;
-	setTheme: (theme: ThemeMode, origin?: { x: number; y: number }) => void;
+	setTheme: (theme: ThemePreference, origin?: { x: number; y: number }) => void;
 	setLiteMode: (enabled: boolean) => void;
 }
 
 const ThemeContext = React.createContext<ThemeContextValue>({
 	theme: "light",
+	resolvedTheme: "light",
 	liteMode: false,
 	setTheme: () => undefined,
 	setLiteMode: () => undefined,
 });
 
+function resolveEffectiveTheme(pref: ThemePreference): ResolvedThemeMode {
+	if (pref === "light" || pref === "dark") return pref;
+	if (typeof window === "undefined" || !window.matchMedia) return "light";
+	return window.matchMedia("(prefers-color-scheme: dark)").matches
+		? "dark"
+		: "light";
+}
+
+function applyResolvedThemeDom(resolved: ResolvedThemeMode) {
+	const root = document.documentElement;
+	root.classList.toggle("dark", resolved === "dark");
+	root.dataset.theme = resolved;
+}
+
 function ThemeStateProvider({ children }: { children: React.ReactNode }) {
-	const [theme, setThemeState] = React.useState<ThemeMode>("light");
+	const [theme, setThemeState] = React.useState<ThemePreference>("light");
+	const [resolvedTheme, setResolvedTheme] =
+		React.useState<ResolvedThemeMode>("light");
 	const [liteMode, setLiteModeState] = React.useState(false);
 
 	React.useEffect(() => {
 		const savedTheme = window.localStorage.getItem("resora-theme");
 		const savedLite = window.localStorage.getItem("resora-lite");
-		if (savedTheme === "dark" || savedTheme === "light") {
+		if (
+			savedTheme === "dark" ||
+			savedTheme === "light" ||
+			savedTheme === "system"
+		) {
 			setThemeState(savedTheme);
+			const eff = resolveEffectiveTheme(savedTheme);
+			setResolvedTheme(eff);
+			applyResolvedThemeDom(eff);
 		}
 		if (savedLite === "true") {
 			setLiteModeState(true);
@@ -40,10 +68,20 @@ function ThemeStateProvider({ children }: { children: React.ReactNode }) {
 	}, []);
 
 	React.useEffect(() => {
-		const root = document.documentElement;
-		root.classList.toggle("dark", theme === "dark");
-		root.dataset.theme = theme;
+		const eff = resolveEffectiveTheme(theme);
+		setResolvedTheme(eff);
+		applyResolvedThemeDom(eff);
 		window.localStorage.setItem("resora-theme", theme);
+
+		if (theme !== "system" || !window.matchMedia) return;
+		const mq = window.matchMedia("(prefers-color-scheme: dark)");
+		const onChange = () => {
+			const nextEff = mq.matches ? "dark" : "light";
+			setResolvedTheme(nextEff);
+			applyResolvedThemeDom(nextEff);
+		};
+		mq.addEventListener("change", onChange);
+		return () => mq.removeEventListener("change", onChange);
 	}, [theme]);
 
 	React.useEffect(() => {
@@ -54,28 +92,33 @@ function ThemeStateProvider({ children }: { children: React.ReactNode }) {
 	}, [liteMode]);
 
 	const setTheme = React.useCallback(
-		(next: ThemeMode, origin?: { x: number; y: number }) => {
+		(next: ThemePreference, origin?: { x: number; y: number }) => {
 			if (next === theme) return;
+			const nextEff = resolveEffectiveTheme(next);
+			if (nextEff === resolvedTheme) {
+				setThemeState(next);
+				return;
+			}
 			runThemeReveal(() => {
-				const root = document.documentElement;
-				root.classList.toggle("dark", next === "dark");
-				root.dataset.theme = next;
+				applyResolvedThemeDom(nextEff);
 				flushSync(() => {
 					setThemeState(next);
+					setResolvedTheme(nextEff);
 				});
 			}, origin);
 		},
-		[theme],
+		[resolvedTheme, theme],
 	);
 
 	const value = React.useMemo<ThemeContextValue>(
 		() => ({
 			theme,
+			resolvedTheme,
 			liteMode,
 			setTheme,
 			setLiteMode: setLiteModeState,
 		}),
-		[theme, liteMode, setTheme],
+		[theme, resolvedTheme, liteMode, setTheme],
 	);
 
 	return (

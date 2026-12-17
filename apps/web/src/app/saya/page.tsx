@@ -2,6 +2,8 @@
 
 import {
 	IdentificationCard,
+	Megaphone,
+	Monitor,
 	Moon,
 	SignOut,
 	Sun,
@@ -19,8 +21,10 @@ import * as React from "react";
 import { AccountSheet } from "@/components/account-sheet";
 import { useAccess, useThemeSettings } from "@/components/providers";
 import { RouteGuard } from "@/components/route-guard";
+import { WhatsNewSheet } from "@/components/whats-new-sheet";
 import { authClient } from "@/lib/auth-client";
 import { hasPermission } from "@/lib/rbac";
+import { CURRENT_APP_VERSION } from "@/lib/whats-new";
 import { clearClientCache } from "@/utils/trpc";
 
 /**
@@ -35,6 +39,7 @@ export default function SayaPage() {
 	const { access, refetch } = useAccess();
 	const { theme, liteMode, setTheme, setLiteMode } = useThemeSettings();
 	const [accountSheetOpen, setAccountSheetOpen] = React.useState(false);
+	const [whatsNewOpen, setWhatsNewOpen] = React.useState(false);
 	const [logoutOpen, setLogoutOpen] = React.useState(false);
 	const [signingOut, setSigningOut] = React.useState(false);
 
@@ -149,35 +154,51 @@ export default function SayaPage() {
 									label: "Gelap",
 									icon: <Moon size={16} weight="bold" />,
 								},
+								{
+									value: "system",
+									label: "Sistem",
+									icon: <Monitor size={16} weight="bold" />,
+								},
 							]}
 						/>
 					</CardBody>
 				</Card>
 
-				{(canViewIdCard || hasDtPortal) && (
-					<Card surface="solid" padding="none" className="p-2">
-						{canViewIdCard && (
-							<ListRow
-								data-testid="saya-id-card"
-								leading={<IdentificationCard size={20} />}
-								title="Kartu identitas"
-								meta="Tampilkan QR identitas digital kamu"
-								showChevron
-								onPress={() => setAccountSheetOpen(true)}
-							/>
-						)}
-						{hasDtPortal && (
-							<ListRow
-								data-testid="saya-dt-membership"
-								leading={<UsersThree size={20} />}
-								title="Keanggotaan Dorm Team"
-								meta="Periode penugasan dan riwayat aktif"
-								showChevron
-								onPress={() => router.push("/kegiatan" as Route)}
-							/>
-						)}
-					</Card>
-				)}
+				<Card surface="solid" padding="none" className="p-2">
+					<ListRow
+						data-testid="saya-whats-new"
+						leading={<Megaphone size={20} />}
+						title="Apa yang baru"
+						meta="Lihat daftar pembaruan antarmuka dan fitur RESORA"
+						trailing={
+							<span className="inline-flex items-center rounded-rs-full bg-[var(--rs-brand)] px-2.5 py-0.5 rs-text-footnote font-bold text-[var(--rs-on-brand)]">
+								{CURRENT_APP_VERSION}
+							</span>
+						}
+						showChevron
+						onPress={() => setWhatsNewOpen(true)}
+					/>
+					{canViewIdCard && (
+						<ListRow
+							data-testid="saya-id-card"
+							leading={<IdentificationCard size={20} />}
+							title="Kartu identitas"
+							meta="Tampilkan QR identitas digital kamu"
+							showChevron
+							onPress={() => setAccountSheetOpen(true)}
+						/>
+					)}
+					{hasDtPortal && (
+						<ListRow
+							data-testid="saya-dt-membership"
+							leading={<UsersThree size={20} />}
+							title="Keanggotaan Dorm Team"
+							meta="Periode penugasan dan riwayat aktif"
+							showChevron
+							onPress={() => router.push("/kegiatan" as Route)}
+						/>
+					)}
+				</Card>
 
 				<Card surface="solid">
 					<CardBody>
@@ -206,6 +227,8 @@ export default function SayaPage() {
 					open={accountSheetOpen}
 					onOpenChange={setAccountSheetOpen}
 				/>
+
+				<WhatsNewSheet open={whatsNewOpen} onOpenChange={setWhatsNewOpen} />
 
 				<Dialog
 					open={logoutOpen}

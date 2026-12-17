@@ -602,13 +602,31 @@ async function main() {
 			fullPage: true,
 		});
 
-		// Account compact floating sheet (`Akun saya`) from top-right pill + drag-down to dismiss
+		// Account compact floating sheet (`Akun saya`) from top-right pill + Apa yang baru + drag-down to dismiss
 		await hcoPage.click('[data-testid="topbar-account-pill"]');
 		await hcoPage.waitForSelector('[data-testid="account-sheet-body"]');
 		await hcoPage.waitForTimeout(380);
 		await hcoPage.screenshot({
 			path: join(screenshotDir, "eisd-parity-account-sheet-desktop.png"),
 		});
+		// Open "Apa yang baru" sheet from Akun saya & verify axe + close
+		await hcoPage.click('[data-testid="btn-whats-new"]');
+		await hcoPage.waitForSelector('[data-testid="whats-new-body"]');
+		await hcoPage.waitForTimeout(380);
+		const whatsNewAxe = await new AxeBuilder({ page: hcoPage }).analyze();
+		assert(
+			whatsNewAxe.violations.length === 0,
+			`Axe violations on Apa yang baru: ${JSON.stringify(whatsNewAxe.violations.map((v) => v.id))}`,
+		);
+		await hcoPage.screenshot({
+			path: join(screenshotDir, "eisd-parity-whats-new-desktop.png"),
+		});
+		await hcoPage.getByRole("button", { name: "Mengerti" }).click();
+		await hcoPage
+			.locator('[data-testid="whats-new-body"]')
+			.waitFor({ state: "hidden", timeout: 4000 });
+		console.info("✓ 'Apa yang baru' sheet opens from Akun saya, axe clean & closes");
+
 		const dragHandleBox = await hcoPage
 			.locator('[data-testid="sheet-drag-handle"]')
 			.boundingBox();

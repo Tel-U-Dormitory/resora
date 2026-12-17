@@ -6,6 +6,7 @@ import {
 	EyeSlash,
 	IdentificationCard,
 	Key,
+	Monitor,
 	Moon,
 	Sun,
 } from "@phosphor-icons/react";
@@ -21,7 +22,7 @@ import { clearClientCache } from "@/utils/trpc";
 export default function MasukPage() {
 	const router = useRouter();
 	const { access, isLoading, refetch } = useAccess();
-	const { theme, setTheme } = useThemeSettings();
+	const { theme, resolvedTheme, setTheme } = useThemeSettings();
 	const [username, setUsername] = React.useState("");
 	const [password, setPassword] = React.useState("");
 	const [showPassword, setShowPassword] = React.useState(false);
@@ -35,7 +36,7 @@ export default function MasukPage() {
 	}, [access.authenticated, access.homePath, isLoading, router]);
 
 	function handleThemeButtonClick(
-		next: "light" | "dark",
+		next: "light" | "dark" | "system",
 		event: React.MouseEvent<HTMLButtonElement>,
 	) {
 		const rect = event.currentTarget.getBoundingClientRect();
@@ -84,7 +85,7 @@ export default function MasukPage() {
 				<div className="relative h-[34dvh] min-h-48 w-full overflow-hidden bg-[var(--rs-auth-stage)] lg:col-start-1 lg:row-start-1 lg:h-full lg:rounded-[var(--rs-radius-stage)] lg:border-[12px] lg:border-[var(--rs-auth-bezel)] lg:shadow-[var(--rs-shadow-3)]">
 					<img
 						src={
-							theme === "dark"
+							resolvedTheme === "dark"
 								? "/assets/login-scene-dark.svg"
 								: "/assets/login-scene-light.svg"
 						}
@@ -127,6 +128,21 @@ export default function MasukPage() {
 							)}
 						>
 							<Moon size={18} weight="bold" aria-hidden="true" />
+						</button>
+						<button
+							type="button"
+							aria-label="Tema sistem"
+							aria-pressed={theme === "system"}
+							data-testid="login-theme-system"
+							onClick={(e) => handleThemeButtonClick("system", e)}
+							className={cn(
+								"inline-flex size-9 min-h-9 min-w-9 cursor-pointer items-center justify-center rounded-rs-full transition-[background-color,color,transform] duration-[var(--rs-dur-press)] active:scale-[0.94]",
+								theme === "system"
+									? "bg-[var(--rs-seg-pill-bg)] text-[var(--rs-ink)] shadow-[var(--rs-seg-pill-shadow)]"
+									: "text-[var(--rs-ink-muted)] hover:text-[var(--rs-ink)]",
+							)}
+						>
+							<Monitor size={18} weight="bold" aria-hidden="true" />
 						</button>
 					</div>
 
