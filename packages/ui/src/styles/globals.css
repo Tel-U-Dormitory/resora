@@ -1,1 +1,246 @@
 @import "tailwindcss";
+@import "./tokens.css";
+
+/* ==========================================================================
+   Tailwind v4 Theme — reads strictly from CSS token variables
+   ========================================================================== */
+@theme inline {
+	/* Colors */
+	--color-rs-brand: var(--rs-brand);
+	--color-rs-brand-strong: var(--rs-brand-strong);
+	--color-rs-brand-ink: var(--rs-brand-ink);
+	--color-rs-brand-tint: var(--rs-brand-tint);
+	--color-rs-brand-tint-2: var(--rs-brand-tint-2);
+	--color-rs-on-brand: var(--rs-on-brand);
+	--color-rs-accent: var(--rs-accent);
+	--color-rs-accent-ink: var(--rs-accent-ink);
+	--color-rs-accent-tint: var(--rs-accent-tint);
+
+	--color-rs-page: var(--rs-page);
+	--color-rs-surface: var(--rs-surface);
+	--color-rs-surface-2: var(--rs-surface-2);
+	--color-rs-surface-3: var(--rs-surface-3);
+	--color-rs-ink: var(--rs-ink);
+	--color-rs-ink-muted: var(--rs-ink-muted);
+	--color-rs-ink-subtle: var(--rs-ink-subtle);
+	--color-rs-line: var(--rs-line);
+	--color-rs-line-strong: var(--rs-line-strong);
+	--color-rs-scrim: var(--rs-scrim);
+
+	--color-rs-success-ink: var(--rs-success-ink);
+	--color-rs-success-bg: var(--rs-success-bg);
+	--color-rs-danger-ink: var(--rs-danger-ink);
+	--color-rs-danger-bg: var(--rs-danger-bg);
+	--color-rs-warning-ink: var(--rs-warning-ink);
+	--color-rs-warning-bg: var(--rs-warning-bg);
+	--color-rs-info-ink: var(--rs-info-ink);
+	--color-rs-info-bg: var(--rs-info-bg);
+	--color-rs-neutral-ink: var(--rs-neutral-ink);
+	--color-rs-neutral-bg: var(--rs-neutral-bg);
+
+	/* Typography */
+	--font-sans: var(--rs-font-sans);
+
+	/* Radii */
+	--radius-rs-xs: var(--rs-radius-xs);
+	--radius-rs-sm: var(--rs-radius-sm);
+	--radius-rs-md: var(--rs-radius-md);
+	--radius-rs-lg: var(--rs-radius-lg);
+	--radius-rs-xl: var(--rs-radius-xl);
+	--radius-rs-2xl: var(--rs-radius-2xl);
+	--radius-rs-full: var(--rs-radius-full);
+
+	/* Shadows */
+	--shadow-rs-1: var(--rs-shadow-1);
+	--shadow-rs-2: var(--rs-shadow-2);
+	--shadow-rs-3: var(--rs-shadow-3);
+	--shadow-rs-glass: var(--rs-glass-shadow);
+	--shadow-rs-nav: var(--rs-shadow-nav);
+	--shadow-rs-nav-pill: var(--rs-shadow-nav-pill);
+	--shadow-rs-fab: var(--rs-shadow-fab);
+}
+
+/* ==========================================================================
+   Global Base Reset & Accessibility Defaults
+   ========================================================================== */
+@layer base {
+	*,
+	*::before,
+	*::after {
+		box-sizing: border-box;
+		border-color: var(--rs-line);
+	}
+
+	html {
+		font-family: var(--rs-font-sans);
+		background-color: var(--rs-page);
+		color: var(--rs-ink);
+		-webkit-font-smoothing: antialiased;
+		-moz-osx-font-smoothing: grayscale;
+		-webkit-tap-highlight-color: transparent;
+		text-size-adjust: 100%;
+	}
+
+	body {
+		margin: 0;
+		min-height: 100dvh;
+		background-color: var(--rs-page);
+		color: var(--rs-ink);
+		font-size: var(--rs-text-body);
+		line-height: var(--rs-leading-body);
+		font-weight: 500;
+	}
+
+	:focus-visible {
+		outline: var(--rs-focus-width) solid var(--rs-focus-color);
+		outline-offset: var(--rs-focus-offset);
+	}
+}
+
+/* ==========================================================================
+   Functional Glass, Typography & Motion Utilities
+   ========================================================================== */
+.rs-glass {
+	background: var(--rs-glass-bg);
+	border: 1px solid var(--rs-glass-edge);
+	box-shadow: var(--rs-glass-shadow);
+	backdrop-filter: var(--rs-glass-blur);
+}
+
+.rs-glass-nav {
+	background: var(--rs-nav-bg);
+	border: 1px solid var(--rs-nav-border);
+	box-shadow: var(--rs-shadow-nav);
+	backdrop-filter: var(--rs-glass-blur);
+}
+
+.rs-scrim {
+	background: var(--rs-scrim);
+	backdrop-filter: var(--rs-scrim-blur);
+}
+
+.rs-tabular {
+	font-variant-numeric: tabular-nums;
+}
+
+.rs-text-display {
+	font-size: var(--rs-text-display-sm);
+	line-height: var(--rs-leading-display-sm);
+	font-weight: 800;
+	letter-spacing: var(--rs-tracking-display);
+}
+
+@media (min-width: 768px) {
+	.rs-text-display {
+		font-size: var(--rs-text-display);
+		line-height: var(--rs-leading-display);
+	}
+}
+
+.rs-text-title-1 {
+	font-size: var(--rs-text-title-1);
+	line-height: var(--rs-leading-title-1);
+	font-weight: 800;
+	letter-spacing: var(--rs-tracking-title-1);
+}
+
+.rs-text-title-2 {
+	font-size: var(--rs-text-title-2);
+	line-height: var(--rs-leading-title-2);
+	font-weight: 700;
+	letter-spacing: var(--rs-tracking-title-2);
+}
+
+.rs-text-title-3 {
+	font-size: var(--rs-text-title-3);
+	line-height: var(--rs-leading-title-3);
+	font-weight: 700;
+	letter-spacing: var(--rs-tracking-title-3);
+}
+
+.rs-text-headline {
+	font-size: var(--rs-text-headline);
+	line-height: var(--rs-leading-headline);
+	font-weight: 700;
+}
+
+.rs-text-body {
+	font-size: var(--rs-text-body);
+	line-height: var(--rs-leading-body);
+	font-weight: 500;
+}
+
+.rs-text-callout {
+	font-size: var(--rs-text-callout);
+	line-height: var(--rs-leading-callout);
+	font-weight: 500;
+}
+
+.rs-text-subhead {
+	font-size: var(--rs-text-subhead);
+	line-height: var(--rs-leading-subhead);
+	font-weight: 600;
+}
+
+.rs-text-footnote {
+	font-size: var(--rs-text-footnote);
+	line-height: var(--rs-leading-footnote);
+	font-weight: 600;
+	letter-spacing: var(--rs-tracking-footnote);
+}
+
+.rs-text-eyebrow {
+	font-size: var(--rs-text-eyebrow);
+	line-height: var(--rs-leading-eyebrow);
+	font-weight: 700;
+	letter-spacing: var(--rs-tracking-eyebrow);
+	text-transform: uppercase;
+}
+
+.rs-text-caption {
+	font-size: var(--rs-text-caption);
+	line-height: var(--rs-leading-caption);
+	font-weight: 600;
+	letter-spacing: var(--rs-tracking-caption);
+}
+
+@keyframes rs-skeleton-sweep {
+	0% {
+		transform: translateX(-100%);
+	}
+	100% {
+		transform: translateX(100%);
+	}
+}
+
+.rs-skeleton {
+	position: relative;
+	overflow: hidden;
+	background-color: var(--rs-skeleton-bg);
+}
+
+.rs-skeleton::after {
+	content: "";
+	position: absolute;
+	inset: 0;
+	background: linear-gradient(
+		90deg,
+		transparent,
+		var(--rs-skeleton-sheen),
+		transparent
+	);
+	animation: rs-skeleton-sweep var(--rs-dur-skeleton) linear infinite;
+}
+
+[data-lite="true"] .rs-skeleton::after,
+html.lite .rs-skeleton::after {
+	animation: none;
+	display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.rs-skeleton::after {
+		animation: none;
+		display: none;
+	}
+}

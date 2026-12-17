@@ -1,0 +1,513 @@
+/* ==========================================================================
+   RESORA Design System — Three-Layer CSS Tokens
+   Layer 1: Primitive / Raw (--rs-raw-*)
+   Layer 2: Semantic (--rs-*) — Light (default), Dark, Lite, A11y overrides
+   Layer 3: Component (--rs-<comp>-*)
+   Sources: rencana-redesain-resora/05-Visual-Design-Specification.md &
+            docs-impl/eisd/tokens.md & docs-impl/eisd/motion.md
+   ========================================================================== */
+
+:root {
+	/* ------------------------------------------------------------------------
+	   LAYER 1 — PRIMITIVE TOKENS (raw values live ONLY here)
+	   ------------------------------------------------------------------------ */
+	/* Palette: Indigo (Brand) */
+	--rs-raw-indigo-50: #eeeff9;
+	--rs-raw-indigo-100: #e1e2f4;
+	--rs-raw-indigo-150: #a9acf5;
+	--rs-raw-indigo-200: #9a9df0;
+	--rs-raw-indigo-300: #7b7fe0;
+	--rs-raw-indigo-500: #494ca0;
+	--rs-raw-indigo-600: #3b3e8a;
+	--rs-raw-indigo-800: #2c2e6e;
+	--rs-raw-indigo-900: #1d1e3b;
+	--rs-raw-indigo-950: #15152a;
+
+	/* Palette: Mint (Accent / Success) */
+	--rs-raw-mint-50: #e2f9ee;
+	--rs-raw-mint-500: #00d97a;
+	--rs-raw-mint-700: #007a45;
+	--rs-raw-mint-950: #0a2a1c;
+
+	/* Palette: Neutrals */
+	--rs-raw-white: #ffffff;
+	--rs-raw-gray-25: #f6f6fa;
+	--rs-raw-gray-50: #f3f3f8;
+	--rs-raw-gray-100: #ececf3;
+	--rs-raw-gray-200: #e6e6ef;
+	--rs-raw-gray-300: #c9c9d6;
+	--rs-raw-gray-400: #a7a7ba;
+	--rs-raw-gray-450: #8a8a9e;
+	--rs-raw-gray-500: #6a6a7c;
+	--rs-raw-gray-600: #5a5a6e;
+	--rs-raw-gray-700: #3a3a48;
+	--rs-raw-gray-800: #24242f;
+	--rs-raw-gray-850: #1b1b25;
+	--rs-raw-gray-900: #14141c;
+	--rs-raw-gray-925: #0c0c12;
+	--rs-raw-gray-950: #0b0b12;
+	--rs-raw-black: #000000;
+
+	/* Palette: Status */
+	--rs-raw-red-50: #fdecea;
+	--rs-raw-red-300: #ff9b93;
+	--rs-raw-red-700: #b42318;
+	--rs-raw-red-950: #2a1212;
+
+	--rs-raw-amber-50: #fff4db;
+	--rs-raw-amber-300: #ffd27a;
+	--rs-raw-amber-800: #7a4f00;
+	--rs-raw-amber-950: #261d0a;
+
+	/* Palette: Canvas stops */
+	--rs-raw-band-light-mid: #f5f5fb;
+	--rs-raw-band-light-end: #e7f8ef;
+	--rs-raw-band-dark-start: #0e0e1c;
+	--rs-raw-band-dark-mid: #08080d;
+	--rs-raw-band-dark-end: #07140e;
+
+	/* Raw Shadows & Translucent Values */
+	--rs-raw-scrim-light: rgba(11, 11, 18, 0.36);
+	--rs-raw-scrim-dark: rgba(0, 0, 0, 0.66);
+	--rs-raw-glass-light-bg: rgba(255, 255, 255, 0.55);
+	--rs-raw-glass-nav-light-bg: rgba(255, 255, 255, 0.82);
+	--rs-raw-glass-dark-bg: rgba(20, 20, 28, 0.55);
+	--rs-raw-glass-nav-dark-bg: rgba(20, 20, 28, 0.82);
+	--rs-raw-glass-edge-light: rgba(255, 255, 255, 0.85);
+	--rs-raw-glass-edge-dark: rgba(255, 255, 255, 0.1);
+	--rs-raw-glass-highlight: rgba(255, 255, 255, 0.95);
+	--rs-raw-glass-fab-highlight: rgba(255, 255, 255, 0.35);
+
+	--rs-raw-shadow-1-light:
+		0 1px 2px rgba(20, 20, 60, 0.06), 0 1px 1px rgba(20, 20, 60, 0.04);
+	--rs-raw-shadow-2-light: 0 6px 18px rgba(20, 20, 60, 0.08);
+	--rs-raw-shadow-3-light: 0 18px 48px rgba(20, 20, 60, 0.16);
+	--rs-raw-shadow-glass-light: 0 10px 30px rgba(20, 20, 60, 0.1);
+	--rs-raw-shadow-glass-dark: 0 10px 30px rgba(0, 0, 0, 0.5);
+	--rs-raw-shadow-nav-light:
+		0 2px 6px rgba(41, 43, 110, 0.06), 0 32px 70px -26px rgba(41, 43, 110, 0.42);
+	--rs-raw-shadow-nav-pill-light:
+		0 1px 2px rgba(16, 16, 40, 0.08), 0 4px 12px -4px rgba(41, 43, 110, 0.22);
+	--rs-raw-shadow-fab-drop: 0 16px 30px -14px rgba(41, 43, 110, 0.75);
+
+	/* ------------------------------------------------------------------------
+	   LAYER 2 — SEMANTIC TOKENS (Light Mode default)
+	   ------------------------------------------------------------------------ */
+	/* Brand & Accent */
+	--rs-brand: var(--rs-raw-indigo-500);
+	--rs-brand-strong: var(--rs-raw-indigo-600);
+	--rs-brand-ink: var(--rs-raw-indigo-600);
+	--rs-brand-tint: var(--rs-raw-indigo-50);
+	--rs-brand-tint-2: var(--rs-raw-indigo-100);
+	--rs-on-brand: var(--rs-raw-white);
+	--rs-accent: var(--rs-raw-mint-500);
+	--rs-accent-ink: var(--rs-raw-mint-700);
+	--rs-accent-tint: var(--rs-raw-mint-50);
+	--rs-hero: linear-gradient(135deg, var(--rs-brand), var(--rs-brand-strong));
+
+	/* Neutrals & Surfaces */
+	--rs-page: var(--rs-raw-gray-25);
+	--rs-band: linear-gradient(
+		120deg,
+		var(--rs-raw-indigo-50),
+		var(--rs-raw-band-light-mid) 55%,
+		var(--rs-raw-band-light-end)
+	);
+	--rs-surface: var(--rs-raw-white);
+	--rs-surface-2: var(--rs-raw-gray-50);
+	--rs-surface-3: var(--rs-raw-gray-100);
+	--rs-ink: var(--rs-raw-gray-950);
+	--rs-ink-muted: var(--rs-raw-gray-600);
+	--rs-ink-subtle: var(--rs-raw-gray-500);
+	--rs-line: var(--rs-raw-gray-200);
+	--rs-line-strong: var(--rs-raw-gray-300);
+	--rs-scrim: var(--rs-raw-scrim-light);
+
+	/* Status */
+	--rs-success-ink: var(--rs-raw-mint-700);
+	--rs-success-bg: var(--rs-raw-mint-50);
+	--rs-danger-ink: var(--rs-raw-red-700);
+	--rs-danger-bg: var(--rs-raw-red-50);
+	--rs-warning-ink: var(--rs-raw-amber-800);
+	--rs-warning-bg: var(--rs-raw-amber-50);
+	--rs-info-ink: var(--rs-brand-ink);
+	--rs-info-bg: var(--rs-brand-tint);
+	--rs-neutral-ink: var(--rs-ink-muted);
+	--rs-neutral-bg: var(--rs-surface-2);
+
+	/* Glass (functional layers only: bottom nav, rail, top bar, sheet, menu cepat, popover, toast) */
+	--rs-glass-bg: var(--rs-raw-glass-light-bg);
+	--rs-glass-nav-bg: var(--rs-raw-glass-nav-light-bg);
+	--rs-glass-edge: var(--rs-raw-glass-edge-light);
+	--rs-glass-blur: blur(28px) saturate(175%);
+	--rs-scrim-blur: blur(6px);
+	--rs-glass-shadow:
+		var(--rs-raw-shadow-glass-light), inset 0 1px 0 var(--rs-glass-edge);
+	--rs-glass-fallback: color-mix(in srgb, var(--rs-surface) 96%, transparent);
+
+	/* Typography (05 §2, rem-based) */
+	--rs-font-sans:
+		var(--font-plus-jakarta-sans, "Plus Jakarta Sans"), system-ui,
+		-apple-system, "Segoe UI", Roboto, sans-serif;
+	--rs-text-display: 2.125rem;
+	--rs-leading-display: 2.5rem;
+	--rs-tracking-display: -0.06875rem;
+	--rs-text-display-sm: 1.875rem;
+	--rs-leading-display-sm: 2.25rem;
+	--rs-text-title-1: 1.75rem;
+	--rs-leading-title-1: 2.125rem;
+	--rs-tracking-title-1: -0.0375rem;
+	--rs-text-title-2: 1.375rem;
+	--rs-leading-title-2: 1.75rem;
+	--rs-tracking-title-2: -0.01875rem;
+	--rs-text-title-3: 1.125rem;
+	--rs-leading-title-3: 1.5rem;
+	--rs-tracking-title-3: -0.0125rem;
+	--rs-text-headline: 0.9375rem;
+	--rs-leading-headline: 1.25rem;
+	--rs-text-body: 0.9375rem;
+	--rs-leading-body: 1.375rem;
+	--rs-text-body-desktop: 0.875rem;
+	--rs-leading-body-desktop: 1.3125rem;
+	--rs-text-callout: 0.875rem;
+	--rs-leading-callout: 1.25rem;
+	--rs-text-subhead: 0.8125rem;
+	--rs-leading-subhead: 1.125rem;
+	--rs-text-footnote: 0.75rem;
+	--rs-leading-footnote: 1rem;
+	--rs-tracking-footnote: 0.00625rem;
+	--rs-text-eyebrow: 0.75rem;
+	--rs-leading-eyebrow: 1rem;
+	--rs-tracking-eyebrow: 0.08em;
+	--rs-text-caption: 0.6875rem;
+	--rs-leading-caption: 0.875rem;
+	--rs-tracking-caption: 0.0125rem;
+
+	/* Spacing (05 §3, 4px base) */
+	--rs-space-0-5: 0.125rem;
+	--rs-space-1: 0.25rem;
+	--rs-space-2: 0.5rem;
+	--rs-space-3: 0.75rem;
+	--rs-space-4: 1rem;
+	--rs-space-5: 1.25rem;
+	--rs-space-6: 1.5rem;
+	--rs-space-8: 2rem;
+	--rs-space-10: 2.5rem;
+	--rs-space-12: 3rem;
+	--rs-space-16: 4rem;
+
+	/* Sizing */
+	--rs-touch-min: 2.75rem;
+	--rs-btn-h-sm: 2.25rem;
+	--rs-btn-h-md: 2.75rem;
+	--rs-btn-h-lg: 3.25rem;
+	--rs-field-h: 3rem;
+	--rs-topbar-h-sm: 4rem;
+	--rs-topbar-h-lg: 4.75rem;
+	--rs-nav-h: 3.875rem;
+	--rs-fab-size: 3.5rem;
+	--rs-rail-w: 6rem;
+	--rs-sidebar-w: 16rem;
+	--rs-content-max: 90rem;
+
+	/* Radius (05 §4) */
+	--rs-radius-xs: 0.5rem;
+	--rs-radius-sm: 0.625rem;
+	--rs-radius-md: 0.875rem;
+	--rs-radius-lg: 1.25rem;
+	--rs-radius-xl: 1.5rem;
+	--rs-radius-2xl: 1.875rem;
+	--rs-radius-full: 9999px;
+
+	/* Elevation / Shadows (05 §4 & §10) */
+	--rs-shadow-1: var(--rs-raw-shadow-1-light);
+	--rs-shadow-2: var(--rs-raw-shadow-2-light);
+	--rs-shadow-3: var(--rs-raw-shadow-3-light);
+	--rs-shadow-nav:
+		inset 0 1px 0 var(--rs-raw-glass-highlight), var(--rs-raw-shadow-nav-light);
+	--rs-shadow-nav-pill: var(--rs-raw-shadow-nav-pill-light);
+	--rs-shadow-fab:
+		inset 0 1px 0 var(--rs-raw-glass-fab-highlight),
+		0 0 0 4px color-mix(in srgb, var(--rs-brand) 14%, transparent),
+		var(--rs-raw-shadow-fab-drop);
+	--rs-shadow-fab-active:
+		inset 0 1px 0 var(--rs-raw-glass-fab-highlight),
+		0 0 0 4px color-mix(in srgb, var(--rs-brand) 40%, transparent),
+		var(--rs-raw-shadow-fab-drop);
+
+	/* Focus Ring (05 §4 & §7) */
+	--rs-focus-color: var(--rs-brand);
+	--rs-focus-width: 2px;
+	--rs-focus-offset: 2px;
+
+	/* Motion (05 §9 & docs-impl/eisd/motion.md) */
+	--rs-ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+	--rs-ease-standard: cubic-bezier(0.2, 0.8, 0.2, 1);
+	--rs-ease-spring: cubic-bezier(0.34, 1.4, 0.64, 1);
+	--rs-ease-exit: cubic-bezier(0.4, 0, 1, 1);
+	--rs-dur-instant: 120ms;
+	--rs-dur-fast: 160ms;
+	--rs-dur-base: 240ms;
+	--rs-dur-scrim: 250ms;
+	--rs-dur-slow: 340ms;
+	--rs-dur-popup: 450ms;
+	--rs-dur-enter: 480ms;
+	--rs-dur-skeleton: 1400ms;
+	--rs-stagger-step: 40ms;
+}
+
+/* ------------------------------------------------------------------------
+   LAYER 3 — COMPONENT TOKENS (derived strictly from Layer 2)
+   Re-evaluated on :root, theme containers, and scoped token overrides so
+   dark/lite/brand overrides always cascade to every component.
+   ------------------------------------------------------------------------ */
+:root,
+.dark,
+[data-theme],
+[data-lite],
+[data-rs-scope] {
+	/* Button */
+	--rs-btn-primary-bg: var(--rs-brand);
+	--rs-btn-primary-hover: var(--rs-brand-strong);
+	--rs-btn-primary-fg: var(--rs-on-brand);
+	--rs-btn-secondary-bg: var(--rs-surface);
+	--rs-btn-secondary-border: var(--rs-line-strong);
+	--rs-btn-secondary-fg: var(--rs-ink);
+	--rs-btn-secondary-hover: var(--rs-brand-tint-2);
+	--rs-btn-tonal-bg: var(--rs-brand-tint);
+	--rs-btn-tonal-fg: var(--rs-brand-ink);
+	--rs-btn-tonal-hover: var(--rs-brand-tint-2);
+	--rs-btn-ghost-fg: var(--rs-ink);
+	--rs-btn-ghost-hover: var(--rs-brand-tint-2);
+	--rs-btn-danger-bg: var(--rs-danger-bg);
+	--rs-btn-danger-fg: var(--rs-danger-ink);
+	--rs-btn-danger-border: var(--rs-danger-ink);
+
+	/* Field */
+	--rs-field-bg: var(--rs-surface);
+	--rs-field-readonly-bg: var(--rs-surface-2);
+	--rs-field-border: var(--rs-line-strong);
+	--rs-field-border-focus: var(--rs-brand);
+	--rs-field-border-error: var(--rs-danger-ink);
+	--rs-field-fg: var(--rs-ink);
+	--rs-field-placeholder: var(--rs-ink-subtle);
+	--rs-field-radius: var(--rs-radius-md);
+
+	/* Card (opaque content surface per 05 §1.4) */
+	--rs-card-bg: var(--rs-surface);
+	--rs-card-border: var(--rs-line);
+	--rs-card-radius: var(--rs-radius-xl);
+	--rs-card-shadow: var(--rs-shadow-1);
+	--rs-card-shadow-hover: var(--rs-shadow-2);
+
+	/* ListRow */
+	--rs-row-bg: transparent;
+	--rs-row-hover-bg: var(--rs-brand-tint-2);
+	--rs-row-divider: var(--rs-line);
+	--rs-row-tile-bg: var(--rs-brand-tint);
+	--rs-row-tile-fg: var(--rs-brand-ink);
+
+	/* Chip */
+	--rs-chip-bg: var(--rs-surface);
+	--rs-chip-border: var(--rs-line-strong);
+	--rs-chip-fg: var(--rs-ink);
+	--rs-chip-active-bg: var(--rs-brand-tint);
+	--rs-chip-active-fg: var(--rs-brand-ink);
+	--rs-chip-active-border: var(--rs-brand);
+
+	/* Segmented */
+	--rs-seg-track-bg: var(--rs-surface-3);
+	--rs-seg-pill-bg: var(--rs-surface);
+	--rs-seg-pill-shadow: var(--rs-shadow-1);
+	--rs-seg-fg: var(--rs-ink-muted);
+	--rs-seg-active-fg: var(--rs-ink);
+
+	/* Sheet & Dialog */
+	--rs-sheet-bg: var(--rs-glass-bg);
+	--rs-sheet-border: var(--rs-glass-edge);
+	--rs-sheet-shadow: var(--rs-shadow-3);
+	--rs-sheet-handle: var(--rs-line-strong);
+	--rs-dialog-bg: var(--rs-surface);
+	--rs-dialog-border: var(--rs-line);
+	--rs-dialog-shadow: var(--rs-shadow-3);
+
+	/* Toast */
+	--rs-toast-bg: var(--rs-ink);
+	--rs-toast-fg: var(--rs-surface);
+	--rs-toast-shadow: var(--rs-shadow-3);
+
+	/* Table */
+	--rs-table-bg: var(--rs-surface);
+	--rs-table-head-bg: var(--rs-surface-2);
+	--rs-table-row-alt: var(--rs-surface-2);
+	--rs-table-row-hover: var(--rs-brand-tint-2);
+	--rs-table-border: var(--rs-line);
+
+	/* Skeleton */
+	--rs-skeleton-bg: var(--rs-surface-3);
+	--rs-skeleton-sheen: color-mix(in srgb, var(--rs-surface) 60%, transparent);
+
+	/* Stepper */
+	--rs-stepper-idle-bg: var(--rs-surface-3);
+	--rs-stepper-idle-fg: var(--rs-ink-muted);
+	--rs-stepper-active-bg: var(--rs-brand);
+	--rs-stepper-active-fg: var(--rs-on-brand);
+	--rs-stepper-done-bg: var(--rs-accent-tint);
+	--rs-stepper-done-fg: var(--rs-accent-ink);
+	--rs-stepper-line: var(--rs-line);
+
+	/* Shell: Bottom Nav, Menu Cepat, Rail, Top Bar */
+	--rs-nav-bg: var(--rs-glass-nav-bg);
+	--rs-nav-border: var(--rs-glass-edge);
+	--rs-nav-pill-bg: var(--rs-surface);
+	--rs-nav-fg: var(--rs-ink-muted);
+	--rs-nav-active-fg: var(--rs-brand-ink);
+	--rs-fab-bg: linear-gradient(
+		150deg,
+		color-mix(in srgb, var(--rs-brand) 78%, var(--rs-raw-white)),
+		var(--rs-brand) 55%,
+		var(--rs-brand-strong) 100%
+	);
+	--rs-fab-fg: var(--rs-on-brand);
+	--rs-rail-bg: var(--rs-glass-bg);
+	--rs-rail-border: var(--rs-glass-edge);
+	--rs-rail-active-bg: var(--rs-brand);
+	--rs-rail-active-fg: var(--rs-on-brand);
+	--rs-topbar-bg: var(--rs-glass-bg);
+	--rs-topbar-border: var(--rs-glass-edge);
+}
+
+/* ==========================================================================
+   DARK THEME OVERRIDES (05 §1 & §4)
+   ========================================================================== */
+.dark,
+[data-theme="dark"] {
+	color-scheme: dark;
+
+	--rs-brand: var(--rs-raw-indigo-300);
+	--rs-brand-strong: var(--rs-raw-indigo-200);
+	--rs-brand-ink: var(--rs-raw-indigo-150);
+	--rs-brand-tint: var(--rs-raw-indigo-950);
+	--rs-brand-tint-2: var(--rs-raw-indigo-900);
+	--rs-on-brand: var(--rs-raw-gray-950);
+	--rs-accent: var(--rs-raw-mint-500);
+	--rs-accent-ink: var(--rs-raw-mint-500);
+	--rs-accent-tint: var(--rs-raw-mint-950);
+
+	--rs-page: var(--rs-raw-black);
+	--rs-band: linear-gradient(
+		120deg,
+		var(--rs-raw-band-dark-start),
+		var(--rs-raw-band-dark-mid) 55%,
+		var(--rs-raw-band-dark-end)
+	);
+	--rs-surface: var(--rs-raw-gray-925);
+	--rs-surface-2: var(--rs-raw-gray-900);
+	--rs-surface-3: var(--rs-raw-gray-850);
+	--rs-ink: var(--rs-raw-white);
+	--rs-ink-muted: var(--rs-raw-gray-400);
+	--rs-ink-subtle: var(--rs-raw-gray-450);
+	--rs-line: var(--rs-raw-gray-800);
+	--rs-line-strong: var(--rs-raw-gray-700);
+	--rs-scrim: var(--rs-raw-scrim-dark);
+
+	--rs-success-ink: var(--rs-raw-mint-500);
+	--rs-success-bg: var(--rs-raw-mint-950);
+	--rs-danger-ink: var(--rs-raw-red-300);
+	--rs-danger-bg: var(--rs-raw-red-950);
+	--rs-warning-ink: var(--rs-raw-amber-300);
+	--rs-warning-bg: var(--rs-raw-amber-950);
+
+	--rs-glass-bg: var(--rs-raw-glass-dark-bg);
+	--rs-glass-nav-bg: var(--rs-raw-glass-nav-dark-bg);
+	--rs-glass-edge: var(--rs-raw-glass-edge-dark);
+	--rs-glass-shadow:
+		var(--rs-raw-shadow-glass-dark), inset 0 1px 0 var(--rs-glass-edge);
+
+	/* Elevation in dark mode uses surface + border, not drop shadows (05 §4) */
+	--rs-shadow-1: none;
+	--rs-shadow-2: none;
+	--rs-shadow-3: var(--rs-raw-shadow-glass-dark);
+	--rs-shadow-nav: var(--rs-raw-shadow-glass-dark);
+	--rs-shadow-nav-pill: none;
+
+	--rs-focus-color: var(--rs-brand-ink);
+	--rs-seg-pill-bg: var(--rs-surface-2);
+	--rs-nav-pill-bg: var(--rs-surface-3);
+	--rs-toast-bg: var(--rs-surface-3);
+	--rs-toast-fg: var(--rs-ink);
+}
+
+/* ==========================================================================
+   MODE RINGAN (html.lite / [data-lite="true"]) — disables ALL blur & motion
+   ========================================================================== */
+[data-lite="true"],
+html.lite {
+	--rs-glass-bg: var(--rs-surface);
+	--rs-glass-nav-bg: var(--rs-surface);
+	--rs-glass-edge: var(--rs-line);
+	--rs-glass-blur: none;
+	--rs-scrim-blur: none;
+	--rs-glass-shadow: var(--rs-shadow-1);
+	--rs-dur-instant: 0ms;
+	--rs-dur-fast: 0ms;
+	--rs-dur-base: 0ms;
+	--rs-dur-scrim: 0ms;
+	--rs-dur-slow: 0ms;
+	--rs-dur-popup: 0ms;
+	--rs-dur-enter: 0ms;
+	--rs-dur-skeleton: 0ms;
+	--rs-stagger-step: 0ms;
+}
+
+[data-lite="true"] *,
+[data-lite="true"] *::before,
+[data-lite="true"] *::after,
+html.lite *,
+html.lite *::before,
+html.lite *::after {
+	animation-duration: 0ms !important;
+	animation-iteration-count: 1 !important;
+	transition-duration: 0ms !important;
+	backdrop-filter: none !important;
+	-webkit-backdrop-filter: none !important;
+}
+
+/* ==========================================================================
+   ACCESSIBILITY MEDIA QUERIES (05 §1.4, §9 & 06 §10)
+   ========================================================================== */
+@media (prefers-reduced-transparency: reduce) {
+	:root,
+	.dark,
+	[data-theme="dark"] {
+		--rs-glass-bg: var(--rs-surface);
+		--rs-glass-nav-bg: var(--rs-surface);
+		--rs-glass-edge: var(--rs-line-strong);
+		--rs-glass-blur: none;
+		--rs-scrim-blur: none;
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	:root {
+		--rs-dur-instant: 120ms;
+		--rs-dur-fast: 150ms;
+		--rs-dur-base: 150ms;
+		--rs-dur-scrim: 150ms;
+		--rs-dur-slow: 150ms;
+		--rs-dur-popup: 150ms;
+		--rs-dur-enter: 150ms;
+		--rs-dur-skeleton: 0ms;
+		--rs-stagger-step: 0ms;
+	}
+}
+
+@media (prefers-contrast: more) {
+	:root,
+	.dark,
+	[data-theme="dark"] {
+		--rs-line: var(--rs-line-strong);
+		--rs-ink-subtle: var(--rs-ink-muted);
+		--rs-focus-width: 3px;
+	}
+}

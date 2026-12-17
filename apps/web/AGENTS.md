@@ -10,4 +10,4 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 ## RESORA frontend authority
 
-Follow [the repository instructions](../../AGENTS.md) and [the canonical design system](../../docs/design-system.md), including its linked verification contract. These project requirements apply alongside the generated Next.js guidance above.
+Follow [the repository instructions](../../AGENTS.md), `../../../rencana-redesain-resora/`, and `../../docs-impl/`. Never hard-code colors, spacing, radii, shadows, durations, or UI copy outside design tokens and glossary (`06 §2`). These project requirements apply alongside the generated Next.js guidance above.

@@ -70,3 +70,7 @@ temp
 
 # Dump database lokal (jangan pernah di-commit)
 .backup/
+
+# Storybook build & screenshot artifacts
+storybook-static/
+storybook-screenshots/
