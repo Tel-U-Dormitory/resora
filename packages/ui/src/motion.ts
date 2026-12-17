@@ -25,7 +25,8 @@ export const RS_DURATION_MS = {
 	enter: 480,
 	theme: 620,
 	skeleton: 1400,
-	toastAutoDismiss: 3500,
+	toastAutoDismiss: 10000,
+	toastActionAutoDismiss: 20000,
 	successFeedback: 1500,
 } as const;
 
@@ -110,9 +111,11 @@ export function runThemeReveal(
 			? document.activeElement.closest("button,[role='tab'],[role='radio']")
 			: null;
 	const rect = fallbackEl?.getBoundingClientRect();
-	const resolvedOrigin = origin ?? (rect
-		? { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 }
-		: null);
+	const resolvedOrigin =
+		origin ??
+		(rect
+			? { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 }
+			: null);
 	if (resolvedOrigin) {
 		document.documentElement.style.setProperty(
 			"--rs-theme-x",

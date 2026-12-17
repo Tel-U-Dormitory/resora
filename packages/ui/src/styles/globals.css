@@ -456,6 +456,97 @@
 	animation: rs-scrim-out var(--rs-dur-exit) var(--rs-ease-exit) both;
 }
 
+@keyframes rs-dialog-in {
+	from {
+		opacity: 0;
+		transform: translateY(14px) scale(0.94);
+	}
+	to {
+		opacity: 1;
+		transform: translateY(0) scale(1);
+	}
+}
+
+@keyframes rs-dialog-out {
+	from {
+		opacity: 1;
+		transform: translateY(0) scale(1);
+	}
+	to {
+		opacity: 0;
+		transform: translateY(10px) scale(0.95);
+	}
+}
+
+@keyframes rs-mascot-peek {
+	from {
+		opacity: 0;
+		transform: translateY(62%) scale(0.88);
+	}
+	to {
+		opacity: 1;
+		transform: translateY(0) scale(1);
+	}
+}
+
+@keyframes rs-mascot-hide {
+	from {
+		opacity: 1;
+		transform: translateY(0) scale(1);
+	}
+	to {
+		opacity: 0;
+		transform: translateY(58%) scale(0.88);
+	}
+}
+
+@keyframes rs-popup-appear {
+	from {
+		opacity: 0;
+		transform: translateY(6px);
+	}
+	to {
+		opacity: 1;
+		transform: translateY(0);
+	}
+}
+
+@keyframes rs-popup-wait {
+	from {
+		transform: translateX(-10%);
+	}
+	to {
+		transform: translateX(132%);
+	}
+}
+
+.rs-dialog-enter {
+	animation: rs-dialog-in var(--rs-dur-popup) var(--rs-ease-out) both;
+}
+
+.rs-dialog-exit {
+	animation: rs-dialog-out var(--rs-dur-exit) var(--rs-ease-exit) both;
+}
+
+.rs-mascot-enter {
+	transform-origin: 50% 88%;
+	animation: rs-mascot-peek var(--rs-dur-enter) var(--rs-ease-spring)
+		var(--rs-dur-instant) both;
+}
+
+.rs-mascot-exit {
+	transform-origin: 50% 88%;
+	animation: rs-mascot-hide var(--rs-dur-flyout) var(--rs-ease-exit) both;
+}
+
+.rs-popup-appear {
+	animation: rs-popup-appear var(--rs-dur-slow) var(--rs-ease-out) both;
+}
+
+.rs-popup-wait {
+	animation: rs-popup-wait var(--rs-dur-skeleton) ease-in-out infinite alternate;
+}
+
 @keyframes rs-theme-reveal {
 	from {
 		clip-path: circle(0 at var(--rs-theme-x, 50%) var(--rs-theme-y, 50%));
@@ -544,6 +635,27 @@ html.lite .rs-skeleton::after {
 	display: none;
 }
 
+[data-lite="true"] .rs-dialog-enter,
+[data-lite="true"] .rs-dialog-exit,
+[data-lite="true"] .rs-mascot-enter,
+[data-lite="true"] .rs-mascot-exit,
+[data-lite="true"] .rs-popup-appear,
+[data-lite="true"] .rs-popup-wait,
+[data-lite="true"] .rs-scrim-enter,
+[data-lite="true"] .rs-scrim-exit,
+[data-lite="true"] .rs-page-enter > *,
+html.lite .rs-dialog-enter,
+html.lite .rs-dialog-exit,
+html.lite .rs-mascot-enter,
+html.lite .rs-mascot-exit,
+html.lite .rs-popup-appear,
+html.lite .rs-popup-wait,
+html.lite .rs-scrim-enter,
+html.lite .rs-scrim-exit,
+html.lite .rs-page-enter > * {
+	animation: none;
+}
+
 @media (prefers-reduced-motion: reduce) {
 	.rs-skeleton::after {
 		animation: none;
@@ -552,7 +664,15 @@ html.lite .rs-skeleton::after {
 	.rs-page-enter > *,
 	.rs-flyout-enter,
 	.rs-quick-menu,
-	.rs-quick-item {
+	.rs-quick-item,
+	.rs-dialog-enter,
+	.rs-dialog-exit,
+	.rs-mascot-enter,
+	.rs-mascot-exit,
+	.rs-popup-appear,
+	.rs-popup-wait,
+	.rs-scrim-enter,
+	.rs-scrim-exit {
 		animation-name: none;
 	}
 }

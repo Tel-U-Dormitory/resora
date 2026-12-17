@@ -13,19 +13,14 @@ import {
 	UsersThree,
 } from "@phosphor-icons/react";
 import { Badge } from "@resora/ui/components/badge";
-import { Dialog } from "@resora/ui/components/dialog";
 import { Segmented } from "@resora/ui/components/segmented";
 import { Sheet } from "@resora/ui/components/sheet";
 import type { Route } from "next";
 import { useRouter } from "next/navigation";
 import * as React from "react";
-import { authClient } from "@/lib/auth-client";
+import { LogoutDialog } from "@/components/logout-dialog";
 import { hasPermission } from "@/lib/rbac";
-import {
-	CURRENT_APP_VERSION,
-	WHATS_NEW_STORAGE_KEY,
-} from "@/lib/whats-new";
-import { clearClientCache } from "@/utils/trpc";
+import { CURRENT_APP_VERSION, WHATS_NEW_STORAGE_KEY } from "@/lib/whats-new";
 import { useAccess, useThemeSettings } from "./providers";
 import { WhatsNewSheet } from "./whats-new-sheet";
 
@@ -43,12 +38,11 @@ export interface AccountSheetProps {
  */
 export function AccountSheet({ open, onOpenChange }: AccountSheetProps) {
 	const router = useRouter();
-	const { access, refetch } = useAccess();
+	const { access } = useAccess();
 	const { theme, liteMode, setTheme, setLiteMode } = useThemeSettings();
 	const [whatsNewOpen, setWhatsNewOpen] = React.useState(false);
 	const [hasUnreadRelease, setHasUnreadRelease] = React.useState(false);
 	const [logoutOpen, setLogoutOpen] = React.useState(false);
-	const [signingOut, setSigningOut] = React.useState(false);
 
 	const canViewIdCard = hasPermission(access, "identity_card.view");
 	const hasDtPortal = hasPermission(access, "dt.portal");
@@ -62,20 +56,6 @@ export function AccountSheet({ open, onOpenChange }: AccountSheetProps) {
 			setHasUnreadRelease(false);
 		}
 	}, [open]);
-
-	async function handleSignOut() {
-		setSigningOut(true);
-		try {
-			await authClient.signOut();
-			clearClientCache();
-			await refetch();
-			onOpenChange(false);
-			router.replace("/masuk" as Route);
-		} finally {
-			setSigningOut(false);
-			setLogoutOpen(false);
-		}
-	}
 
 	function goTo(href: Route) {
 		onOpenChange(false);
@@ -106,7 +86,7 @@ export function AccountSheet({ open, onOpenChange }: AccountSheetProps) {
 								{access.displayName || "Pengguna"}
 							</p>
 							<div className="mt-1 flex flex-wrap items-center gap-1.5">
-								<span className="inline-flex items-center rounded-rs-full bg-[var(--rs-surface)] px-2.5 py-0.5 rs-text-caption font-bold text-[var(--rs-brand-ink)] shadow-[var(--rs-shadow-nav-pill)]">
+								<span className="rs-text-caption inline-flex items-center rounded-rs-full bg-[var(--rs-surface)] px-2.5 py-0.5 font-bold text-[var(--rs-brand-ink)] shadow-[var(--rs-shadow-nav-pill)]">
 									{access.accountBadge}
 								</span>
 							</div>
@@ -135,7 +115,7 @@ export function AccountSheet({ open, onOpenChange }: AccountSheetProps) {
 						<span className="rs-text-headline flex-1 text-[var(--rs-brand-ink)]">
 							Apa yang baru
 						</span>
-						<span className="inline-flex items-center rounded-rs-full bg-[var(--rs-brand)] px-3 py-1 rs-text-footnote font-bold text-[var(--rs-on-brand)]">
+						<span className="rs-text-footnote inline-flex items-center rounded-rs-full bg-[var(--rs-brand)] px-3 py-1 font-bold text-[var(--rs-on-brand)]">
 							{CURRENT_APP_VERSION}
 						</span>
 					</button>
@@ -170,7 +150,7 @@ export function AccountSheet({ open, onOpenChange }: AccountSheetProps) {
 						<button
 							type="button"
 							onClick={() => setLiteMode(!liteMode)}
-							className="flex min-h-13 w-full cursor-pointer items-center gap-3 rounded-rs-md bg-[var(--rs-account-row-bg)] px-3.5 text-left rs-text-callout font-semibold text-[var(--rs-ink)] transition-[background-color,transform] duration-[var(--rs-dur-press)] hover:bg-[var(--rs-brand-tint)] active:scale-[0.98]"
+							className="rs-text-callout flex min-h-13 w-full cursor-pointer items-center gap-3 rounded-rs-md bg-[var(--rs-account-row-bg)] px-3.5 text-left font-semibold text-[var(--rs-ink)] transition-[background-color,transform] duration-[var(--rs-dur-press)] hover:bg-[var(--rs-brand-tint)] active:scale-[0.98]"
 						>
 							<span className="inline-flex size-8.5 shrink-0 items-center justify-center rounded-rs-full bg-[var(--rs-brand-tint)] text-[var(--rs-brand-ink)]">
 								<Lightning size={16} weight="bold" aria-hidden="true" />
@@ -185,7 +165,7 @@ export function AccountSheet({ open, onOpenChange }: AccountSheetProps) {
 							<button
 								type="button"
 								onClick={() => goTo("/saya" as Route)}
-								className="flex min-h-13 w-full cursor-pointer items-center gap-3 rounded-rs-md bg-[var(--rs-account-row-bg)] px-3.5 text-left rs-text-callout font-semibold text-[var(--rs-ink)] transition-[background-color,transform] duration-[var(--rs-dur-press)] hover:bg-[var(--rs-brand-tint)] active:scale-[0.98]"
+								className="rs-text-callout flex min-h-13 w-full cursor-pointer items-center gap-3 rounded-rs-md bg-[var(--rs-account-row-bg)] px-3.5 text-left font-semibold text-[var(--rs-ink)] transition-[background-color,transform] duration-[var(--rs-dur-press)] hover:bg-[var(--rs-brand-tint)] active:scale-[0.98]"
 							>
 								<span className="inline-flex size-8.5 shrink-0 items-center justify-center rounded-rs-full bg-[var(--rs-brand-tint)] text-[var(--rs-brand-ink)]">
 									<IdentificationCard
@@ -207,7 +187,7 @@ export function AccountSheet({ open, onOpenChange }: AccountSheetProps) {
 							<button
 								type="button"
 								onClick={() => goTo("/kegiatan" as Route)}
-								className="flex min-h-13 w-full cursor-pointer items-center gap-3 rounded-rs-md bg-[var(--rs-account-row-bg)] px-3.5 text-left rs-text-callout font-semibold text-[var(--rs-ink)] transition-[background-color,transform] duration-[var(--rs-dur-press)] hover:bg-[var(--rs-brand-tint)] active:scale-[0.98]"
+								className="rs-text-callout flex min-h-13 w-full cursor-pointer items-center gap-3 rounded-rs-md bg-[var(--rs-account-row-bg)] px-3.5 text-left font-semibold text-[var(--rs-ink)] transition-[background-color,transform] duration-[var(--rs-dur-press)] hover:bg-[var(--rs-brand-tint)] active:scale-[0.98]"
 							>
 								<span className="inline-flex size-8.5 shrink-0 items-center justify-center rounded-rs-full bg-[var(--rs-brand-tint)] text-[var(--rs-brand-ink)]">
 									<UsersThree size={16} weight="bold" aria-hidden="true" />
@@ -224,7 +204,7 @@ export function AccountSheet({ open, onOpenChange }: AccountSheetProps) {
 						<button
 							type="button"
 							onClick={() => goTo("/saya" as Route)}
-							className="flex min-h-13 w-full cursor-pointer items-center gap-3 rounded-rs-md bg-[var(--rs-account-row-bg)] px-3.5 text-left rs-text-callout font-semibold text-[var(--rs-ink)] transition-[background-color,transform] duration-[var(--rs-dur-press)] hover:bg-[var(--rs-brand-tint)] active:scale-[0.98]"
+							className="rs-text-callout flex min-h-13 w-full cursor-pointer items-center gap-3 rounded-rs-md bg-[var(--rs-account-row-bg)] px-3.5 text-left font-semibold text-[var(--rs-ink)] transition-[background-color,transform] duration-[var(--rs-dur-press)] hover:bg-[var(--rs-brand-tint)] active:scale-[0.98]"
 						>
 							<span className="inline-flex size-8.5 shrink-0 items-center justify-center rounded-rs-full bg-[var(--rs-brand-tint)] text-[var(--rs-brand-ink)]">
 								<GearSix size={16} weight="bold" aria-hidden="true" />
@@ -240,7 +220,7 @@ export function AccountSheet({ open, onOpenChange }: AccountSheetProps) {
 						<button
 							type="button"
 							onClick={() => setLogoutOpen(true)}
-							className="mt-1 flex min-h-13 w-full cursor-pointer items-center gap-3 rounded-rs-md bg-[var(--rs-danger-bg)] px-3.5 text-left rs-text-callout font-bold text-[var(--rs-danger-ink)] transition-[opacity,transform] duration-[var(--rs-dur-press)] hover:opacity-90 active:scale-[0.98]"
+							className="rs-text-callout mt-1 flex min-h-13 w-full cursor-pointer items-center gap-3 rounded-rs-md bg-[var(--rs-danger-bg)] px-3.5 text-left font-bold text-[var(--rs-danger-ink)] transition-[opacity,transform] duration-[var(--rs-dur-press)] hover:opacity-90 active:scale-[0.98]"
 						>
 							<span className="inline-flex size-8.5 shrink-0 items-center justify-center rounded-rs-full bg-[var(--rs-surface)] text-[var(--rs-danger-ink)]">
 								<SignOut size={16} weight="bold" aria-hidden="true" />
@@ -253,15 +233,10 @@ export function AccountSheet({ open, onOpenChange }: AccountSheetProps) {
 
 			<WhatsNewSheet open={whatsNewOpen} onOpenChange={setWhatsNewOpen} />
 
-			<Dialog
+			<LogoutDialog
 				open={logoutOpen}
 				onOpenChange={setLogoutOpen}
-				title="Keluar dari akun ini?"
-				description="Kamu perlu masuk kembali dengan NIM atau username untuk membuka ruang kerja."
-				confirmLabel="Keluar"
-				confirmTone="danger"
-				confirmLoading={signingOut}
-				onConfirm={handleSignOut}
+				onBeforeRedirect={() => onOpenChange(false)}
 			/>
 		</>
 	);

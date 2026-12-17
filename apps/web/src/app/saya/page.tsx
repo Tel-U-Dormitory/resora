@@ -12,20 +12,18 @@ import {
 import { Badge } from "@resora/ui/components/badge";
 import { Button } from "@resora/ui/components/button";
 import { Card, CardBody } from "@resora/ui/components/card";
-import { Dialog } from "@resora/ui/components/dialog";
 import { ListRow } from "@resora/ui/components/list-row";
 import { Segmented } from "@resora/ui/components/segmented";
 import type { Route } from "next";
 import { useRouter } from "next/navigation";
 import * as React from "react";
 import { AccountSheet } from "@/components/account-sheet";
+import { LogoutDialog } from "@/components/logout-dialog";
 import { useAccess, useThemeSettings } from "@/components/providers";
 import { RouteGuard } from "@/components/route-guard";
 import { WhatsNewSheet } from "@/components/whats-new-sheet";
-import { authClient } from "@/lib/auth-client";
 import { hasPermission } from "@/lib/rbac";
 import { CURRENT_APP_VERSION } from "@/lib/whats-new";
-import { clearClientCache } from "@/utils/trpc";
 
 /**
  * EISD-exact `#settings` full-width layout (`step_77.png`):
@@ -36,28 +34,14 @@ import { clearClientCache } from "@/utils/trpc";
  */
 export default function SayaPage() {
 	const router = useRouter();
-	const { access, refetch } = useAccess();
+	const { access } = useAccess();
 	const { theme, liteMode, setTheme, setLiteMode } = useThemeSettings();
 	const [accountSheetOpen, setAccountSheetOpen] = React.useState(false);
 	const [whatsNewOpen, setWhatsNewOpen] = React.useState(false);
 	const [logoutOpen, setLogoutOpen] = React.useState(false);
-	const [signingOut, setSigningOut] = React.useState(false);
 
 	const canViewIdCard = hasPermission(access, "identity_card.view");
 	const hasDtPortal = hasPermission(access, "dt.portal");
-
-	async function handleSignOut() {
-		setSigningOut(true);
-		try {
-			await authClient.signOut();
-			clearClientCache();
-			await refetch();
-			router.replace("/masuk" as Route);
-		} finally {
-			setSigningOut(false);
-			setLogoutOpen(false);
-		}
-	}
 
 	return (
 		<RouteGuard title="Saya">
@@ -171,7 +155,7 @@ export default function SayaPage() {
 						title="Apa yang baru"
 						meta="Lihat daftar pembaruan antarmuka dan fitur RESORA"
 						trailing={
-							<span className="inline-flex items-center rounded-rs-full bg-[var(--rs-brand)] px-2.5 py-0.5 rs-text-footnote font-bold text-[var(--rs-on-brand)]">
+							<span className="rs-text-footnote inline-flex items-center rounded-rs-full bg-[var(--rs-brand)] px-2.5 py-0.5 font-bold text-[var(--rs-on-brand)]">
 								{CURRENT_APP_VERSION}
 							</span>
 						}
@@ -230,16 +214,7 @@ export default function SayaPage() {
 
 				<WhatsNewSheet open={whatsNewOpen} onOpenChange={setWhatsNewOpen} />
 
-				<Dialog
-					open={logoutOpen}
-					onOpenChange={setLogoutOpen}
-					title="Keluar dari akun ini?"
-					description="Kamu perlu masuk kembali dengan NIM atau username untuk membuka ruang kerja."
-					confirmLabel="Keluar"
-					confirmTone="danger"
-					confirmLoading={signingOut}
-					onConfirm={handleSignOut}
-				/>
+				<LogoutDialog open={logoutOpen} onOpenChange={setLogoutOpen} />
 			</div>
 		</RouteGuard>
 	);

@@ -5,6 +5,7 @@ import { runThemeReveal } from "@resora/ui/motion";
 import { QueryClientProvider, useQuery } from "@tanstack/react-query";
 import * as React from "react";
 import { flushSync } from "react-dom";
+import { ResoraToaster } from "@/components/resora-toaster";
 import { type ResolvedAccess, resolveAccess } from "@/lib/rbac";
 import { queryClient, trpc } from "@/utils/trpc";
 
@@ -164,9 +165,7 @@ function SessionProvider({ children }: { children: React.ReactNode }) {
 	);
 
 	return (
-		<SessionContext.Provider value={value}>
-			{children}
-		</SessionContext.Provider>
+		<SessionContext.Provider value={value}>{children}</SessionContext.Provider>
 	);
 }
 
@@ -180,6 +179,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
 			<ThemeStateProvider>
 				<ToastProvider>
 					<SessionProvider>{children}</SessionProvider>
+					<ResoraToaster />
 				</ToastProvider>
 			</ThemeStateProvider>
 		</QueryClientProvider>

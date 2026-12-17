@@ -10,7 +10,7 @@ export {
 	cardVariants,
 } from "./card";
 export { Chip, type ChipProps, chipVariants } from "./chip";
-export { Dialog, type DialogProps } from "./dialog";
+export { Dialog, type DialogPhase, type DialogProps } from "./dialog";
 export { EmptyState, type EmptyStateProps } from "./empty-state";
 export {
 	Field,
