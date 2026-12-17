@@ -10,6 +10,7 @@ import {
 	ArrowDown,
 	ArrowLeft,
 	ArrowUp,
+	ChevronDown,
 	Copy,
 	Edit3,
 	Eye,
@@ -29,21 +30,22 @@ import { useState } from "react";
 import { toast } from "sonner";
 import {
 	DetailList,
-	ListGroup,
 	ListMessage,
-	ListRow,
 	ListSkeleton,
-	Segmented,
 	StatusDot,
 } from "@/components/native/list";
+import { AppBarMenu } from "@/components/native/page";
 import { Button } from "@/components/ui/button";
 import { trpc } from "@/utils/trpc";
 import { ConfirmSheet } from "../confirm-sheet";
 import {
+	CompactList,
+	CompactRow,
 	DataCard,
 	PenilaianCallout,
 	PenilaianStack,
 	PenilaianSurface,
+	SectionTabs,
 } from "../penilaian-shared";
 import { penilaianErrorMessage } from "../penilaian-ui";
 import { FormFillSection } from "./form-fill-section";
@@ -248,9 +250,82 @@ export function FormsManagerPanel({
 		const questionInputs = toInputs(form.questions);
 		const pubErrors = publishErrors(form, questionInputs);
 
+		const infoItems = [
+			{
+				label: "Responden & cakupan",
+				value: `${FORM_ROLE_LABELS[form.respondentRole]} · ${FORM_SCOPE_LABELS[form.targetScope]}`,
+			},
+			{
+				label: "Komponen & siklus",
+				value: `${FORM_COMPONENT_LABELS[form.linkedComponent]} · Siklus ${form.cycleNumber}`,
+			},
+			{
+				label: "Jendela pengisian",
+				value: `${formatFormDateTime(form.opensAt)} – ${formatFormDateTime(form.closesAt)}`,
+			},
+		];
+		const openPreview = () => {
+			setPreviewAnswers({});
+			setPreviewOpen(true);
+		};
+		const openSettings = () => {
+			setEditingForm(form);
+			setSettingsOpen(true);
+		};
+		const applyTemplate = (template: "SR_MABA" | "EXTERNAL_ASUS_DITMAWA") => {
+			if (form.questions.length) setConfirmTemplate(template);
+			else persistQuestions(buildScaleTemplateQuestions(template));
+		};
+		const canEditInfo = form.status !== "CLOSED" && !periodFinal;
+		const canEndForm = isPublished || (isDraft && !form.hasResponses);
+		const hasPublicLink = Boolean(
+			form.audience === "EXTERNAL" && form.publicToken,
+		);
+		// Phones: the same permitted actions, minus the primary one, in one menu.
+		const mobileMenu = [
+			...(canEditInfo
+				? [
+						{
+							label: "Ubah Info & Jadwal",
+							icon: <Edit3 aria-hidden="true" />,
+							onClick: openSettings,
+						},
+					]
+				: []),
+			...(hasPublicLink
+				? [
+						{
+							label: "Salin Tautan",
+							icon: <Copy aria-hidden="true" />,
+							onClick: () => void copyPublicLink(form.publicToken ?? ""),
+						},
+						{
+							label: "Bagikan Tautan",
+							icon: <Share2 aria-hidden="true" />,
+							onClick: () =>
+								void sharePublicLink(form.publicToken ?? "", form.title),
+						},
+					]
+				: []),
+			...(canEndForm
+				? [
+						{
+							label: isPublished ? "Tutup Formulir" : "Hapus Draft",
+							icon: isPublished ? (
+								<Lock aria-hidden="true" />
+							) : (
+								<Trash2 aria-hidden="true" />
+							),
+							danger: true,
+							onClick: () => setConfirmAction(isPublished ? "close" : "delete"),
+						},
+					]
+				: []),
+		];
+
 		return (
 			<PenilaianStack>
-				<div>
+				<div className="max-md:-my-1">
 					<Button
 						type="button"
 						variant="ghost"
@@ -262,38 +337,79 @@ export function FormsManagerPanel({
 					</Button>
 				</div>
 
-				<PenilaianSurface className="space-y-4">
-					<div className="flex flex-wrap items-start justify-between gap-3">
+				<PenilaianSurface className="flex flex-col gap-3 md:gap-4">
+					<div className="flex items-start justify-between gap-3 md:flex-wrap">
 						<div className="min-w-0 space-y-1">
-							<h2 className="text-foreground text-title">{form.title}</h2>
+							<h2 className="text-foreground text-subtitle md:text-title">
+								{form.title}
+							</h2>
 							{form.description && (
-								<p className="text-body text-text-secondary">
+								<p className="hidden text-body text-text-secondary md:block">
 									{form.description}
 								</p>
 							)}
 						</div>
-						<StatusDot tone={statusMeta.tone}>{statusMeta.label}</StatusDot>
+						<span className="shrink-0">
+							<StatusDot tone={statusMeta.tone}>{statusMeta.label}</StatusDot>
+						</span>
 					</div>
 
-					<DetailList
-						items={[
-							{
-								label: "Responden & cakupan",
-								value: `${FORM_ROLE_LABELS[form.respondentRole]} · ${FORM_SCOPE_LABELS[form.targetScope]}`,
-							},
-							{
-								label: "Komponen & siklus",
-								value: `${FORM_COMPONENT_LABELS[form.linkedComponent]} · Siklus ${form.cycleNumber}`,
-							},
-							{
-								label: "Jendela pengisian",
-								value: `${formatFormDateTime(form.opensAt)} – ${formatFormDateTime(form.closesAt)}`,
-							},
-						]}
-					/>
+					<details className="group md:hidden">
+						<summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 rounded-xl bg-surface-subtle px-3.5 font-medium text-caption text-foreground [&::-webkit-details-marker]:hidden">
+							Info & jadwal formulir
+							<ChevronDown
+								className="size-4 text-text-secondary transition-transform group-open:rotate-180 motion-reduce:transition-none"
+								aria-hidden="true"
+							/>
+						</summary>
+						<div className="space-y-2 pt-3">
+							{form.description && (
+								<p className="text-label text-text-secondary">
+									{form.description}
+								</p>
+							)}
+							<DetailList items={infoItems} />
+							{hasPublicLink && (
+								<p className="break-all font-mono text-caption text-text-secondary">
+									{buildPublicFormPath(form.publicToken ?? "")}
+								</p>
+							)}
+						</div>
+					</details>
+					<div className="hidden md:block">
+						<DetailList items={infoItems} />
+					</div>
+
+					<div className="flex items-center gap-2 md:hidden">
+						<Button
+							type="button"
+							size="sm"
+							variant="outline"
+							className="min-h-11 flex-1"
+							leftIcon={<Eye className="size-4" aria-hidden="true" />}
+							onClick={openPreview}
+						>
+							Pratinjau
+						</Button>
+						{isDraft && !periodFinal && (
+							<Button
+								type="button"
+								size="sm"
+								className="min-h-11 flex-1"
+								leftIcon={<Send className="size-4" aria-hidden="true" />}
+								disabled={publishMutation.isPending || pubErrors.length > 0}
+								onClick={() => setConfirmPublish(true)}
+							>
+								Publikasikan
+							</Button>
+						)}
+						{mobileMenu.length > 0 && (
+							<AppBarMenu items={mobileMenu} label="Aksi formulir lainnya" />
+						)}
+					</div>
 
 					{form.audience === "EXTERNAL" && form.publicToken && (
-						<div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-surface-subtle px-3.5 py-2.5">
+						<div className="hidden flex-wrap items-center justify-between gap-2 rounded-xl bg-surface-subtle px-3.5 py-2.5 md:flex">
 							<p className="min-w-0 flex-1 truncate font-mono text-caption text-text-secondary">
 								{buildPublicFormPath(form.publicToken)}
 							</p>
@@ -322,30 +438,24 @@ export function FormsManagerPanel({
 						</div>
 					)}
 
-					<div className="flex flex-wrap items-center justify-between gap-2 border-border border-t pt-3">
+					<div className="hidden flex-wrap items-center justify-between gap-2 border-border border-t pt-3 md:flex">
 						<div className="flex flex-wrap items-center gap-2">
 							<Button
 								type="button"
 								size="sm"
 								variant="outline"
 								leftIcon={<Eye className="size-4" aria-hidden="true" />}
-								onClick={() => {
-									setPreviewAnswers({});
-									setPreviewOpen(true);
-								}}
+								onClick={openPreview}
 							>
 								Pratinjau Soal
 							</Button>
-							{form.status !== "CLOSED" && !periodFinal && (
+							{canEditInfo && (
 								<Button
 									type="button"
 									size="sm"
 									variant="outline"
 									leftIcon={<Edit3 className="size-4" aria-hidden="true" />}
-									onClick={() => {
-										setEditingForm(form);
-										setSettingsOpen(true);
-									}}
+									onClick={openSettings}
 								>
 									Ubah Info & Jadwal
 								</Button>
@@ -353,7 +463,7 @@ export function FormsManagerPanel({
 						</div>
 
 						<div className="flex flex-wrap items-center gap-2">
-							{(isPublished || (isDraft && !form.hasResponses)) && (
+							{canEndForm && (
 								<Button
 									type="button"
 									size="sm"
@@ -388,7 +498,7 @@ export function FormsManagerPanel({
 					</div>
 				</PenilaianSurface>
 
-				<Segmented
+				<SectionTabs
 					label="Bagian detail formulir"
 					value={detailTab}
 					onChange={setDetailTab}
@@ -403,7 +513,7 @@ export function FormsManagerPanel({
 				/>
 
 				{detailTab === "questions" && (
-					<div className="space-y-4">
+					<div className="space-y-3 md:space-y-4">
 						{isDraft && pubErrors.length > 0 && (
 							<PenilaianCallout tone="warning" title="Syarat sebelum publikasi">
 								<ul className="mt-1 list-disc pl-4">
@@ -419,6 +529,7 @@ export function FormsManagerPanel({
 								<Button
 									type="button"
 									size="sm"
+									className="max-md:min-h-11 max-md:flex-1"
 									leftIcon={<Plus className="size-4" aria-hidden="true" />}
 									onClick={() =>
 										setQuestionEditor({
@@ -430,19 +541,35 @@ export function FormsManagerPanel({
 								>
 									Tambah Pertanyaan
 								</Button>
+								<span className="md:hidden">
+									<AppBarMenu
+										label="Pakai templat pertanyaan"
+										items={[
+											{
+												label: "Templat 20 Skala (SR/Maba)",
+												icon: <ListChecks aria-hidden="true" />,
+												disabled: saveQuestionsMutation.isPending,
+												onClick: () => applyTemplate("SR_MABA"),
+											},
+											{
+												label: "Templat 10 Skala (Eksternal)",
+												icon: <ListChecks aria-hidden="true" />,
+												disabled: saveQuestionsMutation.isPending,
+												onClick: () => applyTemplate("EXTERNAL_ASUS_DITMAWA"),
+											},
+										]}
+									/>
+								</span>
 								<Button
 									type="button"
 									size="sm"
 									variant="outline"
+									className="max-md:hidden"
 									leftIcon={
 										<ListChecks className="size-3.5" aria-hidden="true" />
 									}
 									disabled={saveQuestionsMutation.isPending}
-									onClick={() =>
-										form.questions.length
-											? setConfirmTemplate("SR_MABA")
-											: persistQuestions(buildScaleTemplateQuestions("SR_MABA"))
-									}
+									onClick={() => applyTemplate("SR_MABA")}
 								>
 									Templat 20 Skala (SR/Maba)
 								</Button>
@@ -450,17 +577,12 @@ export function FormsManagerPanel({
 									type="button"
 									size="sm"
 									variant="outline"
+									className="max-md:hidden"
 									leftIcon={
 										<ListChecks className="size-3.5" aria-hidden="true" />
 									}
 									disabled={saveQuestionsMutation.isPending}
-									onClick={() =>
-										form.questions.length
-											? setConfirmTemplate("EXTERNAL_ASUS_DITMAWA")
-											: persistQuestions(
-													buildScaleTemplateQuestions("EXTERNAL_ASUS_DITMAWA"),
-												)
-									}
+									onClick={() => applyTemplate("EXTERNAL_ASUS_DITMAWA")}
 								>
 									Templat 10 Skala (Eksternal)
 								</Button>
@@ -473,18 +595,18 @@ export function FormsManagerPanel({
 								description="Tambahkan pertanyaan manual atau pakai templat cepat di atas."
 							/>
 						) : (
-							<div className="space-y-2.5">
+							<div className="space-y-2 md:space-y-2.5">
 								{form.questions.map((q, index) => (
 									<PenilaianSurface
 										key={q.id}
-										className="flex items-start gap-3 p-3.5 sm:p-4"
+										className="flex items-start gap-3 p-3 sm:p-4"
 										padded={false}
 									>
 										<span className="mt-0.5 grid size-7 shrink-0 place-items-center rounded-lg bg-surface-subtle text-caption text-text-secondary tabular-nums">
 											{index + 1}
 										</span>
 										<div className="min-w-0 flex-1 space-y-0.5">
-											<p className="text-foreground text-subtitle">
+											<p className="font-semibold text-foreground text-label md:text-subtitle">
 												{q.title}
 												{q.required && (
 													<span className="ml-1 text-danger">*</span>
@@ -504,7 +626,57 @@ export function FormsManagerPanel({
 										</div>
 
 										{isDraft && (
-											<div className="flex shrink-0 items-center gap-0.5">
+											<span className="-my-1 -mr-1 shrink-0 md:hidden">
+												<AppBarMenu
+													label={`Aksi pertanyaan ${index + 1}`}
+													items={[
+														{
+															label: "Edit",
+															icon: <Edit3 aria-hidden="true" />,
+															onClick: () =>
+																setQuestionEditor({
+																	open: true,
+																	index,
+																	initial: questionInputs[index] ?? null,
+																}),
+														},
+														{
+															label: "Naikkan",
+															icon: <ArrowUp aria-hidden="true" />,
+															disabled:
+																index === 0 || saveQuestionsMutation.isPending,
+															onClick: () =>
+																persistQuestions(
+																	moveItem(questionInputs, index, -1),
+																),
+														},
+														{
+															label: "Turunkan",
+															icon: <ArrowDown aria-hidden="true" />,
+															disabled:
+																index === form.questions.length - 1 ||
+																saveQuestionsMutation.isPending,
+															onClick: () =>
+																persistQuestions(
+																	moveItem(questionInputs, index, 1),
+																),
+														},
+														{
+															label: "Hapus",
+															icon: <Trash2 aria-hidden="true" />,
+															danger: true,
+															disabled: saveQuestionsMutation.isPending,
+															onClick: () =>
+																persistQuestions(
+																	questionInputs.filter((_, i) => i !== index),
+																),
+														},
+													]}
+												/>
+											</span>
+										)}
+										{isDraft && (
+											<div className="hidden shrink-0 items-center gap-0.5 md:flex">
 												<button
 													type="button"
 													className="n-icon-btn disabled:cursor-not-allowed disabled:opacity-40"
@@ -790,8 +962,8 @@ export function FormsManagerPanel({
 					</div>
 				) : (
 					<>
-						<div className="px-4 pb-4 md:hidden">
-							<ListGroup label="Daftar formulir penilaian">
+						<div className="border-border border-t md:hidden">
+							<CompactList label="Daftar formulir penilaian">
 								{forms.map((item) => {
 									const meta = FORM_STATUS_META[item.status];
 									const supporting = [
@@ -803,7 +975,7 @@ export function FormsManagerPanel({
 									].join(" · ");
 
 									return (
-										<ListRow
+										<CompactRow
 											key={item.id}
 											leading={
 												item.audience === "EXTERNAL" ? (
@@ -818,7 +990,6 @@ export function FormsManagerPanel({
 											trailing={
 												<StatusDot tone={meta.tone}>{meta.label}</StatusDot>
 											}
-											chevron
 											onClick={() => {
 												setDetailTab("questions");
 												setConfirmAction(null);
@@ -827,7 +998,7 @@ export function FormsManagerPanel({
 										/>
 									);
 								})}
-							</ListGroup>
+							</CompactList>
 						</div>
 
 						<div className="hidden overflow-x-auto border-border border-t md:block">

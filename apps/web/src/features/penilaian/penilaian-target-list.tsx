@@ -12,15 +12,11 @@ import {
 	Send,
 } from "lucide-react";
 import { useState } from "react";
-import {
-	DetailList,
-	ListGroup,
-	ListMessage,
-	ListRow,
-	StatusDot,
-} from "@/components/native/list";
+import { DetailList, ListMessage, StatusDot } from "@/components/native/list";
 import { Button } from "@/components/ui/button";
 import {
+	CompactList,
+	CompactRow,
 	FilterPills,
 	PaginationBar,
 	PenilaianCallout,
@@ -236,8 +232,8 @@ export function TargetEvaluationList({
 				<div
 					className={
 						embedded
-							? "flex flex-col gap-2.5 px-4 sm:flex-row sm:items-center sm:justify-between sm:px-5"
-							: "flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between"
+							? "flex flex-col gap-2 px-3.5 sm:flex-row sm:items-center sm:justify-between sm:px-5"
+							: "flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between"
 					}
 				>
 					<FilterPills
@@ -282,17 +278,18 @@ export function TargetEvaluationList({
 				</div>
 			) : (
 				<>
-					{/* Mobile rows (wrapped so native.css .n-list never defeats md:hidden) */}
-					<div className={embedded ? "px-4 pb-2 md:hidden" : "md:hidden"}>
-						<ListGroup label="Daftar rekan SR yang dinilai">
+					<div
+						className={
+							embedded
+								? "border-border border-t md:hidden"
+								: "-mx-3.5 border-border border-t md:hidden"
+						}
+					>
+						<CompactList label="Daftar rekan SR yang dinilai">
 							{visible.map((target) => (
-								<ListRow
+								<CompactRow
 									key={target.userId}
-									leading={
-										<span className="text-subtitle">
-											{initials(target.name)}
-										</span>
-									}
+									leading={initials(target.name)}
 									tone={target.submission ? "success" : "primary"}
 									title={target.name}
 									supporting={[target.nim, target.subtitle]
@@ -309,11 +306,10 @@ export function TargetEvaluationList({
 											</StatusDot>
 										)
 									}
-									chevron
 									onClick={() => openTarget(target.userId)}
 								/>
 							))}
-						</ListGroup>
+						</CompactList>
 					</div>
 
 					{/* Desktop crisp table */}
@@ -414,7 +410,9 @@ export function TargetEvaluationList({
 			{totalPages > 1 && (
 				<div
 					className={
-						embedded ? "border-border border-t px-4 py-3 sm:px-5" : undefined
+						embedded
+							? "-mt-3 border-border border-t px-3.5 py-2 sm:px-5 sm:py-3 md:mt-0"
+							: undefined
 					}
 				>
 					<PaginationBar

@@ -17,6 +17,8 @@ import { ListMessage, ListSkeleton, StatusDot } from "@/components/native/list";
 import { Button } from "@/components/ui/button";
 import { trpc } from "@/utils/trpc";
 import {
+	CompactList,
+	CompactRow,
 	FieldGroup,
 	PenilaianCallout,
 	PenilaianSection,
@@ -162,6 +164,7 @@ export function PenilaianSheetsPanel({
 
 			{/* Form tambah tautan Spreadsheet */}
 			<PenilaianSection
+				mobileCollapsible
 				title="Tautkan Google Spreadsheet Baru"
 				description="HCO dapat mengonfigurasi URL Spreadsheet kustom dan pemetaan kolom agar langsung terbaca oleh RESORA."
 			>
@@ -382,7 +385,7 @@ export function PenilaianSheetsPanel({
 												</p>
 											)}
 										</div>
-										<div className="flex flex-wrap items-center gap-2">
+										<div className="flex flex-wrap items-center gap-2 max-md:w-full max-md:[&>*:last-child]:min-w-11 max-md:[&>*:not(:last-child)]:flex-1 max-md:[&>*]:min-h-11">
 											<Button
 												type="button"
 												size="sm"
@@ -427,6 +430,7 @@ export function PenilaianSheetsPanel({
 												type="button"
 												size="icon-sm"
 												variant="ghost"
+												className="max-md:size-11"
 												aria-label={`Hapus ${src.label}`}
 												disabled={isLocked}
 												loading={
@@ -455,7 +459,32 @@ export function PenilaianSheetsPanel({
 					description={`Total ${previewData.totalRows} baris · ${previewData.validCount} valid · ${previewData.duplicateCount} duplikat · ${previewData.invalidCount} tidak valid`}
 				>
 					<PenilaianSurface>
-						<div className="overflow-x-auto">
+						<CompactList
+							label="Baris pratinjau Spreadsheet"
+							className="-mx-3.5 -my-3.5 md:hidden"
+						>
+							{previewData.rows.map((row) => (
+								<CompactRow
+									key={row.rowNumber}
+									title={row.targetName ?? row.targetNim}
+									supporting={`#${row.rowNumber}${row.targetName ? ` · ${row.targetNim}` : ""} · ${row.respondentRole} · Skor ${row.totalScore ?? "—"}${row.errors.length > 0 ? ` · ${row.errors.join("; ")}` : ""}`}
+									trailing={
+										<StatusDot
+											tone={
+												row.status === "VALID"
+													? "success"
+													: row.status === "DUPLICATE"
+														? "warning"
+														: "danger"
+											}
+										>
+											{row.status}
+										</StatusDot>
+									}
+								/>
+							))}
+						</CompactList>
+						<div className="hidden overflow-x-auto md:block">
 							<table className="w-full text-left text-caption">
 								<thead>
 									<tr className="border-border/60 border-b text-muted-foreground">

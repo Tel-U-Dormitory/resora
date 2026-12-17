@@ -3,14 +3,20 @@
 import { BottomSheet } from "@resora/ui/components/bottom-sheet";
 import { Select } from "@resora/ui/components/select";
 import { useQuery } from "@tanstack/react-query";
-import { CalendarRange, Plus, RefreshCw, Settings2 } from "lucide-react";
+import {
+	CalendarRange,
+	Check,
+	ChevronDown,
+	Plus,
+	RefreshCw,
+	Settings2,
+} from "lucide-react";
 import { useMemo, useState } from "react";
 import { ChipTabs } from "@/components/native/chip-tabs";
 import {
 	DetailList,
 	ListMessage,
 	ListSkeleton,
-	Segmented,
 	StatusDot,
 } from "@/components/native/list";
 import { Page } from "@/components/native/page";
@@ -24,10 +30,16 @@ import {
 	GformImportPanel,
 	PeriodConfigSheet,
 } from "./penilaian-admin-panel";
-import { PenilaianAnalyticsPanel } from "./penilaian-analytics-panel";
+import {
+	type AnalyticsView,
+	PenilaianAnalyticsPanel,
+} from "./penilaian-analytics-panel";
 import { PenilaianAnnualRecap } from "./penilaian-annual-recap";
 import { PenilaianCommentsModerationPanel } from "./penilaian-comments-panel";
-import { PenilaianInputPanel } from "./penilaian-input-panel";
+import {
+	type InputTaskArea,
+	PenilaianInputPanel,
+} from "./penilaian-input-panel";
 import {
 	type InstrumentSubtab,
 	PenilaianMonitoringPanel,
@@ -35,7 +47,13 @@ import {
 import { PenilaianPointsPanel } from "./penilaian-points-panel";
 import { PenilaianRecapPanel } from "./penilaian-recap-panel";
 import { PenilaianSetupPanel } from "./penilaian-setup-panel";
-import { PenilaianStack } from "./penilaian-shared";
+import {
+	CompactList,
+	CompactRow,
+	PenilaianStack,
+	ResponsiveLabel,
+	SectionTabs,
+} from "./penilaian-shared";
 import { PenilaianSheetsPanel } from "./penilaian-sheets-panel";
 import {
 	formatDateRange,
@@ -53,8 +71,38 @@ type TabId =
 	| "input"
 	| "recap";
 
+/** Phone wording, so all five module tabs stay visible without scrolling. */
+const SHORT_TAB_LABELS: Partial<Record<TabId, string>> = {
+	overview: "Pantau",
+	instruments: "Kelola",
+	analytics: "Hasil",
+	me: "Saya",
+};
+
+const periodTone = (status: "OPEN" | "FINAL" | "REVISING") =>
+	status === "FINAL"
+		? ("success" as const)
+		: status === "REVISING"
+			? ("warning" as const)
+			: ("info" as const);
+
+const periodDotClass = {
+	OPEN: "bg-[var(--info-fill)]",
+	FINAL: "bg-[var(--success-fill)]",
+	REVISING: "bg-[var(--warning-fill)]",
+};
+
+const periodShortStatus = {
+	OPEN: "Terbuka",
+	FINAL: "Final",
+	REVISING: "Revisi",
+};
+
 export function PenilaianWorkspace() {
 	const [scheduleOpen, setScheduleOpen] = useState(false);
+	const [periodSheetOpen, setPeriodSheetOpen] = useState(false);
+	const [analyticsView, setAnalyticsView] = useState<AnalyticsView>("summary");
+	const [taskArea, setTaskArea] = useState<InputTaskArea>("events");
 	const [createPeriodOpen, setCreatePeriodOpen] = useState(false);
 	const [configPeriodOpen, setConfigPeriodOpen] = useState(false);
 	const [instrumentSub, setInstrumentSub] = useState<InstrumentSubtab>("event");
@@ -202,26 +250,63 @@ export function PenilaianWorkspace() {
 		<Page
 			title={pageTitle}
 			menu={appBarMenu}
+			actions={
+				activePeriod ? (
+					<button
+						type="button"
+						aria-haspopup="dialog"
+						aria-label={`${formatPeriodDisplayName(activePeriod.name)}, ${periodShortStatus[activePeriod.status]} v${activePeriod.version}. Ganti periode atau lihat jadwal`}
+						onClick={() => setPeriodSheetOpen(true)}
+						className="flex min-h-11 max-w-[11.5rem] items-center gap-2 rounded-xl border border-border bg-surface px-2.5 text-left focus-visible:outline-2 focus-visible:outline-ring active:bg-surface-subtle md:hidden print:hidden"
+					>
+						<span className="min-w-0 flex-1">
+							<span className="block truncate font-semibold text-caption text-foreground leading-4">
+								{formatPeriodDisplayName(activePeriod.name).replace(
+									/^Evaluasi\s+/i,
+									"",
+								)}
+							</span>
+							<span className="flex items-center gap-1 font-normal text-caption text-text-secondary leading-4">
+								<span
+									aria-hidden="true"
+									className={`size-1.5 shrink-0 rounded-full ${periodDotClass[activePeriod.status]}`}
+								/>
+								{periodShortStatus[activePeriod.status]} · v
+								{activePeriod.version}
+							</span>
+						</span>
+						<ChevronDown
+							className="size-4 shrink-0 text-text-secondary"
+							aria-hidden="true"
+						/>
+					</button>
+				) : undefined
+			}
 			toolbar={
 				availableTabs.length > 1 ? (
 					<ChipTabs
 						label="Navigasi modul penilaian SR"
-						className="resora-subnav-tabs print:hidden"
+						className="resora-subnav-tabs print:hidden max-md:[&_[data-slot=tabs-trigger]]:px-1.5"
 						fullWidth
 						value={activeTab}
 						onValueChange={setActiveTab}
 						options={availableTabs.map((tab) => ({
 							value: tab.id,
-							label: tab.label,
+							label: (
+								<ResponsiveLabel
+									full={tab.label}
+									short={SHORT_TAB_LABELS[tab.id]}
+								/>
+							),
 						}))}
 					/>
 				) : undefined
 			}
 		>
 			<PenilaianStack>
-				{/* Single unified period context bar */}
+				{/* Period context bar; phones use the app bar button and sheet instead */}
 				{(periodsQuery.data?.length ?? 0) > 0 && activePeriod && (
-					<div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-surface px-4 py-3 shadow-[var(--elevation-card)] print:hidden">
+					<div className="hidden flex-wrap items-center justify-between gap-3 rounded-2xl bg-surface px-4 py-3 shadow-[var(--elevation-card)] md:flex print:hidden">
 						<div className="flex min-w-0 flex-1 flex-wrap items-center gap-2.5">
 							<label htmlFor="period-selector" className="sr-only">
 								Pilih periode penilaian
@@ -241,15 +326,7 @@ export function PenilaianWorkspace() {
 							{activePeriod.isActive && (
 								<StatusDot tone="primary">Aktif</StatusDot>
 							)}
-							<StatusDot
-								tone={
-									activePeriod.status === "FINAL"
-										? "success"
-										: activePeriod.status === "REVISING"
-											? "warning"
-											: "info"
-								}
-							>
+							<StatusDot tone={periodTone(activePeriod.status)}>
 								{formatPeriodStatusLabel(activePeriod.status)} · v
 								{activePeriod.version}
 							</StatusDot>
@@ -313,17 +390,27 @@ export function PenilaianWorkspace() {
 
 						{activeTab === "instruments" && canMonitor && caps && (
 							<PenilaianStack>
-								<Segmented
+								<SectionTabs
 									label="Pilih instrumen penilaian"
 									value={instrumentSub}
 									onChange={setInstrumentSub}
 									options={[
 										{ value: "event", label: "Event" },
 										{ value: "forms", label: "Formulir" },
-										{ value: "sheets", label: "Spreadsheet" },
-										{ value: "import", label: "Impor CSV" },
+										{
+											value: "sheets",
+											label: "Spreadsheet",
+											shortLabel: "Sheet",
+										},
+										{ value: "import", label: "Impor CSV", shortLabel: "CSV" },
 										...(canManageManual
-											? [{ value: "setup" as const, label: "Konfigurasi Awal" }]
+											? [
+													{
+														value: "setup" as const,
+														label: "Konfigurasi Awal",
+														shortLabel: "Aturan",
+													},
+												]
 											: []),
 									]}
 								/>
@@ -381,8 +468,36 @@ export function PenilaianWorkspace() {
 
 						{activeTab === "analytics" && caps && (
 							<PenilaianStack>
-								<Segmented
+								{/* Phones: period views and peers flattened into one row */}
+								<SectionTabs<AnalyticsView | "annual" | "comments">
+									label="Pilih tampilan hasil penilaian"
+									className="md:hidden print:hidden"
+									value={
+										analyticsSub === "quarterly" ? analyticsView : analyticsSub
+									}
+									onChange={(next) => {
+										if (next === "annual" || next === "comments") {
+											setAnalyticsSub(next);
+											return;
+										}
+										setAnalyticsSub("quarterly");
+										setAnalyticsView(next);
+									}}
+									options={[
+										{ value: "summary", label: "Ringkasan" },
+										{ value: "members", label: "Daftar" },
+										...(caps.canViewPreFinal
+											? [{ value: "audit" as const, label: "Audit" }]
+											: []),
+										{ value: "annual", label: "Tahunan" },
+										...(canMonitor
+											? [{ value: "comments" as const, label: "Komentar" }]
+											: []),
+									]}
+								/>
+								<SectionTabs
 									label="Pilih tampilan hasil evaluasi"
+									className="hidden md:block"
 									value={analyticsSub}
 									onChange={setAnalyticsSub}
 									options={[
@@ -401,6 +516,8 @@ export function PenilaianWorkspace() {
 								{analyticsSub === "quarterly" && (
 									<PenilaianAnalyticsPanel
 										key={`anl-${activePeriod.id}`}
+										view={analyticsView}
+										onViewChange={setAnalyticsView}
 										evaluationPeriodId={activePeriod.id}
 										periodStatus={activePeriod.status}
 										canManageGovernance={canManageGovernance}
@@ -426,7 +543,35 @@ export function PenilaianWorkspace() {
 
 						{activeTab === "me" && caps?.isSr && (
 							<PenilaianStack>
-								<Segmented
+								{/* Phones: both task areas and own score share one row */}
+								<SectionTabs<InputTaskArea | "recap">
+									label="Pilih tampilan penilaian pribadi"
+									className="md:hidden print:hidden"
+									value={
+										meSub === "recap"
+											? "recap"
+											: caps.canEvaluateDepartment
+												? taskArea
+												: "events"
+									}
+									onChange={(next) => {
+										if (next === "recap") {
+											setMeSub("recap");
+											return;
+										}
+										setMeSub("input");
+										setTaskArea(next);
+									}}
+									options={[
+										{ value: "events", label: "Rekan Event" },
+										...(caps.canEvaluateDepartment
+											? [{ value: "department" as const, label: "Departemen" }]
+											: []),
+										{ value: "recap", label: "Nilai Saya" },
+									]}
+								/>
+								<SectionTabs
+									className="hidden md:block"
 									label="Pilih tampilan penilaian pribadi"
 									value={meSub}
 									onChange={setMeSub}
@@ -437,6 +582,8 @@ export function PenilaianWorkspace() {
 								/>
 								{meSub === "input" ? (
 									<PenilaianInputPanel
+										area={taskArea}
+										onAreaChange={setTaskArea}
 										evaluationPeriodId={activePeriod.id}
 										canEvaluateDepartment={caps.canEvaluateDepartment}
 										isKadepHco={canManageGovernance}
@@ -473,6 +620,65 @@ export function PenilaianWorkspace() {
 					</>
 				)}
 			</PenilaianStack>
+
+			{activePeriod && (
+				<BottomSheet
+					open={periodSheetOpen}
+					onOpenChange={setPeriodSheetOpen}
+					title="Periode Penilaian"
+					footer={
+						activePeriod.schedules ? (
+							<Button
+								type="button"
+								variant="outline"
+								size="lg"
+								fullWidth
+								leftIcon={
+									<CalendarRange className="size-4" aria-hidden="true" />
+								}
+								onClick={() => {
+									setPeriodSheetOpen(false);
+									setScheduleOpen(true);
+								}}
+							>
+								Lihat Jadwal
+							</Button>
+						) : undefined
+					}
+				>
+					<CompactList label="Daftar periode penilaian" className="-mx-3.5">
+						{(periodsQuery.data ?? []).map((p) => {
+							const current = p.id === activePeriod.id;
+							return (
+								<CompactRow
+									key={p.id}
+									title={formatPeriodDisplayName(p.name)}
+									supporting={[
+										`${formatPeriodStatusLabel(p.status)} · v${p.version}`,
+										p.isActive ? "Aktif" : null,
+										p.isCustomWeights ? "Bobot Kustom" : null,
+									]
+										.filter(Boolean)
+										.join(" · ")}
+									trailing={
+										current ? (
+											<span className="text-primary-text">
+												<Check className="size-5" aria-hidden="true" />
+												<span className="sr-only">Dipilih</span>
+											</span>
+										) : undefined
+									}
+									chevron={false}
+									onClick={() => {
+										setSelectedPeriodId(p.id);
+										setPeriodSheetOpen(false);
+									}}
+								/>
+							);
+						})}
+					</CompactList>
+				</BottomSheet>
+			)}
 
 			{activePeriod?.schedules && (
 				<BottomSheet

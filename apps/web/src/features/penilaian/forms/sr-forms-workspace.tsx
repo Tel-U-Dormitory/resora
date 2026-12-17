@@ -17,6 +17,7 @@ import {
 import { Page, PageBanner } from "@/components/native/page";
 import { Button } from "@/components/ui/button";
 import { trpc } from "@/utils/trpc";
+import { CompactList, CompactRow } from "../penilaian-shared";
 import { penilaianErrorMessage } from "../penilaian-ui";
 import { FormFillSection } from "./form-fill-section";
 import {
@@ -209,7 +210,7 @@ export function SrFormsWorkspace() {
 					<>
 						<section
 							aria-label="Progres penilaian"
-							className="rounded-[var(--n-radius-group)] bg-surface p-4 shadow-[var(--elevation-card)]"
+							className="rounded-[var(--n-radius-group)] bg-surface p-3.5 shadow-[var(--elevation-card)] md:p-4"
 						>
 							<div className="flex items-baseline justify-between gap-3">
 								<p className="text-foreground text-metric tabular-nums">
@@ -283,7 +284,10 @@ export function SrFormsWorkspace() {
 								<SectionLabel>
 									{group.name} ({group.targets.length})
 								</SectionLabel>
-								<ListGroup label={`Target penilaian ${group.name}`}>
+								<CompactList
+									label={`Target penilaian ${group.name}`}
+									className="overflow-hidden rounded-2xl bg-surface shadow-[var(--elevation-card)]"
+								>
 									{group.targets.map((target) => {
 										const isNext = highlightedTargetId === target.userId;
 										const supporting = [
@@ -297,11 +301,11 @@ export function SrFormsWorkspace() {
 											.join(" · ");
 
 										return (
-											<ListRow
+											<CompactRow
 												key={target.userId}
 												title={target.name}
 												supporting={supporting || undefined}
-												tone={target.done ? "success" : "primary"}
+												chevron={false}
 												onClick={
 													target.done || !task?.open
 														? undefined
@@ -324,7 +328,7 @@ export function SrFormsWorkspace() {
 											/>
 										);
 									})}
-								</ListGroup>
+								</CompactList>
 							</div>
 						))}
 					</>
