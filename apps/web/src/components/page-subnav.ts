@@ -60,17 +60,28 @@ export function usePageSubnav(
 	);
 }
 
+/** The app router, or null where none is mounted (isolated renders in tests). */
+function useOptionalRouter() {
+	try {
+		// biome-ignore lint/correctness/useHookAtTopLevel: useRouter reads its context first and only then throws when no router is mounted, so hook order is stable
+		return useRouter();
+	} catch {
+		return null;
+	}
+}
+
 /** Reads a tab id from the URL and writes changes back with router.replace.
  * The chosen tab is held locally only until the router reports the new URL,
  * so the highlight moves on click without waiting for the server. Because the
- * router itself owns the URL, a later menu link to any tab (including the one
- * the page first loaded on) is always a real navigation and wins. */
+ * router owns the URL, a later menu link to any tab (including the one the
+ * page first loaded on) is a real navigation and wins over the local choice;
+ * history.replaceState alone left the router on a stale URL and broke that. */
 export function useUrlTab<T extends string>(
 	allowed: readonly T[],
 	fallback: T,
 	param = "tab",
 ): [T, (next: T) => void] {
-	const router = useRouter();
+	const router = useOptionalRouter();
 	const params = useSearchParams();
 	const raw = params?.get(param) ?? null;
 	const [local, setLocal] = useState<T | null>(null);
@@ -88,9 +99,9 @@ export function useUrlTab<T extends string>(
 			setLocal(next);
 			const url = new URL(window.location.href);
 			url.searchParams.set(param, next);
-			router.replace(`${url.pathname}${url.search}${url.hash}` as Route, {
-				scroll: false,
-			});
+			const target = `${url.pathname}${url.search}${url.hash}`;
+			if (router) router.replace(target as Route, { scroll: false });
+			else window.history.replaceState(window.history.state, "", target);
 		},
 		[param, router],
 	);
