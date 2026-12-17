@@ -65,7 +65,7 @@ Penanda wajib tiap baris: **`[terukur]`** = diamati langsung (`[O]`), **`[dari k
 
 | Aksi Pengguna | Respons UI Teramati | Tanda |
 |---|---|---|
-| Ketuk tombol bulat **Menu cepat** (`56px`, kanan bawah) | Ikon grid memutar `-90°` + mengecil ke `.5` sambil pudar (`400 ms`), diganti ikon `✕`. Tirai (`--page` 74% + `blur 6px`) muncul (`250 ms`). Item `role="menu"` menumpuk ke atas (`-76`, `-136`, `-192px`) dari tombol (`450 ms spring`, stagger `40 ms`): pil label putih kiri + lingkaran ikon `48px` kanan. Fokus pindah ke item pertama. Halaman yang sedang aktif (`is-here`) berlatar `--brand` + ikon putih. | `[terukur]` |
+| Ketuk tombol bulat **Menu cepat** (`62px`, kanan bawah) | Ikon grid memutar `-90°` diganti `✕`. Tirai (`--page` 74% + `blur 6px`) muncul. Kartu menu kaca indigo menyatu (`radius 24px`) naik dengan spring (`340 ms`), berisi item berikon putih (`role="menuitem"`) + pemisah + `Atur menu`. Fokus berpindah ke item pertama; menekan `Escape` menutup menu dan mengembalikan fokus ke tombol pemicu. | `[terukur]` |
 | Ketuk tirai atau tombol `✕` | Popup menutup (`260 ms ease-out`), tirai hilang, tombol kembali ke ikon grid. | `[terukur]` |
 | Ketuk item terakhir **Atur menu** (lingkaran kecil `36px`) | Membuka bottom sheet **"Menu cepat"** ("Pilih sampai 4 halaman…"): daftar baris `≥52px` (ubin ikon `34px` + nama + centang `20px`); baris terpilih berlatar `--brand-tint` + ubin `--brand`. Saat 4 item terpilih, baris lain redup (`opacity: .5`, nonaktif). Kaki: `"N dari 4 dipilih"` + tombol **"Kembalikan bawaan"**. | `[terukur]` |
 
@@ -73,9 +73,6 @@ Penanda wajib tiap baris: **`[terukur]`** = diamati langsung (`[O]`), **`[dari k
 
 ## 7. Hal yang Tidak Bisa / Belum Diukur
 
-- **Geseran jari (drag) lintas tab** pada bottom nav (`05 §10.8`).
-- **Tekan lama (long-press)** pada tab bottom nav atau tombol Menu cepat (`05 §10.8`).
-- **Perilaku tombol `Esc` dan pengembalian fokus keyboard** saat menutup popup Menu cepat, sheet, atau flyout (`05 §10.7–10.8`).
-- **Gerak persis pill meluncur** (`data-glass-moving` / `traveling`) dan **goyangan halus** (`--glass-sway-*`) (`05 §10.2, §10.8`).
-- **Tampilan gelap bottom nav & Menu cepat** secara langsung di perangkat (`05 §10.8`).
+- **Geseran jari (drag) lintas tab** pada bottom nav & **tekan lama (long-press)** di perangkat sentuh fisik (`05 §10.8`).
 - **Aksi mutasi sungguhan** (kirim nilai, submit absensi/kode 5 karakter, hapus notifikasi) — tidak dijalankan karena sesi observasi ketat read-only.
+- *(Terverifikasi langsung pada 17 Des 2026)*: `Escape` menutup `Menu cepat`, `Atur menu`, dan flyout rail sambil mengembalikan fokus ke pemicu; mode gelap pada bottom nav, `.glass-pill`, dan kartu kaca teramati langsung.

@@ -238,11 +238,41 @@ async function main() {
 		await page.goto(`${baseUrl}/scan`, { waitUntil: "networkidle" });
 		await page.waitForSelector('[data-testid="screen-ABS-01"]');
 
-		// Light mode HP 375 screenshot for EISD comparison
+		// Light mode HP 375 screenshot for EISD comparison + zero horizontal overflow guard
+		const scanOverflow = await page.evaluate(
+			() => document.documentElement.scrollWidth > window.innerWidth,
+		);
+		assert(!scanOverflow, "Mobile /scan must not overflow horizontally at 375px");
 		await page.screenshot({
 			path: join(screenshotDir, "fase-5-absensi-scan-hp-375.png"),
 			fullPage: true,
 		});
+
+		// Verify Menu cepat popup opens as unified indigo glass card + Escape closes & restores focus
+		const quickMenuBtn = page.getByRole("button", { name: "Menu cepat" });
+		await quickMenuBtn.click();
+		await page.getByRole("menu", { name: "Menu cepat" }).waitFor({ state: "visible" });
+		await page.waitForTimeout(420);
+		await page.screenshot({
+			path: join(screenshotDir, "eisd-parity-quickmenu-hp-light.png"),
+		});
+		await page.keyboard.press("Escape");
+		await page.getByRole("menu", { name: "Menu cepat" }).waitFor({ state: "hidden" });
+		const focusRestored = await page.evaluate(
+			() => document.activeElement?.getAttribute("aria-label") === "Menu cepat",
+		);
+		assert(focusRestored, "Escape on Menu cepat must restore focus to trigger");
+		console.info("✓ Menu cepat glass card opens & Escape restores focus");
+
+		// Beranda HP 375 Light screenshot
+		await page.goto(`${baseUrl}/beranda`, { waitUntil: "networkidle" });
+		await page.waitForTimeout(450);
+		await page.screenshot({
+			path: join(screenshotDir, "eisd-parity-beranda-hp-light.png"),
+			fullPage: true,
+		});
+		await page.goto(`${baseUrl}/scan`, { waitUntil: "networkidle" });
+		await page.waitForSelector('[data-testid="screen-ABS-01"]');
 
 		// Axe audit on /scan
 		const scanAxe = await new AxeBuilder({ page }).analyze();
@@ -369,6 +399,32 @@ async function main() {
 					body: trpcStream(hcoSession),
 				});
 			}
+			if (url.includes("attendance.ownHistory")) {
+				return route.fulfill({
+					status: 200,
+					contentType: "application/json",
+					body: trpcStream({
+						items: [
+							{
+								attendanceId: "att-1",
+								attendanceAt: new Date().toISOString(),
+								source: "QR",
+								timingClass: "ON_TIME",
+								presence: "PRESENT",
+								excuse: null,
+								event: {
+									id: "ev-1",
+									title: "Rapat Koordinasi Bulanan",
+									status: "PUBLISHED",
+									startsAt: new Date().toISOString(),
+									endsAt: new Date().toISOString(),
+								},
+							},
+						],
+						nextOffset: null,
+					}),
+				});
+			}
 			if (url.includes("attendance.pointsPeriods")) {
 				return route.fulfill({
 					status: 200,
@@ -408,11 +464,59 @@ async function main() {
 			});
 		});
 
+		await hcoPage.goto(`${baseUrl}/beranda`, { waitUntil: "networkidle" });
+		await hcoPage.waitForTimeout(450);
+		const berandaLightAxe = await new AxeBuilder({ page: hcoPage }).analyze();
+		assert(
+			berandaLightAxe.violations.length === 0,
+			`Axe violations on /beranda light: ${JSON.stringify(berandaLightAxe.violations.map((v) => v.id))}`,
+		);
+		await hcoPage.screenshot({
+			path: join(screenshotDir, "eisd-parity-beranda-desktop-light.png"),
+			fullPage: true,
+		});
+
 		await hcoPage.goto(`${baseUrl}/scan`, { waitUntil: "networkidle" });
 		await hcoPage.waitForSelector('[data-testid="screen-ABS-01"]');
+		await hcoPage.waitForTimeout(450);
 		await hcoPage.screenshot({
 			path: join(screenshotDir, "fase-5-absensi-scan-desktop-1280.png"),
 			fullPage: true,
+		});
+
+		// Dark mode desktop parity + axe check on /scan and /beranda
+		await hcoPage.evaluate(() => {
+			document.documentElement.classList.add("dark");
+			document.documentElement.dataset.theme = "dark";
+		});
+		await hcoPage.waitForTimeout(200);
+		const scanDarkAxe = await new AxeBuilder({ page: hcoPage }).analyze();
+		assert(
+			scanDarkAxe.violations.length === 0,
+			`Axe violations on /scan dark: ${JSON.stringify(scanDarkAxe.violations.map((v) => v.id))}`,
+		);
+		await hcoPage.screenshot({
+			path: join(screenshotDir, "eisd-parity-scan-desktop-dark.png"),
+			fullPage: true,
+		});
+		await hcoPage.goto(`${baseUrl}/beranda`, { waitUntil: "networkidle" });
+		await hcoPage.evaluate(() => {
+			document.documentElement.classList.add("dark");
+			document.documentElement.dataset.theme = "dark";
+		});
+		await hcoPage.waitForTimeout(450);
+		const berandaDarkAxe = await new AxeBuilder({ page: hcoPage }).analyze();
+		assert(
+			berandaDarkAxe.violations.length === 0,
+			`Axe violations on /beranda dark: ${JSON.stringify(berandaDarkAxe.violations.map((v) => v.id))}`,
+		);
+		await hcoPage.screenshot({
+			path: join(screenshotDir, "eisd-parity-beranda-desktop-dark.png"),
+			fullPage: true,
+		});
+		await hcoPage.evaluate(() => {
+			document.documentElement.classList.remove("dark");
+			document.documentElement.dataset.theme = "light";
 		});
 
 		await hcoPage.goto(`${baseUrl}/penilaian/poin`, {

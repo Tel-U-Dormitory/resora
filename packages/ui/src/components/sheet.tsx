@@ -8,26 +8,27 @@ import type * as React from "react";
 
 const sheetPopupVariants = cva(
 	[
-		"rs-glass fixed z-50 flex flex-col overflow-hidden text-[var(--rs-ink)]",
-		"transition-[transform,opacity] duration-[var(--rs-dur-slow)] ease-[var(--rs-ease-out)]",
-		"data-[ending-style]:opacity-0 data-[starting-style]:opacity-0",
+		"rs-glass-thick fixed z-50 flex flex-col overflow-hidden text-[var(--rs-ink)]",
+		"transition-[transform,opacity] duration-[var(--rs-dur-slow)] ease-[var(--rs-ease-standard)]",
+		"data-[starting-style]:opacity-0 data-[ending-style]:opacity-0",
+		"data-[ending-style]:duration-[var(--rs-dur-exit)] data-[ending-style]:ease-[var(--rs-ease-exit)]",
 	],
 	{
 		variants: {
 			side: {
 				bottom: [
-					"inset-x-0 bottom-0 max-h-[90dvh] rounded-t-rs-2xl",
+					"inset-x-0 bottom-0 max-h-[88dvh] rounded-t-rs-2xl",
 					"pb-[env(safe-area-inset-bottom)]",
-					"data-[ending-style]:translate-y-full data-[starting-style]:translate-y-full",
+					"data-[starting-style]:translate-y-full data-[ending-style]:translate-y-full",
 				],
 				right: [
-					"inset-y-4 right-4 w-[min(30rem,calc(100vw-2rem))] rounded-rs-2xl",
-					"data-[ending-style]:translate-x-full data-[starting-style]:translate-x-full",
+					"inset-y-0 right-0 w-[min(30rem,100vw)] rounded-l-rs-panel",
+					"data-[starting-style]:translate-x-full data-[ending-style]:translate-x-full",
 				],
 			},
 			detent: {
 				half: "max-h-[55dvh]",
-				full: "max-h-[90dvh]",
+				full: "max-h-[88dvh]",
 			},
 		},
 		defaultVariants: {
@@ -67,7 +68,7 @@ export function Sheet({
 					className={cn(
 						"rs-scrim fixed inset-0 z-40",
 						"transition-opacity duration-[var(--rs-dur-scrim)] ease-[var(--rs-ease-out)]",
-						"data-[ending-style]:opacity-0 data-[starting-style]:opacity-0",
+						"data-[starting-style]:opacity-0 data-[ending-style]:opacity-0",
 					)}
 				/>
 				<BaseDialog.Popup
@@ -81,10 +82,10 @@ export function Sheet({
 				>
 					{side === "bottom" && (
 						<div className="flex justify-center pt-2.5 pb-1" aria-hidden="true">
-							<span className="h-1.25 w-10 rounded-rs-full bg-[var(--rs-sheet-handle)]" />
+							<span className="h-1.25 w-10.5 rounded-rs-full bg-[var(--rs-sheet-handle)]" />
 						</div>
 					)}
-					<div className="flex items-start justify-between gap-3 border-[var(--rs-line)] border-b px-5 py-4">
+					<div className="flex items-start justify-between gap-3 border-b border-[var(--rs-line)] px-6 py-4.5">
 						<div className="min-w-0 flex-1">
 							<BaseDialog.Title className="rs-text-title-3 text-[var(--rs-ink)]">
 								{title}
@@ -100,15 +101,17 @@ export function Sheet({
 							className={cn(
 								"inline-flex size-11 min-h-11 min-w-11 shrink-0 cursor-pointer items-center justify-center rounded-rs-full",
 								"text-[var(--rs-ink-muted)] hover:bg-[var(--rs-brand-tint-2)] hover:text-[var(--rs-ink)]",
-								"transition-colors duration-[var(--rs-dur-instant)] ease-[var(--rs-ease-standard)]",
+								"transition-[background-color,color,transform] duration-[var(--rs-dur-press)] active:scale-[0.96]",
 							)}
 						>
 							<X size={20} weight="bold" aria-hidden="true" />
 						</BaseDialog.Close>
 					</div>
-					<div className="flex-1 overflow-y-auto px-5 py-4">{children}</div>
+					<div className="flex-1 overflow-y-auto overscroll-contain px-6 py-5">
+						{children}
+					</div>
 					{footer && (
-						<div className="sticky bottom-0 flex items-center justify-end gap-2 border-[var(--rs-line)] border-t bg-[var(--rs-surface)] px-5 py-3.5">
+						<div className="sticky bottom-0 flex items-center justify-end gap-2 border-t border-[var(--rs-line)] bg-[var(--rs-sheet-bg)] px-6 py-3.5">
 							{footer}
 						</div>
 					)}

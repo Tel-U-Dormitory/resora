@@ -62,11 +62,24 @@ export function ResoraShell({
 			?.id ?? bottomTabs[0]?.id ?? "/beranda";
 
 	const canReadBroadcast = hasPermission(access, "broadcast.read");
+	const isHome = pathname === "/beranda" || pathname === "/ditmawa";
 
 	return (
 		<AppShell
+			framed={!isHome}
+			pageKey={pathname}
 			topBar={{
 				title: pageTitle,
+				logoSlot: (
+					<button
+						type="button"
+						aria-label="Ke Beranda"
+						onClick={() => router.push(access.homePath as Route)}
+						className="inline-flex size-11 min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-rs-md border border-[var(--rs-glass-edge)] bg-[var(--rs-surface)] rs-text-headline text-[var(--rs-brand-ink)] shadow-[var(--rs-shadow-logo)] transition-transform duration-[var(--rs-dur-press)] active:scale-[0.96]"
+					>
+						R
+					</button>
+				),
 				breadcrumbs: breadcrumbs.map((crumb) => ({
 					label: crumb.label,
 					onClick: crumb.href
@@ -80,7 +93,7 @@ export function ResoraShell({
 					<button
 						type="button"
 						onClick={() => router.push("/saya" as Route)}
-						className="rs-glass inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-rs-full px-3 py-1.5 text-[var(--rs-ink)] hover:bg-[var(--rs-brand-tint-2)]"
+						className="rs-glass inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-rs-full px-3 py-1.5 text-[var(--rs-ink)] transition-[background-color,transform] duration-[var(--rs-dur-press)] hover:bg-[var(--rs-brand-tint-2)] active:scale-[0.96]"
 					>
 						<span className="rs-text-footnote hidden max-w-28 truncate sm:inline">
 							{access.displayName}
@@ -93,7 +106,7 @@ export function ResoraShell({
 			}}
 			rail={{
 				logo: (
-					<span className="inline-flex size-10 items-center justify-center rounded-rs-md bg-[var(--rs-brand)] rs-text-headline text-[var(--rs-on-brand)]">
+					<span className="inline-flex size-12 items-center justify-center rounded-rs-md border border-[var(--rs-line)] bg-[var(--rs-surface)] rs-text-title-3 text-[var(--rs-brand-ink)] shadow-[var(--rs-shadow-logo)]">
 						R
 					</span>
 				),

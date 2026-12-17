@@ -17,12 +17,12 @@ export default function LayananPage() {
 	return (
 		<RouteGuard title="Layanan">
 			<div className="flex flex-col gap-5">
-				<h2 className="rs-text-display text-[var(--rs-ink)]">
+				<h1 className="rs-text-display text-[var(--rs-ink)]">
 					Layanan
 					<span className="text-[var(--rs-accent)]" aria-hidden="true">
 						.
 					</span>
-				</h2>
+				</h1>
 
 				<div className="grid gap-4 md:grid-cols-2">
 					{groups.map((group) => (

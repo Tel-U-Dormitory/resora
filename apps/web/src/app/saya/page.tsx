@@ -28,6 +28,15 @@ export default function SayaPage() {
 	const [logoutOpen, setLogoutOpen] = React.useState(false);
 	const [signingOut, setSigningOut] = React.useState(false);
 
+	const themePickerRef = React.useRef<HTMLDivElement>(null);
+
+	function handleThemeChange(next: "light" | "dark") {
+		const rect = themePickerRef.current?.getBoundingClientRect();
+		const origin = rect
+			? { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 }
+			: undefined;
+		setTheme(next, origin);
+	}
 	const canViewIdCard = hasPermission(access, "identity_card.view");
 	const hasDtPortal = hasPermission(access, "dt.portal");
 
@@ -47,7 +56,13 @@ export default function SayaPage() {
 	return (
 		<RouteGuard title="Saya">
 			<div className="mx-auto flex max-w-2xl flex-col gap-5">
-				<Card>
+				<h1 className="rs-text-display text-[var(--rs-ink)]">
+					Saya
+					<span className="text-[var(--rs-accent)]" aria-hidden="true">
+						.
+					</span>
+				</h1>
+				<Card wash="brand">
 					<CardBody>
 						<div className="flex items-center gap-4">
 							<span
@@ -96,12 +111,12 @@ export default function SayaPage() {
 				<Card>
 					<CardHeader eyebrow="TAMPILAN" title="Tema dan performa" />
 					<CardBody>
-						<div className="flex flex-col gap-2">
+						<div ref={themePickerRef} className="flex flex-col gap-2">
 							<span className="rs-text-subhead text-[var(--rs-ink)]">Tema</span>
 							<Segmented
 								ariaLabel="Pilih tema"
 								value={theme}
-								onValueChange={setTheme}
+								onValueChange={handleThemeChange}
 								options={[
 									{ value: "light", label: "Terang" },
 									{ value: "dark", label: "Gelap" },

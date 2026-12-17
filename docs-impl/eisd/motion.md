@@ -1,6 +1,6 @@
 # EISD Practicum — Spesifikasi Gerak & Animasi (`motion.md`)
 
-Sumber: `rencana-redesain-resora/02-Reference-Design-Analysis.md §11–12, §14.2–14.3` dan `05-Visual-Design-Specification.md §9–10`.
+Sumber: Observasi langsung `https://eisdpracticum.pages.dev` (`index-B2GsbYmC.css` & pengujian interaksi langsung, Light/Dark, 375×812 & 1280×800), `rencana-redesain-resora/02-Reference-Design-Analysis.md §11–12`, dan `05-Visual-Design-Specification.md §9–10`.
 Penanda wajib tiap nilai: **`[terukur]`** = diamati/dibaca dari CSS komputasi (`[O]`), **`[dari kode]`** = dibaca dari stylesheet/bundle REA (`[C]`), **`[dugaan]`** = inferensi / belum direkam langsung (`[I]`).
 
 ---
@@ -24,9 +24,10 @@ Penanda wajib tiap nilai: **`[terukur]`** = diamati/dibaca dari CSS komputasi (`
 
 | Animasi | Pemicu | Properti | Durasi | Easing | Delay | Tanda |
 |---|---|---|---|---|---|---|
-| **Halaman masuk (`page-in`)** | Pindah rute / buka view | `opacity`, `transform` | `380 ms` | `cubic-bezier(.16, 1, .3, 1)` | `0 ms` | `[terukur]` durasi · `[dugaan]` easing/properti |
-| **Kartu Beranda masuk (`rise-in`)** | Muat Beranda (`#home`) | `translateY` + `opacity` | `500 ms` (`450–500 ms`) | `cubic-bezier(.16, 1, .3, 1)` | `--i × 40 ms` (bertahap) | `[terukur]` durasi/stagger · `[dugaan]` jarak `translateY` |
-| **Tekan tombol / kartu (`active`)** | Pointer down / tap | `transform: scale(.97–.98)` | `120–180 ms` | standar | `0 ms` | `[terukur]` |
+| **Halaman / seksi masuk (`section-settle`)** | Pindah rute / buka view | `opacity`, `transform: translateY(8px)→0` | `360 ms` | `cubic-bezier(.16, 1, .3, 1)` | `35 ms` stagger (maks. 5 anak) | `[terukur]` |
+| **Baris / kartu masuk (`motion-rise`)** | Muat Beranda / daftar | `translateY(10px)→0` + `opacity` | `340 ms` | `cubic-bezier(.2, .8, .2, 1)` | `30 ms` stagger | `[terukur]` |
+| **Flyout rail (`sun-drop-in`)** | Klik item rail beranak | `opacity`, `transform: translateX(-8px) scale(.97)→none` | `200 ms` | `cubic-bezier(.16, 1, .3, 1)` | `0 ms` | `[terukur]` |
+| **Tekan tombol / tab (`active`)** | Pointer down / tap | `transform: scale(.96)` | `90 ms` | standar | `0 ms` | `[terukur]` |
 | **Hover kontrol / kartu** | Pointer fine (`hover: hover`) | `background`, `border-color`, `transform` (`-1` s.d. `-2px`) | `160–200 ms` | standar | `0 ms` | `[terukur]` properti · `[dugaan]` durasi eksak |
 | **Fokus input** | Focus pada field | `border-color`, `box-shadow`, `background` | `200 ms` | standar | `0 ms` | `[terukur]` |
 | **Indikator segmented control** | Ketuk opsi segmen | `transform` (slide indikator) | `240 ms` | `cubic-bezier(.16, 1, .3, 1)` | `0 ms` | `[terukur]` |
@@ -35,13 +36,13 @@ Penanda wajib tiap nilai: **`[terukur]`** = diamati/dibaca dari CSS komputasi (`
 | **Menu cepat — tirai** | Buka Menu cepat | `opacity` (`--page` 74% + `blur(6px)`) | `250 ms` | `ease-out` | `0 ms` | `[terukur]` |
 | **Menu cepat — item masuk** | Buka Menu cepat (`liquid-glass-popup`) | `transform` (dari pusat tombol, `scale(.4)→1`), `opacity` | `450 ms` (transform) · `200 ms` (opacity) | `cubic-bezier(.34, 1.4, .64, 1)` | `indeks × 40 ms` (`--glass-i`) | `[terukur]` |
 | **Menu cepat — item keluar** | Tutup Menu cepat / ketuk tirai | `transform`, `opacity` | `260 ms` | `ease-out` | `0 ms` | `[terukur]` |
-| **Sheet masuk (`sheet-left` / bottom)** | Buka panel nilai / Notifikasi / Akun / Atur menu | `translateX` / `translateY` + `opacity` | `280–340 ms` | `cubic-bezier(.16, 1, .3, 1)` | `0 ms` | `[dari kode]` |
-| **Sheet keluar** | Tutup sheet | `translateX` / `translateY` + `opacity` | `260 ms` | `cubic-bezier(.4, 0, 1, 1)` | `0 ms` | `[dari kode]` |
+| **Sheet masuk (`sheet-left` / bottom)** | Buka panel nilai / Notifikasi / Akun / Atur menu | `translateX` / `translateY` + `opacity` | `340 ms` | `cubic-bezier(.2, .8, .2, 1)` | `0 ms` | `[terukur]` |
+| **Sheet keluar (`sheet-right` / bottom)** | Tutup sheet | `translateX` / `translateY` + `opacity` | `260 ms` | `cubic-bezier(.4, 0, 1, 1)` | `0 ms` | `[terukur]` |
 | **Toast (`toast-in`)** | Aksi selesai / error | `translateY` (dari bawah) + `opacity` | `200–240 ms` (auto-dismiss `2500–4500 ms`) | `ease-out` | `0 ms` | `[dari kode]` |
 | **Centang selesai (`glass-draw`)** | Status selesai | `stroke-dashoffset` | `420 ms` | `ease-out` | `0 ms` | `[terukur]` |
 | **Ganti label tombol (`glass-letter` / `glass-in`)** | Perubahan teks tombol | huruf muncul dari `blur(3px)` | `250–380 ms` (estimasi) | `ease-out` | `10 ms` per huruf (`--glass-letter-time`) | `[terukur]` blur/10ms · `[dugaan]` total durasi *(tidak dipakai di RESORA per 11 F-4)* |
 | **Lensa kaca 2D (`glass-lens`)** | `pointermove` di atas elemen kaca | pembiasan/sorotan kanvas 2D | `140 ms` | `ease-out` | `0 ms` | `[dari kode]` |
-| **Ganti tema (`theme-reveal`)** | Pilih Terang / Gelap / Sistem | View Transitions API lingkaran dari tombol (`--theme-x`, `--theme-y`) | `~500 ms` | `ease-out` | `0 ms` | `[dari kode]` mekanisme · `[dugaan]` durasi `500 ms` |
+| **Ganti tema (`theme-reveal`)** | Pilih Terang / Gelap / Sistem | View Transitions API `clip-path: circle(0 → 150vmax)` dari tombol (`--theme-x`, `--theme-y`) | `620 ms` | `cubic-bezier(.5, 0, .25, 1)` | `0 ms` | `[terukur]` |
 | **Skeleton (`skeleton-sweep`)** | State memuat data | shimmer gradient sweep | `1400 ms` (loop) | `linear` | `0 ms` | `[dari kode]` nama · `[dugaan]` `1400 ms` dari 05 §9 |
 
 ---
@@ -55,7 +56,5 @@ Penanda wajib tiap nilai: **`[terukur]`** = diamati/dibaca dari CSS komputasi (`
 
 ## 4. Gerak yang Tidak Bisa / Belum Diukur
 
-- **Gerak persis pill bottom nav meluncur** (`data-glass-moving` / `data-glass-traveling`): tidak direkam frame-by-frame (apakah ada *stretch* horizontal atau murni `translateX`, dan kurva pegas tepatnya) (`05 §10.2, §10.8`).
-- **Goyangan halus popup kaca** (`--glass-sway-*` dan `data-glass-morphing` / `data-glass-arriving` pada `liquid-glass-popup`): nama properti terbaca di bundle REA, tetapi amplitudo dan kurva waktunya belum diukur langsung di DOM.
-- **Gestur seret (drag) lintas tab** dan **drag tutup bottom sheet** (ambang kecepatan & *rubber-band*): belum diuji di perangkat sentuh sungguhan (`05 §10.8`).
-- **Durasi tepat `theme-reveal` & `skeleton-sweep`** di CSS komputasi EISD (belum dicek langsung di DevTools Animations panel).
+- **Gestur seret (drag) lintas tab** dan **drag tutup bottom sheet** (ambang kecepatan & *rubber-band*): belum diuji di perangkat sentuh fisik.
+- **Amplitudo sub-piksel `glass-lens` kanvas 2D**: sengaja tidak diport ke RESORA (CSS 3-tingkat kaca memberi fidelitas visual tanpa beban kanvas 2D; `11 F-4`).

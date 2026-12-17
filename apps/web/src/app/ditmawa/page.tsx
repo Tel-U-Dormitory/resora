@@ -8,6 +8,7 @@ const OVERVIEW_CARDS = [
 	{
 		id: "kegiatan",
 		eyebrow: "KEGIATAN",
+		wash: "amber" as const,
 		title: "Ringkasan kehadiran agregat",
 		description:
 			"Data agregat kehadiran per periode tanpa menampilkan identitas individu.",
@@ -15,6 +16,7 @@ const OVERVIEW_CARDS = [
 	{
 		id: "penilaian",
 		eyebrow: "PENILAIAN",
+		wash: "mint" as const,
 		title: "Ringkasan penilaian FINAL",
 		description:
 			"Menampilkan agregat penilaian periode yang telah difinalisasi.",
@@ -22,6 +24,7 @@ const OVERVIEW_CARDS = [
 	{
 		id: "asrama",
 		eyebrow: "ASRAMA",
+		wash: "blue" as const,
 		title: "Inspeksi kamar dan berita acara",
 		description:
 			"Ringkasan kondisi asrama lintas gedung dalam tampilan baca-saja.",
@@ -33,18 +36,18 @@ export default function DitmawaPage() {
 		<RouteGuard title="Ringkasan">
 			<div className="flex flex-col gap-5" data-testid="ditmawa-overview">
 				<div className="flex items-center justify-between gap-3">
-					<h2 className="rs-text-display text-[var(--rs-ink)]">
+					<h1 className="rs-text-display text-[var(--rs-ink)]">
 						Ringkasan
 						<span className="text-[var(--rs-accent)]" aria-hidden="true">
 							.
 						</span>
-					</h2>
+					</h1>
 					<Badge tone="neutral">Baca-saja</Badge>
 				</div>
 
 				<div className="grid gap-4 md:grid-cols-3">
 					{OVERVIEW_CARDS.map((card) => (
-						<Card key={card.id}>
+						<Card key={card.id} wash={card.wash}>
 							<CardHeader eyebrow={card.eyebrow} title={card.title} />
 							<CardBody>
 								<p className="rs-text-callout text-[var(--rs-ink-muted)]">

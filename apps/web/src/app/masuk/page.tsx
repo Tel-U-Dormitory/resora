@@ -4,21 +4,32 @@ import { ArrowRight, Eye, EyeSlash, Lock, User } from "@phosphor-icons/react";
 import { Button } from "@resora/ui/components/button";
 import { Card, CardBody, CardHeader } from "@resora/ui/components/card";
 import { TextField } from "@resora/ui/components/field";
+import { Segmented } from "@resora/ui/components/segmented";
 import type { Route } from "next";
 import { useRouter } from "next/navigation";
 import * as React from "react";
-import { useAccess } from "@/components/providers";
+import { useAccess, useThemeSettings } from "@/components/providers";
 import { authClient } from "@/lib/auth-client";
 import { clearClientCache } from "@/utils/trpc";
 
 export default function MasukPage() {
 	const router = useRouter();
 	const { access, isLoading, refetch } = useAccess();
+	const { theme, setTheme } = useThemeSettings();
 	const [username, setUsername] = React.useState("");
 	const [password, setPassword] = React.useState("");
 	const [showPassword, setShowPassword] = React.useState(false);
 	const [submitting, setSubmitting] = React.useState(false);
 	const [errorMessage, setErrorMessage] = React.useState<string | null>(null);
+	const themePickerRef = React.useRef<HTMLDivElement>(null);
+
+	function handleThemeChange(next: "light" | "dark") {
+		const rect = themePickerRef.current?.getBoundingClientRect();
+		const origin = rect
+			? { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 }
+			: undefined;
+		setTheme(next, origin);
+	}
 
 	React.useEffect(() => {
 		if (!isLoading && access.authenticated) {
@@ -58,8 +69,19 @@ export default function MasukPage() {
 	}
 
 	return (
-		<main className="flex min-h-dvh items-center justify-center bg-[image:var(--rs-band)] px-4 py-8">
-			<div className="w-full max-w-md">
+		<main className="rs-ambient-shell flex min-h-dvh items-center justify-center px-4 py-8">
+			<div className="rs-page-enter w-full max-w-md">
+				<div ref={themePickerRef} className="mb-4 flex justify-end">
+					<Segmented
+						ariaLabel="Pilih tema masuk"
+						value={theme}
+						onValueChange={handleThemeChange}
+						options={[
+							{ value: "light", label: "Terang" },
+							{ value: "dark", label: "Gelap" },
+						]}
+					/>
+				</div>
 				<div className="mb-6 text-center">
 					<p className="rs-text-eyebrow mb-2 text-[var(--rs-brand-ink)]">
 						RESORA

@@ -12,6 +12,7 @@ export interface BreadcrumbItem {
 
 export interface TopBarProps {
 	title: string;
+	logoSlot?: React.ReactNode;
 	breadcrumbs?: readonly BreadcrumbItem[];
 	onBack?: () => void;
 	backLabel?: string;
@@ -24,8 +25,14 @@ export interface TopBarProps {
 	className?: string;
 }
 
+/**
+ * EISD-exact TopBar:
+ * - Mobile (<768px): crisp squircle logo tile (or back button) on left, bell + compact account pill on right.
+ * - Desktop (>=768px): floating glass breadcrumb pill on left, context pill + bell + account pill on right.
+ */
 export function TopBar({
 	title,
+	logoSlot,
 	breadcrumbs,
 	onBack,
 	backLabel = "Kembali",
@@ -44,26 +51,28 @@ export function TopBar({
 				className,
 			)}
 		>
-			{/* Left: Mobile back + title, Desktop glass breadcrumb pill */}
+			{/* Left: Mobile logo squircle (or back button), Desktop glass breadcrumb pill */}
 			<div className="flex min-w-0 items-center gap-2.5">
-				{onBack && (
+				{onBack ? (
 					<button
 						type="button"
 						onClick={onBack}
 						aria-label={backLabel}
-						className="inline-flex size-11 min-h-11 min-w-11 shrink-0 cursor-pointer items-center justify-center rounded-rs-full border border-[var(--rs-line)] bg-[var(--rs-surface)] text-[var(--rs-ink)] hover:bg-[var(--rs-brand-tint-2)]"
+						className="inline-flex size-11 min-h-11 min-w-11 shrink-0 cursor-pointer items-center justify-center rounded-rs-md border border-[var(--rs-glass-edge)] bg-[var(--rs-surface)] text-[var(--rs-ink)] shadow-[var(--rs-shadow-logo)] transition-transform duration-[var(--rs-dur-press)] active:scale-[0.96]"
 					>
 						<ArrowLeft size={20} weight="bold" aria-hidden="true" />
 					</button>
+				) : logoSlot ? (
+					<div className="md:hidden">{logoSlot}</div>
+				) : (
+					<span className="rs-text-title-3 truncate text-[var(--rs-ink)] md:hidden">
+						{title}
+					</span>
 				)}
-
-				<span className="rs-text-title-3 truncate text-[var(--rs-ink)] md:hidden">
-					{title}
-				</span>
 
 				<nav
 					aria-label="Lokasi"
-					className="rs-glass hidden items-center gap-1.5 rounded-rs-full px-4 py-2 md:inline-flex"
+					className="rs-glass hidden h-11 items-center gap-1.5 rounded-rs-full px-4.5 md:inline-flex"
 				>
 					{breadcrumbs && breadcrumbs.length > 0 ? (
 						<ol className="m-0 flex list-none items-center gap-1.5 p-0">
@@ -117,7 +126,7 @@ export function TopBar({
 				</nav>
 			</div>
 
-			{/* Right: Context, Search (desktop), Pengumuman, Account */}
+			{/* Right: Context pill, Search, Pengumuman bell, Account pill */}
 			<div className="flex shrink-0 items-center gap-2">
 				{contextSlot && (
 					<div className="hidden lg:inline-flex">{contextSlot}</div>
@@ -134,7 +143,7 @@ export function TopBar({
 								? `${announcementLabel}, ${announcementCount > 99 ? "99+" : announcementCount} baru`
 								: announcementLabel
 						}
-						className="rs-glass relative inline-flex size-11 min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-rs-full text-[var(--rs-ink)] hover:bg-[var(--rs-brand-tint-2)]"
+						className="rs-glass relative inline-flex size-11 min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-rs-full text-[var(--rs-ink)] transition-[background-color,transform] duration-[var(--rs-dur-press)] hover:bg-[var(--rs-brand-tint-2)] active:scale-[0.96]"
 					>
 						<Megaphone size={20} weight="regular" aria-hidden="true" />
 						{typeof announcementCount === "number" && announcementCount > 0 && (

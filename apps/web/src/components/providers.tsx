@@ -1,6 +1,7 @@
 "use client";
 
 import { ToastProvider } from "@resora/ui/components/toast";
+import { runThemeReveal } from "@resora/ui/motion";
 import { QueryClientProvider, useQuery } from "@tanstack/react-query";
 import * as React from "react";
 import { type ResolvedAccess, resolveAccess } from "@/lib/rbac";
@@ -11,7 +12,7 @@ export type ThemeMode = "light" | "dark";
 interface ThemeContextValue {
 	theme: ThemeMode;
 	liteMode: boolean;
-	setTheme: (theme: ThemeMode) => void;
+	setTheme: (theme: ThemeMode, origin?: { x: number; y: number }) => void;
 	setLiteMode: (enabled: boolean) => void;
 }
 
@@ -51,14 +52,27 @@ function ThemeStateProvider({ children }: { children: React.ReactNode }) {
 		window.localStorage.setItem("resora-lite", String(liteMode));
 	}, [liteMode]);
 
+	const setTheme = React.useCallback(
+		(next: ThemeMode, origin?: { x: number; y: number }) => {
+			if (next === theme) return;
+			runThemeReveal(() => {
+				const root = document.documentElement;
+				root.classList.toggle("dark", next === "dark");
+				root.dataset.theme = next;
+				setThemeState(next);
+			}, origin);
+		},
+		[theme],
+	);
+
 	const value = React.useMemo<ThemeContextValue>(
 		() => ({
 			theme,
 			liteMode,
-			setTheme: setThemeState,
+			setTheme,
 			setLiteMode: setLiteModeState,
 		}),
-		[theme, liteMode],
+		[theme, liteMode, setTheme],
 	);
 
 	return (

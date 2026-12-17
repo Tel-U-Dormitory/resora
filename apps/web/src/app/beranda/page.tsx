@@ -26,25 +26,28 @@ export default function BerandaPage() {
 			<div className="flex flex-col gap-5">
 				<section
 					aria-label="Ringkasan sambutan"
-					className="rounded-rs-2xl bg-[image:var(--rs-hero)] p-6 text-[var(--rs-on-brand)] shadow-[var(--rs-shadow-2)]"
+					className="flex min-h-60 flex-col justify-between rounded-rs-xl bg-[image:var(--rs-hero)] p-6 text-[var(--rs-on-hero)] shadow-[var(--rs-shadow-2)] md:p-8"
 				>
-					<div className="mb-3 flex items-center gap-2">
-						<Badge tone="info">{access.accountBadge}</Badge>
+					<div>
+						<div className="mb-3 flex items-center gap-2">
+							<Badge tone="info">{access.accountBadge}</Badge>
+						</div>
+						<h1 className="rs-text-title-1">
+							Semangat, {access.displayName || "Pengguna"}
+							<span className="text-[var(--rs-accent)]" aria-hidden="true">
+								.
+							</span>
+						</h1>
+						<p className="rs-text-callout mt-2 max-w-xl opacity-90">
+							Seluruh menu, layar, dan aksi di ruang kerja ini disesuaikan dengan
+							izin akun kamu dari server.
+						</p>
 					</div>
-					<h2 className="rs-text-title-1">
-						Semangat, {access.displayName || "Pengguna"}
-						<span className="text-[var(--rs-accent)]" aria-hidden="true">
-							.
-						</span>
-					</h2>
-					<p className="rs-text-callout mt-1.5 max-w-xl opacity-90">
-						Seluruh menu, layar, dan aksi di ruang kerja ini disesuaikan dengan
-						izin akun kamu dari server.
-					</p>
 					{canScan && (
 						<div className="mt-5 flex flex-wrap gap-3">
 							<Button
 								variant="secondary"
+								className="border-transparent bg-[var(--rs-hero-cta-bg)] text-[var(--rs-hero-cta-fg)] hover:bg-[var(--rs-brand-tint)]"
 								trailingIcon={<ArrowRight size={16} />}
 								onClick={() => router.push("/scan" as Route)}
 							>
@@ -55,8 +58,21 @@ export default function BerandaPage() {
 				</section>
 
 				<div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-					{sections.map((section) => (
-						<Card key={section.id} data-testid={`home-section-${section.id}`}>
+					{sections.map((section, idx) => (
+						<Card
+							key={section.id}
+							wash={
+								idx === 0
+									? "amber"
+									: idx === 1
+										? "mint"
+										: idx === 2
+											? "blue"
+											: "brand"
+							}
+							interactive
+							data-testid={`home-section-${section.id}`}
+						>
 							<CardHeader eyebrow={section.eyebrow} title={section.title} />
 							<CardBody>
 								<p className="rs-text-callout text-[var(--rs-ink-muted)]">

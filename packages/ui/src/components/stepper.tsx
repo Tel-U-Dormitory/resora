@@ -47,10 +47,10 @@ export function Stepper({
 		<ol
 			aria-label={ariaLabel}
 			className={cn(
-				"m-0 flex list-none p-0",
+				"m-0 list-none p-0",
 				orientation === "vertical"
-					? "flex-col gap-4"
-					: "flex-row flex-wrap items-center gap-3",
+					? "flex flex-col gap-4"
+					: "grid grid-cols-2 gap-3 sm:flex sm:flex-row sm:items-center",
 				className,
 			)}
 		>

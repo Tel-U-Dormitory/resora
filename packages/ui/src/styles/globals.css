@@ -49,6 +49,7 @@
 	--radius-rs-lg: var(--rs-radius-lg);
 	--radius-rs-xl: var(--rs-radius-xl);
 	--radius-rs-2xl: var(--rs-radius-2xl);
+	--radius-rs-panel: var(--rs-radius-panel);
 	--radius-rs-full: var(--rs-radius-full);
 
 	/* Shadows */
@@ -99,12 +100,40 @@
 }
 
 /* ==========================================================================
-   Functional Glass, Typography & Motion Utilities
+   EISD Ambient Canvas, Liquid Glass Tiers & Directional Card Wash
    ========================================================================== */
+.rs-ambient-shell {
+	position: relative;
+	isolation: isolate;
+}
+
+.rs-ambient-shell::before {
+	content: "";
+	position: fixed;
+	inset: 0;
+	z-index: -1;
+	background: var(--rs-band);
+	pointer-events: none;
+}
+
 .rs-glass {
 	background: var(--rs-glass-bg);
 	border: 1px solid var(--rs-glass-edge);
 	box-shadow: var(--rs-glass-shadow);
+	backdrop-filter: var(--rs-glass-blur);
+}
+
+.rs-glass-strong {
+	background: var(--rs-glass-bg-strong);
+	border: 1px solid var(--rs-glass-edge);
+	box-shadow: var(--rs-glass-shadow-strong);
+	backdrop-filter: var(--rs-glass-blur);
+}
+
+.rs-glass-thick {
+	background: var(--rs-glass-bg-thick);
+	border: 1px solid var(--rs-glass-edge);
+	box-shadow: var(--rs-glass-shadow-strong);
 	backdrop-filter: var(--rs-glass-blur);
 }
 
@@ -113,6 +142,55 @@
 	border: 1px solid var(--rs-nav-border);
 	box-shadow: var(--rs-shadow-nav);
 	backdrop-filter: var(--rs-glass-blur);
+}
+
+.rs-card-glass {
+	background-color: var(--rs-card-bg);
+	background-image: radial-gradient(
+		130% 120% at 0% 0%,
+		color-mix(
+				in srgb,
+				var(--rs-card-wash, var(--rs-wash-brand)) var(--rs-wash-amount),
+				transparent
+			)
+			0%,
+		transparent 62%
+	);
+	border: 1px solid var(--rs-card-border);
+	box-shadow: var(--rs-card-shadow);
+	backdrop-filter: var(--rs-glass-blur);
+}
+
+.rs-card-wash-amber {
+	--rs-card-wash: var(--rs-wash-amber);
+}
+
+.rs-card-wash-mint {
+	--rs-card-wash: var(--rs-wash-mint);
+}
+
+.rs-card-wash-blue {
+	--rs-card-wash: var(--rs-wash-blue);
+}
+
+@media (min-width: 768px) {
+	.rs-page-panel {
+		border-radius: var(--rs-radius-2xl);
+		border: 1px solid var(--rs-glass-edge);
+		background: var(--rs-glass-bg);
+		box-shadow: var(--rs-glass-shadow);
+		backdrop-filter: var(--rs-glass-blur);
+	}
+}
+
+.rs-quick-menu {
+	background: var(--rs-quick-menu-bg);
+	border: 1px solid var(--rs-quick-menu-border);
+	color: var(--rs-quick-menu-fg);
+	box-shadow: var(--rs-glass-shadow-strong);
+	backdrop-filter: var(--rs-glass-blur);
+	transform-origin: bottom right;
+	animation: rs-quick-popup-in var(--rs-dur-popup) var(--rs-ease-spring) both;
 }
 
 .rs-scrim {
@@ -124,6 +202,9 @@
 	font-variant-numeric: tabular-nums;
 }
 
+/* ==========================================================================
+   Typography Utilities
+   ========================================================================== */
 .rs-text-display {
 	font-size: var(--rs-text-display-sm);
 	line-height: var(--rs-leading-display-sm);
@@ -205,6 +286,108 @@
 	letter-spacing: var(--rs-tracking-caption);
 }
 
+/* ==========================================================================
+   EISD Smooth Enter / Exit / Stagger / Theme-Reveal Animations
+   ========================================================================== */
+@keyframes rs-section-settle {
+	from {
+		opacity: 0;
+		transform: translateY(10px);
+	}
+	to {
+		opacity: 1;
+		transform: translateY(0);
+	}
+}
+
+@keyframes rs-motion-rise {
+	from {
+		opacity: 0;
+		transform: translateY(8px);
+	}
+	to {
+		opacity: 1;
+		transform: translateY(0);
+	}
+}
+
+@keyframes rs-flyout-in {
+	from {
+		opacity: 0;
+		transform: translateX(-6px) scale(0.96);
+	}
+	to {
+		opacity: 1;
+		transform: translateX(0) scale(1);
+	}
+}
+
+@keyframes rs-quick-popup-in {
+	from {
+		opacity: 0;
+		transform: translateY(12px) scale(0.84);
+	}
+	to {
+		opacity: 1;
+		transform: translateY(0) scale(1);
+	}
+}
+
+@keyframes rs-quick-item-in {
+	from {
+		opacity: 0;
+		transform: translateY(6px);
+	}
+	to {
+		opacity: 1;
+		transform: translateY(0);
+	}
+}
+
+@keyframes rs-theme-reveal {
+	from {
+		clip-path: circle(0 at var(--rs-theme-x, 50%) var(--rs-theme-y, 50%));
+	}
+	to {
+		clip-path: circle(150vmax at var(--rs-theme-x, 50%) var(--rs-theme-y, 50%));
+	}
+}
+
+::view-transition-old(root),
+::view-transition-new(root) {
+	animation: none;
+	mix-blend-mode: normal;
+}
+
+::view-transition-new(root) {
+	animation: rs-theme-reveal var(--rs-dur-theme) var(--rs-ease-theme);
+}
+
+.rs-page-enter > * {
+	animation: rs-section-settle var(--rs-dur-settle) var(--rs-ease-out) backwards;
+}
+.rs-page-enter > *:nth-child(2) {
+	animation-delay: calc(var(--rs-stagger-step) * 1);
+}
+.rs-page-enter > *:nth-child(3) {
+	animation-delay: calc(var(--rs-stagger-step) * 2);
+}
+.rs-page-enter > *:nth-child(4) {
+	animation-delay: calc(var(--rs-stagger-step) * 3);
+}
+.rs-page-enter > *:nth-child(n + 5) {
+	animation-delay: calc(var(--rs-stagger-step) * 4);
+}
+
+.rs-flyout-enter {
+	transform-origin: left top;
+	animation: rs-flyout-in var(--rs-dur-flyout) var(--rs-ease-out) both;
+}
+
+.rs-quick-item {
+	animation: rs-quick-item-in var(--rs-dur-base) var(--rs-ease-out) backwards;
+}
+
 @keyframes rs-skeleton-sweep {
 	0% {
 		transform: translateX(-100%);
@@ -225,12 +408,12 @@
 	position: absolute;
 	inset: 0;
 	background: linear-gradient(
-		90deg,
-		transparent,
-		var(--rs-skeleton-sheen),
-		transparent
+		100deg,
+		transparent 25%,
+		var(--rs-skeleton-sheen) 50%,
+		transparent 75%
 	);
-	animation: rs-skeleton-sweep var(--rs-dur-skeleton) linear infinite;
+	animation: rs-skeleton-sweep var(--rs-dur-skeleton) ease-in-out infinite;
 }
 
 [data-lite="true"] .rs-skeleton::after,
@@ -243,5 +426,11 @@ html.lite .rs-skeleton::after {
 	.rs-skeleton::after {
 		animation: none;
 		display: none;
+	}
+	.rs-page-enter > *,
+	.rs-flyout-enter,
+	.rs-quick-menu,
+	.rs-quick-item {
+		animation-name: none;
 	}
 }

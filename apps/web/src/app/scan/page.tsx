@@ -4,6 +4,7 @@ import {
 	ArrowClockwise,
 	Camera,
 	CheckCircle,
+	ClockCounterClockwise,
 	Copy,
 	Image as ImageIcon,
 	Info,
@@ -22,13 +23,16 @@ import {
 } from "@resora/ui/components/card";
 import { EmptyState } from "@resora/ui/components/empty-state";
 import { TextField } from "@resora/ui/components/field";
+import { ListRow } from "@resora/ui/components/list-row";
 import { Segmented } from "@resora/ui/components/segmented";
 import { Sheet } from "@resora/ui/components/sheet";
+import { SkeletonRow } from "@resora/ui/components/skeleton";
 import { Stepper, type StepStatus } from "@resora/ui/components/stepper";
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import type { Route } from "next";
 import { useRouter } from "next/navigation";
 import * as React from "react";
+import { useAccess } from "@/components/providers";
 import { RouteGuard } from "@/components/route-guard";
 import {
 	describeScanError,
@@ -82,6 +86,7 @@ function requestCurrentLocation(): Promise<{
 
 export default function ScanPage() {
 	const router = useRouter();
+	const { access } = useAccess();
 	const [tab, setTab] = React.useState<ScanTab>("camera");
 	const [manualToken, setManualToken] = React.useState("");
 	const [pendingToken, setPendingToken] = React.useState<string | null>(null);
@@ -109,6 +114,11 @@ export default function ScanPage() {
 	);
 
 	const checkInMutation = useMutation(trpc.attendance.checkIn.mutationOptions());
+	const recentHistoryQuery = useQuery({
+		...trpc.attendance.ownHistory.queryOptions({ limit: 3, offset: 0 }),
+		enabled: access.authenticated,
+		retry: false,
+	});
 
 	const submitToken = React.useCallback(
 		async (token: string) => {
@@ -187,6 +197,7 @@ export default function ScanPage() {
 					timestamp: new Date().toISOString(),
 				});
 				setPhase("done");
+				void recentHistoryQuery.refetch();
 			} catch (rawError) {
 				const code =
 					rawError instanceof Error ? rawError.message : "UNKNOWN_ERROR";
@@ -201,7 +212,7 @@ export default function ScanPage() {
 				setPhase("error");
 			}
 		},
-		[checkInMutation],
+		[checkInMutation, recentHistoryQuery.refetch],
 	);
 
 	const stopCamera = React.useCallback(() => {
@@ -288,7 +299,7 @@ export default function ScanPage() {
 	return (
 		<RouteGuard title="Scan">
 			<div
-				className="mx-auto flex max-w-2xl flex-col gap-5"
+				className="flex flex-col gap-5"
 				data-testid="screen-ABS-01"
 			>
 				<div className="flex flex-wrap items-center justify-between gap-3">
@@ -308,45 +319,47 @@ export default function ScanPage() {
 					</Button>
 				</div>
 
-				<Card>
-					<CardBody>
-						<Stepper
-							ariaLabel="Tahap pencatatan kehadiran"
-							steps={[
-								{ id: "qr", label: "QR", status: stepStatuses[0] ?? "idle" },
-								{
-									id: "gps",
-									label: "Lokasi",
-									status: stepStatuses[1] ?? "idle",
-								},
-								{
-									id: "verify",
-									label: "Periksa",
-									status: stepStatuses[2] ?? "idle",
-								},
-								{
-									id: "done",
-									label: "Hadir",
-									status: stepStatuses[3] ?? "idle",
-								},
+				<div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,0.9fr)] lg:items-start">
+					<div className="flex min-w-0 flex-col gap-5">
+						<Card padding="default" wash="brand">
+							<CardBody>
+								<Stepper
+									ariaLabel="Tahap pencatatan kehadiran"
+									steps={[
+										{ id: "qr", label: "QR", status: stepStatuses[0] ?? "idle" },
+										{
+											id: "gps",
+											label: "Lokasi",
+											status: stepStatuses[1] ?? "idle",
+										},
+										{
+											id: "verify",
+											label: "Periksa",
+											status: stepStatuses[2] ?? "idle",
+										},
+										{
+											id: "done",
+											label: "Hadir",
+											status: stepStatuses[3] ?? "idle",
+										},
+									]}
+								/>
+							</CardBody>
+						</Card>
+
+						<Segmented
+							ariaLabel="Mode pemindaian"
+							value={tab}
+							onValueChange={(next) => {
+								stopCamera();
+								setTab(next);
+							}}
+							options={[
+								{ value: "camera", label: "Kamera" },
+								{ value: "manual", label: "Kode manual" },
+								{ value: "external", label: "Peserta luar" },
 							]}
 						/>
-					</CardBody>
-				</Card>
-
-				<Segmented
-					ariaLabel="Mode pemindaian"
-					value={tab}
-					onValueChange={(next) => {
-						stopCamera();
-						setTab(next);
-					}}
-					options={[
-						{ value: "camera", label: "Kamera" },
-						{ value: "manual", label: "Kode manual" },
-						{ value: "external", label: "Peserta luar" },
-					]}
-				/>
 
 				{/* ABS-02: Hasil hadir (berhasil / sudah tercatat) */}
 				{phase === "done" && successResult && (
@@ -586,6 +599,85 @@ export default function ScanPage() {
 						description="Endpoint pendaftaran publik dan pemindaian QR personal peserta eksternal belum tersedia di backend (dicatat di docs-impl/backlog.md: B-1, B-2, B-3)."
 					/>
 				)}
+					</div>
+
+					<aside className="flex min-w-0 flex-col gap-5">
+						<Card wash="mint">
+							<CardHeader
+								eyebrow="RIWAYAT TERBARU"
+								title="Kehadiran terakhir"
+								action={
+									<Button
+										variant="ghost"
+										size="sm"
+										onClick={() =>
+											router.push("/kegiatan?segmen=riwayat" as Route)
+										}
+									>
+										Lihat semua
+									</Button>
+								}
+							/>
+							<CardBody>
+								{recentHistoryQuery.isLoading ? (
+									<div className="flex flex-col gap-2">
+										<SkeletonRow />
+										<SkeletonRow />
+									</div>
+								) : (recentHistoryQuery.data?.items?.length ?? 0) === 0 ? (
+									<p className="rs-text-callout text-[var(--rs-ink-muted)]">
+										Belum ada catatan kehadiran terbaru. Hasil pindai akan muncul di sini.
+									</p>
+								) : (
+									<div className="flex flex-col gap-1">
+										{recentHistoryQuery.data?.items?.map((item) => {
+											const timing = formatTimingLabel(
+												item.timingClass ?? item.presence,
+											);
+											const rowKey = item.attendanceId ?? item.event.id;
+											return (
+												<ListRow
+													key={rowKey}
+													leading={<ClockCounterClockwise size={18} />}
+													title={item.event.title}
+													meta={
+														item.attendanceAt
+															? new Date(item.attendanceAt).toLocaleString(
+																	"id-ID",
+																)
+															: new Date(item.event.startsAt).toLocaleString(
+																	"id-ID",
+																)
+													}
+													trailing={
+														<Badge tone={timing.tone}>{timing.label}</Badge>
+													}
+													onPress={() =>
+														router.push("/kegiatan?segmen=riwayat" as Route)
+													}
+												/>
+											);
+										})}
+									</div>
+								)}
+							</CardBody>
+						</Card>
+
+						<Card wash="blue">
+							<CardHeader
+								eyebrow="SYARAT HADIR"
+								title="Verifikasi lokasi dan QR"
+							/>
+							<CardBody>
+								<ul className="rs-text-footnote m-0 flex list-disc flex-col gap-2 pl-4 text-[var(--rs-ink-muted)]">
+									<li>Aktifkan Lokasi Tepat (akurasi GPS ≤ 40 meter).</li>
+									<li>Gunakan QR aktif dari panitia kegiatan yang sedang berlangsung.</li>
+									<li>Jika sinyal lemah, tekan Perbarui lokasi lalu ulangi sekali klik.</li>
+								</ul>
+							</CardBody>
+						</Card>
+					</aside>
+				</div>
 
 				{/* ABS-13: Pra-izin kamera & lokasi */}
 				<Sheet

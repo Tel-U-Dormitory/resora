@@ -1,9 +1,9 @@
 /* ==========================================================================
-   RESORA Design System — Three-Layer CSS Tokens
+   RESORA Design System — Three-Layer CSS Tokens (100% EISD Parity + RESORA A11y)
    Layer 1: Primitive / Raw (--rs-raw-*)
-   Layer 2: Semantic (--rs-*) — Light (default), Dark, Lite, A11y overrides
+   Layer 2: Semantic (--rs-*) — Light (primary), Dark, Lite, A11y overrides
    Layer 3: Component (--rs-<comp>-*)
-   Sources: rencana-redesain-resora/05-Visual-Design-Specification.md &
+   Sources: live EISD inspection (index-B2GsbYmC.css), 05-Visual-Design-Specification.md,
             docs-impl/eisd/tokens.md & docs-impl/eisd/motion.md
    ========================================================================== */
 
@@ -17,6 +17,7 @@
 	--rs-raw-indigo-150: #a9acf5;
 	--rs-raw-indigo-200: #9a9df0;
 	--rs-raw-indigo-300: #7b7fe0;
+	--rs-raw-indigo-400: #5a5eb8;
 	--rs-raw-indigo-500: #494ca0;
 	--rs-raw-indigo-600: #3b3e8a;
 	--rs-raw-indigo-800: #2c2e6e;
@@ -29,11 +30,16 @@
 	--rs-raw-mint-700: #007a45;
 	--rs-raw-mint-950: #0a2a1c;
 
+	/* Palette: Directional Card Wash Hues (EISD live) */
+	--rs-raw-wash-amber: #f5a524;
+	--rs-raw-wash-blue: #5b8def;
+
 	/* Palette: Neutrals */
 	--rs-raw-white: #ffffff;
 	--rs-raw-gray-25: #f6f6fa;
 	--rs-raw-gray-50: #f3f3f8;
 	--rs-raw-gray-100: #ececf3;
+	--rs-raw-gray-150: #f7f7fb;
 	--rs-raw-gray-200: #e6e6ef;
 	--rs-raw-gray-300: #c9c9d6;
 	--rs-raw-gray-400: #a7a7ba;
@@ -43,9 +49,11 @@
 	--rs-raw-gray-700: #3a3a48;
 	--rs-raw-gray-800: #24242f;
 	--rs-raw-gray-850: #1b1b25;
+	--rs-raw-gray-875: #16161f;
 	--rs-raw-gray-900: #14141c;
 	--rs-raw-gray-925: #0c0c12;
 	--rs-raw-gray-950: #0b0b12;
+	--rs-raw-field-dark: #0a0a0f;
 	--rs-raw-black: #000000;
 
 	/* Palette: Status */
@@ -59,63 +67,95 @@
 	--rs-raw-amber-800: #7a4f00;
 	--rs-raw-amber-950: #261d0a;
 
-	/* Palette: Canvas stops */
-	--rs-raw-band-light-mid: #f5f5fb;
-	--rs-raw-band-light-end: #e7f8ef;
-	--rs-raw-band-dark-start: #0e0e1c;
-	--rs-raw-band-dark-mid: #08080d;
-	--rs-raw-band-dark-end: #07140e;
+	/* Palette: Light Ambient Canvas (EISD 5-layer body:before) */
+	--rs-raw-canvas-light:
+		radial-gradient(52vmax 44vmax at 0% 0%, rgba(73, 76, 160, 0.27), transparent 70%),
+		radial-gradient(46vmax 36vmax at 72% 18%, rgba(255, 255, 255, 0.75), transparent 70%),
+		radial-gradient(54vmax 44vmax at 100% 100%, rgba(0, 217, 122, 0.24), transparent 70%),
+		radial-gradient(40vmax 34vmax at 8% 92%, rgba(0, 217, 122, 0.1), transparent 70%),
+		linear-gradient(180deg, #dedbf4, #e9e8f6 48%, #dbf2e6);
 
-	/* Raw Shadows & Translucent Values */
-	--rs-raw-scrim-light: rgba(11, 11, 18, 0.36);
+	/* Palette: Dark Ambient Canvas (EISD dark body:before) */
+	--rs-raw-canvas-dark:
+		radial-gradient(56vmax 46vmax at 0% 0%, rgba(73, 76, 160, 0.3), transparent 70%),
+		radial-gradient(52vmax 42vmax at 100% 100%, rgba(0, 217, 122, 0.11), transparent 70%),
+		#000000;
+
+	/* Lite solid glass fallbacks (EISD html.lite) */
+	--rs-raw-lite-glass-light: #f5f4fb;
+	--rs-raw-lite-glass-strong-light: #fbfbfe;
+	--rs-raw-lite-glass-dark: #101018;
+	--rs-raw-lite-glass-strong-dark: #161620;
+
+	/* Raw Shadows & Translucent Glass Surfaces (EISD exact) */
+	--rs-raw-scrim-light: rgba(11, 11, 18, 0.32);
 	--rs-raw-scrim-dark: rgba(0, 0, 0, 0.66);
-	--rs-raw-glass-light-bg: rgba(255, 255, 255, 0.55);
-	--rs-raw-glass-nav-light-bg: rgba(255, 255, 255, 0.82);
-	--rs-raw-glass-dark-bg: rgba(20, 20, 28, 0.55);
-	--rs-raw-glass-nav-dark-bg: rgba(20, 20, 28, 0.82);
+
+	--rs-raw-glass-light-bg: rgba(255, 255, 255, 0.5);
+	--rs-raw-glass-light-strong: rgba(255, 255, 255, 0.82);
+	--rs-raw-glass-light-thick: rgba(255, 255, 255, 0.93);
+	--rs-raw-glass-light-inner: rgba(255, 255, 255, 0.68);
 	--rs-raw-glass-edge-light: rgba(255, 255, 255, 0.85);
+	--rs-raw-glass-highlight-light: inset 0 1px 0 rgba(255, 255, 255, 0.95);
+
+	--rs-raw-glass-dark-bg: rgba(26, 26, 38, 0.52);
+	--rs-raw-glass-dark-strong: rgba(20, 20, 30, 0.86);
+	--rs-raw-glass-dark-thick: rgba(18, 18, 27, 0.94);
+	--rs-raw-glass-dark-inner: rgba(255, 255, 255, 0.05);
 	--rs-raw-glass-edge-dark: rgba(255, 255, 255, 0.1);
-	--rs-raw-glass-highlight: rgba(255, 255, 255, 0.95);
+	--rs-raw-glass-highlight-dark: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+	--rs-raw-glass-pill-dark: rgba(255, 255, 255, 0.14);
+	--rs-raw-glass-pill-dark-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1);
+	--rs-raw-track-light: rgba(41, 43, 110, 0.07);
+	--rs-raw-track-dark: rgba(255, 255, 255, 0.06);
+
 	--rs-raw-glass-fab-highlight: rgba(255, 255, 255, 0.35);
+	--rs-raw-glass-menu-dark: rgba(73, 76, 160, 0.92);
+	--rs-raw-glass-menu-border: rgba(255, 255, 255, 0.22);
+	--rs-raw-glass-menu-hover: rgba(255, 255, 255, 0.14);
 
 	--rs-raw-shadow-1-light:
-		0 1px 2px rgba(20, 20, 60, 0.06), 0 1px 1px rgba(20, 20, 60, 0.04);
-	--rs-raw-shadow-2-light: 0 6px 18px rgba(20, 20, 60, 0.08);
-	--rs-raw-shadow-3-light: 0 18px 48px rgba(20, 20, 60, 0.16);
-	--rs-raw-shadow-glass-light: 0 10px 30px rgba(20, 20, 60, 0.1);
-	--rs-raw-shadow-glass-dark: 0 10px 30px rgba(0, 0, 0, 0.5);
-	--rs-raw-shadow-nav-light:
+		0 1px 2px rgba(41, 43, 110, 0.05), 0 18px 40px -18px rgba(41, 43, 110, 0.22);
+	--rs-raw-shadow-2-light:
+		0 2px 6px rgba(41, 43, 110, 0.07), 0 22px 44px -18px rgba(41, 43, 110, 0.32);
+	--rs-raw-shadow-3-light:
 		0 2px 6px rgba(41, 43, 110, 0.06), 0 32px 70px -26px rgba(41, 43, 110, 0.42);
+	--rs-raw-shadow-glass-light:
+		0 1px 2px rgba(41, 43, 110, 0.05), 0 18px 40px -18px rgba(41, 43, 110, 0.28);
+	--rs-raw-shadow-glass-strong-light:
+		0 2px 6px rgba(41, 43, 110, 0.06), 0 32px 70px -26px rgba(41, 43, 110, 0.42);
+	--rs-raw-shadow-glass-dark: 0 18px 40px -20px rgba(0, 0, 0, 0.9);
+	--rs-raw-shadow-glass-strong-dark: 0 30px 70px -24px rgba(0, 0, 0, 0.95);
 	--rs-raw-shadow-nav-pill-light:
 		0 1px 2px rgba(16, 16, 40, 0.08), 0 4px 12px -4px rgba(41, 43, 110, 0.22);
+	--rs-raw-shadow-seg-pill-light: 0 6px 14px rgba(31, 74, 140, 0.1);
 	--rs-raw-shadow-fab-drop: 0 16px 30px -14px rgba(41, 43, 110, 0.75);
+	--rs-raw-shadow-logo-light:
+		0 1px 2px rgba(16, 16, 40, 0.08), 0 8px 16px -10px rgba(41, 43, 110, 0.45);
 
 	/* ------------------------------------------------------------------------
-	   LAYER 2 — SEMANTIC TOKENS (Light Mode default)
+	   LAYER 2 — SEMANTIC TOKENS (Light Mode primary)
 	   ------------------------------------------------------------------------ */
-	/* Brand & Accent */
 	--rs-brand: var(--rs-raw-indigo-500);
 	--rs-brand-strong: var(--rs-raw-indigo-600);
 	--rs-brand-ink: var(--rs-raw-indigo-600);
 	--rs-brand-tint: var(--rs-raw-indigo-50);
 	--rs-brand-tint-2: var(--rs-raw-indigo-100);
 	--rs-on-brand: var(--rs-raw-white);
+	--rs-on-hero: var(--rs-raw-white);
+	--rs-hero-cta-bg: var(--rs-raw-white);
+	--rs-hero-cta-fg: var(--rs-raw-indigo-600);
 	--rs-accent: var(--rs-raw-mint-500);
 	--rs-accent-ink: var(--rs-raw-mint-700);
 	--rs-accent-tint: var(--rs-raw-mint-50);
-	--rs-hero: linear-gradient(135deg, var(--rs-brand), var(--rs-brand-strong));
+	--rs-hero: linear-gradient(135deg, var(--rs-brand) 0%, var(--rs-brand-strong) 100%);
 
-	/* Neutrals & Surfaces */
 	--rs-page: var(--rs-raw-gray-25);
-	--rs-band: linear-gradient(
-		120deg,
-		var(--rs-raw-indigo-50),
-		var(--rs-raw-band-light-mid) 55%,
-		var(--rs-raw-band-light-end)
-	);
+	--rs-band: var(--rs-raw-canvas-light);
 	--rs-surface: var(--rs-raw-white);
 	--rs-surface-2: var(--rs-raw-gray-50);
 	--rs-surface-3: var(--rs-raw-gray-100);
+	--rs-track: var(--rs-raw-track-light);
 	--rs-ink: var(--rs-raw-gray-950);
 	--rs-ink-muted: var(--rs-raw-gray-600);
 	--rs-ink-subtle: var(--rs-raw-gray-500);
@@ -135,15 +175,25 @@
 	--rs-neutral-ink: var(--rs-ink-muted);
 	--rs-neutral-bg: var(--rs-surface-2);
 
-	/* Glass (functional layers only: bottom nav, rail, top bar, sheet, menu cepat, popover, toast) */
+	/* Glass layers (EISD 4-tier glass system) */
 	--rs-glass-bg: var(--rs-raw-glass-light-bg);
-	--rs-glass-nav-bg: var(--rs-raw-glass-nav-light-bg);
+	--rs-glass-bg-strong: var(--rs-raw-glass-light-strong);
+	--rs-glass-bg-thick: var(--rs-raw-glass-light-thick);
+	--rs-glass-bg-inner: var(--rs-raw-glass-light-inner);
+	--rs-glass-nav-bg: var(--rs-glass-bg-strong);
 	--rs-glass-edge: var(--rs-raw-glass-edge-light);
+	--rs-glass-highlight: var(--rs-raw-glass-highlight-light);
 	--rs-glass-blur: blur(28px) saturate(175%);
-	--rs-scrim-blur: blur(6px);
+	--rs-scrim-blur: blur(6px) saturate(140%);
 	--rs-glass-shadow:
-		var(--rs-raw-shadow-glass-light), inset 0 1px 0 var(--rs-glass-edge);
-	--rs-glass-fallback: color-mix(in srgb, var(--rs-surface) 96%, transparent);
+		var(--rs-glass-highlight), var(--rs-raw-shadow-glass-light);
+	--rs-glass-shadow-strong:
+		var(--rs-glass-highlight), var(--rs-raw-shadow-glass-strong-light);
+	--rs-wash-amount: 12%;
+	--rs-wash-brand: var(--rs-brand);
+	--rs-wash-amber: var(--rs-raw-wash-amber);
+	--rs-wash-mint: var(--rs-accent);
+	--rs-wash-blue: var(--rs-raw-wash-blue);
 
 	/* Typography (05 §2, rem-based) */
 	--rs-font-sans:
@@ -183,7 +233,7 @@
 	--rs-leading-caption: 0.875rem;
 	--rs-tracking-caption: 0.0125rem;
 
-	/* Spacing (05 §3, 4px base) */
+	/* Spacing (4px base) */
 	--rs-space-0-5: 0.125rem;
 	--rs-space-1: 0.25rem;
 	--rs-space-2: 0.5rem;
@@ -196,70 +246,77 @@
 	--rs-space-12: 3rem;
 	--rs-space-16: 4rem;
 
-	/* Sizing */
+	/* Sizing (EISD exact shell measurements) */
 	--rs-touch-min: 2.75rem;
 	--rs-btn-h-sm: 2.25rem;
 	--rs-btn-h-md: 2.75rem;
-	--rs-btn-h-lg: 3.25rem;
-	--rs-field-h: 3rem;
-	--rs-topbar-h-sm: 4rem;
+	--rs-btn-h-lg: 3.125rem;
+	--rs-field-h: 3.125rem;
+	--rs-topbar-h-sm: 4.25rem;
 	--rs-topbar-h-lg: 4.75rem;
 	--rs-nav-h: 3.875rem;
-	--rs-fab-size: 3.5rem;
-	--rs-rail-w: 6rem;
+	--rs-fab-size: 3.875rem;
+	--rs-rail-w: 6.5rem;
 	--rs-sidebar-w: 16rem;
-	--rs-content-max: 90rem;
+	--rs-content-max: 92.5rem;
 
-	/* Radius (05 §4) */
+	/* Radius (EISD exact) */
 	--rs-radius-xs: 0.5rem;
 	--rs-radius-sm: 0.625rem;
-	--rs-radius-md: 0.875rem;
+	--rs-radius-md: 1rem;
 	--rs-radius-lg: 1.25rem;
 	--rs-radius-xl: 1.5rem;
-	--rs-radius-2xl: 1.875rem;
+	--rs-radius-2xl: 1.75rem;
+	--rs-radius-panel: 2.125rem;
 	--rs-radius-full: 9999px;
 
-	/* Elevation / Shadows (05 §4 & §10) */
-	--rs-shadow-1: var(--rs-raw-shadow-1-light);
-	--rs-shadow-2: var(--rs-raw-shadow-2-light);
-	--rs-shadow-3: var(--rs-raw-shadow-3-light);
-	--rs-shadow-nav:
-		inset 0 1px 0 var(--rs-raw-glass-highlight), var(--rs-raw-shadow-nav-light);
+	/* Elevation / Shadows */
+	--rs-shadow-1: var(--rs-glass-highlight), var(--rs-raw-shadow-1-light);
+	--rs-shadow-2: var(--rs-glass-highlight), var(--rs-raw-shadow-2-light);
+	--rs-shadow-3: var(--rs-glass-highlight), var(--rs-raw-shadow-3-light);
+	--rs-shadow-nav: var(--rs-glass-shadow-strong);
 	--rs-shadow-nav-pill: var(--rs-raw-shadow-nav-pill-light);
+	--rs-shadow-seg-pill: var(--rs-raw-shadow-seg-pill-light);
+	--rs-shadow-logo: var(--rs-raw-shadow-logo-light);
 	--rs-shadow-fab:
 		inset 0 1px 0 var(--rs-raw-glass-fab-highlight),
-		0 0 0 4px color-mix(in srgb, var(--rs-brand) 14%, transparent),
+		0 0 0 4px color-mix(in srgb, var(--rs-brand) 16%, transparent),
 		var(--rs-raw-shadow-fab-drop);
 	--rs-shadow-fab-active:
 		inset 0 1px 0 var(--rs-raw-glass-fab-highlight),
 		0 0 0 4px color-mix(in srgb, var(--rs-brand) 40%, transparent),
 		var(--rs-raw-shadow-fab-drop);
 
-	/* Focus Ring (05 §4 & §7) */
+	/* Focus Ring */
 	--rs-focus-color: var(--rs-brand);
 	--rs-focus-width: 2px;
 	--rs-focus-offset: 2px;
 
-	/* Motion (05 §9 & docs-impl/eisd/motion.md) */
+	/* Motion (EISD exact curves & durations) */
 	--rs-ease-out: cubic-bezier(0.16, 1, 0.3, 1);
 	--rs-ease-standard: cubic-bezier(0.2, 0.8, 0.2, 1);
-	--rs-ease-spring: cubic-bezier(0.34, 1.4, 0.64, 1);
+	--rs-ease-spring: cubic-bezier(0.34, 1.32, 0.64, 1);
 	--rs-ease-exit: cubic-bezier(0.4, 0, 1, 1);
+	--rs-ease-theme: cubic-bezier(0.5, 0, 0.25, 1);
+	--rs-dur-press: 90ms;
 	--rs-dur-instant: 120ms;
-	--rs-dur-fast: 160ms;
+	--rs-dur-fast: 180ms;
+	--rs-dur-flyout: 200ms;
 	--rs-dur-base: 240ms;
-	--rs-dur-scrim: 250ms;
+	--rs-dur-scrim: 240ms;
+	--rs-dur-exit: 260ms;
 	--rs-dur-slow: 340ms;
-	--rs-dur-popup: 450ms;
+	--rs-dur-settle: 360ms;
+	--rs-dur-popup: 380ms;
 	--rs-dur-enter: 480ms;
+	--rs-dur-theme: 620ms;
 	--rs-dur-skeleton: 1400ms;
-	--rs-stagger-step: 40ms;
+	--rs-stagger-step: 35ms;
 }
 
 /* ------------------------------------------------------------------------
    LAYER 3 — COMPONENT TOKENS (derived strictly from Layer 2)
-   Re-evaluated on :root, theme containers, and scoped token overrides so
-   dark/lite/brand overrides always cascade to every component.
+   Re-evaluated on :root, theme containers, and scoped token overrides.
    ------------------------------------------------------------------------ */
 :root,
 .dark,
@@ -293,9 +350,9 @@
 	--rs-field-placeholder: var(--rs-ink-subtle);
 	--rs-field-radius: var(--rs-radius-md);
 
-	/* Card (opaque content surface per 05 §1.4) */
-	--rs-card-bg: var(--rs-surface);
-	--rs-card-border: var(--rs-line);
+	/* Card (EISD luminous glass card with subtle highlight & soft edge) */
+	--rs-card-bg: var(--rs-glass-bg-inner);
+	--rs-card-border: var(--rs-glass-edge);
 	--rs-card-radius: var(--rs-radius-xl);
 	--rs-card-shadow: var(--rs-shadow-1);
 	--rs-card-shadow-hover: var(--rs-shadow-2);
@@ -315,28 +372,28 @@
 	--rs-chip-active-fg: var(--rs-brand-ink);
 	--rs-chip-active-border: var(--rs-brand);
 
-	/* Segmented */
-	--rs-seg-track-bg: var(--rs-surface-3);
+	/* Segmented (EISD track + floating pill) */
+	--rs-seg-track-bg: var(--rs-track);
 	--rs-seg-pill-bg: var(--rs-surface);
-	--rs-seg-pill-shadow: var(--rs-shadow-1);
+	--rs-seg-pill-shadow: var(--rs-shadow-seg-pill);
 	--rs-seg-fg: var(--rs-ink-muted);
 	--rs-seg-active-fg: var(--rs-ink);
 
 	/* Sheet & Dialog */
-	--rs-sheet-bg: var(--rs-glass-bg);
+	--rs-sheet-bg: var(--rs-glass-bg-thick);
 	--rs-sheet-border: var(--rs-glass-edge);
-	--rs-sheet-shadow: var(--rs-shadow-3);
+	--rs-sheet-shadow: var(--rs-glass-shadow-strong);
 	--rs-sheet-handle: var(--rs-line-strong);
-	--rs-dialog-bg: var(--rs-surface);
-	--rs-dialog-border: var(--rs-line);
-	--rs-dialog-shadow: var(--rs-shadow-3);
+	--rs-dialog-bg: var(--rs-glass-bg-thick);
+	--rs-dialog-border: var(--rs-glass-edge);
+	--rs-dialog-shadow: var(--rs-glass-shadow-strong);
 
 	/* Toast */
 	--rs-toast-bg: var(--rs-ink);
 	--rs-toast-fg: var(--rs-surface);
 	--rs-toast-shadow: var(--rs-shadow-3);
 
-	/* Table */
+	/* Table (crisp readable surface for dense data) */
 	--rs-table-bg: var(--rs-surface);
 	--rs-table-head-bg: var(--rs-surface-2);
 	--rs-table-row-alt: var(--rs-surface-2);
@@ -345,7 +402,7 @@
 
 	/* Skeleton */
 	--rs-skeleton-bg: var(--rs-surface-3);
-	--rs-skeleton-sheen: color-mix(in srgb, var(--rs-surface) 60%, transparent);
+	--rs-skeleton-sheen: var(--rs-raw-gray-150);
 
 	/* Stepper */
 	--rs-stepper-idle-bg: var(--rs-surface-3);
@@ -361,7 +418,7 @@
 	--rs-nav-border: var(--rs-glass-edge);
 	--rs-nav-pill-bg: var(--rs-surface);
 	--rs-nav-fg: var(--rs-ink-muted);
-	--rs-nav-active-fg: var(--rs-brand-ink);
+	--rs-nav-active-fg: var(--rs-ink);
 	--rs-fab-bg: linear-gradient(
 		150deg,
 		color-mix(in srgb, var(--rs-brand) 78%, var(--rs-raw-white)),
@@ -369,16 +426,21 @@
 		var(--rs-brand-strong) 100%
 	);
 	--rs-fab-fg: var(--rs-on-brand);
+	--rs-quick-menu-bg: color-mix(in srgb, var(--rs-brand) 86%, transparent);
+	--rs-quick-menu-border: var(--rs-raw-glass-menu-border);
+	--rs-quick-menu-fg: var(--rs-raw-white);
+	--rs-quick-menu-hover: var(--rs-raw-glass-menu-hover);
 	--rs-rail-bg: var(--rs-glass-bg);
 	--rs-rail-border: var(--rs-glass-edge);
 	--rs-rail-active-bg: var(--rs-brand);
 	--rs-rail-active-fg: var(--rs-on-brand);
+	--rs-flyout-bg: var(--rs-glass-bg-strong);
 	--rs-topbar-bg: var(--rs-glass-bg);
 	--rs-topbar-border: var(--rs-glass-edge);
 }
 
 /* ==========================================================================
-   DARK THEME OVERRIDES (05 §1 & §4)
+   DARK THEME OVERRIDES (EISD Dark Mode Exact + RESORA WCAG AA Contrast)
    ========================================================================== */
 .dark,
 [data-theme="dark"] {
@@ -393,17 +455,18 @@
 	--rs-accent: var(--rs-raw-mint-500);
 	--rs-accent-ink: var(--rs-raw-mint-500);
 	--rs-accent-tint: var(--rs-raw-mint-950);
+	--rs-hero: linear-gradient(
+		135deg,
+		var(--rs-raw-indigo-800) 0%,
+		var(--rs-raw-indigo-500) 100%
+	);
 
 	--rs-page: var(--rs-raw-black);
-	--rs-band: linear-gradient(
-		120deg,
-		var(--rs-raw-band-dark-start),
-		var(--rs-raw-band-dark-mid) 55%,
-		var(--rs-raw-band-dark-end)
-	);
+	--rs-band: var(--rs-raw-canvas-dark);
 	--rs-surface: var(--rs-raw-gray-925);
 	--rs-surface-2: var(--rs-raw-gray-900);
 	--rs-surface-3: var(--rs-raw-gray-850);
+	--rs-track: var(--rs-raw-track-dark);
 	--rs-ink: var(--rs-raw-white);
 	--rs-ink-muted: var(--rs-raw-gray-400);
 	--rs-ink-subtle: var(--rs-raw-gray-450);
@@ -419,45 +482,85 @@
 	--rs-warning-bg: var(--rs-raw-amber-950);
 
 	--rs-glass-bg: var(--rs-raw-glass-dark-bg);
-	--rs-glass-nav-bg: var(--rs-raw-glass-nav-dark-bg);
+	--rs-glass-bg-strong: var(--rs-raw-glass-dark-strong);
+	--rs-glass-bg-thick: var(--rs-raw-glass-dark-thick);
+	--rs-glass-bg-inner: var(--rs-raw-glass-dark-bg);
+	--rs-glass-nav-bg: var(--rs-glass-bg-strong);
 	--rs-glass-edge: var(--rs-raw-glass-edge-dark);
+	--rs-glass-highlight: var(--rs-raw-glass-highlight-dark);
+	--rs-glass-blur: blur(28px) saturate(150%);
 	--rs-glass-shadow:
-		var(--rs-raw-shadow-glass-dark), inset 0 1px 0 var(--rs-glass-edge);
+		var(--rs-glass-highlight), var(--rs-raw-shadow-glass-dark);
+	--rs-glass-shadow-strong:
+		var(--rs-glass-highlight), var(--rs-raw-shadow-glass-strong-dark);
+	--rs-wash-amount: 22%;
 
-	/* Elevation in dark mode uses surface + border, not drop shadows (05 §4) */
-	--rs-shadow-1: none;
-	--rs-shadow-2: none;
-	--rs-shadow-3: var(--rs-raw-shadow-glass-dark);
-	--rs-shadow-nav: var(--rs-raw-shadow-glass-dark);
-	--rs-shadow-nav-pill: none;
+	--rs-shadow-1: var(--rs-glass-highlight);
+	--rs-shadow-2: var(--rs-glass-highlight), var(--rs-raw-shadow-glass-dark);
+	--rs-shadow-3: var(--rs-glass-shadow-strong);
+	--rs-shadow-nav: var(--rs-glass-shadow-strong);
+	--rs-shadow-nav-pill: var(--rs-raw-glass-pill-dark-shadow);
+	--rs-shadow-seg-pill: var(--rs-raw-glass-pill-dark-shadow);
+	--rs-shadow-logo: var(--rs-glass-highlight);
 
 	--rs-focus-color: var(--rs-brand-ink);
-	--rs-seg-pill-bg: var(--rs-surface-2);
-	--rs-nav-pill-bg: var(--rs-surface-3);
+	--rs-field-bg: var(--rs-raw-field-dark);
+	--rs-card-bg: var(--rs-glass-bg);
+	--rs-card-border: var(--rs-glass-edge);
+	--rs-seg-pill-bg: var(--rs-raw-glass-pill-dark);
+	--rs-nav-pill-bg: var(--rs-raw-glass-pill-dark);
 	--rs-toast-bg: var(--rs-surface-3);
 	--rs-toast-fg: var(--rs-ink);
+	--rs-skeleton-bg: var(--rs-raw-gray-875);
+	--rs-skeleton-sheen: var(--rs-raw-gray-800);
+	--rs-quick-menu-bg: color-mix(
+		in srgb,
+		var(--rs-raw-indigo-500) 88%,
+		var(--rs-raw-gray-925)
+	);
 }
 
 /* ==========================================================================
-   MODE RINGAN (html.lite / [data-lite="true"]) — disables ALL blur & motion
+   MODE RINGAN ([data-lite="true"] / html.lite) — disables ALL blur & motion
    ========================================================================== */
 [data-lite="true"],
 html.lite {
-	--rs-glass-bg: var(--rs-surface);
+	--rs-glass-bg: var(--rs-raw-lite-glass-light);
+	--rs-glass-bg-strong: var(--rs-raw-lite-glass-strong-light);
+	--rs-glass-bg-thick: var(--rs-surface);
+	--rs-glass-bg-inner: var(--rs-surface);
 	--rs-glass-nav-bg: var(--rs-surface);
 	--rs-glass-edge: var(--rs-line);
 	--rs-glass-blur: none;
 	--rs-scrim-blur: none;
-	--rs-glass-shadow: var(--rs-shadow-1);
+	--rs-glass-shadow: none;
+	--rs-glass-shadow-strong: none;
+	--rs-card-bg: var(--rs-surface);
+	--rs-card-border: var(--rs-line);
+	--rs-dur-press: 0ms;
 	--rs-dur-instant: 0ms;
 	--rs-dur-fast: 0ms;
+	--rs-dur-flyout: 0ms;
 	--rs-dur-base: 0ms;
 	--rs-dur-scrim: 0ms;
+	--rs-dur-exit: 0ms;
 	--rs-dur-slow: 0ms;
+	--rs-dur-settle: 0ms;
 	--rs-dur-popup: 0ms;
 	--rs-dur-enter: 0ms;
+	--rs-dur-theme: 0ms;
 	--rs-dur-skeleton: 0ms;
 	--rs-stagger-step: 0ms;
+}
+
+.dark[data-lite="true"],
+[data-theme="dark"][data-lite="true"],
+html.dark.lite {
+	--rs-glass-bg: var(--rs-raw-lite-glass-dark);
+	--rs-glass-bg-strong: var(--rs-raw-lite-glass-strong-dark);
+	--rs-glass-bg-thick: var(--rs-surface);
+	--rs-glass-bg-inner: var(--rs-surface);
+	--rs-card-bg: var(--rs-surface);
 }
 
 [data-lite="true"] *,
@@ -481,6 +584,9 @@ html.lite *::after {
 	.dark,
 	[data-theme="dark"] {
 		--rs-glass-bg: var(--rs-surface);
+		--rs-glass-bg-strong: var(--rs-surface);
+		--rs-glass-bg-thick: var(--rs-surface);
+		--rs-glass-bg-inner: var(--rs-surface);
 		--rs-glass-nav-bg: var(--rs-surface);
 		--rs-glass-edge: var(--rs-line-strong);
 		--rs-glass-blur: none;
@@ -490,13 +596,18 @@ html.lite *::after {
 
 @media (prefers-reduced-motion: reduce) {
 	:root {
+		--rs-dur-press: 0ms;
 		--rs-dur-instant: 120ms;
 		--rs-dur-fast: 150ms;
+		--rs-dur-flyout: 150ms;
 		--rs-dur-base: 150ms;
 		--rs-dur-scrim: 150ms;
+		--rs-dur-exit: 150ms;
 		--rs-dur-slow: 150ms;
+		--rs-dur-settle: 150ms;
 		--rs-dur-popup: 150ms;
 		--rs-dur-enter: 150ms;
+		--rs-dur-theme: 0ms;
 		--rs-dur-skeleton: 0ms;
 		--rs-stagger-step: 0ms;
 	}

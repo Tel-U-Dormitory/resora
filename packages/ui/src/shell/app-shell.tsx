@@ -10,6 +10,13 @@ export interface AppShellProps {
 	topBar: TopBarProps;
 	rail: RailProps;
 	bottomNav: BottomNavProps;
+	/**
+	 * When true (non-home module pages), wraps desktop content in EISD's signature
+	 * large rounded frosted-glass panel (`rs-page-panel`). Home uses false so cards
+	 * float directly over the pastel ambient canvas.
+	 */
+	framed?: boolean;
+	pageKey?: string;
 	children: React.ReactNode;
 	className?: string;
 }
@@ -18,13 +25,15 @@ export function AppShell({
 	topBar,
 	rail,
 	bottomNav,
+	framed = true,
+	pageKey,
 	children,
 	className,
 }: AppShellProps) {
 	return (
 		<div
 			className={cn(
-				"min-h-dvh w-full bg-[image:var(--rs-band)] text-[var(--rs-ink)]",
+				"rs-ambient-shell min-h-dvh w-full overflow-x-clip text-[var(--rs-ink)]",
 				className,
 			)}
 		>
@@ -42,7 +51,15 @@ export function AppShell({
 			>
 				<TopBar {...topBar} />
 				<main className="mx-auto w-full max-w-[var(--rs-content-max)] flex-1 px-4 pt-2 pb-28 md:px-6 md:pb-8">
-					{children}
+					<div
+						key={pageKey}
+						className={cn(
+							"rs-page-enter",
+							framed && "rs-page-panel md:p-8 lg:p-10",
+						)}
+					>
+						{children}
+					</div>
 				</main>
 			</div>
 

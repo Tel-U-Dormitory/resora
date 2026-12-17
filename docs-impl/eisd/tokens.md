@@ -1,6 +1,6 @@
 # EISD Practicum — Tabel Token Visual (`tokens.md`)
 
-Sumber: `rencana-redesain-resora/02-Reference-Design-Analysis.md` (observasi 17 Des 2026 + REA), `05-Visual-Design-Specification.md §10` (CSS komputasi 375×812 terang), dan `referensi-eisd/README.md`.
+Sumber: Observasi langsung `https://eisdpracticum.pages.dev` (sesi login asisten, read-only, Light & Dark mode, 375×812 & 1280×800, stylesheet `index-B2GsbYmC.css`), `rencana-redesain-resora/02-Reference-Design-Analysis.md`, `05-Visual-Design-Specification.md §10`, dan `referensi-eisd/README.md`.
 Penanda wajib tiap nilai: **`[terukur]`** = CSS komputasi / diamati langsung (`[O]`), **`[dari kode]`** = dibaca dari stylesheet/bundle (`[C]`), **`[dugaan]`** = inferensi / belum diukur langsung (`[I]`).
 
 ---
@@ -24,7 +24,10 @@ Penanda wajib tiap nilai: **`[terukur]`** = CSS komputasi / diamati langsung (`[
 | Token EISD | Mode Terang | Mode Gelap | Pemakaian | Tanda |
 |---|---|---|---|---|
 | `--page` | `#F6F6FA` | `#000000` | Latar dasar halaman | `[terukur]` |
-| `--band` | `linear-gradient(120deg,#EEEFF9 0%,#F5F5FB 55%,#E7F8EF 100%)` | `linear-gradient(120deg,#17173A 0%,#0C0C12 58%,#062519 100%)` | Kanvas gradien belakang konten | `[terukur]` |
+| Kanvas ambient (`body::before`) | 5 lapis: `radial-gradient(64% 48% at 8% -6%, rgba(73,76,160,.27), transparent 62%)`, `radial-gradient(50% 42% at 62% 24%, rgba(255,255,255,.75), transparent 65%)`, `radial-gradient(62% 52% at 100% 100%, rgba(0,217,122,.24), transparent 60%)`, `radial-gradient(40% 34% at 0% 100%, rgba(0,217,122,.10), transparent 60%)`, `linear-gradient(155deg,#dedbf4 0%,#e9e8f6 48%,#dbf2e6 100%)` | 2 radial di atas `#000`: `rgba(73,76,160,.30)` kiri-atas + `rgba(0,217,122,.11)` kanan-bawah | Latar ambient tetap di belakang seluruh shell | `[terukur]` |
+| `--glass-bg` / `-strong` / `-thick` | `rgba(255,255,255,.5)` / `rgba(255,255,255,.78)` / `rgba(255,255,255,.94)` | `rgba(26,26,38,.5)` / `rgba(20,20,30,.86)` / `rgba(18,18,27,.94)` | 3 tingkat kekeruhan kaca: kartu/rail, topbar/dock/flyout, sheet/dialog | `[terukur]` |
+| `--glass-edge` / `--glass-highlight` | `rgba(255,255,255,.85)` / `inset 0 1px 0 rgba(255,255,255,.95)` | `rgba(255,255,255,.11)` / `inset 0 1px 0 rgba(255,255,255,.08)` | Pinggiran dan sorotan atas kaca | `[terukur]` |
+| Mode ringan (`html.lite`) | `#F5F4FB` (kanvas), `#FBFBFE` (kartu/panel), `#FFFFFF` (nav/sheet), `backdrop-filter: none` | `#090910` (kanvas), `#12121B` (kartu), `#161622` (sheet), `backdrop-filter: none` | Fallback padat tanpa blur | `[terukur]` |
 | `--surface` | `#FFFFFF` | `#0C0C12` | Kartu, sheet, segmen aktif | `[terukur]` |
 | `--surface-2` | `#F3F3F8` | `#14141C` | Permukaan sekunder | `[terukur]` |
 | `--field` | `#FFFFFF` | `#0A0A0F` | Latar field input | `[terukur]` |
@@ -73,11 +76,12 @@ Penanda wajib tiap nilai: **`[terukur]`** = CSS komputasi / diamati langsung (`[
 ### Komponen Utama (Ukuran, Radius, Bayangan, Blur)
 | Komponen | Ukuran & Padding | Radius | Latar / Blur / Border | Bayangan (Terang; Gelap tanpa bayangan kuat) | Tanda |
 |---|---|---|---|---|---|
-| **Kartu kaca** (`bd-card`) | padding `22px` | `24px` | `rgba(255,255,255,.5)` + radial brand tint 12% kiri atas; `blur(28px) saturate(1.75)`; border `0.8px rgba(255,255,255,.85)` | `inset 0 1px 0 rgba(255,255,255,.95), 0 1px 2px rgba(41,43,110,.05), 0 18px 40px -18px rgba(41,43,110,.28)` | `[terukur]` |
-| **Bottom nav pill** (HP) | tinggi `62px`, pad `0 5px`, `bottom: 12px + safe-area`, inset `14px` (`12px` di `≤370`), tab `52px` × `48–70px` pad `0 7px`, ikon `20px` | `999px` | `rgba(255,255,255,.82)`, `blur(28px) saturate(175%)`, border `1px rgba(255,255,255,.85)` | `inset 0 1px rgba(255,255,255,.95), 0 2px 6px rgba(41,43,110,.06), 0 32px 70px -26px rgba(41,43,110,.42)` | `[terukur]` |
-| **Pill tab aktif** (`.glass-pill`) | di belakang tombol tab aktif | `999px` | `#FFFFFF` (terang) | `0 1px 2px rgba(16,16,40,.08), 0 4px 12px -4px rgba(41,43,110,.22)` | `[terukur]` |
-| **Tombol bulat Menu cepat** | `56px` (`52px` `≤380`, `48px` `≤359`), gap `10px` dari pill, ikon `24px` | `999px` | `linear-gradient(150deg,#7C80E6 0%,var(--brand) 55%,var(--brand-strong) 100%)` | `inset 0 1px rgba(255,255,255,.35), 0 0 0 4px brand/14%` (`40%` bila di halaman item), `0 16px 30px -14px rgba(41,43,110,.75)` | `[terukur]` |
-| **Popup Menu cepat** | tirai `z:48`, tumpuk vertikal `60px` (`-76`, `-136`, `-192px`); pil label pad `8×13px`; lingkaran ikon `48px` (ikon `23px`); "Atur menu" `36px` (ikon `16px`) | `999px` | tirai `--page` 74% + `blur(6px)`; pil `#FFFFFF` + ring `1px --line`; lingkaran `--surface` + ring `--brand-tint-2` | ikut `--shadow` | `[terukur]` |
+| **Kartu kaca** (`bd-card`) | padding `22px` | `24px` | `var(--glass-bg)` (`rgba(255,255,255,.5)` / `rgba(26,26,38,.5)`) + radial wash kiri atas (`amber`/`mint`/`blue`/`brand` 12–15%); `blur(28px) saturate(1.75)`; border `1px var(--glass-edge)` | Terang: `inset 0 1px 0 rgba(255,255,255,.95), 0 1px 2px rgba(41,43,110,.05), 0 18px 40px -18px rgba(41,43,110,.28)` · Gelap: `inset 0 1px 0 rgba(255,255,255,.08), 0 14px 36px -18px rgba(0,0,0,.6)` | `[terukur]` |
+| **Panel halaman desktop** (non-Beranda) | padding `30px 40px 48px` | `28px` | `var(--glass-bg-strong)` + `blur(28px) saturate(1.75)` + border `1px var(--glass-edge)` | mengikuti bayangan kaca kuat | `[terukur]` |
+| **Bottom nav pill** (HP) | tinggi `62px`, pad `0 5px`, `bottom: 12px + safe-area`, inset `14px` (`12px` di `≤370`), tab `52px` × `48–70px` pad `0 7px`, ikon `20px` | `999px` | `var(--glass-bg-strong)` (`rgba(255,255,255,.78)` terang / `rgba(20,20,30,.86)` gelap), `blur(28px) saturate(175%)`, border `1px var(--glass-edge)` | Terang: `inset 0 1px rgba(255,255,255,.95), 0 2px 6px rgba(41,43,110,.06), 0 32px 70px -26px rgba(41,43,110,.42)` · Gelap: border `rgba(255,255,255,.11)` | `[terukur]` |
+| **Pill tab aktif** (`.glass-pill`) | meluncur di belakang tombol tab aktif (`offsetLeft`/`offsetWidth`) | `999px` | `#FFFFFF` (terang) / `rgba(255,255,255,.14)` (gelap) | `0 1px 2px rgba(16,16,40,.08), 0 4px 12px -4px rgba(41,43,110,.22)` | `[terukur]` |
+| **Tombol bulat Menu cepat** | `62px` sejajar tinggi dock (`56px` / `52px` di layar sempit), gap `10px` dari pill, ikon `24px` | `999px` | `linear-gradient(150deg,#7C80E6 0%,var(--brand) 55%,var(--brand-strong) 100%)` | `inset 0 1px rgba(255,255,255,.35), 0 0 0 4px brand/14%` (`40%` bila di halaman item), `0 16px 30px -14px rgba(41,43,110,.75)` | `[terukur]` |
+| **Popup Menu cepat** | kartu kaca indigo menyatu (`min-width: 240px`, pad `8px`, `bottom: calc(88px + safe-area)`, kanan `14px`), baris item `48px`, pemisah + `Atur menu` | `24px` | `linear-gradient(160deg, rgba(103,107,212,.92), rgba(73,76,160,.94) 55%, rgba(59,62,138,.96))` + `blur(24px) saturate(160%)` + border `1px rgba(255,255,255,.26)`; teks/ikon putih | `0 20px 44px -16px rgba(34,37,100,.62), inset 0 1px 0 rgba(255,255,255,.32)` | `[terukur]` |
 | **Tombol primer / Input** | tinggi `48px` | `999px` (form data `~12px`) | `--brand` / `--field` | `--shadow`: `0 1px 2px rgba(16,16,40,.04), 0 8px 24px -10px rgba(16,16,40,.1)` | `[terukur]` · `[dugaan]` form `~12px` |
 | **Segmented control** | opsi `39px` (kompak `34px`), pad track `3–5px` | `999px` | track `--brand-tint`, aktif `--surface` | bayangan lembut (terang) | `[terukur]` |
 | **Baris daftar** | ikon tile `40px` bulat, tinggi baris `≥51px` | `999px` (tile) | divider `1px --line` | tanpa bayangan | `[terukur]` |
@@ -88,7 +92,6 @@ Penanda wajib tiap nilai: **`[terukur]`** = CSS komputasi / diamati langsung (`[
 
 ## 4. Hal yang Tidak Bisa / Belum Diukur
 
-- **CSS komputasi langsung di mode gelap untuk bottom nav & Menu cepat** (termasuk warna `.glass-pill`, cincin tombol bulat, dan tirai gelap) — hanya tercatat untuk mode terang 375×812 (`05 §10.8`).
-- **Tangkapan resolusi penuh layar `#home`, `#grading`, `#checkin`, `#settings` pada mode terang** — tangkapan di `referensi-eisd/terang/` beresolusi rendah (tidak bisa dipakai mengukur piksel baru tanpa sesi login baru).
-- **Layar yang belum tertangkap di `referensi-eisd/`**: Login, dialog "Tentang pembaruan", popup Menu cepat terbuka, panel Notifikasi, daftar kelas terisi.
-- **Konflik nilai latar kaca pada dokumen rencana** (dilaporkan, tidak diubah): `bd-card` di `02 §6` = `rgba(255,255,255,.5)`, bottom nav pill di `05 §10.2` = `rgba(255,255,255,.82)`, token `--rs-glass-bg` di `05 §1.4` = `rgba(255,255,255,.55)`.
+- **Gestur seret sentuh murni** (drag lintas tab bottom nav & drag tutup bottom sheet dengan ambang kecepatan) — perlu perangkat sentuh fisik.
+- **Layar autentikasi ulang & dialog pembaruan** — sesi langsung dijalankan pada akun asisten yang sudah login (read-only).
+- **Resolusi konflik latar kaca** (diselesaikan dari CSS komputasi langsung): EISD memakai 3 tingkat kaca (`--glass-bg: .5`, `--glass-bg-strong: .78`/`.86`, `--glass-bg-thick: .94`); seluruh token `--rs-glass-*` di `packages/ui/src/styles/tokens.css` kini mengikuti 3 tingkat ini secara seragam.

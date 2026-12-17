@@ -1,30 +1,36 @@
 /**
  * Single-source motion library for RESORA UI.
- * Values sourced from docs-impl/eisd/motion.md and 05-Visual-Design-Specification.md §9.
+ * Values aligned 1:1 with live EISD Practicum CSS & 05-Visual-Design-Specification.md §9.
  */
 
 export const RS_EASE = {
 	out: "cubic-bezier(0.16, 1, 0.3, 1)",
 	standard: "cubic-bezier(0.2, 0.8, 0.2, 1)",
-	spring: "cubic-bezier(0.34, 1.4, 0.64, 1)",
+	spring: "cubic-bezier(0.34, 1.32, 0.64, 1)",
 	exit: "cubic-bezier(0.4, 0, 1, 1)",
+	theme: "cubic-bezier(0.5, 0, 0.25, 1)",
 } as const;
 
 export const RS_DURATION_MS = {
+	press: 90,
 	instant: 120,
-	fast: 160,
+	fast: 180,
+	flyout: 200,
 	base: 240,
-	scrim: 250,
+	scrim: 240,
+	exit: 260,
 	slow: 340,
-	popup: 450,
+	settle: 360,
+	popup: 380,
 	enter: 480,
+	theme: 620,
 	skeleton: 1400,
 	toastAutoDismiss: 3500,
 	successFeedback: 1500,
 } as const;
 
 export const RS_STAGGER = {
-	stepMs: 40,
+	stepMs: 35,
 	maxItems: 6,
 } as const;
 
@@ -33,13 +39,19 @@ export const RS_MOTION_VARS = {
 	easeStandard: "var(--rs-ease-standard)",
 	easeSpring: "var(--rs-ease-spring)",
 	easeExit: "var(--rs-ease-exit)",
+	easeTheme: "var(--rs-ease-theme)",
+	durPress: "var(--rs-dur-press)",
 	durInstant: "var(--rs-dur-instant)",
 	durFast: "var(--rs-dur-fast)",
+	durFlyout: "var(--rs-dur-flyout)",
 	durBase: "var(--rs-dur-base)",
 	durScrim: "var(--rs-dur-scrim)",
+	durExit: "var(--rs-dur-exit)",
 	durSlow: "var(--rs-dur-slow)",
+	durSettle: "var(--rs-dur-settle)",
 	durPopup: "var(--rs-dur-popup)",
 	durEnter: "var(--rs-dur-enter)",
+	durTheme: "var(--rs-dur-theme)",
 	staggerStep: "var(--rs-stagger-step)",
 } as const;
 
@@ -48,10 +60,10 @@ export function getStaggerDelayMs(index: number): number {
 	return clamped * RS_STAGGER.stepMs;
 }
 
-export function getStaggerStyle(index: number): { transitionDelay: string } {
+export function getStaggerStyle(index: number): { animationDelay: string } {
 	const clamped = Math.max(0, Math.min(index, RS_STAGGER.maxItems - 1));
 	return {
-		transitionDelay: `calc(var(--rs-stagger-step) * ${clamped})`,
+		animationDelay: `calc(var(--rs-stagger-step) * ${clamped})`,
 	};
 }
 
@@ -66,4 +78,34 @@ export function isLiteModeActive(): boolean {
 export function prefersReducedMotion(): boolean {
 	if (typeof window === "undefined" || !window.matchMedia) return false;
 	return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+}
+
+/**
+ * Triggers EISD-style circular View Transition theme reveal when supported
+ * and when neither Mode ringan nor prefers-reduced-motion is active.
+ */
+export function runThemeReveal(
+	applyTheme: () => void,
+	origin?: { x: number; y: number },
+): void {
+	if (typeof document === "undefined") {
+		applyTheme();
+		return;
+	}
+	const doc = document as Document & {
+		startViewTransition?: (cb: () => void) => unknown;
+	};
+	if (
+		isLiteModeActive() ||
+		prefersReducedMotion() ||
+		typeof doc.startViewTransition !== "function"
+	) {
+		applyTheme();
+		return;
+	}
+	if (origin) {
+		document.documentElement.style.setProperty("--rs-theme-x", `${origin.x}px`);
+		document.documentElement.style.setProperty("--rs-theme-y", `${origin.y}px`);
+	}
+	doc.startViewTransition(applyTheme);
 }
