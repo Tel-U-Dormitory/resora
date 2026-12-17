@@ -11,7 +11,7 @@ import {
 	Sun,
 } from "@phosphor-icons/react";
 import { Button } from "@resora/ui/components/button";
-import { cn } from "@resora/ui/lib/utils";
+import { Segmented } from "@resora/ui/components/segmented";
 import type { Route } from "next";
 import { useRouter } from "next/navigation";
 import * as React from "react";
@@ -34,17 +34,6 @@ export default function MasukPage() {
 			router.replace(access.homePath as Route);
 		}
 	}, [access.authenticated, access.homePath, isLoading, router]);
-
-	function handleThemeButtonClick(
-		next: "light" | "dark" | "system",
-		event: React.MouseEvent<HTMLButtonElement>,
-	) {
-		const rect = event.currentTarget.getBoundingClientRect();
-		setTheme(next, {
-			x: rect.left + rect.width / 2,
-			y: rect.top + rect.height / 2,
-		});
-	}
 
 	async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
 		event.preventDefault();
@@ -93,57 +82,35 @@ export default function MasukPage() {
 						className="absolute inset-0 size-full object-cover object-left lg:object-[10%_58%]"
 					/>
 
-					{/* EISD `.auth-theme` floating icon pill — clicked button is circular reveal origin */}
-					<div
-						role="group"
-						aria-label="Pilih tema tampilan"
-						className="rs-glass-strong absolute top-3.5 right-3.5 z-20 inline-flex items-center gap-1 rounded-rs-full p-1 lg:top-8 lg:right-auto lg:left-8"
-					>
-						<button
-							type="button"
-							aria-label="Tema terang"
-							aria-pressed={theme === "light"}
-							data-testid="login-theme-light"
-							onClick={(e) => handleThemeButtonClick("light", e)}
-							className={cn(
-								"inline-flex size-9 min-h-9 min-w-9 cursor-pointer items-center justify-center rounded-rs-full transition-[background-color,color,transform] duration-[var(--rs-dur-press)] active:scale-[0.94]",
-								theme === "light"
-									? "bg-[var(--rs-seg-pill-bg)] text-[var(--rs-ink)] shadow-[var(--rs-seg-pill-shadow)]"
-									: "text-[var(--rs-ink-muted)] hover:text-[var(--rs-ink)]",
-							)}
-						>
-							<Sun size={18} weight="bold" aria-hidden="true" />
-						</button>
-						<button
-							type="button"
-							aria-label="Tema gelap"
-							aria-pressed={theme === "dark"}
-							data-testid="login-theme-dark"
-							onClick={(e) => handleThemeButtonClick("dark", e)}
-							className={cn(
-								"inline-flex size-9 min-h-9 min-w-9 cursor-pointer items-center justify-center rounded-rs-full transition-[background-color,color,transform] duration-[var(--rs-dur-press)] active:scale-[0.94]",
-								theme === "dark"
-									? "bg-[var(--rs-seg-pill-bg)] text-[var(--rs-ink)] shadow-[var(--rs-seg-pill-shadow)]"
-									: "text-[var(--rs-ink-muted)] hover:text-[var(--rs-ink)]",
-							)}
-						>
-							<Moon size={18} weight="bold" aria-hidden="true" />
-						</button>
-						<button
-							type="button"
-							aria-label="Tema sistem"
-							aria-pressed={theme === "system"}
-							data-testid="login-theme-system"
-							onClick={(e) => handleThemeButtonClick("system", e)}
-							className={cn(
-								"inline-flex size-9 min-h-9 min-w-9 cursor-pointer items-center justify-center rounded-rs-full transition-[background-color,color,transform] duration-[var(--rs-dur-press)] active:scale-[0.94]",
-								theme === "system"
-									? "bg-[var(--rs-seg-pill-bg)] text-[var(--rs-ink)] shadow-[var(--rs-seg-pill-shadow)]"
-									: "text-[var(--rs-ink-muted)] hover:text-[var(--rs-ink)]",
-							)}
-						>
-							<Monitor size={18} weight="bold" aria-hidden="true" />
-						</button>
+					{/* EISD `.auth-theme` reusable Segmented (size="icon") with hold-glass & button-origin reveal */}
+					<div className="absolute top-3.5 right-3.5 z-20 lg:top-8 lg:right-auto lg:left-8">
+						<Segmented
+							ariaLabel="Pilih tema tampilan"
+							size="icon"
+							listClassName="rs-glass-strong bg-transparent"
+							value={theme}
+							onValueChange={(next, origin) => setTheme(next, origin)}
+							options={[
+								{
+									value: "light",
+									label: "Tema terang",
+									icon: <Sun size={18} weight="bold" />,
+									testId: "login-theme-light",
+								},
+								{
+									value: "dark",
+									label: "Tema gelap",
+									icon: <Moon size={18} weight="bold" />,
+									testId: "login-theme-dark",
+								},
+								{
+									value: "system",
+									label: "Tema sistem",
+									icon: <Monitor size={18} weight="bold" />,
+									testId: "login-theme-system",
+								},
+							]}
+						/>
 					</div>
 
 					{/* EISD `.auth-scene-chip` bottom-left badge */}

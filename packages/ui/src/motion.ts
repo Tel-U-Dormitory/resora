@@ -80,6 +80,8 @@ export function prefersReducedMotion(): boolean {
 	return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 }
 
+let activeThemeTransitionToken = 0;
+
 /**
  * Triggers EISD-style circular View Transition theme reveal when supported
  * and when neither Mode ringan nor prefers-reduced-motion is active.
@@ -93,7 +95,7 @@ export function runThemeReveal(
 		return;
 	}
 	const doc = document as Document & {
-		startViewTransition?: (cb: () => void) => unknown;
+		startViewTransition?: (cb: () => void) => { finished?: Promise<unknown> };
 	};
 	if (
 		isLiteModeActive() ||
@@ -121,5 +123,17 @@ export function runThemeReveal(
 			`${resolvedOrigin.y}px`,
 		);
 	}
-	doc.startViewTransition(applyTheme);
+	const token = ++activeThemeTransitionToken;
+	document.documentElement.dataset.themeTransitioning = "true";
+	const vt = doc.startViewTransition(applyTheme);
+	const clearFlag = () => {
+		if (activeThemeTransitionToken === token) {
+			delete document.documentElement.dataset.themeTransitioning;
+		}
+	};
+	if (vt && typeof vt.finished?.finally === "function") {
+		vt.finished.finally(clearFlag);
+	} else {
+		window.setTimeout(clearFlag, RS_DURATION_MS.theme + 120);
+	}
 }

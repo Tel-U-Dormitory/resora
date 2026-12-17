@@ -27,6 +27,7 @@ export interface SegmentedOption<T extends string = string> {
 	icon?: React.ReactNode;
 	badge?: number;
 	disabled?: boolean;
+	testId?: string;
 }
 
 export interface SegmentedProps<T extends string = string>
@@ -35,11 +36,14 @@ export interface SegmentedProps<T extends string = string>
 	onValueChange: (value: T, origin?: { x: number; y: number }) => void;
 	options: readonly SegmentedOption<T>[];
 	ariaLabel: string;
+	/** "default" renders label (+ optional icon); "icon" renders compact EISD circular icon buttons */
+	size?: "default" | "icon";
 	className?: string;
+	listClassName?: string;
 }
 
 /**
- * EISD-exact Segmented / Tab control with WebGL2 refractive Liquid-Glass droplet:
+ * EISD-exact reusable Segmented / Tab control with WebGL2 refractive Liquid-Glass droplet:
  * - Tap switches immediately with smooth sliding pill
  * - Hold (>=100ms) or drag (>=4px) lifts the real refractive + chromatic-dispersion
  *   droplet bulging above & below the bar, follows finger smoothly, and snaps to nearest tab.
@@ -50,7 +54,9 @@ export function Segmented<T extends string = string>({
 	options,
 	ariaLabel,
 	fullWidth,
+	size = "default",
 	className,
+	listClassName,
 }: SegmentedProps<T>) {
 	const lastOriginRef = React.useRef<{ x: number; y: number } | undefined>(
 		undefined,
@@ -101,7 +107,7 @@ export function Segmented<T extends string = string>({
 				aria-label={ariaLabel}
 				data-glass-dragging={isLensActive ? "true" : "false"}
 				{...trackHandlers}
-				className={segmentedListVariants({ fullWidth })}
+				className={cn(segmentedListVariants({ fullWidth }), listClassName)}
 			>
 				{activeRect && (
 					<span
@@ -129,6 +135,8 @@ export function Segmented<T extends string = string>({
 							ref={setItemRef(option.value)}
 							value={option.value}
 							disabled={option.disabled}
+							aria-label={size === "icon" ? option.label : undefined}
+							data-testid={option.testId}
 							onClick={(event) => {
 								if (suppressClickRef.current) {
 									event.preventDefault();
@@ -141,14 +149,17 @@ export function Segmented<T extends string = string>({
 								};
 							}}
 							className={cn(
-								"relative z-10 inline-flex min-h-10.5 items-center justify-center gap-1.5 rounded-rs-full px-4",
+								"relative z-10 inline-flex items-center justify-center rounded-rs-full",
+								size === "icon"
+									? "size-9 min-h-9 min-w-9 p-0"
+									: "min-h-10.5 gap-1.5 px-4",
 								"rs-text-footnote cursor-pointer select-none whitespace-nowrap",
 								"transition-[color,transform] duration-[var(--rs-dur-fast)] ease-[var(--rs-ease-standard)]",
 								"disabled:pointer-events-none disabled:opacity-45",
 								isPreviewActive
 									? "font-bold text-[var(--rs-seg-active-fg)]"
 									: "text-[var(--rs-seg-fg)] hover:text-[var(--rs-ink)]",
-								fullWidth && "flex-1",
+								fullWidth && size !== "icon" && "flex-1",
 							)}
 						>
 							{option.icon && (
@@ -156,8 +167,8 @@ export function Segmented<T extends string = string>({
 									{option.icon}
 								</span>
 							)}
-							<span>{option.label}</span>
-							{typeof option.badge === "number" && (
+							{size !== "icon" && <span>{option.label}</span>}
+							{size !== "icon" && typeof option.badge === "number" && (
 								<span className="rs-tabular rounded-rs-full bg-[var(--rs-brand-tint)] px-1.5 py-0.5 text-[var(--rs-brand-ink)]">
 									{option.badge}
 								</span>

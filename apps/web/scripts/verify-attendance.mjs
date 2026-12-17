@@ -627,6 +627,46 @@ async function main() {
 			.waitFor({ state: "hidden", timeout: 4000 });
 		console.info("✓ 'Apa yang baru' sheet opens from Akun saya, axe clean & closes");
 
+		// Verify hold + drag WebGL2 liquid-glass on Terang/Gelap/Sistem inside Akun saya
+		const themeSeg = hcoPage.locator(
+			'[data-testid="account-sheet-body"] [role="tablist"][aria-label="Pilih tema tampilan"]',
+		);
+		const terangBox = await themeSeg.getByRole("tab", { name: "Terang" }).boundingBox();
+		const gelapBox = await themeSeg.getByRole("tab", { name: "Gelap" }).boundingBox();
+		assert(terangBox && gelapBox, "Account sheet theme segmented tabs must have boxes");
+		await hcoPage.mouse.move(
+			terangBox.x + terangBox.width / 2,
+			terangBox.y + terangBox.height / 2,
+		);
+		await hcoPage.mouse.down();
+		await hcoPage.waitForTimeout(140);
+		await hcoPage.mouse.move(
+			gelapBox.x + gelapBox.width / 2,
+			gelapBox.y + gelapBox.height / 2,
+			{ steps: 8 },
+		);
+		const themeDragging = await themeSeg.getAttribute("data-glass-dragging");
+		assert(
+			themeDragging === "true",
+			"Hold + drag on Account sheet theme Segmented must activate glass lens",
+		);
+		await hcoPage.mouse.up();
+		await hcoPage.waitForFunction(
+			() =>
+				document.documentElement.dataset.theme === "dark" &&
+				document.documentElement.dataset.themeTransitioning !== "true",
+			{ timeout: 4000 },
+		);
+		// Switch back to light and wait cleanly for circular theme-reveal View Transition to complete
+		await themeSeg.getByRole("tab", { name: "Terang" }).click();
+		await hcoPage.waitForFunction(
+			() =>
+				document.documentElement.dataset.theme === "light" &&
+				document.documentElement.dataset.themeTransitioning !== "true",
+			{ timeout: 4000 },
+		);
+		console.info("✓ Akun saya Terang/Gelap/Sistem Segmented hold + drag glass lens works");
+
 		const dragHandleBox = await hcoPage
 			.locator('[data-testid="sheet-drag-handle"]')
 			.boundingBox();
