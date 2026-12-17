@@ -94,6 +94,12 @@
 	--rs-raw-glass-light-bg: rgba(255, 255, 255, 0.5);
 	--rs-raw-glass-light-flyout: rgba(255, 255, 255, 0.72);
 	--rs-raw-glass-light-strong: rgba(255, 255, 255, 0.82);
+	--rs-raw-topbar-scrolled-light: linear-gradient(
+		180deg,
+		rgba(244, 243, 252, 0.76) 0%,
+		rgba(244, 243, 252, 0.44) 72%,
+		rgba(244, 243, 252, 0) 100%
+	);
 	--rs-raw-glass-light-thick: rgba(255, 255, 255, 0.93);
 	--rs-raw-glass-light-inner: rgba(255, 255, 255, 0.68);
 	--rs-raw-glass-edge-light: rgba(255, 255, 255, 0.85);
@@ -102,6 +108,13 @@
 	--rs-raw-glass-dark-bg: rgba(26, 26, 38, 0.52);
 	--rs-raw-glass-dark-flyout: rgba(20, 20, 32, 0.76);
 	--rs-raw-glass-dark-strong: rgba(20, 20, 30, 0.86);
+	--rs-raw-topbar-scrolled-dark: linear-gradient(
+		180deg,
+		rgba(10, 10, 18, 0.8) 0%,
+		rgba(10, 10, 18, 0.48) 72%,
+		rgba(10, 10, 18, 0) 100%
+	);
+	--rs-raw-topbar-mask: linear-gradient(to bottom, #000 72%, transparent 100%);
 	--rs-raw-glass-dark-thick: rgba(18, 18, 27, 0.94);
 	--rs-raw-glass-dark-inner: rgba(255, 255, 255, 0.05);
 	--rs-raw-glass-edge-dark: rgba(255, 255, 255, 0.1);
@@ -240,6 +253,9 @@
 	--rs-glass-highlight: var(--rs-raw-glass-highlight-light);
 	--rs-glass-blur: blur(28px) saturate(175%);
 	--rs-scrim-blur: blur(6px) saturate(140%);
+	--rs-topbar-scrolled-bg: var(--rs-raw-topbar-scrolled-light);
+	--rs-topbar-blur: blur(18px) saturate(160%);
+	--rs-topbar-mask: var(--rs-raw-topbar-mask);
 	--rs-glass-shadow:
 		var(--rs-glass-highlight), var(--rs-raw-shadow-glass-light);
 	--rs-glass-shadow-strong:
@@ -559,6 +575,8 @@
 	--rs-glass-edge: var(--rs-raw-glass-edge-dark);
 	--rs-glass-highlight: var(--rs-raw-glass-highlight-dark);
 	--rs-glass-blur: blur(28px) saturate(150%);
+	--rs-topbar-scrolled-bg: var(--rs-raw-topbar-scrolled-dark);
+	--rs-topbar-blur: blur(18px) saturate(145%);
 	--rs-glass-shadow:
 		var(--rs-glass-highlight), var(--rs-raw-shadow-glass-dark);
 	--rs-glass-shadow-strong:
@@ -604,6 +622,9 @@ html.lite {
 	--rs-glass-edge: var(--rs-line);
 	--rs-glass-blur: none;
 	--rs-scrim-blur: none;
+	--rs-topbar-scrolled-bg: var(--rs-surface);
+	--rs-topbar-blur: none;
+	--rs-topbar-mask: none;
 	--rs-glass-shadow: none;
 	--rs-glass-shadow-strong: none;
 	--rs-card-bg: var(--rs-surface);

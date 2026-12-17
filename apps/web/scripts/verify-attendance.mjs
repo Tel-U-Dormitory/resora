@@ -719,6 +719,34 @@ async function main() {
 			fullPage: true,
 		});
 
+		// Verify progressive frosted blur appears behind sticky header when scrolling
+		await hcoPage.evaluate(() => window.scrollTo(0, 260));
+		await hcoPage.waitForTimeout(300);
+		const topbarBlurCheck = await hcoPage.evaluate(() => {
+			const header = document.querySelector("header[data-scrolled]");
+			const backdrop = document.querySelector('[data-testid="topbar-scroll-blur"]');
+			if (!header || !backdrop) return null;
+			const cs = getComputedStyle(backdrop);
+			return {
+				scrolled: header.getAttribute("data-scrolled"),
+				opacity: cs.opacity,
+				backdropFilter: cs.backdropFilter,
+			};
+		});
+		assert(
+			topbarBlurCheck &&
+				topbarBlurCheck.scrolled === "true" &&
+				topbarBlurCheck.opacity === "1" &&
+				topbarBlurCheck.backdropFilter.includes("blur("),
+			`Scrolled TopBar must show blurred backdrop: ${JSON.stringify(topbarBlurCheck)}`,
+		);
+		await hcoPage.screenshot({
+			path: join(screenshotDir, "eisd-parity-topbar-scrolled-desktop.png"),
+		});
+		await hcoPage.evaluate(() => window.scrollTo(0, 0));
+		await hcoPage.waitForTimeout(260);
+		console.info("✓ Sticky TopBar progressive backdrop blur activates on scroll");
+
 		// Account compact floating sheet (`Akun saya`) from top-right pill + Apa yang baru + drag-down to dismiss
 		await hcoPage.click('[data-testid="topbar-account-pill"]');
 		await hcoPage.waitForSelector('[data-testid="account-sheet-body"]');

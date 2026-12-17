@@ -2,7 +2,7 @@
 
 import { ArrowLeft, CaretRight, Megaphone } from "@phosphor-icons/react";
 import { cn } from "@resora/ui/lib/utils";
-import type * as React from "react";
+import * as React from "react";
 
 export interface BreadcrumbItem {
 	label: string;
@@ -46,15 +46,37 @@ export function TopBar({
 	accountSlot,
 	className,
 }: TopBarProps) {
+	const [scrolled, setScrolled] = React.useState(false);
+
+	React.useEffect(() => {
+		const update = () => {
+			setScrolled(window.scrollY > 8);
+		};
+		update();
+		window.addEventListener("scroll", update, { passive: true });
+		return () => window.removeEventListener("scroll", update);
+	}, []);
+
 	return (
 		<header
+			data-scrolled={scrolled ? "true" : "false"}
 			className={cn(
 				"sticky top-0 z-30 flex h-[var(--rs-topbar-h-sm)] w-full items-center justify-between gap-3 px-4 md:h-[var(--rs-topbar-h-lg)] md:px-6",
 				className,
 			)}
 		>
+			{/* Progressive frosted blur backdrop behind scrolled header content */}
+			<div
+				aria-hidden="true"
+				data-testid="topbar-scroll-blur"
+				className={cn(
+					"rs-topbar-backdrop pointer-events-none absolute inset-x-0 top-0 -bottom-3 z-0 transition-opacity duration-[var(--rs-dur-base)] ease-[var(--rs-ease-out)]",
+					scrolled ? "opacity-100" : "opacity-0",
+				)}
+			/>
+
 			{/* Left: Mobile logo squircle (or back button), Desktop glass breadcrumb pill */}
-			<div className="flex min-w-0 items-center gap-2.5">
+			<div className="relative z-10 flex min-w-0 items-center gap-2.5">
 				{onBack ? (
 					<button
 						type="button"
@@ -134,7 +156,7 @@ export function TopBar({
 			</div>
 
 			{/* Right: Context pill, Search, Pengumuman bell, Account pill */}
-			<div className="flex shrink-0 items-center gap-2">
+			<div className="relative z-10 flex shrink-0 items-center gap-2">
 				{contextSlot && (
 					<div className="hidden lg:inline-flex">{contextSlot}</div>
 				)}

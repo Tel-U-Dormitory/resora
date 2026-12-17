@@ -137,6 +137,12 @@
 	backdrop-filter: var(--rs-glass-blur);
 }
 
+.rs-topbar-backdrop {
+	background: var(--rs-topbar-scrolled-bg);
+	backdrop-filter: var(--rs-topbar-blur);
+	mask-image: var(--rs-topbar-mask);
+}
+
 .rs-glass-thick {
 	background: var(--rs-glass-bg-thick);
 	border: 1px solid var(--rs-glass-edge);
