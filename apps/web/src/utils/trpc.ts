@@ -6,9 +6,7 @@ import {
 	TRPCClientError,
 } from "@trpc/client";
 import { createTRPCOptionsProxy } from "@trpc/tanstack-react-query";
-import { toast } from "sonner";
 import { clearPersistedQueries } from "./query-persistence";
-import { queryErrorMessage } from "./request-error";
 import { getServerUrl } from "./server-url";
 
 export const queryClient = new QueryClient({
@@ -16,22 +14,13 @@ export const queryClient = new QueryClient({
 	// stay authoritative keep their own `staleTime: 0`.
 	defaultOptions: { queries: { staleTime: 30_000 } },
 	queryCache: new QueryCache({
-		onError: (error, query) => {
+		onError: (error) => {
 			// An ended session must not leave its data on the device.
 			if (
 				error instanceof TRPCClientError &&
 				error.data?.code === "UNAUTHORIZED"
 			)
 				void clearPersistedQueries();
-			if (query.meta?.errorHandledLocally === true) return;
-			toast.error(queryErrorMessage(error), {
-				action: {
-					label: "Coba kembali",
-					onClick: () => {
-						query.invalidate();
-					},
-				},
-			});
 		},
 	}),
 });

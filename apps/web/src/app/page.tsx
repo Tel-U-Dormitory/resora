@@ -1,5 +1,3 @@
-import { WelcomePage } from "@/features/landing/public";
-
-export default function Home() {
-	return <WelcomePage />;
+export default function HomePage() {
+	return <main />;
 }
