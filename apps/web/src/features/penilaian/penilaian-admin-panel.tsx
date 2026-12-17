@@ -40,6 +40,8 @@ import { cn } from "@/lib/utils";
 import { trpc } from "@/utils/trpc";
 import { ConfirmSheet } from "./confirm-sheet";
 import {
+	CompactList,
+	CompactRow,
 	DataCard,
 	FieldGroup,
 	FilterPills,
@@ -50,6 +52,7 @@ import {
 	PenilaianSection,
 	PenilaianStack,
 	PenilaianSurface,
+	ResponsiveLabel,
 } from "./penilaian-shared";
 import {
 	buildGformCsvPreviewRows,
@@ -1061,9 +1064,14 @@ export function EventCategorizationPanel({
 						variant="outline"
 						size="sm"
 						leftIcon={<Grid2x2 className="size-4" aria-hidden="true" />}
+						className="max-md:min-h-11"
+						aria-expanded={showMatrix}
 						onClick={() => setShowMatrix((prev) => !prev)}
 					>
-						{showMatrix ? "Tutup Rincian" : "Rincian per Event"}
+						<ResponsiveLabel
+							full={showMatrix ? "Tutup Rincian" : "Rincian per Event"}
+							short={showMatrix ? "Tutup" : "Rincian"}
+						/>
 					</Button>
 				}
 				toolbar={
@@ -1082,7 +1090,7 @@ export function EventCategorizationPanel({
 								]}
 							/>
 							{events.length > 5 && (
-								<div className="relative w-full sm:w-64">
+								<div className="relative min-w-28 flex-1 sm:w-64 sm:flex-none">
 									<Search
 										aria-hidden="true"
 										className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-text-secondary"
@@ -1164,9 +1172,8 @@ export function EventCategorizationPanel({
 					</div>
 				) : (
 					<>
-						{/* Mobile list (wrapped so native.css .n-list cannot override md:hidden) */}
-						<div className="px-4 pb-4 md:hidden">
-							<ListGroup label="Daftar event SR">
+						<div className="border-border border-t md:hidden">
+							<CompactList label="Daftar event SR">
 								{pageRows.map((evt) => {
 									const locked = isPeriodFinal || Boolean(evt.otherPeriodName);
 									const catMeta = evt.configured
@@ -1177,15 +1184,8 @@ export function EventCategorizationPanel({
 										: null;
 
 									return (
-										<ListRow
+										<CompactRow
 											key={evt.eventId}
-											tone={
-												evt.otherPeriodName
-													? "neutral"
-													: evt.configured
-														? "success"
-														: "warning"
-											}
 											title={evt.title}
 											supporting={[
 												statusMeta(evt.status).label,
@@ -1211,13 +1211,11 @@ export function EventCategorizationPanel({
 													<StatusDot tone="warning">Belum diatur</StatusDot>
 												)
 											}
-											chevron={!locked}
-											disabled={locked}
 											onClick={locked ? undefined : () => openEditor(evt)}
 										/>
 									);
 								})}
-							</ListGroup>
+							</CompactList>
 						</div>
 
 						{/* Crisp desktop table */}
@@ -1581,8 +1579,12 @@ export function GformImportPanel({
 				}
 			>
 				<PenilaianSurface>
-					<div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-						<FieldGroup htmlFor="imp-source" label="Jenis Sumber">
+					<div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+						<FieldGroup
+							htmlFor="imp-source"
+							label="Jenis Sumber"
+							className="max-sm:col-span-2"
+						>
 							<Select
 								id="imp-source"
 								value={sourceType}
@@ -1779,52 +1781,74 @@ export function GformImportPanel({
 								description="Pilih filter lain di atas untuk melihat baris lainnya."
 							/>
 						) : (
-							<div className="overflow-x-auto">
-								<table className="w-full text-left text-body">
-									<thead>
-										<tr className="border-border border-b text-caption text-text-secondary">
-											<th className="py-2 pr-3 font-semibold">Baris</th>
-											<th className="px-2 py-2 font-semibold">Target</th>
-											<th className="px-2 py-2 text-right font-semibold">
-												Skor
-											</th>
-											<th className="px-2 py-2 font-semibold">Status</th>
-											<th className="py-2 pl-2 font-semibold">Catatan</th>
-										</tr>
-									</thead>
-									<tbody className="divide-y divide-border">
-										{visiblePreviewRows.map((row) => {
-											const status = PREVIEW_STATUS_LABEL[row.status];
-											return (
-												<tr key={`${row.rowNumber}-${row.targetNim}`}>
-													<td className="py-2.5 pr-3 font-normal text-caption tabular-nums">
-														#{row.rowNumber}
-													</td>
-													<td className="px-2 py-2.5">
-														<p className="font-medium text-foreground">
-															{row.targetName ?? "—"}
-														</p>
-														<p className="font-normal text-caption text-text-secondary tabular-nums">
-															{row.targetNim}
-														</p>
-													</td>
-													<td className="px-2 py-2.5 text-right tabular-nums">
-														{formatPenilaianScore(row.totalScore)}
-													</td>
-													<td className="px-2 py-2.5">
-														<StatusDot tone={status.tone}>
-															{status.label}
-														</StatusDot>
-													</td>
-													<td className="py-2.5 pl-2 font-normal text-caption text-text-secondary">
-														{row.errors.join(", ") || "Siap disimpan"}
-													</td>
-												</tr>
-											);
-										})}
-									</tbody>
-								</table>
-							</div>
+							<>
+								<CompactList
+									label="Baris hasil pemeriksaan CSV"
+									className="-mx-3.5 border-border border-t md:hidden"
+								>
+									{visiblePreviewRows.map((row) => {
+										const status = PREVIEW_STATUS_LABEL[row.status];
+										return (
+											<CompactRow
+												key={`${row.rowNumber}-${row.targetNim}`}
+												title={row.targetName ?? "—"}
+												supporting={`#${row.rowNumber} · ${row.targetNim} · Skor ${formatPenilaianScore(row.totalScore)}${row.errors.length ? ` · ${row.errors.join(", ")}` : ""}`}
+												trailing={
+													<StatusDot tone={status.tone}>
+														{status.label}
+													</StatusDot>
+												}
+											/>
+										);
+									})}
+								</CompactList>
+								<div className="hidden overflow-x-auto md:block">
+									<table className="w-full text-left text-body">
+										<thead>
+											<tr className="border-border border-b text-caption text-text-secondary">
+												<th className="py-2 pr-3 font-semibold">Baris</th>
+												<th className="px-2 py-2 font-semibold">Target</th>
+												<th className="px-2 py-2 text-right font-semibold">
+													Skor
+												</th>
+												<th className="px-2 py-2 font-semibold">Status</th>
+												<th className="py-2 pl-2 font-semibold">Catatan</th>
+											</tr>
+										</thead>
+										<tbody className="divide-y divide-border">
+											{visiblePreviewRows.map((row) => {
+												const status = PREVIEW_STATUS_LABEL[row.status];
+												return (
+													<tr key={`${row.rowNumber}-${row.targetNim}`}>
+														<td className="py-2.5 pr-3 font-normal text-caption tabular-nums">
+															#{row.rowNumber}
+														</td>
+														<td className="px-2 py-2.5">
+															<p className="font-medium text-foreground">
+																{row.targetName ?? "—"}
+															</p>
+															<p className="font-normal text-caption text-text-secondary tabular-nums">
+																{row.targetNim}
+															</p>
+														</td>
+														<td className="px-2 py-2.5 text-right tabular-nums">
+															{formatPenilaianScore(row.totalScore)}
+														</td>
+														<td className="px-2 py-2.5">
+															<StatusDot tone={status.tone}>
+																{status.label}
+															</StatusDot>
+														</td>
+														<td className="py-2.5 pl-2 font-normal text-caption text-text-secondary">
+															{row.errors.join(", ") || "Siap disimpan"}
+														</td>
+													</tr>
+												);
+											})}
+										</tbody>
+									</table>
+								</div>
+							</>
 						)}
 
 						<PaginationBar

@@ -7,6 +7,7 @@ import { useQuery } from "@tanstack/react-query";
 import {
 	ArrowLeft,
 	CalendarCheck2,
+	Check,
 	CheckCircle2,
 	ChevronDown,
 	ChevronRight,
@@ -310,7 +311,8 @@ export function PenilaianMonitoringPanel({
 				</PenilaianCallout>
 			)}
 			{/* Top 4 MaterialM pastel KPI cards */}
-			<div className="n-stat-grid">
+			{/* Phones skip the KPI grid: the workflow steps below carry the same numbers */}
+			<div className="n-stat-grid max-md:hidden!">
 				<StatCard
 					tone="primary"
 					icon={<ClipboardCheck aria-hidden="true" />}
@@ -350,7 +352,7 @@ export function PenilaianMonitoringPanel({
 			</div>
 
 			{/* 2-column desktop workspace: Left = 5 ordered workflow steps, Right = Readiness & Governance */}
-			<div className="grid grid-cols-1 items-start gap-5 xl:grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)]">
+			<div className="grid grid-cols-1 items-start gap-3 md:gap-5 xl:grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)]">
 				<DataCard
 					title="Alur Kerja Periode"
 					tip="Kerjakan berurutan dari langkah 1 sampai 5. Klik tiap langkah untuk melihat penilai yang belum selesai atau membuka pengaturannya."
@@ -368,25 +370,50 @@ export function PenilaianMonitoringPanel({
 									<button
 										type="button"
 										onClick={step.onClick}
-										className="flex w-full items-center gap-3.5 px-4 py-3.5 text-left transition-colors hover:bg-surface-hover sm:px-5"
+										className="flex min-h-14 w-full items-center gap-3 px-3.5 py-2 text-left transition-colors hover:bg-surface-hover active:bg-surface-subtle sm:px-5 md:gap-3.5 md:py-3.5"
 									>
 										<span
 											className={`grid size-8 shrink-0 place-items-center rounded-xl font-bold text-label tabular-nums ${stepToneClass}`}
 										>
-											{index + 1}
+											{step.status.tone === "success" ? (
+												<>
+													<Check
+														className="size-4 md:hidden"
+														aria-hidden="true"
+													/>
+													<span className="max-md:hidden">{index + 1}</span>
+												</>
+											) : (
+												index + 1
+											)}
 										</span>
-										<div className="min-w-0 flex-1 space-y-0.5">
-											<p className="font-semibold text-foreground text-subtitle">
+										<div className="min-w-0 flex-1 md:space-y-0.5">
+											<p className="font-semibold text-foreground text-label md:text-subtitle">
 												{step.title}
 											</p>
 											<p className="font-normal text-caption text-text-secondary">
+												{/* Phones: status reads inline so the text keeps the full row width */}
+												<span
+													className={cn(
+														"font-semibold md:hidden",
+														step.status.tone === "success"
+															? "sr-only"
+															: step.status.tone === "warning"
+																? "text-warning"
+																: "text-foreground",
+													)}
+												>
+													{step.status.label} ·{" "}
+												</span>
 												{step.supporting}
 											</p>
 										</div>
 										<div className="flex shrink-0 items-center gap-2">
-											<StatusDot tone={step.status.tone}>
-												{step.status.label}
-											</StatusDot>
+											<span className="max-md:hidden">
+												<StatusDot tone={step.status.tone}>
+													{step.status.label}
+												</StatusDot>
+											</span>
 											<ChevronRight
 												className="size-4 text-text-secondary opacity-60"
 												aria-hidden="true"
@@ -399,7 +426,7 @@ export function PenilaianMonitoringPanel({
 					</ol>
 				</DataCard>
 
-				<PenilaianSurface className="space-y-4">
+				<PenilaianSurface className="space-y-3 max-md:order-first md:space-y-4">
 					<div className="flex items-center justify-between gap-2">
 						<div className="flex items-center gap-1.5">
 							<h2 className="text-foreground text-subtitle">
@@ -417,7 +444,7 @@ export function PenilaianMonitoringPanel({
 						</StatusDot>
 					</div>
 
-					<div className="space-y-2 rounded-xl bg-surface-subtle p-3.5">
+					<div className="space-y-2 md:rounded-xl md:bg-surface-subtle md:p-3.5">
 						<div className="flex items-baseline justify-between gap-2">
 							<span className="text-caption text-text-secondary">
 								SR lengkap
@@ -494,7 +521,7 @@ export function PenilaianMonitoringPanel({
 						) : null}
 
 						{canManageGovernance && (
-							<div className="grid grid-cols-2 gap-2 pt-1">
+							<div className="hidden grid-cols-2 gap-2 pt-1 md:grid">
 								<Button
 									type="button"
 									variant="outline"
@@ -574,7 +601,7 @@ export function PenilaianMonitoringPanel({
 				) : data.events.length === 0 ? (
 					<ListMessage
 						title="Belum ada event"
-						description="Kategorikan event SR pada tab Event & Formulir."
+						description="Kategorikan event SR agar masuk ke penilaian periode ini."
 						action={
 							<Button
 								size="sm"

@@ -16,6 +16,7 @@ import {
 	ClipboardCheck,
 	Download,
 	Edit3,
+	EllipsisVertical,
 	Eye,
 	Printer,
 	TrendingDown,
@@ -30,19 +31,20 @@ import {
 } from "@/components/charts/charts";
 import { FilterBar } from "@/components/native/filter";
 import {
-	ListGroup,
 	ListMessage,
-	ListRow,
 	ListSkeleton,
 	Segmented,
 	StatusDot,
 } from "@/components/native/list";
 import { Button } from "@/components/ui/button";
 import { IconAction } from "@/components/ui/icon-action";
+import { cn } from "@/lib/utils";
 import { trpc, trpcClient } from "@/utils/trpc";
 import { CorrectScoreSheet } from "./penilaian-admin-panel";
 import { ManualScoreSheet } from "./penilaian-manual-score-sheet";
 import {
+	CompactList,
+	CompactRow,
 	DataCard,
 	FilterPills,
 	InfoTip,
@@ -53,6 +55,7 @@ import {
 	PenilaianStack,
 	PenilaianSurface,
 	StatCard,
+	StatRows,
 } from "./penilaian-shared";
 import {
 	formatAuditActionLabel,
@@ -70,7 +73,7 @@ const auditTimeFormatter = new Intl.DateTimeFormat("id-ID", {
 	timeZone: "Asia/Jakarta",
 });
 
-type ViewTab = "summary" | "members" | "audit";
+export type AnalyticsView = "summary" | "members" | "audit";
 type SortOption = "name" | "score_desc" | "score_asc" | "incomplete_first";
 type DetailTab = "summary" | "breakdown" | "evaluators";
 
@@ -81,7 +84,12 @@ export function PenilaianAnalyticsPanel({
 	canManageManual = false,
 	canViewPreFinal,
 	canViewAllFinal,
+	view: viewTab,
+	onViewChange: setViewTab,
 }: {
+	/** Owned by the workspace so phones can merge it with the sibling views. */
+	view: AnalyticsView;
+	onViewChange: (next: AnalyticsView) => void;
 	evaluationPeriodId: string;
 	periodStatus?: "OPEN" | "FINAL" | "REVISING";
 	canManageGovernance?: boolean;
@@ -89,7 +97,9 @@ export function PenilaianAnalyticsPanel({
 	canViewPreFinal: boolean;
 	canViewAllFinal: boolean;
 }) {
-	const [viewTab, setViewTab] = useState<ViewTab>("summary");
+	const [chartTab, setChartTab] = useState<"distribution" | "department">(
+		"distribution",
+	);
 	const [search, setSearch] = useState("");
 	const [departmentCode, setDepartmentCode] = useState("");
 	const [buildingCode, setBuildingCode] = useState("");
@@ -232,7 +242,7 @@ export function PenilaianAnalyticsPanel({
 		setSelectedTargetUserId(userId);
 	};
 
-	const viewOptions: Array<{ value: ViewTab; label: string }> = [
+	const viewOptions: Array<{ value: AnalyticsView; label: string }> = [
 		{ value: "summary", label: "Ringkasan" },
 		{ value: "members", label: `Daftar SR (${recap.rows.length})` },
 		...(canViewPreFinal
@@ -243,9 +253,42 @@ export function PenilaianAnalyticsPanel({
 	const detailMember = detailQuery.data?.member;
 	const hasEvaluatorDetails = Boolean(detailMember?.detailed?.evaluatorDetails);
 
+	// Phones: manual input, print and export share one overflow menu.
+	const mobileActions = (
+		<DropdownMenu>
+			<DropdownMenuTrigger
+				className="n-icon-btn size-11! shrink-0 md:hidden print:hidden"
+				aria-label="Aksi rekap: cetak dan ekspor"
+			>
+				<EllipsisVertical aria-hidden="true" />
+			</DropdownMenuTrigger>
+			<DropdownMenuContent align="end" className="n-menu">
+				{(canManageManual || canManageGovernance) &&
+					periodStatus !== "FINAL" && (
+						<DropdownMenuItem onClick={() => setManualScoreOpen(true)}>
+							<Edit3 aria-hidden="true" />
+							Input Manual
+						</DropdownMenuItem>
+					)}
+				<DropdownMenuItem onClick={() => window.print()}>
+					<Printer aria-hidden="true" />
+					Cetak / Simpan PDF
+				</DropdownMenuItem>
+				<DropdownMenuItem onClick={() => void handleExport(false)}>
+					<Download aria-hidden="true" />
+					Ekspor Rekap Semua SR
+				</DropdownMenuItem>
+				<DropdownMenuItem onClick={() => void handleExport(true)}>
+					<Download aria-hidden="true" />
+					Ekspor Agregat Departemen
+				</DropdownMenuItem>
+			</DropdownMenuContent>
+		</DropdownMenu>
+	);
+
 	return (
 		<PenilaianStack>
-			<div className="flex flex-wrap items-center justify-between gap-3 print:hidden">
+			<div className="hidden flex-wrap items-center justify-between gap-3 md:flex print:hidden">
 				<Segmented
 					label="Bagian hasil penilaian SR"
 					value={viewTab}
@@ -302,7 +345,73 @@ export function PenilaianAnalyticsPanel({
 			{/* Sub-view 1: Summary & Charts */}
 			{viewTab === "summary" && (
 				<PenilaianStack>
-					<div className="n-stat-grid">
+					{/* Phones: one headline score instead of four tiles and a radial chart */}
+					<PenilaianSurface className="space-y-3 md:hidden">
+						<div className="flex items-start justify-between gap-2">
+							<div className="min-w-0">
+								<h2 className="font-normal text-caption text-text-secondary">
+									Rata-rata total · dari SR yang lengkap
+								</h2>
+								<p className="font-bold text-foreground text-metric tabular-nums">
+									{formatPenilaianScore(analytics.summary.averageTotalScore)}
+								</p>
+							</div>
+							<div className="-mt-1.5 -mr-1.5">{mobileActions}</div>
+						</div>
+						<div className="space-y-1.5">
+							<div className="flex items-baseline justify-between gap-2 text-caption">
+								<span className="text-text-secondary">Kelengkapan</span>
+								<span className="font-semibold text-foreground tabular-nums">
+									{analytics.summary.assessedCount} /{" "}
+									{analytics.summary.totalSr} SR (
+									{analytics.summary.completionPercentage}%)
+								</span>
+							</div>
+							<div
+								role="progressbar"
+								aria-label="Kelengkapan penilaian SR"
+								aria-valuemin={0}
+								aria-valuemax={100}
+								aria-valuenow={analytics.summary.completionPercentage}
+								className="h-2 overflow-hidden rounded-full bg-[var(--chart-track)]"
+							>
+								<div
+									className="h-full rounded-full bg-primary"
+									style={{
+										width: `${analytics.summary.completionPercentage}%`,
+									}}
+								/>
+							</div>
+						</div>
+						<dl className="grid grid-cols-2 divide-x divide-border border-border border-t pt-2.5">
+							<div className="pr-3">
+								<dt className="flex items-center gap-1 text-caption text-text-secondary">
+									<TrendingUp
+										className="size-3.5 text-success"
+										aria-hidden="true"
+									/>
+									Tertinggi
+								</dt>
+								<dd className="font-semibold text-foreground text-subtitle tabular-nums">
+									{formatPenilaianScore(analytics.summary.maxTotalScore)}
+								</dd>
+							</div>
+							<div className="pl-3">
+								<dt className="flex items-center gap-1 text-caption text-text-secondary">
+									<TrendingDown
+										className="size-3.5 text-warning"
+										aria-hidden="true"
+									/>
+									Terendah
+								</dt>
+								<dd className="font-semibold text-foreground text-subtitle tabular-nums">
+									{formatPenilaianScore(analytics.summary.minTotalScore)}
+								</dd>
+							</div>
+						</dl>
+					</PenilaianSurface>
+
+					<div className="n-stat-grid max-md:hidden!">
 						<StatCard
 							tone="primary"
 							icon={<Award aria-hidden="true" />}
@@ -332,8 +441,25 @@ export function PenilaianAnalyticsPanel({
 						/>
 					</div>
 
-					<div className="grid grid-cols-1 gap-5 lg:grid-cols-3">
-						<PenilaianSurface className="flex flex-col space-y-2">
+					<div className="md:hidden print:hidden">
+						<FilterPills
+							label="Pilih grafik"
+							value={chartTab}
+							onChange={setChartTab}
+							options={[
+								{ value: "distribution", label: "Distribusi nilai" },
+								{ value: "department", label: "Per departemen" },
+							]}
+						/>
+					</div>
+
+					<div
+						className={cn(
+							"grid grid-cols-1 gap-5 lg:grid-cols-3",
+							chartTab !== "distribution" && "max-md:hidden",
+						)}
+					>
+						<PenilaianSurface className="hidden flex-col space-y-2 md:flex">
 							<div className="flex items-center gap-1.5">
 								<h3 className="text-foreground text-subtitle">
 									Kelengkapan Penilaian
@@ -383,7 +509,12 @@ export function PenilaianAnalyticsPanel({
 						</PenilaianSurface>
 					</div>
 
-					<PenilaianSurface className="space-y-3">
+					<PenilaianSurface
+						className={cn(
+							"space-y-3",
+							chartTab !== "department" && "max-md:hidden",
+						)}
+					>
 						<div className="flex flex-wrap items-center justify-between gap-2">
 							<div className="flex items-center gap-1.5">
 								<h3 className="text-foreground text-subtitle">
@@ -440,12 +571,14 @@ export function PenilaianAnalyticsPanel({
 			{/* Sub-view 2: All SR Table */}
 			{viewTab === "members" && (
 				<DataCard
+					stickyToolbar
 					title="Rekap Nilai Seluruh SR"
 					tip="Klik ikon detail pada tiap baris untuk melihat rincian indikator, kehadiran, poin ±, dan komentar."
 					toolbar={
 						<div className="w-full">
 							<FilterBar
 								title="Filter SR"
+								trailing={<span className="md:hidden">{mobileActions}</span>}
 								activeCount={
 									[departmentCode, buildingCode].filter(Boolean).length
 								}
@@ -543,31 +676,30 @@ export function PenilaianAnalyticsPanel({
 						</div>
 					) : (
 						<>
-							{/* Mobile rows (wrapped so native.css .n-list cannot defeat md:hidden) */}
-							<div className="px-4 pb-4 md:hidden">
-								<ListGroup label="Rekap nilai SR">
+							{/* Phones: complete is the norm, so only incomplete rows get a badge */}
+							<div className="border-border border-t md:hidden">
+								<CompactList label="Rekap nilai SR">
 									{pageRows.map((row) => (
-										<ListRow
+										<CompactRow
 											key={row.userId}
 											title={row.name}
 											supporting={`${row.nim} · ${row.departmentCode} · ${row.buildingCode}`}
 											trailing={
 												<span className="flex flex-col items-end gap-0.5">
-													<span className="text-foreground text-subtitle tabular-nums">
+													<span className="font-semibold text-foreground text-subtitle tabular-nums">
 														{formatPenilaianScore(row.totalWeightedScore)}
 													</span>
-													<StatusDot
-														tone={row.isComplete ? "success" : "warning"}
-													>
-														{row.isComplete ? "Lengkap" : "Belum lengkap"}
-													</StatusDot>
+													{row.isComplete ? (
+														<span className="sr-only">Lengkap</span>
+													) : (
+														<StatusDot tone="warning">Belum</StatusDot>
+													)}
 												</span>
 											}
-											chevron
 											onClick={() => openMemberDetail(row.userId)}
 										/>
 									))}
-								</ListGroup>
+								</CompactList>
 							</div>
 
 							<div className="hidden overflow-x-auto border-border border-t md:block">
@@ -695,8 +827,11 @@ export function PenilaianAnalyticsPanel({
 					) : (
 						<ul className="divide-y divide-border border-border border-t">
 							{auditsQuery.data.slice(0, 25).map((entry) => (
-								<li key={entry.id} className="space-y-1 px-4 py-3.5 sm:px-5">
-									<div className="flex flex-wrap items-baseline justify-between gap-2">
+								<li
+									key={entry.id}
+									className="space-y-0.5 px-3.5 py-2.5 sm:px-5 md:space-y-1 md:py-3.5"
+								>
+									<div className="flex flex-wrap items-baseline justify-between gap-x-2">
 										<span className="font-semibold text-foreground text-label">
 											{formatAuditActionLabel(entry.action)}
 										</span>
@@ -775,7 +910,76 @@ export function PenilaianAnalyticsPanel({
 									</StatusDot>
 								)}
 
-								<div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
+								<div className="md:hidden">
+									<div className="flex items-baseline justify-between gap-3 rounded-xl bg-surface-subtle px-3.5 py-2.5">
+										<span className="text-caption text-text-secondary">
+											Total Berbobot
+										</span>
+										<span className="font-bold text-metric text-primary-text tabular-nums">
+											{formatPenilaianScore(detailMember.totalWeightedScore)}
+										</span>
+									</div>
+									<StatRows
+										className="px-1"
+										items={[
+											{
+												label: "Event Tahunan",
+												hint: "25%",
+												value: formatPenilaianScore(
+													detailMember.annualWeighted,
+												),
+											},
+											{
+												label: "Event Bulanan",
+												hint: "10%",
+												value: formatPenilaianScore(
+													detailMember.monthlyWeighted,
+												),
+											},
+											{
+												label: "Event Mingguan",
+												hint: "10%",
+												value: formatPenilaianScore(
+													detailMember.weeklyWeighted,
+												),
+											},
+											{
+												label: "Departemen",
+												hint: "25%",
+												value: formatPenilaianScore(
+													detailMember.departmentWeighted,
+												),
+											},
+											{
+												label: "GForm SR/Maba",
+												hint: "50%",
+												value: formatPenilaianScore(detailMember.gformWeighted),
+											},
+											{
+												label: "Kehadiran",
+												hint: `RESORA ${formatPenilaianScore(detailMember.detailed?.resoraAttendancePoints)} · FB ${formatPenilaianScore(detailMember.detailed?.fallbackAttendancePoints)}`,
+												value: formatPenilaianScore(
+													detailMember.attendancePointsTotal,
+												),
+											},
+											{
+												label: "Poin ± Bersih",
+												value: formatPenilaianScore(
+													detailMember.netAdjustmentPoints,
+												),
+											},
+											{
+												label: "Eksternal",
+												value:
+													detailMember.externalScoreAverage !== null
+														? `${formatPenilaianScore(detailMember.externalScoreAverage)} / 50`
+														: "—",
+											},
+										]}
+									/>
+								</div>
+
+								<div className="hidden gap-2.5 md:grid md:grid-cols-3">
 									<MetricTile
 										label="Total Berbobot"
 										value={formatPenilaianScore(

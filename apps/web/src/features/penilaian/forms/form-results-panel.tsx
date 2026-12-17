@@ -7,6 +7,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
 	Ban,
 	BarChart3,
+	ChevronDown,
 	RefreshCw,
 	RotateCcw,
 	Search,
@@ -25,6 +26,8 @@ import {
 import { Button } from "@/components/ui/button";
 import { trpc } from "@/utils/trpc";
 import {
+	CompactList,
+	CompactRow,
 	FieldGroup,
 	MetricTile,
 	PenilaianCallout,
@@ -48,6 +51,7 @@ export function FormResultsPanel({
 }) {
 	const queryClient = useQueryClient();
 	const [targetSearch, setTargetSearch] = useState("");
+	const [targetPickerOpen, setTargetPickerOpen] = useState(false);
 	const [selectedTargetId, setSelectedTargetId] = useState<string | null>(null);
 	const [exclusionModal, setExclusionModal] = useState<{
 		responseId: string;
@@ -140,9 +144,23 @@ export function FormResultsPanel({
 	const mutationPending =
 		excludeMutation.isPending || restoreMutation.isPending;
 
+	const targetSubtitle = (target: (typeof summary.targets)[number]) =>
+		[
+			formatBuildingLabel(target.buildingName, target.buildingCode),
+			target.departmentName,
+		]
+			.filter(Boolean)
+			.join(" · ");
+	const targetMeta = (target: (typeof summary.targets)[number]) =>
+		mode === "results"
+			? target.averageScaleTotal !== null
+				? `Rata-rata ${formatPenilaianScore(target.averageScaleTotal)}`
+				: "Belum ada skor"
+			: `${target.responseCount} respons`;
+
 	return (
 		<PenilaianStack>
-			<div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+			<div className="grid grid-cols-2 gap-2 sm:grid-cols-4 md:gap-2.5">
 				<MetricTile label="Respons valid" value={summary.responseCount} />
 				<MetricTile label="Responden" value={summary.respondentCount} />
 				<MetricTile
@@ -156,7 +174,90 @@ export function FormResultsPanel({
 				/>
 			</div>
 
-			<PenilaianSection title={`Pilih Target SR (${summary.targets.length})`}>
+			{/* Phones: pick the target in a sheet so its result stays in view */}
+			{selectedTarget && (
+				<button
+					type="button"
+					aria-haspopup="dialog"
+					onClick={() => setTargetPickerOpen(true)}
+					className="flex min-h-14 w-full items-center gap-3 rounded-2xl bg-surface px-3.5 py-2 text-left shadow-[var(--elevation-card)] focus-visible:outline-2 focus-visible:outline-ring active:bg-surface-subtle md:hidden"
+				>
+					<span className="min-w-0 flex-1">
+						<span className="block font-normal text-caption text-text-secondary">
+							Target SR · {targetMeta(selectedTarget)}
+						</span>
+						<span className="block truncate font-semibold text-foreground text-label">
+							{selectedTarget.name}
+						</span>
+					</span>
+					<span className="flex shrink-0 items-center gap-1 font-semibold text-caption text-primary-text">
+						Ganti
+						<ChevronDown className="size-4" aria-hidden="true" />
+					</span>
+				</button>
+			)}
+
+			<BottomSheet
+				open={targetPickerOpen}
+				onOpenChange={setTargetPickerOpen}
+				title={`Pilih Target SR (${summary.targets.length})`}
+			>
+				<div className="space-y-2">
+					<div className="relative">
+						<Search
+							aria-hidden="true"
+							className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-text-secondary"
+						/>
+						<Input
+							aria-label="Cari target SR"
+							type="search"
+							className="pl-9"
+							placeholder="Cari nama, departemen, atau gedung…"
+							value={targetSearch}
+							onChange={(e) => setTargetSearch(e.target.value)}
+						/>
+					</div>
+					{filteredTargets.length === 0 ? (
+						<ListMessage
+							title="Target tidak ditemukan"
+							description="Coba kata kunci lain."
+						/>
+					) : (
+						<CompactList label="Daftar target SR" className="-mx-3.5">
+							{filteredTargets.map((target) => (
+								<CompactRow
+									key={target.userId}
+									title={target.name}
+									supporting={targetSubtitle(target) || undefined}
+									trailing={
+										<span
+											className={
+												target.userId === activeTargetId
+													? "font-semibold text-caption text-primary-text"
+													: "text-caption text-text-secondary"
+											}
+										>
+											{target.userId === activeTargetId
+												? "Dipilih"
+												: targetMeta(target)}
+										</span>
+									}
+									chevron={false}
+									onClick={() => {
+										setSelectedTargetId(target.userId);
+										setTargetPickerOpen(false);
+									}}
+								/>
+							))}
+						</CompactList>
+					)}
+				</div>
+			</BottomSheet>
+
+			<PenilaianSection
+				title={`Pilih Target SR (${summary.targets.length})`}
+				className={selectedTarget ? "max-md:hidden" : undefined}
+			>
 				{!summary.targets.length ? (
 					<ListMessage
 						icon={<BarChart3 aria-hidden="true" />}
@@ -191,29 +292,14 @@ export function FormResultsPanel({
 							<ListGroup label="Daftar target SR">
 								{filteredTargets.map((target) => {
 									const selected = target.userId === activeTargetId;
-									const sub = [
-										formatBuildingLabel(
-											target.buildingName,
-											target.buildingCode,
-										),
-										target.departmentName,
-									]
-										.filter(Boolean)
-										.join(" · ");
 									return (
 										<ListRow
 											key={target.userId}
 											leading={<UserRound aria-hidden="true" />}
 											tone={selected ? "primary" : "neutral"}
 											title={target.name}
-											supporting={sub || undefined}
-											meta={
-												mode === "results"
-													? target.averageScaleTotal !== null
-														? `Rata-rata ${formatPenilaianScore(target.averageScaleTotal)}`
-														: "Belum ada skor"
-													: `${target.responseCount} respons`
-											}
+											supporting={targetSubtitle(target) || undefined}
+											meta={targetMeta(target)}
 											trailing={
 												<StatusDot
 													tone={
@@ -250,9 +336,12 @@ export function FormResultsPanel({
 							description={penilaianErrorMessage(targetDetailQuery.error)}
 						/>
 					) : mode === "results" ? (
-						<div className="space-y-3">
+						<div className="space-y-2 md:space-y-3">
 							{targetDetailQuery.data.perQuestion.map((q, index) => (
-								<PenilaianSurface key={q.id} className="space-y-2.5">
+								<PenilaianSurface
+									key={q.id}
+									className="space-y-2 md:space-y-2.5"
+								>
 									<div className="flex items-start justify-between gap-2">
 										<p className="text-foreground text-subtitle">
 											{index + 1}. {q.title}
@@ -270,10 +359,11 @@ export function FormResultsPanel({
 												{(q.distribution ?? []).map((cnt, idx) => (
 													<div
 														key={idx}
-														className="rounded-xl bg-surface-subtle py-2"
+														className="rounded-xl bg-surface-subtle py-1 md:py-2"
 													>
 														<p className="text-text-secondary">
-															Skala {idx + 1}
+															<span className="max-md:sr-only">Skala </span>
+															{idx + 1}
 														</p>
 														<p className="font-bold text-foreground tabular-nums">
 															{cnt}

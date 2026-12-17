@@ -25,6 +25,7 @@ import {
 	PenilaianSection,
 	PenilaianStack,
 	PenilaianSurface,
+	StatRows,
 } from "./penilaian-shared";
 import { penilaianErrorMessage } from "./penilaian-ui";
 
@@ -223,6 +224,7 @@ export function PenilaianSetupPanel({
 
 			{/* 1. Generator 4 Triwulan Otomatis */}
 			<PenilaianSection
+				mobileCollapsible
 				title="Generator 4 Triwulan Kepengurusan"
 				description="Pecah 1 tahun masa kepengurusan SR menjadi 4 Triwulan bertanggal secara otomatis (dapat diubah kembali kapan saja sebelum finalisasi)."
 			>
@@ -279,6 +281,7 @@ export function PenilaianSetupPanel({
 
 			{/* 2. Master Jabatan & Relasi Penilai */}
 			<PenilaianSection
+				mobileCollapsible
 				title="Master Jabatan Kepanitiaan & Relasi Penilai"
 				description="Sinkron di seluruh modul Kelola Kepanitiaan, Event, dan Penilaian SR. Tentukan jabatan baru serta cakupan siapa yang wajib dinilai."
 			>
@@ -297,7 +300,7 @@ export function PenilaianSetupPanel({
 								{(catalogQuery.data ?? []).map((pos) => (
 									<div
 										key={pos.code}
-										className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5"
+										className="flex items-center justify-between gap-2 px-3 py-2 md:flex-wrap md:px-3.5 md:py-2.5"
 									>
 										<div className="min-w-0">
 											<div className="flex flex-wrap items-center gap-2">
@@ -420,6 +423,7 @@ export function PenilaianSetupPanel({
 
 			{/* 3. Bobot, Rentang Tanggal, Kelengkapan & 5K */}
 			<PenilaianSection
+				mobileCollapsible
 				title="Bobot Komponen, Aturan Penilai & Kategori Izin 5K"
 				description="Bobot dikunci sesuai Pedoman §2 (25% / 10% / 10% / 25% / 50%) dan tidak dapat diubah per periode."
 				action={
@@ -464,7 +468,35 @@ export function PenilaianSetupPanel({
 									<InfoTip content="Sesuai Pedoman §2 & §10, setiap event dikalikan bobotnya lalu dijumlahkan (tidak dipotong di 100)." />
 								</span>
 							</div>
-							<div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
+							<StatRows
+								className="md:hidden"
+								items={[
+									{
+										label: "Event Tahunan",
+										hint: "per event",
+										value: `${PEDOMAN_DEFAULT_WEIGHTS.annual * 100}%`,
+									},
+									{
+										label: "Event Bulanan",
+										hint: "per event",
+										value: `${PEDOMAN_DEFAULT_WEIGHTS.monthly * 100}%`,
+									},
+									{
+										label: "Event Mingguan",
+										hint: "per event",
+										value: `${PEDOMAN_DEFAULT_WEIGHTS.weekly * 100}%`,
+									},
+									{
+										label: "Departemen",
+										value: `${PEDOMAN_DEFAULT_WEIGHTS.department * 100}%`,
+									},
+									{
+										label: "GForm SR & Maba",
+										value: `${PEDOMAN_DEFAULT_WEIGHTS.gform * 100}%`,
+									},
+								]}
+							/>
+							<div className="hidden gap-3 md:grid md:grid-cols-5">
 								{(
 									[
 										[

@@ -8,23 +8,19 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Check, Plus, Search, X } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
-import {
-	ListGroup,
-	ListMessage,
-	ListRow,
-	ListSkeleton,
-	Segmented,
-	StatusDot,
-} from "@/components/native/list";
+import { ListMessage, ListSkeleton, StatusDot } from "@/components/native/list";
 import { Button } from "@/components/ui/button";
 import { IconAction } from "@/components/ui/icon-action";
 import { trpc } from "@/utils/trpc";
 import {
+	CompactList,
+	CompactRow,
 	DataCard,
 	FieldGroup,
 	FilterPills,
 	PaginationBar,
 	PenilaianStack,
+	SectionTabs,
 } from "./penilaian-shared";
 import { formatPenilaianScore, penilaianErrorMessage } from "./penilaian-ui";
 
@@ -171,7 +167,7 @@ export function PenilaianPointsPanel({
 
 	return (
 		<PenilaianStack>
-			<Segmented
+			<SectionTabs
 				label="Pilih jenis poin"
 				value={subTab}
 				onChange={setSubTab}
@@ -189,6 +185,7 @@ export function PenilaianPointsPanel({
 
 			{subTab === "attendance" && (
 				<DataCard
+					stickyToolbar
 					title="Rekap Poin Kehadiran"
 					tip="Sumber utama berasal dari Attendance RESORA dan izin 5K/Non-5K terverifikasi di modul Absensi. Input kehadiran manual dilakukan pada fitur Kelola Event."
 					toolbar={
@@ -259,22 +256,21 @@ export function PenilaianPointsPanel({
 						</div>
 					) : (
 						<>
-							{/* Wrapped in div.md:hidden so .n-list cannot defeat md:hidden */}
-							<div className="px-4 pb-4 md:hidden">
-								<ListGroup label="Rekap poin kehadiran SR">
+							<div className="border-border border-t md:hidden">
+								<CompactList label="Rekap poin kehadiran SR">
 									{visibleAttendance.map((row) => (
-										<ListRow
+										<CompactRow
 											key={row.userId}
 											title={row.name}
 											supporting={`${row.nim} · Hadir ${row.attendedCount}/${row.eventCount} · RESORA ${formatPenilaianScore(row.resoraPoints)} · Fallback ${formatPenilaianScore(row.fallbackPoints)}`}
 											trailing={
-												<span className="text-foreground text-subtitle tabular-nums">
+												<span className="font-semibold text-foreground text-subtitle tabular-nums">
 													{formatPenilaianScore(row.totalAttendancePoints)}
 												</span>
 											}
 										/>
 									))}
-								</ListGroup>
+								</CompactList>
 							</div>
 
 							<div className="hidden overflow-x-auto border-border border-t md:block">
@@ -336,6 +332,7 @@ export function PenilaianPointsPanel({
 
 			{subTab === "transactions" && (
 				<DataCard
+					stickyToolbar
 					title="Transaksi Poin"
 					tip="Kadep mengajukan poin tambahan atau pengurangan; pengurus HCO atau Inti lain memverifikasi sebelum masuk rekap."
 					actions={
@@ -413,10 +410,10 @@ export function PenilaianPointsPanel({
 									return (
 										<li
 											key={tx.id}
-											className="flex items-center gap-3 px-4 py-3.5"
+											className="flex items-center gap-3 px-3.5 py-2.5"
 										>
 											<span
-												className={`grid h-11 min-w-14 shrink-0 place-items-center rounded-xl px-2 text-subtitle tabular-nums ${
+												className={`grid h-10 min-w-12 shrink-0 place-items-center rounded-xl px-2 font-semibold text-label tabular-nums ${
 													tx.transactionType === "ADDITION"
 														? "bg-[var(--success-tint)] text-success"
 														: "bg-[var(--danger-tint)] text-danger"
@@ -427,7 +424,7 @@ export function PenilaianPointsPanel({
 											</span>
 											<div className="min-w-0 flex-1 space-y-0.5">
 												<div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
-													<span className="truncate text-foreground text-subtitle">
+													<span className="truncate font-semibold text-foreground text-label">
 														{tx.targetName ?? tx.targetUserId}
 													</span>
 													<StatusDot tone={st.tone}>{st.label}</StatusDot>
@@ -444,13 +441,13 @@ export function PenilaianPointsPanel({
 											{canApprovePoints &&
 												tx.status === "PENDING" &&
 												periodStatus !== "FINAL" && (
-													<div className="flex shrink-0 items-center gap-1">
+													<div className="-mr-2 flex shrink-0 items-center">
 														<IconAction
 															icon={Check}
 															label="Setujui transaksi poin"
 															tooltip="Setujui"
 															tone="success"
-															size="sm"
+															className="size-11"
 															loading={
 																decideTx.isPending &&
 																decideTx.variables?.transactionId === tx.id &&
@@ -470,7 +467,7 @@ export function PenilaianPointsPanel({
 															label="Tolak transaksi poin"
 															tooltip="Tolak"
 															tone="danger"
-															size="sm"
+															className="size-11"
 															loading={
 																decideTx.isPending &&
 																decideTx.variables?.transactionId === tx.id &&

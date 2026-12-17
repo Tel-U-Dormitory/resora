@@ -13,6 +13,7 @@ import {
 	PenilaianSection,
 	PenilaianStack,
 	PenilaianSurface,
+	StatRows,
 } from "./penilaian-shared";
 import { formatPenilaianScore, penilaianErrorMessage } from "./penilaian-ui";
 
@@ -213,8 +214,8 @@ export function PenilaianRecapPanel({
 	return (
 		<PenilaianStack>
 			{/* Hero Score Summary */}
-			<PenilaianSurface className="space-y-4">
-				<div className="flex flex-wrap items-start justify-between gap-3">
+			<PenilaianSurface className="space-y-3 md:space-y-4">
+				<div className="flex items-start justify-between gap-3 md:flex-wrap">
 					<div className="min-w-0 space-y-1">
 						<div className="flex flex-wrap items-center gap-2">
 							<StatusDot tone="success">
@@ -235,7 +236,7 @@ export function PenilaianRecapPanel({
 									</StatusDot>
 								)}
 						</div>
-						<h2 className="text-foreground text-title">
+						<h2 className="text-foreground text-subtitle md:text-title">
 							{recap.name} · {recap.nim}
 						</h2>
 						<p className="font-normal text-caption text-text-secondary">
@@ -248,15 +249,17 @@ export function PenilaianRecapPanel({
 						type="button"
 						variant="outline"
 						size="sm"
-						className="print:hidden"
+						className="max-md:min-h-11 print:hidden"
 						leftIcon={<Printer className="size-4" aria-hidden="true" />}
 						onClick={() => window.print()}
 					>
-						Cetak / PDF
+						<span>
+							Cetak<span className="max-md:sr-only"> / PDF</span>
+						</span>
 					</Button>
 				</div>
 
-				<div className="grid grid-cols-2 gap-2.5 lg:grid-cols-4">
+				<div className="grid grid-cols-2 gap-2 md:gap-2.5 lg:grid-cols-4">
 					<MetricTile
 						label="Total Nilai Berbobot"
 						tip="Penjumlahan seluruh komponen berbobot tanpa batas maksimum 100."
@@ -298,8 +301,16 @@ export function PenilaianRecapPanel({
 
 			{/* 5 Weighted Components */}
 			<PenilaianSection title="Komponen Nilai Berbobot">
-				<PenilaianSurface className="space-y-3">
-					<div className="grid grid-cols-2 gap-2.5 lg:grid-cols-5">
+				<PenilaianSurface className="space-y-3 max-md:py-1.5">
+					<StatRows
+						className="md:hidden"
+						items={kpiComponents.map((item) => ({
+							label: item.label,
+							hint: item.hint,
+							value: formatPenilaianScore(item.value),
+						}))}
+					/>
+					<div className="hidden gap-2.5 md:grid md:grid-cols-3 lg:grid-cols-5">
 						{kpiComponents.map((item) => (
 							<MetricTile
 								key={item.label}
@@ -362,7 +373,7 @@ export function PenilaianRecapPanel({
 									{recap.detailed.eventHistory.map((evt) => (
 										<div
 											key={evt.periodEventId}
-											className="space-y-2.5 rounded-xl bg-surface-subtle p-3.5"
+											className="space-y-2 rounded-xl bg-surface-subtle p-3 md:space-y-2.5 md:p-3.5"
 										>
 											<div className="flex items-start justify-between gap-3">
 												<div className="min-w-0">
@@ -388,7 +399,7 @@ export function PenilaianRecapPanel({
 													</p>
 												</div>
 											</div>
-											<dl className="grid grid-cols-5 gap-1 border-border border-t pt-2.5 text-center">
+											<dl className="flex flex-wrap gap-x-3 gap-y-0.5 border-border border-t pt-2 md:grid md:grid-cols-5 md:gap-1 md:pt-2.5 md:text-center">
 												{(
 													[
 														["Komitmen", evt.indicators?.commitment],
@@ -398,11 +409,14 @@ export function PenilaianRecapPanel({
 														["Rata-rata", evt.rawAverage],
 													] as const
 												).map(([label, value]) => (
-													<div key={label} className="min-w-0">
+													<div
+														key={label}
+														className="flex min-w-0 gap-1 md:block"
+													>
 														<dt className="truncate font-normal text-caption text-text-secondary">
 															{label}
 														</dt>
-														<dd className="text-caption text-foreground tabular-nums">
+														<dd className="text-caption text-foreground tabular-nums max-md:font-semibold">
 															{formatPenilaianScore(value)}
 														</dd>
 													</div>
@@ -532,6 +546,7 @@ export function PenilaianRecapPanel({
 
 			{(commentsQuery.data?.length ?? 0) > 0 && (
 				<PenilaianSection
+					mobileCollapsible
 					title="Masukan & Komentar Anonim"
 					description="Kritik, saran, dan apresiasi terverifikasi untuk Anda. Identitas pemberi komentar tidak ditampilkan (Pedoman §9)."
 				>
