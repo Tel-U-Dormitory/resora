@@ -11,30 +11,30 @@
 	/* ------------------------------------------------------------------------
 	   LAYER 1 — PRIMITIVE TOKENS (raw values live ONLY here)
 	   ------------------------------------------------------------------------ */
-	/* Palette: RESORA Coral-Red (Brand — derived from resora-v2 workspace coral #ff6f6f / #c03838 / #ff8a8a) */
+	/* Palette: RESORA Soft Coral (anchored on resora-v2 workspace #ff6f6f / #ff8a8a + AA ink #c93b3b) */
 	--rs-raw-indigo-50: #fff0f0;
-	--rs-raw-indigo-100: #fde2e2;
-	--rs-raw-indigo-150: #ffb3b3;
-	--rs-raw-indigo-200: #ffa0a0;
-	--rs-raw-indigo-300: #ff8a8a;
+	--rs-raw-indigo-100: #ffe4e4;
+	--rs-raw-indigo-150: #ffadad;
+	--rs-raw-indigo-200: #ff9494;
+	--rs-raw-indigo-300: #ff7f7f;
 	--rs-raw-indigo-400: #ff6f6f;
-	--rs-raw-indigo-500: #c03838;
-	--rs-raw-indigo-600: #a62b2b;
-	--rs-raw-indigo-700: #b02b2b;
-	--rs-raw-indigo-800: #872025;
-	--rs-raw-indigo-900: #3b1c20;
-	--rs-raw-indigo-950: #2a1417;
+	--rs-raw-indigo-500: #d43f3f;
+	--rs-raw-indigo-600: #c93636;
+	--rs-raw-indigo-700: #c93b3b;
+	--rs-raw-indigo-800: #a6343a;
+	--rs-raw-indigo-900: #3a1f24;
+	--rs-raw-indigo-950: #2a171a;
 
-	/* Palette: Emerald-Teal (Complementary Accent / Success — split-complementary to Coral) */
-	--rs-raw-mint-50: #e6f7f3;
-	--rs-raw-mint-400: #2dd4a8;
-	--rs-raw-mint-500: #00b894;
-	--rs-raw-mint-700: #006d58;
-	--rs-raw-mint-950: #0a2620;
+	/* Palette: Bright Aqua-Mint (exact MaterialM pastel aqua #00ceb6 / #00796b) */
+	--rs-raw-mint-50: #e6faf7;
+	--rs-raw-mint-400: #33e0c8;
+	--rs-raw-mint-500: #00ceb6;
+	--rs-raw-mint-700: #00796b;
+	--rs-raw-mint-950: #0b2624;
 
-	/* Palette: Directional Card Wash Hues */
-	--rs-raw-wash-amber: #f5a524;
-	--rs-raw-wash-blue: #3b82f6;
+	/* Palette: MaterialM Pastel Companion Washes (Sunny Gold + Soft Violet) */
+	--rs-raw-wash-amber: #ffb900;
+	--rs-raw-wash-blue: #7c5ce0;
 
 	/* Palette: Warm Neutrals */
 	--rs-raw-white: #ffffff;
@@ -64,23 +64,23 @@
 	--rs-raw-red-700: #9f1239;
 	--rs-raw-red-950: #2c1018;
 
-	--rs-raw-amber-50: #fff4db;
+	--rs-raw-amber-50: #fff8e6;
 	--rs-raw-amber-300: #ffd27a;
-	--rs-raw-amber-800: #7a4f00;
+	--rs-raw-amber-800: #8a5c00;
 	--rs-raw-amber-950: #261d0a;
 
-	/* Palette: Light Ambient Canvas (5-layer EISD structure in Coral + Ivory + Emerald-Teal) */
+	/* Palette: Light Ambient Canvas (airy low-contrast Coral + Soft Violet + Bright Aqua pastel) */
 	--rs-raw-canvas-light:
-		radial-gradient(52vmax 44vmax at 0% 0%, rgba(255, 111, 111, 0.25), transparent 70%),
-		radial-gradient(46vmax 36vmax at 72% 18%, rgba(255, 255, 255, 0.8), transparent 70%),
-		radial-gradient(54vmax 44vmax at 100% 100%, rgba(0, 184, 148, 0.2), transparent 70%),
-		radial-gradient(40vmax 34vmax at 8% 92%, rgba(255, 154, 139, 0.14), transparent 70%),
-		linear-gradient(180deg, #fae8e8, #fbf2f2 48%, #e5f5f1);
+		radial-gradient(52vmax 44vmax at 0% 0%, rgba(255, 111, 111, 0.17), transparent 70%),
+		radial-gradient(46vmax 36vmax at 72% 18%, rgba(124, 92, 224, 0.09), transparent 70%),
+		radial-gradient(54vmax 44vmax at 100% 100%, rgba(0, 206, 182, 0.15), transparent 70%),
+		radial-gradient(40vmax 34vmax at 8% 92%, rgba(255, 185, 0, 0.09), transparent 70%),
+		linear-gradient(180deg, #fcf4f4, #faf7fb 48%, #eefbf9);
 
-	/* Palette: Dark Ambient Canvas (2-radial EISD OLED dark with Coral + Emerald-Teal glow) */
+	/* Palette: Dark Ambient Canvas (2-radial OLED dark with soft Coral + Bright Aqua glow) */
 	--rs-raw-canvas-dark:
-		radial-gradient(56vmax 46vmax at 0% 0%, rgba(255, 111, 111, 0.24), transparent 70%),
-		radial-gradient(52vmax 42vmax at 100% 100%, rgba(0, 184, 148, 0.12), transparent 70%),
+		radial-gradient(56vmax 46vmax at 0% 0%, rgba(255, 111, 111, 0.2), transparent 70%),
+		radial-gradient(52vmax 42vmax at 100% 100%, rgba(0, 206, 182, 0.11), transparent 70%),
 		#000000;
 
 	/* Lite solid glass fallbacks (html.lite) */
@@ -132,65 +132,71 @@
 	--rs-raw-track-dark: rgba(255, 255, 255, 0.06);
 
 	--rs-raw-glass-fab-highlight: rgba(255, 255, 255, 0.35);
-	--rs-raw-glass-menu-dark: rgba(192, 56, 56, 0.94);
+	--rs-raw-glass-menu-dark: rgba(212, 63, 63, 0.94);
 	--rs-raw-glass-menu-border: rgba(255, 255, 255, 0.24);
 	--rs-raw-glass-menu-hover: rgba(255, 255, 255, 0.16);
 
 	--rs-raw-shadow-1-light:
-		0 1px 2px rgba(110, 36, 40, 0.05), 0 18px 40px -18px rgba(110, 36, 40, 0.2);
+		0 1px 2px rgba(120, 48, 54, 0.05), 0 18px 40px -18px rgba(120, 48, 54, 0.16);
 	--rs-raw-shadow-2-light:
-		0 2px 6px rgba(110, 36, 40, 0.07), 0 22px 44px -18px rgba(110, 36, 40, 0.28);
+		0 2px 6px rgba(120, 48, 54, 0.06), 0 22px 44px -18px rgba(120, 48, 54, 0.22);
 	--rs-raw-shadow-3-light:
-		0 2px 6px rgba(110, 36, 40, 0.06), 0 32px 70px -26px rgba(110, 36, 40, 0.38);
+		0 2px 6px rgba(120, 48, 54, 0.06), 0 32px 70px -26px rgba(120, 48, 54, 0.3);
 	--rs-raw-shadow-glass-light:
-		0 1px 2px rgba(110, 36, 40, 0.05), 0 18px 40px -18px rgba(110, 36, 40, 0.24);
+		0 1px 2px rgba(120, 48, 54, 0.05), 0 18px 40px -18px rgba(120, 48, 54, 0.19);
 	--rs-raw-shadow-glass-strong-light:
-		0 2px 6px rgba(110, 36, 40, 0.06), 0 32px 70px -26px rgba(110, 36, 40, 0.38);
+		0 2px 6px rgba(120, 48, 54, 0.06), 0 32px 70px -26px rgba(120, 48, 54, 0.3);
 	--rs-raw-shadow-glass-dark: 0 18px 40px -20px rgba(0, 0, 0, 0.9);
 	--rs-raw-shadow-glass-strong-dark: 0 30px 70px -24px rgba(0, 0, 0, 0.95);
 	--rs-raw-shadow-nav-pill-light:
-		0 1px 2px rgba(48, 16, 18, 0.08), 0 4px 12px -4px rgba(110, 36, 40, 0.2);
-	--rs-raw-shadow-seg-pill-light: 0 6px 14px rgba(110, 36, 40, 0.1);
-	--rs-raw-shadow-fab-drop: 0 16px 30px -14px rgba(166, 43, 43, 0.65);
+		0 1px 2px rgba(48, 16, 18, 0.07), 0 4px 12px -4px rgba(120, 48, 54, 0.18);
+	--rs-raw-shadow-seg-pill-light: 0 6px 14px rgba(120, 48, 54, 0.09);
+	--rs-raw-shadow-fab-drop: 0 16px 30px -14px rgba(212, 63, 63, 0.55);
 	--rs-raw-shadow-logo-light:
-		0 1px 2px rgba(48, 16, 18, 0.08), 0 8px 16px -10px rgba(110, 36, 40, 0.4);
+		0 1px 2px rgba(48, 16, 18, 0.07), 0 8px 16px -10px rgba(120, 48, 54, 0.32);
 
 	/* Login, Account Compact Sheet, Hero Aura & Hold-Drag Glass Lens */
 	--rs-raw-auth-bezel-light: rgba(255, 255, 255, 0.74);
 	--rs-raw-auth-bezel-dark: rgba(34, 24, 28, 0.82);
-	--rs-raw-auth-stage-light: #e5f5f1;
-	--rs-raw-auth-stage-dark: #1d1418;
-	--rs-raw-account-card-light: linear-gradient(120deg, #fff0f0, #fff8f7);
-	--rs-raw-account-card-dark: linear-gradient(120deg, #2a1418, #1a1014);
-	--rs-raw-account-row-light: #fcf7f7;
-	--rs-raw-account-row-dark: #1c1417;
+	--rs-raw-auth-stage-light: #f4f1ff;
+	--rs-raw-auth-stage-dark: #1c1522;
+	--rs-raw-account-card-light: linear-gradient(120deg, #fff0f0, #f6f3ff);
+	--rs-raw-account-card-dark: linear-gradient(120deg, #2a171b, #1d1626);
+	--rs-raw-account-row-light: #fcf8f8;
+	--rs-raw-account-row-dark: #1c1518;
 	--rs-raw-hero-bloom: radial-gradient(
 		58% 85% at 86% 24%,
-		rgba(255, 158, 138, 0.48),
+		rgba(255, 198, 178, 0.42),
 		transparent 68%
 	);
-	--rs-raw-hero-chip-bg: rgba(255, 255, 255, 0.18);
-	--rs-raw-hero-chip-border: rgba(255, 255, 255, 0.3);
+	--rs-raw-hero-gradient-light: linear-gradient(
+		135deg,
+		#ee5b5e 0%,
+		#e04b52 55%,
+		#d43f46 100%
+	);
+	--rs-raw-hero-chip-bg: rgba(120, 20, 26, 0.24);
+	--rs-raw-hero-chip-border: rgba(255, 255, 255, 0.34);
 	--rs-raw-glass-lens-bg-light:
-		radial-gradient(120% 90% at 30% 10%, rgba(255, 255, 255, 0.92), rgba(255, 255, 255, 0.62) 60%, rgba(253, 226, 226, 0.52));
+		radial-gradient(120% 90% at 30% 10%, rgba(255, 255, 255, 0.92), rgba(255, 255, 255, 0.62) 60%, rgba(255, 228, 228, 0.52));
 	--rs-raw-glass-lens-bg-dark:
 		radial-gradient(120% 90% at 30% 10%, rgba(255, 255, 255, 0.26), rgba(255, 255, 255, 0.14) 60%, rgba(255, 111, 111, 0.18));
 	--rs-raw-glass-lens-edge-light: rgba(255, 255, 255, 0.98);
 	--rs-raw-glass-lens-edge-dark: rgba(255, 255, 255, 0.42);
 	--rs-raw-glass-lens-shadow-light:
 		inset 0 2px 3px rgba(255, 255, 255, 1),
-		inset 0 -2px 6px rgba(192, 56, 56, 0.14),
-		0 10px 26px -6px rgba(110, 36, 40, 0.34);
+		inset 0 -2px 6px rgba(212, 63, 63, 0.14),
+		0 10px 26px -6px rgba(120, 48, 54, 0.28);
 	--rs-raw-glass-lens-shadow-dark:
 		inset 0 1px 2px rgba(255, 255, 255, 0.42),
-		inset 0 -2px 6px rgba(0, 184, 148, 0.14),
+		inset 0 -2px 6px rgba(0, 206, 182, 0.14),
 		0 12px 28px -6px rgba(0, 0, 0, 0.85);
-	--rs-raw-tile-pink-light: linear-gradient(135deg, #fff0f0, #fdf4f4);
-	--rs-raw-tile-mint-light: linear-gradient(135deg, #e7f8f3, #eef9f6);
-	--rs-raw-tile-blue-light: linear-gradient(135deg, #fff4eb, #fff8f2);
-	--rs-raw-tile-pink-dark: linear-gradient(135deg, #2a1518, #1d1316);
-	--rs-raw-tile-mint-dark: linear-gradient(135deg, #0d241f, #131c1e);
-	--rs-raw-tile-blue-dark: linear-gradient(135deg, #261b14, #1c1514);
+	--rs-raw-tile-pink-light: linear-gradient(135deg, #fff0f0, #fff6f6);
+	--rs-raw-tile-mint-light: linear-gradient(135deg, #e6faf7, #f1fcfa);
+	--rs-raw-tile-blue-light: linear-gradient(135deg, #f2eeff, #f8f5ff);
+	--rs-raw-tile-pink-dark: linear-gradient(135deg, #2a171a, #1d1417);
+	--rs-raw-tile-mint-dark: linear-gradient(135deg, #0d2624, #131c1e);
+	--rs-raw-tile-blue-dark: linear-gradient(135deg, #201a33, #171426);
 
 	/* ------------------------------------------------------------------------
 	   LAYER 2 — SEMANTIC TOKENS (Light Mode primary)
@@ -207,9 +213,7 @@
 	--rs-accent: var(--rs-raw-mint-500);
 	--rs-accent-ink: var(--rs-raw-mint-700);
 	--rs-accent-tint: var(--rs-raw-mint-50);
-	--rs-hero:
-		var(--rs-raw-hero-bloom),
-		linear-gradient(135deg, var(--rs-brand) 0%, var(--rs-brand-strong) 100%);
+	--rs-hero: var(--rs-raw-hero-bloom), var(--rs-raw-hero-gradient-light);
 	--rs-hero-chip-bg: var(--rs-raw-hero-chip-bg);
 	--rs-hero-chip-border: var(--rs-raw-hero-chip-border);
 	--rs-auth-bezel: var(--rs-raw-auth-bezel-light);

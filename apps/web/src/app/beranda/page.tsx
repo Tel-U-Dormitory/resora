@@ -123,16 +123,16 @@ export default function BerandaPage() {
 	return (
 		<RouteGuard title="Beranda">
 			<div className="flex flex-col gap-5">
-				{/* EISD-exact Hero Banner with 3D SVG Mascot & dual CTAs */}
+				{/* Hero Banner with RESORA Mascot illustration & dual CTAs */}
 				<section
 					aria-label="Ringkasan sambutan"
 					className="relative overflow-hidden rounded-rs-xl bg-[image:var(--rs-hero)] p-6 text-[var(--rs-on-hero)] shadow-[var(--rs-shadow-2)] md:min-h-82 md:p-8"
 				>
 					<img
-						src="/assets/hero-mascot.svg"
+						src="/assets/dashboard-resora-asset.jpeg"
 						alt=""
 						aria-hidden="true"
-						className="pointer-events-none absolute -right-8 bottom-10 h-44 w-auto opacity-90 select-none sm:right-4 sm:bottom-0 sm:h-68 md:right-8 md:h-80"
+						className="pointer-events-none absolute -right-12 bottom-0 h-52 w-auto max-w-none select-none [mask-image:radial-gradient(ellipse_64%_58%_at_74%_60%,black_45%,transparent_100%)] sm:inset-y-0 sm:right-0 sm:h-full sm:[mask-image:linear-gradient(to_right,transparent_0%,black_42%)]"
 					/>
 
 					<div className="relative z-10 flex max-w-[66%] flex-col justify-between gap-4 sm:max-w-lg md:min-h-66">
@@ -177,7 +177,7 @@ export default function BerandaPage() {
 								<button
 									type="button"
 									onClick={() => router.push("/kegiatan" as Route)}
-									className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-rs-full border border-[var(--rs-hero-chip-border)] bg-[var(--rs-hero-chip-bg)] px-4 rs-text-footnote font-bold text-[var(--rs-on-hero)] transition-[background-color,transform] duration-[var(--rs-dur-press)] hover:opacity-95 active:scale-[0.96] md:hidden"
+									className="rs-text-footnote inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-rs-full border border-[var(--rs-hero-chip-border)] bg-[var(--rs-scrim)] px-4 font-bold text-[var(--rs-on-hero)] backdrop-blur-md transition-[background-color,transform] duration-[var(--rs-dur-press)] hover:opacity-95 active:scale-[0.96] md:hidden"
 								>
 									<span>Kegiatan saya</span>
 									<CaretRight size={14} weight="bold" aria-hidden="true" />
@@ -190,7 +190,7 @@ export default function BerandaPage() {
 						<button
 							type="button"
 							onClick={() => router.push("/kegiatan" as Route)}
-							className="hidden min-h-11 cursor-pointer items-center gap-1.5 rounded-rs-full border border-[var(--rs-hero-chip-border)] bg-[var(--rs-hero-chip-bg)] px-4 rs-text-footnote font-bold text-[var(--rs-on-hero)] transition-[background-color,transform] duration-[var(--rs-dur-press)] hover:opacity-95 active:scale-[0.96] md:absolute md:right-8 md:bottom-8 md:z-10 md:inline-flex"
+							className="rs-text-footnote hidden min-h-11 cursor-pointer items-center gap-1.5 rounded-rs-full border border-[var(--rs-hero-chip-border)] bg-[var(--rs-scrim)] px-4 font-bold text-[var(--rs-on-hero)] backdrop-blur-md transition-[background-color,transform] duration-[var(--rs-dur-press)] hover:opacity-95 active:scale-[0.96] md:absolute md:right-8 md:bottom-8 md:z-10 md:inline-flex"
 						>
 							<span>Kegiatan saya</span>
 							<CaretRight size={14} weight="bold" aria-hidden="true" />

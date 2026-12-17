@@ -997,11 +997,11 @@ async function main() {
 			document.documentElement.classList.add("dark");
 			document.documentElement.dataset.theme = "dark";
 		});
-		await hcoPage.waitForTimeout(200);
+		await hcoPage.waitForTimeout(800);
 		const scanDarkAxe = await new AxeBuilder({ page: hcoPage }).analyze();
 		assert(
 			scanDarkAxe.violations.length === 0,
-			`Axe violations on /scan dark: ${JSON.stringify(scanDarkAxe.violations.map((v) => v.id))}`,
+			`Axe violations on /scan dark: ${JSON.stringify(scanDarkAxe.violations.map((v) => ({ id: v.id, nodes: v.nodes.map((n) => ({ t: n.target, s: n.any?.[0]?.message })) })))}`,
 		);
 		await hcoPage.screenshot({
 			path: join(screenshotDir, "eisd-parity-scan-desktop-dark.png"),

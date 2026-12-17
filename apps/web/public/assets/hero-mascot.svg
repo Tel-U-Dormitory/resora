@@ -3,23 +3,23 @@
     <radialGradient id="skyAura" cx="0.6" cy="0.45" r="0.65">
       <stop offset="0%" stop-color="#FFB5A7" stop-opacity="0.72"/>
       <stop offset="55%" stop-color="#FF7A7A" stop-opacity="0.28"/>
-      <stop offset="100%" stop-color="#C03838" stop-opacity="0"/>
+      <stop offset="100%" stop-color="#FF6F6F" stop-opacity="0"/>
     </radialGradient>
     <linearGradient id="cloudGrad" x1="120" y1="220" x2="340" y2="300" gradientUnits="userSpaceOnUse">
       <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.34"/>
       <stop offset="100%" stop-color="#FFD6CC" stop-opacity="0.08"/>
     </linearGradient>
     <linearGradient id="heroGemL" x1="120" y1="30" x2="190" y2="165" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#2DD4A8"/>
-      <stop offset="100%" stop-color="#009172"/>
+      <stop offset="0%" stop-color="#9E86F0"/>
+      <stop offset="100%" stop-color="#7C5CE0"/>
     </linearGradient>
     <linearGradient id="heroGemR" x1="190" y1="30" x2="265" y2="165" gradientUnits="userSpaceOnUse">
       <stop offset="0%" stop-color="#FF6F6F"/>
-      <stop offset="100%" stop-color="#C03838"/>
+      <stop offset="100%" stop-color="#FF6F6F"/>
     </linearGradient>
     <linearGradient id="heroBody" x1="145" y1="160" x2="235" y2="290" gradientUnits="userSpaceOnUse">
       <stop offset="0%" stop-color="#FF6F6F"/>
-      <stop offset="100%" stop-color="#C03838"/>
+      <stop offset="100%" stop-color="#FF6F6F"/>
     </linearGradient>
     <linearGradient id="boardGrad" x1="210" y1="130" x2="295" y2="235" gradientUnits="userSpaceOnUse">
       <stop offset="0%" stop-color="#FFF8F8"/>
@@ -38,9 +38,9 @@
   <!-- RESORA Mascot standing with checklist clipboard -->
   <g filter="url(#heroDrop)">
     <!-- Legs -->
-    <rect x="150" y="232" width="32" height="62" rx="16" fill="#A62B2B"/>
-    <rect x="196" y="232" width="32" height="62" rx="16" fill="#D44646"/>
-    <ellipse cx="158" cy="294" rx="24" ry="12" fill="#E85858"/>
+    <rect x="150" y="232" width="32" height="62" rx="16" fill="#E85656"/>
+    <rect x="196" y="232" width="32" height="62" rx="16" fill="#FF7878"/>
+    <ellipse cx="158" cy="294" rx="24" ry="12" fill="#FF8282"/>
     <ellipse cx="218" cy="294" rx="24" ry="12" fill="#FF7878"/>
 
     <!-- Torso -->
@@ -63,11 +63,11 @@
 
     <!-- Clipboard held on right -->
     <g transform="translate(216, 134) rotate(8)">
-      <rect width="78" height="96" rx="14" fill="#C03838"/>
+      <rect width="78" height="96" rx="14" fill="#FF6F6F"/>
       <rect x="5" y="7" width="68" height="82" rx="10" fill="url(#boardGrad)"/>
       <rect x="24" y="-6" width="30" height="14" rx="7" fill="#FF8080"/>
       <!-- Checklist items -->
-      <rect x="14" y="22" width="14" height="14" rx="4" fill="#00B894"/>
+      <rect x="14" y="22" width="14" height="14" rx="4" fill="#00CEB6"/>
       <path d="M17 29 L20 32 L25 26" stroke="#FFFFFF" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
       <rect x="34" y="26" width="30" height="6" rx="3" fill="#E59A9E"/>
       <rect x="14" y="44" width="14" height="14" rx="4" stroke="#FF8080" stroke-width="2.2" fill="#FFFFFF"/>
@@ -80,7 +80,7 @@
     <g transform="translate(174, 186) rotate(24)">
       <rect width="46" height="9" rx="4.5" fill="#FFC84D"/>
       <polygon points="46,0 56,4.5 46,9" fill="#FFE6B3"/>
-      <polygon points="53,3 56,4.5 53,6" fill="#A62B2B"/>
+      <polygon points="53,3 56,4.5 53,6" fill="#E85656"/>
     </g>
 
     <!-- Right hand gripping clipboard -->
