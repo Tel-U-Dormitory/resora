@@ -66,6 +66,13 @@ function trpcStream(data) {
 	return `${JSON.stringify({ 0: [[{ result: { data } }]] })}\n`;
 }
 
+function trpcStreamPair(first, second) {
+	return `${JSON.stringify({
+		0: [[{ result: { data: first } }]],
+		1: [[{ result: { data: second } }]],
+	})}\n`;
+}
+
 function trpcError(code, message) {
 	return `${JSON.stringify({
 		0: [
@@ -188,6 +195,39 @@ async function main() {
 					}),
 				});
 			}
+			if (
+				url.includes("attendance.ownHistory") &&
+				url.includes("attendance.listMyExcuseRequests")
+			) {
+				const historyPayload = {
+					items: [
+						{
+							attendanceId: "att-1",
+							attendanceAt: new Date().toISOString(),
+							source: "QR",
+							timingClass: "ON_TIME",
+							presence: "PRESENT",
+							excuse: null,
+							event: {
+								id: "ev-1",
+								title: "Rapat Koordinasi Bulanan SR",
+								status: "PUBLISHED",
+								startsAt: new Date().toISOString(),
+								endsAt: new Date().toISOString(),
+							},
+						},
+					],
+					nextOffset: null,
+				};
+				const body = url.indexOf("ownHistory") < url.indexOf("listMyExcuseRequests")
+					? trpcStreamPair(historyPayload, [])
+					: trpcStreamPair([], historyPayload);
+				return route.fulfill({
+					status: 200,
+					contentType: "application/json",
+					body,
+				});
+			}
 			if (url.includes("attendance.listMyExcuseRequests")) {
 				return route.fulfill({
 					status: 200,
@@ -202,18 +242,44 @@ async function main() {
 					body: trpcStream({
 						events: [
 							{
+								id: "ev-draft-1",
+								title: "Musyawarah Tengah Tahun Kepengurusan SR 14",
+								description: "Persiapan laporan tengah tahun seluruh departemen SR 14.",
+								status: "DRAFT",
+								startsAt: new Date(Date.now() + 86_400_000 * 14).toISOString(),
+								endsAt: new Date(Date.now() + 86_400_000 * 14 + 7_200_000).toISOString(),
+							},
+							{
 								id: "ev-live-1",
-								title: "Rapat Koordinasi Bulanan SR",
+								title: "Rapat Kerja Triwulan II SR 14",
+								description: "Sinkronisasi program kerja asrama dan jadwal absensi QR bulanan.",
 								status: "PUBLISHED",
 								startsAt: new Date(Date.now() + 3_600_000).toISOString(),
-								endsAt: new Date(Date.now() + 7_200_000).toISOString(),
+								endsAt: new Date(Date.now() + 10_800_000).toISOString(),
+							},
+							{
+								id: "ev-live-2",
+								title: "Apel Siaga & Absensi QR Dorm Team",
+								description: "Pengecekan kesiapan operasional gedung asrama bersama DT.",
+								status: "PUBLISHED",
+								startsAt: new Date(Date.now() + 86_400_000 * 2).toISOString(),
+								endsAt: new Date(Date.now() + 86_400_000 * 2 + 5_400_000).toISOString(),
 							},
 							{
 								id: "ev-done-1",
-								title: "Briefing Pembukaan Semester",
+								title: "Briefing Operasional Gedung Dorm Team",
+								description: "Evaluasi piket malam dan koordinasi lintas gedung.",
 								status: "CLOSED",
 								startsAt: new Date(Date.now() - 86_400_000).toISOString(),
 								endsAt: new Date(Date.now() - 82_800_000).toISOString(),
+							},
+							{
+								id: "ev-done-2",
+								title: "Evaluasi Mingguan Pembinaan Gedung SR 14",
+								description: "Review laporan pembinaan dan kehadiran pekan lalu.",
+								status: "CLOSED",
+								startsAt: new Date(Date.now() - 86_400_000 * 5).toISOString(),
+								endsAt: new Date(Date.now() - 86_400_000 * 5 + 5_400_000).toISOString(),
 							},
 						],
 					}),
@@ -494,6 +560,39 @@ async function main() {
 					body: trpcStream(hcoSession),
 				});
 			}
+			if (
+				url.includes("attendance.ownHistory") &&
+				url.includes("attendance.listMyExcuseRequests")
+			) {
+				const historyPayload = {
+					items: [
+						{
+							attendanceId: "att-1",
+							attendanceAt: new Date().toISOString(),
+							source: "QR",
+							timingClass: "ON_TIME",
+							presence: "PRESENT",
+							excuse: null,
+							event: {
+								id: "ev-1",
+								title: "Rapat Koordinasi Bulanan SR",
+								status: "PUBLISHED",
+								startsAt: new Date().toISOString(),
+								endsAt: new Date().toISOString(),
+							},
+						},
+					],
+					nextOffset: null,
+				};
+				const body = url.indexOf("ownHistory") < url.indexOf("listMyExcuseRequests")
+					? trpcStreamPair(historyPayload, [])
+					: trpcStreamPair([], historyPayload);
+				return route.fulfill({
+					status: 200,
+					contentType: "application/json",
+					body,
+				});
+			}
 			if (url.includes("attendance.listMyExcuseRequests")) {
 				return route.fulfill({
 					status: 200,
@@ -508,18 +607,44 @@ async function main() {
 					body: trpcStream({
 						events: [
 							{
+								id: "ev-draft-1",
+								title: "Musyawarah Tengah Tahun Kepengurusan SR 14",
+								description: "Persiapan laporan tengah tahun seluruh departemen SR 14.",
+								status: "DRAFT",
+								startsAt: new Date(Date.now() + 86_400_000 * 14).toISOString(),
+								endsAt: new Date(Date.now() + 86_400_000 * 14 + 7_200_000).toISOString(),
+							},
+							{
 								id: "ev-live-1",
-								title: "Rapat Koordinasi Bulanan SR",
+								title: "Rapat Kerja Triwulan II SR 14",
+								description: "Sinkronisasi program kerja asrama dan jadwal absensi QR bulanan.",
 								status: "PUBLISHED",
 								startsAt: new Date(Date.now() + 3_600_000).toISOString(),
-								endsAt: new Date(Date.now() + 7_200_000).toISOString(),
+								endsAt: new Date(Date.now() + 10_800_000).toISOString(),
+							},
+							{
+								id: "ev-live-2",
+								title: "Apel Siaga & Absensi QR Dorm Team",
+								description: "Pengecekan kesiapan operasional gedung asrama bersama DT.",
+								status: "PUBLISHED",
+								startsAt: new Date(Date.now() + 86_400_000 * 2).toISOString(),
+								endsAt: new Date(Date.now() + 86_400_000 * 2 + 5_400_000).toISOString(),
 							},
 							{
 								id: "ev-done-1",
-								title: "Briefing Pembukaan Semester",
+								title: "Briefing Operasional Gedung Dorm Team",
+								description: "Evaluasi piket malam dan koordinasi lintas gedung.",
 								status: "CLOSED",
 								startsAt: new Date(Date.now() - 86_400_000).toISOString(),
 								endsAt: new Date(Date.now() - 82_800_000).toISOString(),
+							},
+							{
+								id: "ev-done-2",
+								title: "Evaluasi Mingguan Pembinaan Gedung SR 14",
+								description: "Review laporan pembinaan dan kehadiran pekan lalu.",
+								status: "CLOSED",
+								startsAt: new Date(Date.now() - 86_400_000 * 5).toISOString(),
+								endsAt: new Date(Date.now() - 86_400_000 * 5 + 5_400_000).toISOString(),
 							},
 						],
 					}),
@@ -702,6 +827,15 @@ async function main() {
 			path: join(screenshotDir, "eisd-parity-kegiatan-desktop-light.png"),
 			fullPage: true,
 		});
+		// Verify EISD chevron expand toggle on completed item works cleanly
+		await hcoPage
+			.getByRole("button", { name: /Lihat rincian Briefing Operasional/i })
+			.click();
+		await hcoPage
+			.locator('[data-testid="agenda-item-ev-done-1"]')
+			.getByText("Lihat rekap kehadiran")
+			.waitFor({ state: "visible", timeout: 3000 });
+		console.info("✓ Kegiatan EISD Agenda grouping & chevron expand strip work");
 		// Desktop Rail vertical hold + drag liquid-glass lens test
 		const railTrack = hcoPage.locator('aside nav [data-glass-dragging]');
 		const railKegiatanBox = await railTrack

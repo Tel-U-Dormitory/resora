@@ -3,6 +3,7 @@
 import {
 	Check,
 	ClipboardText,
+	Clock,
 	ClockCounterClockwise,
 	Plus,
 	X,
@@ -130,12 +131,44 @@ export default function KegiatanDetailPage() {
 		void excusesQuery.refetch();
 	}
 
+	const eventData = detailQuery.data?.event;
+	const eventStart = eventData ? new Date(eventData.startsAt) : null;
+	const eventEnd = eventData?.endsAt ? new Date(eventData.endsAt) : null;
+	const dayCode = eventStart
+		? eventStart
+				.toLocaleDateString("id-ID", { weekday: "short" })
+				.replace(".", "")
+				.slice(0, 3)
+				.toUpperCase()
+		: "";
+	const timeStr = eventStart
+		? eventStart
+				.toLocaleTimeString("id-ID", {
+					hour: "2-digit",
+					minute: "2-digit",
+					hour12: false,
+				})
+				.replace(":", ".")
+		: "";
+	const endStr = eventEnd
+		? eventEnd
+				.toLocaleTimeString("id-ID", {
+					hour: "2-digit",
+					minute: "2-digit",
+					hour12: false,
+				})
+				.replace(":", ".")
+		: "";
+
 	return (
-		<RouteGuard title={detailQuery.data?.event.title ?? "Detail kegiatan"}>
+		<RouteGuard title={eventData?.title ?? "Detail kegiatan"}>
 			<div className="flex flex-col gap-5" data-testid="screen-ABS-08">
 				<div className="flex flex-wrap items-center justify-between gap-3">
-					<h1 className="rs-text-title-1 text-[var(--rs-ink)]">
-						{detailQuery.data?.event.title ?? "Detail kegiatan"}
+					<h1 className="rs-text-display text-[var(--rs-ink)]">
+						{eventData?.title ?? "Detail kegiatan"}
+						<span className="rs-heading-dot" aria-hidden="true">
+							.
+						</span>
 					</h1>
 					<div className="flex flex-wrap gap-2">
 						{canSubmitExcuse && (
@@ -161,6 +194,57 @@ export default function KegiatanDetailPage() {
 						)}
 					</div>
 				</div>
+
+				{eventData && eventStart && (
+					<Card surface="solid" className="p-4 sm:p-5">
+						<div className="flex flex-wrap items-center gap-4">
+							<div className="flex size-16 shrink-0 flex-col items-center justify-center rounded-rs-lg bg-[var(--rs-surface-2)] text-center">
+								<span className="rs-text-caption font-bold text-[var(--rs-ink-muted)]">
+									{dayCode}
+								</span>
+								<span className="rs-text-headline rs-tabular font-extrabold text-[var(--rs-ink)]">
+									{timeStr}
+								</span>
+							</div>
+							<div className="min-w-0 flex-1">
+								<div className="flex flex-wrap items-center gap-2">
+									<Badge
+										tone={
+											eventData.status === "PUBLISHED"
+												? "info"
+												: eventData.status === "CLOSED"
+													? "success"
+													: "warning"
+										}
+									>
+										{eventData.status === "PUBLISHED"
+											? "Aktif"
+											: eventData.status === "CLOSED"
+												? "Selesai"
+												: "Draf"}
+									</Badge>
+									<span className="inline-flex items-center gap-1.5 rs-text-footnote text-[var(--rs-ink-muted)]">
+										<Clock size={14} weight="bold" aria-hidden="true" />
+										<span>
+											{eventStart.toLocaleDateString("id-ID", {
+												weekday: "long",
+												day: "numeric",
+												month: "long",
+												year: "numeric",
+											})}{" "}
+											· {endStr ? `${timeStr}–${endStr} WIB` : `${timeStr} WIB`}
+										</span>
+									</span>
+								</div>
+								{eventData.description && (
+									<p className="mt-1.5 rs-text-callout text-[var(--rs-ink-muted)]">
+										{eventData.description}
+									</p>
+								)}
+							</div>
+						</div>
+					</Card>
+				)}
 
 				{canReviewExcuses && (
 					<Segmented

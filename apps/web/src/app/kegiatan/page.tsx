@@ -2,11 +2,13 @@
 
 import {
 	CalendarDots,
+	CaretDown,
 	CaretRight,
 	CheckCircle,
 	Clock,
 	ClockCounterClockwise,
 	MagnifyingGlass,
+	NotePencil,
 	QrCode,
 } from "@phosphor-icons/react";
 import { Badge } from "@resora/ui/components/badge";
@@ -41,26 +43,86 @@ interface HistoryDetailItem {
 	presence: string;
 }
 
-function formatDayTile(dateInput: string | Date) {
-	const d = new Date(dateInput);
-	const day = d
-		.toLocaleDateString("id-ID", { weekday: "short" })
-		.replace(".", "")
-		.slice(0, 3)
-		.toUpperCase();
-	const time = d
+interface AgendaEventItem {
+	id: string;
+	title: string;
+	description?: string | null;
+	status: string;
+	startsAt: string | Date;
+	endsAt?: string | Date | null;
+}
+
+function formatTimeDot(d: Date) {
+	return d
 		.toLocaleTimeString("id-ID", {
 			hour: "2-digit",
 			minute: "2-digit",
 			hour12: false,
 		})
 		.replace(":", ".");
-	const fullDate = d.toLocaleDateString("id-ID", {
+}
+
+function formatScheduleMeta(
+	startsInput: string | Date,
+	endsInput?: string | Date | null,
+) {
+	const start = new Date(startsInput);
+	const end = endsInput ? new Date(endsInput) : null;
+	const day = start
+		.toLocaleDateString("id-ID", { weekday: "short" })
+		.replace(".", "")
+		.slice(0, 3)
+		.toUpperCase();
+	const startTime = formatTimeDot(start);
+	const endTime = end ? formatTimeDot(end) : null;
+	const fullDate = start.toLocaleDateString("id-ID", {
 		weekday: "long",
 		day: "numeric",
-		month: "long",
+		month: "short",
+		year: "numeric",
 	});
-	return { day, time, fullDate };
+	const shortDate = start.toLocaleDateString("id-ID", {
+		weekday: "long",
+		day: "numeric",
+		month: "short",
+	});
+
+	let durationLabel: string | null = null;
+	if (end) {
+		const diffMins = Math.round((end.getTime() - start.getTime()) / 60_000);
+		if (diffMins > 0) {
+			const hrs = Math.floor(diffMins / 60);
+			const mins = diffMins % 60;
+			if (hrs > 0 && mins > 0) durationLabel = `${hrs} jam ${mins} mnt`;
+			else if (hrs > 0) durationLabel = `${hrs} jam`;
+			else durationLabel = `${mins} mnt`;
+		}
+	}
+
+	const now = new Date();
+	const isSameDay =
+		start.getFullYear() === now.getFullYear() &&
+		start.getMonth() === now.getMonth() &&
+		start.getDate() === now.getDate();
+	const isOngoing =
+		end !== null && now.getTime() >= start.getTime() && now.getTime() <= end.getTime();
+	const relativeChip = isOngoing
+		? "Berlangsung"
+		: isSameDay
+			? "Hari ini"
+			: durationLabel;
+
+	return {
+		day,
+		startTime,
+		endTime,
+		timeRange: endTime ? `${startTime}–${endTime} WIB` : `${startTime} WIB`,
+		shortDate,
+		fullDate,
+		durationLabel,
+		relativeChip,
+		isOngoing,
+	};
 }
 
 function KegiatanContent() {
@@ -75,6 +137,9 @@ function KegiatanContent() {
 	const [historyFilter, setHistoryFilter] =
 		React.useState<HistoryFilter>("ALL");
 	const [limit, setLimit] = React.useState(25);
+	const [expandedIds, setExpandedIds] = React.useState<Record<string, boolean>>(
+		{},
+	);
 	const [selectedHistory, setSelectedHistory] =
 		React.useState<HistoryDetailItem | null>(null);
 
@@ -100,13 +165,33 @@ function KegiatanContent() {
 	});
 
 	const normalizedQuery = searchQuery.trim().toLowerCase();
-	const allEvents = (eventsQuery.data?.events ?? []).filter((ev) =>
+	const allEvents = (
+		(eventsQuery.data?.events ?? []) as AgendaEventItem[]
+	).filter((ev) =>
 		normalizedQuery
-			? ev.title.toLowerCase().includes(normalizedQuery)
+			? ev.title.toLowerCase().includes(normalizedQuery) ||
+				(ev.description ?? "").toLowerCase().includes(normalizedQuery)
 			: true,
 	);
-	const activeEvents = allEvents.filter((ev) => ev.status !== "CLOSED");
+
+	// EISD exact grouping: Published (upcoming/active) -> Draft -> Sudah selesai
+	const publishedEvents = allEvents.filter((ev) => ev.status === "PUBLISHED");
+	const draftEvents = allEvents.filter((ev) => ev.status === "DRAFT");
 	const completedEvents = allEvents.filter((ev) => ev.status === "CLOSED");
+
+	const featuredEventId = publishedEvents[0]?.id ?? null;
+
+	const isExpanded = (id: string) => {
+		if (id in expandedIds) return Boolean(expandedIds[id]);
+		return id === featuredEventId;
+	};
+
+	const toggleExpanded = (id: string) => {
+		setExpandedIds((prev) => {
+			const current = id in prev ? Boolean(prev[id]) : id === featuredEventId;
+			return { ...prev, [id]: !current };
+		});
+	};
 
 	const historyItems = (historyQuery.data?.items ?? []).filter((item) => {
 		const matchesFilter =
@@ -116,6 +201,220 @@ function KegiatanContent() {
 			: true;
 		return matchesFilter && matchesSearch;
 	});
+
+	const renderAgendaRow = (
+		ev: AgendaEventItem,
+		kind: "published" | "draft" | "completed",
+	) => {
+		const meta = formatScheduleMeta(ev.startsAt, ev.endsAt);
+		const expanded = isExpanded(ev.id);
+		const isFeatured = kind === "published";
+
+		return (
+			<article
+				key={ev.id}
+				data-testid={`agenda-item-${ev.id}`}
+				className={cn(
+					"rounded-rs-xl transition-[background-color,box-shadow] duration-[var(--rs-dur-fast)]",
+					isFeatured
+						? "bg-[var(--rs-surface-2)] p-3 sm:p-4"
+						: "p-2.5 hover:bg-[var(--rs-surface-2)] sm:p-3",
+				)}
+			>
+				<div className="grid grid-cols-[56px_minmax(0,1fr)] items-center gap-3 sm:grid-cols-[64px_minmax(0,1fr)_auto] sm:gap-4">
+					{/* EISD `.day-tile` (64x64 desktop, 56x56 mobile) */}
+					<div
+						className={cn(
+							"flex size-14 shrink-0 flex-col items-center justify-center rounded-rs-lg text-center sm:size-16",
+							isFeatured
+								? "bg-[var(--rs-surface)] shadow-[var(--rs-shadow-nav-pill)]"
+								: "bg-[var(--rs-surface-2)]",
+						)}
+					>
+						<span
+							className={cn(
+								"rs-text-caption font-bold tracking-wide",
+								kind === "completed"
+									? "text-[var(--rs-ink-subtle)]"
+									: "text-[var(--rs-ink-muted)]",
+							)}
+						>
+							{meta.day}
+						</span>
+						<span
+							className={cn(
+								"rs-text-headline rs-tabular leading-tight font-extrabold",
+								kind === "completed"
+									? "text-[var(--rs-ink-muted)]"
+									: "text-[var(--rs-ink)]",
+							)}
+						>
+							{meta.startTime}
+						</span>
+					</div>
+
+					{/* Event title + status badge + schedule clock subtitle */}
+					<div className="min-w-0">
+						<div className="flex flex-wrap items-center gap-2">
+							<h3
+								className={cn(
+									"rs-text-headline truncate",
+									kind === "completed"
+										? "text-[var(--rs-ink)]"
+										: "text-[var(--rs-ink)]",
+								)}
+							>
+								{ev.title}
+							</h3>
+							{kind === "published" && (
+								<Badge tone={meta.isOngoing ? "success" : "info"}>
+									{meta.isOngoing ? "Berlangsung" : "Aktif"}
+								</Badge>
+							)}
+							{kind === "draft" && <Badge tone="warning">Draf</Badge>}
+							{kind === "completed" && (
+								<Badge tone="success" showDot={false}>
+									<span className="inline-flex items-center gap-1">
+										<CheckCircle size={13} weight="fill" aria-hidden="true" />
+										<span>Selesai</span>
+									</span>
+								</Badge>
+							)}
+						</div>
+
+						<div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 rs-text-footnote text-[var(--rs-ink-muted)]">
+							<span className="inline-flex min-w-0 items-center gap-1.5">
+								<Clock
+									size={14}
+									weight="bold"
+									className="shrink-0 text-[var(--rs-ink-subtle)]"
+									aria-hidden="true"
+								/>
+								<span className="truncate">
+									{meta.shortDate} · {meta.timeRange}
+								</span>
+							</span>
+							{meta.relativeChip && kind !== "completed" && (
+								<span className="inline-flex items-center rounded-rs-full border border-[var(--rs-line)] bg-[var(--rs-surface)] px-2.5 py-0.5 rs-text-caption font-semibold text-[var(--rs-ink-muted)]">
+									{meta.relativeChip}
+								</span>
+							)}
+						</div>
+					</div>
+
+					{/* EISD `.row-open` pill (`Buka ›`) + circular expand toggle (`⌄`) */}
+					<div className="col-start-2 flex items-center gap-2 sm:col-start-auto">
+						<button
+							type="button"
+							onClick={() => router.push(`/kegiatan/${ev.id}` as Route)}
+							className="inline-flex min-h-9 cursor-pointer items-center gap-1 rounded-rs-full border border-[var(--rs-line)] bg-[var(--rs-surface)] pr-2.5 pl-3.5 rs-text-footnote font-bold text-[var(--rs-brand-ink)] shadow-[var(--rs-shadow-nav-pill)] transition-[background-color,border-color,transform] duration-[var(--rs-dur-press)] hover:border-[var(--rs-brand-tint-2)] hover:bg-[var(--rs-brand-tint)] active:scale-[0.96]"
+						>
+							<span>Buka</span>
+							<CaretRight size={13} weight="bold" aria-hidden="true" />
+						</button>
+						<button
+							type="button"
+							aria-expanded={expanded}
+							aria-label={
+								expanded
+									? `Sembunyikan rincian ${ev.title}`
+									: `Lihat rincian ${ev.title}`
+							}
+							onClick={() => toggleExpanded(ev.id)}
+							className="inline-flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-rs-full border border-[var(--rs-line)] bg-[var(--rs-surface)] text-[var(--rs-ink-muted)] shadow-[var(--rs-shadow-nav-pill)] transition-[background-color,color,transform] duration-[var(--rs-dur-press)] hover:bg-[var(--rs-brand-tint)] hover:text-[var(--rs-brand-ink)] active:scale-[0.94]"
+						>
+							<CaretDown
+								size={15}
+								weight="bold"
+								aria-hidden="true"
+								className={cn(
+									"transition-transform duration-[var(--rs-dur-fast)] ease-[var(--rs-ease-standard)]",
+									expanded && "rotate-180",
+								)}
+							/>
+						</button>
+					</div>
+				</div>
+
+				{/* EISD `.schedule-sub` frosted inner strip (expanded by default on featured active event, toggleable on all) */}
+				{expanded && (
+					<div className="mt-3 flex flex-col gap-3 rounded-rs-lg border border-[var(--rs-line)] bg-[var(--rs-surface)] px-3.5 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-4">
+						<div className="flex flex-wrap items-center gap-2">
+							{kind === "published" && canScan && (
+								<button
+									type="button"
+									onClick={() => router.push("/scan" as Route)}
+									className="inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-rs-full border border-[var(--rs-line)] bg-[var(--rs-surface)] px-3.5 rs-text-footnote font-bold text-[var(--rs-ink)] shadow-[var(--rs-shadow-nav-pill)] transition-[background-color,color,transform] duration-[var(--rs-dur-press)] hover:bg-[var(--rs-brand-tint)] hover:text-[var(--rs-brand-ink)] active:scale-[0.96]"
+								>
+									<QrCode size={15} weight="bold" aria-hidden="true" />
+									<span>Scan QR</span>
+								</button>
+							)}
+							{kind === "published" && canSubmitExcuse && (
+								<button
+									type="button"
+									onClick={() =>
+										router.push(`/kegiatan/${ev.id}/izin` as Route)
+									}
+									className="inline-flex min-h-9 cursor-pointer items-center rounded-rs-full border border-[var(--rs-line)] bg-[var(--rs-surface)] px-3.5 rs-text-footnote font-bold text-[var(--rs-ink)] shadow-[var(--rs-shadow-nav-pill)] transition-[background-color,color,transform] duration-[var(--rs-dur-press)] hover:bg-[var(--rs-brand-tint)] hover:text-[var(--rs-brand-ink)] active:scale-[0.96]"
+								>
+									Ajukan izin
+								</button>
+							)}
+							{kind !== "published" && (
+								<button
+									type="button"
+									onClick={() => router.push(`/kegiatan/${ev.id}` as Route)}
+									className="inline-flex min-h-9 cursor-pointer items-center gap-1 rounded-rs-full border border-[var(--rs-line)] bg-[var(--rs-surface)] px-3.5 rs-text-footnote font-bold text-[var(--rs-brand-ink)] shadow-[var(--rs-shadow-nav-pill)] transition-[background-color,transform] duration-[var(--rs-dur-press)] hover:bg-[var(--rs-brand-tint)] active:scale-[0.96]"
+								>
+									<span>
+										{kind === "completed"
+											? "Lihat rekap kehadiran"
+											: "Kelola draf"}
+									</span>
+									<CaretRight size={13} weight="bold" aria-hidden="true" />
+								</button>
+							)}
+						</div>
+
+						<div className="min-w-0 flex-1 sm:max-w-[66%]">
+							<div className="flex items-center gap-1.5 rs-text-eyebrow text-[var(--rs-ink-muted)]">
+								<CalendarDots size={13} weight="bold" aria-hidden="true" />
+								<span>RINCIAN KEGIATAN</span>
+							</div>
+							{ev.description && ev.description.trim().length > 0 && (
+								<p className="mt-1 line-clamp-2 rs-text-footnote text-[var(--rs-ink-muted)]">
+									{ev.description}
+								</p>
+							)}
+							<div className="mt-2 flex flex-wrap items-center gap-1.5">
+								<span className="inline-flex items-center gap-1.5 rounded-rs-full border border-[var(--rs-line)] bg-[var(--rs-surface-2)] px-2.5 py-1 rs-text-caption text-[var(--rs-ink)]">
+									<span className="font-bold text-[var(--rs-brand-ink)]">
+										Tanggal
+									</span>
+									<span>{meta.fullDate}</span>
+								</span>
+								<span className="inline-flex items-center gap-1.5 rounded-rs-full border border-[var(--rs-line)] bg-[var(--rs-surface-2)] px-2.5 py-1 rs-text-caption text-[var(--rs-ink)]">
+									<span className="font-bold text-[var(--rs-brand-ink)]">
+										Waktu
+									</span>
+									<span className="rs-tabular">{meta.timeRange}</span>
+								</span>
+								{meta.durationLabel && (
+									<span className="inline-flex items-center gap-1.5 rounded-rs-full border border-[var(--rs-line)] bg-[var(--rs-surface-2)] px-2.5 py-1 rs-text-caption text-[var(--rs-ink)]">
+										<span className="font-bold text-[var(--rs-brand-ink)]">
+											Durasi
+										</span>
+										<span>{meta.durationLabel}</span>
+									</span>
+								)}
+							</div>
+						</div>
+					</div>
+				)}
+			</article>
+		);
+	};
 
 	return (
 		<div className="flex flex-col gap-5" data-testid="screen-KGT-01">
@@ -138,7 +437,7 @@ function KegiatanContent() {
 				)}
 			</div>
 
-			{/* EISD `#schedule` / `#grading` controls row: Segmented + Search bar */}
+			{/* EISD `#schedule` / `#grading` controls row: reusable hold-glass Segmented + Search bar */}
 			<div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
 				<Segmented
 					ariaLabel="Segmen kegiatan"
@@ -177,7 +476,7 @@ function KegiatanContent() {
 
 			{/* EISD `#schedule` `.schedule-panel` Agenda list */}
 			{segment === "agenda" && (
-				<Card surface="solid" className="p-4 sm:p-5.5">
+				<Card surface="solid" className="p-4 sm:p-6">
 					<div className="mb-4 flex items-center justify-between gap-2">
 						<div className="flex items-center gap-2">
 							<h2 className="rs-text-title-3 text-[var(--rs-ink)]">
@@ -196,92 +495,58 @@ function KegiatanContent() {
 						<div className="flex flex-col gap-2">
 							<SkeletonRow />
 							<SkeletonRow />
+							<SkeletonRow />
 						</div>
 					) : allEvents.length === 0 ? (
 						<EmptyState
 							illustration={<CalendarDots size={44} weight="duotone" />}
-							title="Belum ada kegiatan terjadwal"
-							description="Kegiatan yang mengundang kamu atau berada dalam lingkup kelola akan muncul di sini."
+							title={
+								normalizedQuery
+									? "Kegiatan tidak ditemukan"
+									: "Belum ada kegiatan terjadwal"
+							}
+							description={
+								normalizedQuery
+									? "Coba kata kunci lain untuk menemukan kegiatan yang dicari."
+									: "Kegiatan yang mengundang kamu atau berada dalam lingkup kelola akan muncul di sini."
+							}
 						/>
 					) : (
 						<div className="flex flex-col gap-3">
-							{/* Active & Published events — EISD `.schedule-item` */}
-							{activeEvents.map((ev) => {
-								const tile = formatDayTile(ev.startsAt);
-								const isLive = ev.status === "PUBLISHED";
-								return (
-									<article
-										key={ev.id}
-										className={cn(
-											"rounded-rs-lg border bg-[var(--rs-surface)] p-2.5 sm:p-3 transition-[border-color,background-color,box-shadow] duration-[var(--rs-dur-fast)]",
-											isLive
-												? "border-[var(--rs-brand)] ring-1 ring-[var(--rs-brand-tint-2)]"
-												: "border-[var(--rs-line)] hover:bg-[var(--rs-surface-2)]",
-										)}
-									>
-										<div className="grid grid-cols-[56px_minmax(0,1fr)] items-center gap-3 sm:grid-cols-[64px_minmax(0,1fr)_auto] sm:gap-3.5">
-											{/* EISD `.day-tile` */}
-											<div className="flex size-14 shrink-0 flex-col items-center justify-center rounded-rs-md bg-[var(--rs-surface-2)] text-center sm:size-16 sm:rounded-rs-lg">
-												<span className="rs-text-caption font-bold text-[var(--rs-ink-muted)]">
-													{tile.day}
-												</span>
-												<span className="rs-text-callout rs-tabular font-extrabold text-[var(--rs-ink)]">
-													{tile.time}
-												</span>
-											</div>
+							{/* Active / Published events */}
+							{publishedEvents.map((ev) => renderAgendaRow(ev, "published"))}
 
-											<div className="min-w-0">
-												<div className="flex flex-wrap items-center gap-2">
-													<h3 className="rs-text-headline truncate text-[var(--rs-ink)]">
-														{ev.title}
-													</h3>
-													<Badge tone={isLive ? "info" : "warning"}>
-														{isLive ? "Aktif" : "Draf"}
-													</Badge>
-												</div>
-												<p className="mt-1 flex items-center gap-1.5 rs-text-footnote text-[var(--rs-ink-muted)]">
-													<Clock size={14} weight="bold" aria-hidden="true" />
-													<span className="truncate">{tile.fullDate}</span>
-												</p>
+							{/* Draft events (for managers/HCO/KADEP) */}
+							{draftEvents.length > 0 && (
+								<div className="mt-2 flex flex-col gap-1.5">
+									<div className="flex items-center gap-2 px-1 py-1.5">
+										<NotePencil
+											size={15}
+											weight="fill"
+											className="text-[var(--rs-warning-ink)]"
+											aria-hidden="true"
+										/>
+										<span className="rs-text-eyebrow text-[var(--rs-warning-ink)]">
+											DRAF KEGIATAN
+										</span>
+										<span className="rs-tabular rs-text-caption font-bold text-[var(--rs-ink-subtle)]">
+											{draftEvents.length}
+										</span>
+									</div>
+									<div className="flex flex-col divide-y divide-[var(--rs-line)]">
+										{draftEvents.map((ev) => (
+											<div key={ev.id} className="py-1 first:pt-0 last:pb-0">
+												{renderAgendaRow(ev, "draft")}
 											</div>
-
-											{/* EISD `.row-open` pill button */}
-											<div className="col-start-2 flex flex-wrap items-center gap-2 sm:col-start-auto">
-												{canSubmitExcuse && isLive && (
-													<button
-														type="button"
-														onClick={() =>
-															router.push(`/kegiatan/${ev.id}/izin` as Route)
-														}
-														className="inline-flex min-h-8.5 cursor-pointer items-center rounded-rs-full border border-[var(--rs-line)] bg-[var(--rs-surface-2)] px-3.5 rs-text-footnote font-bold text-[var(--rs-ink-muted)] transition-[background-color,color,transform] duration-[var(--rs-dur-press)] hover:bg-[var(--rs-brand-tint)] hover:text-[var(--rs-brand-ink)] active:scale-[0.96]"
-													>
-														Ajukan izin
-													</button>
-												)}
-												<button
-													type="button"
-													onClick={() =>
-														router.push(`/kegiatan/${ev.id}` as Route)
-													}
-													className="inline-flex min-h-8.5 cursor-pointer items-center gap-1 rounded-rs-full border border-[var(--rs-line)] bg-[var(--rs-surface)] pr-2.5 pl-3.5 rs-text-footnote font-bold text-[var(--rs-brand-ink)] transition-[background-color,border-color,transform] duration-[var(--rs-dur-press)] hover:border-[var(--rs-brand-tint-2)] hover:bg-[var(--rs-brand-tint)] active:scale-[0.96]"
-												>
-													<span>Buka</span>
-													<CaretRight
-														size={13}
-														weight="bold"
-														aria-hidden="true"
-													/>
-												</button>
-											</div>
-										</div>
-									</article>
-								);
-							})}
+										))}
+									</div>
+								</div>
+							)}
 
 							{/* Completed events — EISD `SUDAH SELESAI` section */}
 							{completedEvents.length > 0 && (
-								<div className="mt-2 flex flex-col gap-2">
-									<div className="flex items-center gap-2 px-1 py-1">
+								<div className="mt-2 flex flex-col gap-1.5">
+									<div className="flex items-center gap-2 px-1 py-1.5">
 										<CheckCircle
 											size={16}
 											weight="fill"
@@ -291,59 +556,17 @@ function KegiatanContent() {
 										<span className="rs-text-eyebrow text-[var(--rs-success-ink)]">
 											SUDAH SELESAI
 										</span>
+										<span className="rs-tabular rs-text-caption font-bold text-[var(--rs-ink-subtle)]">
+											{completedEvents.length}
+										</span>
 									</div>
-									{completedEvents.map((ev) => {
-										const tile = formatDayTile(ev.startsAt);
-										return (
-											<article
-												key={ev.id}
-												className="rounded-rs-lg p-2.5 transition-colors hover:bg-[var(--rs-surface-2)] sm:p-3"
-											>
-												<div className="grid grid-cols-[56px_minmax(0,1fr)] items-center gap-3 sm:grid-cols-[64px_minmax(0,1fr)_auto] sm:gap-3.5">
-													<div className="flex size-14 shrink-0 flex-col items-center justify-center rounded-rs-md bg-[var(--rs-surface-2)] text-center sm:size-16 sm:rounded-rs-lg">
-														<span className="rs-text-caption font-bold text-[var(--rs-ink-subtle)]">
-															{tile.day}
-														</span>
-														<span className="rs-text-callout rs-tabular font-extrabold text-[var(--rs-ink-muted)]">
-															{tile.time}
-														</span>
-													</div>
-													<div className="min-w-0">
-														<div className="flex flex-wrap items-center gap-2">
-															<h3 className="rs-text-headline truncate text-[var(--rs-ink-muted)]">
-																{ev.title}
-															</h3>
-															<Badge tone="success">Selesai</Badge>
-														</div>
-														<p className="mt-1 flex items-center gap-1.5 rs-text-footnote text-[var(--rs-ink-subtle)]">
-															<Clock
-																size={14}
-																weight="bold"
-																aria-hidden="true"
-															/>
-															<span className="truncate">{tile.fullDate}</span>
-														</p>
-													</div>
-													<div className="col-start-2 sm:col-start-auto">
-														<button
-															type="button"
-															onClick={() =>
-																router.push(`/kegiatan/${ev.id}` as Route)
-															}
-															className="inline-flex min-h-8.5 cursor-pointer items-center gap-1 rounded-rs-full border border-[var(--rs-line)] bg-[var(--rs-surface)] pr-2.5 pl-3.5 rs-text-footnote font-bold text-[var(--rs-brand-ink)] transition-[background-color,transform] duration-[var(--rs-dur-press)] hover:bg-[var(--rs-brand-tint)] active:scale-[0.96]"
-														>
-															<span>Buka</span>
-															<CaretRight
-																size={13}
-																weight="bold"
-																aria-hidden="true"
-															/>
-														</button>
-													</div>
-												</div>
-											</article>
-										);
-									})}
+									<div className="flex flex-col divide-y divide-[var(--rs-line)]">
+										{completedEvents.map((ev) => (
+											<div key={ev.id} className="py-1 first:pt-0 last:pb-0">
+												{renderAgendaRow(ev, "completed")}
+											</div>
+										))}
+									</div>
 								</div>
 							)}
 						</div>
@@ -351,7 +574,7 @@ function KegiatanContent() {
 				</Card>
 			)}
 
-			{/* ABS-06: Riwayat kehadiran & izin — EISD `#grading` `.rubric-pupil-card` rows with 4px left status bar */}
+			{/* ABS-06: Riwayat kehadiran & izin — EISD `#grading` rows with 4px left status bar & day tile */}
 			{segment === "riwayat" && (
 				<div className="flex flex-col gap-4" data-testid="screen-ABS-06">
 					<div className="flex flex-wrap items-center gap-2">
@@ -375,8 +598,8 @@ function KegiatanContent() {
 						</Chip>
 					</div>
 
-					<Card surface="solid" className="p-4 sm:p-5.5">
-						<div className="mb-3 flex items-center justify-between gap-2">
+					<Card surface="solid" className="p-4 sm:p-6">
+						<div className="mb-4 flex items-center justify-between gap-2">
 							<div className="flex items-center gap-2">
 								<h2 className="rs-text-title-3 text-[var(--rs-ink)]">
 									Catatan kehadiran
@@ -401,22 +624,31 @@ function KegiatanContent() {
 								description="Kehadiran kamu setelah memindai QR atau dicatat manual akan muncul di daftar ini."
 							/>
 						) : (
-							<div className="flex flex-col gap-2">
+							<div className="flex flex-col gap-2.5">
 								{historyItems.map((item) => {
 									const timing = formatTimingLabel(
 										item.timingClass ?? item.presence,
 									);
 									const rowKey = item.attendanceId ?? item.event.id;
+									const meta = formatScheduleMeta(
+										item.attendanceAt ?? item.event.startsAt,
+									);
 									const barColor =
 										timing.tone === "success"
 											? "bg-[var(--rs-accent)]"
 											: timing.tone === "warning"
 												? "bg-[var(--rs-warning-ink)]"
 												: "bg-[var(--rs-line-strong)]";
+									const methodLabel =
+										item.source === "QR"
+											? "Scan QR"
+											: item.source === "MANUAL"
+												? "Manual"
+												: item.presence;
 									return (
 										<article
 											key={rowKey}
-											className="relative overflow-hidden rounded-rs-md bg-[var(--rs-surface-2)] transition-colors duration-[var(--rs-dur-fast)] hover:bg-[var(--rs-brand-tint)]"
+											className="relative overflow-hidden rounded-rs-lg bg-[var(--rs-surface-2)] transition-colors duration-[var(--rs-dur-fast)] hover:bg-[var(--rs-brand-tint)]"
 										>
 											{/* EISD 4px left status accent bar */}
 											<span
@@ -438,26 +670,36 @@ function KegiatanContent() {
 														presence: item.presence,
 													})
 												}
-												className="flex min-h-16 w-full cursor-pointer items-center justify-between gap-3 py-2.5 pr-3 pl-4.5 text-left transition-transform duration-[var(--rs-dur-press)] active:scale-[0.99]"
+												className="flex min-h-18 w-full cursor-pointer items-center justify-between gap-3 py-3 pr-3.5 pl-4.5 text-left transition-transform duration-[var(--rs-dur-press)] active:scale-[0.99]"
 											>
-												<div className="min-w-0 flex-1">
-													<p className="rs-text-headline truncate text-[var(--rs-ink)]">
-														{item.event.title}
-													</p>
-													<p className="rs-text-footnote rs-tabular mt-0.5 truncate text-[var(--rs-ink-muted)]">
-														{item.attendanceAt
-															? `${new Date(item.attendanceAt).toLocaleString("id-ID")} · ${item.source ?? "—"}`
-															: `${new Date(item.event.startsAt).toLocaleString("id-ID")} · ${item.presence}`}
-													</p>
+												<div className="flex min-w-0 flex-1 items-center gap-3">
+													<div className="hidden size-12 shrink-0 flex-col items-center justify-center rounded-rs-md bg-[var(--rs-surface)] text-center shadow-[var(--rs-shadow-nav-pill)] sm:flex">
+														<span className="rs-text-caption font-bold text-[var(--rs-ink-muted)]">
+															{meta.day}
+														</span>
+														<span className="rs-text-footnote rs-tabular font-extrabold text-[var(--rs-ink)]">
+															{meta.startTime}
+														</span>
+													</div>
+													<div className="min-w-0 flex-1">
+														<p className="rs-text-headline truncate text-[var(--rs-ink)]">
+															{item.event.title}
+														</p>
+														<p className="rs-text-footnote rs-tabular mt-0.5 truncate text-[var(--rs-ink-muted)]">
+															{meta.shortDate} · {meta.startTime} WIB ·{" "}
+															{methodLabel}
+														</p>
+													</div>
 												</div>
 												<div className="flex shrink-0 items-center gap-2">
 													<Badge tone={timing.tone}>{timing.label}</Badge>
-													<CaretRight
-														size={14}
-														weight="bold"
-														className="text-[var(--rs-ink-subtle)]"
-														aria-hidden="true"
-													/>
+													<span className="inline-flex size-8 items-center justify-center rounded-rs-full border border-[var(--rs-line)] bg-[var(--rs-surface)] text-[var(--rs-brand-ink)]">
+														<CaretRight
+															size={13}
+															weight="bold"
+															aria-hidden="true"
+														/>
+													</span>
 												</div>
 											</button>
 										</article>
