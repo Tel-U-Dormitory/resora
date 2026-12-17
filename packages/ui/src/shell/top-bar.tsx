@@ -58,22 +58,23 @@ export function TopBar({
 	}, []);
 
 	return (
-		<header
-			data-scrolled={scrolled ? "true" : "false"}
-			className={cn(
-				"sticky top-0 z-30 flex h-[var(--rs-topbar-h-sm)] w-full items-center justify-between gap-3 px-4 md:h-[var(--rs-topbar-h-lg)] md:px-6",
-				className,
-			)}
-		>
-			{/* Progressive frosted blur backdrop behind scrolled header content */}
+		<>
+			{/* Full-bleed progressive frosted blur behind scrolled header (z-20: sits seamlessly under z-40 Rail & z-30 TopBar pills with zero vertical seam) */}
 			<div
 				aria-hidden="true"
 				data-testid="topbar-scroll-blur"
 				className={cn(
-					"rs-topbar-backdrop pointer-events-none absolute inset-x-0 top-0 -bottom-3 z-0 transition-opacity duration-[var(--rs-dur-base)] ease-[var(--rs-ease-out)]",
+					"rs-topbar-backdrop pointer-events-none fixed inset-x-0 top-0 z-20 h-[calc(var(--rs-topbar-h-sm)+1.25rem)] transition-opacity duration-[var(--rs-dur-base)] ease-[var(--rs-ease-out)] md:h-[calc(var(--rs-topbar-h-lg)+1.5rem)]",
 					scrolled ? "opacity-100" : "opacity-0",
 				)}
 			/>
+			<header
+				data-scrolled={scrolled ? "true" : "false"}
+				className={cn(
+					"sticky top-0 z-30 flex h-[var(--rs-topbar-h-sm)] w-full items-center justify-between gap-3 px-4 md:h-[var(--rs-topbar-h-lg)] md:px-6",
+					className,
+				)}
+			>
 
 			{/* Left: Mobile logo squircle (or back button), Desktop glass breadcrumb pill */}
 			<div className="relative z-10 flex min-w-0 items-center gap-2.5">
@@ -189,6 +190,7 @@ export function TopBar({
 				)}
 				{accountSlot}
 			</div>
-		</header>
+			</header>
+		</>
 	);
 }

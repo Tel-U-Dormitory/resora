@@ -727,18 +727,24 @@ async function main() {
 			const backdrop = document.querySelector('[data-testid="topbar-scroll-blur"]');
 			if (!header || !backdrop) return null;
 			const cs = getComputedStyle(backdrop);
+			const rect = backdrop.getBoundingClientRect();
 			return {
 				scrolled: header.getAttribute("data-scrolled"),
-				opacity: cs.opacity,
+				opacity: Number(cs.opacity),
 				backdropFilter: cs.backdropFilter,
+				left: rect.left,
+				width: rect.width,
+				viewportWidth: window.innerWidth,
 			};
 		});
 		assert(
 			topbarBlurCheck &&
 				topbarBlurCheck.scrolled === "true" &&
-				topbarBlurCheck.opacity === "1" &&
+				topbarBlurCheck.opacity > 0.95 &&
+				topbarBlurCheck.left === 0 &&
+				topbarBlurCheck.width === topbarBlurCheck.viewportWidth &&
 				topbarBlurCheck.backdropFilter.includes("blur("),
-			`Scrolled TopBar must show blurred backdrop: ${JSON.stringify(topbarBlurCheck)}`,
+			`Scrolled TopBar must show full-bleed blurred backdrop: ${JSON.stringify(topbarBlurCheck)}`,
 		);
 		await hcoPage.screenshot({
 			path: join(screenshotDir, "eisd-parity-topbar-scrolled-desktop.png"),
