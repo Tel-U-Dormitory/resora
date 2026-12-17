@@ -63,7 +63,7 @@
 	height: 2.75rem;
 	align-items: center;
 	justify-content: center;
-	border-radius: 999px;
+	border-radius: 9999px;
 	background: var(--primary-tint);
 	color: var(--primary-text);
 	font-size: 0.875rem;
@@ -308,7 +308,7 @@ a.bal-context {
 	min-height: 2.5rem;
 	align-items: center;
 	gap: 0.375rem;
-	border-radius: 999px;
+	border-radius: 9999px;
 	padding-inline: 0.5rem;
 	font-weight: 600;
 }
@@ -366,7 +366,7 @@ a.bal-context {
 	height: 2rem;
 	align-items: center;
 	justify-content: center;
-	border-radius: 999px;
+	border-radius: 9999px;
 	background: color-mix(in srgb, #111c2d 72%, transparent);
 	color: #fff;
 }

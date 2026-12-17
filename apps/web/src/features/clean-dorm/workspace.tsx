@@ -192,7 +192,7 @@ function RoomTiles({
 													<DropdownMenu>
 														<DropdownMenuTrigger
 															aria-label={`Opsi kamar ${room.roomLabel}`}
-															className="focus-ring flex size-7 items-center justify-center rounded-lg text-muted-foreground hover:bg-surface-hover hover:text-foreground"
+															className="focus-ring relative flex size-7 items-center after:absolute after:-inset-x-2 after:-inset-y-1.5 after:content-[''] justify-center rounded-lg text-muted-foreground hover:bg-surface-hover hover:text-foreground"
 														>
 															<MoreVertical
 																className="size-4"

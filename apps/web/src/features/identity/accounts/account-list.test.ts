@@ -90,9 +90,14 @@ function fixture(file: string) {
 		},
 		"@/components/empty-state": { EmptyState: "EmptyState" },
 		sonner: { toast: { success() {}, error() {}, warning() {}, info() {} } },
+		"@/components/native/chip-tabs": {
+			ChipTabs: "ChipTabs",
+			NavTabs: "NavTabs",
+		},
 		"@/components/native/list": { Segmented: "Segmented" },
 		"@/components/native/page": {
 			AppBarAction: "AppBarAction",
+			RefreshButton: "RefreshButton",
 			Fab: "Fab",
 			Page: "Page",
 		},
@@ -213,6 +218,11 @@ test("./account-list.tsx exposes separate Akun SR and Akun DT tabs and AccountDt
 		"@/components/ui/card": { Card: "Card", CardContent: "CardContent" },
 		"@/components/empty-state": { EmptyState: "EmptyState" },
 		"@/components/native/filter": { FilterBar: "FilterBar" },
+		"@/components/native/chip-tabs": {
+			ChipTabs: "ChipTabs",
+			NavTabs: "NavTabs",
+		},
+		"@/components/native/page": { RefreshButton: "RefreshButton" },
 		sonner: { toast: { success() {}, error() {}, warning() {}, info() {} } },
 		"@resora/ui/components/tooltip": {
 			Tooltip: "Tooltip",

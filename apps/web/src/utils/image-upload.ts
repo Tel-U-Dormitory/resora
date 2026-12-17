@@ -86,12 +86,50 @@ export type PresignedUpload = {
 	headers: Record<string, string>;
 };
 
-/** PUT bytes directly to object storage. Resolves false on network or HTTP failure. */
-export async function putToPresignedUrl(upload: PresignedUpload, body: Blob) {
+/**
+ * PUT bytes directly to object storage. Resolves false on network or HTTP failure.
+ * With `onProgress` (0..1, from bytes actually sent) it uses XMLHttpRequest,
+ * because fetch() cannot report upload progress.
+ */
+export async function putToPresignedUrl(
+	upload: PresignedUpload,
+	body: Blob,
+	onProgress?: (fraction: number) => void,
+	signal?: AbortSignal,
+) {
+	if (onProgress && typeof XMLHttpRequest !== "undefined")
+		return putWithProgress(upload, body, onProgress, signal);
 	const response = await fetch(upload.url, {
 		method: upload.method,
 		headers: upload.headers,
 		body,
 	}).catch(() => null);
 	return Boolean(response?.ok);
+}
+
+function putWithProgress(
+	upload: PresignedUpload,
+	body: Blob,
+	onProgress: (fraction: number) => void,
+	signal?: AbortSignal,
+) {
+	return new Promise<boolean>((resolve) => {
+		if (signal?.aborted) return resolve(false);
+		const xhr = new XMLHttpRequest();
+		// A stalled connection must not leave the queue spinning forever.
+		xhr.timeout = 10 * 60 * 1000;
+		signal?.addEventListener("abort", () => xhr.abort(), { once: true });
+		xhr.open(upload.method, upload.url);
+		for (const [name, value] of Object.entries(upload.headers))
+			xhr.setRequestHeader(name, value);
+		xhr.upload.onprogress = (event) => {
+			if (event.lengthComputable && event.total > 0)
+				onProgress(event.loaded / event.total);
+		};
+		xhr.onload = () => resolve(xhr.status >= 200 && xhr.status < 300);
+		xhr.onerror = () => resolve(false);
+		xhr.onabort = () => resolve(false);
+		xhr.ontimeout = () => resolve(false);
+		xhr.send(body);
+	});
 }

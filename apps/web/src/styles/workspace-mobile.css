@@ -99,7 +99,7 @@
 	.resora-dash-hero-stat {
 		align-items: flex-start;
 		min-width: 0;
-		border-radius: 0.875rem;
+		border-radius: 0.75rem;
 		background: rgb(255 255 255 / 0.2);
 		padding: 0.75rem 0.875rem;
 		text-align: left;
@@ -118,7 +118,7 @@
 	.resora-dash-hero-art {
 		display: none !important;
 	}
-	.resora-mode-tabs {
+	.resora-mode-sticky {
 		position: sticky;
 		top: calc(var(--evaluator-offset, 0px) + 3.75rem + 0.5rem);
 		z-index: 15;

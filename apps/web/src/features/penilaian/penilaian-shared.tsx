@@ -3,19 +3,37 @@
 import {
 	AlertCircle,
 	CalendarDays,
+	ChevronDown,
 	ChevronLeft,
 	ChevronRight,
 	FileText,
 	Users,
 } from "lucide-react";
-import type { ReactNode } from "react";
+import {
+	type ComponentProps,
+	type ReactNode,
+	useEffect,
+	useRef,
+	useState,
+} from "react";
+import { ChipTabs } from "@/components/native/chip-tabs";
 import type { Tone } from "@/components/native/list";
 import { IconAction } from "@/components/ui/icon-action";
-import { InfoTip } from "@/components/ui/info-tip";
+import { InfoTip as BaseInfoTip } from "@/components/ui/info-tip";
 import { cn } from "@/lib/utils";
 import { parseMissingComponent } from "./penilaian-ui";
 
-export { InfoTip };
+/**
+ * Same tip, but its 44px touch target no longer stretches the title row on
+ * phones: the negative margin only affects layout, not the tappable area.
+ */
+export function InfoTip(props: ComponentProps<typeof BaseInfoTip>) {
+	return (
+		<span className="inline-flex shrink-0 max-md:-my-2.5 max-md:-mr-2 max-md:-ml-1">
+			<BaseInfoTip {...props} />
+		</span>
+	);
+}
 
 /**
  * Shared visual primitives for the Penilaian SR module.
@@ -31,7 +49,7 @@ export function PenilaianStack({
 	className?: string;
 }) {
 	return (
-		<div className={cn("flex flex-col gap-5 sm:gap-6", className)}>
+		<div className={cn("flex flex-col gap-3 md:gap-6", className)}>
 			{children}
 		</div>
 	);
@@ -50,7 +68,7 @@ export function PenilaianSurface({
 		<div
 			className={cn(
 				"rounded-2xl bg-surface shadow-[var(--elevation-card)]",
-				padded && "p-4 sm:p-5",
+				padded && "p-3.5 sm:p-5",
 				className,
 			)}
 		>
@@ -67,6 +85,8 @@ export function PenilaianSection({
 	action,
 	children,
 	className,
+	mobileCollapsible = false,
+	mobileDefaultOpen = false,
 }: {
 	id?: string;
 	title: ReactNode;
@@ -75,30 +95,313 @@ export function PenilaianSection({
 	action?: ReactNode;
 	children: ReactNode;
 	className?: string;
+	/** Below 768px the body collapses behind its heading (progressive disclosure). */
+	mobileCollapsible?: boolean;
+	mobileDefaultOpen?: boolean;
 }) {
+	const [open, setOpen] = useState(mobileDefaultOpen);
+
+	if (mobileCollapsible) {
+		return (
+			<section
+				aria-labelledby={id}
+				className={cn("flex flex-col gap-2 md:gap-3", className)}
+			>
+				<h2 className="rounded-2xl bg-surface shadow-[var(--elevation-card)] md:hidden">
+					<button
+						type="button"
+						aria-expanded={open}
+						onClick={() => setOpen((prev) => !prev)}
+						className="flex min-h-14 w-full min-w-0 items-center gap-3 rounded-2xl px-3.5 py-2.5 text-left focus-visible:outline-2 focus-visible:outline-ring"
+					>
+						<span className="min-w-0 flex-1">
+							<span className="block font-semibold text-foreground text-label">
+								{title}
+							</span>
+							{description && (
+								<span
+									className={cn(
+										"block font-normal text-caption text-text-secondary",
+										!open && "line-clamp-1",
+									)}
+								>
+									{description}
+								</span>
+							)}
+						</span>
+						<ChevronDown
+							aria-hidden="true"
+							className={cn(
+								"size-4 shrink-0 text-text-secondary transition-transform duration-150 motion-reduce:transition-none",
+								open && "rotate-180",
+							)}
+						/>
+					</button>
+				</h2>
+				<div className="hidden flex-wrap items-center justify-between gap-3 px-0.5 md:flex">
+					<SectionHeading
+						id={id}
+						title={title}
+						tip={tip}
+						description={description}
+					/>
+					{action && <div className="shrink-0">{action}</div>}
+				</div>
+				<div
+					className={cn(
+						"flex min-w-0 flex-col gap-3",
+						!open && "max-md:hidden",
+					)}
+				>
+					{action && <div className="md:hidden">{action}</div>}
+					{children}
+				</div>
+			</section>
+		);
+	}
+
 	return (
 		<section
 			aria-labelledby={id}
-			className={cn("flex flex-col gap-3", className)}
+			className={cn("flex flex-col gap-2 md:gap-3", className)}
 		>
 			<div className="flex flex-wrap items-center justify-between gap-3 px-0.5">
-				<div className="min-w-0 space-y-0.5">
-					<div className="flex items-center gap-1.5">
-						<h2 id={id} className="text-foreground text-subtitle">
-							{title}
-						</h2>
-						{tip && <InfoTip content={tip} label={`Info ${String(title)}`} />}
-					</div>
-					{description && (
-						<p className="font-normal text-caption text-text-secondary">
-							{description}
-						</p>
-					)}
-				</div>
+				<SectionHeading
+					id={id}
+					title={title}
+					tip={tip}
+					description={description}
+				/>
 				{action && <div className="shrink-0">{action}</div>}
 			</div>
 			{children}
 		</section>
+	);
+}
+
+function SectionHeading({
+	id,
+	title,
+	tip,
+	description,
+}: {
+	id?: string;
+	title: ReactNode;
+	tip?: ReactNode;
+	description?: ReactNode;
+}) {
+	return (
+		<div className="min-w-0 space-y-0.5">
+			<div className="flex items-center gap-1.5">
+				<h2 id={id} className="text-foreground text-subtitle">
+					{title}
+				</h2>
+				{tip && <InfoTip content={tip} label={`Info ${String(title)}`} />}
+			</div>
+			{description && (
+				<p className="font-normal text-caption text-text-secondary">
+					{description}
+				</p>
+			)}
+		</div>
+	);
+}
+
+/**
+ * Second-level view switcher. Desktop keeps the coral segmented control; below
+ * 768px it turns neutral so only the pinned module tabs carry the brand fill,
+ * and `shortLabel` keeps every option visible without sideways scrolling.
+ */
+export function SectionTabs<T extends string>({
+	value,
+	onChange,
+	options,
+	label,
+	className,
+}: {
+	value: T;
+	onChange: (next: T) => void;
+	options: ReadonlyArray<{ value: T; label: string; shortLabel?: string }>;
+	label: string;
+	className?: string;
+}) {
+	const rootRef = useRef<HTMLDivElement>(null);
+	const activeIndex = options.findIndex((option) => option.value === value);
+
+	// Narrow phones (320px) scroll the track; keep the active tab fully visible.
+	useEffect(() => {
+		const list =
+			rootRef.current?.querySelector<HTMLElement>('[role="tablist"]');
+		const tab =
+			list?.querySelectorAll<HTMLElement>('[role="tab"]')[activeIndex];
+		if (!list || !tab || list.scrollWidth <= list.clientWidth) return;
+		list.scrollTo({
+			left: tab.offsetLeft - (list.clientWidth - tab.offsetWidth) / 2,
+		});
+	}, [activeIndex]);
+
+	return (
+		<div ref={rootRef} className="contents">
+			<ChipTabs
+				label={label}
+				value={value}
+				onValueChange={onChange}
+				fullWidth
+				className={cn(
+					"max-md:[&_[data-slot=tabs-indicator]]:bg-surface max-md:[&_[data-slot=tabs-trigger][data-active]]:font-semibold max-md:[&_[data-slot=tabs-trigger][data-active]]:text-primary-text max-md:[&_[data-slot=tabs-trigger]]:px-1.5",
+					className,
+				)}
+				options={options.map((option) => ({
+					value: option.value,
+					label: (
+						<ResponsiveLabel full={option.label} short={option.shortLabel} />
+					),
+				}))}
+			/>
+		</div>
+	);
+}
+
+/** Full wording from 768px, a shorter one on phones; only one is exposed at a time. */
+export function ResponsiveLabel({
+	full,
+	short,
+}: {
+	full: string;
+	short?: string;
+}) {
+	if (!short || short === full) return <>{full}</>;
+	return (
+		<>
+			<span className="md:hidden">{short}</span>
+			<span className="hidden md:inline">{full}</span>
+		</>
+	);
+}
+
+/** Flat, divided phone list: one surface instead of one card per row. */
+export function CompactList({
+	label,
+	children,
+	className,
+}: {
+	label: string;
+	children: ReactNode;
+	className?: string;
+}) {
+	return (
+		<ul aria-label={label} className={cn("divide-y divide-border", className)}>
+			{children}
+		</ul>
+	);
+}
+
+/** Dense row (min 56px). The whole row is the target when `onClick` is set. */
+export function CompactRow({
+	leading,
+	tone = "neutral",
+	title,
+	supporting,
+	trailing,
+	onClick,
+	disabled,
+	chevron = true,
+}: {
+	chevron?: boolean;
+	leading?: ReactNode;
+	tone?: Tone;
+	title: ReactNode;
+	supporting?: ReactNode;
+	trailing?: ReactNode;
+	onClick?: () => void;
+	disabled?: boolean;
+}) {
+	const body = (
+		<>
+			{leading && (
+				<span
+					aria-hidden="true"
+					className={cn(
+						"grid size-9 shrink-0 place-items-center rounded-xl font-semibold text-caption [&_svg]:size-4",
+						calloutTones[tone],
+					)}
+				>
+					{leading}
+				</span>
+			)}
+			<span className="min-w-0 flex-1">
+				<span className="line-clamp-2 font-semibold text-foreground text-label [overflow-wrap:anywhere]">
+					{title}
+				</span>
+				{supporting && (
+					<span className="line-clamp-2 font-normal text-caption text-text-secondary tabular-nums">
+						{supporting}
+					</span>
+				)}
+			</span>
+			{trailing && (
+				<span className="flex shrink-0 items-center gap-1.5">{trailing}</span>
+			)}
+			{chevron && onClick && !disabled && (
+				<ChevronRight
+					aria-hidden="true"
+					className="-mr-1 size-4 shrink-0 text-text-secondary opacity-60"
+				/>
+			)}
+		</>
+	);
+	const rowClass =
+		"flex min-h-14 w-full items-center gap-3 px-3.5 py-2 text-left";
+	return (
+		<li>
+			{onClick ? (
+				<button
+					type="button"
+					disabled={disabled}
+					onClick={onClick}
+					className={cn(
+						rowClass,
+						"transition-colors hover:bg-surface-hover focus-visible:outline-2 focus-visible:outline-ring focus-visible:-outline-offset-2 active:bg-surface-subtle disabled:opacity-60",
+					)}
+				>
+					{body}
+				</button>
+			) : (
+				<div className={cn(rowClass, disabled && "opacity-60")}>{body}</div>
+			)}
+		</li>
+	);
+}
+
+/** Label/value rows that replace a wall of metric tiles on phones. */
+export function StatRows({
+	items,
+	className,
+}: {
+	items: ReadonlyArray<{ label: string; hint?: string; value: ReactNode }>;
+	className?: string;
+}) {
+	return (
+		<dl className={cn("divide-y divide-border", className)}>
+			{items.map((item) => (
+				<div
+					key={item.label}
+					className="flex min-h-10 items-center justify-between gap-3 py-1.5"
+				>
+					<dt className="min-w-0 text-foreground text-label">
+						{item.label}
+						{item.hint && (
+							<span className="ml-1.5 font-normal text-caption text-text-secondary">
+								{item.hint}
+							</span>
+						)}
+					</dt>
+					<dd className="shrink-0 font-semibold text-foreground text-label tabular-nums">
+						{item.value}
+					</dd>
+				</div>
+			))}
+		</dl>
 	);
 }
 
@@ -115,6 +418,7 @@ export function DataCard({
 	children,
 	footer,
 	className,
+	stickyToolbar = false,
 }: {
 	title?: ReactNode;
 	tip?: ReactNode;
@@ -124,17 +428,19 @@ export function DataCard({
 	children: ReactNode;
 	footer?: ReactNode;
 	className?: string;
+	/** Keeps search/filter pinned under the app bar while a phone list scrolls. */
+	stickyToolbar?: boolean;
 }) {
 	const hasHeader = Boolean(title || description || actions);
 	return (
 		<div
 			className={cn(
-				"overflow-hidden rounded-2xl bg-surface shadow-[var(--elevation-card)]",
+				"overflow-clip rounded-2xl bg-surface shadow-[var(--elevation-card)]",
 				className,
 			)}
 		>
 			{hasHeader && (
-				<div className="flex flex-wrap items-center justify-between gap-3 px-4 pt-4 pb-3 sm:px-5 sm:pt-5">
+				<div className="flex items-center justify-between gap-2 px-3.5 pt-3 pb-2 sm:px-5 sm:pt-5 sm:pb-3 md:flex-wrap md:gap-3">
 					<div className="min-w-0 space-y-0.5">
 						{title && (
 							<div className="flex items-center gap-1.5">
@@ -160,8 +466,10 @@ export function DataCard({
 			{toolbar && (
 				<div
 					className={cn(
-						"flex flex-col gap-2.5 px-4 pb-3 sm:flex-row sm:items-center sm:justify-between sm:px-5",
-						!hasHeader && "pt-4 sm:pt-5",
+						"flex flex-wrap items-center gap-2 px-3.5 pb-2.5 sm:justify-between sm:gap-2.5 sm:px-5 sm:pb-3",
+						!hasHeader && "pt-3 sm:pt-5",
+						stickyToolbar &&
+							"max-md:sticky max-md:top-[calc(var(--evaluator-offset,0px)+env(safe-area-inset-top,0px)+var(--n-appbar-h)+3.5rem)] max-md:z-10 max-md:bg-surface max-md:pt-2",
 					)}
 				>
 					{toolbar}
@@ -169,7 +477,9 @@ export function DataCard({
 			)}
 			<div className="min-w-0">{children}</div>
 			{footer && (
-				<div className="border-border border-t px-4 py-3 sm:px-5">{footer}</div>
+				<div className="border-border border-t px-3.5 py-2 sm:px-5 sm:py-3">
+					{footer}
+				</div>
 			)}
 		</div>
 	);
@@ -206,7 +516,7 @@ export function FilterPills<T extends string>({
 						aria-pressed={active}
 						onClick={() => onChange(opt.value)}
 						className={cn(
-							"inline-flex min-h-8 items-center rounded-lg px-3 text-caption transition-all",
+							"inline-flex min-h-10 items-center rounded-lg px-2.5 text-caption transition-all md:min-h-8 md:px-3",
 							active
 								? "bg-surface font-semibold text-foreground shadow-xs"
 								: "font-medium text-text-secondary hover:bg-surface/70 hover:text-foreground",
@@ -278,12 +588,21 @@ export function MetricTile({
 						: "text-foreground";
 
 	return (
-		<div className={cn("rounded-xl bg-surface-subtle p-3.5", className)}>
+		<div
+			className={cn("rounded-xl bg-surface-subtle p-2.5 md:p-3.5", className)}
+		>
 			<div className="flex items-center gap-1">
 				<p className="font-normal text-caption text-text-secondary">{label}</p>
 				{tip && <InfoTip content={tip} label={`Info ${label}`} />}
 			</div>
-			<p className={cn("mt-1 text-title tabular-nums", valueClass)}>{value}</p>
+			<p
+				className={cn(
+					"mt-0.5 font-semibold text-subtitle tabular-nums md:mt-1 md:text-title",
+					valueClass,
+				)}
+			>
+				{value}
+			</p>
 			{hint && (
 				<p className="mt-0.5 font-normal text-caption text-text-secondary">
 					{hint}
@@ -322,7 +641,7 @@ export function PenilaianCallout({
 		<div
 			role={alert ? "alert" : "status"}
 			className={cn(
-				"flex flex-wrap items-center justify-between gap-3 rounded-xl px-4 py-3 text-support",
+				"flex flex-wrap items-center justify-between gap-2 rounded-xl px-3.5 py-2 text-support md:gap-3 md:px-4 md:py-3",
 				calloutTones[tone],
 				className,
 			)}
@@ -456,6 +775,7 @@ export function PaginationBar({
 					label="Halaman sebelumnya"
 					tooltip="Sebelumnya"
 					size="sm"
+					className="max-md:size-11"
 					disabled={safePage <= 1}
 					onClick={() => onPageChange(Math.max(1, safePage - 1))}
 				/>
@@ -464,6 +784,7 @@ export function PaginationBar({
 					label="Halaman berikutnya"
 					tooltip="Berikutnya"
 					size="sm"
+					className="max-md:size-11"
 					disabled={safePage >= totalPages}
 					onClick={() => onPageChange(Math.min(totalPages, safePage + 1))}
 				/>

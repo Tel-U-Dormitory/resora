@@ -35,10 +35,16 @@ export type ObjectStorage = {
 		headers: { "content-type": string; "if-none-match": "*" };
 		expiresInSeconds: number;
 	}>;
-	/** Signed GET URL; `expiresInSeconds` defaults to 60 and is capped at 1 hour. */
+	/**
+	 * Signed GET URL; `expiresInSeconds` defaults to 60 and is capped at 1 hour.
+	 * With `cacheWindowSeconds`, every call in the same window returns the SAME
+	 * URL (signing time rounded down), valid for at least one more window and
+	 * marked browser-cacheable, so repeat views come from the browser cache.
+	 */
 	createPrivateDownloadUrl: (
 		key: string,
 		expiresInSeconds?: number,
+		options?: { cacheWindowSeconds?: number },
 	) => Promise<{
 		url: string;
 		expiresInSeconds: number;
@@ -148,8 +154,30 @@ export function createR2Storage(config: R2StorageConfig) {
 		createPrivateDownloadUrl: async (
 			key: string,
 			expiresInSeconds?: number,
+			options?: { cacheWindowSeconds?: number },
 		) => {
 			assertObjectKey(key);
+			if (options?.cacheWindowSeconds) {
+				const window = Math.min(
+					Math.max(Math.trunc(options.cacheWindowSeconds), 60),
+					maxDownloadExpirySeconds / 2,
+				);
+				const windowStart =
+					Math.floor(Date.now() / 1000 / window) * window * 1000;
+				const expiresIn = window * 2;
+				return {
+					url: await getSignedUrl(
+						client,
+						new GetObjectCommand({
+							Bucket: config.privateBucket,
+							Key: key,
+							ResponseCacheControl: `private, max-age=${window}`,
+						}),
+						{ expiresIn, signingDate: new Date(windowStart) },
+					),
+					expiresInSeconds: expiresIn,
+				};
+			}
 			const expiresIn = Math.min(
 				Math.max(
 					Math.trunc(expiresInSeconds ?? downloadExpirySeconds),

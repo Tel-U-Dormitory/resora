@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { NavTabs } from "@/components/native/chip-tabs";
 
 const sections = [
 	{ id: "active", label: "Laporan aktif", href: "/violations" },
@@ -7,7 +7,7 @@ const sections = [
 ] as const;
 
 /**
- * Segmented links between the violations screens. Below 1200px only: the
+ * Tab-style links between the violations screens. Below 1200px only: the
  * desktop menu already lists the same destinations as nested items.
  */
 export function ViolationsSectionNav({
@@ -16,21 +16,12 @@ export function ViolationsSectionNav({
 	current: (typeof sections)[number]["id"];
 }) {
 	return (
-		<nav
-			aria-label="Bagian pelanggaran"
-			className="n-segmented"
-			data-compact-only=""
-		>
-			{sections.map((section) => (
-				<Link
-					key={section.id}
-					href={section.href}
-					className="n-segment focus-ring"
-					aria-current={section.id === current ? "page" : undefined}
-				>
-					<span className="truncate">{section.label}</span>
-				</Link>
-			))}
-		</nav>
+		<div data-compact-only="">
+			<NavTabs
+				label="Bagian pelanggaran"
+				current={sections.find((section) => section.id === current)?.href}
+				items={sections}
+			/>
+		</div>
 	);
 }

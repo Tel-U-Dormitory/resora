@@ -6,33 +6,23 @@ import { Textarea } from "@resora/ui/components/textarea";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
 	ArrowDown,
-	ArrowLeft,
 	ArrowUp,
-	CheckCircle2,
-	EyeOff,
 	ImagePlus,
 	Images,
-	RefreshCw,
-	Send,
 	Trash2,
 	TriangleAlert,
 } from "lucide-react";
-import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
-import { AppBarAction, Page } from "@/components/native/page";
+import { Page, RefreshButton } from "@/components/native/page";
 import { Button } from "@/components/ui/button";
 import { IconAction } from "@/components/ui/icon-action";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import {
-	ImageUploadError,
-	prepareImageForUpload,
-	putToPresignedUrl,
-} from "@/utils/image-upload";
 import { trpc, trpcClient } from "@/utils/trpc";
-import { StatusPill } from "./cms-list";
 import { CmsMediaPickerSheet } from "./cms-media-picker";
+import { CmsNav, CmsPublishBar } from "./cms-shared";
 import { cmsErrorMessage, formatWib } from "./cms-ui";
+import { uploadCmsImage } from "./cms-upload";
 
 type TourGroupKey = "aerial" | "closeUps";
 
@@ -45,19 +35,15 @@ type TourDraftItem = {
 	altText: string;
 };
 
-async function uploadTourImage(file: File) {
-	const blob = await prepareImageForUpload(file, "Foto tur");
-	const intent = await trpcClient.cms.createUploadIntent.mutate({
-		contentType: "image/jpeg",
-	});
-	if (!(await putToPresignedUrl(intent.upload, blob))) {
-		throw new ImageUploadError(
-			"Gambar gagal diunggah. Periksa koneksi lalu coba lagi.",
-		);
-	}
-	return trpcClient.cms.completeUpload.mutate({
-		uploadIntentId: intent.uploadIntentId,
-	});
+function tourSignature(aerial: TourDraftItem[], closeUps: TourDraftItem[]) {
+	const strip = ({ previewUrl: _previewUrl, ...rest }: TourDraftItem) => rest;
+	return JSON.stringify([aerial.map(strip), closeUps.map(strip)]);
+}
+
+/** "x% y%" to marker position; invalid input hides the marker. */
+function focusPoint(focus: string) {
+	const match = /^\s*(\d{1,3})%\s+(\d{1,3})%\s*$/.exec(focus);
+	return match ? { left: `${match[1]}%`, top: `${match[2]}%` } : null;
 }
 
 export function CmsPhotoTourManager() {
@@ -67,8 +53,10 @@ export function CmsPhotoTourManager() {
 	const [closeUps, setCloseUps] = useState<TourDraftItem[]>([]);
 	const [pickerOpen, setPickerOpen] = useState(false);
 	const [uploading, setUploading] = useState(0);
+	const [uploadPercent, setUploadPercent] = useState(0);
 	const fileInput = useRef<HTMLInputElement>(null);
 	const loadedVersion = useRef<number | null>(null);
+	const [baseline, setBaseline] = useState(() => tourSignature([], []));
 
 	const detailQuery = useQuery({
 		...trpc.cms.photoTourDetail.queryOptions(),
@@ -79,26 +67,19 @@ export function CmsPhotoTourManager() {
 	useEffect(() => {
 		if (!detail || loadedVersion.current === detail.version) return;
 		loadedVersion.current = detail.version;
-		setAerial(
-			detail.aerial.map((item) => ({
-				mediaId: item.mediaId,
-				previewUrl: item.previewUrl,
-				title: item.title,
-				narrative: item.narrative,
-				focus: item.focus,
-				altText: item.altText,
-			})),
-		);
-		setCloseUps(
-			detail.closeUps.map((item) => ({
-				mediaId: item.mediaId,
-				previewUrl: item.previewUrl,
-				title: item.title,
-				narrative: item.narrative,
-				focus: item.focus,
-				altText: item.altText,
-			})),
-		);
+		const toDraft = (item: TourDraftItem): TourDraftItem => ({
+			mediaId: item.mediaId,
+			previewUrl: item.previewUrl,
+			title: item.title,
+			narrative: item.narrative,
+			focus: item.focus,
+			altText: item.altText,
+		});
+		const nextAerial = detail.aerial.map(toDraft);
+		const nextCloseUps = detail.closeUps.map(toDraft);
+		setAerial(nextAerial);
+		setCloseUps(nextCloseUps);
+		setBaseline(tourSignature(nextAerial, nextCloseUps));
 	}, [detail]);
 
 	const invalidate = () =>
@@ -197,7 +178,11 @@ export function CmsPhotoTourManager() {
 		for (const file of [...files]) {
 			setUploading((n) => n + 1);
 			try {
-				const uploaded = await uploadTourImage(file);
+				const uploaded = await uploadCmsImage(
+					file,
+					"Foto tur",
+					(_stage, percent) => setUploadPercent(percent),
+				);
 				setCurrentItems((prev) => [
 					...prev,
 					{
@@ -229,6 +214,15 @@ export function CmsPhotoTourManager() {
 	}
 
 	const readyToPublish = aerial.length >= 3 && closeUps.length >= 2;
+	const dirty = tourSignature(aerial, closeUps) !== baseline;
+	const status = detail?.status ?? "DRAFT";
+	const missing = [
+		aerial.length < 3 ? `${3 - aerial.length} foto udara` : null,
+		closeUps.length < 2 ? `${2 - closeUps.length} foto dekat` : null,
+	].filter(Boolean);
+	const notReadyReason = readyToPublish
+		? null
+		: `Tambahkan ${missing.join(" dan ")} lagi untuk bisa menerbitkan.`;
 	const busy =
 		saveMutation.isPending ||
 		publishMutation.isPending ||
@@ -238,33 +232,21 @@ export function CmsPhotoTourManager() {
 	return (
 		<Page
 			title="Tur Foto Asrama"
-			subtitle="Kelola grup foto udara (min 3) dan foto dekat (min 2) untuk hero, HomeScenes, cover, dan halaman /asrama"
+			subtitle="Foto udara (minimal 3) dan foto dekat (minimal 2) untuk beranda dan halaman asrama"
+			toolbar={<CmsNav />}
+			task
 			actions={
-				<AppBarAction
-					label="Perbarui tur foto"
-					icon={<RefreshCw aria-hidden="true" />}
+				<RefreshButton
+					label="Refresh tur foto"
 					onClick={() => void invalidate()}
 				/>
 			}
 		>
-			<div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-				<Link
-					href="/cms"
-					className="inline-flex items-center gap-1.5 text-body text-link underline"
-				>
-					<ArrowLeft className="h-4 w-4" aria-hidden="true" />
-					Kembali ke CMS
-				</Link>
-				{detail && (
-					<div className="flex items-center gap-2">
-						<StatusPill status={detail.status} />
-						<span className="text-caption text-muted-foreground">
-							v{detail.version}
-							{detail.updatedAt ? ` · ${formatWib(detail.updatedAt)}` : ""}
-						</span>
-					</div>
-				)}
-			</div>
+			{detail?.updatedAt && (
+				<p className="text-caption text-muted-foreground">
+					Terakhir diubah {formatWib(detail.updatedAt)}
+				</p>
+			)}
 
 			{detail && detail.pendingMediaSync > 0 && (
 				<div
@@ -290,69 +272,21 @@ export function CmsPhotoTourManager() {
 				</div>
 			)}
 
-			<div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border bg-surface-subtle px-4 py-3 text-caption">
-				<span className="flex items-center gap-2">
-					{readyToPublish ? (
-						<CheckCircle2 className="h-4 w-4 text-success" aria-hidden="true" />
-					) : (
-						<TriangleAlert
-							className="h-4 w-4 text-warning"
-							aria-hidden="true"
-						/>
-					)}
-					Kesiapan terbit: Aerial <strong>{aerial.length}/3</strong> · Close-ups{" "}
-					<strong>{closeUps.length}/2</strong>
-				</span>
-				<div className="flex flex-wrap gap-2">
-					<Button
-						type="button"
-						variant="outline"
-						disabled={busy}
-						loading={saveMutation.isPending}
-						onClick={() => saveMutation.mutate()}
-					>
-						Simpan draft
-					</Button>
-					{detail?.status === "PUBLISHED" ? (
-						<Button
-							type="button"
-							variant="outline"
-							disabled={busy}
-							loading={unpublishMutation.isPending}
-							leftIcon={<EyeOff size={15} aria-hidden="true" />}
-							onClick={() => unpublishMutation.mutate()}
-						>
-							Tarik dari website
-						</Button>
-					) : (
-						<Button
-							type="button"
-							disabled={busy || !readyToPublish}
-							loading={publishMutation.isPending}
-							leftIcon={<Send size={15} aria-hidden="true" />}
-							onClick={() => publishMutation.mutate()}
-						>
-							Terbitkan
-						</Button>
-					)}
-				</div>
-			</div>
-
 			<Tabs
 				value={groupTab}
 				onValueChange={(value) => setGroupTab(value as TourGroupKey)}
 			>
-				<TabsList className="mb-4">
+				<TabsList aria-label="Grup foto">
 					<TabsTrigger value="aerial">
-						Foto Udara / Aerial ({aerial.length})
+						Foto udara ({aerial.length}/3)
 					</TabsTrigger>
 					<TabsTrigger value="closeUps">
-						Foto Dekat / Close-ups ({closeUps.length})
+						Foto dekat ({closeUps.length}/2)
 					</TabsTrigger>
 				</TabsList>
 			</Tabs>
 
-			<div className="mb-4 flex flex-wrap gap-2">
+			<div className="flex flex-wrap gap-2">
 				<input
 					ref={fileInput}
 					type="file"
@@ -369,7 +303,7 @@ export function CmsPhotoTourManager() {
 					disabled={busy}
 					onClick={() => fileInput.current?.click()}
 				>
-					{uploading > 0 ? "Mengunggah…" : "Unggah foto baru"}
+					{uploading > 0 ? `Mengunggah… ${uploadPercent}%` : "Unggah foto baru"}
 				</Button>
 				<Button
 					type="button"
@@ -394,17 +328,44 @@ export function CmsPhotoTourManager() {
 							className="grid gap-4 rounded-2xl border border-border bg-surface p-4 md:grid-cols-[220px_1fr]"
 						>
 							<div className="space-y-2">
-								<div className="relative aspect-video overflow-hidden rounded-xl bg-surface-subtle">
+								<div className="relative overflow-hidden rounded-xl bg-surface-subtle">
 									{item.previewUrl ? (
-										// biome-ignore lint/performance/noImgElement: private signed preview
-										<img
-											src={item.previewUrl}
-											alt={item.altText}
-											style={{ objectPosition: item.focus }}
-											className="h-full w-full object-cover"
-										/>
+										<button
+											type="button"
+											aria-label={`Pilih titik fokus foto ${index + 1}`}
+											className="focus-ring relative block w-full cursor-crosshair"
+											onClick={(event) => {
+												// Keyboard activation has no position; use the text field.
+												if (!event.detail) return;
+												const box = event.currentTarget.getBoundingClientRect();
+												const percent = (value: number) =>
+													Math.round(Math.min(1, Math.max(0, value)) * 100);
+												const focus = `${percent((event.clientX - box.left) / box.width)}% ${percent((event.clientY - box.top) / box.height)}%`;
+												setCurrentItems((prev) =>
+													prev.map((row, i) =>
+														i === index ? { ...row, focus } : row,
+													),
+												);
+											}}
+										>
+											{/* biome-ignore lint/performance/noImgElement: private signed preview */}
+											<img
+												loading="lazy"
+												decoding="async"
+												src={item.previewUrl}
+												alt={item.altText}
+												className="block h-auto w-full"
+											/>
+											{focusPoint(item.focus) && (
+												<span
+													aria-hidden="true"
+													style={focusPoint(item.focus) ?? undefined}
+													className="pointer-events-none absolute size-5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white bg-primary shadow-lg"
+												/>
+											)}
+										</button>
 									) : (
-										<div className="flex h-full items-center justify-center text-caption text-muted-foreground">
+										<div className="flex aspect-video items-center justify-center text-caption text-muted-foreground">
 											Tanpa pratinjau
 										</div>
 									)}
@@ -461,7 +422,7 @@ export function CmsPhotoTourManager() {
 								</div>
 								<div className="space-y-1">
 									<Label htmlFor={`tour-focus-${groupTab}-${index}`}>
-										Titik fokus CSS (0..100%)
+										Titik fokus (klik pada foto)
 									</Label>
 									<Input
 										id={`tour-focus-${groupTab}-${index}`}
@@ -475,6 +436,9 @@ export function CmsPhotoTourManager() {
 											)
 										}
 									/>
+									<p className="font-normal text-caption text-muted-foreground">
+										Bagian foto yang tetap terlihat saat dipotong.
+									</p>
 								</div>
 								<div className="space-y-1 sm:col-span-2">
 									<Label htmlFor={`tour-alt-${groupTab}-${index}`}>
@@ -538,6 +502,22 @@ export function CmsPhotoTourManager() {
 						},
 					])
 				}
+			/>
+
+			<CmsPublishBar
+				status={status}
+				dirty={dirty}
+				busy={busy || !detail}
+				subject="tur foto"
+				notReadyReason={status === "PUBLISHED" ? null : notReadyReason}
+				saveLabel={status === "PUBLISHED" ? "Simpan perubahan" : "Simpan draft"}
+				saveDisabled={!dirty}
+				saving={saveMutation.isPending}
+				onSave={() => saveMutation.mutate()}
+				publishing={publishMutation.isPending}
+				onPublish={() => publishMutation.mutate()}
+				unpublishing={unpublishMutation.isPending}
+				onUnpublish={() => unpublishMutation.mutateAsync()}
 			/>
 		</Page>
 	);

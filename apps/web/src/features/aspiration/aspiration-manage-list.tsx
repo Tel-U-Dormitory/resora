@@ -11,7 +11,6 @@ import {
 	Inbox,
 	Lightbulb,
 	MessageSquareWarning,
-	RefreshCw,
 	Search,
 	ShieldAlert,
 	SlidersHorizontal,
@@ -19,6 +18,7 @@ import {
 } from "lucide-react";
 import type { Route } from "next";
 import { type ReactNode, useState } from "react";
+import { ChipTabs } from "@/components/native/chip-tabs";
 import {
 	ListGroup,
 	ListMessage,
@@ -28,7 +28,7 @@ import {
 	SectionLabel,
 	StatusDot,
 } from "@/components/native/list";
-import { AppBarAction, Page } from "@/components/native/page";
+import { Page, RefreshButton } from "@/components/native/page";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { trpc, trpcClient } from "@/utils/trpc";
@@ -136,9 +136,8 @@ export function AspirationManageList() {
 			title="Kelola Aspirasi"
 			subtitle="Aspirasi anonim dari SR dan DT"
 			actions={
-				<AppBarAction
-					label="Perbarui daftar aspirasi"
-					icon={<RefreshCw aria-hidden="true" />}
+				<RefreshButton
+					label="Refresh daftar aspirasi"
 					onClick={() => {
 						void summary.refetch();
 						void list.refetch();
@@ -316,33 +315,27 @@ export function AspirationManageList() {
 						</div>
 					</div>
 
-					<fieldset className="n-chip-row border-0 p-0">
-						<legend className="sr-only">Filter status</legend>
-						<button
-							type="button"
-							className="n-chip"
-							aria-pressed={status === ""}
-							onClick={() => setStatus("")}
-						>
-							Semua
-						</button>
-						{ASPIRATION_STATUSES.map((code) => (
-							<button
-								key={code}
-								type="button"
-								className="n-chip"
-								aria-pressed={status === code}
-								onClick={() => setStatus(code)}
-							>
-								{ASPIRATION_STATUS_LABELS[code]}
-								{summary.data && (
-									<span className="tabular-nums opacity-75">
-										{countByStatus(code)}
-									</span>
-								)}
-							</button>
-						))}
-					</fieldset>
+					<ChipTabs
+						label="Filter status"
+						value={status}
+						onValueChange={setStatus}
+						options={[
+							{ value: "" as const, label: "Semua" },
+							...ASPIRATION_STATUSES.map((code) => ({
+								value: code,
+								label: (
+									<>
+										{ASPIRATION_STATUS_LABELS[code]}
+										{summary.data && (
+											<span className="tabular-nums opacity-75">
+												{countByStatus(code)}
+											</span>
+										)}
+									</>
+								),
+							})),
+						]}
+					/>
 
 					<section
 						aria-labelledby="aspiration-list-label"
