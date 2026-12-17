@@ -112,14 +112,14 @@ void main() {
   vec3 refracted = vec3(sR.r, sG.g, sB.b);
 
   // Slight internal glass body tint & clarity
-  vec3 glassTint = mix(vec3(1.0, 1.0, 1.0), vec3(0.75, 0.78, 1.0), uDark);
+  vec3 glassTint = mix(vec3(1.0, 1.0, 1.0), vec3(1.0, 0.88, 0.88), uDark);
   vec3 glass = mix(refracted, glassTint, mix(0.06, 0.04, uDark) * uLift);
 
   // Subtle curved inner shading (top-left bright, bottom-right deep rim contrast)
   float innerRing = exp(-pow((dist + 0.34 * bevel) / (0.24 * bevel), 2.0));
   float deepEdge = smoothstep(-0.24 * bevel, -0.02 * bevel, dist);
   float shade = (innerRing * 0.12 + deepEdge * 0.18) * uLift;
-  glass *= (1.0 - shade * mix(vec3(0.7, 0.72, 0.85), vec3(0.35, 0.35, 0.45), uDark));
+  glass *= (1.0 - shade * mix(vec3(0.82, 0.72, 0.72), vec3(0.45, 0.35, 0.36), uDark));
 
   // Studio specular rim highlight + Fresnel reflection
   float fresnel = pow(clamp(1.0 - normal.z, 0.0, 1.0), 4.5);
