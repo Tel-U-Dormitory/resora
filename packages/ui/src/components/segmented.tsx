@@ -1,18 +1,18 @@
 "use client";
 
 import { Tabs as BaseTabs } from "@base-ui/react/tabs";
-import { useGlassPillDrag } from "@resora/ui/lib/use-glass-pill";
+import { useLiquidGlassDrag } from "@resora/ui/lib/use-liquid-glass";
 import { cn } from "@resora/ui/lib/utils";
 import { cva, type VariantProps } from "class-variance-authority";
 import * as React from "react";
 
 const segmentedListVariants = cva(
-	"relative inline-flex touch-none select-none items-center rounded-rs-full bg-[var(--rs-seg-track-bg)] p-1",
+	"relative inline-flex touch-none select-none items-center overflow-visible rounded-rs-full bg-[var(--rs-seg-track-bg)] p-1",
 	{
 		variants: {
 			fullWidth: {
 				true: "w-full",
-				false: "max-w-full overflow-x-auto",
+				false: "max-w-full",
 			},
 		},
 		defaultVariants: {
@@ -39,10 +39,10 @@ export interface SegmentedProps<T extends string = string>
 }
 
 /**
- * EISD-exact Segmented / Tab control with shared hold+drag liquid-glass pill:
+ * EISD-exact Segmented / Tab control with WebGL2 refractive Liquid-Glass droplet:
  * - Tap switches immediately with smooth sliding pill
- * - Hold (>=100ms) or drag (>=4px) lifts a clear luminous glass droplet behind tabs
- *   (z-0 so labels & icons remain 100% readable) and snaps to the nearest tab on release.
+ * - Hold (>=100ms) or drag (>=4px) lifts the real refractive + chromatic-dispersion
+ *   droplet bulging above & below the bar, follows finger smoothly, and snaps to nearest tab.
  */
 export function Segmented<T extends string = string>({
 	value,
@@ -63,19 +63,24 @@ export function Segmented<T extends string = string>({
 	const {
 		trackRef,
 		setItemRef,
-		pillRect,
-		lensState,
+		pillBounds,
+		isLensActive,
+		fallbackPos,
 		displayedId,
 		suppressClickRef,
+		lensCanvas,
 		trackHandlers,
-	} = useGlassPillDrag({
+	} = useLiquidGlassDrag({
 		ids: optionIds,
 		activeId: value,
+		axis: "x",
 		trackPadding: 4,
 		onSelect: (id, origin) => {
 			onValueChange(id as T, origin);
 		},
 	});
+
+	const activeRect = fallbackPos ?? pillBounds;
 
 	return (
 		<BaseTabs.Root
@@ -94,25 +99,25 @@ export function Segmented<T extends string = string>({
 			<BaseTabs.List
 				ref={trackRef}
 				aria-label={ariaLabel}
-				data-glass-dragging={lensState?.active ? "true" : "false"}
+				data-glass-dragging={isLensActive ? "true" : "false"}
 				{...trackHandlers}
 				className={segmentedListVariants({ fullWidth })}
 			>
-				{(lensState || pillRect) && (
+				{activeRect && (
 					<span
 						aria-hidden="true"
+						data-glass-skip=""
 						data-testid="segmented-glass-pill"
 						style={{
-							transform: lensState?.active
-								? `translateX(${lensState.left}px) scaleX(1.06) scaleY(1.18)`
-								: `translateX(${pillRect?.left ?? 0}px) scale(1)`,
-							width: `${lensState?.active ? lensState.width : (pillRect?.width ?? 0)}px`,
+							transform: `translateX(${activeRect.left}px)`,
+							width: `${activeRect.width}px`,
+							opacity: isLensActive && !fallbackPos ? 0 : 1,
 						}}
 						className={cn(
 							"pointer-events-none absolute top-1 bottom-1 left-0 z-0 rounded-rs-full",
-							lensState?.active
+							fallbackPos
 								? "rs-glass-lens-active transition-[transform,width] duration-[var(--rs-dur-press)] ease-[var(--rs-ease-out)]"
-								: "bg-[var(--rs-seg-pill-bg)] shadow-[var(--rs-seg-pill-shadow)] transition-[transform,width] duration-[var(--rs-dur-base)] ease-[var(--rs-ease-out)]",
+								: "bg-[var(--rs-seg-pill-bg)] shadow-[var(--rs-seg-pill-shadow)] transition-[transform,width,opacity] duration-[var(--rs-dur-base)] ease-[var(--rs-ease-out)]",
 						)}
 					/>
 				)}
@@ -143,7 +148,6 @@ export function Segmented<T extends string = string>({
 								isPreviewActive
 									? "font-bold text-[var(--rs-seg-active-fg)]"
 									: "text-[var(--rs-seg-fg)] hover:text-[var(--rs-ink)]",
-								lensState?.active && isPreviewActive && "scale-[1.04]",
 								fullWidth && "flex-1",
 							)}
 						>
@@ -161,6 +165,7 @@ export function Segmented<T extends string = string>({
 						</BaseTabs.Tab>
 					);
 				})}
+				{lensCanvas}
 			</BaseTabs.List>
 		</BaseTabs.Root>
 	);

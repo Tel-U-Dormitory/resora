@@ -1,7 +1,7 @@
 "use client";
 
 import { PencilSimple, SquaresFour, X } from "@phosphor-icons/react";
-import { useGlassPillDrag } from "@resora/ui/lib/use-glass-pill";
+import { useLiquidGlassDrag } from "@resora/ui/lib/use-liquid-glass";
 import { cn } from "@resora/ui/lib/utils";
 import { getStaggerStyle } from "@resora/ui/motion";
 import * as React from "react";
@@ -39,9 +39,9 @@ export interface BottomNavProps {
 /**
  * EISD-exact floating mobile bottom nav:
  * - 4 tabs with sliding `.glass-pill`
- * - Hold (>=100ms) or drag (>=4px) lifts a luminous liquid-glass lens pill BEHIND icons
- *   (z-0 so icons & text stay 100% sharp and never occluded!), tracks finger smoothly,
- *   magnifies the nearest tab gently, and snaps + switches on release.
+ * - Hold (>=100ms) or drag (>=4px) lifts the WebGL2 refractive Liquid-Glass droplet
+ *   (magnification + chromatic RGB dispersion prism edge + spring physics) that bulges
+ *   above/below the dock, tracks the finger smoothly, and snaps into the nearest tab.
  * - Separate round Menu cepat button + unified translucent indigo glass popup card + Atur menu
  */
 export function BottomNav({
@@ -68,14 +68,17 @@ export function BottomNav({
 	const {
 		trackRef,
 		setItemRef,
-		pillRect,
-		lensState,
+		pillBounds,
+		isLensActive,
+		fallbackPos,
 		displayedId,
 		suppressClickRef,
+		lensCanvas,
 		trackHandlers,
-	} = useGlassPillDrag({
+	} = useLiquidGlassDrag({
 		ids: tabIds,
 		activeId: activeTabId,
+		axis: "x",
 		trackPadding: 5,
 		onSelect: (id) => {
 			setMenuOpen(false);
@@ -98,6 +101,8 @@ export function BottomNav({
 	}, [menuOpen]);
 
 	if (hidden) return null;
+
+	const activeRect = fallbackPos ?? pillBounds;
 
 	return (
 		<>
@@ -122,28 +127,28 @@ export function BottomNav({
 					className,
 				)}
 			>
-				{/* Floating 4-tab glass pill with EISD hold+drag liquid glass lens (z-0 behind icons!) */}
+				{/* Floating 4-tab glass pill with WebGL2 refractive liquid-glass lens */}
 				<div
 					ref={trackRef}
-					data-glass-dragging={lensState?.active ? "true" : "false"}
+					data-glass-dragging={isLensActive ? "true" : "false"}
 					{...trackHandlers}
-					className="rs-glass-nav pointer-events-auto relative inline-flex h-[var(--rs-nav-h)] touch-none select-none items-center gap-0.5 rounded-rs-full px-1.25"
+					className="rs-glass-nav pointer-events-auto relative inline-flex h-[var(--rs-nav-h)] touch-none select-none items-center gap-0.5 overflow-visible rounded-rs-full px-1.25"
 				>
-					{(lensState || pillRect) && (
+					{activeRect && (
 						<span
 							aria-hidden="true"
+							data-glass-skip=""
 							data-testid="bottom-nav-glass-pill"
 							style={{
-								transform: lensState?.active
-									? `translateX(${lensState.left}px) scaleX(1.08) scaleY(1.22)`
-									: `translateX(${pillRect?.left ?? 0}px) scale(1)`,
-								width: `${lensState?.active ? lensState.width : (pillRect?.width ?? 0)}px`,
+								transform: `translateX(${activeRect.left}px)`,
+								width: `${activeRect.width}px`,
+								opacity: isLensActive && !fallbackPos ? 0 : 1,
 							}}
 							className={cn(
 								"pointer-events-none absolute top-1.25 bottom-1.25 left-0 z-0 rounded-rs-full",
-								lensState?.active
+								fallbackPos
 									? "rs-glass-lens-active transition-[transform,width] duration-[var(--rs-dur-press)] ease-[var(--rs-ease-out)]"
-									: "bg-[var(--rs-nav-pill-bg)] shadow-[var(--rs-shadow-nav-pill)] transition-[transform,width] duration-[var(--rs-dur-slow)] ease-[var(--rs-ease-out)]",
+									: "bg-[var(--rs-nav-pill-bg)] shadow-[var(--rs-shadow-nav-pill)] transition-[transform,width,opacity] duration-[var(--rs-dur-slow)] ease-[var(--rs-ease-out)]",
 							)}
 						/>
 					)}
@@ -164,8 +169,7 @@ export function BottomNav({
 								className={cn(
 									"relative z-10 inline-flex h-13 min-h-11 min-w-12 cursor-pointer flex-col items-center justify-center gap-0.5 rounded-rs-full px-2",
 									"transition-[color,transform] duration-[var(--rs-dur-press)] ease-[var(--rs-ease-out)]",
-									!lensState?.active && "active:scale-[0.95]",
-									lensState?.active && isActive && "scale-[1.06]",
+									!isLensActive && "active:scale-[0.95]",
 									isActive
 										? "text-[var(--rs-nav-active-fg)]"
 										: "text-[var(--rs-nav-fg)] hover:text-[var(--rs-ink)]",
@@ -183,6 +187,7 @@ export function BottomNav({
 							</button>
 						);
 					})}
+					{lensCanvas}
 				</div>
 
 				{/* Separate round Menu cepat button + EISD unified translucent indigo popup */}

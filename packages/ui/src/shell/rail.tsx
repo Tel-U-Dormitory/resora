@@ -1,6 +1,7 @@
 "use client";
 
 import { CaretRight } from "@phosphor-icons/react";
+import { useLiquidGlassDrag } from "@resora/ui/lib/use-liquid-glass";
 import { cn } from "@resora/ui/lib/utils";
 import * as React from "react";
 
@@ -32,8 +33,10 @@ export interface RailProps {
 }
 
 /**
- * EISD-exact floating glass navigation Rail (104px, radius 28px) with smooth
- * click-opened glass flyout (256px, radius 22px, 36px tinted icon boxes).
+ * EISD-exact floating glass navigation Rail (104px, radius 28px) with:
+ * - Vertical WebGL2 refractive Liquid-Glass lens on hold/drag across rail items
+ * - Smooth click-opened glass flyout (256px, radius 22px, 36px tinted icon boxes)
+ * - Compact 52x52 icon-only bottom settings/account button when collapsed
  */
 export function Rail({
 	logo,
@@ -48,6 +51,35 @@ export function Rail({
 	const [flyoutId, setFlyoutId] = React.useState<string | null>(null);
 	const asideRef = React.useRef<HTMLElement>(null);
 	const flyoutItem = items.find((item) => item.id === flyoutId);
+
+	const itemIds = React.useMemo(() => items.map((item) => item.id), [items]);
+	const resolvedActiveRailId = React.useMemo(() => {
+		const match = items.find(
+			(item) =>
+				item.id === activeId ||
+				Boolean(item.children?.some((child) => child.id === activeId)),
+		);
+		return match?.id ?? "";
+	}, [activeId, items]);
+
+	const {
+		trackRef,
+		setItemRef,
+		isLensActive,
+		displayedId,
+		suppressClickRef,
+		lensCanvas,
+		trackHandlers,
+	} = useLiquidGlassDrag({
+		ids: itemIds,
+		activeId: resolvedActiveRailId || itemIds[0] || "",
+		axis: "y",
+		trackPadding: 0,
+		onSelect: (id) => {
+			setFlyoutId(null);
+			onSelect(id);
+		},
+	});
 
 	React.useEffect(() => {
 		if (!flyoutId) return;
@@ -77,7 +109,7 @@ export function Rail({
 			ref={asideRef}
 			aria-label={ariaLabel}
 			className={cn(
-				"rs-glass fixed top-4 bottom-4 left-4 z-40 flex flex-col items-center justify-between rounded-rs-2xl py-4",
+				"rs-glass fixed top-4 bottom-4 left-4 z-40 flex flex-col items-center justify-between overflow-visible rounded-rs-2xl py-4",
 				expanded
 					? "w-[var(--rs-sidebar-w)] items-stretch px-3"
 					: "w-[var(--rs-rail-w)] px-2",
@@ -94,68 +126,88 @@ export function Rail({
 					{logo}
 				</div>
 
-				<nav aria-label={ariaLabel} className="flex w-full flex-col gap-1.5">
-					{items.map((item) => {
-						const hasChildren = Boolean(
-							item.children && item.children.length > 0,
-						);
-						const isActive =
-							item.id === activeId ||
-							Boolean(item.children?.some((child) => child.id === activeId));
-						const isFlyoutOpen = flyoutId === item.id;
+				<nav aria-label={ariaLabel} className="w-full">
+					<div
+						ref={trackRef}
+						data-glass-dragging={isLensActive ? "true" : "false"}
+						{...trackHandlers}
+						className="relative flex w-full touch-none select-none flex-col gap-1.5 overflow-visible"
+					>
+						{items.map((item) => {
+							const hasChildren = Boolean(
+								item.children && item.children.length > 0,
+							);
+							const isRealActive = item.id === resolvedActiveRailId;
+							const isActive = isLensActive
+								? item.id === displayedId
+								: isRealActive;
+							const isFlyoutOpen = flyoutId === item.id;
 
-						return (
-							<div key={item.id} className="relative">
-								<button
-									type="button"
-									aria-current={isActive ? "page" : undefined}
-									aria-expanded={hasChildren ? isFlyoutOpen : undefined}
-									onClick={() => {
-										if (hasChildren) {
-											setFlyoutId((prev) =>
-												prev === item.id ? null : item.id,
-											);
-										} else {
-											setFlyoutId(null);
-											onSelect(item.id);
-										}
-									}}
-									className={cn(
-										"flex w-full cursor-pointer items-center rounded-rs-lg transition-[background-color,color,transform] duration-[var(--rs-dur-fast)] ease-[var(--rs-ease-out)] active:scale-[0.96]",
-										expanded
-											? "min-h-11 justify-between gap-2.5 px-3 py-2 text-left"
-											: "min-h-15 flex-col justify-center gap-1 px-1.5 py-2 text-center",
-										isActive
-											? "bg-[var(--rs-rail-active-bg)] text-[var(--rs-rail-active-fg)] shadow-[var(--rs-shadow-nav-pill)]"
-											: isFlyoutOpen
-												? "bg-[var(--rs-surface)] text-[var(--rs-ink)] shadow-[var(--rs-shadow-nav-pill)]"
-												: "text-[var(--rs-ink-muted)] hover:bg-[var(--rs-brand-tint-2)] hover:text-[var(--rs-ink)]",
-									)}
-								>
-									<span
+							return (
+								<div key={item.id} className="relative">
+									<button
+										ref={setItemRef(item.id)}
+										type="button"
+										aria-current={isRealActive ? "page" : undefined}
+										aria-expanded={hasChildren ? isFlyoutOpen : undefined}
+										onClick={() => {
+											if (suppressClickRef.current) return;
+											if (hasChildren) {
+												setFlyoutId((prev) =>
+													prev === item.id ? null : item.id,
+												);
+											} else {
+												setFlyoutId(null);
+												onSelect(item.id);
+											}
+										}}
 										className={cn(
-											"inline-flex items-center",
-											expanded ? "gap-2.5" : "flex-col gap-1",
+											"relative z-10 flex w-full cursor-pointer items-center rounded-rs-lg transition-[background-color,color,transform] duration-[var(--rs-dur-fast)] ease-[var(--rs-ease-out)]",
+											!isLensActive && "active:scale-[0.96]",
+											expanded
+												? "min-h-11 justify-between gap-2.5 px-3 py-2 text-left"
+												: "min-h-15 flex-col justify-center gap-1 px-1.5 py-2 text-center",
+											isRealActive && !isLensActive
+												? "bg-[var(--rs-rail-active-bg)] text-[var(--rs-rail-active-fg)] shadow-[var(--rs-shadow-nav-pill)]"
+												: isFlyoutOpen && !isLensActive
+													? "bg-[var(--rs-surface)] text-[var(--rs-ink)] shadow-[var(--rs-shadow-nav-pill)]"
+													: isActive
+														? "text-[var(--rs-ink)]"
+														: "text-[var(--rs-ink-muted)] hover:bg-[var(--rs-brand-tint-2)] hover:text-[var(--rs-ink)]",
 										)}
 									>
-										<span aria-hidden="true">
-											{isActive && item.activeIcon ? item.activeIcon : item.icon}
-										</span>
 										<span
-											className={
-												expanded ? "rs-text-subhead" : "rs-text-caption"
-											}
+											className={cn(
+												"inline-flex items-center",
+												expanded ? "gap-2.5" : "flex-col gap-1",
+											)}
 										>
-											{item.label}
+											<span aria-hidden="true">
+												{isActive && item.activeIcon
+													? item.activeIcon
+													: item.icon}
+											</span>
+											<span
+												className={
+													expanded ? "rs-text-subhead" : "rs-text-caption"
+												}
+											>
+												{item.label}
+											</span>
 										</span>
-									</span>
-									{expanded && hasChildren && (
-										<CaretRight size={14} weight="bold" aria-hidden="true" />
-									)}
-								</button>
-							</div>
-						);
-					})}
+										{expanded && hasChildren && (
+											<CaretRight
+												size={14}
+												weight="bold"
+												aria-hidden="true"
+											/>
+										)}
+									</button>
+								</div>
+							);
+						})}
+						{lensCanvas}
+					</div>
 				</nav>
 			</div>
 

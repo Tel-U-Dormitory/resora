@@ -335,6 +335,10 @@ async function main() {
 		);
 		const isDragging = await navTrack.getAttribute("data-glass-dragging");
 		assert(isDragging === "true", "Hold + drag on bottom nav must activate glass lens");
+		await page.waitForTimeout(160);
+		await page.screenshot({
+			path: join(screenshotDir, "eisd-parity-liquid-glass-bottomnav.png"),
+		});
 		await page.mouse.up();
 		await page.waitForURL("**/kegiatan", { timeout: 5000 });
 		console.info("✓ BottomNav hold + drag glass lens switches to nearest tab (/kegiatan)");
@@ -373,6 +377,10 @@ async function main() {
 		);
 		const segDragging = await segList.getAttribute("data-glass-dragging");
 		assert(segDragging === "true", "Hold + drag on Segmented must activate glass lens");
+		await page.waitForTimeout(160);
+		await page.screenshot({
+			path: join(screenshotDir, "eisd-parity-liquid-glass-segmented.png"),
+		});
 		await page.mouse.up();
 		await page.waitForSelector("#manual-qr-token");
 		console.info("✓ Segmented hold + drag glass lens switches to Kode manual");
@@ -636,6 +644,35 @@ async function main() {
 			path: join(screenshotDir, "eisd-parity-kegiatan-desktop-light.png"),
 			fullPage: true,
 		});
+		// Desktop Rail vertical hold + drag liquid-glass lens test
+		const railTrack = hcoPage.locator('aside nav [data-glass-dragging]');
+		const railKegiatanBox = await railTrack
+			.getByRole("button", { name: "Kegiatan" })
+			.boundingBox();
+		const railScanBox = await railTrack
+			.getByRole("button", { name: "Scan" })
+			.boundingBox();
+		assert(railKegiatanBox && railScanBox, "Desktop rail buttons must have boxes");
+		await hcoPage.mouse.move(
+			railKegiatanBox.x + railKegiatanBox.width / 2,
+			railKegiatanBox.y + railKegiatanBox.height / 2,
+		);
+		await hcoPage.mouse.down();
+		await hcoPage.waitForTimeout(140);
+		await hcoPage.mouse.move(
+			railScanBox.x + railScanBox.width / 2,
+			railScanBox.y + railScanBox.height / 2,
+			{ steps: 8 },
+		);
+		const railDragging = await railTrack.getAttribute("data-glass-dragging");
+		assert(railDragging === "true", "Hold + drag on Desktop Rail must activate glass lens");
+		await hcoPage.waitForTimeout(160);
+		await hcoPage.screenshot({
+			path: join(screenshotDir, "eisd-parity-liquid-glass-rail.png"),
+		});
+		await hcoPage.mouse.up();
+		await hcoPage.waitForURL("**/scan", { timeout: 5000 });
+		console.info("✓ Desktop Rail vertical hold + drag glass lens switches to /scan");
 		await hcoPage.goto(`${baseUrl}/kegiatan?segmen=riwayat`, {
 			waitUntil: "networkidle",
 		});
