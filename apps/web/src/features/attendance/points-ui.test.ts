@@ -44,6 +44,7 @@ function load(file: string, modules: Record<string, unknown>) {
 				Page: "Page",
 				AppBarAction: "AppBarAction",
 				Fab: "Fab",
+				RefreshButton: "RefreshButton",
 				ListGroup: "ListGroup",
 				ListRow: "ListRow",
 				ListSkeleton: "ListSkeleton",
@@ -307,6 +308,7 @@ function fixture() {
 				TabsList: "TabsList",
 				TabsTrigger: "TabsTrigger",
 				TabsContent: "TabsContent",
+				RefreshButton: "RefreshButton",
 			},
 		exports,
 		React,
@@ -328,7 +330,7 @@ function fixture() {
 		const found = nodes(tree).find(
 			(node) =>
 				(node.type === "Button" && text(node.children).trim() === label) ||
-				(node.type === "IconAction" &&
+				((node.type === "IconAction" || node.type === "RefreshButton") &&
 					(node.props.tooltip === label || node.props.label === label)),
 		);
 		if (!found) throw Error(`Button missing: ${label}`);
@@ -644,7 +646,7 @@ test("reset/empty selections apply explicitly, preserve SR rows, refresh and res
 		nodes(tree).filter((n) => n.type === "th" && n.props.scope === "row"),
 	).toHaveLength(15);
 	expect(text(tree)).toContain("Tanpa event penilaian");
-	(f.button(tree, "Perbarui rekap").props.onClick as () => void)();
+	(f.button(tree, "Refresh rekap poin").props.onClick as () => void)();
 	tree = f.render();
 	expect(recapInput(f)).toEqual({ periodId: "period-a", selectedEventIds: [] });
 	(f.button(tree, "Reset default").props.onClick as () => void)();

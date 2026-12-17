@@ -1,6 +1,7 @@
 "use client";
 
-import { usePathname, useSearchParams } from "next/navigation";
+import type { Route } from "next";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 
 // Page-level sub-navigation registry. A module registers its tabs; the desktop
@@ -59,41 +60,50 @@ export function usePageSubnav(
 	);
 }
 
-/** Reads a tab id from the URL and writes changes back with history.replaceState.
- * The App Router does not always re-render useSearchParams after replaceState,
- * so the chosen tab is also held locally; a real navigation (e.g. a menu link)
- * that changes the parameter takes precedence again. */
+/** The app router, or null where none is mounted (isolated renders in tests). */
+function useOptionalRouter() {
+	try {
+		// biome-ignore lint/correctness/useHookAtTopLevel: useRouter reads its context first and only then throws when no router is mounted, so hook order is stable
+		return useRouter();
+	} catch {
+		return null;
+	}
+}
+
+/** Reads a tab id from the URL and writes changes back with router.replace.
+ * The chosen tab is held locally only until the router reports the new URL,
+ * so the highlight moves on click without waiting for the server. Because the
+ * router owns the URL, a later menu link to any tab (including the one the
+ * page first loaded on) is a real navigation and wins over the local choice;
+ * history.replaceState alone left the router on a stale URL and broke that. */
 export function useUrlTab<T extends string>(
 	allowed: readonly T[],
 	fallback: T,
 	param = "tab",
 ): [T, (next: T) => void] {
+	const router = useOptionalRouter();
 	const params = useSearchParams();
 	const raw = params?.get(param) ?? null;
-	const [local, setLocal] = useState<{ raw: string | null; value: T } | null>(
-		null,
-	);
+	const [local, setLocal] = useState<T | null>(null);
 	const fromUrl =
 		raw && (allowed as readonly string[]).includes(raw) ? (raw as T) : fallback;
-	// Ignore the local choice once the URL parameter changed by navigation.
+	// The router reached a new URL: the optimistic choice has served its purpose.
+	// biome-ignore lint/correctness/useExhaustiveDependencies: reset only when the URL parameter changes
+	useEffect(() => {
+		setLocal(null);
+	}, [raw]);
 	const value =
-		local &&
-		local.raw === raw &&
-		(allowed as readonly string[]).includes(local.value)
-			? local.value
-			: fromUrl;
+		local && (allowed as readonly string[]).includes(local) ? local : fromUrl;
 	const setValue = useCallback(
 		(next: T) => {
-			setLocal({ raw, value: next });
+			setLocal(next);
 			const url = new URL(window.location.href);
 			url.searchParams.set(param, next);
-			window.history.replaceState(
-				window.history.state,
-				"",
-				`${url.pathname}${url.search}${url.hash}`,
-			);
+			const target = `${url.pathname}${url.search}${url.hash}`;
+			if (router) router.replace(target as Route, { scroll: false });
+			else window.history.replaceState(window.history.state, "", target);
 		},
-		[param, raw],
+		[param, router],
 	);
 	return [value, setValue];
 }

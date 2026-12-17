@@ -1,11 +1,12 @@
 "use client";
 
+import { BottomSheet } from "@resora/ui/components/bottom-sheet";
 import { Checkbox } from "@resora/ui/components/checkbox";
 import { Input } from "@resora/ui/components/input";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { TRPCClientError } from "@trpc/client";
-import { CalendarDays, Pencil } from "lucide-react";
-import { type FormEvent, useEffect, useRef, useState } from "react";
+import { CalendarDays, Pencil, Plus } from "lucide-react";
+import { type FormEvent, useRef, useState } from "react";
 import { toast } from "sonner";
 import { EmptyState } from "@/components/empty-state";
 import {
@@ -13,7 +14,7 @@ import {
 	parseWibDateTimeInput,
 	toWibDateTimeInput,
 } from "@/components/event-feedback";
-import { Page } from "@/components/native/page";
+import { Fab, Page } from "@/components/native/page";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { queryErrorMessage } from "@/utils/request-error";
@@ -37,6 +38,7 @@ export function CleanDormManagement({
 	type Period = NonNullable<typeof management.data>["periods"][number];
 	const [editing, setEditing] = useState<Period | null>(null);
 	const [formKey, setFormKey] = useState(0);
+	const [sheetOpen, setSheetOpen] = useState(false);
 	const nameInput = useRef<HTMLInputElement>(null);
 	const [feedback, setFeedback] = useState<{
 		error: boolean;
@@ -47,12 +49,16 @@ export function CleanDormManagement({
 	const update = useMutation(api.updatePeriod.mutationOptions());
 	const pending = create.isPending || update.isPending;
 
-	useEffect(() => {
-		if (editing) nameInput.current?.focus();
-	}, [editing]);
-
 	function openForm(period: Period | null) {
 		setEditing(period);
+		setFormKey((current) => current + 1);
+		setFeedback(null);
+		setSheetOpen(true);
+	}
+
+	function closeForm() {
+		setSheetOpen(false);
+		setEditing(null);
 		setFormKey((current) => current + 1);
 		setFeedback(null);
 	}
@@ -98,7 +104,7 @@ export function CleanDormManagement({
 				await create.mutateAsync({ ...fields, buildingIds });
 			}
 			await client.invalidateQueries({ queryKey: api.pathKey() });
-			openForm(null);
+			closeForm();
 			toast.success("Periode disimpan.");
 		} catch (error) {
 			const code = error instanceof TRPCClientError ? error.data?.code : null;
@@ -120,6 +126,15 @@ export function CleanDormManagement({
 			title="Kelola periode inspeksi"
 			subtitle="Jadwal dan cakupan kamar inspeksi kebersihan"
 			back={isSr ? "/kebersihan-kamar" : "/dashboard"}
+			fab={
+				!management.isError && management.data ? (
+					<Fab
+						icon={<Plus aria-hidden="true" />}
+						label="Tambah periode"
+						onClick={() => openForm(null)}
+					/>
+				) : undefined
+			}
 		>
 			<div className="grid w-full min-w-0 grid-cols-[minmax(0,1fr)] gap-4">
 				{management.isPending && <CleanDormLoading label="Memuat periode…" />}
@@ -134,159 +149,7 @@ export function CleanDormManagement({
 					<CleanDormError message="Anda tidak memiliki akses kelola periode." />
 				)}
 				{!management.isError && management.data && (
-					<div className="grid min-w-0 items-start gap-6 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
-						<Card className="resora-panel min-w-0">
-							<CardHeader className="border-border border-b pb-5">
-								<h2>{editing ? "Ubah periode" : "Tambah periode"}</h2>
-							</CardHeader>
-							<CardContent>
-								<form
-									key={formKey}
-									className="grid max-w-[var(--form-max-width)] gap-5"
-									onSubmit={submit}
-								>
-									<label
-										className="grid gap-2 text-label"
-										htmlFor="clean-dorm-period-name"
-									>
-										Nama periode
-										<Input
-											ref={nameInput}
-											id="clean-dorm-period-name"
-											name="name"
-											defaultValue={editing?.name}
-											maxLength={120}
-											required
-										/>
-									</label>
-									<div className="grid min-w-0 gap-4 sm:grid-cols-2">
-										<label
-											className="grid min-w-0 gap-2 text-label"
-											htmlFor="clean-dorm-period-start"
-										>
-											Mulai (WIB)
-											<Input
-												id="clean-dorm-period-start"
-												name="startsAt"
-												type="datetime-local"
-												step={1}
-												defaultValue={
-													editing
-														? toWibDateTimeInput(editing.startsAt, true)
-														: ""
-												}
-												required
-											/>
-										</label>
-										<label
-											className="grid min-w-0 gap-2 text-label"
-											htmlFor="clean-dorm-period-end"
-										>
-											Selesai (WIB)
-											<Input
-												id="clean-dorm-period-end"
-												name="endsAt"
-												type="datetime-local"
-												step={1}
-												defaultValue={
-													editing
-														? toWibDateTimeInput(editing.endsAt, true)
-														: ""
-												}
-												aria-invalid={dateError || undefined}
-												aria-describedby={
-													dateError ? "clean-dorm-date-error" : undefined
-												}
-												required
-											/>
-										</label>
-										{dateError && (
-											<p
-												id="clean-dorm-date-error"
-												role="alert"
-												className="text-body text-danger sm:col-span-2"
-											>
-												{feedback.text}
-											</p>
-										)}
-									</div>
-									{!editing && (
-										<fieldset
-											className="min-w-0 space-y-3"
-											aria-describedby={
-												buildingError
-													? "clean-dorm-building-hint clean-dorm-building-error"
-													: "clean-dorm-building-hint"
-											}
-										>
-											<legend className="text-subtitle">
-												Gedung yang diperiksa
-											</legend>
-											<p
-												id="clean-dorm-building-hint"
-												className="text-body text-muted-foreground"
-											>
-												Periode mencakup semua kamar yang terdaftar di gedung
-												yang dipilih saat disimpan.
-											</p>
-											<div className="grid grid-cols-2 gap-x-3 gap-y-1 sm:grid-cols-3">
-												{management.data.buildings.map((building) => (
-													<label
-														key={building.id}
-														htmlFor={`clean-dorm-building-${building.id}`}
-														className="flex min-h-11 min-w-0 items-center gap-2 rounded-lg px-2 text-body hover:bg-surface-subtle"
-													>
-														<Checkbox
-															id={`clean-dorm-building-${building.id}`}
-															className="rounded"
-															name="buildingIds"
-															value={building.id}
-														/>
-														<span className="wrap-break-word min-w-0">
-															{building.name}
-															{building.classification && (
-																<span className="block font-normal text-caption text-muted-foreground">
-																	{building.classification === "male"
-																		? "Putra"
-																		: "Putri"}
-																</span>
-															)}
-														</span>
-													</label>
-												))}
-											</div>
-											{buildingError && (
-												<p
-													id="clean-dorm-building-error"
-													role="alert"
-													className="text-body text-danger"
-												>
-													{feedback.text}
-												</p>
-											)}
-										</fieldset>
-									)}
-									<div className="flex flex-wrap gap-2">
-										<Button
-											type="submit"
-											loading={pending}
-											className="w-full sm:w-auto"
-										>
-											{pending ? "Menyimpan…" : "Simpan periode"}
-										</Button>
-										{editing && (
-											<Button
-												variant="outline"
-												disabled={pending}
-												onClick={() => openForm(null)}
-											>
-												Batal
-											</Button>
-										)}
-									</div>
-								</form>
-							</CardContent>
-						</Card>
+					<>
 						<Card className="resora-panel min-w-0">
 							<CardHeader className="flex items-center gap-3 border-border border-b pb-5">
 								<CalendarDays
@@ -301,6 +164,7 @@ export function CleanDormManagement({
 										compact
 										variant="calendar"
 										title="Belum ada periode inspeksi."
+										description="Ketuk Tambah periode untuk membuat jadwal inspeksi pertama."
 									/>
 								) : (
 									<ul className="divide-y divide-border">
@@ -338,7 +202,152 @@ export function CleanDormManagement({
 								)}
 							</CardContent>
 						</Card>
-					</div>
+						<BottomSheet
+							open={sheetOpen}
+							onOpenChange={(open) => {
+								if (!open) closeForm();
+							}}
+							title={editing ? "Ubah periode" : "Tambah periode"}
+						>
+							<form key={formKey} className="grid gap-5" onSubmit={submit}>
+								<label
+									className="grid gap-2 text-label"
+									htmlFor="clean-dorm-period-name"
+								>
+									Nama periode
+									<Input
+										ref={nameInput}
+										id="clean-dorm-period-name"
+										name="name"
+										defaultValue={editing?.name}
+										maxLength={120}
+										required
+									/>
+								</label>
+								<div className="grid min-w-0 gap-4 sm:grid-cols-2">
+									<label
+										className="grid min-w-0 gap-2 text-label"
+										htmlFor="clean-dorm-period-start"
+									>
+										Mulai (WIB)
+										<Input
+											id="clean-dorm-period-start"
+											name="startsAt"
+											type="datetime-local"
+											step={1}
+											defaultValue={
+												editing
+													? toWibDateTimeInput(editing.startsAt, true)
+													: ""
+											}
+											required
+										/>
+									</label>
+									<label
+										className="grid min-w-0 gap-2 text-label"
+										htmlFor="clean-dorm-period-end"
+									>
+										Selesai (WIB)
+										<Input
+											id="clean-dorm-period-end"
+											name="endsAt"
+											type="datetime-local"
+											step={1}
+											defaultValue={
+												editing ? toWibDateTimeInput(editing.endsAt, true) : ""
+											}
+											aria-invalid={dateError || undefined}
+											aria-describedby={
+												dateError ? "clean-dorm-date-error" : undefined
+											}
+											required
+										/>
+									</label>
+									{dateError && (
+										<p
+											id="clean-dorm-date-error"
+											role="alert"
+											className="text-body text-danger sm:col-span-2"
+										>
+											{feedback.text}
+										</p>
+									)}
+								</div>
+								{!editing && (
+									<fieldset
+										className="min-w-0 space-y-3"
+										aria-describedby={
+											buildingError
+												? "clean-dorm-building-hint clean-dorm-building-error"
+												: "clean-dorm-building-hint"
+										}
+									>
+										<legend className="text-subtitle">
+											Gedung yang diperiksa
+										</legend>
+										<p
+											id="clean-dorm-building-hint"
+											className="text-body text-muted-foreground"
+										>
+											Periode mencakup semua kamar yang terdaftar di gedung yang
+											dipilih saat disimpan.
+										</p>
+										<div className="grid grid-cols-2 gap-x-3 gap-y-1 sm:grid-cols-3">
+											{management.data.buildings.map((building) => (
+												<label
+													key={building.id}
+													htmlFor={`clean-dorm-building-${building.id}`}
+													className="flex min-h-11 min-w-0 items-center gap-2 rounded-lg px-2 text-body hover:bg-surface-subtle"
+												>
+													<Checkbox
+														id={`clean-dorm-building-${building.id}`}
+														className="rounded"
+														name="buildingIds"
+														value={building.id}
+													/>
+													<span className="wrap-break-word min-w-0">
+														{building.name}
+														{building.classification && (
+															<span className="block font-normal text-caption text-muted-foreground">
+																{building.classification === "male"
+																	? "Putra"
+																	: "Putri"}
+															</span>
+														)}
+													</span>
+												</label>
+											))}
+										</div>
+										{buildingError && (
+											<p
+												id="clean-dorm-building-error"
+												role="alert"
+												className="text-body text-danger"
+											>
+												{feedback.text}
+											</p>
+										)}
+									</fieldset>
+								)}
+								<div className="flex flex-wrap gap-2">
+									<Button
+										type="submit"
+										loading={pending}
+										className="w-full sm:w-auto"
+									>
+										{pending ? "Menyimpan…" : "Simpan periode"}
+									</Button>
+									<Button
+										variant="outline"
+										disabled={pending}
+										onClick={closeForm}
+									>
+										Batal
+									</Button>
+								</div>
+							</form>
+						</BottomSheet>
+					</>
 				)}
 			</div>
 		</Page>

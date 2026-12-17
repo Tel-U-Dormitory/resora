@@ -2,31 +2,23 @@
 
 import { Input } from "@resora/ui/components/input";
 import { Label } from "@resora/ui/components/label";
-import { Select } from "@resora/ui/components/select";
 import { Textarea } from "@resora/ui/components/textarea";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
 	ArrowDown,
-	ArrowLeft,
 	ArrowUp,
 	Calendar,
-	EyeOff,
-	ImagePlus,
 	Images,
 	Play,
 	Plus,
-	RefreshCw,
-	Search,
-	Send,
-	Star,
 	Trash2,
 	Video,
 } from "lucide-react";
 import type { Route } from "next";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
+import { ChipTabs } from "@/components/native/chip-tabs";
 import {
 	ListGroup,
 	ListMessage,
@@ -34,20 +26,24 @@ import {
 	ListSkeleton,
 	SectionLabel,
 } from "@/components/native/list";
-import { AppBarAction, Fab, Page } from "@/components/native/page";
+import { Fab, Page, RefreshButton } from "@/components/native/page";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { IconAction } from "@/components/ui/icon-action";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import {
-	ImageUploadError,
-	prepareImageForUpload,
-	putToPresignedUrl,
-} from "@/utils/image-upload";
 import { trpc, trpcClient } from "@/utils/trpc";
 import { useDebouncedValue } from "@/utils/use-debounced-value";
-import { StatusPill } from "./cms-list";
 import { CmsMediaPickerSheet } from "./cms-media-picker";
+import {
+	type CmsEditorImage,
+	CmsImageField,
+	CmsNav,
+	CmsPublishBar,
+	EditorCard,
+	FieldHint,
+	SearchField,
+	StatusPill,
+} from "./cms-shared";
 import {
 	CMS_MAX_IMAGES,
 	CMS_STATUSES,
@@ -61,12 +57,7 @@ import {
 	statusLabel,
 	toParagraphs,
 } from "./cms-ui";
-
-type ActivityImage = {
-	mediaId: string;
-	altText: string;
-	previewUrl: string | null;
-};
+import { uploadCmsImage, uploadCmsVideo } from "./cms-upload";
 
 type ActivityVideoDraft =
 	| {
@@ -87,30 +78,12 @@ type ActivityDraft = {
 	summary: string;
 	startsAtLocal: string;
 	description: string;
-	media: ActivityImage[];
+	media: CmsEditorImage[];
 	videos: ActivityVideoDraft[];
 };
 
 const MAX_ACTIVITY_VIDEOS = 3;
-const MAX_VIDEO_BYTES = 100 * 1024 * 1024;
-
-async function uploadActivityVideo(file: File) {
-	if (file.type && file.type !== "video/mp4") {
-		throw new Error("Hanya file video MP4 (H.264/AAC) yang didukung.");
-	}
-	if (file.size > MAX_VIDEO_BYTES) {
-		throw new Error("Ukuran video melebihi batas maksimum 100 MB.");
-	}
-	const intent = await trpcClient.cms.createVideoUploadIntent.mutate({
-		contentType: "video/mp4",
-	});
-	if (!(await putToPresignedUrl(intent.upload, file))) {
-		throw new Error("Video gagal diunggah. Periksa koneksi lalu coba lagi.");
-	}
-	return trpcClient.cms.completeVideoUpload.mutate({
-		uploadIntentId: intent.uploadIntentId,
-	});
-}
+const ACTIVITY_PAGE_SIZE = 20;
 
 function isoToWibLocalInput(iso: string | Date | null | undefined) {
 	if (!iso) return "";
@@ -126,47 +99,41 @@ function wibLocalInputToIso(localValue: string) {
 	return `${trimmed}:00+07:00`;
 }
 
-async function uploadActivityImage(file: File) {
-	const blob = await prepareImageForUpload(file, "Gambar kegiatan");
-	const intent = await trpcClient.cms.createUploadIntent.mutate({
-		contentType: "image/jpeg",
-	});
-	if (!(await putToPresignedUrl(intent.upload, blob))) {
-		throw new ImageUploadError(
-			"Gambar gagal diunggah. Periksa koneksi lalu coba lagi.",
-		);
-	}
-	return trpcClient.cms.completeUpload.mutate({
-		uploadIntentId: intent.uploadIntentId,
-	});
-}
+const STATUS_TABS = [
+	{ value: "" as const, label: "Semua" },
+	...CMS_STATUSES.map((code) => ({ value: code, label: statusLabel(code) })),
+] as const;
 
 export function CmsActivityList() {
 	const queryClient = useQueryClient();
 	const [search, setSearch] = useState("");
 	const [status, setStatus] = useState<CmsStatus | "">("");
+	const [page, setPage] = useState(0);
 	const query = useDebouncedValue(search.trim());
 
 	const listQuery = useQuery({
 		...trpc.cms.activities.queryOptions({
 			query: query.length ? query : undefined,
 			status: status || undefined,
-			limit: 30,
-			offset: 0,
+			limit: ACTIVITY_PAGE_SIZE,
+			offset: page * ACTIVITY_PAGE_SIZE,
 		}),
 		meta: { errorHandledLocally: true },
 	});
 
 	const items = listQuery.data?.items ?? [];
+	const total = listQuery.data?.total ?? 0;
+	const totalPages = Math.max(1, Math.ceil(total / ACTIVITY_PAGE_SIZE));
+	const hasFilters = Boolean(search || status);
 
 	return (
 		<Page
-			title="Kegiatan Editorial Website"
-			subtitle="Kelola agenda & dokumentasi kegiatan manual untuk landing page (tanpa Events operasional)"
+			title="Kegiatan"
+			subtitle="Agenda dan dokumentasi kegiatan yang tampil di website asrama"
+			toolbar={<CmsNav />}
 			actions={
-				<AppBarAction
-					label="Perbarui daftar kegiatan"
-					icon={<RefreshCw aria-hidden="true" />}
+				<RefreshButton
+					label="Refresh daftar kegiatan"
 					onClick={() =>
 						void queryClient.invalidateQueries({
 							queryKey: trpc.cms.pathKey(),
@@ -182,75 +149,115 @@ export function CmsActivityList() {
 				/>
 			}
 		>
-			<div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-				<Link
-					href="/cms"
-					className="inline-flex items-center gap-1.5 text-body text-link underline"
-				>
-					<ArrowLeft className="h-4 w-4" aria-hidden="true" />
-					Kembali ke CMS
-				</Link>
-				<div className="flex flex-wrap items-center gap-2">
-					<div className="relative">
-						<Search
-							size={15}
-							aria-hidden="true"
-							className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-muted-foreground"
-						/>
-						<Input
-							aria-label="Cari kegiatan"
-							placeholder="Cari judul kegiatan…"
-							className="pl-8"
-							value={search}
-							onChange={(e) => setSearch(e.target.value)}
-						/>
-					</div>
-					<Select
-						aria-label="Filter status kegiatan"
-						value={status}
-						onChange={(e) => setStatus(e.target.value as CmsStatus | "")}
-					>
-						<option value="">Semua status</option>
-						{CMS_STATUSES.map((s) => (
-							<option key={s} value={s}>
-								{statusLabel(s)}
-							</option>
-						))}
-					</Select>
-				</div>
+			<div className="flex flex-col gap-3">
+				<SearchField
+					label="Cari kegiatan"
+					placeholder="Cari judul kegiatan…"
+					value={search}
+					onChange={(value) => {
+						setSearch(value);
+						setPage(0);
+					}}
+				/>
+				<ChipTabs
+					label="Status kegiatan"
+					value={status}
+					options={STATUS_TABS}
+					onValueChange={(value) => {
+						setStatus(value);
+						setPage(0);
+					}}
+				/>
 			</div>
 
-			<SectionLabel>
-				Daftar kegiatan ({listQuery.data?.total ?? 0})
-			</SectionLabel>
-
 			{listQuery.isPending ? (
-				<ListSkeleton rows={5} />
+				<ListSkeleton rows={5} label="Memuat kegiatan…" />
 			) : listQuery.isError ? (
 				<ListMessage
-					tone="danger"
-					title="Gagal memuat kegiatan"
+					alert
+					title="Kegiatan belum bisa dimuat"
 					description={cmsErrorMessage(listQuery.error)}
+					action={
+						<Button variant="outline" onClick={() => void listQuery.refetch()}>
+							Coba lagi
+						</Button>
+					}
 				/>
 			) : items.length === 0 ? (
 				<ListMessage
-					title="Belum ada kegiatan editorial"
-					description="Klik tombol tambah untuk menulis kegiatan baru."
+					icon={<Calendar />}
+					title={
+						hasFilters ? "Tidak ada kegiatan yang cocok" : "Belum ada kegiatan"
+					}
+					description={
+						hasFilters
+							? "Ubah kata kunci atau status untuk melihat kegiatan lain."
+							: "Tambahkan kegiatan pertama untuk ditampilkan di website."
+					}
+					action={
+						hasFilters ? (
+							<Button
+								variant="tonal"
+								size="sm"
+								onClick={() => {
+									setSearch("");
+									setStatus("");
+									setPage(0);
+								}}
+							>
+								Hapus filter
+							</Button>
+						) : undefined
+					}
 				/>
 			) : (
-				<ListGroup>
-					{items.map((item) => (
-						<ListRow
-							key={item.id}
-							href={`/cms/events/${item.id}` as Route}
-							leading={<Calendar className="h-5 w-5 text-muted-foreground" />}
-							title={item.title}
-							supporting={item.summary ?? "Tanpa ringkasan"}
-							meta={`Mulai: ${formatWib(item.startsAt)} · v${item.version}`}
-							trailing={<StatusPill status={item.status} />}
-						/>
-					))}
-				</ListGroup>
+				<section aria-labelledby="cms-activity-label" className="space-y-2">
+					<SectionLabel id="cms-activity-label">{total} kegiatan</SectionLabel>
+					<ListGroup label="Daftar kegiatan">
+						{items.map((item) => (
+							<ListRow
+								key={item.id}
+								href={`/cms/events/${item.id}` as Route}
+								leading={<Calendar />}
+								tone="primary"
+								overline={`Mulai ${formatWib(item.startsAt)}`}
+								title={item.title}
+								supporting={item.summary ?? "Tanpa ringkasan"}
+								trailing={<StatusPill status={item.status} />}
+								chevron
+							/>
+						))}
+					</ListGroup>
+				</section>
+			)}
+
+			{totalPages > 1 && (
+				<nav
+					aria-label="Halaman daftar kegiatan"
+					className="flex items-center justify-between gap-3 text-body"
+				>
+					<span className="text-muted-foreground tabular-nums">
+						Halaman {page + 1} dari {totalPages}
+					</span>
+					<div className="flex gap-2">
+						<Button
+							variant="outline"
+							size="sm"
+							disabled={page === 0}
+							onClick={() => setPage((value) => value - 1)}
+						>
+							Sebelumnya
+						</Button>
+						<Button
+							variant="outline"
+							size="sm"
+							disabled={page + 1 >= totalPages}
+							onClick={() => setPage((value) => value + 1)}
+						>
+							Berikutnya
+						</Button>
+					</div>
+				</nav>
 			)}
 		</Page>
 	);
@@ -274,10 +281,11 @@ export function CmsActivityEditor({ contentId }: { contentId?: string }) {
 	const [createdTarget, setCreatedTarget] = useState<EditorDraftTarget | null>(
 		null,
 	);
-	const [pickerOpen, setPickerOpen] = useState(false);
+	const [attempted, setAttempted] = useState(false);
+	const [videoPickerOpen, setVideoPickerOpen] = useState(false);
 	const [uploading, setUploading] = useState(0);
+	const [uploadPercent, setUploadPercent] = useState(0);
 	const [youtubeInput, setYoutubeInput] = useState("");
-	const fileInput = useRef<HTMLInputElement>(null);
 	const videoInput = useRef<HTMLInputElement>(null);
 	const loadedVersion = useRef<number | null>(null);
 
@@ -287,6 +295,20 @@ export function CmsActivityEditor({ contentId }: { contentId?: string }) {
 		meta: { errorHandledLocally: true },
 	});
 	const detail = detailQuery.data;
+
+	// Apply the server's answer at once (new version/status), so the buttons are
+	// usable right away; the background refetch only fills in names and history.
+	function patchDetail(patch: {
+		version: number;
+		status?: "DRAFT" | "PUBLISHED" | "UNPUBLISHED";
+	}) {
+		if (!contentId) return;
+		loadedVersion.current = patch.version;
+		queryClient.setQueryData(
+			trpc.cms.activityDetail.queryKey({ contentId }),
+			(old) => (old ? { ...old, ...patch } : old),
+		);
+	}
 
 	useEffect(() => {
 		if (!detail || loadedVersion.current === detail.version) return;
@@ -372,12 +394,26 @@ export function CmsActivityEditor({ contentId }: { contentId?: string }) {
 		return null;
 	}
 
+	// Shows the inline errors and moves focus to the first field to fix.
+	function reportProblem(problem: string) {
+		toast.error(problem);
+		setTab("write");
+		setAttempted(true);
+		const field =
+			draft.title.trim().length < 3
+				? "act-title"
+				: draft.description.trim()
+					? null
+					: "act-desc";
+		if (field)
+			requestAnimationFrame(() => document.getElementById(field)?.focus());
+	}
+
 	const saveMutation = useMutation({
 		mutationFn: async () => {
 			const problem = validate();
 			if (problem) {
-				toast.error(problem);
-				setTab("write");
+				reportProblem(problem);
 				return null;
 			}
 			const data = buildPayload();
@@ -391,6 +427,7 @@ export function CmsActivityEditor({ contentId }: { contentId?: string }) {
 				onTargetChange: (next) => {
 					if (!contentId) setCreatedTarget(next);
 					loadedVersion.current = next.version;
+					patchDetail({ version: next.version });
 				},
 				onBaselineSynced: () => setBaseline(draft),
 			});
@@ -401,7 +438,8 @@ export function CmsActivityEditor({ contentId }: { contentId?: string }) {
 			toast.success(
 				contentId ? "Perubahan kegiatan disimpan." : "Draft kegiatan disimpan.",
 			);
-			await invalidate();
+			patchDetail({ version: saved.version });
+			void invalidate();
 			if (!contentId) router.replace(`/cms/events/${saved.id}` as Route);
 		},
 		onError: (error) => toast.error(cmsErrorMessage(error)),
@@ -411,8 +449,7 @@ export function CmsActivityEditor({ contentId }: { contentId?: string }) {
 		mutationFn: async () => {
 			const problem = validate();
 			if (problem) {
-				toast.error(problem);
-				setTab("write");
+				reportProblem(problem);
 				return null;
 			}
 			const data = buildPayload();
@@ -427,16 +464,18 @@ export function CmsActivityEditor({ contentId }: { contentId?: string }) {
 				onTargetChange: (next) => {
 					if (!contentId) setCreatedTarget(next);
 					loadedVersion.current = next.version;
+					patchDetail({ version: next.version });
 				},
 				onBaselineSynced: () => setBaseline(draft),
 			});
-			return target.id;
+			return target;
 		},
-		onSuccess: async (id) => {
-			if (!id) return;
+		onSuccess: (target) => {
+			if (!target) return;
 			toast.success("Kegiatan diterbitkan ke website.");
-			await invalidate();
-			if (!contentId) router.replace(`/cms/events/${id}` as Route);
+			patchDetail({ version: target.version, status: "PUBLISHED" });
+			void invalidate();
+			if (!contentId) router.replace(`/cms/events/${target.id}` as Route);
 		},
 		onError: async (error) => {
 			if (error instanceof PublishAfterCreateError) {
@@ -461,7 +500,26 @@ export function CmsActivityEditor({ contentId }: { contentId?: string }) {
 		onSuccess: async (res) => {
 			if (!res) return;
 			toast.success("Kegiatan ditarik dari website.");
-			await invalidate();
+			patchDetail({ version: res.version, status: "UNPUBLISHED" });
+			void invalidate();
+		},
+		onError: (error) => toast.error(cmsErrorMessage(error)),
+	});
+
+	const deleteMutation = useMutation({
+		mutationFn: async (confirmation: string | undefined) => {
+			if (!currentTarget) return null;
+			return trpcClient.cms.deleteContent.mutate({
+				contentId: currentTarget.id,
+				expectedVersion: currentTarget.version,
+				confirmation,
+			});
+		},
+		onSuccess: async (res) => {
+			if (!res) return;
+			toast.success("Kegiatan dihapus.");
+			router.replace("/cms/events" as Route);
+			void invalidate();
 		},
 		onError: (error) => toast.error(cmsErrorMessage(error)),
 	});
@@ -472,7 +530,11 @@ export function CmsActivityEditor({ contentId }: { contentId?: string }) {
 		for (const file of [...files].slice(0, Math.max(0, room))) {
 			setUploading((n) => n + 1);
 			try {
-				const uploaded = await uploadActivityImage(file);
+				const uploaded = await uploadCmsImage(
+					file,
+					"Gambar kegiatan",
+					(_stage, percent) => setUploadPercent(percent),
+				);
 				setDraft((prev) => ({
 					...prev,
 					media: [
@@ -490,7 +552,6 @@ export function CmsActivityEditor({ contentId }: { contentId?: string }) {
 				setUploading((n) => n - 1);
 			}
 		}
-		if (fileInput.current) fileInput.current.value = "";
 	}
 
 	async function handleVideoFiles(files: FileList | null) {
@@ -499,7 +560,9 @@ export function CmsActivityEditor({ contentId }: { contentId?: string }) {
 		for (const file of [...files].slice(0, Math.max(0, room))) {
 			setUploading((n) => n + 1);
 			try {
-				const uploaded = await uploadActivityVideo(file);
+				const uploaded = await uploadCmsVideo(file, (_stage, percent) =>
+					setUploadPercent(percent),
+				);
 				setDraft((prev) => ({
 					...prev,
 					videos: [
@@ -554,81 +617,65 @@ export function CmsActivityEditor({ contentId }: { contentId?: string }) {
 		});
 	}
 
-	function moveImage(index: number, target: number) {
-		setDraft((prev) => {
-			const next = [...prev.media];
-			const [moved] = next.splice(index, 1);
-			if (!moved) return prev;
-			next.splice(target, 0, moved);
-			return { ...prev, media: next };
-		});
-	}
-
 	const busy =
 		saveMutation.isPending ||
 		publishMutation.isPending ||
 		unpublishMutation.isPending ||
+		deleteMutation.isPending ||
 		uploading > 0;
 	const paragraphs = useMemo(
 		() => toParagraphs(draft.description),
 		[draft.description],
 	);
 
-	return (
-		<Page
-			title={contentId ? "Edit Kegiatan" : "Kegiatan Baru"}
-			subtitle="Konten editorial kegiatan untuk landing page (foto & teks; video menyusul P07)"
-		>
-			<div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-				<Link
-					href={"/cms/events" as Route}
-					className="inline-flex items-center gap-1.5 text-body text-link underline"
-				>
-					<ArrowLeft className="h-4 w-4" aria-hidden="true" />
-					Kembali ke daftar kegiatan
-				</Link>
-				<div className="flex flex-wrap items-center gap-2">
-					{detail && <StatusPill status={detail.status} />}
-					<Button
-						type="button"
-						variant="outline"
-						disabled={busy}
-						loading={saveMutation.isPending}
-						onClick={() => saveMutation.mutate()}
-					>
-						Simpan draft
-					</Button>
-					{detail?.status === "PUBLISHED" ? (
+	const pageTitle = contentId ? "Edit kegiatan" : "Kegiatan baru";
+	if (contentId && detailQuery.isPending)
+		return (
+			<Page title={pageTitle} back={"/cms/events" as Route}>
+				<ListSkeleton rows={4} label="Memuat kegiatan…" />
+			</Page>
+		);
+	if (contentId && detailQuery.isError)
+		return (
+			<Page title={pageTitle} back={"/cms/events" as Route}>
+				<ListMessage
+					alert
+					title="Kegiatan belum bisa dimuat"
+					description={cmsErrorMessage(detailQuery.error)}
+					action={
 						<Button
-							type="button"
 							variant="outline"
-							disabled={busy}
-							loading={unpublishMutation.isPending}
-							leftIcon={<EyeOff size={15} aria-hidden="true" />}
-							onClick={() => unpublishMutation.mutate()}
+							onClick={() => void detailQuery.refetch()}
 						>
-							Tarik dari website
+							Coba lagi
 						</Button>
-					) : (
-						<Button
-							type="button"
-							disabled={busy}
-							loading={publishMutation.isPending}
-							leftIcon={<Send size={15} aria-hidden="true" />}
-							onClick={() => publishMutation.mutate()}
-						>
-							Terbitkan
-						</Button>
-					)}
-				</div>
-			</div>
+					}
+				/>
+			</Page>
+		);
 
+	const status = detail?.status ?? "DRAFT";
+	const titleError =
+		attempted && draft.title.trim().length < 3
+			? "Judul minimal 3 karakter."
+			: null;
+	const startsError =
+		attempted && !wibLocalInputToIso(draft.startsAtLocal)
+			? "Tanggal dan waktu mulai wajib diisi."
+			: null;
+	const descriptionError =
+		attempted && !draft.description.trim()
+			? "Deskripsi kegiatan wajib diisi."
+			: null;
+
+	return (
+		<Page title={pageTitle} back={"/cms/events" as Route} task>
 			<Tabs
 				value={tab}
 				onValueChange={(value) => setTab(value as "write" | "preview")}
 			>
-				<TabsList className="mb-4">
-					<TabsTrigger value="write">Editor</TabsTrigger>
+				<TabsList aria-label="Mode editor kegiatan">
+					<TabsTrigger value="write">Tulis</TabsTrigger>
 					<TabsTrigger value="preview">Pratinjau</TabsTrigger>
 				</TabsList>
 			</Tabs>
@@ -646,6 +693,16 @@ export function CmsActivityEditor({ contentId }: { contentId?: string }) {
 						{draft.summary.trim() && (
 							<p className="text-body text-text-secondary">{draft.summary}</p>
 						)}
+						{draft.media[0]?.previewUrl && (
+							// biome-ignore lint/performance/noImgElement: private signed preview
+							<img
+								loading="lazy"
+								decoding="async"
+								src={draft.media[0].previewUrl}
+								alt={draft.media[0].altText}
+								className="w-full max-w-2xl rounded-xl object-cover"
+							/>
+						)}
 						<div className="space-y-3">
 							{paragraphs.map((p, i) => (
 								<p key={`${i}-${p.slice(0, 12)}`} className="text-body">
@@ -657,180 +714,90 @@ export function CmsActivityEditor({ contentId }: { contentId?: string }) {
 				</Card>
 			) : (
 				<div className="space-y-4">
-					<div className="space-y-1.5">
-						<Label htmlFor="act-title">Judul kegiatan</Label>
-						<Input
-							id="act-title"
-							maxLength={200}
-							value={draft.title}
-							onChange={(e) =>
-								setDraft((prev) => ({ ...prev, title: e.target.value }))
-							}
-						/>
-					</div>
-
-					<div className="space-y-1.5">
-						<Label htmlFor="act-starts">Tanggal & waktu mulai (WIB)</Label>
-						<Input
-							id="act-starts"
-							type="datetime-local"
-							value={draft.startsAtLocal}
-							onChange={(e) =>
-								setDraft((prev) => ({ ...prev, startsAtLocal: e.target.value }))
-							}
-						/>
-					</div>
-
-					<div className="space-y-1.5">
-						<Label htmlFor="act-summary">Ringkasan (opsional)</Label>
-						<Textarea
-							id="act-summary"
-							rows={2}
-							maxLength={400}
-							value={draft.summary}
-							onChange={(e) =>
-								setDraft((prev) => ({ ...prev, summary: e.target.value }))
-							}
-						/>
-					</div>
-
-					<div className="space-y-1.5">
-						<Label htmlFor="act-desc">Deskripsi kegiatan (plain text)</Label>
-						<Textarea
-							id="act-desc"
-							rows={10}
-							maxLength={50_000}
-							value={draft.description}
-							onChange={(e) =>
-								setDraft((prev) => ({ ...prev, description: e.target.value }))
-							}
-						/>
-					</div>
-
-					<fieldset className="space-y-3">
-						<legend className="text-label">
-							Foto kegiatan ({draft.media.length}/{CMS_MAX_IMAGES}, foto pertama
-							menjadi cover)
-						</legend>
-						{draft.media.length > 0 && (
-							<ul className="grid gap-3 sm:grid-cols-2">
-								{draft.media.map((item, index) => (
-									<li
-										key={item.mediaId}
-										className="space-y-2 rounded-xl border border-border bg-surface p-2.5"
-									>
-										<div className="relative aspect-video overflow-hidden rounded-lg bg-surface-subtle">
-											{item.previewUrl ? (
-												// biome-ignore lint/performance/noImgElement: private signed preview
-												<img
-													src={item.previewUrl}
-													alt={item.altText || `Foto ${index + 1}`}
-													className="h-full w-full object-cover"
-												/>
-											) : (
-												<div className="flex h-full items-center justify-center text-caption text-muted-foreground">
-													Tanpa pratinjau
-												</div>
-											)}
-											{index === 0 && (
-												<span className="absolute top-2 left-2 rounded-md bg-black/65 px-2 py-0.5 text-caption text-white">
-													Cover
-												</span>
-											)}
-										</div>
-										<Input
-											placeholder="Teks alternatif gambar"
-											maxLength={200}
-											value={item.altText}
-											onChange={(e) =>
-												setDraft((prev) => ({
-													...prev,
-													media: prev.media.map((m) =>
-														m.mediaId === item.mediaId
-															? { ...m, altText: e.target.value }
-															: m,
-													),
-												}))
-											}
-										/>
-										<div className="flex justify-end gap-1">
-											{index > 0 && (
-												<IconAction
-													label="Jadikan cover"
-													tooltip="Jadikan cover"
-													icon={<Star size={15} aria-hidden="true" />}
-													onClick={() => moveImage(index, 0)}
-												/>
-											)}
-											<IconAction
-												label="Geser ke atas"
-												tooltip="Geser ke atas"
-												disabled={index === 0}
-												icon={<ArrowUp size={15} aria-hidden="true" />}
-												onClick={() => moveImage(index, index - 1)}
-											/>
-											<IconAction
-												label="Geser ke bawah"
-												tooltip="Geser ke bawah"
-												disabled={index === draft.media.length - 1}
-												icon={<ArrowDown size={15} aria-hidden="true" />}
-												onClick={() => moveImage(index, index + 1)}
-											/>
-											<IconAction
-												label="Lepas foto"
-												tooltip="Lepas foto"
-												tone="danger"
-												icon={<Trash2 size={15} aria-hidden="true" />}
-												onClick={() =>
-													setDraft((prev) => ({
-														...prev,
-														media: prev.media.filter(
-															(m) => m.mediaId !== item.mediaId,
-														),
-													}))
-												}
-											/>
-										</div>
-									</li>
-								))}
-							</ul>
-						)}
-						<input
-							ref={fileInput}
-							type="file"
-							accept="image/jpeg,image/png,image/webp"
-							multiple
-							className="sr-only"
-							onChange={(e) => void handleFiles(e.target.files)}
-						/>
-						<div className="flex flex-wrap gap-2">
-							<Button
-								type="button"
-								variant="outline"
-								leftIcon={<ImagePlus size={16} aria-hidden="true" />}
-								loading={uploading > 0}
-								disabled={busy || draft.media.length >= CMS_MAX_IMAGES}
-								onClick={() => fileInput.current?.click()}
-							>
-								{uploading > 0 ? "Mengunggah…" : "Unggah foto"}
-							</Button>
-							<Button
-								type="button"
-								variant="outline"
-								leftIcon={<Images size={16} aria-hidden="true" />}
-								disabled={busy || draft.media.length >= CMS_MAX_IMAGES}
-								onClick={() => setPickerOpen(true)}
-							>
-								Pilih dari Media CMS
-							</Button>
+					<EditorCard title="Informasi kegiatan">
+						<div className="space-y-1.5">
+							<Label htmlFor="act-title">Judul kegiatan</Label>
+							<Input
+								id="act-title"
+								maxLength={200}
+								aria-invalid={titleError ? true : undefined}
+								value={draft.title}
+								onChange={(e) =>
+									setDraft((prev) => ({ ...prev, title: e.target.value }))
+								}
+							/>
+							<FieldHint
+								error={titleError}
+								length={draft.title.length}
+								max={200}
+							/>
 						</div>
-					</fieldset>
 
-					<fieldset className="space-y-3">
-						<legend className="text-label">
-							Video kegiatan ({draft.videos.length}/{MAX_ACTIVITY_VIDEOS} —
-							YouTube atau MP4 maks 100 MB / 5 menit)
-						</legend>
+						<div className="space-y-1.5">
+							<Label htmlFor="act-starts">Tanggal & waktu mulai (WIB)</Label>
+							<Input
+								id="act-starts"
+								type="datetime-local"
+								value={draft.startsAtLocal}
+								onChange={(e) =>
+									setDraft((prev) => ({
+										...prev,
+										startsAtLocal: e.target.value,
+									}))
+								}
+							/>
+							{startsError && <FieldHint error={startsError} />}
+						</div>
+
+						<div className="space-y-1.5">
+							<Label htmlFor="act-summary">Ringkasan (opsional)</Label>
+							<Textarea
+								id="act-summary"
+								rows={2}
+								maxLength={400}
+								value={draft.summary}
+								onChange={(e) =>
+									setDraft((prev) => ({ ...prev, summary: e.target.value }))
+								}
+							/>
+							<FieldHint length={draft.summary.length} max={400}>
+								Tampil di daftar kegiatan website.
+							</FieldHint>
+						</div>
+
+						<div className="space-y-1.5">
+							<Label htmlFor="act-desc">Deskripsi kegiatan</Label>
+							<Textarea
+								id="act-desc"
+								rows={10}
+								maxLength={50_000}
+								aria-invalid={descriptionError ? true : undefined}
+								value={draft.description}
+								onChange={(e) =>
+									setDraft((prev) => ({ ...prev, description: e.target.value }))
+								}
+							/>
+							<FieldHint error={descriptionError}>
+								Pisahkan paragraf dengan satu baris kosong.
+							</FieldHint>
+						</div>
+					</EditorCard>
+
+					<CmsImageField
+						images={draft.media}
+						onChange={(update) =>
+							setDraft((prev) => ({ ...prev, media: update(prev.media) }))
+						}
+						onFiles={handleFiles}
+						uploading={uploading > 0}
+						uploadPercent={uploadPercent}
+						busy={busy}
+					/>
+
+					<EditorCard
+						title={`Video (${draft.videos.length}/${MAX_ACTIVITY_VIDEOS})`}
+						description="Tautan YouTube, atau berkas MP4 maksimal 100 MB dan 5 menit."
+					>
 						{draft.videos.length > 0 && (
 							<ul className="space-y-3">
 								{draft.videos.map((video, index) => (
@@ -924,6 +891,12 @@ export function CmsActivityEditor({ contentId }: { contentId?: string }) {
 								aria-label="Tautan YouTube"
 								placeholder="https://youtu.be/... atau https://www.youtube.com/watch?v=..."
 								className="max-w-md"
+								onKeyDown={(e) => {
+									if (e.key === "Enter") {
+										e.preventDefault();
+										addYouTubeVideo();
+									}
+								}}
 								value={youtubeInput}
 								disabled={busy || draft.videos.length >= MAX_ACTIVITY_VIDEOS}
 								onChange={(e) => setYoutubeInput(e.target.value)}
@@ -956,36 +929,70 @@ export function CmsActivityEditor({ contentId }: { contentId?: string }) {
 								disabled={busy || draft.videos.length >= MAX_ACTIVITY_VIDEOS}
 								onClick={() => videoInput.current?.click()}
 							>
-								Unggah MP4
+								{uploading > 0 ? `Mengunggah… ${uploadPercent}%` : "Unggah MP4"}
+							</Button>
+							<Button
+								type="button"
+								variant="outline"
+								leftIcon={<Images size={16} aria-hidden="true" />}
+								disabled={busy || draft.videos.length >= MAX_ACTIVITY_VIDEOS}
+								onClick={() => setVideoPickerOpen(true)}
+							>
+								Pilih dari Media CMS
 							</Button>
 						</div>
-					</fieldset>
+					</EditorCard>
 				</div>
 			)}
 
 			<CmsMediaPickerSheet
-				open={pickerOpen}
-				onOpenChange={setPickerOpen}
-				selectedIds={new Set(draft.media.map((m) => m.mediaId))}
+				kind="VIDEO"
+				open={videoPickerOpen}
+				onOpenChange={setVideoPickerOpen}
+				selectedIds={
+					new Set(
+						draft.videos.flatMap((v) =>
+							v.sourceKind === "UPLOADED_VIDEO" ? [v.mediaId] : [],
+						),
+					)
+				}
 				onSelect={(selected) =>
-					setDraft((prev) => {
-						if (
-							prev.media.length >= CMS_MAX_IMAGES ||
-							prev.media.some((m) => m.mediaId === selected.mediaId)
-						)
-							return prev;
-						return {
-							...prev,
-							media: [
-								...prev.media,
-								{
-									mediaId: selected.mediaId,
-									altText: "",
-									previewUrl: selected.previewUrl,
+					setDraft((prev) =>
+						prev.videos.length >= MAX_ACTIVITY_VIDEOS
+							? prev
+							: {
+									...prev,
+									videos: [
+										...prev.videos,
+										{
+											sourceKind: "UPLOADED_VIDEO",
+											mediaId: selected.mediaId,
+											title: "",
+											caption: "",
+										},
+									],
 								},
-							],
-						};
-					})
+					)
+				}
+			/>
+			<CmsPublishBar
+				status={status}
+				dirty={dirty}
+				busy={busy}
+				subject="kegiatan"
+				saveLabel={contentId ? "Simpan perubahan" : "Simpan draft"}
+				saveDisabled={Boolean(contentId) && !dirty}
+				saving={saveMutation.isPending}
+				onSave={() => saveMutation.mutate()}
+				publishing={publishMutation.isPending}
+				onPublish={() => publishMutation.mutate()}
+				unpublishing={unpublishMutation.isPending}
+				onUnpublish={() => unpublishMutation.mutateAsync()}
+				deleting={deleteMutation.isPending}
+				onDelete={
+					contentId
+						? (confirmation) => deleteMutation.mutateAsync(confirmation)
+						: undefined
 				}
 			/>
 		</Page>

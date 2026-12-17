@@ -4,8 +4,7 @@ import { BottomSheet } from "@resora/ui/components/bottom-sheet";
 import { Input } from "@resora/ui/components/input";
 import { Label } from "@resora/ui/components/label";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, Building2, Pencil, RefreshCw } from "lucide-react";
-import Link from "next/link";
+import { Building2 } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import {
@@ -14,10 +13,12 @@ import {
 	ListRow,
 	ListSkeleton,
 	SectionLabel,
+	StatusDot,
 } from "@/components/native/list";
-import { AppBarAction, Page } from "@/components/native/page";
+import { Page, RefreshButton } from "@/components/native/page";
 import { Button } from "@/components/ui/button";
 import { trpc, trpcClient } from "@/utils/trpc";
+import { CmsNav, SearchField } from "./cms-shared";
 import { cmsErrorMessage, formatWib } from "./cms-ui";
 
 type BuildingRow = {
@@ -41,6 +42,7 @@ export function CmsBuildingsManager() {
 	const [campusCode, setCampusCode] = useState("");
 	const [officialName, setOfficialName] = useState("");
 	const [sortOrder, setSortOrder] = useState("0");
+	const [search, setSearch] = useState("");
 
 	const buildingsQuery = useQuery({
 		...trpc.cms.buildings.queryOptions(),
@@ -64,7 +66,7 @@ export function CmsBuildingsManager() {
 		},
 		onSuccess: async (result) => {
 			if (!result) return;
-			toast.success("Metadata gedung disimpan.");
+			toast.success("Data gedung disimpan.");
 			setEditing(null);
 			await queryClient.invalidateQueries({ queryKey: trpc.cms.pathKey() });
 		},
@@ -79,15 +81,23 @@ export function CmsBuildingsManager() {
 	}
 
 	const items = buildingsQuery.data?.items ?? [];
+	const term = search.trim().toLowerCase();
+	const visible = items.filter((item) =>
+		[item.name, item.slug, item.officialName, item.campusCode]
+			.join(" ")
+			.toLowerCase()
+			.includes(term),
+	);
+	const missingMetadata = items.filter((item) => !item.hasMetadata).length;
 
 	return (
 		<Page
-			title="Metadata Gedung Website"
-			subtitle="Semua gedung aktif dari Identity tampil otomatis; kelola kode kampus, nama resmi, dan urutan katalog"
+			title="Gedung"
+			subtitle="Lengkapi kode kampus, nama resmi, dan urutan tampil gedung di website"
+			toolbar={<CmsNav />}
 			actions={
-				<AppBarAction
-					label="Perbarui daftar gedung"
-					icon={<RefreshCw aria-hidden="true" />}
+				<RefreshButton
+					label="Refresh daftar gedung"
 					onClick={() =>
 						void queryClient.invalidateQueries({
 							queryKey: trpc.cms.pathKey(),
@@ -96,71 +106,70 @@ export function CmsBuildingsManager() {
 				/>
 			}
 		>
-			<div className="mb-4 flex flex-wrap items-center gap-3">
-				<Link
-					href="/cms"
-					className="inline-flex items-center gap-1.5 text-body text-link underline"
-				>
-					<ArrowLeft className="h-4 w-4" aria-hidden="true" />
-					Kembali ke CMS
-				</Link>
-				<Link
-					href="/cms/senior-residents"
-					className="text-body text-link underline"
-				>
-					Pratinjau SR Publik
-				</Link>
-			</div>
-
-			<SectionLabel>
-				Gedung aktif ({items.length}) — identitas & status milik Identity
-			</SectionLabel>
+			<SearchField
+				className="flex-none"
+				label="Cari gedung"
+				placeholder="Cari nama, kode, atau slug gedung…"
+				value={search}
+				onChange={setSearch}
+			/>
 
 			{buildingsQuery.isPending ? (
-				<ListSkeleton rows={6} />
+				<ListSkeleton rows={6} label="Memuat gedung…" />
 			) : buildingsQuery.isError ? (
 				<ListMessage
-					tone="danger"
-					title="Gagal memuat daftar gedung"
+					alert
+					title="Daftar gedung belum bisa dimuat"
 					description={cmsErrorMessage(buildingsQuery.error)}
+					action={
+						<Button
+							variant="outline"
+							onClick={() => void buildingsQuery.refetch()}
+						>
+							Coba lagi
+						</Button>
+					}
 				/>
-			) : items.length === 0 ? (
+			) : visible.length === 0 ? (
 				<ListMessage
-					title="Belum ada gedung aktif"
-					description="Tambahkan atau aktifkan gedung melalui modul Identity."
+					title={term ? "Gedung tidak ditemukan" : "Belum ada gedung aktif"}
+					description={
+						term
+							? "Coba kata kunci lain."
+							: "Gedung ditambahkan atau diaktifkan melalui data organisasi."
+					}
 				/>
 			) : (
-				<ListGroup>
-					{items.map((item) => (
-						<ListRow
-							key={item.buildingId}
-							leading={<Building2 className="h-5 w-5 text-muted-foreground" />}
-							title={`${item.name} (${item.slug})`}
-							supporting={[
-								`Kelompok: ${item.group ?? "Belum diklasifikasi"}`,
-								`Kode kampus: ${item.campusCode ?? "—"}`,
-								`Nama resmi: ${item.officialName ?? "—"}`,
-								`Urutan: ${item.sortOrder}`,
-							].join(" · ")}
-							meta={
-								item.updatedAt
-									? `Diubah ${formatWib(item.updatedAt)}${item.updatedByName ? ` oleh ${item.updatedByName}` : ""}`
-									: "Belum ada metadata CMS"
-							}
-							trailing={
-								<Button
-									type="button"
-									variant="outline"
-									size="sm"
-									onClick={() => openEdit(item)}
-								>
-									<Pencil className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />
-									Edit
-								</Button>
-							}
-						/>
-					))}
-				</ListGroup>
+				<section aria-labelledby="cms-building-label" className="space-y-2">
+					<SectionLabel id="cms-building-label">
+						{visible.length} gedung · {missingMetadata} belum dilengkapi
+					</SectionLabel>
+					<ListGroup label="Daftar gedung">
+						{visible.map((item) => (
+							<ListRow
+								key={item.buildingId}
+								onClick={() => openEdit(item)}
+								leading={<Building2 />}
+								tone={item.hasMetadata ? "primary" : "neutral"}
+								overline={item.group ?? "Kelompok belum diklasifikasi"}
+								title={item.officialName ?? item.name}
+								supporting={[
+									item.name,
+									item.campusCode ? `Kode ${item.campusCode}` : null,
+									`Urutan ${item.sortOrder}`,
+								]
+									.filter(Boolean)
+									.join(" · ")}
+								trailing={
+									<StatusDot tone={item.hasMetadata ? "success" : "warning"}>
+										{item.hasMetadata ? "Lengkap" : "Belum diisi"}
+									</StatusDot>
+								}
+								chevron
+							/>
+						))}
+					</ListGroup>
+				</section>
 			)}
 
 			<BottomSheet
@@ -168,8 +177,8 @@ export function CmsBuildingsManager() {
 				onOpenChange={(open) => {
 					if (!open) setEditing(null);
 				}}
-				title={editing ? `Metadata ${editing.name}` : "Metadata Gedung"}
-				description="Identitas gedung (kode, nama, status aktif, kelompok Putra/Putri) berasal dari Identity dan tidak diubah di sini."
+				title={editing ? `Ubah ${editing.name}` : "Ubah gedung"}
+				description="Nama, status aktif, dan kelompok Putra/Putri berasal dari data organisasi dan tidak diubah di sini."
 			>
 				{editing && (
 					<form
@@ -180,9 +189,16 @@ export function CmsBuildingsManager() {
 						}}
 					>
 						<div className="rounded-xl border border-border bg-surface-subtle p-3 text-caption text-text-secondary">
-							Slug publik: <strong>{editing.slug}</strong> · Kelompok:{" "}
-							<strong>{editing.group ?? "—"}</strong> · Versi metadata:{" "}
-							<strong>{editing.version}</strong>
+							Alamat publik: <strong>{editing.slug}</strong> · Kelompok:{" "}
+							<strong>{editing.group ?? "—"}</strong>
+							{editing.updatedAt && (
+								<p className="mt-1">
+									Diubah {formatWib(editing.updatedAt)}
+									{editing.updatedByName
+										? ` oleh ${editing.updatedByName}`
+										: ""}
+								</p>
+							)}
 						</div>
 
 						<div className="space-y-1.5">
@@ -234,7 +250,7 @@ export function CmsBuildingsManager() {
 								Batal
 							</Button>
 							<Button type="submit" disabled={saveMutation.isPending}>
-								{saveMutation.isPending ? "Menyimpan…" : "Simpan metadata"}
+								{saveMutation.isPending ? "Menyimpan…" : "Simpan"}
 							</Button>
 						</div>
 					</form>

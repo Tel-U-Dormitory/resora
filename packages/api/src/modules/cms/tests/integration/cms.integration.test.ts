@@ -8,6 +8,7 @@ import { seedOrganization } from "@resora/db/organization";
 import {
 	cmsAudits,
 	cmsContents,
+	cmsMedia,
 	cmsPublicRenditions,
 } from "@resora/db/schema/cms";
 import {
@@ -28,6 +29,9 @@ import {
 	completeCmsUpload,
 	createCmsContent,
 	createCmsUploadIntent,
+	deleteCmsContent,
+	deleteCmsMedia,
+	deleteCmsMediaMany,
 	listCmsContents,
 	publishCmsContent,
 	retryCmsMediaSync,
@@ -418,6 +422,158 @@ if (!TEST_DB_URL) {
 				uploadIntentId: intent.uploadIntentId,
 			}),
 		).rejects.toThrow("CMS_UPLOAD_INTENT_INVALID");
+	});
+
+	test("deleting content: drafts need no phrase, published items need the typed phrase and leave the website", async () => {
+		const draft = await createCmsContent(db, mediaEditor, {
+			...article,
+			title: "Draft Dihapus",
+		});
+		await expect(
+			deleteCmsContent(db, r2.storage, hcoSr, {
+				contentId: draft.contentId,
+				expectedVersion: draft.version,
+			}),
+		).rejects.toThrow("CMS_ACCESS_DENIED");
+		await expect(
+			deleteCmsContent(db, r2.storage, mediaEditor, {
+				contentId: draft.contentId,
+				expectedVersion: draft.version + 1,
+			}),
+		).rejects.toThrow("CMS_VERSION_CONFLICT");
+		await deleteCmsContent(db, r2.storage, mediaEditor, {
+			contentId: draft.contentId,
+			expectedVersion: draft.version,
+		});
+		expect(
+			await db
+				.select()
+				.from(cmsContents)
+				.where(eq(cmsContents.id, draft.contentId)),
+		).toHaveLength(0);
+
+		const { result: image } = await uploadImage(mediaEditor);
+		const item = await createCmsContent(db, mediaEditor, {
+			...article,
+			title: "Terbit Lalu Dihapus",
+			media: [{ mediaId: image.mediaId, altText: "Gambar" }],
+		});
+		const published = await publishCmsContent(db, r2.storage, mediaEditor, {
+			contentId: item.contentId,
+			expectedVersion: item.version,
+		});
+		const publicBefore = r2.publicObjects.size;
+		for (const confirmation of [undefined, "", "hapus", "hapus semua"])
+			await expect(
+				deleteCmsContent(db, r2.storage, mediaEditor, {
+					contentId: item.contentId,
+					expectedVersion: published.version,
+					confirmation,
+				}),
+			).rejects.toThrow("CMS_DELETE_CONFIRMATION_REQUIRED");
+		expect(
+			await db
+				.select()
+				.from(cmsContents)
+				.where(eq(cmsContents.id, item.contentId)),
+		).toHaveLength(1);
+
+		await deleteCmsContent(db, r2.storage, mediaEditor, {
+			contentId: item.contentId,
+			expectedVersion: published.version,
+			confirmation: " Hapus Konten ",
+		});
+		expect(
+			await db
+				.select()
+				.from(cmsContents)
+				.where(eq(cmsContents.id, item.contentId)),
+		).toHaveLength(0);
+		expect(
+			await db
+				.select()
+				.from(cmsAudits)
+				.where(eq(cmsAudits.contentId, item.contentId)),
+		).toHaveLength(0);
+		expect(await getPublishedCmsContent(db, r2.storage, item.slug)).toBeNull();
+		// The public copy is withdrawn; the gallery original stays reusable.
+		expect(r2.publicObjects.size).toBe(publicBefore - 1);
+		expect(
+			await db.select().from(cmsMedia).where(eq(cmsMedia.id, image.mediaId)),
+		).toHaveLength(1);
+	});
+
+	test("deleting media removes it from storage, but refuses media still in use", async () => {
+		const { result: used } = await uploadImage(mediaEditor);
+		const draft = await createCmsContent(db, mediaEditor, {
+			...article,
+			title: "Memakai Media",
+			media: [{ mediaId: used.mediaId, altText: "Dipakai" }],
+		});
+		await expect(
+			deleteCmsMedia(db, r2.storage, mediaEditor, { mediaId: used.mediaId }),
+		).rejects.toThrow("CMS_MEDIA_IN_USE");
+		expect(
+			await db.select().from(cmsMedia).where(eq(cmsMedia.id, used.mediaId)),
+		).toHaveLength(1);
+
+		// Detaching it from the draft frees it.
+		await updateCmsContent(db, r2.storage, mediaEditor, {
+			...article,
+			title: "Memakai Media",
+			media: [],
+			contentId: draft.contentId,
+			expectedVersion: draft.version,
+		});
+		const [row] = await db
+			.select({ key: cmsMedia.privateObjectKey })
+			.from(cmsMedia)
+			.where(eq(cmsMedia.id, used.mediaId));
+		expect(row && r2.privateObjects.has(row.key)).toBe(true);
+		await deleteCmsMedia(db, r2.storage, mediaEditor, {
+			mediaId: used.mediaId,
+		});
+		expect(row && r2.privateObjects.has(row.key)).toBe(false);
+		expect(
+			await db.select().from(cmsMedia).where(eq(cmsMedia.id, used.mediaId)),
+		).toHaveLength(0);
+		await expect(
+			deleteCmsMedia(db, r2.storage, mediaEditor, { mediaId: used.mediaId }),
+		).rejects.toThrow("CMS_MEDIA_NOT_FOUND");
+		await expect(
+			deleteCmsMedia(db, r2.storage, hcoSr, { mediaId: used.mediaId }),
+		).rejects.toThrow("CMS_ACCESS_DENIED");
+	});
+
+	test("bulk delete removes unused media and skips media still in use", async () => {
+		const { result: free1 } = await uploadImage(mediaEditor);
+		const { result: free2 } = await uploadImage(mediaEditor);
+		const { result: used } = await uploadImage(mediaEditor);
+		await createCmsContent(db, mediaEditor, {
+			...article,
+			title: "Memakai Media Massal",
+			media: [{ mediaId: used.mediaId, altText: "Dipakai" }],
+		});
+		const missing = "00000000-0000-4000-8000-000000000000";
+		const privateBefore = r2.privateObjects.size;
+		const result = await deleteCmsMediaMany(db, r2.storage, mediaEditor, {
+			mediaIds: [free1.mediaId, free2.mediaId, used.mediaId, missing],
+		});
+		expect(new Set(result.deleted)).toEqual(
+			new Set([free1.mediaId, free2.mediaId]),
+		);
+		expect(result.inUse).toEqual([used.mediaId]);
+		expect(result.notFound).toEqual([missing]);
+		expect(r2.privateObjects.size).toBe(privateBefore - 2);
+		expect(
+			await db
+				.select({ id: cmsMedia.id })
+				.from(cmsMedia)
+				.where(eq(cmsMedia.id, used.mediaId)),
+		).toHaveLength(1);
+		await expect(
+			deleteCmsMediaMany(db, r2.storage, hcoSr, { mediaIds: [used.mediaId] }),
+		).rejects.toThrow("CMS_ACCESS_DENIED");
 	});
 
 	test("failed public delete stays pending and is retried; shared media stays public", async () => {

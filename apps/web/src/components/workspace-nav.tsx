@@ -82,8 +82,19 @@ export function WorkspaceNav({
 	const { pathname, params } = useNavLocation();
 	const subnav = usePageSubnavState();
 	const currentUrl = `${pathname}${params.toString() ? `?${params.toString()}` : ""}`;
-	const childActive = (href: string) =>
-		href.includes("?") ? currentUrl === href : pathname === href;
+	// Detail routes keep the longest matching sibling highlighted
+	// (e.g. /cms/events/new belongs to /cms/events, not /cms).
+	const childActive = (href: string, siblings: readonly string[]) => {
+		if (href.includes("?")) return currentUrl === href;
+		const matches = (candidate: string) =>
+			pathname === candidate || pathname.startsWith(`${candidate}/`);
+		return (
+			matches(href) &&
+			!siblings.some(
+				(other) => other.length > href.length && matches(other.split("?")[0]),
+			)
+		);
+	};
 	const routeGroup =
 		groups.find((group) => group.items.some(isActive))?.id ?? groups[0]?.id;
 	const [picked, setPicked] = useState<{ route: string; id: string } | null>(
@@ -155,25 +166,29 @@ export function WorkspaceNav({
 											className="resora-menu-item"
 											aria-disabled="true"
 											data-disabled="true"
+											title={`${item.title} (segera hadir)`}
 										>
 											<Icon size={20} strokeWidth={1.75} aria-hidden="true" />
 											<span className="resora-menu-label">{item.title}</span>
-											<span className="resora-menu-badge">Segera</span>
+											<span className="sr-only">, segera hadir</span>
 										</span>
 									</li>
 								);
 							}
 							const staticChildren = item.children ?? [];
+							const siblings = staticChildren.map((child) => child.href);
 							const active =
 								isActive(item) ||
-								staticChildren.some((child) => childActive(child.href));
+								staticChildren.some((child) =>
+									childActive(child.href, siblings),
+								);
 							const subItems =
 								staticChildren.length > 0
 									? staticChildren.map((child) => ({
 											key: child.href,
 											label: child.title,
 											href: child.href,
-											current: childActive(child.href),
+											current: childActive(child.href, siblings),
 										}))
 									: active && subnav && subnav.items.length > 0
 										? subnav.items.map((child) => ({

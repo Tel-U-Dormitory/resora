@@ -6,11 +6,12 @@ import {
 	DropdownMenuItem,
 	DropdownMenuTrigger,
 } from "@resora/ui/components/dropdown-menu";
-import { ArrowLeft, EllipsisVertical } from "lucide-react";
+import { ArrowLeft, EllipsisVertical, RotateCw } from "lucide-react";
 import type { Route } from "next";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { type ReactNode, useEffect, useRef, useState } from "react";
+import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
 /**
@@ -165,6 +166,34 @@ export function AppBarAction({
 		>
 			{icon}
 		</button>
+	);
+}
+
+/** Labelled refresh action; `label` names what is refreshed and starts with "Refresh". */
+export function RefreshButton({
+	label,
+	onClick,
+	loading,
+	disabled,
+}: {
+	label: string;
+	onClick: () => void;
+	loading?: boolean;
+	disabled?: boolean;
+}) {
+	return (
+		<Button
+			variant="outline"
+			size="md"
+			aria-label={label}
+			title={label}
+			loading={loading}
+			disabled={disabled}
+			leftIcon={<RotateCw className="size-3.5" aria-hidden="true" />}
+			onClick={onClick}
+		>
+			Refresh
+		</Button>
 	);
 }
 

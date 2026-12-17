@@ -1,10 +1,8 @@
 "use client";
 
-import { Label } from "@resora/ui/components/label";
 import { Select } from "@resora/ui/components/select";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, RefreshCw, TriangleAlert, Users } from "lucide-react";
-import Link from "next/link";
+import { TriangleAlert, Users } from "lucide-react";
 import { useMemo, useState } from "react";
 import {
 	ListGroup,
@@ -13,13 +11,15 @@ import {
 	ListSkeleton,
 	SectionLabel,
 } from "@/components/native/list";
-import { AppBarAction, Page } from "@/components/native/page";
+import { Page, RefreshButton } from "@/components/native/page";
 import { trpc } from "@/utils/trpc";
+import { CmsNav, SearchField } from "./cms-shared";
 import { cmsErrorMessage } from "./cms-ui";
 
 export function CmsSeniorResidentsPreview() {
 	const queryClient = useQueryClient();
 	const [buildingFilter, setBuildingFilter] = useState("");
+	const [search, setSearch] = useState("");
 
 	const previewQuery = useQuery({
 		...trpc.cms.seniorResidentsPreview.queryOptions(),
@@ -29,18 +29,22 @@ export function CmsSeniorResidentsPreview() {
 	const data = previewQuery.data;
 	const filtered = useMemo(() => {
 		const items = data?.items ?? [];
-		if (!buildingFilter) return items;
-		return items.filter((item) => item.buildingSlug === buildingFilter);
-	}, [data?.items, buildingFilter]);
+		const term = search.trim().toLowerCase();
+		return items.filter(
+			(item) =>
+				(!buildingFilter || item.buildingSlug === buildingFilter) &&
+				item.name.toLowerCase().includes(term),
+		);
+	}, [data?.items, buildingFilter, search]);
 
 	return (
 		<Page
-			title="Pratinjau Senior Resident Publik"
-			subtitle="Read-only: menampilkan tepat 6 field publik yang dikirim ke landing page dari roster periode berjalan Identity"
+			title="Senior Resident"
+			subtitle="Pratinjau daftar SR yang tampil di website (hanya baca)"
+			toolbar={<CmsNav />}
 			actions={
-				<AppBarAction
-					label="Perbarui pratinjau SR"
-					icon={<RefreshCw aria-hidden="true" />}
+				<RefreshButton
+					label="Refresh pratinjau SR"
 					onClick={() =>
 						void queryClient.invalidateQueries({
 							queryKey: trpc.cms.pathKey(),
@@ -49,23 +53,10 @@ export function CmsSeniorResidentsPreview() {
 				/>
 			}
 		>
-			<div className="mb-4 flex flex-wrap items-center gap-3">
-				<Link
-					href="/cms"
-					className="inline-flex items-center gap-1.5 text-body text-link underline"
-				>
-					<ArrowLeft className="h-4 w-4" aria-hidden="true" />
-					Kembali ke CMS
-				</Link>
-				<Link href="/cms/buildings" className="text-body text-link underline">
-					Kelola Metadata Gedung
-				</Link>
-			</div>
-
 			{data && data.overlappingPeriodCount > 1 && (
 				<div
 					role="status"
-					className="mb-4 flex items-start gap-2 rounded-2xl bg-[var(--warning-tint)] px-4 py-3 text-body text-foreground"
+					className="flex items-start gap-2 rounded-2xl bg-[var(--warning-tint)] px-4 py-3 text-body text-foreground"
 				>
 					<TriangleAlert
 						className="mt-0.5 h-4 w-4 shrink-0 text-warning"
@@ -79,31 +70,35 @@ export function CmsSeniorResidentsPreview() {
 				</div>
 			)}
 
-			<div className="mb-4 flex flex-wrap items-end justify-between gap-3">
-				<div className="text-caption text-text-secondary">
-					Periode aktif:{" "}
-					<strong>{data?.periodLabel ?? "Tidak ada periode aktif"}</strong> ·
-					Data NIM, kontak, kamar, dan akun tidak pernah diekspos ke API publik.
-				</div>
-				<div className="w-full max-w-xs space-y-1">
-					<Label htmlFor="cms-sr-building-filter">Filter gedung</Label>
-					<Select
-						id="cms-sr-building-filter"
-						value={buildingFilter}
-						onChange={(e) => setBuildingFilter(e.target.value)}
-					>
-						<option value="">Semua gedung</option>
-						{(data?.buildings ?? []).map((building) => (
-							<option key={building.slug} value={building.slug}>
-								{building.name}
-							</option>
-						))}
-					</Select>
-				</div>
+			<div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+				<SearchField
+					label="Cari nama Senior Resident"
+					placeholder="Cari nama…"
+					value={search}
+					onChange={setSearch}
+				/>
+				<Select
+					aria-label="Filter gedung"
+					className="sm:max-w-56"
+					value={buildingFilter}
+					onChange={(e) => setBuildingFilter(e.target.value)}
+				>
+					<option value="">Semua gedung</option>
+					{(data?.buildings ?? []).map((building) => (
+						<option key={building.slug} value={building.slug}>
+							{building.name}
+						</option>
+					))}
+				</Select>
 			</div>
+			<p className="text-caption text-muted-foreground">
+				Data berasal dari periode aktif. NIM, kontak, kamar, dan akun tidak
+				pernah dikirim ke website.
+			</p>
 
 			<SectionLabel>
-				Senior Resident publik ({filtered.length}) — otomatis dari Identity
+				{filtered.length} Senior Resident ·{" "}
+				{data?.periodLabel ?? "Tidak ada periode aktif"}
 			</SectionLabel>
 
 			{previewQuery.isPending ? (
@@ -119,7 +114,7 @@ export function CmsSeniorResidentsPreview() {
 					title="Tidak ada Senior Resident tampil"
 					description={
 						data?.periodLabel
-							? "Tidak ada SR aktif yang cocok dengan filter gedung ini."
+							? "Tidak ada SR aktif yang cocok dengan pencarian atau gedung ini."
 							: "Belum ada periode SR aktif pada tanggal hari ini (WIB)."
 					}
 				/>
@@ -128,10 +123,9 @@ export function CmsSeniorResidentsPreview() {
 					{filtered.map((item) => (
 						<ListRow
 							key={item.slug}
-							leading={<Users className="h-5 w-5 text-muted-foreground" />}
+							leading={<Users />}
 							title={item.name}
-							supporting={`${item.role} · ${item.buildingName} (${item.buildingSlug})`}
-							meta={`Periode: ${item.periodLabel} · Slug publik: ${item.slug}`}
+							supporting={`${item.role} · ${item.buildingName}`}
 						/>
 					))}
 				</ListGroup>

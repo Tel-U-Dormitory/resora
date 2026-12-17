@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import type { Route } from "next";
 import { type ReactNode, useState } from "react";
+import { ChipTabs } from "@/components/native/chip-tabs";
 import {
 	ListGroup,
 	ListMessage,
@@ -205,28 +206,18 @@ export function ViolationsList({
 								</div>
 							</div>
 
-							<fieldset className="n-chip-row border-0 p-0">
-								<legend className="sr-only">Jenis pelanggaran</legend>
-								<button
-									type="button"
-									className="n-chip"
-									aria-pressed={violationType === ""}
-									onClick={() => setViolationType("")}
-								>
-									Semua jenis
-								</button>
-								{VIOLATION_TYPES.map((type) => (
-									<button
-										key={type}
-										type="button"
-										className="n-chip"
-										aria-pressed={violationType === type}
-										onClick={() => setViolationType(type)}
-									>
-										{VIOLATION_TYPE_LABELS[type]}
-									</button>
-								))}
-							</fieldset>
+							<ChipTabs
+								label="Jenis pelanggaran"
+								value={violationType}
+								onValueChange={setViolationType}
+								options={[
+									{ value: "" as const, label: "Semua jenis" },
+									...VIOLATION_TYPES.map((type) => ({
+										value: type,
+										label: VIOLATION_TYPE_LABELS[type],
+									})),
+								]}
+							/>
 						</>
 					)}
 

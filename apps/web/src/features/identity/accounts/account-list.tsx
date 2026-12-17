@@ -9,7 +9,6 @@ import {
 	ChevronLeft,
 	ChevronRight,
 	Plus,
-	RefreshCw,
 	RotateCcw,
 	Search,
 	SlidersHorizontal,
@@ -17,8 +16,9 @@ import {
 import Link from "next/link";
 import { type ReactNode, useEffect, useState } from "react";
 import { EmptyState } from "@/components/empty-state";
+import { ChipTabs } from "@/components/native/chip-tabs";
 import { Segmented } from "@/components/native/list";
-import { AppBarAction, Fab, Page } from "@/components/native/page";
+import { Fab, Page, RefreshButton } from "@/components/native/page";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { IconAction } from "@/components/ui/icon-action";
@@ -106,9 +106,8 @@ export default function AccountList({
 			subtitle="Identitas, akses, dan keamanan akun Senior Resident dan Dorm Team"
 			actions={
 				accountTab === "sr" ? (
-					<AppBarAction
-						label="Perbarui data akun SR"
-						icon={<RefreshCw aria-hidden="true" />}
+					<RefreshButton
+						label="Refresh data akun SR"
 						onClick={() => {
 							void accounts.refetch();
 							void references.refetch();
@@ -196,23 +195,18 @@ export default function AccountList({
 								)}
 							</button>
 						</div>
-						<fieldset className="n-chip-row border-0 p-0">
-							<legend className="sr-only">Status akun</legend>
-							{statusOptions.map(([value, label]) => (
-								<button
-									key={value || "all"}
-									type="button"
-									className="n-chip"
-									aria-pressed={status === value}
-									onClick={() => {
-										setStatus(value);
-										setPage(1);
-									}}
-								>
-									{label}
-								</button>
-							))}
-						</fieldset>
+						<ChipTabs
+							label="Status akun"
+							value={status}
+							onValueChange={(value) => {
+								setStatus(value);
+								setPage(1);
+							}}
+							options={statusOptions.map(([value, label]) => ({
+								value,
+								label,
+							}))}
+						/>
 						{references.error && (
 							<p role="alert" className="text-body text-destructive">
 								Filter departemen belum tersedia.{" "}

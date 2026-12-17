@@ -3,6 +3,8 @@
 Versi **1.3.1** · 29 November 2026 · Pemilik keputusan dan sign-off: **PM**.
 Status: **arah dan persyaratan PM disetujui; spesifikasi turunan terdokumentasi; refactor belum diimplementasikan atau diterima melalui UAT**.
 
+> **Catatan implementasi (14 Des 2026):** skala radius yang dipakai di kode: 6, 8, 12, 16, 24 px dan pil.
+
 ## 1. Otoritas, cakupan, dan perubahan
 
 Dokumen ini adalah sumber normatif pusat untuk seluruh halaman **setelah login**. `/` dan `/login` di luar refactor ini; perubahan shared token/komponen harus diisolasi agar tidak mengubah kedua halaman itu tanpa persetujuan PM. Semua arahan visual frontend lama, termasuk Google AI Studio/RESORA Red, Geist/Inter, Figma lama, dan larangan bottom navbar, **superseded**.

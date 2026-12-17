@@ -13,16 +13,13 @@ import {
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
-import {
-	ListGroup,
-	ListMessage,
-	ListRow,
-	ListSkeleton,
-	StatusDot,
-} from "@/components/native/list";
+import { ListMessage, ListSkeleton, StatusDot } from "@/components/native/list";
 import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 import { trpc } from "@/utils/trpc";
 import {
+	CompactList,
+	CompactRow,
 	DataCard,
 	FilterPills,
 	PenilaianCallout,
@@ -44,17 +41,26 @@ const categoryLabels: Record<string, string> = {
 	WEEKLY: "Mingguan (10%)",
 };
 
+export type InputTaskArea = "events" | "department";
+
 export function PenilaianInputPanel({
 	evaluationPeriodId,
 	canEvaluateDepartment,
 	isKadepHco = false,
+	area,
+	onAreaChange,
 }: {
+	/** When set, the caller owns the area and shows its own switcher on phones. */
+	area?: InputTaskArea;
+	onAreaChange?: (next: InputTaskArea) => void;
 	evaluationPeriodId: string;
 	canEvaluateDepartment: boolean;
 	isKadepHco?: boolean;
 }) {
 	const queryClient = useQueryClient();
-	const [taskArea, setTaskArea] = useState<"events" | "department">("events");
+	const [localArea, setLocalArea] = useState<InputTaskArea>("events");
+	const taskArea = area ?? localArea;
+	const setTaskArea = onAreaChange ?? setLocalArea;
 	const [selectedEventId, setSelectedEventId] = useState<string | null>(null);
 	const [quarterNumber, setQuarterNumber] = useState<number>(1);
 	const [deptFilter, setDeptFilter] = useState<string>(
@@ -152,8 +158,50 @@ export function PenilaianInputPanel({
 				t.departmentCode === "HCO"),
 	).length;
 
+	// Beside the title on desktop, on their own row on phones.
+	const departmentFilters = (className: string) => (
+		<div className={className}>
+			{availableDeptCodes.length > 1 && (
+				<Select
+					aria-label="Filter departemen target"
+					className="h-11 min-w-0 flex-1 md:h-9 md:w-44 md:flex-none"
+					value={effectiveDeptFilter}
+					onChange={(e) => setDeptFilter(e.target.value)}
+				>
+					<option value="ALL">Semua Dept ({deptTargets.length})</option>
+					{availableDeptCodes.map((code) => (
+						<option key={code} value={code}>
+							{code}
+							{isKadepHco && code === "HCO" ? " (Utama)" : ""}
+						</option>
+					))}
+				</Select>
+			)}
+			{quarterLocked ? (
+				<span className="self-center">
+					<StatusDot tone="neutral">
+						Triwulan {departmentTasks.data?.quarterNumber ?? 1}
+					</StatusDot>
+				</span>
+			) : (
+				<Select
+					aria-label="Pilih triwulan"
+					className="h-11 min-w-0 flex-1 md:h-9 md:w-36 md:flex-none"
+					value={String(quarterNumber)}
+					onChange={(event) => setQuarterNumber(Number(event.target.value))}
+				>
+					{[1, 2, 3, 4].map((q) => (
+						<option key={q} value={q}>
+							Triwulan {q}
+						</option>
+					))}
+				</Select>
+			)}
+		</div>
+	);
+
 	// Focused screen when drilling into a single event
-	if (selectedTask) {
+	if (selectedTask && taskArea === "events") {
 		const doneCount = selectedTask.targets.filter((t) =>
 			Boolean(t.submission),
 		).length;
@@ -266,7 +314,7 @@ export function PenilaianInputPanel({
 
 			{/* Clean task area switch (never stack 5 events directly on top of 82 people) */}
 			{canEvaluateDepartment && (
-				<div>
+				<div className={cn(area !== undefined && "max-md:hidden")}>
 					<FilterPills
 						label="Pilih jenis tugas menilai"
 						value={taskArea}
@@ -288,6 +336,16 @@ export function PenilaianInputPanel({
 			{taskArea === "events" && (
 				<DataCard
 					title="Penilaian Rekan Event"
+					description={
+						tasks.length > 0 ? (
+							<span className="tabular-nums md:hidden">
+								{tasks.length} event ·{" "}
+								{pendingEventCount > 0
+									? `${pendingEventCount} penilaian tersisa`
+									: "semua selesai"}
+							</span>
+						) : undefined
+					}
 					tip="Pilih event yang sudah selesai untuk menilai rekan satu kepanitiaan/kegiatan dengan skala 0–100 pada 4 indikator."
 				>
 					{eventTasks.isLoading ? (
@@ -312,8 +370,8 @@ export function PenilaianInputPanel({
 						</div>
 					) : (
 						<>
-							<div className="px-4 pb-4 md:hidden">
-								<ListGroup label="Daftar event yang perlu dinilai">
+							<div className="border-border border-t md:hidden">
+								<CompactList label="Daftar event yang perlu dinilai">
 									{tasks.map((task) => {
 										const doneCount = task.targets.filter((t) =>
 											Boolean(t.submission),
@@ -325,16 +383,8 @@ export function PenilaianInputPanel({
 										const allDone = task.targets.length > 0 && remaining === 0;
 
 										return (
-											<ListRow
+											<CompactRow
 												key={task.periodEventId}
-												leading={<CalendarDays aria-hidden="true" />}
-												tone={
-													allDone
-														? "success"
-														: task.canSubmit
-															? "primary"
-															: "neutral"
-												}
 												title={task.title}
 												supporting={`${categoryLabels[task.category] ?? task.category}${task.isMandatory ? " · Wajib" : ""} · ${doneCount}/${task.targets.length} rekan`}
 												trailing={
@@ -350,12 +400,11 @@ export function PenilaianInputPanel({
 														</StatusDot>
 													)
 												}
-												chevron
 												onClick={() => setSelectedEventId(task.periodEventId)}
 											/>
 										);
 									})}
-								</ListGroup>
+								</CompactList>
 							</div>
 
 							<div className="hidden overflow-x-auto border-border border-t md:block">
@@ -464,51 +513,24 @@ export function PenilaianInputPanel({
 			{canEvaluateDepartment && taskArea === "department" && (
 				<DataCard
 					title="Penilaian Departemen (25%)"
+					description={
+						deptTargets.length > 0 ? (
+							<span className="tabular-nums md:hidden">
+								{primaryDeptPending > 0
+									? `${primaryDeptPending} belum dinilai`
+									: "Semua selesai"}
+							</span>
+						) : undefined
+					}
+					toolbar={departmentFilters("flex w-full gap-2 md:hidden")}
 					tip={
 						isKadepHco && availableDeptCodes.length > 1
 							? "Anggota dinilai Kadep terkait, Kadep oleh Inti, dan Inti oleh rekan Inti. Default menampilkan anggota HCO (tugas utama); ganti filter departemen jika perlu menilai departemen lain sebagai pengelola."
 							: "Anggota dinilai Kadep terkait, Kadep oleh Inti, dan Inti oleh rekan Inti."
 					}
-					actions={
-						<div className="flex flex-wrap items-center gap-2">
-							{availableDeptCodes.length > 1 && (
-								<Select
-									aria-label="Filter departemen target"
-									className="h-9 w-44"
-									value={effectiveDeptFilter}
-									onChange={(e) => setDeptFilter(e.target.value)}
-								>
-									<option value="ALL">Semua Dept ({deptTargets.length})</option>
-									{availableDeptCodes.map((code) => (
-										<option key={code} value={code}>
-											{code}
-											{isKadepHco && code === "HCO" ? " (Utama)" : ""}
-										</option>
-									))}
-								</Select>
-							)}
-							{quarterLocked ? (
-								<StatusDot tone="neutral">
-									Triwulan {departmentTasks.data?.quarterNumber ?? 1}
-								</StatusDot>
-							) : (
-								<Select
-									aria-label="Pilih triwulan"
-									className="h-9 w-36"
-									value={String(quarterNumber)}
-									onChange={(event) =>
-										setQuarterNumber(Number(event.target.value))
-									}
-								>
-									{[1, 2, 3, 4].map((q) => (
-										<option key={q} value={q}>
-											Triwulan {q}
-										</option>
-									))}
-								</Select>
-							)}
-						</div>
-					}
+					actions={departmentFilters(
+						"hidden flex-wrap items-center gap-2 md:flex",
+					)}
 				>
 					{departmentTasks.isLoading ? (
 						<div className="p-4 sm:p-5">

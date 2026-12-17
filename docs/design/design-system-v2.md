@@ -68,8 +68,9 @@ Komponen kanonis berada di `apps/web/src/components/` dan `packages/ui`. Fitur m
 | Status | `StatusDot` | Titik + label. Badge berlatar hanya untuk status yang menuntut tindakan. |
 | Kartu | `ui/card.tsx` | Hanya untuk konten berkelompok yang bukan daftar (ringkasan, grafik, form). |
 | Statistik | `StatTile` dashboard | Ikon + angka `text-metric` + label; bisa diketuk ke daftar terkait. |
-| Segmen | `Segmented` | 2–4 tampilan setara di layar yang sama. |
-| Chip | `n-chip` | Filter cepat satu baris, geser horizontal di ponsel. |
+| Segmen | `Segmented` / `ChipTabs` | 2–4 tampilan setara di layar yang sama. Track abu muda (shadcn/ui tabs), tab aktif merah (primary) bertulisan putih dengan indikator yang bergeser. |
+| Filter pilihan tunggal | `ChipTabs` | Komponen yang sama dengan tab; baris panjang bisa digeser ke samping. `n-chip` hanya untuk chip yang bisa dihapus atau pilihan di dalam form. |
+| Tautan antar halaman | `NavTabs` | Tampilan tab yang sama untuk tautan (mis. bagian CMS, bagian pelanggaran). |
 | Field | `ui/input`, `select`, `textarea` | Label di atas, bantuan/error di bawah, error per field. |
 | Bottom sheet | `@resora/ui/bottom-sheet` | Filter, detail ringkas, pilihan, konfirmasi di ponsel. Desktop: dialog. |
 | Dialog | `@resora/ui/dialog` | Konfirmasi tindakan berisiko di desktop. |
