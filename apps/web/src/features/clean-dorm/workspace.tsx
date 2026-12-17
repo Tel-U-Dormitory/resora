@@ -17,9 +17,9 @@ import {
 	useQueryClient,
 } from "@tanstack/react-query";
 import {
+	ChevronDown,
 	CircleCheck,
 	CircleDashed,
-	ClipboardPen,
 	DoorClosed,
 	MoreVertical,
 	PencilLine,
@@ -33,7 +33,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { EmptyState } from "@/components/empty-state";
 import { formatEventSchedule } from "@/components/event-feedback";
-import { AppBarAction, Fab, Page } from "@/components/native/page";
+import { AppBarAction, Page } from "@/components/native/page";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { queryErrorMessage } from "@/utils/request-error";
@@ -103,150 +103,187 @@ function RoomTiles({
 	}) => void;
 }) {
 	return (
-		<div className="space-y-5">
+		<div className="space-y-2">
 			{groupByFloor(rows).map((floor) => {
 				const rooms = floor.rooms.filter(
 					(room): room is RoomRow & { roomId: string } => Boolean(room.roomId),
 				);
+				const sent = rooms.filter(
+					(room) => room.inspectionStatus === "FINALIZED",
+				).length;
+				const drafts = rooms.filter(
+					(room) => room.inspectionStatus === "DRAFT",
+				).length;
+				const inactive = rooms.filter((room) => room.isActive === false).length;
 				return (
-					<section key={floor.id} aria-labelledby={`floor-${floor.id}`}>
-						<h3
+					<details
+						key={floor.id}
+						className="group overflow-hidden rounded-xl border border-border bg-surface"
+					>
+						<summary
 							id={`floor-${floor.id}`}
-							className="mb-2 text-caption text-muted-foreground uppercase tracking-wide"
+							className="focus-ring flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 px-3 py-2.5 transition-colors hover:bg-surface-subtle [&::-webkit-details-marker]:hidden"
 						>
-							{floor.label}
-						</h3>
-						{rooms.length ? (
-							<ul className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
-								{rooms.map((room) => {
-									const active = room.isActive !== false;
-									const status = roomStatus[room.inspectionStatus ?? "NONE"];
-									const Icon = status.icon;
-									const body = (
+							<span className="min-w-0">
+								<span className="block truncate text-foreground text-label uppercase tracking-wide">
+									{floor.label}
+								</span>
+								<span className="flex flex-wrap items-center gap-x-2 text-caption text-muted-foreground">
+									{periodId ? (
 										<>
-											<span className="flex items-center gap-2 text-foreground text-label">
-												<DoorClosed
-													aria-hidden="true"
-													className={cn(
-														"size-4 shrink-0",
-														active
-															? "text-[var(--primary-text)]"
-															: "text-muted-foreground",
-													)}
-												/>
-												<span className="truncate">{room.roomLabel}</span>
+											<span className="tabular-nums">
+												{sent}/{rooms.length - inactive} kamar terkirim
 											</span>
-											{!active ? (
-												<span
-													title={`Nonaktif: ${room.inactiveReason || "Staf"}`}
-													className="inline-flex w-fit max-w-full items-center truncate rounded-md bg-muted px-1.5 py-0.5 font-medium text-[11px] text-muted-foreground"
-												>
-													Nonaktif · {room.inactiveReason || "Staf"}
+											{drafts > 0 && (
+												<span className="font-medium text-warning">
+													{drafts} draf
 												</span>
-											) : (
-												periodId && (
-													<span
-														className={cn(
-															"flex items-center gap-1 text-caption",
-															status.badge,
-														)}
-													>
-														<Icon aria-hidden="true" className="size-3.5" />
-														{status.label}
-													</span>
-												)
 											)}
 										</>
-									);
-									return (
-										<li key={room.roomId} className="relative">
-											{periodId && active ? (
-												<Link
-													href={
-														`/kebersihan-kamar/inspeksi/${periodId}/${room.roomId}` as Route
-													}
-													aria-label={`Buka inspeksi ${room.roomLabel}, ${status.label}`}
-													className={cn(
-														"focus-ring flex min-h-16 flex-col justify-center gap-1 rounded-xl border border-border px-3 py-2.5 transition-colors active:scale-[0.98]",
-														onToggleRoom && "pr-9",
-														status.tile,
-													)}
-												>
-													{body}
-												</Link>
-											) : (
-												<div
-													className={cn(
-														"flex h-full min-h-14 flex-col justify-center gap-1 rounded-xl border px-3 py-2",
-														active
-															? "border-border bg-surface-subtle"
-															: "border-border/80 border-dashed bg-muted/40 opacity-85",
-														onToggleRoom && "pr-9",
-													)}
-												>
-													{body}
-												</div>
-											)}
-											{onToggleRoom && (
-												<div className="absolute top-1/2 right-1.5 -translate-y-1/2">
-													<DropdownMenu>
-														<DropdownMenuTrigger
-															aria-label={`Opsi kamar ${room.roomLabel}`}
-															className="focus-ring relative flex size-7 items-center after:absolute after:-inset-x-2 after:-inset-y-1.5 after:content-[''] justify-center rounded-lg text-muted-foreground hover:bg-surface-hover hover:text-foreground"
+									) : (
+										<span className="tabular-nums">{rooms.length} kamar</span>
+									)}
+									{inactive > 0 && <span>{inactive} nonaktif</span>}
+								</span>
+							</span>
+							<ChevronDown
+								aria-hidden="true"
+								className="size-4 shrink-0 text-muted-foreground transition-transform duration-200 group-open:rotate-180"
+							/>
+						</summary>
+						<div className="border-border border-t p-3">
+							{rooms.length ? (
+								<ul className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
+									{rooms.map((room) => {
+										const active = room.isActive !== false;
+										const status = roomStatus[room.inspectionStatus ?? "NONE"];
+										const Icon = status.icon;
+										const body = (
+											<>
+												<span className="flex items-center gap-2 text-foreground text-label">
+													<DoorClosed
+														aria-hidden="true"
+														className={cn(
+															"size-4 shrink-0",
+															active
+																? "text-[var(--primary-text)]"
+																: "text-muted-foreground",
+														)}
+													/>
+													<span className="truncate">{room.roomLabel}</span>
+												</span>
+												{!active ? (
+													<span
+														title={`Nonaktif: ${room.inactiveReason || "Staf"}`}
+														className="inline-flex w-fit max-w-full items-center truncate rounded-md bg-muted px-1.5 py-0.5 font-medium text-[11px] text-muted-foreground"
+													>
+														Nonaktif · {room.inactiveReason || "Staf"}
+													</span>
+												) : (
+													periodId && (
+														<span
+															className={cn(
+																"flex items-center gap-1 text-caption",
+																status.badge,
+															)}
 														>
-															<MoreVertical
-																className="size-4"
-																aria-hidden="true"
-															/>
-														</DropdownMenuTrigger>
-														<DropdownMenuContent align="end">
-															{active ? (
-																<DropdownMenuItem
-																	onClick={() =>
-																		onRequestDeactivate?.({
-																			roomId: room.roomId,
-																			roomLabel: room.roomLabel ?? "",
-																		})
-																	}
-																>
-																	Nonaktifkan kamar
-																</DropdownMenuItem>
-															) : (
-																<>
-																	<DropdownMenuItem
-																		onClick={() =>
-																			onToggleRoom(room.roomId, true)
-																		}
-																	>
-																		Aktifkan kembali
-																	</DropdownMenuItem>
+															<Icon aria-hidden="true" className="size-3.5" />
+															{status.label}
+														</span>
+													)
+												)}
+											</>
+										);
+										return (
+											<li key={room.roomId} className="relative">
+												{periodId && active ? (
+													<Link
+														href={
+															`/kebersihan-kamar/inspeksi/${periodId}/${room.roomId}` as Route
+														}
+														aria-label={`Buka inspeksi ${room.roomLabel}, ${status.label}`}
+														className={cn(
+															"focus-ring flex min-h-16 flex-col justify-center gap-1 rounded-xl border border-border px-3 py-2.5 transition-colors active:scale-[0.98]",
+															onToggleRoom && "pr-9",
+															status.tile,
+														)}
+													>
+														{body}
+													</Link>
+												) : (
+													<div
+														className={cn(
+															"flex h-full min-h-14 flex-col justify-center gap-1 rounded-xl border px-3 py-2",
+															active
+																? "border-border bg-surface-subtle"
+																: "border-border/80 border-dashed bg-muted/40 opacity-85",
+															onToggleRoom && "pr-9",
+														)}
+													>
+														{body}
+													</div>
+												)}
+												{onToggleRoom && (
+													<div className="absolute top-1/2 right-1.5 -translate-y-1/2">
+														<DropdownMenu>
+															<DropdownMenuTrigger
+																aria-label={`Opsi kamar ${room.roomLabel}`}
+																className="focus-ring relative flex size-7 items-center justify-center rounded-lg text-muted-foreground after:absolute after:-inset-x-2 after:-inset-y-1.5 after:content-[''] hover:bg-surface-hover hover:text-foreground"
+															>
+																<MoreVertical
+																	className="size-4"
+																	aria-hidden="true"
+																/>
+															</DropdownMenuTrigger>
+															<DropdownMenuContent align="end">
+																{active ? (
 																	<DropdownMenuItem
 																		onClick={() =>
 																			onRequestDeactivate?.({
 																				roomId: room.roomId,
 																				roomLabel: room.roomLabel ?? "",
-																				reason: room.inactiveReason || "Staf",
 																			})
 																		}
 																	>
-																		Ubah alasan nonaktif...
+																		Nonaktifkan kamar
 																	</DropdownMenuItem>
-																</>
-															)}
-														</DropdownMenuContent>
-													</DropdownMenu>
-												</div>
-											)}
-										</li>
-									);
-								})}
-							</ul>
-						) : (
-							<p className="text-body text-muted-foreground">
-								Belum ada kamar di lantai ini.
-							</p>
-						)}
-					</section>
+																) : (
+																	<>
+																		<DropdownMenuItem
+																			onClick={() =>
+																				onToggleRoom(room.roomId, true)
+																			}
+																		>
+																			Aktifkan kembali
+																		</DropdownMenuItem>
+																		<DropdownMenuItem
+																			onClick={() =>
+																				onRequestDeactivate?.({
+																					roomId: room.roomId,
+																					roomLabel: room.roomLabel ?? "",
+																					reason: room.inactiveReason || "Staf",
+																				})
+																			}
+																		>
+																			Ubah alasan nonaktif...
+																		</DropdownMenuItem>
+																	</>
+																)}
+															</DropdownMenuContent>
+														</DropdownMenu>
+													</div>
+												)}
+											</li>
+										);
+									})}
+								</ul>
+							) : (
+								<p className="text-body text-muted-foreground">
+									Belum ada kamar di lantai ini.
+								</p>
+							)}
+						</div>
+					</details>
 				);
 			})}
 		</div>
@@ -363,10 +400,6 @@ export function CleanDormWorkspace({
 		...options,
 	});
 	const targetRooms = targets.data?.targets ?? [];
-	// Primary action: continue a draft first, otherwise the next unchecked room.
-	const nextRoom =
-		targetRooms.find((t) => t.inspectionStatus === "DRAFT") ??
-		targetRooms.find((t) => t.inspectionStatus !== "FINALIZED");
 	const progress =
 		targets.data && targets.data.targetCount > 0
 			? Math.round(
@@ -377,6 +410,30 @@ export function CleanDormWorkspace({
 	const inactiveRooms =
 		workspace.data?.inventory.filter((r) => r.roomId && r.isActive === false) ??
 		[];
+	// Inactive rooms sit inside their own floor (after its active rooms) so each
+	// floor appears once; they are out of the period scope and not tappable.
+	const periodRows: RoomRow[] = (() => {
+		if (!showInactive || inactiveRooms.length === 0) return targetRooms;
+		const floorOrder = new Map<string, number>();
+		for (const row of workspace.data?.inventory ?? []) {
+			if (!floorOrder.has(row.floorId))
+				floorOrder.set(row.floorId, floorOrder.size);
+		}
+		// A room can be both in the period scope and now inactive: list it once.
+		const inScope = new Set<string | null>(
+			targetRooms.map((row) => row.roomId),
+		);
+		const merged: RoomRow[] = [
+			...targetRooms,
+			...inactiveRooms.filter((row) => !inScope.has(row.roomId)),
+		];
+		const position = new Map(merged.map((row, index) => [row, index]));
+		return merged.sort(
+			(a, b) =>
+				(floorOrder.get(a.floorId) ?? 0) - (floorOrder.get(b.floorId) ?? 0) ||
+				(position.get(a) ?? 0) - (position.get(b) ?? 0),
+		);
+	})();
 	const activeRoomCount =
 		(workspace.data?.inventory.filter((r) => Boolean(r.roomId)).length ?? 0) -
 		inactiveRooms.length;
@@ -395,21 +452,6 @@ export function CleanDormWorkspace({
 						label="Kelola periode"
 						href="/kebersihan-kamar/periode"
 						icon={<Settings2 aria-hidden="true" />}
-					/>
-				) : undefined
-			}
-			fab={
-				selectedPeriod && nextRoom ? (
-					<Fab
-						href={
-							`/kebersihan-kamar/inspeksi/${selectedPeriod.id}/${nextRoom.roomId}` as Route
-						}
-						icon={<ClipboardPen aria-hidden="true" />}
-						label={
-							nextRoom.inspectionStatus === "DRAFT"
-								? "Lanjutkan inspeksi"
-								: "Catat inspeksi"
-						}
 					/>
 				) : undefined
 			}
@@ -574,8 +616,8 @@ export function CleanDormWorkspace({
 										type="button"
 										size="sm"
 										variant="outline"
-										aria-label="Tambah atau atur kamar default"
-										title="Tambah / Default"
+										aria-label="Kelola kamar"
+										title="Kelola kamar"
 										className="size-8 shrink-0 px-0 sm:w-auto sm:px-3.5"
 										onClick={() => setRoomsSheetOpen(true)}
 									>
@@ -583,17 +625,15 @@ export function CleanDormWorkspace({
 											className="size-3.5 shrink-0"
 											aria-hidden="true"
 										/>
-										<span className="sr-only sm:not-sr-only">
-											Tambah / Default
-										</span>
+										<span className="sr-only sm:not-sr-only">Kelola kamar</span>
 									</Button>
 								</div>
 							</div>
 							{selectedPeriod && targets.data ? (
 								<div className="space-y-6">
-									{targetRooms.length ? (
+									{periodRows.length ? (
 										<RoomTiles
-											rows={targetRooms}
+											rows={periodRows}
 											periodId={selectedPeriod.id}
 											onToggleRoom={(roomId, nextActive, inactiveReason) =>
 												updateRoom.mutate({
@@ -615,31 +655,6 @@ export function CleanDormWorkspace({
 											compact
 											title="Belum ada kamar dalam cakupan periode ini."
 										/>
-									)}
-									{showInactive && inactiveRooms.length > 0 && (
-										<div className="space-y-3 border-border/70 border-t pt-4">
-											<p className="font-medium text-caption text-muted-foreground">
-												Kamar nonaktif ({inactiveRooms.length}) — tidak masuk
-												cakupan periode ini
-											</p>
-											<RoomTiles
-												rows={inactiveRooms}
-												onToggleRoom={(roomId, nextActive, inactiveReason) =>
-													updateRoom.mutate({
-														roomId,
-														isActive: nextActive,
-														...(nextActive ? {} : { inactiveReason }),
-													})
-												}
-												onRequestDeactivate={(room) =>
-													setDeactivateTarget({
-														roomId: room.roomId,
-														roomLabel: room.roomLabel,
-														reason: room.reason ?? "Staf",
-													})
-												}
-											/>
-										</div>
 									)}
 								</div>
 							) : workspace.data.inventory.filter(
@@ -668,7 +683,7 @@ export function CleanDormWorkspace({
 								<EmptyState
 									compact
 									title="Daftar lantai dan kamar aktif belum tersedia."
-									description="Klik Tambah / Default untuk generate default 4 lantai atau tambah kamar."
+									description="Klik Kelola kamar untuk generate default 4 lantai atau tambah kamar."
 								/>
 							)}
 						</section>
@@ -676,7 +691,7 @@ export function CleanDormWorkspace({
 						<BottomSheet
 							open={roomsSheetOpen}
 							onOpenChange={setRoomsSheetOpen}
-							title={`Tambah Kamar · ${workspace.data.building?.name ?? "Gedung"}`}
+							title={`Kelola Kamar · ${workspace.data.building?.name ?? "Gedung"}`}
 							description="Untuk menonaktifkan kamar staf, gunakan menu titik tiga (⋮) langsung pada kartu kamar."
 						>
 							<div className="space-y-4">
@@ -747,11 +762,23 @@ export function CleanDormWorkspace({
 												Boolean(r.roomId),
 										);
 										return (
-											<div key={floor.id} className="space-y-2">
-												<h3 className="font-semibold text-caption text-muted-foreground uppercase">
-													{floor.label} ({rooms.length})
-												</h3>
-												<div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+											<details
+												key={floor.id}
+												className="group overflow-hidden rounded-xl border border-border"
+											>
+												<summary className="focus-ring flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 px-3 py-2 transition-colors hover:bg-surface-subtle [&::-webkit-details-marker]:hidden">
+													<span className="font-semibold text-caption text-foreground uppercase tracking-wide">
+														{floor.label}{" "}
+														<span className="font-normal text-muted-foreground normal-case tracking-normal">
+															· {rooms.length} kamar
+														</span>
+													</span>
+													<ChevronDown
+														aria-hidden="true"
+														className="size-4 shrink-0 text-muted-foreground transition-transform duration-200 group-open:rotate-180"
+													/>
+												</summary>
+												<div className="grid grid-cols-1 gap-2 border-border border-t p-3 sm:grid-cols-2">
 													{rooms.map((room) => {
 														const active = room.isActive !== false;
 														const isEditing = editingRoom?.id === room.roomId;
@@ -790,9 +817,19 @@ export function CleanDormWorkspace({
 																	</div>
 																) : (
 																	<>
+																		<span className="min-w-0 truncate font-medium text-label">
+																			{room.roomLabel}
+																			{!active && (
+																				<span className="ml-1.5 text-caption text-muted-foreground">
+																					({room.inactiveReason || "Staf"})
+																				</span>
+																			)}
+																		</span>
 																		<button
 																			type="button"
-																			className="truncate text-left font-medium text-label hover:underline"
+																			aria-label={`Ubah nama kamar ${room.roomLabel}`}
+																			title="Ubah nama"
+																			className="focus-ring flex size-8 shrink-0 items-center justify-center rounded-lg text-muted-foreground hover:bg-surface-hover hover:text-foreground"
 																			onClick={() =>
 																				setEditingRoom({
 																					id: room.roomId,
@@ -800,12 +837,10 @@ export function CleanDormWorkspace({
 																				})
 																			}
 																		>
-																			{room.roomLabel}
-																			{!active && (
-																				<span className="ml-1.5 text-caption text-muted-foreground">
-																					({room.inactiveReason || "Staf"})
-																				</span>
-																			)}
+																			<PencilLine
+																				className="size-4"
+																				aria-hidden="true"
+																			/>
 																		</button>
 																	</>
 																)}
@@ -813,7 +848,7 @@ export function CleanDormWorkspace({
 														);
 													})}
 												</div>
-											</div>
+											</details>
 										);
 									})}
 								</div>
