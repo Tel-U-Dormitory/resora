@@ -13,13 +13,13 @@ import {
 } from "lucide-react";
 import type { Route } from "next";
 import Link from "next/link";
+import { ChipTabs } from "@/components/native/chip-tabs";
 import {
 	ListGroup,
 	ListMessage,
 	ListRow,
 	ListSkeleton,
 	SectionLabel,
-	Segmented,
 	StatusDot,
 } from "@/components/native/list";
 import { type AppBarMenuItem, Page } from "@/components/native/page";
@@ -109,17 +109,37 @@ export function DtPortalWorkspace() {
 			subtitle={subtitle}
 			menu={menu}
 			toolbar={
-				<div className="resora-subnav-tabs">
-					<Segmented
-						label="Navigasi portal Dorm Team"
-						value={activeTab}
-						onChange={setActiveTab}
-						options={[
-							{ value: "participation", label: "Kegiatan & kepanitiaan" },
-							{ value: "history", label: "Riwayat periode" },
-						]}
-					/>
-				</div>
+				<ChipTabs
+					label="Navigasi portal Dorm Team"
+					className="resora-subnav-tabs"
+					fullWidth
+					value={activeTab}
+					onValueChange={setActiveTab}
+					options={[
+						{
+							value: "participation",
+							icon: <CalendarDays aria-hidden="true" />,
+							label: (
+								<>
+									<span className="sm:hidden">Kegiatan</span>
+									<span className="hidden sm:inline">
+										Kegiatan & kepanitiaan
+									</span>
+								</>
+							),
+						},
+						{
+							value: "history",
+							icon: <History aria-hidden="true" />,
+							label: (
+								<>
+									<span className="sm:hidden">Riwayat</span>
+									<span className="hidden sm:inline">Riwayat periode</span>
+								</>
+							),
+						},
+					]}
+				/>
 			}
 		>
 			<div className="grid w-full min-w-0 grid-cols-[minmax(0,1fr)] gap-5">
