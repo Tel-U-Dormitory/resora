@@ -10,7 +10,8 @@
 		"build": "next build",
 		"check-types": "tsc --noEmit",
 		"start": "next start --port 3001",
-		"env:generate": "varlock codegen"
+		"env:generate": "varlock codegen",
+		"verify:rbac": "node scripts/verify-rbac.mjs"
 	},
 	"dependencies": {
 		"@resora/api": "workspace:*",
