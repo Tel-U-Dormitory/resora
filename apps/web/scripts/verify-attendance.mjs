@@ -73,6 +73,20 @@ function trpcStreamPair(first, second) {
 	})}\n`;
 }
 
+function trpcStreamBatch(rawUrl, handlers) {
+	const u = new URL(rawUrl);
+	const procs = u.pathname
+		.replace(/^.*\/trpc\//, "")
+		.split(",")
+		.filter(Boolean);
+	const out = {};
+	procs.forEach((proc, idx) => {
+		const data = proc in handlers ? handlers[proc] : null;
+		out[idx] = [[{ result: { data } }]];
+	});
+	return `${JSON.stringify(out)}\n`;
+}
+
 function trpcError(code, message) {
 	return `${JSON.stringify({
 		0: [
@@ -553,71 +567,30 @@ async function main() {
 		});
 		await hcoPage.route("**/trpc/**", async (route) => {
 			const url = route.request().url();
-			if (url.includes("identity.session")) {
-				return route.fulfill({
-					status: 200,
-					contentType: "application/json",
-					body: trpcStream(hcoSession),
-				});
-			}
-			if (
-				url.includes("attendance.ownHistory") &&
-				url.includes("attendance.listMyExcuseRequests")
-			) {
-				const historyPayload = {
-					items: [
-						{
-							attendanceId: "att-1",
-							attendanceAt: new Date().toISOString(),
-							source: "QR",
-							timingClass: "ON_TIME",
-							presence: "PRESENT",
-							excuse: null,
-							event: {
-								id: "ev-1",
-								title: "Rapat Koordinasi Bulanan SR",
-								status: "PUBLISHED",
-								startsAt: new Date().toISOString(),
-								endsAt: new Date().toISOString(),
-							},
-						},
-					],
-					nextOffset: null,
-				};
-				const body = url.indexOf("ownHistory") < url.indexOf("listMyExcuseRequests")
-					? trpcStreamPair(historyPayload, [])
-					: trpcStreamPair([], historyPayload);
-				return route.fulfill({
-					status: 200,
-					contentType: "application/json",
-					body,
-				});
-			}
-			if (url.includes("attendance.listMyExcuseRequests")) {
-				return route.fulfill({
-					status: 200,
-					contentType: "application/json",
-					body: trpcStream([]),
-				});
-			}
-			if (url.includes("attendance.list")) {
-				return route.fulfill({
-					status: 200,
-					contentType: "application/json",
-					body: trpcStream({
+			return route.fulfill({
+				status: 200,
+				contentType: "application/json",
+				body: trpcStreamBatch(url, {
+					"identity.session": hcoSession,
+					"attendance.listMyExcuseRequests": [],
+					"attendance.list": {
 						events: [
 							{
 								id: "ev-draft-1",
 								title: "Musyawarah Tengah Tahun Kepengurusan SR 14",
-								description: "Persiapan laporan tengah tahun seluruh departemen SR 14.",
+								description:
+									"Persiapan laporan tengah tahun seluruh departemen SR 14.",
 								status: "DRAFT",
 								startsAt: new Date(Date.now() + 86_400_000 * 14).toISOString(),
-								endsAt: new Date(Date.now() + 86_400_000 * 14 + 7_200_000).toISOString(),
+								endsAt: new Date(
+									Date.now() + 86_400_000 * 14 + 7_200_000,
+								).toISOString(),
 							},
 							{
 								id: "ev-live-1",
 								title: "Rapat Kerja Triwulan II SR 14",
-								description: "Sinkronisasi program kerja asrama dan jadwal absensi QR bulanan.",
+								description:
+									"Sinkronisasi program kerja asrama dan jadwal absensi QR bulanan.",
 								status: "PUBLISHED",
 								startsAt: new Date(Date.now() + 3_600_000).toISOString(),
 								endsAt: new Date(Date.now() + 10_800_000).toISOString(),
@@ -625,15 +598,19 @@ async function main() {
 							{
 								id: "ev-live-2",
 								title: "Apel Siaga & Absensi QR Dorm Team",
-								description: "Pengecekan kesiapan operasional gedung asrama bersama DT.",
+								description:
+									"Pengecekan kesiapan operasional gedung asrama bersama DT.",
 								status: "PUBLISHED",
 								startsAt: new Date(Date.now() + 86_400_000 * 2).toISOString(),
-								endsAt: new Date(Date.now() + 86_400_000 * 2 + 5_400_000).toISOString(),
+								endsAt: new Date(
+									Date.now() + 86_400_000 * 2 + 5_400_000,
+								).toISOString(),
 							},
 							{
 								id: "ev-done-1",
 								title: "Briefing Operasional Gedung Dorm Team",
-								description: "Evaluasi piket malam dan koordinasi lintas gedung.",
+								description:
+									"Evaluasi piket malam dan koordinasi lintas gedung.",
 								status: "CLOSED",
 								startsAt: new Date(Date.now() - 86_400_000).toISOString(),
 								endsAt: new Date(Date.now() - 82_800_000).toISOString(),
@@ -641,20 +618,17 @@ async function main() {
 							{
 								id: "ev-done-2",
 								title: "Evaluasi Mingguan Pembinaan Gedung SR 14",
-								description: "Review laporan pembinaan dan kehadiran pekan lalu.",
+								description:
+									"Review laporan pembinaan dan kehadiran pekan lalu.",
 								status: "CLOSED",
 								startsAt: new Date(Date.now() - 86_400_000 * 5).toISOString(),
-								endsAt: new Date(Date.now() - 86_400_000 * 5 + 5_400_000).toISOString(),
+								endsAt: new Date(
+									Date.now() - 86_400_000 * 5 + 5_400_000,
+								).toISOString(),
 							},
 						],
-					}),
-				});
-			}
-			if (url.includes("attendance.ownHistory")) {
-				return route.fulfill({
-					status: 200,
-					contentType: "application/json",
-					body: trpcStream({
+					},
+					"attendance.ownHistory": {
 						items: [
 							{
 								attendanceId: "att-1",
@@ -665,7 +639,7 @@ async function main() {
 								excuse: null,
 								event: {
 									id: "ev-1",
-									title: "Rapat Koordinasi Bulanan",
+									title: "Rapat Koordinasi Bulanan SR",
 									status: "PUBLISHED",
 									startsAt: new Date().toISOString(),
 									endsAt: new Date().toISOString(),
@@ -673,28 +647,51 @@ async function main() {
 							},
 						],
 						nextOffset: null,
-					}),
-				});
-			}
-			if (url.includes("attendance.pointsPeriods")) {
-				return route.fulfill({
-					status: 200,
-					contentType: "application/json",
-					body: trpcStream([
+					},
+					"broadcast.list": {
+						items: [
+							{
+								id: "bc-1",
+								title: "Batas pengisian penilaian SR periode ini",
+								content:
+									"Pastikan seluruh formulir penilaian untuk gedung binaan selesai diisi sebelum Jumat pukul 23.59 WIB.",
+								linkUrl: null,
+								creatorName: "KADEP HCO",
+								publishedAt: new Date(Date.now() - 3_600_000).toISOString(),
+								expiresAt: new Date(Date.now() + 86_400_000 * 5).toISOString(),
+								archivedAt: null,
+								status: "ACTIVE",
+								canEdit: false,
+								canArchive: false,
+							},
+							{
+								id: "bc-2",
+								title: "Apel siaga & koordinasi akhir pekan",
+								content:
+									"Seluruh Senior Resident dan Dorm Team hadir 15 menit sebelum sesi dibuka untuk persiapan QR absensi.",
+								linkUrl: null,
+								creatorName: "INTI SR",
+								publishedAt: new Date(
+									Date.now() - 3_600_000 * 11,
+								).toISOString(),
+								expiresAt: new Date(Date.now() + 86_400_000 * 3).toISOString(),
+								archivedAt: null,
+								status: "ACTIVE",
+								canEdit: false,
+								canArchive: false,
+							},
+						],
+						total: 2,
+					},
+					"attendance.pointsPeriods": [
 						{
 							periodId: "11111111-1111-4111-8111-111111111111",
 							name: "Periode 2026/2027",
 							startsOn: "2026-01-01",
 							endsOn: "2026-12-31",
 						},
-					]),
-				});
-			}
-			if (url.includes("attendance.pointsRecap")) {
-				return route.fulfill({
-					status: 200,
-					contentType: "application/json",
-					body: trpcStream({
+					],
+					"attendance.pointsRecap": {
 						events: [],
 						participants: [
 							{
@@ -705,13 +702,8 @@ async function main() {
 								totalPoints: 18,
 							},
 						],
-					}),
-				});
-			}
-			return route.fulfill({
-				status: 200,
-				contentType: "application/json",
-				body: trpcStream(null),
+					},
+				}),
 			});
 		});
 
@@ -812,6 +804,33 @@ async function main() {
 			.waitFor({ state: "hidden", timeout: 4000 });
 		console.info(
 			"✓ Desktop Akun saya compact floating sheet opens & drag-down dismisses smoothly",
+		);
+
+		// Verify Pengumuman is NOT in Rail navbar and opens as compact floating sheet from TopBar
+		const railAnnouncementCount = await hcoPage
+			.locator('aside nav button:has-text("Pengumuman")')
+			.count();
+		assert(
+			railAnnouncementCount === 0,
+			"Pengumuman must NOT appear in Rail navbar",
+		);
+		await hcoPage.click('[data-testid="topbar-announcement-btn"]');
+		await hcoPage.waitForSelector('[data-testid="announcements-sheet-body"]');
+		await hcoPage.waitForTimeout(380);
+		const announcementsAxe = await new AxeBuilder({ page: hcoPage }).analyze();
+		assert(
+			announcementsAxe.violations.length === 0,
+			`Axe violations on Pengumuman sheet: ${JSON.stringify(announcementsAxe.violations.map((v) => v.id))}`,
+		);
+		await hcoPage.screenshot({
+			path: join(screenshotDir, "eisd-parity-announcements-sheet-desktop.png"),
+		});
+		await hcoPage.keyboard.press("Escape");
+		await hcoPage
+			.locator('[data-testid="announcements-sheet-body"]')
+			.waitFor({ state: "hidden", timeout: 4000 });
+		console.info(
+			"✓ Pengumuman removed from Rail & opens as EISD compact floating sheet (axe clean)",
 		);
 
 		// Kegiatan Agenda & Riwayat + Saya desktop screenshots & axe audit

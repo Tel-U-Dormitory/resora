@@ -144,6 +144,8 @@ export function TopBar({
 				{onAnnouncementClick && (
 					<button
 						type="button"
+						data-testid="topbar-announcement-btn"
+						aria-haspopup="dialog"
 						onClick={onAnnouncementClick}
 						aria-label={
 							typeof announcementCount === "number" && announcementCount > 0

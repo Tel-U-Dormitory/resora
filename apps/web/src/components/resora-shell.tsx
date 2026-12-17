@@ -2,6 +2,7 @@
 
 import { CalendarBlank } from "@phosphor-icons/react";
 import { AppShell } from "@resora/ui/shell/app-shell";
+import { useQuery } from "@tanstack/react-query";
 import type { Route } from "next";
 import { usePathname, useRouter } from "next/navigation";
 import * as React from "react";
@@ -13,7 +14,9 @@ import {
 	hasPermission,
 	resolveCustomQuickActions,
 } from "@/lib/rbac";
+import { trpc } from "@/utils/trpc";
 import { AccountSheet } from "./account-sheet";
+import { AnnouncementsSheet } from "./announcements-sheet";
 import { NavIcon } from "./nav-icon";
 import { useAccess } from "./providers";
 import { QuickMenuSheet } from "./quick-menu-sheet";
@@ -53,12 +56,45 @@ export function ResoraShell({
 	const { access } = useAccess();
 	const clock = useIndonesianClock();
 	const [accountSheetOpen, setAccountSheetOpen] = React.useState(false);
+	const [announcementsOpen, setAnnouncementsOpen] = React.useState(false);
+	const [dismissedBroadcastIds, setDismissedBroadcastIds] = React.useState<
+		Set<string>
+	>(() => new Set());
 	const [quickMenuSheetOpen, setQuickMenuSheetOpen] = React.useState(false);
 	const [customQuickIds, setCustomQuickIds] = React.useState<string[] | null>(
 		null,
 	);
 
 	const storageKey = `resora-quick-menu:${access.session?.userId ?? "anon"}`;
+	const dismissedBroadcastKey = `resora-broadcast-dismissed:${access.session?.userId ?? "anon"}`;
+
+	React.useEffect(() => {
+		try {
+			const raw = window.localStorage.getItem(dismissedBroadcastKey);
+			if (!raw) {
+				setDismissedBroadcastIds(new Set());
+				return;
+			}
+			const parsed = JSON.parse(raw);
+			if (Array.isArray(parsed) && parsed.every((v) => typeof v === "string")) {
+				setDismissedBroadcastIds(new Set(parsed));
+			}
+		} catch {
+			setDismissedBroadcastIds(new Set());
+		}
+	}, [dismissedBroadcastKey]);
+
+	function persistDismissedBroadcasts(next: Set<string>) {
+		setDismissedBroadcastIds(next);
+		try {
+			window.localStorage.setItem(
+				dismissedBroadcastKey,
+				JSON.stringify(Array.from(next)),
+			);
+		} catch {
+			// ignore storage quota errors
+		}
+	}
 
 	React.useEffect(() => {
 		try {
@@ -155,6 +191,22 @@ export function ResoraShell({
 	const canReadBroadcast = hasPermission(access, "broadcast.read");
 	const isHome = pathname === "/beranda" || pathname === "/ditmawa";
 
+	const activeBroadcastsQuery = useQuery({
+		...trpc.broadcast.list.queryOptions({
+			view: "ACTIVE",
+			limit: 20,
+			offset: 0,
+		}),
+		enabled: access.authenticated && canReadBroadcast,
+		staleTime: 60_000,
+		retry: false,
+	});
+
+	const unreadBroadcastCount = React.useMemo(() => {
+		const items = activeBroadcastsQuery.data?.items ?? [];
+		return items.filter((item) => !dismissedBroadcastIds.has(item.id)).length;
+	}, [activeBroadcastsQuery.data?.items, dismissedBroadcastIds]);
+
 	return (
 		<>
 			<AppShell
@@ -201,8 +253,9 @@ export function ResoraShell({
 							</span>
 						</div>
 					),
+					announcementCount: canReadBroadcast ? unreadBroadcastCount : undefined,
 					onAnnouncementClick: canReadBroadcast
-						? () => router.push("/pengumuman" as Route)
+						? () => setAnnouncementsOpen(true)
 						: undefined,
 					accountSlot: (
 						<button
@@ -275,6 +328,25 @@ export function ResoraShell({
 				open={accountSheetOpen}
 				onOpenChange={setAccountSheetOpen}
 			/>
+
+			{canReadBroadcast && (
+				<AnnouncementsSheet
+					open={announcementsOpen}
+					onOpenChange={setAnnouncementsOpen}
+					dismissedIds={dismissedBroadcastIds}
+					onDismiss={(id) => {
+						const next = new Set(dismissedBroadcastIds);
+						next.add(id);
+						persistDismissedBroadcasts(next);
+					}}
+					onDismissAll={(ids) => {
+						const next = new Set(dismissedBroadcastIds);
+						for (const id of ids) next.add(id);
+						persistDismissedBroadcasts(next);
+					}}
+					onRestoreAll={() => persistDismissedBroadcasts(new Set())}
+				/>
+			)}
 
 			{quickCandidates.length > 0 && (
 				<QuickMenuSheet

@@ -651,13 +651,6 @@ const RAIL_MATRIX: readonly NavItemDefinition[] = [
 		],
 	},
 	{
-		id: "/pengumuman",
-		label: "Pengumuman",
-		href: "/pengumuman",
-		icon: "announcement",
-		requiredAny: ["broadcast.read"],
-	},
-	{
 		id: "/berita-acara",
 		label: "Berita acara",
 		href: "/berita-acara",
