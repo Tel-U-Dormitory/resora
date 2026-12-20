@@ -3,6 +3,7 @@ import type { ActiveSrIdentity } from "@resora/auth/sr-access";
 import type { Database } from "@resora/db";
 import { setAccountPermissionSchema } from "./account-permissions";
 import {
+	canManageEvaluationSetup,
 	canManageManualAttendance,
 	canManageManualEvaluation,
 } from "./identity.public";
@@ -14,6 +15,8 @@ import {
 } from "./identity-policy";
 import {
 	applicablePermissions,
+	canAdministerPermission,
+	evaluationSetupPermissionState,
 	manualPermissionState,
 	permissionCatalog,
 } from "./permission-catalog";
@@ -29,8 +32,8 @@ const identity: ActiveSrIdentity = {
 	buildingId: "building",
 	isSuperadmin: false,
 };
-test("typed HCO catalog and strict management inputs reject arbitrary privileges/ownership", () => {
-	expect(permissionCatalog).toHaveLength(2);
+test("typed permission catalog and strict management inputs reject arbitrary privileges/ownership", () => {
+	expect(permissionCatalog).toHaveLength(3);
 	expect(permissionCatalog[0]).toMatchObject({
 		code: "ATTENDANCE_MANUAL_MANAGE",
 		category: "HCO",
@@ -43,13 +46,24 @@ test("typed HCO catalog and strict management inputs reject arbitrary privileges
 		categoryLabel: "HCO",
 		eligibleDepartment: "HCO",
 	});
-	expect(
-		setAccountPermissionSchema.safeParse({
-			userId: "synthetic",
-			permissionCode: "EVALUATION_MANUAL_MANAGE",
-			enabled: true,
-		}).success,
-	).toBe(true);
+	expect(permissionCatalog[2]).toMatchObject({
+		code: "EVALUATION_SETUP_MANAGE",
+		category: "PENILAIAN",
+		categoryLabel: "Penilaian SR",
+		eligibleDepartment: null,
+	});
+	for (const permissionCode of [
+		"EVALUATION_MANUAL_MANAGE",
+		"EVALUATION_SETUP_MANAGE",
+	]) {
+		expect(
+			setAccountPermissionSchema.safeParse({
+				userId: "synthetic",
+				permissionCode,
+				enabled: true,
+			}).success,
+		).toBe(true);
+	}
 	for (const permissionCode of ["SUPERADMIN", "ABSENSI", "UNKNOWN"])
 		expect(
 			setAccountPermissionSchema.safeParse({
@@ -67,7 +81,7 @@ test("typed HCO catalog and strict management inputs reject arbitrary privileges
 		}).success,
 	).toBe(false);
 });
-test("applicable catalog follows structural department independently of operational eligibility", () => {
+test("applicable catalog follows structural department with cross-department EVALUATION_SETUP_MANAGE", () => {
 	expect(applicablePermissions("HCO")).toEqual([...permissionCatalog]);
 	for (const department of [
 		"RND",
@@ -77,11 +91,44 @@ test("applicable catalog follows structural department independently of operatio
 		"AKADEMIK",
 		"SPIRITUAL",
 		"INTI",
-		"UNKNOWN",
-		null,
-		undefined,
-	])
+	]) {
+		expect(applicablePermissions(department).map((p) => p.code)).toEqual([
+			"EVALUATION_SETUP_MANAGE",
+		]);
+	}
+	for (const department of ["UNKNOWN", null, undefined])
 		expect(applicablePermissions(department)).toEqual([]);
+});
+test("EVALUATION_SETUP_MANAGE admin authority allows Superadmin and KADEP HCO only", () => {
+	const kadepHco = { ...identity, positionCode: "KADEP" as const };
+	const superadmin = { ...identity, isSuperadmin: true };
+	const rndKadep = {
+		...identity,
+		departmentCode: "RND",
+		positionCode: "KADEP" as const,
+	};
+
+	expect(canAdministerPermission(kadepHco, "EVALUATION_SETUP_MANAGE")).toBe(
+		true,
+	);
+	expect(canAdministerPermission(kadepHco, "ATTENDANCE_MANUAL_MANAGE")).toBe(
+		false,
+	);
+	expect(canAdministerPermission(kadepHco, "EVALUATION_MANUAL_MANAGE")).toBe(
+		false,
+	);
+	expect(canAdministerPermission(superadmin, "EVALUATION_SETUP_MANAGE")).toBe(
+		true,
+	);
+	expect(canAdministerPermission(superadmin, "ATTENDANCE_MANUAL_MANAGE")).toBe(
+		true,
+	);
+	expect(canAdministerPermission(identity, "EVALUATION_SETUP_MANAGE")).toBe(
+		false,
+	);
+	expect(canAdministerPermission(rndKadep, "EVALUATION_SETUP_MANAGE")).toBe(
+		false,
+	);
 });
 test("intrinsic/explicit/effective permissions retain structural role isolation and password gates", () => {
 	for (const positionCode of ["KADEP", "SEKDEP", "ANGGOTA"]) {
@@ -104,6 +151,35 @@ test("intrinsic/explicit/effective permissions retain structural role isolation 
 		{ ...identity, isSuperadmin: true, mustChangePassword: true },
 	])
 		expect(manualPermissionState(sr, true).effective).toBe(false);
+
+	// EVALUATION_SETUP_MANAGE is grantable to any active valid SR department.
+	const rndMember = { ...identity, departmentCode: "RND" };
+	expect(evaluationSetupPermissionState(rndMember, false)).toEqual({
+		intrinsic: false,
+		explicit: false,
+		effective: false,
+		eligibleForGrant: true,
+	});
+	expect(evaluationSetupPermissionState(rndMember, true)).toEqual({
+		intrinsic: false,
+		explicit: true,
+		effective: true,
+		eligibleForGrant: true,
+	});
+	for (const ineligible of [
+		{ ...rndMember, isActive: false },
+		{ ...rndMember, positionCode: "KETUM" },
+		{ ...rndMember, passwordResetRequired: true as const },
+		{ ...rndMember, isSuperadmin: true, mustChangePassword: true },
+	]) {
+		expect(evaluationSetupPermissionState(ineligible, true).effective).toBe(
+			false,
+		);
+		expect(
+			evaluationSetupPermissionState(ineligible, false).eligibleForGrant,
+		).toBe(false);
+	}
+
 	const sr = {
 		...identity,
 		departmentCode: "RND",
@@ -117,7 +193,7 @@ test("intrinsic/explicit/effective permissions retain structural role isolation 
 		manualPermissionState({ ...identity, isSuperadmin: true }, false).intrinsic,
 	).toBe(true);
 });
-test("grant lookup fails closed on database failure; non-HCO and intrinsic access avoid grant queries", async () => {
+test("grant lookup fails closed on database failure; non-eligible and intrinsic access avoid grant queries", async () => {
 	const db = {
 		select: () => {
 			throw new Error("synthetic database unavailable");
@@ -141,4 +217,18 @@ test("grant lookup fails closed on database failure; non-HCO and intrinsic acces
 	expect(
 		await canManageManualEvaluation(db, { ...identity, positionCode: "KADEP" }),
 	).toBe(true);
+	// EVALUATION_SETUP_MANAGE queries grants for valid non-HCO SR too, and fails closed.
+	await expect(
+		canManageEvaluationSetup(db, { ...identity, departmentCode: "RND" }),
+	).rejects.toThrow("synthetic database unavailable");
+	expect(
+		await canManageEvaluationSetup(db, { ...identity, positionCode: "KADEP" }),
+	).toBe(true);
+	expect(
+		await canManageEvaluationSetup(db, {
+			...identity,
+			departmentCode: "RND",
+			isActive: false,
+		}),
+	).toBe(false);
 });

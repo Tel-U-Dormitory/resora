@@ -11,7 +11,7 @@ import type * as React from "react";
  */
 export const chipVariants = cva(
 	[
-		"rs-text-footnote relative inline-flex h-9 items-center gap-1.5 rounded-rs-full px-3.5",
+		"rs-text-chip relative inline-flex h-9 items-center gap-1.5 rounded-rs-full px-3.5",
 		"transition-[background-color,color,border-color,transform] duration-[var(--rs-dur-instant)] ease-[var(--rs-ease-standard)]",
 		"cursor-pointer whitespace-nowrap active:scale-[0.97]",
 		"disabled:pointer-events-none disabled:opacity-45",
@@ -21,9 +21,9 @@ export const chipVariants = cva(
 	{
 		variants: {
 			selected: {
-				true: "border border-[var(--rs-chip-active-border)] bg-[var(--rs-chip-active-bg)] text-[var(--rs-chip-active-fg)]",
+				true: "bg-[var(--rs-chip-active-bg)] text-[var(--rs-chip-active-fg)] shadow-[var(--rs-shadow-ctl)] backdrop-blur-xl",
 				false:
-					"border border-[var(--rs-chip-border)] bg-[var(--rs-chip-bg)] text-[var(--rs-chip-fg)] hover:bg-[var(--rs-brand-tint-2)]",
+					"bg-[var(--rs-glass-bg-thick)] text-[var(--rs-chip-fg)] shadow-[var(--rs-shadow-ctl)] backdrop-blur-xl hover:bg-[var(--rs-brand-tint-2)]",
 			},
 		},
 		defaultVariants: {

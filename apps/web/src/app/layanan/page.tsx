@@ -9,6 +9,20 @@ import { useAccess } from "@/components/providers";
 import { RouteGuard } from "@/components/route-guard";
 import { getServiceHubGroups } from "@/lib/rbac";
 
+const HUB_DESCRIPTIONS: Record<string, string> = {
+	"/penilaian": "Tugas penilaian rekan dan rekap skor pribadi",
+	"/pengumuman": "Pesan dan pengumuman aktif asrama",
+	"/berita-acara": "Catatan harian kegiatan pendampingan asrama",
+	"/pelanggaran": "Laporan pelanggaran tata tertib penghuni",
+	"/aspirasi": "Masukan anonim penghuni dan tindak lanjut",
+	"/penilaian/kelola": "Pengaturan periode, bobot, dan rekap SR",
+	"/penilaian/formulir": "Buat, terbitkan, dan pantau formulir penilaian",
+	"/kelola/kepanitiaan": "Daftar panitia, divisi, dan jabatan",
+	"/dt": "Data anggota dan penugasan Dorm Team",
+	"/cms": "Kelola konten dan informasi website asrama",
+	"/admin/akun": "Kelola akun, periode menjabat, dan hak akses",
+};
+
 export default function LayananPage() {
 	const router = useRouter();
 	const { access } = useAccess();
@@ -16,8 +30,8 @@ export default function LayananPage() {
 
 	return (
 		<RouteGuard title="Layanan">
-			<div className="flex flex-col gap-5">
-				<h1 className="rs-text-display text-[var(--rs-ink)]">
+			<div className="flex flex-col gap-5 pb-4">
+				<h1 className="rs-text-page-title text-[var(--rs-ink)]">
 					Layanan
 					<span className="rs-heading-dot" aria-hidden="true">
 						.
@@ -34,6 +48,7 @@ export default function LayananPage() {
 										key={item.id}
 										leading={<NavIcon name={item.icon} size={20} />}
 										title={item.label}
+										meta={HUB_DESCRIPTIONS[item.href]}
 										showChevron
 										onPress={() => router.push(item.href as Route)}
 									/>

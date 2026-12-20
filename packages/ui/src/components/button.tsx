@@ -8,7 +8,7 @@ import type * as React from "react";
 
 export const buttonVariants = cva(
 	[
-		"relative inline-flex select-none items-center justify-center gap-2 font-bold",
+		"relative inline-flex select-none items-center justify-center gap-2",
 		"rounded-rs-full transition-[background-color,color,border-color,box-shadow,transform]",
 		"duration-[var(--rs-dur-press)] ease-[var(--rs-ease-standard)]",
 		"active:scale-[0.97] disabled:pointer-events-none disabled:opacity-45",
@@ -19,15 +19,15 @@ export const buttonVariants = cva(
 		variants: {
 			variant: {
 				primary: [
-					"bg-[var(--rs-btn-primary-bg)] text-[var(--rs-btn-primary-fg)] shadow-[var(--rs-shadow-logo)]",
+					"bg-[var(--rs-btn-primary-bg)] text-[var(--rs-btn-primary-fg)] shadow-[var(--rs-glass-highlight),var(--rs-shadow-logo)]",
 					"hover:-translate-y-px hover:bg-[var(--rs-btn-primary-hover)]",
 				],
 				secondary: [
-					"border border-[var(--rs-btn-secondary-border)] bg-[var(--rs-btn-secondary-bg)] text-[var(--rs-btn-secondary-fg)]",
-					"hover:bg-[var(--rs-btn-secondary-hover)]",
+					"bg-[var(--rs-btn-secondary-bg)] text-[var(--rs-btn-secondary-fg)] shadow-[var(--rs-shadow-ctl)] backdrop-blur-xl backdrop-saturate-150",
+					"hover:bg-[var(--rs-surface)]",
 				],
 				tonal: [
-					"bg-[var(--rs-btn-tonal-bg)] text-[var(--rs-btn-tonal-fg)]",
+					"bg-[var(--rs-btn-tonal-bg)] text-[var(--rs-btn-tonal-fg)] shadow-[var(--rs-shadow-ctl)] backdrop-blur-xl",
 					"hover:bg-[var(--rs-btn-tonal-hover)]",
 				],
 				ghost: [
@@ -35,23 +35,23 @@ export const buttonVariants = cva(
 					"hover:bg-[var(--rs-btn-ghost-hover)]",
 				],
 				danger: [
-					"border border-[var(--rs-btn-danger-border)] bg-[var(--rs-btn-danger-bg)] text-[var(--rs-btn-danger-fg)]",
-					"hover:opacity-90",
+					"bg-[var(--rs-glass-bg-thick)] text-[var(--rs-btn-danger-fg)] shadow-[var(--rs-shadow-ctl)] backdrop-blur-xl backdrop-saturate-150",
+					"hover:bg-[var(--rs-surface)]",
 				],
 				icon: [
 					"size-11 min-h-11 min-w-11 p-0",
-					"border border-[var(--rs-line)] bg-[var(--rs-surface)] text-[var(--rs-ink)]",
-					"hover:bg-[var(--rs-brand-tint-2)]",
+					"bg-[var(--rs-glass-bg-thick)] text-[var(--rs-ink)] shadow-[var(--rs-shadow-ctl)] backdrop-blur-xl backdrop-saturate-150",
+					"hover:bg-[var(--rs-surface)]",
 				],
 			},
 			size: {
 				sm: [
-					"rs-text-footnote h-9 px-3.5",
+					"rs-text-action h-9 px-3.5",
 					/* 44x44px accessible hit area for sm buttons (05 §3 & 11 F-2) */
 					"before:absolute before:inset-x-0 before:-inset-y-1 before:content-['']",
 				],
-				md: "rs-text-callout h-11.5 min-h-11 px-5.5 font-bold",
-				lg: "rs-text-headline h-13 min-h-13 px-6",
+				md: "rs-text-button h-11.5 min-h-11 px-5.5",
+				lg: "rs-text-title h-13 min-h-13 px-6",
 			},
 			block: {
 				true: "w-full",

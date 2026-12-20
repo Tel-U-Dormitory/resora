@@ -11,6 +11,7 @@ import {
 	canViewCommentsAndEvaluatorIdentity,
 	canViewFinalAllMembers,
 	canViewPreFinalResults,
+	deriveEventEvaluationCategory,
 	isCustomEvaluationWeights,
 	resolveEventEvaluatorTargets,
 	splitSrPeriodIntoQuarters,
@@ -72,12 +73,14 @@ const systemAdmin: ActiveIdentity = {
 	isSuperadmin: true,
 };
 
-test("governance vs routine HCO capabilities follow D01", () => {
+test("governance vs routine HCO capabilities follow D01 & A-9 EVALUATION_SETUP_MANAGE", () => {
 	expect(canManagePeriodGovernance(hcoKadep)).toBe(true);
 	expect(canManagePeriodGovernance(systemAdmin)).toBe(true);
 	expect(canManagePeriodGovernance(hcoMember)).toBe(false);
 	expect(canManagePeriodGovernance(intiKetum)).toBe(false);
 	expect(canManagePeriodGovernance(rndKadep)).toBe(false);
+	expect(canManagePeriodGovernance(rndMember, true)).toBe(true);
+	expect(canManagePeriodGovernance(rndMember, false)).toBe(false);
 
 	expect(canManageRoutineEvaluation(hcoMember)).toBe(true);
 	expect(canManageRoutineEvaluation(hcoKadep)).toBe(true);
@@ -86,11 +89,12 @@ test("governance vs routine HCO capabilities follow D01", () => {
 	expect(canManageRoutineEvaluation(rndKadep)).toBe(false);
 });
 
-test("pre-final, final, and comment visibility enforce privacy & D07", () => {
+test("pre-final, final, and comment visibility enforce privacy, D07 & A-9 KADEP pre-final access", () => {
 	expect(canViewPreFinalResults(hcoMember)).toBe(true);
 	expect(canViewPreFinalResults(intiKetum)).toBe(true);
 	expect(canViewPreFinalResults(systemAdmin)).toBe(true);
-	expect(canViewPreFinalResults(rndKadep)).toBe(false);
+	// A-9 (20 Des 2026): KADEP can see pre-final all-SR recap without evaluator identity/comments.
+	expect(canViewPreFinalResults(rndKadep)).toBe(true);
 	expect(canViewPreFinalResults(rndMember)).toBe(false);
 
 	expect(canViewFinalAllMembers(rndKadep)).toBe(true);
@@ -103,6 +107,45 @@ test("pre-final, final, and comment visibility enforce privacy & D07", () => {
 	expect(canViewCommentsAndEvaluatorIdentity(systemAdmin)).toBe(true);
 	expect(canViewCommentsAndEvaluatorIdentity(intiKetum)).toBe(false);
 	expect(canViewCommentsAndEvaluatorIdentity(rndKadep)).toBe(false);
+});
+
+test("deriveEventEvaluationCategory maps cadence rules and leaves non-matching or non-event activities uncategorized", () => {
+	expect(
+		deriveEventEvaluationCategory({
+			title: "Dies Natalis Tahunan Asrama",
+			activityClassification: "REGULAR_EVENT",
+		}),
+	).toBe("ANNUAL");
+	expect(
+		deriveEventEvaluationCategory({
+			title: "Kajian Bulanan Gedung",
+			activityClassification: "REGULAR_EVENT",
+		}),
+	).toBe("MONTHLY");
+	expect(
+		deriveEventEvaluationCategory({
+			title: "Senam Mingguan Bersama",
+			activityClassification: "REGULAR_EVENT",
+		}),
+	).toBe("WEEKLY");
+	expect(
+		deriveEventEvaluationCategory({
+			title: "Bakti Sosial Asrama",
+			activityClassification: "REGULAR_EVENT",
+		}),
+	).toBeNull();
+	expect(
+		deriveEventEvaluationCategory({
+			title: "Rapat Mingguan Departemen",
+			activityClassification: "RAPAT_DEPARTEMEN",
+		}),
+	).toBeNull();
+	expect(
+		deriveEventEvaluationCategory({
+			title: "Sidak Bulanan",
+			activityClassification: "SIDAK",
+		}),
+	).toBeNull();
 });
 
 test("point transactions follow FR-EVAL-035 proposer and approver roles", () => {

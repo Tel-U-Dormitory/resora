@@ -62,11 +62,11 @@ export function ListRow({
 				</span>
 			)}
 			<span className="min-w-0 flex-1">
-				<span className="rs-text-headline block truncate text-[var(--rs-ink)]">
+				<span className="rs-text-item block truncate text-[var(--rs-ink)]">
 					{title}
 				</span>
 				{meta && (
-					<span className="rs-text-subhead mt-0.5 block truncate text-[var(--rs-ink-muted)]">
+					<span className="rs-text-meta mt-0.5 block truncate text-[var(--rs-ink-muted)]">
 						{meta}
 					</span>
 				)}

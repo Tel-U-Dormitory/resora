@@ -1,8 +1,10 @@
 import { afterEach, beforeEach, expect, spyOn, test } from "bun:test";
 import type { ActiveIdentity } from "@resora/auth/sr-access";
 import type { Database } from "@resora/db";
+import { DEFAULT_COMMITTEE_POSITION_CATALOG } from "@resora/db/schema/committee";
 import {
 	evaluationAttendanceFallbacks,
+	evaluationAudits,
 	evaluationDepartmentScores,
 	evaluationEventScores,
 	evaluationGformResponses,
@@ -11,6 +13,10 @@ import {
 	evaluationPointTransactions,
 	evaluationResultSnapshots,
 } from "@resora/db/schema/penilaian";
+import { notifyAttendanceDataChanged } from "../../utils/cache-invalidation";
+import * as attendancePublic from "../attendance/attendance.public";
+import * as committeePublic from "../committee/committee.public";
+import * as eventsPublic from "../events/events.public";
 import * as identityPublic from "../identity/identity.public";
 import {
 	exportEvaluationRecapCsv,
@@ -20,6 +26,11 @@ import {
 	getEvaluationRecapList,
 	getOwnEvaluationRecap,
 } from "./penilaian-analytics.service";
+import {
+	getPeriodRecapCacheStats,
+	invalidatePeriodRecapCache,
+	resetPeriodRecapCacheStats,
+} from "./penilaian-cache";
 
 const periodId = "11111111-1111-4111-8111-111111111111";
 
@@ -110,8 +121,14 @@ const snapshots = [
 let liveIdentity: ActiveIdentity = sr1;
 let readSpy: ReturnType<typeof spyOn>;
 let namesSpy: ReturnType<typeof spyOn>;
+let rosterSpy: ReturnType<typeof spyOn>;
+let attSpy: ReturnType<typeof spyOn>;
+let eventsSpy: ReturnType<typeof spyOn>;
+let invitesSpy: ReturnType<typeof spyOn>;
+let catalogSpy: ReturnType<typeof spyOn>;
 
 beforeEach(() => {
+	resetPeriodRecapCacheStats();
 	liveIdentity = sr1;
 	readSpy = spyOn(identityPublic, "readOperationalIdentity").mockImplementation(
 		async () => liveIdentity,
@@ -119,11 +136,73 @@ beforeEach(() => {
 	namesSpy = spyOn(identityPublic, "getUserDisplayNames").mockResolvedValue(
 		new Map([["eval-1", "Evaluator Satu"]]),
 	);
+	rosterSpy = spyOn(
+		identityPublic,
+		"readSrPeriodEvaluationRoster",
+	).mockResolvedValue([
+		{
+			userId: "sr-1",
+			nim: "0001001",
+			name: "=CMD|calc",
+			isActive: true,
+			currentDepartmentCode: "RND",
+			currentDepartmentName: "RnD",
+			currentPositionCode: "ANGGOTA",
+			currentBuildingCode: "A",
+			currentBuildingName: "Gedung A",
+		},
+		{
+			userId: "sr-2",
+			nim: "0001002",
+			name: "SR Dua",
+			isActive: true,
+			currentDepartmentCode: "ADAPTIF",
+			currentDepartmentName: "Adaptif",
+			currentPositionCode: "ANGGOTA",
+			currentBuildingCode: "B",
+			currentBuildingName: "Gedung B",
+		},
+	]);
+	attSpy = spyOn(
+		attendancePublic,
+		"readPeriodAttendancePoints",
+	).mockResolvedValue({
+		period: {
+			id: "sr-p1",
+			name: "SR 14",
+			startsOn: "2026-08-01",
+			endsOn: "2027-07-31",
+			timeZone: "Asia/Jakarta",
+		},
+		availableEvents: [],
+		events: [],
+		participants: [],
+	});
+	eventsSpy = spyOn(eventsPublic, "readEvents").mockResolvedValue([]);
+	invitesSpy = spyOn(
+		eventsPublic,
+		"invitationSnapshotsForEvents",
+	).mockResolvedValue([]);
+	catalogSpy = spyOn(
+		committeePublic,
+		"readCommitteePositionCatalog",
+	).mockResolvedValue(
+		DEFAULT_COMMITTEE_POSITION_CATALOG.map((item) => ({
+			...item,
+			isSystemDefault: true,
+			isActive: true,
+		})),
+	);
 });
 
 afterEach(() => {
 	readSpy.mockRestore();
 	namesSpy.mockRestore();
+	rosterSpy.mockRestore();
+	attSpy.mockRestore();
+	eventsSpy.mockRestore();
+	invitesSpy.mockRestore();
+	catalogSpy.mockRestore();
 });
 
 const mockEventScores = [
@@ -180,12 +259,20 @@ function makeFinalDb(periodRow: Record<string, unknown> = finalPeriod) {
 		if (table === evaluationAttendanceFallbacks) return [];
 		if (table === evaluationPointTransactions) return [];
 		if (table === evaluationGformResponses) return mockGform;
+		if (table === evaluationAudits) return [];
 		return [];
 	};
 	const tx = {
 		select: () => ({
 			from: (table: unknown) => ({
-				where: async () => tableData(table),
+				where: () => {
+					const rows = tableData(table);
+					const promise = Promise.resolve(rows) as Promise<typeof rows> & {
+						orderBy: () => Promise<typeof rows>;
+					};
+					promise.orderBy = async () => rows;
+					return promise;
+				},
 				orderBy: () => ({
 					limit: async () => [periodRow],
 				}),
@@ -197,39 +284,101 @@ function makeFinalDb(periodRow: Record<string, unknown> = finalPeriod) {
 	} as unknown as Database;
 }
 
-test("pre-final results are blocked for regular SR and KADEP, and ownRecap hides pre-final scores", async () => {
+test("A-9: pre-final ownRecap is provisional without evaluator identity/comments, and KADEP sees all-SR pre-final without comments", async () => {
 	const openPeriod = {
 		...finalPeriod,
 		status: "OPEN" as const,
+		configVersion: 3,
 		finalizedAt: null,
 	};
-	await expect(
-		getEvaluationRecapList(makeFinalDb(openPeriod), sr1, {
-			evaluationPeriodId: periodId,
-		}),
-	).rejects.toMatchObject({
-		code: "FORBIDDEN",
-		message: "EVALUATION_PREFINAL_ACCESS_DENIED",
-	});
 
-	liveIdentity = rndKadep;
-	await expect(
-		getEvaluationAnalytics(makeFinalDb(openPeriod), rndKadep, {
-			evaluationPeriodId: periodId,
-		}),
-	).rejects.toMatchObject({
-		code: "FORBIDDEN",
-		message: "EVALUATION_PREFINAL_ACCESS_DENIED",
-	});
-
+	// Regular SR sees only their own provisional row in recapList, never sr-2.
 	liveIdentity = sr1;
+	const srPreFinalList = await getEvaluationRecapList(
+		makeFinalDb(openPeriod),
+		sr1,
+		{ evaluationPeriodId: periodId },
+	);
+	expect(srPreFinalList.provisional).toBe(true);
+	expect(srPreFinalList.configVersion).toBe(3);
+	expect(srPreFinalList.rows).toHaveLength(1);
+	expect(srPreFinalList.rows[0]?.userId).toBe("sr-1");
+
+	// Regular SR still cannot inspect another SR pre-final.
+	await expect(
+		getEvaluationMemberDetail(makeFinalDb(openPeriod), sr1, {
+			evaluationPeriodId: periodId,
+			targetUserId: "sr-2",
+		}),
+	).rejects.toMatchObject({
+		code: "FORBIDDEN",
+		message: "EVALUATION_TARGET_ACCESS_DENIED",
+	});
+
+	// Regular SR ownRecap works before FINAL with provisional: true, completeness %, no evaluator identity/comments.
 	const ownPreFinal = await getOwnEvaluationRecap(
 		makeFinalDb(openPeriod),
 		sr1,
 		{ evaluationPeriodId: periodId },
 	);
-	expect(ownPreFinal.status).toBe("BELUM_FINAL");
-	expect(ownPreFinal.recap).toBeNull();
+	expect(ownPreFinal.status).toBe("SEMENTARA");
+	expect(ownPreFinal.provisional).toBe(true);
+	expect(ownPreFinal.completionPercentage).toBe(100);
+	expect(ownPreFinal.configVersion).toBe(3);
+	expect(ownPreFinal.recap?.totalWeightedScore).toBe(65);
+	expect(ownPreFinal.recap?.detailed.evaluatorDetails).toBeNull();
+
+	// KADEP sees pre-final analytics & memberDetail for ALL SR, strictly without evaluator identity/comments.
+	liveIdentity = rndKadep;
+	const kadepAnalytics = await getEvaluationAnalytics(
+		makeFinalDb(openPeriod),
+		rndKadep,
+		{ evaluationPeriodId: periodId },
+	);
+	expect(kadepAnalytics.provisional).toBe(true);
+	expect(kadepAnalytics.summary.totalSr).toBe(2);
+
+	const kadepPreFinalDetail = await getEvaluationMemberDetail(
+		makeFinalDb(openPeriod),
+		rndKadep,
+		{ evaluationPeriodId: periodId, targetUserId: "sr-1" },
+	);
+	expect(kadepPreFinalDetail.provisional).toBe(true);
+	expect(kadepPreFinalDetail.member.detailed.evaluatorDetails).toBeNull();
+});
+
+test("A-9: per-period cache serves repeated live reads and invalidates on period or attendance change", async () => {
+	const openPeriod = {
+		...finalPeriod,
+		status: "OPEN" as const,
+		configVersion: 1,
+		finalizedAt: null,
+	};
+	const sharedDb = makeFinalDb(openPeriod);
+	liveIdentity = hcoMember;
+
+	await getEvaluationRecapList(sharedDb, hcoMember, {
+		evaluationPeriodId: periodId,
+	});
+	expect(getPeriodRecapCacheStats().misses).toBe(1);
+	expect(getPeriodRecapCacheStats().hits).toBe(0);
+
+	await getEvaluationRecapList(sharedDb, hcoMember, {
+		evaluationPeriodId: periodId,
+	});
+	expect(getPeriodRecapCacheStats().hits).toBe(1);
+
+	invalidatePeriodRecapCache(periodId);
+	await getEvaluationRecapList(sharedDb, hcoMember, {
+		evaluationPeriodId: periodId,
+	});
+	expect(getPeriodRecapCacheStats().misses).toBe(2);
+
+	notifyAttendanceDataChanged();
+	await getEvaluationRecapList(sharedDb, hcoMember, {
+		evaluationPeriodId: periodId,
+	});
+	expect(getPeriodRecapCacheStats().misses).toBe(3);
 });
 
 test("finalized recap, detail, and CSV export enforce per-role scope and CSV formula neutralization", async () => {

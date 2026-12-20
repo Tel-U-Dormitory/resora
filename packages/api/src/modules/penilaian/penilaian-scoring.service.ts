@@ -19,6 +19,7 @@ import {
 	readEvents,
 } from "../events/events.public";
 import {
+	canManageEvaluationSetup,
 	canManageManualEvaluation,
 	getLiveOperationalIdentity,
 	readOperationalIdentity,
@@ -35,12 +36,14 @@ import {
 	submitEventEvaluationSchema,
 	upsertManualEvaluationScoreSchema,
 } from "./penilaian.contracts";
+import { invalidatePeriodRecapCache } from "./penilaian-cache";
 import {
 	buildEventEvaluationMatrix,
 	canEvaluateDepartmentTarget,
 	canManagePeriodGovernance,
 	canManageRoutineEvaluation,
 	departmentEvaluatorRole,
+	deriveEventEvaluationCategory,
 	fixedQuarterForPeriod,
 	isIntiMember,
 	resolveEventEvaluatorTargets,
@@ -161,15 +164,95 @@ export async function loadCandidateEvents(
 		).length;
 		const configured = configuredByEventId.get(event.eventId) ?? null;
 		if (srParticipantCount === 0 && !configured) continue;
+		const derivedCategory = deriveEventEvaluationCategory(event);
 		result.push({
 			...event,
 			srParticipantCount,
 			eventEnded: hasEventEnded(event.endsAt, undefined, event.status),
 			otherPeriodName: otherPeriodByEventId.get(event.eventId) ?? null,
+			derivedCategory,
 			configured,
 		});
 	}
 	return result;
+}
+
+/**
+ * A-9: Automatically registers evaluatable REGULAR_EVENT activities whose
+ * metadata matches an auto-category rule (ANNUAL/MONTHLY/WEEKLY) into an OPEN
+ * evaluation period without requiring manual setup. Uncategorized events are
+ * never inserted and are reported instead. Idempotent and audited as SYSTEM.
+ */
+export async function syncAutoDerivedPeriodEvents(
+	db: Database,
+	evaluationPeriodId: string,
+) {
+	let insertedAny = false;
+	const inserted = await db.transaction(async (tx) => {
+		const [period] = await tx
+			.select({
+				id: evaluationPeriods.id,
+				srPeriodId: evaluationPeriods.srPeriodId,
+				startsOn: evaluationPeriods.startsOn,
+				endsOn: evaluationPeriods.endsOn,
+				status: evaluationPeriods.status,
+				configVersion: evaluationPeriods.configVersion,
+			})
+			.from(evaluationPeriods)
+			.where(eq(evaluationPeriods.id, evaluationPeriodId))
+			.for("update");
+		if (!period || period.status !== "OPEN") return [];
+
+		const candidates = await loadCandidateEvents(tx, period);
+		const toAutoRegister = candidates.filter(
+			(candidate) =>
+				!candidate.configured &&
+				!candidate.otherPeriodName &&
+				candidate.derivedCategory !== null,
+		);
+		if (toAutoRegister.length === 0) return [];
+
+		const created: Array<typeof evaluationPeriodEvents.$inferSelect> = [];
+		for (const candidate of toAutoRegister) {
+			const category = candidate.derivedCategory!;
+			const [saved] = await tx
+				.insert(evaluationPeriodEvents)
+				.values({
+					evaluationPeriodId: period.id,
+					eventId: candidate.eventId,
+					category,
+					isMandatory: true,
+					evaluationClosesAt: null,
+					configuredByUserId: null,
+				})
+				.onConflictDoNothing()
+				.returning();
+			if (!saved) continue;
+			created.push(saved);
+			await tx.insert(evaluationAudits).values({
+				evaluationPeriodId: period.id,
+				entityType: "PERIOD_EVENT",
+				entityId: saved.id,
+				actorUserId: null,
+				action: "PERIOD_EVENT_AUTO_CATEGORIZED",
+				reason: `Kategorisasi otomatis event oleh SYSTEM (${candidate.title} → ${category})`,
+				beforeState: null,
+				afterState: {
+					actor: "SYSTEM",
+					eventId: saved.eventId,
+					category: saved.category,
+					isMandatory: saved.isMandatory,
+					configVersion: period.configVersion ?? 1,
+				},
+			});
+		}
+		return created;
+	});
+	insertedAny = inserted.length > 0;
+	if (insertedAny) {
+		invalidatePeriodRecapCache(evaluationPeriodId);
+	}
+	return inserted;
 }
 
 export async function listCandidateEventsForPeriod(
@@ -177,13 +260,20 @@ export async function listCandidateEventsForPeriod(
 	identity: ActiveIdentity,
 	input: z.input<typeof evaluationPeriodIdSchema>,
 ) {
-	if (!canManageRoutineEvaluation(identity)) fail("FORBIDDEN", "HCO_REQUIRED");
+	if (
+		!canManageRoutineEvaluation(identity) &&
+		!(await canManageEvaluationSetup(db, identity))
+	)
+		fail("FORBIDDEN", "HCO_REQUIRED");
 	const { evaluationPeriodId } = evaluationPeriodIdSchema.parse(input);
 
 	return db.transaction(
 		async (tx) => {
 			const live = await readOperationalIdentity(tx, identity.userId);
-			if (!canManageRoutineEvaluation(live)) fail("FORBIDDEN", "HCO_REQUIRED");
+			const allowed =
+				canManageRoutineEvaluation(live) ||
+				(await canManageEvaluationSetup(tx, live));
+			if (!allowed) fail("FORBIDDEN", "HCO_REQUIRED");
 
 			const [period] = await tx
 				.select({
@@ -208,14 +298,18 @@ export async function configurePeriodEvent(
 	identity: ActiveIdentity,
 	input: z.input<typeof configurePeriodEventSchema>,
 ) {
-	if (!canManageRoutineEvaluation(identity))
+	if (
+		!canManageRoutineEvaluation(identity) &&
+		!(await canManageEvaluationSetup(db, identity))
+	)
 		fail("FORBIDDEN", "HCO_KADEP_OR_SUPERADMIN_REQUIRED");
 	const data = configurePeriodEventSchema.parse(input);
 
-	return db.transaction(async (tx) => {
+	const saved = await db.transaction(async (tx) => {
 		const live = await getLiveOperationalIdentity(tx, identity.userId);
 		const allowed =
 			canManagePeriodGovernance(live) ||
+			(await canManageEvaluationSetup(tx, live, true)) ||
 			(await canManageManualEvaluation(tx, live, true));
 		if (!allowed) fail("FORBIDDEN", "HCO_KADEP_OR_SUPERADMIN_REQUIRED");
 
@@ -223,6 +317,7 @@ export async function configurePeriodEvent(
 			.select({
 				id: evaluationPeriods.id,
 				status: evaluationPeriods.status,
+				configVersion: evaluationPeriods.configVersion,
 			})
 			.from(evaluationPeriods)
 			.where(eq(evaluationPeriods.id, data.evaluationPeriodId))
@@ -302,6 +397,13 @@ export async function configurePeriodEvent(
 				message: "EVALUATION_PERIOD_EVENT_SAVE_FAILED",
 			});
 
+		const prevConfigVersion = period.configVersion ?? 1;
+		const nextConfigVersion = prevConfigVersion + 1;
+		await tx
+			.update(evaluationPeriods)
+			.set({ configVersion: nextConfigVersion })
+			.where(eq(evaluationPeriods.id, period.id));
+
 		await tx.insert(evaluationAudits).values({
 			evaluationPeriodId: data.evaluationPeriodId,
 			entityType: "PERIOD_EVENT",
@@ -311,11 +413,13 @@ export async function configurePeriodEvent(
 			reason: data.reason,
 			beforeState: existing
 				? {
+						configVersion: prevConfigVersion,
 						category: existing.category,
 						isMandatory: existing.isMandatory,
 					}
-				: null,
+				: { configVersion: prevConfigVersion },
 			afterState: {
+				configVersion: nextConfigVersion,
 				eventId: saved.eventId,
 				category: saved.category,
 				isMandatory: saved.isMandatory,
@@ -324,6 +428,8 @@ export async function configurePeriodEvent(
 
 		return saved;
 	});
+	invalidatePeriodRecapCache(data.evaluationPeriodId);
+	return saved;
 }
 
 export async function listMyEventEvaluationTasks(
@@ -334,6 +440,7 @@ export async function listMyEventEvaluationTasks(
 	if (identity.actor !== "SR")
 		fail("FORBIDDEN", "SR_EVALUATOR_IDENTITY_REQUIRED");
 	const { evaluationPeriodId } = evaluationPeriodIdSchema.parse(input);
+	await syncAutoDerivedPeriodEvents(db, evaluationPeriodId);
 
 	return db.transaction(
 		async (tx) => {
@@ -601,7 +708,7 @@ export async function submitEventEvaluation(
 	if (data.targetUserId === identity.userId)
 		fail("BAD_REQUEST", "SELF_EVALUATION_NOT_ALLOWED");
 
-	return db.transaction(async (tx) => {
+	const saved = await db.transaction(async (tx) => {
 		const live = await getLiveOperationalIdentity(tx, identity.userId);
 		if (live?.actor !== "SR")
 			fail("FORBIDDEN", "SR_EVALUATOR_IDENTITY_REQUIRED");
@@ -736,6 +843,8 @@ export async function submitEventEvaluation(
 
 		return inserted;
 	});
+	invalidatePeriodRecapCache(data.evaluationPeriodId);
+	return saved;
 }
 
 export async function listMyDepartmentEvaluationTasks(
@@ -848,7 +957,7 @@ export async function submitDepartmentEvaluation(
 	if (data.targetUserId === identity.userId)
 		fail("BAD_REQUEST", "SELF_EVALUATION_NOT_ALLOWED");
 
-	return db.transaction(async (tx) => {
+	const saved = await db.transaction(async (tx) => {
 		const live = await getLiveOperationalIdentity(tx, identity.userId);
 		if (live?.actor !== "SR")
 			fail("FORBIDDEN", "SR_EVALUATOR_IDENTITY_REQUIRED");
@@ -954,6 +1063,8 @@ export async function submitDepartmentEvaluation(
 
 		return inserted;
 	});
+	invalidatePeriodRecapCache(data.evaluationPeriodId);
+	return saved;
 }
 
 /** Quarter `null` = any quarter (quarterly periods hold a single evaluation). */
@@ -1176,7 +1287,7 @@ export async function upsertManualEvaluationScore(
 		fail("FORBIDDEN", "EVALUATION_MANUAL_MANAGE_REQUIRED");
 	const data = upsertManualEvaluationScoreSchema.parse(input);
 
-	return db.transaction(async (tx) => {
+	const result = await db.transaction(async (tx) => {
 		const live = await getLiveOperationalIdentity(tx, identity.userId);
 		const allowed =
 			canManagePeriodGovernance(live) ||
@@ -1390,4 +1501,6 @@ export async function upsertManualEvaluationScore(
 
 		return { kind: "DEPARTMENT" as const, id: saved.id };
 	});
+	invalidatePeriodRecapCache(data.evaluationPeriodId);
+	return result;
 }

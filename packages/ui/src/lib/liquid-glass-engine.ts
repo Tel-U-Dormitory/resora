@@ -186,6 +186,11 @@ class LiquidGlassEngine {
 			throw new Error("WebGL2 unavailable");
 		}
 		this.gl = gl;
+		// GPU kehabisan memori / tab di-background: buang engine agar dibuat ulang.
+		this.canvas.addEventListener("webglcontextlost", (event) => {
+			event.preventDefault();
+			if (sharedEngine === this) sharedEngine = null;
+		});
 		this.program = this.compileProgram(gl, VERTEX_SHADER, FRAGMENT_SHADER);
 		const tex = gl.createTexture();
 		if (!tex) throw new Error("Texture creation failed");
@@ -246,20 +251,18 @@ class LiquidGlassEngine {
 		return prog;
 	}
 
+	private uploadedSource: HTMLCanvasElement | null = null;
+
 	uploadBackdrop(source: HTMLCanvasElement) {
+		// Latar ditangkap sekali per sesi geser: unggah tekstur + mipmap cukup sekali.
+		if (this.uploadedSource === source) return;
+		this.uploadedSource = source;
 		const gl = this.gl;
 		gl.activeTexture(gl.TEXTURE0);
 		gl.bindTexture(gl.TEXTURE_2D, this.texture);
 		gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, 1);
 		gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, 1);
-		gl.texImage2D(
-			gl.TEXTURE_2D,
-			0,
-			gl.RGBA,
-			gl.RGBA,
-			gl.UNSIGNED_BYTE,
-			source,
-		);
+		gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, source);
 		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
 		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
 		gl.texParameteri(
@@ -344,7 +347,10 @@ function svgToImage(
 	clone.setAttribute("width", String(Math.max(1, Math.round(width))));
 	clone.setAttribute("height", String(Math.max(1, Math.round(height))));
 	clone.style.color = color;
-	if (!clone.getAttribute("fill") || clone.getAttribute("fill") === "currentColor") {
+	if (
+		!clone.getAttribute("fill") ||
+		clone.getAttribute("fill") === "currentColor"
+	) {
 		clone.setAttribute("fill", color);
 	}
 	const markup = new XMLSerializer()
@@ -392,6 +398,8 @@ export async function captureHostBackdrop(
 	padY: number,
 	dpr: number,
 ): Promise<HTMLCanvasElement> {
+	// Teks digambar manual ke canvas: pastikan font sudah siap agar sama dengan aslinya.
+	await document.fonts?.ready;
 	const hostRect = host.getBoundingClientRect();
 	const w = Math.max(1, hostRect.width + padX * 2);
 	const h = Math.max(1, hostRect.height + padY * 2);
@@ -423,7 +431,14 @@ export async function captureHostBackdrop(
 		hostBg = shell ? getComputedStyle(shell).backgroundColor : "";
 	}
 	const surfaceBg = rootStyle.getPropertyValue("--rs-surface").trim();
-	drawRoundedRectPath(ctx, padX, padY, hostRect.width, hostRect.height, hostRadius);
+	drawRoundedRectPath(
+		ctx,
+		padX,
+		padY,
+		hostRect.width,
+		hostRect.height,
+		hostRadius,
+	);
 	ctx.fillStyle = isOpaqueBg(hostBg) ? hostBg : surfaceBg;
 	ctx.fill();
 

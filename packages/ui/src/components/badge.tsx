@@ -7,7 +7,7 @@ import type * as React from "react";
  * Height 24px, radius full, 6px status dot + footnote label.
  */
 export const badgeVariants = cva(
-	"rs-text-footnote inline-flex h-6 items-center gap-1.5 whitespace-nowrap rounded-rs-full px-2.5",
+	"rs-text-chip inline-flex h-6 items-center gap-1.5 whitespace-nowrap rounded-rs-full px-2.5",
 	{
 		variants: {
 			tone: {

@@ -224,15 +224,28 @@ describe("Pedoman worked examples", () => {
 		expect(out.readinessStatus).toBe("SIAP_DIFINALISASI");
 	});
 
-	test("§2 bobot resmi tetap walaupun konfigurasi periode berbeda", () => {
-		const out = calculatePeriodEvaluations({
+	test("A-9: bobot default berlaku tanpa konfigurasi, bobot kustom langsung mengubah hasil", () => {
+		const defaultOut = calculatePeriodEvaluations({
+			...base,
+			roster: [member("T")],
+			periodEvents: [singleEvaluatorEvent("a", "ANNUAL")],
+			eventScores: [eventScore("a", "E", "T", 80)],
+			departmentScores: [deptScore("T", 80)],
+			gformResponses: [gform("T", 80)],
+		});
+		expect(defaultOut.members[0]?.totalWeightedScore).toBeCloseTo(
+			80 * 0.25 + 80 * 0.25 + 80 * 0.5,
+			10,
+		);
+
+		const customOut = calculatePeriodEvaluations({
 			...base,
 			weightsConfig: {
-				annual: 1,
-				monthly: 1,
-				weekly: 1,
-				department: 1,
-				gform: 1,
+				annual: 0.4,
+				monthly: 0.1,
+				weekly: 0.1,
+				department: 0.3,
+				gform: 0.5,
 			},
 			roster: [member("T")],
 			periodEvents: [singleEvaluatorEvent("a", "ANNUAL")],
@@ -240,8 +253,8 @@ describe("Pedoman worked examples", () => {
 			departmentScores: [deptScore("T", 80)],
 			gformResponses: [gform("T", 80)],
 		});
-		expect(out.members[0]?.totalWeightedScore).toBeCloseTo(
-			80 * 0.25 + 80 * 0.25 + 80 * 0.5,
+		expect(customOut.members[0]?.totalWeightedScore).toBeCloseTo(
+			80 * 0.4 + 80 * 0.3 + 80 * 0.5,
 			10,
 		);
 	});
@@ -356,10 +369,18 @@ describe("Audit regressions", () => {
 		expect(out.members[0]?.gformWeighted).toBe(50);
 	});
 
-	test("periode dengan blocker tidak siap difinalisasi", () => {
+	test("A-9: periodBlockers & event tak terkategori dilaporkan sebagai peringatan tanpa menghalangi hasil hitung", () => {
 		const out = calculatePeriodEvaluations({
 			...base,
 			periodBlockers: ["1 event kehadiran belum diklasifikasi"],
+			uncategorizedEvents: [
+				{
+					eventId: "ev-uncat",
+					title: "Bakti Sosial",
+					startsAt: "2026-10-01T00:00:00.000Z",
+					reason: "UNCATEGORIZED",
+				},
+			],
 			roster: [member("T")],
 			periodEvents: [],
 			eventScores: [],
@@ -367,6 +388,10 @@ describe("Audit regressions", () => {
 			gformResponses: [gform("T", 80)],
 		});
 		expect(out.members[0]?.isComplete).toBe(true);
+		expect(out.members[0]?.completionPercentage).toBe(100);
+		expect(out.members[0]?.totalWeightedScore).toBe(60);
+		expect(out.warnings).toHaveLength(2);
+		expect(out.uncategorizedEvents).toHaveLength(1);
 		expect(out.readinessStatus).toBe("BELUM_LENGKAP");
 	});
 });

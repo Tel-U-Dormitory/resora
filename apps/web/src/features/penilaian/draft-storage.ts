@@ -1,0 +1,80 @@
+export interface ScoreDraft {
+	commitment: number;
+	teamwork: number;
+	attitude: number;
+	contribution: number;
+	comment: string;
+	updatedAt: string;
+}
+
+export const DEFAULT_SCORE = 85;
+
+export function defaultScoreDraft(): ScoreDraft {
+	return {
+		commitment: DEFAULT_SCORE,
+		teamwork: DEFAULT_SCORE,
+		attitude: DEFAULT_SCORE,
+		contribution: DEFAULT_SCORE,
+		comment: "",
+		updatedAt: "",
+	};
+}
+
+export function buildDraftKey(params: {
+	kind: "event" | "department";
+	periodId: string;
+	scopeId: string;
+	targetUserId: string;
+}): string {
+	return `resora:penilaian:draft:${params.kind}:${params.periodId}:${params.scopeId}:${params.targetUserId}`;
+}
+
+function clampScore(value: unknown): number {
+	if (typeof value !== "number" || !Number.isFinite(value)) {
+		return DEFAULT_SCORE;
+	}
+	return Math.max(0, Math.min(100, Math.round(value)));
+}
+
+export function loadScoreDraft(key: string): ScoreDraft | null {
+	if (typeof window === "undefined") return null;
+	try {
+		const raw = window.localStorage.getItem(key);
+		if (!raw) return null;
+		const parsed = JSON.parse(raw) as Partial<ScoreDraft>;
+		return {
+			commitment: clampScore(parsed.commitment),
+			teamwork: clampScore(parsed.teamwork),
+			attitude: clampScore(parsed.attitude),
+			contribution: clampScore(parsed.contribution),
+			comment: typeof parsed.comment === "string" ? parsed.comment : "",
+			updatedAt: typeof parsed.updatedAt === "string" ? parsed.updatedAt : "",
+		};
+	} catch {
+		return null;
+	}
+}
+
+export function saveScoreDraft(key: string, draft: ScoreDraft): void {
+	if (typeof window === "undefined") return;
+	try {
+		window.localStorage.setItem(
+			key,
+			JSON.stringify({
+				...draft,
+				updatedAt: new Date().toISOString(),
+			}),
+		);
+	} catch {
+		// Abaikan bila kuota penyimpanan peramban penuh atau dibatasi.
+	}
+}
+
+export function clearScoreDraft(key: string): void {
+	if (typeof window === "undefined") return;
+	try {
+		window.localStorage.removeItem(key);
+	} catch {
+		// Abaikan bila penyimpanan lokal tidak tersedia.
+	}
+}

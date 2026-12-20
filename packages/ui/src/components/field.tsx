@@ -1,10 +1,11 @@
 "use client";
 
 import { Field as BaseField } from "@base-ui/react/field";
-import { Warning } from "@phosphor-icons/react";
+import { Select as BaseSelect } from "@base-ui/react/select";
+import { CaretDown, Check, Warning } from "@phosphor-icons/react";
 import { cn } from "@resora/ui/lib/utils";
 import { cva } from "class-variance-authority";
-import type * as React from "react";
+import * as React from "react";
 
 const fieldControlShell = cva(
 	[
@@ -83,7 +84,7 @@ export function Field({
 		>
 			<BaseField.Label
 				htmlFor={id}
-				className="rs-text-subhead text-[var(--rs-ink)]"
+				className="rs-text-label text-[var(--rs-ink)]"
 			>
 				{label}
 				{required && (
@@ -116,7 +117,7 @@ export function Field({
 					{error ? (
 						<BaseField.Error
 							match={true}
-							className="rs-text-footnote inline-flex items-center gap-1 text-[var(--rs-danger-ink)]"
+							className="rs-text-meta inline-flex items-center gap-1 text-[var(--rs-danger-ink)]"
 						>
 							<Warning
 								size={14}
@@ -127,14 +128,14 @@ export function Field({
 							<span>{error}</span>
 						</BaseField.Error>
 					) : helper ? (
-						<BaseField.Description className="rs-text-footnote text-[var(--rs-ink-subtle)]">
+						<BaseField.Description className="rs-text-meta text-[var(--rs-ink-subtle)]">
 							{helper}
 						</BaseField.Description>
 					) : (
 						<span />
 					)}
 					{counter && (
-						<span className="rs-text-footnote rs-tabular shrink-0 text-[var(--rs-ink-subtle)]">
+						<span className="rs-text-meta rs-tabular shrink-0 text-[var(--rs-ink-subtle)]">
 							{counter}
 						</span>
 					)}
@@ -216,7 +217,7 @@ export interface TextAreaFieldProps
 }
 
 export function TextAreaField({
-	id,
+	id: idProp,
 	name,
 	label,
 	helper,
@@ -229,6 +230,9 @@ export function TextAreaField({
 	textareaClassName,
 	...textareaProps
 }: TextAreaFieldProps) {
+	// Tanpa id eksplisit, label tetap terhubung ke textarea (aksesibilitas).
+	const autoId = React.useId();
+	const id = idProp ?? autoId;
 	const shellState = disabled
 		? "disabled"
 		: readOnly
@@ -246,7 +250,7 @@ export function TextAreaField({
 		>
 			<BaseField.Label
 				htmlFor={id}
-				className="rs-text-subhead text-[var(--rs-ink)]"
+				className="rs-text-label text-[var(--rs-ink)]"
 			>
 				{label}
 				{required && (
@@ -281,7 +285,7 @@ export function TextAreaField({
 					{error ? (
 						<BaseField.Error
 							match={true}
-							className="rs-text-footnote inline-flex items-center gap-1 text-[var(--rs-danger-ink)]"
+							className="rs-text-meta inline-flex items-center gap-1 text-[var(--rs-danger-ink)]"
 						>
 							<Warning
 								size={14}
@@ -292,14 +296,14 @@ export function TextAreaField({
 							<span>{error}</span>
 						</BaseField.Error>
 					) : helper ? (
-						<BaseField.Description className="rs-text-footnote text-[var(--rs-ink-subtle)]">
+						<BaseField.Description className="rs-text-meta text-[var(--rs-ink-subtle)]">
 							{helper}
 						</BaseField.Description>
 					) : (
 						<span />
 					)}
 					{counter && (
-						<span className="rs-text-footnote rs-tabular shrink-0 text-[var(--rs-ink-subtle)]">
+						<span className="rs-text-meta rs-tabular shrink-0 text-[var(--rs-ink-subtle)]">
 							{counter}
 						</span>
 					)}
@@ -315,29 +319,40 @@ export interface SelectOption {
 	disabled?: boolean;
 }
 
-export interface SelectFieldProps
-	extends Omit<React.SelectHTMLAttributes<HTMLSelectElement>, "className"> {
+export interface SelectFieldProps {
+	id?: string;
+	name?: string;
 	label: string;
 	options: readonly SelectOption[];
+	value?: string;
+	/** Bentuk event dipertahankan agar pemakai lama tetap `e.target.value`. */
+	onChange?: (event: { target: { value: string } }) => void;
+	placeholder?: string;
 	helper?: string;
 	error?: string;
+	required?: boolean;
+	disabled?: boolean;
 	className?: string;
-	selectClassName?: string;
 }
 
+/** Pilihan kaca RESORA (Base UI Select), pengganti `<select>` bawaan browser. */
 export function SelectField({
-	id,
+	id: idProp,
 	name,
 	label,
 	options,
+	value,
+	onChange,
+	placeholder = "Pilih…",
 	helper,
 	error,
 	required,
 	disabled,
 	className,
-	selectClassName,
-	...selectProps
 }: SelectFieldProps) {
+	const autoId = React.useId();
+	const id = idProp ?? autoId;
+	const items = options.map((o) => ({ value: o.value, label: o.label }));
 	return (
 		<Field
 			id={id}
@@ -349,24 +364,57 @@ export function SelectField({
 			disabled={disabled}
 			className={className}
 		>
-			<select
-				id={id}
-				name={name}
-				required={required}
+			<BaseSelect.Root
+				items={items}
+				value={value === "" ? null : (value ?? null)}
+				onValueChange={(next) =>
+					onChange?.({ target: { value: (next as string | null) ?? "" } })
+				}
 				disabled={disabled}
-				aria-invalid={Boolean(error) || undefined}
-				className={cn(
-					"rs-text-body w-full min-w-0 cursor-pointer bg-transparent text-[var(--rs-field-fg)] focus:outline-none",
-					selectClassName,
-				)}
-				{...selectProps}
+				name={name}
 			>
-				{options.map((opt) => (
-					<option key={opt.value} value={opt.value} disabled={opt.disabled}>
-						{opt.label}
-					</option>
-				))}
-			</select>
+				<BaseSelect.Trigger
+					id={id}
+					aria-invalid={Boolean(error) || undefined}
+					className="rs-text-body flex h-full w-full min-w-0 cursor-pointer items-center justify-between gap-2 bg-transparent text-left text-[var(--rs-field-fg)] focus:outline-none"
+				>
+					<BaseSelect.Value placeholder={placeholder} className="truncate" />
+					<BaseSelect.Icon className="text-[var(--rs-ink-muted)]">
+						<CaretDown size={16} weight="bold" aria-hidden="true" />
+					</BaseSelect.Icon>
+				</BaseSelect.Trigger>
+				<BaseSelect.Portal>
+					<BaseSelect.Positioner
+						sideOffset={6}
+						alignItemWithTrigger={false}
+						className="z-[90]"
+					>
+						<BaseSelect.Popup
+							className={cn(
+								"max-h-72 min-w-(--anchor-width) origin-(--transform-origin) overflow-y-auto rounded-rs-lg bg-[var(--rs-glass-bg-thick)] p-1.5 text-[var(--rs-ink)] shadow-[var(--rs-shadow-2)] outline-none backdrop-blur-2xl backdrop-saturate-150",
+								"transition-[opacity,transform] duration-150 ease-out motion-reduce:transition-none",
+								"data-[ending-style]:scale-95 data-[starting-style]:scale-95 data-[ending-style]:opacity-0 data-[starting-style]:opacity-0",
+							)}
+						>
+							<BaseSelect.List>
+								{options.map((opt) => (
+									<BaseSelect.Item
+										key={opt.value}
+										value={opt.value}
+										disabled={opt.disabled}
+										className="rs-text-item flex min-h-11 cursor-pointer items-center justify-between gap-3 rounded-rs-md px-3 text-[var(--rs-ink)] outline-none data-[highlighted]:bg-[var(--rs-brand-tint)] data-[disabled]:opacity-40"
+									>
+										<BaseSelect.ItemText>{opt.label}</BaseSelect.ItemText>
+										<BaseSelect.ItemIndicator>
+											<Check size={16} weight="bold" aria-hidden="true" />
+										</BaseSelect.ItemIndicator>
+									</BaseSelect.Item>
+								))}
+							</BaseSelect.List>
+						</BaseSelect.Popup>
+					</BaseSelect.Positioner>
+				</BaseSelect.Portal>
+			</BaseSelect.Root>
 		</Field>
 	);
 }

@@ -13,6 +13,7 @@ import {
 	inArray,
 	isNull,
 	lt,
+	lte,
 	ne,
 	or,
 	sql,
@@ -123,6 +124,8 @@ export async function listManagedEvents(db: Db, filter: EventListInput) {
 			...eventListFields,
 			rosterCriteria: events.rosterCriteria,
 			organizationContext: events.organizationContext,
+			// Klasifikasi poin: null = belum diklasifikasi (tugas HCO di Beranda).
+			attendanceScoringMode: events.attendanceScoringMode,
 		})
 		.from(events)
 		.where(
@@ -216,6 +219,7 @@ export async function listEvaluatableEvents(
 			visibility: events.visibility,
 			startsAt: events.startsAt,
 			endsAt: events.endsAt,
+			activityClassification: events.activityClassification,
 			organizationContext: events.organizationContext,
 			committeeName: events.snapshotCommitteeName,
 		})
@@ -276,4 +280,17 @@ export async function readEvents(
 		.select(eventFactFields)
 		.from(events)
 		.where(inArray(events.id, eventIds));
+}
+
+export async function listDuePublishedEvents(db: Db, now: Date) {
+	return db
+		.select({ id: events.id })
+		.from(events)
+		.where(
+			and(
+				eq(events.status, "PUBLISHED"),
+				eq(events.visibility, "VISIBLE"),
+				lte(events.startsAt, now),
+			),
+		);
 }

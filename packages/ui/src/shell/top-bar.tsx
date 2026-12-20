@@ -75,121 +75,125 @@ export function TopBar({
 					className,
 				)}
 			>
-
-			{/* Left: Mobile logo squircle (or back button), Desktop glass breadcrumb pill */}
-			<div className="relative z-10 flex min-w-0 items-center gap-2.5">
-				{onBack ? (
-					<button
-						type="button"
-						onClick={onBack}
-						aria-label={backLabel}
-						className="inline-flex size-11 min-h-11 min-w-11 shrink-0 cursor-pointer items-center justify-center rounded-rs-md border border-[var(--rs-glass-edge)] bg-[var(--rs-surface)] text-[var(--rs-ink)] shadow-[var(--rs-shadow-logo)] transition-transform duration-[var(--rs-dur-press)] active:scale-[0.96]"
-					>
-						<ArrowLeft size={20} weight="bold" aria-hidden="true" />
-					</button>
-				) : logoSlot ? (
-					<div className="md:hidden">{logoSlot}</div>
-				) : (
-					<span className="rs-text-title-3 truncate text-[var(--rs-ink)] md:hidden">
-						{title}
-					</span>
-				)}
-
-				<nav
-					aria-label="Lokasi"
-					className="rs-glass hidden h-11 items-center gap-1.5 rounded-rs-full px-4.5 md:inline-flex"
-				>
-					{breadcrumbs && breadcrumbs.length > 0 ? (
-						<ol className="m-0 flex list-none items-center gap-1.5 p-0">
-							{breadcrumbs.map((crumb, index) => {
-								const isLast = index === breadcrumbs.length - 1;
-								return (
-									<li
-										key={crumb.label}
-										className="inline-flex items-center gap-1.5"
-									>
-										{index > 0 && (
-											<CaretRight
-												size={12}
-												weight="bold"
-												className="text-[var(--rs-ink-subtle)]"
-												aria-hidden="true"
-											/>
-										)}
-										{isLast ? (
-											<span
-												aria-current="page"
-												className="rs-text-footnote font-bold text-[var(--rs-ink)]"
-											>
-												{crumb.label}
-											</span>
-										) : crumb.href ? (
-											<a
-												href={crumb.href}
-												className="rs-text-footnote text-[var(--rs-ink-muted)] hover:text-[var(--rs-ink)]"
-											>
-												{crumb.label}
-											</a>
-										) : (
-											<button
-												type="button"
-												onClick={crumb.onClick}
-												className="rs-text-footnote cursor-pointer text-[var(--rs-ink-muted)] hover:text-[var(--rs-ink)]"
-											>
-												{crumb.label}
-											</button>
-										)}
-									</li>
-								);
-							})}
-						</ol>
+				{/* Left: Mobile logo squircle (or back button), Desktop glass breadcrumb pill */}
+				<div className="relative z-10 flex min-w-0 items-center gap-2.5">
+					{onBack && (
+						<button
+							type="button"
+							onClick={onBack}
+							aria-label={backLabel}
+							className="inline-flex size-11 min-h-11 min-w-11 shrink-0 cursor-pointer items-center justify-center rounded-rs-md border border-[var(--rs-glass-edge)] bg-[var(--rs-surface)] text-[var(--rs-ink)] shadow-[var(--rs-shadow-logo)] transition-transform duration-[var(--rs-dur-press)] active:scale-[0.96] md:hidden"
+						>
+							<ArrowLeft size={20} weight="bold" aria-hidden="true" />
+						</button>
+					)}
+					{onBack ? null : logoSlot ? (
+						<div className="md:hidden">{logoSlot}</div>
 					) : (
-						<span className="rs-text-footnote font-bold text-[var(--rs-ink)]">
+						<span className="rs-text-card-title truncate text-[var(--rs-ink)] md:hidden">
 							{title}
 						</span>
 					)}
-					{breadcrumbSuffix && (
-						<span className="ml-2 inline-flex items-center gap-2 border-l border-[var(--rs-line)] pl-3 rs-text-footnote text-[var(--rs-ink-muted)]">
-							{breadcrumbSuffix}
-						</span>
-					)}
-				</nav>
-			</div>
 
-			{/* Right: Context pill, Search, Pengumuman bell, Account pill */}
-			<div className="relative z-10 flex shrink-0 items-center gap-2">
-				{contextSlot && (
-					<div className="hidden lg:inline-flex">{contextSlot}</div>
-				)}
-				{searchSlot && (
-					<div className="hidden md:inline-flex">{searchSlot}</div>
-				)}
-				{onAnnouncementClick && (
-					<button
-						type="button"
-						data-testid="topbar-announcement-btn"
-						aria-haspopup="dialog"
-						onClick={onAnnouncementClick}
-						aria-label={
-							typeof announcementCount === "number" && announcementCount > 0
-								? `${announcementLabel}, ${announcementCount > 99 ? "99+" : announcementCount} baru`
-								: announcementLabel
-						}
-						className="rs-glass relative inline-flex size-11 min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-rs-full text-[var(--rs-ink)] transition-[background-color,transform] duration-[var(--rs-dur-press)] hover:bg-[var(--rs-brand-tint-2)] active:scale-[0.96]"
+					<nav
+						aria-label="Lokasi"
+						className="rs-glass hidden h-11 items-center gap-1.5 rounded-rs-full px-4.5 md:inline-flex"
 					>
-						<Megaphone size={20} weight="regular" aria-hidden="true" />
-						{typeof announcementCount === "number" && announcementCount > 0 && (
+						{breadcrumbs && breadcrumbs.length > 0 ? (
+							<ol className="m-0 flex list-none items-center gap-1.5 p-0">
+								{breadcrumbs.map((crumb, index) => {
+									const isLast = index === breadcrumbs.length - 1;
+									return (
+										<li
+											key={crumb.label}
+											className="inline-flex items-center gap-1.5"
+										>
+											{index > 0 && (
+												<CaretRight
+													size={12}
+													weight="bold"
+													className="text-[var(--rs-ink-subtle)]"
+													aria-hidden="true"
+												/>
+											)}
+											{isLast ? (
+												<span
+													aria-current="page"
+													className="rs-text-crumb max-w-64 truncate text-[var(--rs-ink)]"
+												>
+													{crumb.label}
+												</span>
+											) : crumb.href ? (
+												<a
+													href={crumb.href}
+													className="rs-text-crumb max-w-64 truncate text-[var(--rs-ink-muted)] hover:text-[var(--rs-ink)]"
+												>
+													{crumb.label}
+												</a>
+											) : (
+												<button
+													type="button"
+													onClick={crumb.onClick}
+													className="rs-text-crumb max-w-64 cursor-pointer truncate text-[var(--rs-ink-muted)] hover:text-[var(--rs-ink)]"
+												>
+													{crumb.label}
+												</button>
+											)}
+										</li>
+									);
+								})}
+							</ol>
+						) : (
 							<span
-								aria-hidden="true"
-								className="rs-tabular rs-text-caption absolute -top-0.5 -right-0.5 inline-flex min-w-5 items-center justify-center rounded-rs-full bg-[var(--rs-danger-ink)] px-1 text-[var(--rs-on-brand)]"
+								aria-current="page"
+								className="rs-text-crumb max-w-64 truncate text-[var(--rs-ink)]"
 							>
-								{announcementCount > 99 ? "99+" : announcementCount}
+								{title}
 							</span>
 						)}
-					</button>
-				)}
-				{accountSlot}
-			</div>
+						{breadcrumbSuffix && (
+							<span className="rs-text-crumb ml-2 inline-flex items-center gap-2 border-[var(--rs-line)] border-l pl-3 text-[var(--rs-ink-muted)]">
+								{breadcrumbSuffix}
+							</span>
+						)}
+					</nav>
+				</div>
+
+				{/* Right: Context pill, Search, Pengumuman bell, Account pill */}
+				<div className="relative z-10 flex shrink-0 items-center gap-2">
+					{contextSlot && (
+						<div className="hidden lg:inline-flex">{contextSlot}</div>
+					)}
+					{searchSlot && (
+						<div className="hidden md:inline-flex">{searchSlot}</div>
+					)}
+					{onAnnouncementClick && (
+						<button
+							type="button"
+							data-testid="topbar-announcement-btn"
+							aria-haspopup="dialog"
+							onClick={onAnnouncementClick}
+							aria-label={
+								typeof announcementCount === "number" && announcementCount > 0
+									? `${announcementLabel}, ${announcementCount > 99 ? "99+" : announcementCount} baru`
+									: announcementLabel
+							}
+							className="rs-glass relative inline-flex size-11 min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-rs-full text-[var(--rs-ink)] transition-[background-color,transform] duration-[var(--rs-dur-press)] hover:bg-[var(--rs-brand-tint-2)] active:scale-[0.96]"
+						>
+							<Megaphone size={20} weight="regular" aria-hidden="true" />
+							{typeof announcementCount === "number" &&
+								announcementCount > 0 && (
+									<span
+										aria-hidden="true"
+										className="rs-tabular rs-text-label absolute -top-0.5 -right-0.5 inline-flex min-w-5 items-center justify-center rounded-rs-full bg-[var(--rs-danger-ink)] px-1 text-[var(--rs-on-brand)]"
+									>
+										{announcementCount > 99 ? "99+" : announcementCount}
+									</span>
+								)}
+						</button>
+					)}
+					{accountSlot}
+				</div>
 			</header>
 		</>
 	);

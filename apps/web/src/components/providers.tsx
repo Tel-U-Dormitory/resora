@@ -11,23 +11,28 @@ import { queryClient, trpc } from "@/utils/trpc";
 
 export type ThemePreference = "light" | "dark" | "system";
 export type ResolvedThemeMode = "light" | "dark";
+export type LiteModePreference = "auto" | "on" | "off";
 
 interface ThemeContextValue {
 	/** User preference: Terang / Gelap / Sistem */
 	theme: ThemePreference;
 	/** Effective active theme resolved against OS preference */
 	resolvedTheme: ResolvedThemeMode;
+	/** User preference: Otomatis / Nyala / Mati */
+	litePreference: LiteModePreference;
+	/** Effective active lite mode */
 	liteMode: boolean;
 	setTheme: (theme: ThemePreference, origin?: { x: number; y: number }) => void;
-	setLiteMode: (enabled: boolean) => void;
+	setLitePreference: (pref: LiteModePreference) => void;
 }
 
 const ThemeContext = React.createContext<ThemeContextValue>({
 	theme: "light",
 	resolvedTheme: "light",
+	litePreference: "auto",
 	liteMode: false,
 	setTheme: () => undefined,
-	setLiteMode: () => undefined,
+	setLitePreference: () => undefined,
 });
 
 function resolveEffectiveTheme(pref: ThemePreference): ResolvedThemeMode {
@@ -44,15 +49,46 @@ function applyResolvedThemeDom(resolved: ResolvedThemeMode) {
 	root.dataset.theme = resolved;
 }
 
+/** Perangkat lemah (RAM ≤2 GB, ≤4 inti, atau Save-Data): otomatis aktif saat mode `auto`. */
+function isWeakDevice() {
+	if (typeof navigator === "undefined") return false;
+	const nav = navigator as Navigator & {
+		deviceMemory?: number;
+		connection?: { saveData?: boolean };
+	};
+	return (
+		(nav.deviceMemory !== undefined && nav.deviceMemory <= 2) ||
+		(nav.hardwareConcurrency !== undefined && nav.hardwareConcurrency <= 4) ||
+		nav.connection?.saveData === true
+	);
+}
+
+function resolveEffectiveLite(pref: LiteModePreference): boolean {
+	if (pref === "on") return true;
+	if (pref === "off") return false;
+	return isWeakDevice();
+}
+
+function parseSavedLite(raw: string | null): LiteModePreference {
+	if (raw === "auto" || raw === "on" || raw === "off") return raw;
+	if (raw === "true") return "on";
+	if (raw === "false") return "off";
+	return "auto";
+}
+
 function ThemeStateProvider({ children }: { children: React.ReactNode }) {
 	const [theme, setThemeState] = React.useState<ThemePreference>("light");
 	const [resolvedTheme, setResolvedTheme] =
 		React.useState<ResolvedThemeMode>("light");
-	const [liteMode, setLiteModeState] = React.useState(false);
+	const [litePreference, setLitePreferenceState] =
+		React.useState<LiteModePreference>("auto");
+	const [liteMode, setLiteMode] = React.useState(false);
 
 	React.useEffect(() => {
 		const savedTheme = window.localStorage.getItem("resora-theme");
-		const savedLite = window.localStorage.getItem("resora-lite");
+		const savedLite = parseSavedLite(
+			window.localStorage.getItem("resora-lite"),
+		);
 		if (
 			savedTheme === "dark" ||
 			savedTheme === "light" ||
@@ -63,9 +99,8 @@ function ThemeStateProvider({ children }: { children: React.ReactNode }) {
 			setResolvedTheme(eff);
 			applyResolvedThemeDom(eff);
 		}
-		if (savedLite === "true") {
-			setLiteModeState(true);
-		}
+		setLitePreferenceState(savedLite);
+		setLiteMode(resolveEffectiveLite(savedLite));
 	}, []);
 
 	React.useEffect(() => {
@@ -86,11 +121,13 @@ function ThemeStateProvider({ children }: { children: React.ReactNode }) {
 	}, [theme]);
 
 	React.useEffect(() => {
+		const active = resolveEffectiveLite(litePreference);
+		setLiteMode(active);
 		const root = document.documentElement;
-		root.classList.toggle("lite", liteMode);
-		root.dataset.lite = liteMode ? "true" : "false";
-		window.localStorage.setItem("resora-lite", String(liteMode));
-	}, [liteMode]);
+		root.classList.toggle("lite", active);
+		root.dataset.lite = active ? "true" : "false";
+		window.localStorage.setItem("resora-lite", litePreference);
+	}, [litePreference]);
 
 	const setTheme = React.useCallback(
 		(next: ThemePreference, origin?: { x: number; y: number }) => {
@@ -115,11 +152,12 @@ function ThemeStateProvider({ children }: { children: React.ReactNode }) {
 		() => ({
 			theme,
 			resolvedTheme,
+			litePreference,
 			liteMode,
 			setTheme,
-			setLiteMode: setLiteModeState,
+			setLitePreference: setLitePreferenceState,
 		}),
-		[theme, resolvedTheme, liteMode, setTheme],
+		[theme, resolvedTheme, litePreference, liteMode, setTheme],
 	);
 
 	return (

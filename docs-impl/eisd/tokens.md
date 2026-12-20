@@ -1,5 +1,7 @@
 # EISD Practicum — Tabel Token Visual (`tokens.md`)
 
+> **Arsip referensi mentah EISD (17 Des 2026) — jangan disalin langsung.** Nilai warna indigo, `border` pada kartu kaca, dan tabel tipografi di bawah ini adalah hasil pengukuran situs referensi EISD, **bukan** token aktif RESORA. Acuan RESORA: `docs/design-system.md` (nilai di `packages/ui/src/styles/tokens.css` dan `globals.css`).
+
 Sumber: Observasi langsung `https://eisdpracticum.pages.dev` (sesi login asisten, read-only, Light & Dark mode, 375×812 & 1280×800, stylesheet `index-B2GsbYmC.css`), `rencana-redesain-resora/02-Reference-Design-Analysis.md`, `05-Visual-Design-Specification.md §10`, dan `referensi-eisd/README.md`.
 Penanda wajib tiap nilai: **`[terukur]`** = CSS komputasi / diamati langsung (`[O]`), **`[dari kode]`** = dibaca dari stylesheet/bundle (`[C]`), **`[dugaan]`** = inferensi / belum diukur langsung (`[I]`).
 

@@ -7,12 +7,13 @@ import { cva, type VariantProps } from "class-variance-authority";
 import * as React from "react";
 
 const segmentedListVariants = cva(
-	"relative inline-flex touch-none select-none items-center overflow-visible rounded-rs-full bg-[var(--rs-seg-track-bg)] p-1",
+	"relative inline-flex touch-pan-y select-none items-center overflow-visible rounded-rs-full bg-[var(--rs-seg-track-bg)] p-1 shadow-[var(--rs-seg-track-shadow)]",
 	{
 		variants: {
 			fullWidth: {
+				/* true = selalu penuh; false = penuh di HP, selebar isi di ≥768px */
 				true: "w-full",
-				false: "max-w-full",
+				false: "w-full md:w-auto md:max-w-full",
 			},
 		},
 		defaultVariants: {
@@ -71,6 +72,7 @@ export function Segmented<T extends string = string>({
 		setItemRef,
 		pillBounds,
 		isLensActive,
+		lensReady,
 		fallbackPos,
 		displayedId,
 		suppressClickRef,
@@ -98,7 +100,9 @@ export function Segmented<T extends string = string>({
 				onValueChange(next as T, origin);
 			}}
 			className={cn(
-				fullWidth ? "w-full" : "inline-block max-w-full",
+				fullWidth
+					? "w-full"
+					: "block w-full md:inline-block md:w-auto md:max-w-full",
 				className,
 			)}
 		>
@@ -117,7 +121,7 @@ export function Segmented<T extends string = string>({
 						style={{
 							transform: `translateX(${activeRect.left}px)`,
 							width: `${activeRect.width}px`,
-							opacity: isLensActive && !fallbackPos ? 0 : 1,
+							opacity: lensReady && !fallbackPos ? 0 : 1,
 						}}
 						className={cn(
 							"pointer-events-none absolute top-1 bottom-1 left-0 z-0 rounded-rs-full",
@@ -153,13 +157,14 @@ export function Segmented<T extends string = string>({
 								size === "icon"
 									? "size-9 min-h-9 min-w-9 p-0"
 									: "min-h-10.5 gap-1.5 px-4",
-								"rs-text-footnote cursor-pointer select-none whitespace-nowrap",
+								"rs-text-chip cursor-pointer select-none whitespace-nowrap",
 								"transition-[color,transform] duration-[var(--rs-dur-fast)] ease-[var(--rs-ease-standard)]",
 								"disabled:pointer-events-none disabled:opacity-45",
 								isPreviewActive
-									? "font-bold text-[var(--rs-seg-active-fg)]"
+									? "rs-text-chip-current text-[var(--rs-seg-active-fg)]"
 									: "text-[var(--rs-seg-fg)] hover:text-[var(--rs-ink)]",
-								fullWidth && size !== "icon" && "flex-1",
+								size !== "icon" &&
+									(fullWidth ? "flex-1" : "flex-1 md:flex-none"),
 							)}
 						>
 							{option.icon && (

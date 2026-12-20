@@ -34,12 +34,20 @@ export {
 export { readAttendanceAggregate } from "./attendance-oversight";
 export { checkIn } from "./check-in/check-in";
 export {
+	codeWindow,
+	codeWindowEndsAt,
 	extractSessionIdFromToken,
 	type QrChannel,
+	resolveSessionCode,
+	sessionCode,
 	signChallenge,
 	verifySessionChallenge,
 } from "./check-in/qr";
-export { manualCorrect, manualInsert } from "./manual-attendance";
+export {
+	manualCorrect,
+	manualExcuse,
+	manualInsert,
+} from "./manual-attendance";
 export {
 	exportPointsCsv,
 	ownAttendanceDashboardSummary,
@@ -69,6 +77,7 @@ export {
 } from "./sessions/session-commands";
 export {
 	currentChallenge,
+	filterOpenSessionEventIds,
 	lockInternalSession,
 	readInternalSession,
 	recordExistsForSession,

@@ -1,5 +1,6 @@
 export { deleteEventDraft, setEventVisibility } from "./administration";
 export { advancedEditEvent } from "./advanced-edit";
+export { reconcileEventSessions } from "./auto-session";
 export {
 	closeEvent,
 	createEvent,

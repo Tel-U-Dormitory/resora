@@ -12,12 +12,14 @@ import { and, eq, inArray, sql } from "drizzle-orm";
 import { z } from "zod";
 import { databaseNow } from "../../utils/database";
 import { getLiveOperationalIdentity } from "./identity.public";
-import { hasSuperadminPrivilege } from "./identity-policy";
 import {
 	applicablePermissions,
-	manualPermissionState,
+	canAdministerAnyPermission,
+	canAdministerPermission,
+	type PermissionCode,
 	permissionCatalog,
 	permissionCodes,
+	permissionState,
 } from "./permission-catalog";
 
 export const accountPermissionsSchema = z
@@ -30,12 +32,31 @@ export const setAccountPermissionSchema = accountPermissionsSchema
 	})
 	.strict();
 
-function requireAdmin(identity: ActiveIdentity | null) {
-	if (!hasSuperadminPrivilege(identity))
+function requireCatalogAdmin(identity: ActiveIdentity | null) {
+	if (!canAdministerAnyPermission(identity))
 		throw new TRPCError({ code: "FORBIDDEN", message: "SUPERADMIN_REQUIRED" });
 }
 
-async function readPermissions(tx: DatabaseTransaction, userId: string) {
+function requirePermissionAdmin(
+	identity: ActiveIdentity | null,
+	permissionCode: PermissionCode,
+) {
+	if (!canAdministerPermission(identity, permissionCode)) {
+		throw new TRPCError({
+			code: "FORBIDDEN",
+			message:
+				permissionCode === "EVALUATION_SETUP_MANAGE"
+					? "EVALUATION_SETUP_ADMIN_REQUIRED"
+					: "SUPERADMIN_REQUIRED",
+		});
+	}
+}
+
+async function readPermissions(
+	tx: DatabaseTransaction,
+	userId: string,
+	adminIdentity: ActiveIdentity,
+) {
 	const live = await getLiveOperationalIdentity(tx, userId);
 	const [target] = await tx
 		.select({
@@ -53,31 +74,40 @@ async function readPermissions(tx: DatabaseTransaction, userId: string) {
 		.where(eq(user.id, userId));
 	if (!target)
 		throw new TRPCError({ code: "NOT_FOUND", message: "ACCOUNT_NOT_FOUND" });
+	const allowedCatalog = permissionCatalog.filter((item) =>
+		canAdministerPermission(adminIdentity, item.code),
+	);
 	const grants = await tx
 		.select()
 		.from(userPermissionGrants)
 		.where(
 			and(
 				eq(userPermissionGrants.userId, userId),
-				inArray(userPermissionGrants.permissionCode, [...permissionCodes]),
+				inArray(
+					userPermissionGrants.permissionCode,
+					allowedCatalog.map((item) => item.code),
+				),
 			),
 		);
 	const grantByCode = new Map(grants.map((g) => [g.permissionCode, g]));
-	const permissions = permissionCatalog.map((item) => {
+	const permissions = allowedCatalog.map((item) => {
 		const grant = grantByCode.get(item.code);
 		const explicit = Boolean(grant && !grant.revokedAt);
 		return {
 			code: item.code,
 			label: item.label,
 			description: item.description,
-			...manualPermissionState(live, explicit),
+			...permissionState(live, item.code, explicit),
 			grantedAt: grant?.grantedAt ?? null,
 			revokedAt: grant?.revokedAt ?? null,
 		};
 	});
+	const catalog = applicablePermissions(target.departmentCode).filter((item) =>
+		canAdministerPermission(adminIdentity, item.code),
+	);
 	return {
 		target,
-		catalog: applicablePermissions(target.departmentCode),
+		catalog,
 		permission: permissions[0]!,
 		permissions,
 	};
@@ -87,10 +117,13 @@ export async function getPermissionCatalog(
 	db: Database,
 	identity: ActiveIdentity,
 ) {
-	requireAdmin(identity);
+	requireCatalogAdmin(identity);
 	return db.transaction(async (tx) => {
-		requireAdmin(await getLiveOperationalIdentity(tx, identity.userId));
-		return permissionCatalog;
+		const liveAdmin = await getLiveOperationalIdentity(tx, identity.userId);
+		requireCatalogAdmin(liveAdmin);
+		return permissionCatalog.filter((item) =>
+			canAdministerPermission(liveAdmin, item.code),
+		);
 	});
 }
 
@@ -99,11 +132,12 @@ export async function accountPermissions(
 	identity: ActiveIdentity,
 	input: z.input<typeof accountPermissionsSchema>,
 ) {
-	requireAdmin(identity);
+	requireCatalogAdmin(identity);
 	const { userId } = accountPermissionsSchema.parse(input);
 	return db.transaction(async (tx) => {
-		requireAdmin(await getLiveOperationalIdentity(tx, identity.userId));
-		return readPermissions(tx, userId);
+		const liveAdmin = await getLiveOperationalIdentity(tx, identity.userId);
+		requireCatalogAdmin(liveAdmin);
+		return readPermissions(tx, userId, liveAdmin!);
 	});
 }
 
@@ -112,15 +146,16 @@ export async function setAccountPermission(
 	identity: ActiveIdentity,
 	input: z.input<typeof setAccountPermissionSchema>,
 ) {
-	requireAdmin(identity);
 	const data = setAccountPermissionSchema.parse(input);
+	requirePermissionAdmin(identity, data.permissionCode);
 	return db.transaction(async (tx) => {
 		// Serialize even first grants (no row yet). No event/session lock is taken.
 		await tx.execute(
 			sql`SELECT pg_advisory_xact_lock(hashtextextended(${`resora:permission:${data.userId}:${data.permissionCode}`}, 0))`,
 		);
-		requireAdmin(await getLiveOperationalIdentity(tx, identity.userId));
-		const before = await readPermissions(tx, data.userId);
+		const liveAdmin = await getLiveOperationalIdentity(tx, identity.userId);
+		requirePermissionAdmin(liveAdmin, data.permissionCode);
+		const before = await readPermissions(tx, data.userId, liveAdmin!);
 		const targetPermission = before.permissions.find(
 			(item) => item.code === data.permissionCode,
 		);
@@ -191,6 +226,9 @@ export async function setAccountPermission(
 			},
 			createdAt: now,
 		});
-		return { changed: true, ...(await readPermissions(tx, data.userId)) };
+		return {
+			changed: true,
+			...(await readPermissions(tx, data.userId, liveAdmin!)),
+		};
 	});
 }

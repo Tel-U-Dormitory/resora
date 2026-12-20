@@ -41,7 +41,7 @@ function SheetDemo() {
 					</>
 				}
 			>
-				<p className="rs-text-callout text-[var(--rs-ink-muted)]">
+				<p className="rs-text-support text-[var(--rs-ink-muted)]">
 					Isi panel dapat digulir sementara footer tetap menempel di bawah.
 				</p>
 			</Sheet>

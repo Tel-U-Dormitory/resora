@@ -306,7 +306,21 @@ export const SCREEN_MATRIX: readonly ScreenDefinition[] = [
 		path: "/kegiatan",
 		title: "Kegiatan",
 		requiredAny: ["events.view"],
-		breadcrumbs: [{ label: "Beranda", href: "/beranda" }, { label: "Kegiatan" }],
+		breadcrumbs: [
+			{ label: "Beranda", href: "/beranda" },
+			{ label: "Kegiatan" },
+		],
+	},
+	{
+		id: "KGT-02",
+		path: "/kegiatan/baru",
+		title: "Buat kegiatan",
+		requiredAny: ["events.manage_internal", "dt.manage"],
+		breadcrumbs: [
+			{ label: "Beranda", href: "/beranda" },
+			{ label: "Kegiatan", href: "/kegiatan" },
+			{ label: "Buat kegiatan" },
+		],
 	},
 	{
 		id: "ABS-01",
@@ -336,7 +350,7 @@ export const SCREEN_MATRIX: readonly ScreenDefinition[] = [
 		id: "PNL-09",
 		path: "/penilaian/kelola",
 		title: "Kelola penilaian",
-		requiredAny: ["penilaian.manage"],
+		requiredAny: ["penilaian.manage", "penilaian.workspace"],
 		breadcrumbs: [
 			{ label: "Beranda", href: "/beranda" },
 			{ label: "Penilaian", href: "/penilaian" },
@@ -400,7 +414,10 @@ export const SCREEN_MATRIX: readonly ScreenDefinition[] = [
 		path: "/aspirasi",
 		title: "Aspirasi",
 		requiredAny: ["aspiration.submit", "aspiration.manage"],
-		breadcrumbs: [{ label: "Beranda", href: "/beranda" }, { label: "Aspirasi" }],
+		breadcrumbs: [
+			{ label: "Beranda", href: "/beranda" },
+			{ label: "Aspirasi" },
+		],
 	},
 	{
 		id: "DT-01",
@@ -420,6 +437,16 @@ export const SCREEN_MATRIX: readonly ScreenDefinition[] = [
 		breadcrumbs: [{ label: "Beranda", href: "/beranda" }, { label: "Website" }],
 	},
 	{
+		id: "KEL-01",
+		path: "/kelola/kepanitiaan",
+		title: "Kepanitiaan",
+		requiredAny: ["committee.manage"],
+		breadcrumbs: [
+			{ label: "Beranda", href: "/beranda" },
+			{ label: "Kepanitiaan" },
+		],
+	},
+	{
 		id: "AKN-10",
 		path: "/admin/akun",
 		title: "Administrasi akun",
@@ -432,9 +459,12 @@ export const SCREEN_MATRIX: readonly ScreenDefinition[] = [
 	{
 		id: "AKN-05",
 		path: "/saya",
-		title: "Saya",
+		title: "Pengaturan",
 		requiredAny: ["profile.view"],
-		breadcrumbs: [{ label: "Saya" }],
+		breadcrumbs: [
+			{ label: "Beranda", href: "/beranda" },
+			{ label: "Pengaturan" },
+		],
 	},
 ];
 
@@ -487,7 +517,7 @@ export function getBottomNavTabs(access: ResolvedAccess): NavItemDefinition[] {
 			},
 			{
 				id: "/saya",
-				label: "Saya",
+				label: "Pengaturan",
 				href: "/saya",
 				icon: "user",
 				requiredAny: ["profile.view"],
@@ -495,7 +525,10 @@ export function getBottomNavTabs(access: ResolvedAccess): NavItemDefinition[] {
 		];
 	}
 
-	if (hasPermission(access, "admin.manage") && !hasPermission(access, "attendance.scan")) {
+	if (
+		hasPermission(access, "admin.manage") &&
+		!hasPermission(access, "attendance.scan")
+	) {
 		return [
 			{
 				id: "/beranda",
@@ -520,7 +553,7 @@ export function getBottomNavTabs(access: ResolvedAccess): NavItemDefinition[] {
 			},
 			{
 				id: "/saya",
-				label: "Saya",
+				label: "Pengaturan",
 				href: "/saya",
 				icon: "user",
 				requiredAny: ["profile.view"],
@@ -553,7 +586,7 @@ export function getBottomNavTabs(access: ResolvedAccess): NavItemDefinition[] {
 			},
 			{
 				id: "/saya",
-				label: "Saya",
+				label: "Pengaturan",
 				href: "/saya",
 				icon: "user",
 				requiredAny: ["profile.view"],
@@ -585,7 +618,7 @@ export function getBottomNavTabs(access: ResolvedAccess): NavItemDefinition[] {
 		},
 		{
 			id: "/saya",
-			label: "Saya",
+			label: "Pengaturan",
 			href: "/saya",
 			icon: "user",
 			requiredAny: ["profile.view"],
@@ -669,7 +702,7 @@ const RAIL_MATRIX: readonly NavItemDefinition[] = [
 				label: "Kelola penilaian",
 				href: "/penilaian/kelola",
 				icon: "assessment",
-				requiredAny: ["penilaian.manage"],
+				requiredAny: ["penilaian.manage", "penilaian.workspace"],
 			},
 			{
 				id: "/penilaian/formulir",
@@ -725,8 +758,16 @@ const RAIL_MATRIX: readonly NavItemDefinition[] = [
 			"cms.manage",
 			"broadcast.manage",
 			"admin.manage",
+			"committee.manage",
 		],
 		children: [
+			{
+				id: "/kelola/kepanitiaan",
+				label: "Kepanitiaan",
+				href: "/kelola/kepanitiaan",
+				icon: "dt",
+				requiredAny: ["committee.manage"],
+			},
 			{
 				id: "/dt",
 				label: "Dorm Team",
@@ -806,7 +847,7 @@ const QUICK_MENU_MATRIX: readonly QuickActionDefinition[] = [
 	{
 		id: "buat-kegiatan",
 		label: "Buat kegiatan",
-		href: "/kegiatan?aksi=baru",
+		href: "/kegiatan/baru",
 		icon: "calendar",
 		requiredAll: ["quick_menu.enabled", "events.manage_internal"],
 		priority: 2,
@@ -814,7 +855,7 @@ const QUICK_MENU_MATRIX: readonly QuickActionDefinition[] = [
 	{
 		id: "buat-kegiatan-dt",
 		label: "Buat kegiatan",
-		href: "/kegiatan?aksi=baru&cakupan=dt",
+		href: "/kegiatan/baru?cakupan=dt",
 		icon: "calendar",
 		requiredAll: ["quick_menu.enabled", "dt.manage"],
 		excludedIf: ["events.manage_internal"],
@@ -869,10 +910,7 @@ export function getQuickActions(
 ): QuickActionDefinition[] {
 	return QUICK_MENU_MATRIX.filter((item) => {
 		if (!hasAllPermissions(access, item.requiredAll)) return false;
-		if (
-			item.excludedIf &&
-			item.excludedIf.some((key) => hasPermission(access, key))
-		) {
+		if (item.excludedIf?.some((key) => hasPermission(access, key))) {
 			return false;
 		}
 		return true;
@@ -1060,7 +1098,7 @@ const HOME_SECTION_MATRIX: readonly HomeSectionDefinition[] = [
 			"Tinjau berita acara, pengumuman, dan analitik kinerja sesuai kewenangan jabatan.",
 		href: "/penilaian/kelola",
 		actionLabel: "Buka kelola",
-		requiredAny: ["penilaian.manage"],
+		requiredAny: ["penilaian.manage", "penilaian.workspace"],
 	},
 	{
 		id: "pengawasan-departemen",
@@ -1179,7 +1217,7 @@ const SERVICE_HUB_GROUPS: readonly ServiceHubGroupDefinition[] = [
 				label: "Kelola penilaian",
 				href: "/penilaian/kelola",
 				icon: "assessment",
-				requiredAny: ["penilaian.manage"],
+				requiredAny: ["penilaian.manage", "penilaian.workspace"],
 			},
 			{
 				id: "/penilaian/formulir",

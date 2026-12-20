@@ -20,19 +20,34 @@ export const sessionConfigSchema = z
 	.strict();
 export type SessionConfig = z.output<typeof sessionConfigSchema>;
 
-export const checkInSchema = z
+const checkInLocationSchema = z
 	.object({
-		qrToken: z.string().min(1).max(256),
-		location: z
-			.object({
-				latitude: z.number().finite().min(-90).max(90),
-				longitude: z.number().finite().min(-180).max(180),
-				accuracyMeters: z.number().finite().positive(),
-			})
-			.strict(),
+		latitude: z.number().finite().min(-90).max(90),
+		longitude: z.number().finite().min(-180).max(180),
+		accuracyMeters: z.number().finite().positive(),
 	})
 	.strict();
-export type CheckInInput = z.infer<typeof checkInSchema>;
+
+/** Check-in memakai token QR penuh ATAU kode kehadiran 6 digit (B-8). */
+export const checkInSchema = z
+	.object({
+		qrToken: z.string().min(1).max(256).optional(),
+		code: z
+			.string()
+			.regex(/^\d{6}$/)
+			.optional(),
+		location: checkInLocationSchema,
+	})
+	.strict()
+	.refine((value) => Boolean(value.qrToken) !== Boolean(value.code), {
+		message: "Kirim qrToken atau code, tidak keduanya",
+	});
+export type CheckInRequest = z.infer<typeof checkInSchema>;
+/** Bentuk yang diproses layanan check-in: kode sudah diubah jadi token. */
+export type CheckInInput = {
+	qrToken: string;
+	location: z.infer<typeof checkInLocationSchema>;
+};
 
 export const pointsRecapSchema = z
 	.object({
@@ -56,11 +71,36 @@ export const exportCsvSchema = eventIdSchema.extend({
 });
 
 const attendanceTimeSchema = z.iso.datetime({ offset: true });
-export const manualInsertSchema = eventIdSchema.extend({
-	userId: z.string().min(1).max(128),
-	attendanceAt: attendanceTimeSchema.optional(),
-	reason: reasonSchema,
-});
+/**
+ * Kategori input manual mengikuti Pedoman HCO §7.4. Telat ≤15 / >15 menit
+ * diturunkan dari jam hadir; "dengan izin" menyimpan izin yang langsung disetujui.
+ */
+export const MANUAL_CATEGORIES = [
+	"PRESENT",
+	"LATE",
+	"LATE_EXCUSED",
+	"ABSENT_5K",
+	"ABSENT_NON_5K",
+] as const;
+export type ManualCategory = (typeof MANUAL_CATEGORIES)[number];
+export const manualInsertSchema = eventIdSchema
+	.extend({
+		userId: z.string().min(1).max(128),
+		attendanceAt: attendanceTimeSchema.optional(),
+		reason: reasonSchema,
+		category: z.enum(MANUAL_CATEGORIES).optional(),
+		category5k: z.string().trim().min(1).max(80).optional(),
+	})
+	.refine((v) => v.category !== "ABSENT_5K" || Boolean(v.category5k), {
+		message: "CATEGORY_5K_REQUIRED",
+		path: ["category5k"],
+	})
+	.refine(
+		(v) =>
+			!(v.category === "LATE" || v.category === "LATE_EXCUSED") ||
+			Boolean(v.attendanceAt),
+		{ message: "LATE_TIME_REQUIRED", path: ["attendanceAt"] },
+	);
 export const manualCorrectSchema = z
 	.object({
 		attendanceId: z.uuid(),

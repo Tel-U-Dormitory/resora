@@ -2,6 +2,7 @@ import type { ActiveIdentity } from "@resora/auth/sr-access";
 import type { Database, DatabaseTransaction } from "@resora/db";
 import {
 	DEFAULT_EVALUATION_RULES_CONFIG,
+	DEFAULT_EVALUATION_WEIGHTS_CONFIG,
 	type EvaluationRulesConfig,
 	type EvaluationWeightsConfig,
 	evaluationAttendanceFallbacks,
@@ -24,6 +25,7 @@ import {
 	readEvents,
 } from "../events/events.public";
 import {
+	canManageEvaluationSetup,
 	canManageManualEvaluation,
 	getLiveOperationalIdentity,
 	getUserDisplayNames,
@@ -36,7 +38,15 @@ import {
 	finalizeEvaluationPeriodSchema,
 	openEvaluationRevisionSchema,
 } from "./penilaian.contracts";
-import { calculatePeriodEvaluations } from "./penilaian-calculator";
+import {
+	getCachedPeriodComputation,
+	invalidatePeriodRecapCache,
+	setCachedPeriodComputation,
+} from "./penilaian-cache";
+import {
+	calculatePeriodEvaluations,
+	type UncategorizedEventReport,
+} from "./penilaian-calculator";
 import {
 	buildDepartmentProgress,
 	buildEventProgress,
@@ -47,6 +57,7 @@ import {
 	canManagePeriodGovernance,
 	canManageRoutineEvaluation,
 	canViewPreFinalResults,
+	deriveEventEvaluationCategory,
 } from "./penilaian-policy";
 import { loadCandidateEvents } from "./penilaian-scoring.service";
 
@@ -89,11 +100,24 @@ export async function loadLivePeriodComputation(
 		endsOn?: string | null;
 		status: "OPEN" | "FINAL" | "REVISING";
 		periodKind?: "QUARTERLY" | "CUSTOM";
+		configVersion?: number;
 		performanceThreshold: number | null;
 		weightsConfig?: EvaluationWeightsConfig;
 		evaluatorRulesConfig?: EvaluationRulesConfig;
 	},
+	options?: { cacheScope?: object },
 ) {
+	const cacheKey = {
+		evaluationPeriodId: period.id,
+		periodStatus: period.status,
+		configVersion: period.configVersion ?? 1,
+		performanceThreshold: period.performanceThreshold,
+	};
+	const cached = getCachedPeriodComputation<
+		ReturnType<typeof calculatePeriodEvaluations>
+	>(options?.cacheScope, cacheKey);
+	if (cached) return cached;
+
 	const [
 		roster,
 		periodEventRows,
@@ -228,8 +252,8 @@ export async function loadLivePeriodComputation(
 		adjustmentsByUserId.set(item.targetUserId, entry);
 	}
 
-	// Pedoman §7: an event whose attendance scoring mode is still unset loses its
-	// points silently, so it must be classified before the period is finalized.
+	// A-9: periodBlockers are warnings (never block display); unclassified attendance
+	// events are surfaced clearly to reviewers and setup managers.
 	const unclassifiedEvents = attendancePrimary.availableEvents.filter(
 		(event) =>
 			event.scoringMode === null &&
@@ -244,12 +268,39 @@ export async function loadLivePeriodComputation(
 			]
 		: [];
 
-	return calculatePeriodEvaluations({
+	// A-9: Regular events in the period that are neither configured nor derivable by
+	// rule are excluded from scoring and reported in uncategorizedEvents.
+	const configuredEventIds = new Set(periodEventRows.map((pe) => pe.eventId));
+	const uncategorizedEvents: UncategorizedEventReport[] = [];
+	for (const event of attendancePrimary.availableEvents) {
+		if (configuredEventIds.has(event.eventId)) continue;
+		if (
+			event.activityClassification &&
+			event.activityClassification !== "REGULAR_EVENT"
+		) {
+			continue;
+		}
+		if (deriveEventEvaluationCategory(event) === null) {
+			uncategorizedEvents.push({
+				eventId: event.eventId,
+				title: event.title,
+				startsAt:
+					event.startsAt instanceof Date
+						? event.startsAt.toISOString()
+						: String(event.startsAt),
+				reason: "UNCATEGORIZED",
+			});
+		}
+	}
+
+	const computed = calculatePeriodEvaluations({
 		periodStatus: period.status,
 		performanceThreshold: period.performanceThreshold,
+		weightsConfig: period.weightsConfig ?? DEFAULT_EVALUATION_WEIGHTS_CONFIG,
 		allowPostDeadlinePartial: rules.allowPostDeadlinePartial,
 		singleQuarterPeriod: (period.periodKind ?? "QUARTERLY") === "QUARTERLY",
 		periodBlockers,
+		uncategorizedEvents,
 		roster: roster.map((r) => ({
 			userId: r.userId,
 			nim: r.nim ?? "",
@@ -266,6 +317,8 @@ export async function loadLivePeriodComputation(
 		attendanceByUserId,
 		adjustmentsByUserId,
 	});
+	setCachedPeriodComputation(options?.cacheScope, cacheKey, computed);
+	return computed;
 }
 
 export async function getPeriodCompletenessStatus(
@@ -289,17 +342,24 @@ export async function getPeriodCompletenessStatus(
 				.where(eq(evaluationPeriods.id, evaluationPeriodId));
 			if (!period) fail("NOT_FOUND", "EVALUATION_PERIOD_NOT_FOUND");
 
-			const computed = await loadLivePeriodComputation(tx, period);
+			const computed = await loadLivePeriodComputation(tx, period, {
+				cacheScope: db,
+			});
 			return {
 				evaluationPeriodId: period.id,
 				name: period.name,
 				status: period.status,
+				isLocked: period.status === "FINAL",
+				provisional: period.status !== "FINAL",
 				version: period.version,
+				configVersion: period.configVersion ?? 1,
 				readinessStatus: computed.readinessStatus,
 				assessedCount: computed.assessedCount,
 				unassessedCount: computed.unassessedCount,
 				totalRosterCount: computed.totalRosterCount,
+				warnings: computed.warnings,
 				periodBlockers: computed.periodBlockers,
+				uncategorizedEvents: computed.uncategorizedEvents,
 				incompleteMembers: computed.members
 					.filter((m) => !m.isComplete)
 					.map((m) => ({
@@ -307,6 +367,7 @@ export async function getPeriodCompletenessStatus(
 						nim: m.target.nim,
 						name: m.target.name,
 						departmentCode: m.target.departmentCode,
+						completionPercentage: m.completionPercentage,
 						missingComponents: m.missingComponents,
 					})),
 			};
@@ -320,14 +381,19 @@ export async function finalizeEvaluationPeriod(
 	identity: ActiveIdentity,
 	input: z.input<typeof finalizeEvaluationPeriodSchema>,
 ) {
-	if (!canManagePeriodGovernance(identity))
+	if (
+		!canManagePeriodGovernance(identity) &&
+		!(await canManageEvaluationSetup(db, identity))
+	)
 		fail("FORBIDDEN", "HCO_KADEP_OR_SUPERADMIN_REQUIRED");
 	const data = finalizeEvaluationPeriodSchema.parse(input);
 
-	return db.transaction(async (tx) => {
+	const updated = await db.transaction(async (tx) => {
 		const live = await getLiveOperationalIdentity(tx, identity.userId);
-		if (!canManagePeriodGovernance(live))
-			fail("FORBIDDEN", "HCO_KADEP_OR_SUPERADMIN_REQUIRED");
+		const allowed =
+			canManagePeriodGovernance(live) ||
+			(await canManageEvaluationSetup(tx, live, true));
+		if (!allowed) fail("FORBIDDEN", "HCO_KADEP_OR_SUPERADMIN_REQUIRED");
 
 		const [period] = await tx
 			.select()
@@ -364,6 +430,8 @@ export async function finalizeEvaluationPeriod(
 				netAdjustmentPoints: member.netAdjustmentPoints,
 				externalScoreAverage: member.externalScoreAverage,
 				componentBreakdown: {
+					configVersion: period.configVersion ?? 1,
+					weightsConfig: computed.weightsConfig,
 					eventBreakdowns: member.eventBreakdowns,
 					departmentScoreAverage: member.departmentScoreAverage,
 					gformScoreAverage: member.gformScoreAverage,
@@ -379,7 +447,7 @@ export async function finalizeEvaluationPeriod(
 			})),
 		);
 
-		const [updated] = await tx
+		const [row] = await tx
 			.update(evaluationPeriods)
 			.set({
 				status: "FINAL",
@@ -396,16 +464,23 @@ export async function finalizeEvaluationPeriod(
 			actorUserId: identity.userId,
 			action: "PERIOD_FINALIZED",
 			reason: data.reason,
-			beforeState: { status: period.status, version: period.version },
+			beforeState: {
+				status: period.status,
+				version: period.version,
+				configVersion: period.configVersion ?? 1,
+			},
 			afterState: {
 				status: "FINAL",
 				version: period.version,
+				configVersion: period.configVersion ?? 1,
 				finalizedCount: computed.members.length,
 			},
 		});
 
-		return updated;
+		return row;
 	});
+	invalidatePeriodRecapCache(data.evaluationPeriodId);
+	return updated;
 }
 
 export async function openEvaluationRevision(
@@ -413,14 +488,19 @@ export async function openEvaluationRevision(
 	identity: ActiveIdentity,
 	input: z.input<typeof openEvaluationRevisionSchema>,
 ) {
-	if (!canManagePeriodGovernance(identity))
+	if (
+		!canManagePeriodGovernance(identity) &&
+		!(await canManageEvaluationSetup(db, identity))
+	)
 		fail("FORBIDDEN", "HCO_KADEP_OR_SUPERADMIN_REQUIRED");
 	const data = openEvaluationRevisionSchema.parse(input);
 
-	return db.transaction(async (tx) => {
+	const updated = await db.transaction(async (tx) => {
 		const live = await getLiveOperationalIdentity(tx, identity.userId);
-		if (!canManagePeriodGovernance(live))
-			fail("FORBIDDEN", "HCO_KADEP_OR_SUPERADMIN_REQUIRED");
+		const allowed =
+			canManagePeriodGovernance(live) ||
+			(await canManageEvaluationSetup(tx, live, true));
+		if (!allowed) fail("FORBIDDEN", "HCO_KADEP_OR_SUPERADMIN_REQUIRED");
 
 		const [period] = await tx
 			.select()
@@ -432,7 +512,7 @@ export async function openEvaluationRevision(
 			fail("CONFLICT", "EVALUATION_PERIOD_NOT_FINAL");
 
 		const nextVersion = period.version + 1;
-		const [updated] = await tx
+		const [row] = await tx
 			.update(evaluationPeriods)
 			.set({
 				status: "REVISING",
@@ -454,8 +534,10 @@ export async function openEvaluationRevision(
 			afterState: { status: "REVISING", version: nextVersion },
 		});
 
-		return updated;
+		return row;
 	});
+	invalidatePeriodRecapCache(data.evaluationPeriodId);
+	return updated;
 }
 
 export async function correctEvaluationScore(
@@ -463,14 +545,18 @@ export async function correctEvaluationScore(
 	identity: ActiveIdentity,
 	input: z.input<typeof correctEvaluationScoreSchema>,
 ) {
-	if (!canManageRoutineEvaluation(identity))
+	if (
+		!canManageRoutineEvaluation(identity) &&
+		!(await canManageEvaluationSetup(db, identity))
+	)
 		fail("FORBIDDEN", "HCO_KADEP_OR_SUPERADMIN_REQUIRED");
 	const data = correctEvaluationScoreSchema.parse(input);
 
-	return db.transaction(async (tx) => {
+	const updated = await db.transaction(async (tx) => {
 		const live = await getLiveOperationalIdentity(tx, identity.userId);
 		const allowed =
 			canManagePeriodGovernance(live) ||
+			(await canManageEvaluationSetup(tx, live, true)) ||
 			(await canManageManualEvaluation(tx, live, true));
 		if (!live || !allowed)
 			fail("FORBIDDEN", "HCO_KADEP_OR_SUPERADMIN_REQUIRED");
@@ -556,6 +642,8 @@ export async function correctEvaluationScore(
 
 		return updated;
 	});
+	invalidatePeriodRecapCache(data.evaluationPeriodId);
+	return updated;
 }
 
 export async function listCorrectableScores(
@@ -563,7 +651,10 @@ export async function listCorrectableScores(
 	identity: ActiveIdentity,
 	input: z.input<typeof evaluationPeriodIdSchema>,
 ) {
-	if (!canManageRoutineEvaluation(identity))
+	if (
+		!canManageRoutineEvaluation(identity) &&
+		!(await canManageEvaluationSetup(db, identity))
+	)
 		fail("FORBIDDEN", "HCO_KADEP_OR_SUPERADMIN_REQUIRED");
 	const { evaluationPeriodId } = evaluationPeriodIdSchema.parse(input);
 
@@ -572,6 +663,7 @@ export async function listCorrectableScores(
 			const live = await readOperationalIdentity(tx, identity.userId);
 			const allowed =
 				canManagePeriodGovernance(live) ||
+				(await canManageEvaluationSetup(tx, live)) ||
 				(await canManageManualEvaluation(tx, live));
 			if (!allowed) fail("FORBIDDEN", "HCO_KADEP_OR_SUPERADMIN_REQUIRED");
 
@@ -734,7 +826,7 @@ export async function getEvaluationMonitoring(
 				gformRows,
 			] = await Promise.all([
 				readSrPeriodEvaluationRoster(tx, period.srPeriodId),
-				loadLivePeriodComputation(tx, period),
+				loadLivePeriodComputation(tx, period, { cacheScope: db }),
 				loadCandidateEvents(tx, period),
 				tx
 					.select({
@@ -845,12 +937,17 @@ export async function getEvaluationMonitoring(
 					id: period.id,
 					name: period.name,
 					status: period.status,
+					isLocked: period.status === "FINAL",
 					version: period.version,
+					configVersion: period.configVersion ?? 1,
 				},
+				provisional: period.status !== "FINAL",
 				readinessStatus: computed.readinessStatus,
 				assessedCount: computed.assessedCount,
 				totalRosterCount: computed.totalRosterCount,
+				warnings: computed.warnings,
 				periodBlockers: computed.periodBlockers,
+				uncategorizedEvents: computed.uncategorizedEvents,
 				uncategorizedEventCount: candidates.filter(
 					(c) => !c.configured && !c.otherPeriodName,
 				).length,

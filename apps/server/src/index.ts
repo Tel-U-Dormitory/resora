@@ -1,3 +1,4 @@
+import { reconcileEventSessions } from "@resora/api/application/auto-session";
 import { createApp } from "./app";
 import { databaseBackup } from "./database-backup";
 import { ENV } from "./env.server";
@@ -41,3 +42,12 @@ app.listen(3000, () => {
 	console.log("Server is running on http://localhost:3000");
 });
 if (cloudflareIngress) app.listen(internalSessionPort);
+
+// Sesi kehadiran dimulai & ditutup otomatis oleh sistem (24 jam setelah jam
+// selesai kegiatan); tidak ada tombol manual.
+const reconcileSessions = () =>
+	reconcileEventSessions(db).catch((error) =>
+		console.error("reconcileEventSessions gagal", error),
+	);
+void reconcileSessions();
+setInterval(reconcileSessions, 60_000).unref();

@@ -1,0 +1,405 @@
+"use client";
+
+import { CheckCircle, FloppyDisk, WarningCircle } from "@phosphor-icons/react";
+import { Badge } from "@resora/ui/components/badge";
+import { Button } from "@resora/ui/components/button";
+import { Dialog } from "@resora/ui/components/dialog";
+import { TextAreaField, TextField } from "@resora/ui/components/field";
+import { Sheet } from "@resora/ui/components/sheet";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import * as React from "react";
+import { notify } from "@/lib/notify";
+import { trpc } from "@/utils/trpc";
+import {
+	buildDraftKey,
+	clearScoreDraft,
+	DEFAULT_SCORE,
+	defaultScoreDraft,
+	loadScoreDraft,
+	type ScoreDraft,
+	saveScoreDraft,
+} from "./draft-storage";
+import { penilaianErrorMessage } from "./penilaian-errors";
+
+export type ScoringTargetContext =
+	| {
+			kind: "event";
+			evaluationPeriodId: string;
+			periodEventId: string;
+			eventTitle: string;
+			targetUserId: string;
+			targetName: string;
+			targetNim: string | null;
+			targetSubtitle: string;
+	  }
+	| {
+			kind: "department";
+			evaluationPeriodId: string;
+			quarterNumber: number;
+			targetUserId: string;
+			targetName: string;
+			targetNim: string | null;
+			targetSubtitle: string;
+	  };
+
+export interface ScoreFormSheetProps {
+	target: ScoringTargetContext | null;
+	onClose: () => void;
+	onSubmitted?: () => void;
+}
+
+interface IndicatorField {
+	key: "commitment" | "teamwork" | "attitude" | "contribution";
+	label: string;
+	hint: string;
+}
+
+const INDICATORS: readonly IndicatorField[] = [
+	{
+		key: "commitment",
+		label: "Komitmen",
+		hint: "Tanggung jawab dan ketuntasan amanah (0–100).",
+	},
+	{
+		key: "teamwork",
+		label: "Teamwork",
+		hint: "Kerja sama dan komunikasi dengan rekan (0–100).",
+	},
+	{
+		key: "attitude",
+		label: "Sikap",
+		hint: "Etika, keterbukaan masukan, dan keteladanan (0–100).",
+	},
+	{
+		key: "contribution",
+		label: "Kontribusi",
+		hint: "Dampak nyata dan inisiatif selama tugas (0–100).",
+	},
+];
+
+function parseScoreInput(raw: string): number {
+	const cleaned = raw.replace(/[^0-9]/g, "");
+	if (!cleaned) return 0;
+	const num = Number.parseInt(cleaned, 10);
+	if (!Number.isFinite(num)) return 0;
+	return Math.max(0, Math.min(100, num));
+}
+
+export function ScoreFormSheet({
+	target,
+	onClose,
+	onSubmitted,
+}: ScoreFormSheetProps) {
+	const queryClient = useQueryClient();
+	const [draft, setDraft] = React.useState<ScoreDraft>(defaultScoreDraft);
+	const [restoredFromDraft, setRestoredFromDraft] = React.useState(false);
+	const [confirmOpen, setConfirmOpen] = React.useState(false);
+	const [submitError, setSubmitError] = React.useState<string | null>(null);
+
+	const draftKey = React.useMemo(() => {
+		if (!target) return null;
+		return buildDraftKey({
+			kind: target.kind,
+			periodId: target.evaluationPeriodId,
+			scopeId:
+				target.kind === "event"
+					? target.periodEventId
+					: `q${target.quarterNumber}`,
+			targetUserId: target.targetUserId,
+		});
+	}, [target]);
+
+	React.useEffect(() => {
+		if (!draftKey) return;
+		setSubmitError(null);
+		setConfirmOpen(false);
+		const saved = loadScoreDraft(draftKey);
+		if (saved) {
+			setDraft(saved);
+			setRestoredFromDraft(true);
+		} else {
+			setDraft(defaultScoreDraft());
+			setRestoredFromDraft(false);
+		}
+	}, [draftKey]);
+
+	const updateDraft = React.useCallback(
+		(patch: Partial<ScoreDraft>) => {
+			setSubmitError(null);
+			setDraft((prev) => {
+				const next = { ...prev, ...patch };
+				if (draftKey) saveScoreDraft(draftKey, next);
+				return next;
+			});
+		},
+		[draftKey],
+	);
+
+	const eventMutation = useMutation(
+		trpc.penilaian.submitEventScore.mutationOptions(),
+	);
+	const deptMutation = useMutation(
+		trpc.penilaian.submitDepartmentScore.mutationOptions(),
+	);
+	const submitting = eventMutation.isPending || deptMutation.isPending;
+
+	const average =
+		(draft.commitment + draft.teamwork + draft.attitude + draft.contribution) /
+		4;
+
+	const isValid =
+		draft.commitment >= 0 &&
+		draft.commitment <= 100 &&
+		draft.teamwork >= 0 &&
+		draft.teamwork <= 100 &&
+		draft.attitude >= 0 &&
+		draft.attitude <= 100 &&
+		draft.contribution >= 0 &&
+		draft.contribution <= 100;
+
+	async function handleConfirmSubmit() {
+		if (!target) return;
+		setSubmitError(null);
+		const trimmedComment = draft.comment.trim();
+		try {
+			if (target.kind === "event") {
+				await eventMutation.mutateAsync({
+					evaluationPeriodId: target.evaluationPeriodId,
+					periodEventId: target.periodEventId,
+					targetUserId: target.targetUserId,
+					commitment: draft.commitment,
+					teamwork: draft.teamwork,
+					attitude: draft.attitude,
+					contribution: draft.contribution,
+					comment: trimmedComment || undefined,
+				});
+			} else {
+				await deptMutation.mutateAsync({
+					evaluationPeriodId: target.evaluationPeriodId,
+					quarterNumber: target.quarterNumber,
+					targetUserId: target.targetUserId,
+					commitment: draft.commitment,
+					teamwork: draft.teamwork,
+					attitude: draft.attitude,
+					contribution: draft.contribution,
+					comment: trimmedComment || undefined,
+				});
+			}
+
+			if (draftKey) clearScoreDraft(draftKey);
+			setConfirmOpen(false);
+			await queryClient.invalidateQueries({ queryKey: [["penilaian"]] });
+			notify.success(`Nilai untuk ${target.targetName} berhasil dikirim.`);
+			onSubmitted?.();
+			onClose();
+		} catch (error) {
+			setConfirmOpen(false);
+			const message = penilaianErrorMessage(error);
+			setSubmitError(message);
+			notify.error(message);
+		}
+	}
+
+	const title = target ? `Nilai ${target.targetName}` : "Isi penilaian";
+	const description = target
+		? target.kind === "event"
+			? `${target.eventTitle} · ${target.targetSubtitle}`
+			: `Penilaian Departemen Triwulan ${target.quarterNumber} · ${target.targetSubtitle}`
+		: undefined;
+
+	return (
+		<>
+			<Sheet
+				open={Boolean(target)}
+				onOpenChange={(open) => {
+					if (!open && !submitting) onClose();
+				}}
+				side="right"
+				title={title}
+				description={description}
+				footer={
+					<div className="flex items-center justify-between gap-3">
+						<Button
+							type="button"
+							variant="secondary"
+							disabled={submitting}
+							onClick={onClose}
+						>
+							Tutup
+						</Button>
+						<Button
+							type="button"
+							variant="primary"
+							disabled={!isValid || submitting}
+							data-testid="score-form-open-confirm"
+							onClick={() => setConfirmOpen(true)}
+						>
+							Kirim nilai
+						</Button>
+					</div>
+				}
+			>
+				{target && (
+					<div className="flex flex-col gap-4" data-testid="score-form-sheet">
+						<div className="flex flex-wrap items-center justify-between gap-2 rounded-rs-md bg-[var(--rs-glass-bg-thick)] px-3.5 py-2.5 shadow-[var(--rs-glass-highlight),var(--rs-shadow-1)]">
+							<div>
+								<p className="rs-text-caption text-[var(--rs-ink-muted)]">
+									Rata-rata sementara
+								</p>
+								<p
+									className="rs-text-section rs-tabular text-[var(--rs-ink)]"
+									data-testid="score-form-average"
+								>
+									{average.toFixed(1)}
+								</p>
+							</div>
+							<div className="flex flex-wrap items-center gap-1.5">
+								{target.targetNim && (
+									<Badge tone="neutral">
+										<span className="rs-tabular">NIM {target.targetNim}</span>
+									</Badge>
+								)}
+								{restoredFromDraft && (
+									<Badge
+										tone="info"
+										data-testid="score-draft-restored-badge"
+										icon={<FloppyDisk size={14} weight="fill" />}
+									>
+										Draf lokal dipulihkan
+									</Badge>
+								)}
+							</div>
+						</div>
+
+						{submitError && (
+							<div
+								role="alert"
+								data-testid="score-form-error"
+								className="flex items-start gap-2.5 rounded-rs-md bg-[var(--rs-danger-bg)] px-3.5 py-3 text-[var(--rs-danger-ink)]"
+							>
+								<WarningCircle
+									size={18}
+									weight="fill"
+									className="mt-0.5 shrink-0"
+									aria-hidden="true"
+								/>
+								<p className="rs-text-support">{submitError}</p>
+							</div>
+						)}
+
+						<div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
+							{INDICATORS.map((indicator) => (
+								<TextField
+									key={indicator.key}
+									id={`score-${indicator.key}`}
+									label={indicator.label}
+									helper={indicator.hint}
+									type="number"
+									inputMode="numeric"
+									min={0}
+									max={100}
+									step={1}
+									value={String(draft[indicator.key])}
+									onChange={(e) =>
+										updateDraft({
+											[indicator.key]: parseScoreInput(e.target.value),
+										})
+									}
+									data-testid={`score-input-${indicator.key}`}
+								/>
+							))}
+						</div>
+
+						<div className="flex items-center justify-between gap-2">
+							<p className="rs-text-meta text-[var(--rs-ink-muted)]">
+								Nilai bawaan setiap indikator adalah {DEFAULT_SCORE}. Perubahan
+								tersimpan otomatis di perangkat ini.
+							</p>
+							<Button
+								type="button"
+								variant="ghost"
+								size="sm"
+								onClick={() => {
+									const reset = defaultScoreDraft();
+									setDraft(reset);
+									setRestoredFromDraft(false);
+									if (draftKey) clearScoreDraft(draftKey);
+								}}
+							>
+								Atur ulang
+							</Button>
+						</div>
+
+						<TextAreaField
+							id="score-comment"
+							label="Catatan / masukan (opsional)"
+							helper="Masukan yang dikirim akan tampil anonim kepada rekan setelah moderasi."
+							rows={3}
+							maxLength={1000}
+							placeholder="Tulis apresiasi atau saran perbaikan yang membangun..."
+							value={draft.comment}
+							onChange={(e) => updateDraft({ comment: e.target.value })}
+							data-testid="score-input-comment"
+						/>
+					</div>
+				)}
+			</Sheet>
+
+			<Dialog
+				open={confirmOpen}
+				onOpenChange={(open) => {
+					if (!submitting) setConfirmOpen(open);
+				}}
+				icon={<CheckCircle size={24} />}
+				title="Kirim penilaian ini?"
+				description={
+					target
+						? `Penilaian untuk ${target.targetName} (rata-rata ${average.toFixed(1)}) hanya dapat dikirim sekali dan tidak dapat diubah setelah dikirim.`
+						: undefined
+				}
+				cancelLabel="Periksa lagi"
+				confirmLabel="Ya, kirim sekarang"
+				confirmLoading={submitting}
+				closeDisabled={submitting}
+				onConfirm={() => void handleConfirmSubmit()}
+			>
+				{target && (
+					<div className="grid grid-cols-2 gap-2 rounded-rs-md bg-[var(--rs-surface-2)] p-3">
+						<div>
+							<p className="rs-text-caption text-[var(--rs-ink-muted)]">
+								Komitmen
+							</p>
+							<p className="rs-text-item rs-tabular text-[var(--rs-ink)]">
+								{draft.commitment}
+							</p>
+						</div>
+						<div>
+							<p className="rs-text-caption text-[var(--rs-ink-muted)]">
+								Teamwork
+							</p>
+							<p className="rs-text-item rs-tabular text-[var(--rs-ink)]">
+								{draft.teamwork}
+							</p>
+						</div>
+						<div>
+							<p className="rs-text-caption text-[var(--rs-ink-muted)]">
+								Sikap
+							</p>
+							<p className="rs-text-item rs-tabular text-[var(--rs-ink)]">
+								{draft.attitude}
+							</p>
+						</div>
+						<div>
+							<p className="rs-text-caption text-[var(--rs-ink-muted)]">
+								Kontribusi
+							</p>
+							<p className="rs-text-item rs-tabular text-[var(--rs-ink)]">
+								{draft.contribution}
+							</p>
+						</div>
+					</div>
+				)}
+			</Dialog>
+		</>
+	);
+}

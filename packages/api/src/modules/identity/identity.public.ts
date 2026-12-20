@@ -25,9 +25,23 @@ import {
 } from "@resora/db/schema/identity";
 import { srTenureStatus } from "@resora/db/sr-tenure";
 import { TRPCError } from "@trpc/server";
-import { and, asc, eq, inArray, isNull, or, sql } from "drizzle-orm";
+import {
+	and,
+	asc,
+	desc,
+	eq,
+	gte,
+	inArray,
+	isNull,
+	lte,
+	or,
+	sql,
+} from "drizzle-orm";
 import { canManageInternalAttendanceManually } from "./identity-policy";
-import { eligibleForManualGrant } from "./permission-catalog";
+import {
+	eligibleForEvaluationSetupGrant,
+	eligibleForManualGrant,
+} from "./permission-catalog";
 
 export {
 	getDormitoryClassification,
@@ -294,6 +308,30 @@ export async function readScoringPeriods(db: Database | DatabaseTransaction) {
 		.orderBy(asc(srPeriods.startsOn), asc(srPeriods.id));
 }
 
+// Active SR tenure covering today (WIB) for automatic evaluation period derivation (A-9).
+export async function readActiveSrPeriod(
+	db: Database | DatabaseTransaction,
+	todayIso?: string,
+) {
+	const todayExpr = todayIso
+		? sql`${todayIso}::date`
+		: sql`(now() AT TIME ZONE 'Asia/Jakarta')::date`;
+	const [period] = await db
+		.select({
+			id: srPeriods.id,
+			name: srPeriods.name,
+			startsOn: srPeriods.startsOn,
+			endsOn: srPeriods.endsOn,
+		})
+		.from(srPeriods)
+		.where(
+			and(lte(srPeriods.startsOn, todayExpr), gte(srPeriods.endsOn, todayExpr)),
+		)
+		.orderBy(desc(srPeriods.startsOn), desc(srPeriods.id))
+		.limit(1);
+	return period ?? null;
+}
+
 // Lock only the target's live identity/assignment/reference rows during check-in.
 // Regular SR may scan with initial credentials; privileged SR retain the live gate.
 export async function getCheckInSr(
@@ -394,6 +432,27 @@ export async function canManageManualEvaluation(
 			and(
 				eq(userPermissionGrants.userId, identity.userId),
 				eq(userPermissionGrants.permissionCode, "EVALUATION_MANUAL_MANAGE"),
+				isNull(userPermissionGrants.revokedAt),
+			),
+		);
+	const rows = await (lock ? query.for("share") : query);
+	return rows.length > 0;
+}
+
+export async function canManageEvaluationSetup(
+	db: Database | DatabaseTransaction,
+	identity: ActiveIdentity | null | undefined,
+	lock = false,
+) {
+	if (canManageInternalAttendanceManually(identity)) return true;
+	if (!identity || !eligibleForEvaluationSetupGrant(identity)) return false;
+	const query = db
+		.select({ userId: userPermissionGrants.userId })
+		.from(userPermissionGrants)
+		.where(
+			and(
+				eq(userPermissionGrants.userId, identity.userId),
+				eq(userPermissionGrants.permissionCode, "EVALUATION_SETUP_MANAGE"),
 				isNull(userPermissionGrants.revokedAt),
 			),
 		);

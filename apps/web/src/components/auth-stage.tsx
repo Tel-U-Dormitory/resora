@@ -65,7 +65,7 @@ export function AuthStage({ ariaLabel, children }: AuthStageProps) {
 					</div>
 
 					{/* Desktop-only scene badge (hidden on mobile per layout spec) */}
-					<div className="rs-glass-strong rs-text-footnote absolute bottom-6 left-6 z-10 hidden items-center gap-2 rounded-rs-full px-3.5 py-2 font-bold text-[var(--rs-ink)] lg:inline-flex">
+					<div className="rs-glass-strong rs-text-action absolute bottom-6 left-6 z-10 hidden items-center gap-2 rounded-rs-full px-3.5 py-2 text-[var(--rs-ink)] lg:inline-flex">
 						<span>Tel-U Dormitory</span>
 					</div>
 				</div>
@@ -85,9 +85,9 @@ export function AuthStage({ ariaLabel, children }: AuthStageProps) {
 									className="size-full object-contain"
 								/>
 							</span>
-							<span className="rs-text-title-2 font-extrabold text-[var(--rs-ink)] tracking-tight">
+							<span className="rs-text-section text-[var(--rs-ink)]">
 								resora
-								<span className="text-[var(--rs-accent)]" aria-hidden="true">
+								<span className="rs-heading-dot" aria-hidden="true">
 									.
 								</span>
 							</span>
@@ -95,8 +95,8 @@ export function AuthStage({ ariaLabel, children }: AuthStageProps) {
 
 						{children}
 
-						<footer className="mt-auto pt-6 font-normal text-[length:var(--rs-text-footnote)] text-[var(--rs-ink-muted)] leading-[var(--rs-leading-footnote)] tracking-[var(--rs-tracking-footnote)]">
-							© 2026 Research and Development | Senior Resident XVI
+						<footer className="rs-text-meta mt-auto pt-6 text-[var(--rs-ink-muted)]">
+							© 2026 Research and Development | Senior Resident XIV
 						</footer>
 					</section>
 				</div>
@@ -159,7 +159,7 @@ export function AuthPillInput({
 					onChange={(event) => onChange(event.target.value)}
 					required={required}
 					minLength={minLength}
-					className="rs-text-callout h-full min-w-0 flex-1 bg-transparent text-[var(--rs-ink)] placeholder:text-[var(--rs-field-placeholder)] focus:outline-none"
+					className="rs-text-body h-full min-w-0 flex-1 bg-transparent text-[var(--rs-ink)] placeholder:text-[var(--rs-field-placeholder)] focus:outline-none"
 				/>
 				{showToggle && (
 					<button

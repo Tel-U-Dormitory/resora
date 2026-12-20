@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeft, ArrowRight, EnvelopeSimple } from "@phosphor-icons/react";
+import { EnvelopeSimple } from "@phosphor-icons/react";
 import { Button } from "@resora/ui/components/button";
 import type { Route } from "next";
 import Link from "next/link";
@@ -51,10 +51,10 @@ export default function LupaPasswordPage() {
 
 	return (
 		<AuthStage ariaLabel="Formulir lupa password">
-			<h1 className="rs-text-display mt-7 mb-2 max-w-xs text-balance text-[var(--rs-ink)]">
+			<h1 className="rs-text-page-title mt-7 mb-2 max-w-xs text-balance text-[var(--rs-ink)]">
 				Lupa password
 			</h1>
-			<p className="rs-text-subhead mb-7 max-w-xs font-medium text-[var(--rs-ink-muted)]">
+			<p className="rs-text-support mb-7 max-w-xs text-[var(--rs-ink-muted)]">
 				Masukkan email akun RESORA kamu untuk menerima tautan reset password.
 			</p>
 
@@ -62,19 +62,13 @@ export default function LupaPasswordPage() {
 				<div className="flex w-full max-w-85 flex-col gap-5 text-left">
 					<div
 						role="status"
-						className="rs-text-footnote rounded-rs-md border border-[var(--rs-success-ink)] bg-[var(--rs-success-bg)] px-4 py-3.5 text-[var(--rs-success-ink)]"
+						className="rs-text-meta rounded-rs-md border border-[var(--rs-success-ink)] bg-[var(--rs-success-bg)] px-4 py-3.5 text-[var(--rs-success-ink)]"
 					>
 						{submittedMessage}
 					</div>
 
 					<Link href={"/masuk" as Route} className="w-full">
-						<Button
-							type="button"
-							variant="primary"
-							size="lg"
-							block
-							leadingIcon={<ArrowLeft size={18} />}
-						>
+						<Button type="button" variant="primary" size="lg" block>
 							Kembali ke halaman masuk
 						</Button>
 					</Link>
@@ -104,7 +98,6 @@ export default function LupaPasswordPage() {
 							block
 							loading={submitting}
 							loadingLabel="Mengirim…"
-							trailingIcon={<ArrowRight size={18} />}
 						>
 							Kirim tautan reset
 						</Button>
@@ -113,10 +106,9 @@ export default function LupaPasswordPage() {
 					<div className="mt-5 flex justify-center">
 						<Link
 							href={"/masuk" as Route}
-							className="rs-text-footnote inline-flex items-center gap-1.5 text-[var(--rs-brand-ink)] underline-offset-4 hover:underline"
+							className="rs-text-action inline-flex items-center text-[var(--rs-brand-ink)] underline-offset-4 hover:underline"
 						>
-							<ArrowLeft size={14} weight="bold" aria-hidden="true" />
-							<span>Kembali ke halaman masuk</span>
+							Kembali ke halaman masuk
 						</Link>
 					</div>
 				</form>

@@ -11,7 +11,7 @@ const toastPillVariants = cva(
 	[
 		"inline-flex max-w-[min(28rem,calc(100vw-2rem))] items-center gap-2.5 rounded-rs-full px-4 py-3",
 		"bg-[var(--rs-toast-bg)] text-[var(--rs-toast-fg)] shadow-[var(--rs-toast-shadow)]",
-		"rs-text-callout transition-[transform,opacity] duration-[var(--rs-dur-base)] ease-[var(--rs-ease-out)]",
+		"rs-text-support transition-[transform,opacity] duration-[var(--rs-dur-base)] ease-[var(--rs-ease-out)]",
 	],
 	{
 		variants: {
@@ -100,7 +100,7 @@ export function ToastPill({
 				<button
 					type="button"
 					onClick={onAction}
-					className="rs-text-footnote shrink-0 cursor-pointer font-bold text-[var(--rs-accent)] underline-offset-2 hover:underline"
+					className="rs-text-action shrink-0 cursor-pointer text-[var(--rs-accent)] underline-offset-2 hover:underline"
 				>
 					{actionLabel}
 				</button>

@@ -1,8 +1,8 @@
-import type { EvaluationWeightsConfig } from "@resora/db/schema/penilaian";
 import {
-	EVALUATION_WEIGHTS,
-	type EvaluationReadinessStatus,
-} from "./penilaian.contracts";
+	DEFAULT_EVALUATION_WEIGHTS_CONFIG,
+	type EvaluationWeightsConfig,
+} from "@resora/db/schema/penilaian";
+import type { EvaluationReadinessStatus } from "./penilaian.contracts";
 
 export type IndicatorInput = {
 	commitment: number;
@@ -86,6 +86,13 @@ export type MemberEventBreakdown = {
 	isComplete: boolean;
 };
 
+export type UncategorizedEventReport = {
+	eventId: string;
+	title: string;
+	startsAt: string;
+	reason: "UNCATEGORIZED";
+};
+
 export type MemberEvaluationCalculation = {
 	target: RosterTargetInput;
 	eventBreakdowns: MemberEventBreakdown[];
@@ -98,6 +105,7 @@ export type MemberEvaluationCalculation = {
 	gformWeighted: number | null;
 	totalWeightedScore: number | null;
 	knownWeightedPartial: number;
+	completionPercentage: number;
 	attendancePointsTotal: number;
 	resoraAttendancePoints: number;
 	fallbackAttendancePoints: number;
@@ -133,8 +141,10 @@ export function calculatePeriodEvaluations(params: {
 	 * sebagai satu kelompok sehingga bobot tidak terhitung berulang.
 	 */
 	singleQuarterPeriod?: boolean;
-	/** Period-level reasons that must block finalization (e.g. unclassified attendance). */
+	/** Period-level warnings (e.g. unclassified attendance); never block display (A-9). */
 	periodBlockers?: string[];
+	/** Evaluatable events that did not match any category rule and are excluded from scoring. */
+	uncategorizedEvents?: UncategorizedEventReport[];
 	now?: Date;
 	roster: RosterTargetInput[];
 	periodEvents: PeriodEventConfigInput[];
@@ -147,18 +157,32 @@ export function calculatePeriodEvaluations(params: {
 	>;
 	adjustmentsByUserId: Map<string, { additions: number; deductions: number }>;
 }) {
-	// Pedoman §2: bobot resmi tetap; konfigurasi periode tidak dapat menggantinya.
 	const allowPostDeadlinePartial = params.allowPostDeadlinePartial ?? true;
 	const singleQuarter = params.singleQuarterPeriod ?? false;
 	const periodBlockers = params.periodBlockers ?? [];
+	const uncategorizedEvents = params.uncategorizedEvents ?? [];
 	const now = params.now ?? new Date();
-	const weightByCategory: Record<"ANNUAL" | "MONTHLY" | "WEEKLY", number> = {
-		ANNUAL: EVALUATION_WEIGHTS.ANNUAL,
-		MONTHLY: EVALUATION_WEIGHTS.MONTHLY,
-		WEEKLY: EVALUATION_WEIGHTS.WEEKLY,
+	const weightsConfig: EvaluationWeightsConfig = {
+		annual:
+			params.weightsConfig?.annual ?? DEFAULT_EVALUATION_WEIGHTS_CONFIG.annual,
+		monthly:
+			params.weightsConfig?.monthly ??
+			DEFAULT_EVALUATION_WEIGHTS_CONFIG.monthly,
+		weekly:
+			params.weightsConfig?.weekly ?? DEFAULT_EVALUATION_WEIGHTS_CONFIG.weekly,
+		department:
+			params.weightsConfig?.department ??
+			DEFAULT_EVALUATION_WEIGHTS_CONFIG.department,
+		gform:
+			params.weightsConfig?.gform ?? DEFAULT_EVALUATION_WEIGHTS_CONFIG.gform,
 	};
-	const departmentWeight = EVALUATION_WEIGHTS.DEPARTMENT;
-	const gformWeight = EVALUATION_WEIGHTS.GFORM;
+	const weightByCategory: Record<"ANNUAL" | "MONTHLY" | "WEEKLY", number> = {
+		ANNUAL: weightsConfig.annual,
+		MONTHLY: weightsConfig.monthly,
+		WEEKLY: weightsConfig.weekly,
+	};
+	const departmentWeight = weightsConfig.department;
+	const gformWeight = weightsConfig.gform;
 	const eventRosterSets = new Map(
 		params.periodEvents.map((pe) => [
 			pe.periodEventId,
@@ -346,6 +370,20 @@ export function calculatePeriodEvaluations(params: {
 			(departmentWeighted ?? 0) +
 			(gformWeighted ?? 0);
 
+		const mandatoryEvents = eventBreakdowns.filter((b) => b.isMandatory);
+		const completedMandatoryEvents = mandatoryEvents.filter(
+			(b) => b.isComplete,
+		).length;
+		const totalRequiredComponents = mandatoryEvents.length + 2;
+		const completedRequiredComponents =
+			completedMandatoryEvents +
+			(deptRows.length > 0 ? 1 : 0) +
+			(gformRows.length > 0 ? 1 : 0);
+		const completionPercentage =
+			Math.round(
+				(completedRequiredComponents / totalRequiredComponents) * 1000,
+			) / 10;
+
 		const attendance = params.attendanceByUserId.get(target.userId) ?? {
 			resoraPoints: 0,
 			fallbackPoints: 0,
@@ -379,6 +417,7 @@ export function calculatePeriodEvaluations(params: {
 			gformWeighted,
 			totalWeightedScore,
 			knownWeightedPartial,
+			completionPercentage,
 			resoraAttendancePoints: attendance.resoraPoints,
 			fallbackAttendancePoints: attendance.fallbackPoints,
 			// Pedoman §13.14: full precision here; rounding happens only in display.
@@ -414,12 +453,27 @@ export function calculatePeriodEvaluations(params: {
 		readinessStatus = "BELUM_LENGKAP";
 	}
 
+	const warnings = [
+		...periodBlockers,
+		...(uncategorizedEvents.length > 0
+			? [
+					`${uncategorizedEvents.length} event kegiatan belum terkategori dan tidak dihitung dalam skor (${uncategorizedEvents
+						.slice(0, 3)
+						.map((event) => event.title)
+						.join(", ")}${uncategorizedEvents.length > 3 ? ", …" : ""})`,
+				]
+			: []),
+	];
+
 	return {
 		readinessStatus,
 		assessedCount: members.filter((m) => m.isComplete).length,
 		unassessedCount: members.filter((m) => !m.isComplete).length,
 		totalRosterCount: members.length,
+		weightsConfig,
+		warnings,
 		periodBlockers,
+		uncategorizedEvents,
 		members,
 	};
 }

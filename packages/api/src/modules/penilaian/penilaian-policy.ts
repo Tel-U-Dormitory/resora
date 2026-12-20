@@ -49,9 +49,16 @@ export function isStructuralKadep(identity: Identity) {
 	return hasValidSr(identity) && identity.positionCode === "KADEP";
 }
 
-// D01: Period governance, threshold, correction, finalization, and revision opening.
-export function canManagePeriodGovernance(identity: Identity) {
-	return hasSuperadminPrivilege(identity) || isKadepHco(identity);
+// A-9: Period governance = Superadmin ∨ KADEP HCO ∨ pemegang hak EVALUATION_SETUP_MANAGE.
+export function canManagePeriodGovernance(
+	identity: Identity,
+	hasSetupGrant = false,
+) {
+	return (
+		hasSuperadminPrivilege(identity) ||
+		isKadepHco(identity) ||
+		(hasSetupGrant && hasValidSr(identity))
+	);
 }
 
 // D01: Routine HCO operations (view pre-final, GForm imports, attendance fallback).
@@ -59,12 +66,14 @@ export function canManageRoutineEvaluation(identity: Identity) {
 	return hasSuperadminPrivilege(identity) || isActiveHcoMember(identity);
 }
 
-// FR-EVAL-002/011/037: Pre-final results are visible only to HCO, Inti, and SUPERADMIN.
+// A-9 (20 Des 2026): Pre-final all-SR recap is visible to HCO, INTI, KADEP, and SUPERADMIN.
+// Evaluator identity and raw comments remain restricted to HCO & SUPERADMIN (canViewCommentsAndEvaluatorIdentity).
 export function canViewPreFinalResults(identity: Identity) {
 	return (
 		hasSuperadminPrivilege(identity) ||
 		isActiveHcoMember(identity) ||
-		isIntiMember(identity)
+		isIntiMember(identity) ||
+		isStructuralKadep(identity)
 	);
 }
 
@@ -388,6 +397,44 @@ export function buildEventEvaluationMatrix(
 	}
 
 	return { targetsByEvaluator, evaluatorsByTarget };
+}
+
+const ANNUAL_CATEGORY_PATTERN = /\b(tahunan|annual)\b/i;
+const MONTHLY_CATEGORY_PATTERN = /\b(bulanan|monthly)\b/i;
+const WEEKLY_CATEGORY_PATTERN = /\b(mingguan|weekly)\b/i;
+
+/**
+ * A-9 automatic event category derivation:
+ * Only REGULAR_EVENT activities can be mapped to KPI event categories.
+ * Rapat/Sidak are attendance-only activities. Regular events matching explicit
+ * cadence keywords derive ANNUAL/MONTHLY/WEEKLY automatically; all others stay
+ * uncategorized (excluded from scoring and reported).
+ */
+export function deriveEventEvaluationCategory(event: {
+	title: string;
+	committeeName?: string | null;
+	activityClassification?: string | null;
+}): EvaluationEventCategory | null {
+	if (
+		event.activityClassification &&
+		event.activityClassification !== "REGULAR_EVENT"
+	) {
+		return null;
+	}
+	const haystack = `${event.title} ${event.committeeName ?? ""}`;
+	if (ANNUAL_CATEGORY_PATTERN.test(haystack)) return "ANNUAL";
+	if (MONTHLY_CATEGORY_PATTERN.test(haystack)) return "MONTHLY";
+	if (WEEKLY_CATEGORY_PATTERN.test(haystack)) return "WEEKLY";
+	return null;
+}
+
+export function jakartaTodayIso(now = new Date()): string {
+	return new Intl.DateTimeFormat("en-CA", {
+		timeZone: "Asia/Jakarta",
+		year: "numeric",
+		month: "2-digit",
+		day: "2-digit",
+	}).format(now);
 }
 
 export function isCustomEvaluationWeights(

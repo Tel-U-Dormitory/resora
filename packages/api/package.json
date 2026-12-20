@@ -4,6 +4,7 @@
 	"exports": {
 		".": "./src/index.ts",
 		"./context": "./src/context.ts",
+		"./application/auto-session": "./src/application/internal-events/auto-session.ts",
 		"./routers/index": "./src/routers/index.ts",
 		"./modules/identity/identity.public": "./src/modules/identity/identity.public.ts",
 		"./modules/identity/identity-provisioning.public": "./src/modules/identity/identity-provisioning.public.ts",

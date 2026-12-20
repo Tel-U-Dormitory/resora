@@ -35,7 +35,8 @@ import { CURRENT_APP_VERSION } from "@/lib/whats-new";
 export default function SayaPage() {
 	const router = useRouter();
 	const { access } = useAccess();
-	const { theme, liteMode, setTheme, setLiteMode } = useThemeSettings();
+	const { theme, litePreference, liteMode, setTheme, setLitePreference } =
+		useThemeSettings();
 	const [accountSheetOpen, setAccountSheetOpen] = React.useState(false);
 	const [whatsNewOpen, setWhatsNewOpen] = React.useState(false);
 	const [logoutOpen, setLogoutOpen] = React.useState(false);
@@ -44,19 +45,19 @@ export default function SayaPage() {
 	const hasDtPortal = hasPermission(access, "dt.portal");
 
 	return (
-		<RouteGuard title="Saya">
+		<RouteGuard title="Pengaturan">
 			<div className="flex flex-col gap-5">
-				<h1 className="rs-text-display text-[var(--rs-ink)]">
-					Saya
+				<h1 className="rs-text-page-title text-[var(--rs-ink)]">
+					Pengaturan
 					<span className="rs-heading-dot" aria-hidden="true">
 						.
 					</span>
 				</h1>
 
 				{/* EISD Profile header card with right "Akun saya" button */}
-				<Card surface="solid">
+				<Card>
 					<CardBody>
-						<div className="flex flex-wrap items-center justify-between gap-4">
+						<div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
 							<div className="flex min-w-0 items-center gap-4">
 								<span
 									className="inline-flex size-14 shrink-0 items-center justify-center overflow-hidden rounded-rs-full border border-[var(--rs-glass-edge)] bg-[var(--rs-surface)] p-1.5 shadow-[var(--rs-shadow-logo)]"
@@ -69,7 +70,7 @@ export default function SayaPage() {
 									/>
 								</span>
 								<div className="min-w-0">
-									<h2 className="rs-text-title-3 truncate text-[var(--rs-ink)]">
+									<h2 className="rs-text-card-title truncate text-[var(--rs-ink)]">
 										{access.displayName}
 									</h2>
 									<div className="mt-1 flex flex-wrap items-center gap-2">
@@ -81,7 +82,7 @@ export default function SayaPage() {
 							</div>
 							<Button
 								variant="secondary"
-								size="sm"
+								className="w-full sm:w-auto"
 								onClick={() => setAccountSheetOpen(true)}
 							>
 								Akun saya
@@ -91,26 +92,31 @@ export default function SayaPage() {
 				</Card>
 
 				{/* EISD dedicated Mode ringan card (title+desc left, right-aligned segmented) */}
-				<Card surface="solid">
+				<Card>
 					<CardBody>
 						<div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
 							<div className="min-w-0 max-w-xl">
-								<h2 className="rs-text-title-3 text-[var(--rs-ink)]">
+								<h2 className="rs-text-card-title text-[var(--rs-ink)]">
 									Mode ringan
 								</h2>
-								<p className="rs-text-footnote mt-1 text-[var(--rs-ink-muted)]">
+								<p className="rs-text-meta mt-1 text-[var(--rs-ink-muted)]">
 									Matikan efek blur kaca dan seluruh animasi agar lebih ringan
 									di perangkat lama atau baterai rendah.
+									{litePreference === "auto" &&
+										(liteMode
+											? " Aktif otomatis untuk perangkat ini."
+											: " Perangkat ini cukup kuat, mode ringan tidak aktif.")}
 								</p>
 							</div>
-							<div className="shrink-0">
+							<div className="sm:shrink-0">
 								<Segmented
 									ariaLabel="Pilih mode ringan"
-									value={liteMode ? "on" : "off"}
-									onValueChange={(val) => setLiteMode(val === "on")}
+									value={litePreference}
+									onValueChange={(val) => setLitePreference(val)}
 									options={[
-										{ value: "off", label: "Mati" },
+										{ value: "auto", label: "Otomatis" },
 										{ value: "on", label: "Nyala" },
+										{ value: "off", label: "Mati" },
 									]}
 								/>
 							</div>
@@ -119,9 +125,11 @@ export default function SayaPage() {
 				</Card>
 
 				{/* EISD dedicated Tampilan card (full-width segmented) */}
-				<Card surface="solid">
+				<Card>
 					<CardBody className="gap-3">
-						<h2 className="rs-text-title-3 text-[var(--rs-ink)]">Tampilan</h2>
+						<h2 className="rs-text-card-title text-[var(--rs-ink)]">
+							Tampilan
+						</h2>
 						<Segmented
 							ariaLabel="Pilih tema"
 							fullWidth
@@ -148,14 +156,14 @@ export default function SayaPage() {
 					</CardBody>
 				</Card>
 
-				<Card surface="solid" padding="none" className="p-2">
+				<Card padding="none" className="p-2">
 					<ListRow
 						data-testid="saya-whats-new"
 						leading={<Megaphone size={20} />}
 						title="Apa yang baru"
 						meta="Lihat daftar pembaruan antarmuka dan fitur RESORA"
 						trailing={
-							<span className="rs-text-footnote inline-flex items-center rounded-rs-full bg-[var(--rs-brand)] px-2.5 py-0.5 font-bold text-[var(--rs-on-brand)]">
+							<span className="rs-text-action inline-flex items-center rounded-rs-full bg-[var(--rs-brand)] px-2.5 py-0.5 text-[var(--rs-on-brand)]">
 								{CURRENT_APP_VERSION}
 							</span>
 						}
@@ -184,14 +192,14 @@ export default function SayaPage() {
 					)}
 				</Card>
 
-				<Card surface="solid">
+				<Card>
 					<CardBody>
 						<div className="flex flex-wrap items-center justify-between gap-3">
 							<div>
-								<h2 className="rs-text-title-3 text-[var(--rs-ink)]">
+								<h2 className="rs-text-card-title text-[var(--rs-ink)]">
 									Sesi akun
 								</h2>
-								<p className="rs-text-footnote mt-0.5 text-[var(--rs-ink-muted)]">
+								<p className="rs-text-meta mt-0.5 text-[var(--rs-ink-muted)]">
 									Keluar dari ruang kerja pada perangkat ini.
 								</p>
 							</div>

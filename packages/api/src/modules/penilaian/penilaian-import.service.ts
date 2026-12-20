@@ -20,6 +20,7 @@ import {
 	listGformImportsSchema,
 	previewGformImportSchema,
 } from "./penilaian.contracts";
+import { invalidatePeriodRecapCache } from "./penilaian-cache";
 import {
 	canManageRoutineEvaluation,
 	canViewCommentsAndEvaluatorIdentity,
@@ -265,7 +266,7 @@ export async function confirmGformImport(
 	if (!canManageRoutineEvaluation(identity)) fail("FORBIDDEN", "HCO_REQUIRED");
 	const data = confirmGformImportSchema.parse(input);
 
-	return db.transaction(async (tx) => {
+	const result = await db.transaction(async (tx) => {
 		const live = await getLiveOperationalIdentity(tx, identity.userId);
 		if (!live || !canManageRoutineEvaluation(live))
 			fail("FORBIDDEN", "HCO_REQUIRED");
@@ -373,6 +374,8 @@ export async function confirmGformImport(
 			cycleNumber: data.cycleNumber,
 		};
 	});
+	invalidatePeriodRecapCache(data.evaluationPeriodId);
+	return result;
 }
 
 export async function listGformImports(

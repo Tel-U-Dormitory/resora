@@ -39,7 +39,8 @@ export interface AccountSheetProps {
 export function AccountSheet({ open, onOpenChange }: AccountSheetProps) {
 	const router = useRouter();
 	const { access } = useAccess();
-	const { theme, liteMode, setTheme, setLiteMode } = useThemeSettings();
+	const { theme, litePreference, liteMode, setTheme, setLitePreference } =
+		useThemeSettings();
 	const [whatsNewOpen, setWhatsNewOpen] = React.useState(false);
 	const [hasUnreadRelease, setHasUnreadRelease] = React.useState(false);
 	const [logoutOpen, setLogoutOpen] = React.useState(false);
@@ -82,11 +83,11 @@ export function AccountSheet({ open, onOpenChange }: AccountSheetProps) {
 							/>
 						</span>
 						<div className="min-w-0 flex-1">
-							<p className="rs-text-headline truncate text-[var(--rs-ink)]">
+							<p className="rs-text-title truncate text-[var(--rs-ink)]">
 								{access.displayName || "Pengguna"}
 							</p>
 							<div className="mt-1 flex flex-wrap items-center gap-1.5">
-								<span className="rs-text-caption inline-flex items-center rounded-rs-full bg-[var(--rs-surface)] px-2.5 py-0.5 font-bold text-[var(--rs-brand-ink)] shadow-[var(--rs-shadow-nav-pill)]">
+								<span className="rs-text-label inline-flex items-center rounded-rs-full bg-[var(--rs-surface)] px-2.5 py-0.5 text-[var(--rs-brand-ink)] shadow-[var(--rs-shadow-nav-pill)]">
 									{access.accountBadge}
 								</span>
 							</div>
@@ -112,10 +113,10 @@ export function AccountSheet({ open, onOpenChange }: AccountSheetProps) {
 								/>
 							)}
 						</span>
-						<span className="rs-text-headline flex-1 text-[var(--rs-brand-ink)]">
+						<span className="rs-text-title flex-1 text-[var(--rs-brand-ink)]">
 							Apa yang baru
 						</span>
-						<span className="rs-text-footnote inline-flex items-center rounded-rs-full bg-[var(--rs-brand)] px-3 py-1 font-bold text-[var(--rs-on-brand)]">
+						<span className="rs-text-action inline-flex items-center rounded-rs-full bg-[var(--rs-brand)] px-3 py-1 text-[var(--rs-on-brand)]">
 							{CURRENT_APP_VERSION}
 						</span>
 					</button>
@@ -149,15 +150,27 @@ export function AccountSheet({ open, onOpenChange }: AccountSheetProps) {
 					<div className="flex flex-col gap-2">
 						<button
 							type="button"
-							onClick={() => setLiteMode(!liteMode)}
-							className="rs-text-callout flex min-h-13 w-full cursor-pointer items-center gap-3 rounded-rs-md bg-[var(--rs-account-row-bg)] px-3.5 text-left font-semibold text-[var(--rs-ink)] transition-[background-color,transform] duration-[var(--rs-dur-press)] hover:bg-[var(--rs-brand-tint)] active:scale-[0.98]"
+							onClick={() =>
+								setLitePreference(
+									litePreference === "auto"
+										? "on"
+										: litePreference === "on"
+											? "off"
+											: "auto",
+								)
+							}
+							className="rs-text-menu flex min-h-13 w-full cursor-pointer items-center gap-3 rounded-rs-md bg-[var(--rs-account-row-bg)] px-3.5 text-left text-[var(--rs-ink)] transition-[background-color,transform] duration-[var(--rs-dur-press)] hover:bg-[var(--rs-brand-tint)] active:scale-[0.98]"
 						>
 							<span className="inline-flex size-8.5 shrink-0 items-center justify-center rounded-rs-full bg-[var(--rs-brand-tint)] text-[var(--rs-brand-ink)]">
 								<Lightning size={16} weight="bold" aria-hidden="true" />
 							</span>
 							<span className="flex-1">Mode ringan</span>
 							<Badge tone={liteMode ? "success" : "neutral"} showDot={false}>
-								{liteMode ? "Nyala" : "Mati"}
+								{litePreference === "auto"
+									? "Otomatis"
+									: litePreference === "on"
+										? "Nyala"
+										: "Mati"}
 							</Badge>
 						</button>
 
@@ -165,7 +178,7 @@ export function AccountSheet({ open, onOpenChange }: AccountSheetProps) {
 							<button
 								type="button"
 								onClick={() => goTo("/saya" as Route)}
-								className="rs-text-callout flex min-h-13 w-full cursor-pointer items-center gap-3 rounded-rs-md bg-[var(--rs-account-row-bg)] px-3.5 text-left font-semibold text-[var(--rs-ink)] transition-[background-color,transform] duration-[var(--rs-dur-press)] hover:bg-[var(--rs-brand-tint)] active:scale-[0.98]"
+								className="rs-text-menu flex min-h-13 w-full cursor-pointer items-center gap-3 rounded-rs-md bg-[var(--rs-account-row-bg)] px-3.5 text-left text-[var(--rs-ink)] transition-[background-color,transform] duration-[var(--rs-dur-press)] hover:bg-[var(--rs-brand-tint)] active:scale-[0.98]"
 							>
 								<span className="inline-flex size-8.5 shrink-0 items-center justify-center rounded-rs-full bg-[var(--rs-brand-tint)] text-[var(--rs-brand-ink)]">
 									<IdentificationCard
@@ -187,7 +200,7 @@ export function AccountSheet({ open, onOpenChange }: AccountSheetProps) {
 							<button
 								type="button"
 								onClick={() => goTo("/kegiatan" as Route)}
-								className="rs-text-callout flex min-h-13 w-full cursor-pointer items-center gap-3 rounded-rs-md bg-[var(--rs-account-row-bg)] px-3.5 text-left font-semibold text-[var(--rs-ink)] transition-[background-color,transform] duration-[var(--rs-dur-press)] hover:bg-[var(--rs-brand-tint)] active:scale-[0.98]"
+								className="rs-text-menu flex min-h-13 w-full cursor-pointer items-center gap-3 rounded-rs-md bg-[var(--rs-account-row-bg)] px-3.5 text-left text-[var(--rs-ink)] transition-[background-color,transform] duration-[var(--rs-dur-press)] hover:bg-[var(--rs-brand-tint)] active:scale-[0.98]"
 							>
 								<span className="inline-flex size-8.5 shrink-0 items-center justify-center rounded-rs-full bg-[var(--rs-brand-tint)] text-[var(--rs-brand-ink)]">
 									<UsersThree size={16} weight="bold" aria-hidden="true" />
@@ -204,7 +217,7 @@ export function AccountSheet({ open, onOpenChange }: AccountSheetProps) {
 						<button
 							type="button"
 							onClick={() => goTo("/saya" as Route)}
-							className="rs-text-callout flex min-h-13 w-full cursor-pointer items-center gap-3 rounded-rs-md bg-[var(--rs-account-row-bg)] px-3.5 text-left font-semibold text-[var(--rs-ink)] transition-[background-color,transform] duration-[var(--rs-dur-press)] hover:bg-[var(--rs-brand-tint)] active:scale-[0.98]"
+							className="rs-text-menu flex min-h-13 w-full cursor-pointer items-center gap-3 rounded-rs-md bg-[var(--rs-account-row-bg)] px-3.5 text-left text-[var(--rs-ink)] transition-[background-color,transform] duration-[var(--rs-dur-press)] hover:bg-[var(--rs-brand-tint)] active:scale-[0.98]"
 						>
 							<span className="inline-flex size-8.5 shrink-0 items-center justify-center rounded-rs-full bg-[var(--rs-brand-tint)] text-[var(--rs-brand-ink)]">
 								<GearSix size={16} weight="bold" aria-hidden="true" />
@@ -220,7 +233,7 @@ export function AccountSheet({ open, onOpenChange }: AccountSheetProps) {
 						<button
 							type="button"
 							onClick={() => setLogoutOpen(true)}
-							className="rs-text-callout mt-1 flex min-h-13 w-full cursor-pointer items-center gap-3 rounded-rs-md bg-[var(--rs-danger-bg)] px-3.5 text-left font-bold text-[var(--rs-danger-ink)] transition-[opacity,transform] duration-[var(--rs-dur-press)] hover:opacity-90 active:scale-[0.98]"
+							className="rs-text-menu mt-1 flex min-h-13 w-full cursor-pointer items-center gap-3 rounded-rs-md bg-[var(--rs-danger-bg)] px-3.5 text-left text-[var(--rs-danger-ink)] transition-[opacity,transform] duration-[var(--rs-dur-press)] hover:opacity-90 active:scale-[0.98]"
 						>
 							<span className="inline-flex size-8.5 shrink-0 items-center justify-center rounded-rs-full bg-[var(--rs-surface)] text-[var(--rs-danger-ink)]">
 								<SignOut size={16} weight="bold" aria-hidden="true" />

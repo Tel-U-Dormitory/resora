@@ -57,9 +57,19 @@ let eventSpy: ReturnType<typeof spyOn>;
 let inviteSpy: ReturnType<typeof spyOn>;
 let rosterSpy: ReturnType<typeof spyOn>;
 let catalogSpy: ReturnType<typeof spyOn>;
+let setupSpy: ReturnType<typeof spyOn>;
+let manualSpy: ReturnType<typeof spyOn>;
 
 beforeEach(() => {
 	liveIdentity = rndMember;
+	setupSpy = spyOn(
+		identityPublic,
+		"canManageEvaluationSetup",
+	).mockResolvedValue(false);
+	manualSpy = spyOn(
+		identityPublic,
+		"canManageManualEvaluation",
+	).mockResolvedValue(false);
 	catalogSpy = spyOn(
 		committeePublic,
 		"readCommitteePositionCatalog",
@@ -145,6 +155,8 @@ afterEach(() => {
 	inviteSpy.mockRestore();
 	rosterSpy.mockRestore();
 	catalogSpy.mockRestore();
+	setupSpy.mockRestore();
+	manualSpy.mockRestore();
 });
 
 test("configurePeriodEvent enforces KADEP HCO governance and rejects DRAFT events", async () => {

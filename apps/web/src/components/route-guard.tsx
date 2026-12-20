@@ -8,13 +8,22 @@ import * as React from "react";
 import { canAccessRoute } from "@/lib/rbac";
 import { ForbiddenView } from "./forbidden-view";
 import { useAccess } from "./providers";
-import { ResoraShell } from "./resora-shell";
+import { ResoraShell, type TrailItem } from "./resora-shell";
 
 export function RouteGuard({
 	title,
+	immersive = false,
+	hideBottomNav = false,
+	trail,
 	children,
 }: {
 	title?: string;
+	/** Layar penuh tanpa top bar & navigasi (mis. kamera scan). */
+	immersive?: boolean;
+	/** Sembunyikan bottom nav HP untuk layar form/tugas Lapis 3. */
+	hideBottomNav?: boolean;
+	/** Remah setelah layar induk (mis. nama kegiatan › Ajukan izin). */
+	trail?: readonly TrailItem[];
 	children: React.ReactNode;
 }) {
 	const router = useRouter();
@@ -41,8 +50,14 @@ export function RouteGuard({
 
 	const allowed = canAccessRoute(access, pathname);
 
+	if (immersive && allowed) return <>{children}</>;
+
 	return (
-		<ResoraShell title={allowed ? title : "Tidak berhak"}>
+		<ResoraShell
+			title={allowed ? title : "Tidak berhak"}
+			trail={allowed ? trail : undefined}
+			hideBottomNav={allowed ? hideBottomNav : false}
+		>
 			{allowed ? children : <ForbiddenView />}
 		</ResoraShell>
 	);

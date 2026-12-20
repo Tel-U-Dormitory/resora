@@ -1,14 +1,14 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 100" fill="none">
   <defs>
     <filter id="spSh" x="-15%" y="-15%" width="130%" height="140%">
-      <feDropShadow dx="0" dy="6" stdDeviation="7" flood-color="#4A388C" flood-opacity="0.14"/>
+      <feDropShadow dx="0" dy="6" stdDeviation="7" flood-color="#783036" flood-opacity="0.14"/>
     </filter>
   </defs>
   <g filter="url(#spSh)">
     <rect x="14" y="18" width="92" height="64" rx="14" fill="#FFFFFF"/>
-    <rect x="26" y="32" width="42" height="8" rx="4" fill="#D9CEFB"/>
-    <rect x="26" y="46" width="30" height="6" rx="3" fill="#EDE7FE"/>
-    <rect x="64" y="60" width="28" height="10" rx="5" fill="#7C5CE0"/>
+    <rect x="26" y="32" width="42" height="8" rx="4" fill="#FFD3D3"/>
+    <rect x="26" y="46" width="30" height="6" rx="3" fill="#FFE6E6"/>
+    <rect x="64" y="60" width="28" height="10" rx="5" fill="#FF6F6F"/>
     <path d="M84 30 L86.5 35 L92 35.8 L88 39.6 L89 45 L84 42.3 L79 45 L80 39.6 L76 35.8 L81.5 35 Z" fill="#FFB900"/>
   </g>
 </svg>

@@ -3,7 +3,7 @@ import { cn } from "@resora/ui/lib/utils";
 import { cva, type VariantProps } from "class-variance-authority";
 
 const stepCircleVariants = cva(
-	"rs-text-footnote rs-tabular inline-flex size-8 shrink-0 items-center justify-center rounded-rs-full font-bold transition-colors duration-[var(--rs-dur-fast)] ease-[var(--rs-ease-standard)]",
+	"rs-text-action rs-tabular inline-flex size-8 shrink-0 items-center justify-center rounded-rs-full transition-colors duration-[var(--rs-dur-fast)] ease-[var(--rs-ease-standard)]",
 	{
 		variants: {
 			status: {
@@ -33,6 +33,8 @@ export interface StepItem {
 export interface StepperProps {
 	steps: readonly StepItem[];
 	orientation?: "horizontal" | "vertical";
+	/** Dipanggil saat pengguna mengklik langkah selesai untuk kembali ke langkah tersebut. */
+	onStepSelect?: (stepId: string) => void;
 	ariaLabel?: string;
 	className?: string;
 }
@@ -40,6 +42,7 @@ export interface StepperProps {
 export function Stepper({
 	steps,
 	orientation = "horizontal",
+	onStepSelect,
 	ariaLabel = "Tahapan",
 	className,
 }: StepperProps) {
@@ -54,49 +57,69 @@ export function Stepper({
 				className,
 			)}
 		>
-			{steps.map((step, index) => (
-				<li
-					key={step.id}
-					aria-current={step.status === "active" ? "step" : undefined}
-					className={cn(
-						"flex items-center gap-2.5",
-						orientation === "horizontal" &&
-							index < steps.length - 1 &&
-							"flex-1",
-					)}
-				>
-					<span className={stepCircleVariants({ status: step.status })}>
-						{step.status === "done" ? (
-							<Check size={16} weight="bold" aria-hidden="true" />
-						) : (
-							index + 1
-						)}
-					</span>
-					<span className="min-w-0">
-						<span
-							className={cn(
-								"rs-text-subhead block",
-								step.status === "active"
-									? "text-[var(--rs-ink)]"
-									: "text-[var(--rs-ink-muted)]",
+			{steps.map((step, index) => {
+				const clickable = Boolean(onStepSelect && step.status === "done");
+				const body = (
+					<>
+						<span className={stepCircleVariants({ status: step.status })}>
+							{step.status === "done" ? (
+								<Check size={16} weight="bold" aria-hidden="true" />
+							) : (
+								index + 1
 							)}
-						>
-							{step.label}
 						</span>
-						{step.description && (
-							<span className="rs-text-footnote block text-[var(--rs-ink-subtle)]">
-								{step.description}
+						<span className="min-w-0">
+							<span
+								className={cn(
+									"rs-text-item block",
+									step.status === "active"
+										? "text-[var(--rs-ink)]"
+										: clickable
+											? "text-[var(--rs-ink-muted)] group-hover:text-[var(--rs-ink)]"
+											: "text-[var(--rs-ink-muted)]",
+								)}
+							>
+								{step.label}
 							</span>
+							{step.description && (
+								<span className="rs-text-meta block text-[var(--rs-ink-subtle)]">
+									{step.description}
+								</span>
+							)}
+						</span>
+					</>
+				);
+				return (
+					<li
+						key={step.id}
+						aria-current={step.status === "active" ? "step" : undefined}
+						className={cn(
+							"flex items-center gap-2.5",
+							orientation === "horizontal" &&
+								index < steps.length - 1 &&
+								"flex-1",
 						)}
-					</span>
-					{orientation === "horizontal" && index < steps.length - 1 && (
-						<span
-							aria-hidden="true"
-							className="hidden h-px flex-1 bg-[var(--rs-stepper-line)] sm:block"
-						/>
-					)}
-				</li>
-			))}
+					>
+						{clickable ? (
+							<button
+								type="button"
+								onClick={() => onStepSelect?.(step.id)}
+								className="group -m-1 inline-flex min-h-11 cursor-pointer items-center gap-2.5 rounded-rs-md p-1 text-left transition-[opacity,transform] duration-[var(--rs-dur-press)] hover:opacity-90 active:scale-[0.98]"
+							>
+								{body}
+							</button>
+						) : (
+							<div className="inline-flex items-center gap-2.5">{body}</div>
+						)}
+						{orientation === "horizontal" && index < steps.length - 1 && (
+							<span
+								aria-hidden="true"
+								className="hidden h-px flex-1 bg-[var(--rs-stepper-line)] sm:block"
+							/>
+						)}
+					</li>
+				);
+			})}
 		</ol>
 	);
 }

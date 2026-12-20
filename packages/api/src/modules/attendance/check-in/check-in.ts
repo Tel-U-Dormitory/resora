@@ -7,6 +7,7 @@ import {
 } from "@resora/db/schema/attendance";
 import { TRPCError } from "@trpc/server";
 import { and, eq } from "drizzle-orm";
+import { notifyAttendanceDataChanged } from "../../../utils/cache-invalidation";
 import { getActiveDtCandidate } from "../../dt/dt.public";
 import {
 	invitationForUser,
@@ -167,12 +168,14 @@ export async function checkIn(
 				target: [attendanceRecords.sessionId, attendanceRecords.userId],
 			})
 			.returning(fields);
-		if (created)
+		if (created) {
+			notifyAttendanceDataChanged();
 			return {
 				status: "CHECKED_IN" as const,
 				eventName: event.title,
 				...created,
 			};
+		}
 		const [duplicate] = await tx
 			.select(fields)
 			.from(attendanceRecords)

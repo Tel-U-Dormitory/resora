@@ -24,7 +24,7 @@ export const RekapKehadiran: Story = {
 			<Table
 				caption="Rekap kehadiran kegiatan"
 				toolbar={
-					<span className="rs-text-subhead text-[var(--rs-ink)]">
+					<span className="rs-text-item text-[var(--rs-ink)]">
 						Rekap kehadiran · 3 peserta
 					</span>
 				}

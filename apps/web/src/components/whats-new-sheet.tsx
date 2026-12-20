@@ -90,14 +90,14 @@ export function WhatsNewSheet({ open, onOpenChange }: WhatsNewSheetProps) {
 							<span className="inline-flex size-9 items-center justify-center rounded-rs-full bg-[var(--rs-surface)] text-[var(--rs-brand-ink)] shadow-[var(--rs-shadow-logo)]">
 								<Megaphone size={18} weight="bold" aria-hidden="true" />
 							</span>
-							<span className="inline-flex items-center rounded-rs-full bg-[var(--rs-brand)] px-3 py-1 rs-text-footnote font-bold text-[var(--rs-on-brand)]">
+							<span className="inline-flex items-center rounded-rs-full bg-[var(--rs-brand)] px-3 py-1 rs-text-action text-[var(--rs-on-brand)]">
 								{latest.version}
 							</span>
 						</div>
-						<h3 className="rs-text-headline text-[var(--rs-ink)]">
+						<h3 className="rs-text-title text-[var(--rs-ink)]">
 							{latest.headline}
 						</h3>
-						<p className="rs-text-footnote mt-1 text-[var(--rs-ink-muted)]">
+						<p className="rs-text-meta mt-1 text-[var(--rs-ink-muted)]">
 							{latest.summary}
 						</p>
 					</div>
@@ -117,14 +117,14 @@ export function WhatsNewSheet({ open, onOpenChange }: WhatsNewSheetProps) {
 								</span>
 								<div className="min-w-0 flex-1">
 									<div className="flex flex-wrap items-center gap-1.5">
-										<p className="rs-text-callout font-bold text-[var(--rs-ink)]">
+										<p className="rs-text-item text-[var(--rs-ink)]">
 											{item.title}
 										</p>
 										<Badge tone={tagTone(item.tag)} showDot={false}>
 											{item.tag}
 										</Badge>
 									</div>
-									<p className="rs-text-footnote mt-0.5 text-[var(--rs-ink-muted)]">
+									<p className="rs-text-meta mt-0.5 text-[var(--rs-ink-muted)]">
 										{item.description}
 									</p>
 								</div>

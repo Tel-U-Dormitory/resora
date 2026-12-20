@@ -46,7 +46,7 @@ const SR_TABS = [
 	},
 	{
 		id: "saya",
-		label: "Saya",
+		label: "Pengaturan",
 		icon: <UserCircle size={20} weight="regular" />,
 		activeIcon: <UserCircle size={20} weight="fill" />,
 	},
@@ -66,7 +66,7 @@ export const BottomNavDanMenuCepat: Story = {
 				<Card className="mt-4">
 					<CardHeader eyebrow="PRATINJAU SHELL" title="Navigasi HP 4 tab" />
 					<CardBody>
-						<p className="rs-text-callout text-[var(--rs-ink-muted)]">
+						<p className="rs-text-support text-[var(--rs-ink-muted)]">
 							Tab aktif saat ini: {active}. Ketuk tombol bulat Menu cepat di
 							kanan bawah.
 						</p>
@@ -110,7 +110,7 @@ export const RailDanTopBarDesktop: Story = {
 			<div className="relative min-h-96 bg-[image:var(--rs-band)] pl-32">
 				<Rail
 					logo={
-						<span className="rs-text-headline inline-flex size-10 items-center justify-center rounded-rs-md bg-[var(--rs-brand)] text-[var(--rs-on-brand)]">
+						<span className="rs-text-title inline-flex size-10 items-center justify-center rounded-rs-md bg-[var(--rs-brand)] text-[var(--rs-on-brand)]">
 							R
 						</span>
 					}
@@ -150,7 +150,7 @@ export const RailDanTopBarDesktop: Story = {
 					]}
 					bottomItem={{
 						id: "saya",
-						label: "Saya",
+						label: "Pengaturan",
 						icon: <UserCircle size={22} />,
 						activeIcon: <UserCircle size={22} weight="fill" />,
 					}}

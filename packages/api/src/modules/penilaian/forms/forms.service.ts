@@ -27,6 +27,7 @@ import {
 	getLiveOperationalIdentity,
 	readSrPeriodEvaluationRoster,
 } from "../../identity/identity.public";
+import { invalidatePeriodRecapCache } from "../penilaian-cache";
 import {
 	canManageRoutineEvaluation,
 	canViewCommentsAndEvaluatorIdentity,
@@ -883,24 +884,42 @@ async function setExclusion(
 			beforeState: { excluded: Boolean(response.excludedAt) },
 			afterState: { excluded: exclude },
 		});
-		return { responseId: response.id, excluded: exclude };
+		return {
+			responseId: response.id,
+			excluded: exclude,
+			evaluationPeriodId: form.evaluationPeriodId,
+		};
 	});
 }
 
-export function excludeFormResponse(
+export async function excludeFormResponse(
 	db: Database,
 	identity: Identity,
 	input: z.infer<typeof excludeFormResponseSchema>,
 ) {
-	return setExclusion(db, identity, input, true);
+	const { evaluationPeriodId, ...result } = await setExclusion(
+		db,
+		identity,
+		input,
+		true,
+	);
+	invalidatePeriodRecapCache(evaluationPeriodId);
+	return result;
 }
 
-export function restoreFormResponse(
+export async function restoreFormResponse(
 	db: Database,
 	identity: Identity,
 	input: z.infer<typeof excludeFormResponseSchema>,
 ) {
-	return setExclusion(db, identity, input, false);
+	const { evaluationPeriodId, ...result } = await setExclusion(
+		db,
+		identity,
+		input,
+		false,
+	);
+	invalidatePeriodRecapCache(evaluationPeriodId);
+	return result;
 }
 
 // ---------------------------------------------------------------------------
@@ -1025,11 +1044,13 @@ export async function submitSrForm(
 	identity: Identity,
 	input: z.infer<typeof submitSrFormSchema>,
 ) {
-	return db.transaction(async (tx) => {
+	let periodId: string | null = null;
+	const result = await db.transaction(async (tx) => {
 		const sr = await requireSrRespondent(tx, identity);
 		const form = await readForm(tx, { id: input.formId }, "share");
 		if (!form || form.audience !== "SR" || form.status === "DRAFT")
 			fail("NOT_FOUND", "FORM_NOT_FOUND");
+		periodId = form.evaluationPeriodId;
 		const period = await readPeriod(tx, form.evaluationPeriodId, true);
 		if (period.status === "FINAL" || !acceptsResponses(form))
 			fail("CONFLICT", "FORM_NOT_OPEN");
@@ -1053,6 +1074,8 @@ export async function submitSrForm(
 			answers: input.answers,
 		});
 	});
+	if (periodId) invalidatePeriodRecapCache(periodId);
+	return result;
 }
 
 // ---------------------------------------------------------------------------
@@ -1148,9 +1171,11 @@ export async function submitPublicForm(
 ) {
 	// Honeypot filled → pretend success without storing anything.
 	if (input.website?.trim()) return { responseId: null };
-	return db.transaction(async (tx) => {
+	let periodId: string | null = null;
+	const result = await db.transaction(async (tx) => {
 		const { form, period, state } = await readPublicForm(tx, input.token, true);
 		if (!form || !period || state !== "OPEN") fail("CONFLICT", "FORM_NOT_OPEN");
+		periodId = form.evaluationPeriodId;
 		const roster = activeRoster(
 			await readSrPeriodEvaluationRoster(tx, period.srPeriodId),
 		);
@@ -1174,4 +1199,6 @@ export async function submitPublicForm(
 			answers: input.answers,
 		});
 	});
+	if (periodId) invalidatePeriodRecapCache(periodId);
+	return result;
 }

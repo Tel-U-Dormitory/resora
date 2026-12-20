@@ -1,6 +1,9 @@
 import type { ActiveIdentity } from "@resora/auth/sr-access";
 import type { Database, DatabaseTransaction } from "@resora/db";
 import {
+	DEFAULT_EVALUATION_WEIGHTS_CONFIG,
+	type EvaluationRulesConfig,
+	type EvaluationWeightsConfig,
 	evaluationAttendanceFallbacks,
 	evaluationAudits,
 	evaluationDepartmentScores,
@@ -35,6 +38,8 @@ import {
 	ownRecapSchema as ownSchema,
 	recapFilterSchema as recapSchema,
 } from "./penilaian.contracts";
+import type { UncategorizedEventReport } from "./penilaian-calculator";
+import { ensureActiveEvaluationPeriod } from "./penilaian-periods.service";
 import {
 	canReadPenilaianModule,
 	canViewCommentsAndEvaluatorIdentity,
@@ -57,6 +62,8 @@ type ProjectedRecapMember = {
 	departmentWeighted: number | null;
 	gformWeighted: number | null;
 	totalWeightedScore: number | null;
+	knownWeightedPartial: number;
+	completionPercentage: number;
 	attendancePointsTotal: number;
 	netAdjustmentPoints: number;
 	externalScoreAverage: number | null;
@@ -65,6 +72,92 @@ type ProjectedRecapMember = {
 	thresholdStatus: "MEMENUHI_STANDAR" | "PERLU_PENINGKATAN" | null;
 	componentBreakdown?: Record<string, unknown>;
 };
+
+export type CompactConfigHistoryEntry = {
+	id: string;
+	configVersion: number | null;
+	action: string;
+	reason: string;
+	actorName: string;
+	createdAt: string;
+};
+
+const CONFIG_HISTORY_ACTIONS = [
+	"PERIOD_CREATED",
+	"PERIOD_GENERATED_QUARTERLY",
+	"PERIOD_AUTO_GENERATED",
+	"PERIOD_AUTO_ACTIVATED",
+	"PERIOD_CONFIG_UPDATED",
+	"PERIOD_EVENT_ADDED",
+	"PERIOD_EVENT_UPDATED",
+	"PERIOD_EVENT_AUTO_CATEGORIZED",
+] as const;
+
+async function loadPeriodConfigHistory(
+	tx: Database | DatabaseTransaction,
+	evaluationPeriodId: string,
+): Promise<CompactConfigHistoryEntry[]> {
+	const rows = await tx
+		.select({
+			id: evaluationAudits.id,
+			actorUserId: evaluationAudits.actorUserId,
+			action: evaluationAudits.action,
+			reason: evaluationAudits.reason,
+			afterState: evaluationAudits.afterState,
+			createdAt: evaluationAudits.createdAt,
+		})
+		.from(evaluationAudits)
+		.where(
+			and(
+				eq(evaluationAudits.evaluationPeriodId, evaluationPeriodId),
+				inArray(evaluationAudits.action, [...CONFIG_HISTORY_ACTIONS]),
+			),
+		);
+	if (!rows.length) return [];
+
+	const sorted = [...rows]
+		.sort((a, b) => {
+			const aTime =
+				a.createdAt instanceof Date
+					? a.createdAt.getTime()
+					: new Date(a.createdAt).getTime();
+			const bTime =
+				b.createdAt instanceof Date
+					? b.createdAt.getTime()
+					: new Date(b.createdAt).getTime();
+			return bTime - aTime;
+		})
+		.slice(0, 10);
+
+	const actorIds = sorted
+		.map((r) => r.actorUserId)
+		.filter((id): id is string => typeof id === "string" && id.length > 0);
+	const names = actorIds.length
+		? await getUserDisplayNames(tx, actorIds)
+		: new Map<string, string>();
+
+	return sorted.map((row) => {
+		const rawVersion = row.afterState?.configVersion;
+		const configVersion =
+			typeof rawVersion === "number" && Number.isFinite(rawVersion)
+				? rawVersion
+				: null;
+		return {
+			id: row.id,
+			configVersion,
+			action: row.action,
+			reason: row.reason,
+			actorName:
+				row.actorUserId === null
+					? "SYSTEM"
+					: (names.get(row.actorUserId) ?? row.actorUserId),
+			createdAt:
+				row.createdAt instanceof Date
+					? row.createdAt.toISOString()
+					: String(row.createdAt),
+		};
+	});
+}
 
 function fail(
 	code: "FORBIDDEN" | "NOT_FOUND" | "BAD_REQUEST" | "CONFLICT",
@@ -103,6 +196,7 @@ async function loadMemberDetailedBreakdown(
 		evaluationPeriodId: string;
 		targetUserId: string;
 		member: ProjectedRecapMember;
+		departmentWeight?: number;
 		includeSensitive: boolean;
 		includeAllTxStatuses: boolean;
 	},
@@ -279,6 +373,8 @@ async function loadMemberDetailedBreakdown(
 		bucket.push(row);
 		deptByQuarter.set(row.quarterNumber, bucket);
 	}
+	const departmentWeight =
+		params.departmentWeight ?? DEFAULT_EVALUATION_WEIGHTS_CONFIG.department;
 	const departmentQuarters = [...deptByQuarter.entries()]
 		.sort(([a], [b]) => a - b)
 		.map(([quarterNumber, rows]) => {
@@ -296,7 +392,7 @@ async function loadMemberDetailedBreakdown(
 				attitude: roundDisplay(attitude),
 				contribution: roundDisplay(contribution),
 				rawAverage: roundDisplay(rawAvg),
-				weightedScore: roundDisplay(rawAvg * 0.25),
+				weightedScore: roundDisplay(rawAvg * departmentWeight),
 			};
 		});
 
@@ -423,19 +519,34 @@ export async function loadPeriodDataset(
 		id: string;
 		srPeriodId: string;
 		name: string;
+		startsOn?: string | null;
+		endsOn?: string | null;
 		status: "OPEN" | "FINAL" | "REVISING";
+		periodKind?: "QUARTERLY" | "CUSTOM";
 		version: number;
+		configVersion?: number;
 		performanceThreshold: number | null;
+		weightsConfig?: EvaluationWeightsConfig;
+		evaluatorRulesConfig?: EvaluationRulesConfig;
 		finalizedAt: Date | null;
 	},
+	options?: { cacheScope?: object },
 ): Promise<{
+	provisional: boolean;
 	readinessStatus:
 		| "BELUM_TERSEDIA"
 		| "BELUM_LENGKAP"
 		| "SIAP_DIFINALISASI"
 		| "FINAL";
+	weightsConfig: EvaluationWeightsConfig;
+	warnings: string[];
+	periodBlockers: string[];
+	uncategorizedEvents: UncategorizedEventReport[];
 	members: ProjectedRecapMember[];
 }> {
+	const weightsConfig =
+		period.weightsConfig ?? DEFAULT_EVALUATION_WEIGHTS_CONFIG;
+
 	if (period.status === "FINAL") {
 		const snapshots = await tx
 			.select()
@@ -447,7 +558,12 @@ export async function loadPeriodDataset(
 				),
 			);
 		return {
+			provisional: false,
 			readinessStatus: "FINAL",
+			weightsConfig,
+			warnings: [],
+			periodBlockers: [],
+			uncategorizedEvents: [],
 			members: snapshots.map((snap) => ({
 				userId: snap.targetUserId,
 				nim: snap.snapshotNim,
@@ -462,6 +578,8 @@ export async function loadPeriodDataset(
 				departmentWeighted: snap.departmentWeighted,
 				gformWeighted: snap.gformWeighted,
 				totalWeightedScore: snap.totalWeightedScore,
+				knownWeightedPartial: snap.totalWeightedScore,
+				completionPercentage: 100,
 				attendancePointsTotal: snap.attendancePointsTotal,
 				netAdjustmentPoints: snap.netAdjustmentPoints,
 				externalScoreAverage: snap.externalScoreAverage,
@@ -478,9 +596,14 @@ export async function loadPeriodDataset(
 		};
 	}
 
-	const live = await loadLivePeriodComputation(tx, period);
+	const live = await loadLivePeriodComputation(tx, period, options);
 	return {
+		provisional: true,
 		readinessStatus: live.readinessStatus,
+		weightsConfig: live.weightsConfig,
+		warnings: live.warnings,
+		periodBlockers: live.periodBlockers,
+		uncategorizedEvents: live.uncategorizedEvents,
 		members: live.members.map((m) => ({
 			userId: m.target.userId,
 			nim: m.target.nim,
@@ -495,6 +618,8 @@ export async function loadPeriodDataset(
 			departmentWeighted: m.departmentWeighted,
 			gformWeighted: m.gformWeighted,
 			totalWeightedScore: m.totalWeightedScore,
+			knownWeightedPartial: m.knownWeightedPartial,
+			completionPercentage: m.completionPercentage,
 			attendancePointsTotal: m.attendancePointsTotal,
 			netAdjustmentPoints: m.netAdjustmentPoints,
 			externalScoreAverage: m.externalScoreAverage,
@@ -560,10 +685,12 @@ export async function getEvaluationRecapList(
 				.where(eq(evaluationPeriods.id, filter.evaluationPeriodId));
 			if (!period) fail("NOT_FOUND", "EVALUATION_PERIOD_NOT_FOUND");
 
-			if (!canViewPreFinalResults(live) && period.status !== "FINAL")
-				fail("FORBIDDEN", "EVALUATION_PREFINAL_ACCESS_DENIED");
-
-			const dataset = await loadPeriodDataset(tx, period);
+			// A-9: Pre-final all-SR recap is available to HCO, INTI, KADEP, SUPERADMIN;
+			// regular SR is scoped strictly to their own row (provisional) by applyScopeAndFilters.
+			const [dataset, configHistory] = await Promise.all([
+				loadPeriodDataset(tx, period, { cacheScope: db }),
+				loadPeriodConfigHistory(tx, period.id),
+			]);
 			const scoped = applyScopeAndFilters(dataset.members, live, filter);
 
 			return {
@@ -571,13 +698,23 @@ export async function getEvaluationRecapList(
 					id: period.id,
 					name: period.name,
 					status: period.status,
+					isLocked: period.status === "FINAL",
 					version: period.version,
+					configVersion: period.configVersion ?? 1,
+					weightsConfig: dataset.weightsConfig,
 					performanceThreshold: period.performanceThreshold,
 					finalizedAt: period.finalizedAt,
 				},
+				provisional: dataset.provisional,
+				configVersion: period.configVersion ?? 1,
+				configHistory,
+				warnings: dataset.warnings,
+				periodBlockers: dataset.periodBlockers,
+				uncategorizedEvents: dataset.uncategorizedEvents,
 				readinessStatus: dataset.readinessStatus,
 				rows: scoped.map(({ componentBreakdown: _cb, ...row }) => ({
 					...row,
+					knownWeightedPartial: roundDisplay(row.knownWeightedPartial) ?? 0,
 					annualWeighted: roundDisplay(row.annualWeighted),
 					monthlyWeighted: roundDisplay(row.monthlyWeighted),
 					weeklyWeighted: roundDisplay(row.weeklyWeighted),
@@ -613,19 +750,20 @@ export async function getEvaluationMemberDetail(
 				.where(eq(evaluationPeriods.id, data.evaluationPeriodId));
 			if (!period) fail("NOT_FOUND", "EVALUATION_PERIOD_NOT_FOUND");
 
-			if (!canViewPreFinalResults(live) && period.status !== "FINAL")
-				fail("FORBIDDEN", "EVALUATION_PREFINAL_ACCESS_DENIED");
-
 			if (!canViewFinalAllMembers(live) && data.targetUserId !== live.userId)
 				fail("FORBIDDEN", "EVALUATION_TARGET_ACCESS_DENIED");
 
-			const dataset = await loadPeriodDataset(tx, period);
+			const [dataset, configHistory] = await Promise.all([
+				loadPeriodDataset(tx, period, { cacheScope: db }),
+				loadPeriodConfigHistory(tx, period.id),
+			]);
 			const member = dataset.members.find(
 				(row) => row.userId === data.targetUserId,
 			);
 			if (!member) fail("NOT_FOUND", "EVALUATION_MEMBER_NOT_FOUND");
 
 			// Nobody, HCO included, sees who evaluated them or their raw comments.
+			// KADEP and INTI never see evaluator identities or raw comments (A-9 / D07).
 			const includeSensitive =
 				canViewCommentsAndEvaluatorIdentity(live) &&
 				member.userId !== live.userId;
@@ -633,8 +771,10 @@ export async function getEvaluationMemberDetail(
 				evaluationPeriodId: period.id,
 				targetUserId: member.userId,
 				member,
+				departmentWeight: dataset.weightsConfig.department,
 				includeSensitive,
-				includeAllTxStatuses: canViewPreFinalResults(live),
+				includeAllTxStatuses:
+					canViewPreFinalResults(live) && member.userId !== live.userId,
 			});
 			const { componentBreakdown: _cb, ...memberSummary } = member;
 
@@ -643,12 +783,23 @@ export async function getEvaluationMemberDetail(
 					id: period.id,
 					name: period.name,
 					status: period.status,
+					isLocked: period.status === "FINAL",
 					version: period.version,
+					configVersion: period.configVersion ?? 1,
+					weightsConfig: dataset.weightsConfig,
 					performanceThreshold: period.performanceThreshold,
 					finalizedAt: period.finalizedAt,
 				},
+				provisional: dataset.provisional,
+				configVersion: period.configVersion ?? 1,
+				configHistory,
+				warnings: dataset.warnings,
+				periodBlockers: dataset.periodBlockers,
+				uncategorizedEvents: dataset.uncategorizedEvents,
 				member: {
 					...memberSummary,
+					knownWeightedPartial:
+						roundDisplay(memberSummary.knownWeightedPartial) ?? 0,
 					annualWeighted: roundDisplay(memberSummary.annualWeighted),
 					monthlyWeighted: roundDisplay(memberSummary.monthlyWeighted),
 					weeklyWeighted: roundDisplay(memberSummary.weeklyWeighted),
@@ -674,92 +825,129 @@ export async function getOwnEvaluationRecap(
 	if (identity.actor !== "SR") fail("FORBIDDEN", "SR_IDENTITY_REQUIRED");
 	const data = ownSchema.parse(input);
 
-	return db.transaction(
-		async (tx) => {
-			const live = await readOperationalIdentity(tx, identity.userId);
-			if (live?.actor !== "SR") fail("FORBIDDEN", "SR_IDENTITY_REQUIRED");
+	const runRead = () =>
+		db.transaction(
+			async (tx) => {
+				const live = await readOperationalIdentity(tx, identity.userId);
+				if (live?.actor !== "SR") fail("FORBIDDEN", "SR_IDENTITY_REQUIRED");
 
-			const [period] = data.evaluationPeriodId
-				? await tx
-						.select()
-						.from(evaluationPeriods)
-						.where(eq(evaluationPeriods.id, data.evaluationPeriodId))
-				: await tx
-						.select()
-						.from(evaluationPeriods)
-						.orderBy(
-							desc(evaluationPeriods.isActive),
-							desc(evaluationPeriods.createdAt),
-						)
-						.limit(1);
+				const [period] = data.evaluationPeriodId
+					? await tx
+							.select()
+							.from(evaluationPeriods)
+							.where(eq(evaluationPeriods.id, data.evaluationPeriodId))
+					: await tx
+							.select()
+							.from(evaluationPeriods)
+							.orderBy(
+								desc(evaluationPeriods.isActive),
+								desc(evaluationPeriods.createdAt),
+							)
+							.limit(1);
 
-			if (!period) {
+				if (!period) {
+					return { found: false as const };
+				}
+
+				const [dataset, configHistory] = await Promise.all([
+					loadPeriodDataset(tx, period, { cacheScope: db }),
+					loadPeriodConfigHistory(tx, period.id),
+				]);
+				const own =
+					dataset.members.find((m) => m.userId === live.userId) ?? null;
+				const detailed = own
+					? await loadMemberDetailedBreakdown(tx, {
+							evaluationPeriodId: period.id,
+							targetUserId: own.userId,
+							member: own,
+							departmentWeight: dataset.weightsConfig.department,
+							// Own personal recap never exposes evaluator identities or comments (FR-EVAL-027/036/A-9).
+							includeSensitive: false,
+							includeAllTxStatuses: false,
+						})
+					: null;
+				const ownSummary = own
+					? (({ componentBreakdown: _cb, ...rest }) => rest)(own)
+					: null;
+
+				const provisional = period.status !== "FINAL";
 				return {
-					status: "BELUM_TERSEDIA" as const,
-					period: null,
-					recap: null,
-				};
-			}
-
-			if (period.status !== "FINAL") {
-				return {
-					status: "BELUM_FINAL" as const,
-					period: {
-						id: period.id,
-						name: period.name,
-						status: "BELUM_FINAL" as const,
-						version: period.version,
+					found: true as const,
+					payload: {
+						status: provisional ? ("SEMENTARA" as const) : ("FINAL" as const),
+						provisional,
+						completionPercentage: ownSummary?.completionPercentage ?? 0,
+						configVersion: period.configVersion ?? 1,
+						configHistory,
+						warnings: dataset.warnings,
+						periodBlockers: dataset.periodBlockers,
+						uncategorizedEvents: dataset.uncategorizedEvents,
+						period: {
+							id: period.id,
+							name: period.name,
+							status: provisional
+								? ("BELUM_FINAL" as const)
+								: ("FINAL" as const),
+							isLocked: !provisional,
+							version: period.version,
+							configVersion: period.configVersion ?? 1,
+							weightsConfig: dataset.weightsConfig,
+							performanceThreshold: period.performanceThreshold,
+							finalizedAt: period.finalizedAt,
+						},
+						recap:
+							ownSummary && detailed
+								? {
+										...ownSummary,
+										provisional,
+										knownWeightedPartial:
+											roundDisplay(ownSummary.knownWeightedPartial) ?? 0,
+										annualWeighted: roundDisplay(ownSummary.annualWeighted),
+										monthlyWeighted: roundDisplay(ownSummary.monthlyWeighted),
+										weeklyWeighted: roundDisplay(ownSummary.weeklyWeighted),
+										departmentWeighted: roundDisplay(
+											ownSummary.departmentWeighted,
+										),
+										gformWeighted: roundDisplay(ownSummary.gformWeighted),
+										totalWeightedScore: roundDisplay(
+											ownSummary.totalWeightedScore,
+										),
+										externalScoreAverage: roundDisplay(
+											ownSummary.externalScoreAverage,
+										),
+										detailed,
+									}
+								: null,
 					},
-					recap: null,
 				};
-			}
+			},
+			{ isolationLevel: "repeatable read", accessMode: "read only" },
+		);
 
-			const dataset = await loadPeriodDataset(tx, period);
-			const own = dataset.members.find((m) => m.userId === live.userId) ?? null;
-			const detailed = own
-				? await loadMemberDetailedBreakdown(tx, {
-						evaluationPeriodId: period.id,
-						targetUserId: own.userId,
-						member: own,
-						// Own personal recap never exposes evaluator identities or comments (FR-EVAL-027/036).
-						includeSensitive: false,
-						includeAllTxStatuses: false,
-					})
-				: null;
-			const ownSummary = own
-				? (({ componentBreakdown: _cb, ...rest }) => rest)(own)
-				: null;
+	let result = await runRead();
+	if (!result.found && !data.evaluationPeriodId) {
+		const ensured = await ensureActiveEvaluationPeriod(db);
+		if (ensured) {
+			result = await runRead();
+		}
+	}
 
-			return {
-				status: "FINAL" as const,
-				period: {
-					id: period.id,
-					name: period.name,
-					status: "FINAL" as const,
-					version: period.version,
-					performanceThreshold: period.performanceThreshold,
-					finalizedAt: period.finalizedAt,
-				},
-				recap:
-					ownSummary && detailed
-						? {
-								...ownSummary,
-								annualWeighted: roundDisplay(ownSummary.annualWeighted),
-								monthlyWeighted: roundDisplay(ownSummary.monthlyWeighted),
-								weeklyWeighted: roundDisplay(ownSummary.weeklyWeighted),
-								departmentWeighted: roundDisplay(ownSummary.departmentWeighted),
-								gformWeighted: roundDisplay(ownSummary.gformWeighted),
-								totalWeightedScore: roundDisplay(ownSummary.totalWeightedScore),
-								externalScoreAverage: roundDisplay(
-									ownSummary.externalScoreAverage,
-								),
-								detailed,
-							}
-						: null,
-			};
-		},
-		{ isolationLevel: "repeatable read", accessMode: "read only" },
-	);
+	if (!result.found) {
+		return {
+			status: "BELUM_TERSEDIA" as const,
+			provisional: false,
+			completionPercentage: 0,
+			configVersion: null,
+			configHistory: [] as CompactConfigHistoryEntry[],
+			warnings: [] as string[],
+			periodBlockers: [] as string[],
+			uncategorizedEvents: [] as UncategorizedEventReport[],
+			period: null,
+			recap: null,
+		};
+	}
+
+	return result.payload;
 }
 
 export async function getEvaluationAnalytics(
@@ -786,7 +974,10 @@ export async function getEvaluationAnalytics(
 			if (!canViewPreFinalResults(live) && period.status !== "FINAL")
 				fail("FORBIDDEN", "EVALUATION_PREFINAL_ACCESS_DENIED");
 
-			const dataset = await loadPeriodDataset(tx, period);
+			const [dataset, configHistory] = await Promise.all([
+				loadPeriodDataset(tx, period, { cacheScope: db }),
+				loadPeriodConfigHistory(tx, period.id),
+			]);
 			const filtered = applyScopeAndFilters(dataset.members, live, filter);
 			const completeMembers = filtered.filter(
 				(m): m is ProjectedRecapMember & { totalWeightedScore: number } =>
@@ -876,9 +1067,18 @@ export async function getEvaluationAnalytics(
 					id: period.id,
 					name: period.name,
 					status: period.status,
+					isLocked: period.status === "FINAL",
 					version: period.version,
+					configVersion: period.configVersion ?? 1,
+					weightsConfig: dataset.weightsConfig,
 					performanceThreshold: period.performanceThreshold,
 				},
+				provisional: dataset.provisional,
+				configVersion: period.configVersion ?? 1,
+				configHistory,
+				warnings: dataset.warnings,
+				periodBlockers: dataset.periodBlockers,
+				uncategorizedEvents: dataset.uncategorizedEvents,
 				readinessStatus: dataset.readinessStatus,
 				summary: {
 					totalSr,
@@ -1007,117 +1207,149 @@ export async function getEvaluationDashboardSummary(
 		fail("FORBIDDEN", "EVALUATION_ACCESS_DENIED");
 	const { mode } = dashboardSchema.parse(input);
 
-	return db.transaction(
-		async (tx) => {
-			const live = await readOperationalIdentity(tx, identity.userId);
-			if (!live || !canReadPenilaianModule(live))
-				fail("FORBIDDEN", "EVALUATION_ACCESS_DENIED");
+	const runRead = () =>
+		db.transaction(
+			async (tx) => {
+				const live = await readOperationalIdentity(tx, identity.userId);
+				if (!live || !canReadPenilaianModule(live))
+					fail("FORBIDDEN", "EVALUATION_ACCESS_DENIED");
 
-			const [period] = await tx
-				.select()
-				.from(evaluationPeriods)
-				.where(eq(evaluationPeriods.isActive, true))
-				.limit(1);
+				const [period] = await tx
+					.select()
+					.from(evaluationPeriods)
+					.where(eq(evaluationPeriods.isActive, true))
+					.limit(1);
 
-			if (!period) {
+				if (!period) {
+					return { found: false as const };
+				}
+
+				if (mode === "management") {
+					const canManageView =
+						canViewPreFinalResults(live) ||
+						(period.status === "FINAL" && canViewFinalAllMembers(live));
+					if (!canManageView)
+						fail("FORBIDDEN", "EVALUATION_MANAGEMENT_SUMMARY_DENIED");
+
+					const dataset = await loadPeriodDataset(tx, period, {
+						cacheScope: db,
+					});
+					const assessed = dataset.members.filter(
+						(m): m is ProjectedRecapMember & { totalWeightedScore: number } =>
+							m.isComplete && m.totalWeightedScore !== null,
+					);
+					const total = dataset.members.length;
+					const averageScore = assessed.length
+						? roundDisplay(
+								assessed.reduce((sum, m) => sum + m.totalWeightedScore, 0) /
+									assessed.length,
+							)
+						: null;
+					const completionPercentage =
+						total > 0 ? Math.round((assessed.length / total) * 1000) / 10 : 0;
+
+					return {
+						found: true as const,
+						payload: {
+							mode: "management" as const,
+							state: "ready_summary" as const,
+							periodId: period.id,
+							periodName: period.name,
+							isFinalized: period.status === "FINAL",
+							provisional: dataset.provisional,
+							configVersion: period.configVersion ?? 1,
+							warnings: dataset.warnings,
+							readinessStatus: dataset.readinessStatus,
+							averageScore,
+							completionPercentage,
+							assessedCount: assessed.length,
+							unassessedCount: total - assessed.length,
+						},
+					};
+				}
+
+				if (live.actor !== "SR") {
+					return {
+						found: true as const,
+						payload: {
+							mode: "personal" as const,
+							state: "unavailable" as const,
+							periodId: period.id,
+							periodName: period.name,
+							message: "Akun sistem tidak memiliki nilai kinerja SR pribadi.",
+						},
+					};
+				}
+
+				const dataset = await loadPeriodDataset(tx, period, {
+					cacheScope: db,
+				});
+				const own = dataset.members.find((m) => m.userId === live.userId);
+				if (!own) {
+					return {
+						found: true as const,
+						payload: {
+							mode: "personal" as const,
+							state: "not_assessed" as const,
+							periodId: period.id,
+							periodName: period.name,
+							message:
+								"Data penilaian pribadi belum tersedia pada periode ini.",
+						},
+					};
+				}
+
 				return {
-					mode,
-					state: "missing_period" as const,
-					periodName: null,
-					message: "Periode evaluasi aktif belum ditetapkan.",
+					found: true as const,
+					payload: {
+						mode: "personal" as const,
+						state: "ready" as const,
+						periodId: period.id,
+						periodName: period.name,
+						provisional: dataset.provisional,
+						configVersion: period.configVersion ?? 1,
+						warnings: dataset.warnings,
+						finalScore: roundDisplay(
+							own.totalWeightedScore ?? own.knownWeightedPartial,
+						),
+						totalWeightedScore: roundDisplay(own.totalWeightedScore),
+						knownWeightedPartial: roundDisplay(own.knownWeightedPartial) ?? 0,
+						completionPercentage: own.completionPercentage,
+						attendancePointsTotal: own.attendancePointsTotal,
+						netAdjustmentPoints: own.netAdjustmentPoints,
+						thresholdStatus: own.thresholdStatus,
+						components: {
+							annualWeighted: roundDisplay(own.annualWeighted),
+							monthlyWeighted: roundDisplay(own.monthlyWeighted),
+							weeklyWeighted: roundDisplay(own.weeklyWeighted),
+							departmentWeighted: roundDisplay(own.departmentWeighted),
+							gformWeighted: roundDisplay(own.gformWeighted),
+							externalScoreAverage: roundDisplay(own.externalScoreAverage),
+						},
+					},
 				};
-			}
+			},
+			{ isolationLevel: "repeatable read", accessMode: "read only" },
+		);
 
-			if (mode === "management") {
-				const canManageView =
-					canViewPreFinalResults(live) ||
-					(period.status === "FINAL" && canViewFinalAllMembers(live));
-				if (!canManageView)
-					fail("FORBIDDEN", "EVALUATION_MANAGEMENT_SUMMARY_DENIED");
+	let result = await runRead();
+	if (!result.found) {
+		const ensured = await ensureActiveEvaluationPeriod(db);
+		if (ensured) {
+			result = await runRead();
+		}
+	}
 
-				const dataset = await loadPeriodDataset(tx, period);
-				const assessed = dataset.members.filter(
-					(m): m is ProjectedRecapMember & { totalWeightedScore: number } =>
-						m.isComplete && m.totalWeightedScore !== null,
-				);
-				const total = dataset.members.length;
-				const averageScore = assessed.length
-					? roundDisplay(
-							assessed.reduce((sum, m) => sum + m.totalWeightedScore, 0) /
-								assessed.length,
-						)
-					: null;
-				const completionPercentage =
-					total > 0 ? Math.round((assessed.length / total) * 1000) / 10 : 0;
+	if (!result.found) {
+		return {
+			mode,
+			state: "missing_period" as const,
+			periodName: null,
+			message: "Periode evaluasi aktif belum ditetapkan.",
+		};
+	}
 
-				return {
-					mode: "management" as const,
-					state: "ready_summary" as const,
-					periodId: period.id,
-					periodName: period.name,
-					isFinalized: period.status === "FINAL",
-					readinessStatus: dataset.readinessStatus,
-					averageScore,
-					completionPercentage,
-					assessedCount: assessed.length,
-					unassessedCount: total - assessed.length,
-				};
-			}
-
-			if (live.actor !== "SR") {
-				return {
-					mode: "personal" as const,
-					state: "unavailable" as const,
-					periodId: period.id,
-					periodName: period.name,
-					message: "Akun sistem tidak memiliki nilai kinerja SR pribadi.",
-				};
-			}
-
-			if (period.status !== "FINAL") {
-				return {
-					mode: "personal" as const,
-					state: "not_assessed" as const,
-					periodId: period.id,
-					periodName: period.name,
-					message: "Hasil penilaian periode aktif belum difinalisasi.",
-				};
-			}
-
-			const dataset = await loadPeriodDataset(tx, period);
-			const own = dataset.members.find((m) => m.userId === live.userId);
-			if (!own || own.totalWeightedScore === null) {
-				return {
-					mode: "personal" as const,
-					state: "not_assessed" as const,
-					periodId: period.id,
-					periodName: period.name,
-					message: "Data penilaian pribadi belum tersedia pada periode ini.",
-				};
-			}
-
-			return {
-				mode: "personal" as const,
-				state: "ready" as const,
-				periodId: period.id,
-				periodName: period.name,
-				finalScore: roundDisplay(own.totalWeightedScore),
-				completionPercentage: own.isComplete ? 100 : 0,
-				attendancePointsTotal: own.attendancePointsTotal,
-				netAdjustmentPoints: own.netAdjustmentPoints,
-				thresholdStatus: own.thresholdStatus,
-				components: {
-					annualWeighted: roundDisplay(own.annualWeighted),
-					monthlyWeighted: roundDisplay(own.monthlyWeighted),
-					weeklyWeighted: roundDisplay(own.weeklyWeighted),
-					departmentWeighted: roundDisplay(own.departmentWeighted),
-					gformWeighted: roundDisplay(own.gformWeighted),
-					externalScoreAverage: roundDisplay(own.externalScoreAverage),
-				},
-			};
-		},
-		{ isolationLevel: "repeatable read", accessMode: "read only" },
-	);
+	return result.payload;
 }
 
 const EVALUATOR_SUBMISSION_ACTIONS = new Set([
@@ -1161,7 +1393,7 @@ export async function listEvaluationAudits(
 			const names = await getUserDisplayNames(
 				tx,
 				rows.flatMap((r) => [
-					r.actorUserId,
+					...(r.actorUserId ? [r.actorUserId] : []),
 					...(r.targetUserId ? [r.targetUserId] : []),
 				]),
 			);
@@ -1176,7 +1408,9 @@ export async function listEvaluationAudits(
 					actorUserId: hideEvaluator ? null : row.actorUserId,
 					actorName: hideEvaluator
 						? null
-						: (names.get(row.actorUserId) ?? null),
+						: row.actorUserId === null
+							? "SYSTEM"
+							: (names.get(row.actorUserId) ?? null),
 					evaluatorHidden: hideEvaluator,
 					beforeState: hideEvaluator ? null : row.beforeState,
 					afterState: hideEvaluator ? null : row.afterState,

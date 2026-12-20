@@ -66,9 +66,3 @@ export function getPersonalTrpc(userId: string) {
 		keyPrefix: `personal:${userId}:v1`,
 	});
 }
-
-export const attendanceQueryKeys = {
-	all: trpc.attendance.pathKey(),
-	preview: trpc.attendance.preview.pathKey(),
-	qr: trpc.attendance.qr.pathKey(),
-};

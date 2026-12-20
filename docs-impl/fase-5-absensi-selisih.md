@@ -1,5 +1,7 @@
 # Perbandingan Visual Fase 5 (Absensi & Scan QR) vs `referensi-eisd/terang/`
 
+> **Catatan historis:** bagian "Kesesuaian Utama" di bawah direkam sebelum migrasi palet **Soft Coral**, kaca 50% tanpa `border`, skala tipografi `.rs-text-*`, layar fokus `/scan` + kode 6 digit berputar (`qr.ts`), dan kategori manual (`manualExcuse`). Untuk standar visual & komponen aktif saat ini, lihat `rencana-redesain-resora/05-Visual-Design-Specification.md` dan `packages/ui/src/styles/tokens.css`.
+
 Tangkapan layar dibandingkan (mode terang):
 - HP 375×812: `apps/web/e2e-screenshots/fase-5-absensi-scan-hp-375.png` vs `rencana-redesain-resora/referensi-eisd/terang/hp/02-absensi-asisten.jpg`
 - Desktop 1280×800: `apps/web/e2e-screenshots/fase-5-absensi-scan-desktop-1280.png` vs `rencana-redesain-resora/referensi-eisd/terang/desktop/05-absensi-asisten.jpg`

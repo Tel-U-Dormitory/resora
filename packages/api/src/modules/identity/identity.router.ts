@@ -56,6 +56,7 @@ import {
 	canAccessPersonalSr,
 	canManageCms,
 	canManageDt,
+	canManageEvaluationSetup,
 	canManageManualAttendance,
 	isValidSrAssignment,
 } from "./identity.public";
@@ -219,6 +220,7 @@ export const identityRouter = router({
 		const identity = await (ctx.loadIdentity?.() ??
 			getActiveIdentity(ctx.db, ctx.session.user.id));
 		if (!identity) return null;
+		const canSetupEvaluation = await canManageEvaluationSetup(ctx.db, identity);
 		return {
 			userId: identity.userId,
 			...(identity.actor === "SR"
@@ -251,11 +253,13 @@ export const identityRouter = router({
 					: null,
 			canAccessPenilaianWorkspace:
 				hasSuperadminPrivilege(identity) ||
+				canSetupEvaluation ||
 				(canAccessPersonalSr(identity) &&
 					isValidSrAssignment(identity.departmentCode, identity.positionCode) &&
 					(identity.departmentCode === "HCO" ||
 						identity.departmentCode === "INTI" ||
 						identity.positionCode === "KADEP")),
+			canManageEvaluationSetup: canSetupEvaluation,
 			canManageInternalEvents: canManageInternalEvent(identity),
 			canManageBroadcast: canManageBroadcast(identity),
 			canManageCommittee: canManageCommittee(identity),

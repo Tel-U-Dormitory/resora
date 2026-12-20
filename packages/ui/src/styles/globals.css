@@ -83,14 +83,19 @@
 		text-size-adjust: 100%;
 	}
 
+	b,
+	strong {
+		font-weight: 700;
+	}
+
 	body {
 		margin: 0;
 		min-height: 100dvh;
 		background-color: var(--rs-page);
 		color: var(--rs-ink);
 		font-size: var(--rs-text-body);
-		line-height: var(--rs-leading-body);
-		font-weight: 500;
+		line-height: 1.5;
+		font-weight: 400;
 	}
 
 	:focus-visible {
@@ -157,6 +162,14 @@
 	backdrop-filter: var(--rs-glass-blur);
 }
 
+/* Baris daftar di dalam kartu: latar hover melebar sampai tepi kiri-kanan kartu.
+   Kartu induk menyetel --rs-card-pad (Card, CARD Beranda); tanpa itu = 0. */
+.rs-row-bleed {
+	margin-inline: calc(-1 * var(--rs-card-pad, 0px));
+	padding-inline: var(--rs-card-pad, 0px);
+	width: calc(100% + 2 * var(--rs-card-pad, 0px));
+}
+
 .rs-card-glass {
 	background-color: var(--rs-card-bg);
 	background-image: radial-gradient(
@@ -169,7 +182,6 @@
 			0%,
 		transparent 62%
 	);
-	border: 1px solid var(--rs-card-border);
 	box-shadow: var(--rs-card-shadow);
 	backdrop-filter: var(--rs-glass-blur);
 }
@@ -197,13 +209,37 @@
 }
 
 .rs-quick-menu {
-	background: var(--rs-quick-menu-bg);
-	border: 1px solid var(--rs-quick-menu-border);
-	color: var(--rs-quick-menu-fg);
-	box-shadow: var(--rs-glass-shadow-strong);
-	backdrop-filter: var(--rs-glass-blur);
-	transform-origin: bottom right;
-	animation: rs-quick-popup-in var(--rs-dur-popup) var(--rs-ease-spring) both;
+	/* Menu cepat: kaca tebal yang "mekar" dari tombol bulat (morf), bukan muncul tiba-tiba. */
+	--rs-quick-origin-x: calc(100% - var(--rs-fab-size) / 2);
+	--rs-quick-origin-y: calc(100% + var(--rs-space-3) + var(--rs-fab-size) / 2);
+	background: var(--rs-glass-bg-thick);
+	color: var(--rs-ink);
+	box-shadow: var(--rs-shadow-3);
+	backdrop-filter: blur(24px) saturate(160%);
+	transform-origin: var(--rs-quick-origin-x) var(--rs-quick-origin-y);
+	transform: scale(0.14);
+	border-radius: var(--rs-radius-full);
+	opacity: 0;
+	visibility: hidden;
+	pointer-events: none;
+	transition:
+		transform var(--rs-dur-exit) var(--rs-ease-exit),
+		border-radius var(--rs-dur-exit) var(--rs-ease-exit),
+		opacity var(--rs-dur-instant) var(--rs-ease-exit) 60ms,
+		visibility 0s linear var(--rs-dur-exit);
+}
+
+.rs-quick-menu[data-open="true"] {
+	transform: scale(1);
+	border-radius: var(--rs-radius-xl);
+	opacity: 1;
+	visibility: visible;
+	pointer-events: auto;
+	transition:
+		transform var(--rs-dur-popup) var(--rs-ease-spring),
+		border-radius var(--rs-dur-popup) var(--rs-ease-out),
+		opacity var(--rs-dur-fast) var(--rs-ease-out),
+		visibility 0s;
 }
 
 .rs-glass-lens-active {
@@ -214,7 +250,7 @@
 }
 
 .rs-heading-dot {
-	color: var(--rs-accent);
+	color: var(--rs-wash-amber);
 	margin-left: 0.06em;
 	font-weight: 800;
 }
@@ -229,92 +265,178 @@
 }
 
 /* ==========================================================================
-   Typography Utilities
+   Tipografi — satu skala berbasis PERAN (sumber: EISD, diukur 20 Des 2026).
+   Aturan: satu elemen teks = satu kelas .rs-text-<peran>. Kelas sudah membawa
+   ukuran, tinggi baris, bobot, dan tracking. Halaman hanya menambah WARNA
+   (text-[var(--rs-ink)] / --rs-ink-muted / --rs-brand-ink) dan tata letak.
+   Jangan menambah font-bold, text-sm, text-[13px], tracking-*, leading-*.
+   Lihat rencana-redesain-resora/05-Visual-Design-Specification.md §Tipografi.
    ========================================================================== */
-.rs-text-display {
-	font-size: var(--rs-text-display-sm);
-	line-height: var(--rs-leading-display-sm);
+
+.rs-text-page-title {
+	font-size: var(--rs-text-page-title);
+	line-height: 1.2;
 	font-weight: 800;
-	letter-spacing: var(--rs-tracking-display);
+	letter-spacing: -0.02em;
 }
 
-@media (min-width: 768px) {
-	.rs-text-display {
-		font-size: var(--rs-text-display);
-		line-height: var(--rs-leading-display);
-	}
+.rs-text-hero {
+	font-size: var(--rs-text-hero);
+	line-height: 1.2;
+	font-weight: 700;
+	letter-spacing: -0.025em;
 }
 
-.rs-text-title-1 {
-	font-size: var(--rs-text-title-1);
-	line-height: var(--rs-leading-title-1);
+.rs-text-stat {
+	font-size: var(--rs-text-stat);
+	line-height: 1;
 	font-weight: 800;
-	letter-spacing: var(--rs-tracking-title-1);
+	letter-spacing: -0.03em;
+	font-variant-numeric: tabular-nums;
 }
 
-.rs-text-title-2 {
-	font-size: var(--rs-text-title-2);
-	line-height: var(--rs-leading-title-2);
+.rs-text-section {
+	font-size: var(--rs-text-section);
+	line-height: 1.45;
 	font-weight: 700;
-	letter-spacing: var(--rs-tracking-title-2);
+	letter-spacing: -0.02em;
 }
 
-.rs-text-title-3 {
-	font-size: var(--rs-text-title-3);
-	line-height: var(--rs-leading-title-3);
+.rs-text-card-title {
+	font-size: var(--rs-text-card-title);
+	line-height: 1.45;
 	font-weight: 700;
-	letter-spacing: var(--rs-tracking-title-3);
+	letter-spacing: -0.01em;
 }
 
-.rs-text-headline {
-	font-size: var(--rs-text-headline);
-	line-height: var(--rs-leading-headline);
+.rs-text-title {
+	font-size: var(--rs-text-title);
+	line-height: 1.4;
 	font-weight: 700;
+	letter-spacing: -0.01em;
+}
+
+.rs-text-lead {
+	font-size: var(--rs-text-lead);
+	line-height: 1.5;
+	font-weight: 500;
+	letter-spacing: normal;
 }
 
 .rs-text-body {
 	font-size: var(--rs-text-body);
-	line-height: var(--rs-leading-body);
-	font-weight: 500;
+	line-height: 1.5;
+	font-weight: 400;
+	letter-spacing: normal;
 }
 
-.rs-text-callout {
-	font-size: var(--rs-text-callout);
-	line-height: var(--rs-leading-callout);
-	font-weight: 500;
-}
-
-.rs-text-subhead {
-	font-size: var(--rs-text-subhead);
-	line-height: var(--rs-leading-subhead);
-	font-weight: 600;
-}
-
-.rs-text-footnote {
-	font-size: var(--rs-text-footnote);
-	line-height: var(--rs-leading-footnote);
-	font-weight: 600;
-	letter-spacing: var(--rs-tracking-footnote);
-}
-
-.rs-text-eyebrow {
-	font-size: var(--rs-text-eyebrow);
-	line-height: var(--rs-leading-eyebrow);
+.rs-text-item {
+	font-size: var(--rs-text-item);
+	line-height: 1.3;
 	font-weight: 700;
-	letter-spacing: var(--rs-tracking-eyebrow);
-	text-transform: uppercase;
+	letter-spacing: normal;
+}
+
+.rs-text-menu {
+	font-size: var(--rs-text-item);
+	line-height: 1.3;
+	font-weight: 600;
+	letter-spacing: normal;
+}
+
+.rs-text-button {
+	font-size: var(--rs-text-button);
+	line-height: 1.5;
+	font-weight: 700;
+	letter-spacing: normal;
+}
+
+.rs-text-support {
+	font-size: var(--rs-text-support);
+	line-height: 1.5;
+	font-weight: 500;
+	letter-spacing: normal;
+}
+
+.rs-text-crumb {
+	font-size: var(--rs-text-crumb);
+	line-height: 1.3;
+	font-weight: 650;
+	letter-spacing: normal;
+}
+
+.rs-text-action {
+	font-size: var(--rs-text-action);
+	line-height: 1.5;
+	font-weight: 700;
+	letter-spacing: normal;
+}
+
+.rs-text-meta {
+	font-size: var(--rs-text-meta);
+	line-height: 1.35;
+	font-weight: 400;
+	letter-spacing: normal;
+}
+
+.rs-text-chip {
+	font-size: var(--rs-text-chip);
+	line-height: 1.5;
+	font-weight: 600;
+	letter-spacing: normal;
 }
 
 .rs-text-caption {
 	font-size: var(--rs-text-caption);
-	line-height: var(--rs-leading-caption);
-	font-weight: 600;
-	letter-spacing: var(--rs-tracking-caption);
+	line-height: 1.4;
+	font-weight: 400;
+	letter-spacing: normal;
 }
 
-/* ==========================================================================
-   EISD Smooth Enter / Exit / Stagger / Theme-Reveal Animations
-   ========================================================================== */
+.rs-text-label {
+	font-size: var(--rs-text-label);
+	line-height: 1.45;
+	font-weight: 700;
+	letter-spacing: normal;
+}
+
+.rs-text-nav {
+	font-size: var(--rs-text-nav);
+	line-height: 1.2;
+	font-weight: 650;
+	letter-spacing: normal;
+}
+
+.rs-text-eyebrow {
+	font-size: var(--rs-text-eyebrow);
+	line-height: 1.5;
+	font-weight: 700;
+	letter-spacing: 0.08em;
+	text-transform: uppercase;
+}
+
+@media (min-width: 768px) {
+	.rs-text-page-title {
+		font-size: var(--rs-text-page-title-lg);
+	}
+	.rs-text-hero {
+		font-size: var(--rs-text-hero-lg);
+	}
+	.rs-text-stat {
+		font-size: var(--rs-text-stat-lg);
+	}
+}
+
+/* Status yang sah mengubah bobot: item navigasi / menu / segmen aktif / breadcrumb. */
+.rs-text-menu-current,
+.rs-text-chip-current,
+.rs-text-menu[aria-current="page"],
+.rs-text-crumb[aria-current="page"],
+.rs-text-nav[aria-current="page"],
+[aria-current="page"] .rs-text-nav {
+	font-weight: 750;
+}
+
 @keyframes rs-section-settle {
 	from {
 		opacity: 0;
@@ -598,7 +720,37 @@
 }
 
 .rs-quick-item {
-	animation: rs-quick-item-in var(--rs-dur-base) var(--rs-ease-out) backwards;
+	opacity: 0;
+	transform: translateY(8px);
+	transition:
+		opacity var(--rs-dur-instant) var(--rs-ease-exit),
+		transform var(--rs-dur-instant) var(--rs-ease-exit),
+		background-color var(--rs-dur-press);
+}
+
+.rs-quick-menu[data-open="true"] .rs-quick-item {
+	opacity: 1;
+	transform: translateY(0);
+	transition:
+		opacity var(--rs-dur-base) var(--rs-ease-out)
+			calc(90ms + var(--rs-stagger-step) * var(--rs-i, 0)),
+		transform var(--rs-dur-base) var(--rs-ease-out)
+			calc(90ms + var(--rs-stagger-step) * var(--rs-i, 0)),
+		background-color var(--rs-dur-press);
+}
+
+/* Tirai lembut di belakang Menu cepat: blur halaman supaya kaca terbaca. */
+.rs-quick-scrim {
+	background: color-mix(in srgb, var(--rs-page) 55%, transparent);
+	backdrop-filter: blur(6px);
+	opacity: 0;
+	pointer-events: none;
+	transition: opacity var(--rs-dur-base) var(--rs-ease-out);
+}
+
+.rs-quick-scrim[data-open="true"] {
+	opacity: 1;
+	pointer-events: auto;
 }
 
 @keyframes rs-skeleton-sweep {
@@ -629,6 +781,11 @@
 	animation: rs-skeleton-sweep var(--rs-dur-skeleton) ease-in-out infinite;
 }
 
+[data-lite="true"] .rs-quick-menu,
+[data-lite="true"] .rs-quick-scrim {
+	backdrop-filter: none;
+}
+
 [data-lite="true"] .rs-skeleton::after,
 html.lite .rs-skeleton::after {
 	animation: none;
@@ -657,6 +814,13 @@ html.lite .rs-page-enter > * {
 }
 
 @media (prefers-reduced-motion: reduce) {
+	.rs-quick-menu,
+	.rs-quick-menu[data-open="true"],
+	.rs-quick-item,
+	.rs-quick-scrim {
+		transition-duration: 1ms;
+		transition-delay: 0s;
+	}
 	.rs-skeleton::after {
 		animation: none;
 		display: none;
@@ -674,5 +838,28 @@ html.lite .rs-page-enter > * {
 	.rs-scrim-enter,
 	.rs-scrim-exit {
 		animation-name: none;
+	}
+}
+
+/* Garis pindai di bingkai kamera scan. */
+.rs-scan-line {
+	position: absolute;
+	inset-inline: 10%;
+	top: 8%;
+	height: 2px;
+	border-radius: 999px;
+	background: linear-gradient(90deg, transparent, var(--rs-raw-white), transparent);
+	box-shadow: var(--rs-scan-line-glow);
+	animation: rs-scan-sweep 2.2s ease-in-out infinite alternate;
+}
+@keyframes rs-scan-sweep {
+	to {
+		top: 92%;
+	}
+}
+@media (prefers-reduced-motion: reduce) {
+	.rs-scan-line {
+		animation: none;
+		top: 50%;
 	}
 }

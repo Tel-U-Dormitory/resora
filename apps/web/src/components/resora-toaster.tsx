@@ -26,13 +26,13 @@ export function ResoraToaster() {
 						"flex w-[min(26rem,calc(100vw-2rem))] items-center gap-3 rounded-rs-xl border border-[var(--rs-glass-edge)] bg-[var(--rs-glass-bg-thick)] px-4 py-3 text-[var(--rs-ink)] shadow-[var(--rs-glass-shadow-strong)] backdrop-blur-xl",
 					icon: "m-0 flex size-8 shrink-0 items-center justify-center",
 					content: "min-w-0 flex-1",
-					title: "rs-text-footnote leading-snug text-[var(--rs-ink)]",
+					title: "rs-text-meta text-[var(--rs-ink)]",
 					description:
-						"rs-text-footnote mt-0.5 font-normal text-[var(--rs-ink-muted)]",
+						"rs-text-meta mt-0.5 text-[var(--rs-ink-muted)]",
 					actionButton:
-						"rs-text-footnote inline-flex min-h-8 shrink-0 cursor-pointer items-center justify-center rounded-rs-full bg-[var(--rs-brand)] px-3 font-bold text-[var(--rs-on-brand)] transition-opacity duration-[var(--rs-dur-press)] hover:opacity-90",
+						"rs-text-action inline-flex min-h-8 shrink-0 cursor-pointer items-center justify-center rounded-rs-full bg-[var(--rs-brand)] px-3 text-[var(--rs-on-brand)] transition-opacity duration-[var(--rs-dur-press)] hover:opacity-90",
 					cancelButton:
-						"rs-text-footnote inline-flex min-h-8 shrink-0 cursor-pointer items-center justify-center rounded-rs-full border border-[var(--rs-line-strong)] bg-[var(--rs-surface-2)] px-3 font-semibold text-[var(--rs-ink-muted)] transition-colors duration-[var(--rs-dur-press)] hover:text-[var(--rs-ink)]",
+						"rs-text-chip inline-flex min-h-8 shrink-0 cursor-pointer items-center justify-center rounded-rs-full border border-[var(--rs-line-strong)] bg-[var(--rs-surface-2)] px-3 text-[var(--rs-ink-muted)] transition-colors duration-[var(--rs-dur-press)] hover:text-[var(--rs-ink)]",
 				},
 			}}
 			icons={{

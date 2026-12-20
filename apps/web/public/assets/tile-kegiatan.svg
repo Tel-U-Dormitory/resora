@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 100" fill="none">
   <defs>
     <filter id="calSh" x="-15%" y="-15%" width="130%" height="140%">
-      <feDropShadow dx="0" dy="8" stdDeviation="8" flood-color="#1E6A60" flood-opacity="0.14"/>
+      <feDropShadow dx="0" dy="8" stdDeviation="8" flood-color="#783036" flood-opacity="0.14"/>
     </filter>
   </defs>
   <g filter="url(#calSh)">
@@ -9,10 +9,10 @@
     <path d="M18 30 C18 22.3 24.3 16 32 16 H80 C87.7 16 94 22.3 94 30 V34 H18 V30 Z" fill="#FF6F6F"/>
     <rect x="30" y="44" width="12" height="10" rx="3" fill="#FFE6E6"/>
     <rect x="48" y="44" width="12" height="10" rx="3" fill="#FFE6E6"/>
-    <rect x="66" y="44" width="12" height="10" rx="3" fill="#00CEB6"/>
+    <rect x="66" y="44" width="12" height="10" rx="3" fill="#F57C1F"/>
     <rect x="30" y="60" width="12" height="10" rx="3" fill="#FFE6E6"/>
-    <rect x="48" y="60" width="12" height="10" rx="3" fill="#EDE7FE"/>
-    <circle cx="88" cy="70" r="15" fill="#FFFFFF" stroke="#7C5CE0" stroke-width="3"/>
-    <path d="M88 63 V70 L93 73" stroke="#7C5CE0" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+    <rect x="48" y="60" width="12" height="10" rx="3" fill="#FFE6E6"/>
+    <circle cx="88" cy="70" r="15" fill="#FFFFFF" stroke="#FF6F6F" stroke-width="3"/>
+    <path d="M88 63 V70 L93 73" stroke="#FF6F6F" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
   </g>
 </svg>

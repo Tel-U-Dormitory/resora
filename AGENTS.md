@@ -10,7 +10,8 @@ Read only the documents relevant to the task, then inspect the actual code and c
 | ----------------------------------------- | -------------------------------------------------------------------------------------------- |
 | `docs/prd.md`                             | Product goals, scope, business rules, and approval boundaries                                |
 | `docs/modules/`                           | Module-specific requirements, workflows, and acceptance criteria                             |
-| `../rencana-redesain-resora/` & `docs-impl/` | Canonical UI/UX redesign specification, tokens, motion, glossary, and implementation contracts |
+| `docs/design-system.md`                   | **Canonical UI design system**: tokens usage, typography, components, recipes, page patterns |
+| `../rencana-redesain-resora/` & `docs-impl/` | UX rationale, glossary (`06 §2`), feature rules (`fitur-*`); never overrides `docs/design-system.md` |
 | `docs/architecture.md`                    | Technical architecture, code organization, integration boundaries, and engineering standards |
 | `docs/decisions/`                         | Architecture decisions and their rationale; check each decision's status                     |
 | `docs/setup.md` and repository manifests  | Available commands, environment setup, and tooling                                           |
@@ -29,7 +30,7 @@ Read only the documents relevant to the task, then inspect the actual code and c
 4. **Organize by capability where appropriate.** Keep related code close together. Do not introduce unnecessary nesting or directories that merely wrap a single file. Create abstractions or shared modules only when genuine reuse or complexity justifies them.
 5. **Separate responsibilities without ceremony.** Keep transport/UI boundaries thin, business rules testable, and data access explicit. Do not create pass-through layers just to satisfy a pattern.
 6. **Respect module boundaries.** Avoid circular dependencies, hidden cross-module coupling, duplicate business rules, and direct access to another module's private implementation.
-7. **Update relevant documentation and tests** when behavior, interfaces, configuration, or architecture changes. Do not rewrite unrelated documents.
+7. **Keep documentation, plans and tests in sync with what is built** when behavior, interfaces, UI, configuration, or architecture changes (see §6 for the PM-direction rule). Do not rewrite unrelated documents.
 
 ## 3. Security and data integrity
 
@@ -62,8 +63,12 @@ Read only the documents relevant to the task, then inspect the actual code and c
 
 ## 6. Frontend design and UX
 
-- For frontend design or implementation work, follow `../rencana-redesain-resora/` (`01–11`, `Architecture-Information`, `fitur-*`, `modules/ideate-*`) and `docs-impl/` (`00-ringkasan.md`, `eisd/*`). Never hard-code colors, spacing, radii, shadows, durations, or UI copy outside tokens and glossary (`06 §2`).
+- For any frontend UI work, read **`docs/design-system.md` first and follow it exactly**; it is sufficient on its own for visual consistency (no need to open EISD or screenshots). Use `../rencana-redesain-resora/` only for business rules (`fitur-*`), copy/glossary (`06 §2`) or rationale. Never hard-code colors, spacing, radii, shadows, durations, or UI copy outside tokens and glossary.
+- When you add or change a shared token, component, recipe or page pattern, update `docs/design-system.md` in the same change.
 - Automatically use `ui-ux-pro-max` and `design-taste-frontend` for relevant frontend design/build work. Apply `uxui-principles` when shaping or evaluating flows and interaction decisions, `ux-copy` when writing or reviewing interface text, and `review-ux-ui` when evaluating usability or accessibility. Load only the skills relevant to the work; the project guidance defines when each applies.
+- **Rules protect consistency, not quality ceilings.** The design system fixes tokens, typography, components and patterns; within them you are expected to improve UX (shorter flows, clearer hierarchy, better states, better copy, smarter defaults). If a clearly better solution needs a new or changed pattern, build it with the design-system rules and principles (`../rencana-redesain-resora/01-Design-Principles.md`), apply it to every place with the same pattern, and record it in `docs/design-system.md` in the same change. Never leave a one-off pattern undocumented. Changing the palette, font, glass levels, borderless style, or adding a UI library needs PM approval.
+- **Make brand visuals yourself.** Where a screen needs visual identity (feature/"what's new" announcements, empty and success states, onboarding, quick-access tiles, tickets), create original RESORA-branded SVG illustrations/icons per `docs/design-system.md` §8a (style of `apps/web/public/assets/tile-*.svg`). Do not substitute emoji, oversized stock icons, generated bitmaps or stock images, and do not wait for design assets (only 3D mascot/avatars come from the illustrator).
+- **Docs and implementation must agree, and PM direction wins.** Before finishing any UI/UX work, compare the result with `docs/design-system.md`, the affected `docs/modules/*`, and `../rencana-redesain-resora/` (including `Architecture-Information.md` for navigation labels and routes). If the implementation deviates because of PM direction (a request or approval in conversation), **update the documents and plans to match the implementation**, dynamically and in the same change; do not revert the code to old docs. If you deviate without PM direction, fix the code or ask. Mark obsolete statements instead of leaving contradictions, and never keep two conflicting sources.
 - Project requirements, existing components, accessibility, and approved design decisions take precedence over generic skill examples. Do not invent user-facing behavior or content to satisfy a skill.
 - Local browser verification follows the standing authorization in §4 and the canonical design system. Old per-task explicit-browser-request instructions are superseded for local RESORA UI checks.
 

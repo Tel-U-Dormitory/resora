@@ -27,6 +27,7 @@ function makeSession(
 		buildingId: null,
 		dtMembership: null,
 		canAccessPenilaianWorkspace: false,
+		canManageEvaluationSetup: false,
 		canManageInternalEvents: false,
 		canManageBroadcast: false,
 		canManageCommittee: false,
@@ -168,9 +169,9 @@ describe("RBAC single-source matrix", () => {
 			getQuickActions(resolveAccess(FIXTURES.kadep)).map((a) => a.id),
 		).toContain("buat-pengumuman");
 
-		expect(getQuickActions(resolveAccess(FIXTURES.dt)).map((a) => a.id)).toEqual(
-			["scan", "kirim-aspirasi"],
-		);
+		expect(
+			getQuickActions(resolveAccess(FIXTURES.dt)).map((a) => a.id),
+		).toEqual(["scan", "kirim-aspirasi"]);
 
 		expect(getQuickActions(resolveAccess(FIXTURES.ditmawa))).toEqual([]);
 		expect(getQuickActions(resolveAccess(FIXTURES.superadmin))).toEqual([]);

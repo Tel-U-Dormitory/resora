@@ -167,11 +167,11 @@ export function Dialog({
 									className="rs-popup-appear flex flex-col items-center gap-4 py-2"
 								>
 									{tag && (
-										<span className="rs-text-caption inline-flex items-center rounded-rs-full bg-[var(--rs-brand-tint)] px-3 py-1 font-bold text-[var(--rs-brand-ink)]">
+										<span className="rs-text-label inline-flex items-center rounded-rs-full bg-[var(--rs-brand-tint)] px-3 py-1 text-[var(--rs-brand-ink)]">
 											{tag}
 										</span>
 									)}
-									<BaseAlertDialog.Title className="rs-text-title-2 font-extrabold text-[var(--rs-ink)]">
+									<BaseAlertDialog.Title className="rs-text-section text-[var(--rs-ink)]">
 										{loadingTitle}
 									</BaseAlertDialog.Title>
 									<div
@@ -187,14 +187,14 @@ export function Dialog({
 									key="done"
 									className="rs-popup-appear flex flex-col items-center gap-2 py-2"
 								>
-									<span className="rs-text-caption inline-flex items-center rounded-rs-full bg-[var(--rs-success-bg)] px-3 py-1 font-bold text-[var(--rs-success-ink)]">
+									<span className="rs-text-label inline-flex items-center rounded-rs-full bg-[var(--rs-success-bg)] px-3 py-1 text-[var(--rs-success-ink)]">
 										{doneTag}
 									</span>
-									<BaseAlertDialog.Title className="rs-text-title-2 mt-1 font-extrabold text-[var(--rs-ink)]">
+									<BaseAlertDialog.Title className="rs-text-section mt-1 text-[var(--rs-ink)]">
 										{doneTitle}
 									</BaseAlertDialog.Title>
 									{doneDescription && (
-										<BaseAlertDialog.Description className="rs-text-callout text-[var(--rs-ink-muted)]">
+										<BaseAlertDialog.Description className="rs-text-support text-[var(--rs-ink-muted)]">
 											{doneDescription}
 										</BaseAlertDialog.Description>
 									)}
@@ -203,22 +203,16 @@ export function Dialog({
 								<>
 									{tag && (
 										<div className="mb-3">
-											<span className="rs-text-caption inline-flex items-center rounded-rs-full bg-[var(--rs-brand-tint)] px-3 py-1 font-bold text-[var(--rs-brand-ink)]">
+											<span className="rs-text-label inline-flex items-center rounded-rs-full bg-[var(--rs-brand-tint)] px-3 py-1 text-[var(--rs-brand-ink)]">
 												{tag}
 											</span>
 										</div>
 									)}
-									<BaseAlertDialog.Title
-										className={cn(
-											isMascot
-												? "rs-text-title-2 font-extrabold text-[var(--rs-ink)]"
-												: "rs-text-title-3 text-[var(--rs-ink)]",
-										)}
-									>
+									<BaseAlertDialog.Title className="rs-text-section text-[var(--rs-ink)]">
 										{title}
 									</BaseAlertDialog.Title>
 									{description && (
-										<BaseAlertDialog.Description className="rs-text-callout mt-2 text-[var(--rs-ink-muted)]">
+										<BaseAlertDialog.Description className="rs-text-support mt-2 text-[var(--rs-ink-muted)]">
 											{description}
 										</BaseAlertDialog.Description>
 									)}

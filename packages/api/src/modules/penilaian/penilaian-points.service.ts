@@ -29,6 +29,7 @@ import {
 	proposePointTransactionSchema,
 	recordAttendanceFallbackSchema,
 } from "./penilaian.contracts";
+import { invalidatePeriodRecapCache } from "./penilaian-cache";
 import {
 	canApprovePointTransaction,
 	canManageRoutineEvaluation,
@@ -98,7 +99,7 @@ export async function recordAttendanceFallback(
 	if (!canManageRoutineEvaluation(identity)) fail("FORBIDDEN", "HCO_REQUIRED");
 	const data = recordAttendanceFallbackSchema.parse(input);
 
-	return db.transaction(async (tx) => {
+	const inserted = await db.transaction(async (tx) => {
 		const live = await getLiveOperationalIdentity(tx, identity.userId);
 		if (!live || !canManageRoutineEvaluation(live))
 			fail("FORBIDDEN", "HCO_REQUIRED");
@@ -209,6 +210,8 @@ export async function recordAttendanceFallback(
 
 		return inserted;
 	});
+	invalidatePeriodRecapCache(data.evaluationPeriodId);
+	return inserted;
 }
 
 export async function listAttendancePointsSummary(
@@ -322,7 +325,7 @@ export async function proposePointTransaction(
 		fail("FORBIDDEN", "POINT_PROPOSAL_KADEP_REQUIRED");
 	const data = proposePointTransactionSchema.parse(input);
 
-	return db.transaction(async (tx) => {
+	const created = await db.transaction(async (tx) => {
 		const live = await getLiveOperationalIdentity(tx, identity.userId);
 		if (!live || !canProposePointTransaction(live))
 			fail("FORBIDDEN", "POINT_PROPOSAL_KADEP_REQUIRED");
@@ -390,6 +393,8 @@ export async function proposePointTransaction(
 
 		return created;
 	});
+	invalidatePeriodRecapCache(data.evaluationPeriodId);
+	return created;
 }
 
 export async function decidePointTransaction(
@@ -401,7 +406,7 @@ export async function decidePointTransaction(
 		fail("FORBIDDEN", "POINT_APPROVAL_HCO_OR_INTI_REQUIRED");
 	const data = decidePointTransactionSchema.parse(input);
 
-	return db.transaction(async (tx) => {
+	const updated = await db.transaction(async (tx) => {
 		const live = await getLiveOperationalIdentity(tx, identity.userId);
 		if (!live || !canApprovePointTransaction(live))
 			fail("FORBIDDEN", "POINT_APPROVAL_HCO_OR_INTI_REQUIRED");
@@ -475,6 +480,8 @@ export async function decidePointTransaction(
 
 		return updated;
 	});
+	invalidatePeriodRecapCache(data.evaluationPeriodId);
+	return updated;
 }
 
 export async function listPointTransactions(

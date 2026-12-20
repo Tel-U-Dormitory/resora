@@ -16,6 +16,11 @@ export interface AppShellProps {
 	 * float directly over the pastel ambient canvas.
 	 */
 	framed?: boolean;
+	/**
+	 * Sembunyikan bottom nav HP untuk layar tugas/form fokus (Lapis 3) agar ruang
+	 * bawah layar tidak tertutup navigasi mengambang.
+	 */
+	hideBottomNav?: boolean;
 	pageKey?: string;
 	children: React.ReactNode;
 	className?: string;
@@ -26,6 +31,7 @@ export function AppShell({
 	rail,
 	bottomNav,
 	framed = true,
+	hideBottomNav = false,
 	pageKey,
 	children,
 	className,
@@ -41,16 +47,14 @@ export function AppShell({
 				<Rail {...rail} />
 			</div>
 
-			<div
-				className={cn(
-					"flex min-h-dvh flex-col",
-					rail.expanded
-						? "md:pl-[calc(var(--rs-sidebar-w)+var(--rs-space-8))]"
-						: "md:pl-[calc(var(--rs-rail-w)+var(--rs-space-8))]",
-				)}
-			>
+			<div className="flex min-h-dvh flex-col md:pl-[calc(var(--rs-rail-w)+var(--rs-space-8))]">
 				<TopBar {...topBar} />
-				<main className="mx-auto w-full max-w-[var(--rs-content-max)] flex-1 px-4 pt-2 pb-28 md:px-6 md:pb-8">
+				<main
+					className={cn(
+						"mx-auto w-full max-w-[var(--rs-content-max)] flex-1 px-4 pt-2 md:px-6 md:pb-8",
+						hideBottomNav ? "pb-8" : "pb-28",
+					)}
+				>
 					<div
 						key={pageKey}
 						className={cn(
@@ -63,9 +67,11 @@ export function AppShell({
 				</main>
 			</div>
 
-			<div className="md:hidden">
-				<BottomNav {...bottomNav} />
-			</div>
+			{!hideBottomNav && (
+				<div className="md:hidden">
+					<BottomNav {...bottomNav} />
+				</div>
+			)}
 		</div>
 	);
 }

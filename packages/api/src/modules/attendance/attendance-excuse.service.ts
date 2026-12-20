@@ -13,6 +13,7 @@ import type { ObjectStorage } from "@resora/storage";
 import { TRPCError } from "@trpc/server";
 import { and, asc, desc, eq, inArray, isNull, or } from "drizzle-orm";
 import type { z } from "zod";
+import { notifyAttendanceDataChanged } from "../../utils/cache-invalidation";
 import { databaseNow } from "../../utils/database";
 import {
 	requireStorage,
@@ -431,7 +432,7 @@ export async function reviewExcuseRequest(
 ) {
 	const data = reviewExcuseRequestSchema.parse(input);
 
-	return db.transaction(async (tx) => {
+	const result = await db.transaction(async (tx) => {
 		const live = await getLiveOperationalIdentity(tx, identity.userId);
 		if (!live || !(await canReviewExcuses(tx, live, true))) {
 			throw new TRPCError({ code: "FORBIDDEN", message: "HCO_REQUIRED" });
@@ -468,6 +469,8 @@ export async function reviewExcuseRequest(
 
 		return updated!;
 	});
+	notifyAttendanceDataChanged();
+	return result;
 }
 
 export type ApprovedExcuseRow = {

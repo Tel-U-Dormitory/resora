@@ -36,7 +36,7 @@ export function Table({
 				</table>
 			</div>
 			{footer && (
-				<div className="rs-text-footnote flex flex-wrap items-center justify-between gap-3 border-[var(--rs-table-border)] border-t px-4 py-3 text-[var(--rs-ink-muted)]">
+				<div className="rs-text-meta flex flex-wrap items-center justify-between gap-3 border-[var(--rs-table-border)] border-t px-4 py-3 text-[var(--rs-ink-muted)]">
 					{footer}
 				</div>
 			)}
@@ -113,7 +113,7 @@ export function TableHead({
 			scope="col"
 			aria-sort={ariaSort}
 			className={cn(
-				"rs-text-subhead h-11 whitespace-nowrap px-4 text-[var(--rs-ink-muted)]",
+				"rs-text-label h-11 whitespace-nowrap px-4 text-[var(--rs-ink-muted)]",
 				className,
 			)}
 			{...props}
@@ -152,7 +152,7 @@ export function TableCell({
 	return (
 		<td
 			className={cn(
-				"rs-text-callout h-12 px-4 text-[var(--rs-ink)]",
+				"rs-text-support h-12 px-4 text-[var(--rs-ink)]",
 				numeric && "rs-tabular text-right",
 				className,
 			)}

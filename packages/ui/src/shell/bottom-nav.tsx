@@ -3,7 +3,6 @@
 import { PencilSimple, SquaresFour, X } from "@phosphor-icons/react";
 import { useLiquidGlassDrag } from "@resora/ui/lib/use-liquid-glass";
 import { cn } from "@resora/ui/lib/utils";
-import { getStaggerStyle } from "@resora/ui/motion";
 import * as React from "react";
 
 export interface BottomNavTab {
@@ -70,6 +69,7 @@ export function BottomNav({
 		setItemRef,
 		pillBounds,
 		isLensActive,
+		lensReady,
 		fallbackPos,
 		displayedId,
 		suppressClickRef,
@@ -106,16 +106,17 @@ export function BottomNav({
 
 	return (
 		<>
-			{menuOpen && hasQuickMenu && (
+			{hasQuickMenu && (
 				<button
 					type="button"
 					tabIndex={-1}
 					aria-label="Tutup menu cepat"
+					data-open={menuOpen}
 					onClick={() => {
 						setMenuOpen(false);
 						triggerRef.current?.focus();
 					}}
-					className="fixed inset-0 z-40 border-0 bg-transparent p-0"
+					className="rs-quick-scrim fixed inset-0 z-40 border-0 p-0"
 				/>
 			)}
 
@@ -142,7 +143,7 @@ export function BottomNav({
 							style={{
 								transform: `translateX(${activeRect.left}px)`,
 								width: `${activeRect.width}px`,
-								opacity: isLensActive && !fallbackPos ? 0 : 1,
+								opacity: lensReady && !fallbackPos ? 0 : 1,
 							}}
 							className={cn(
 								"pointer-events-none absolute top-1.25 bottom-1.25 left-0 z-0 rounded-rs-full",
@@ -181,7 +182,7 @@ export function BottomNav({
 										<span className="absolute -top-1 -right-1.5 size-2 rounded-rs-full bg-[var(--rs-danger-ink)]" />
 									)}
 								</span>
-								<span className="rs-text-caption whitespace-nowrap">
+								<span className="rs-text-nav whitespace-nowrap">
 									{tab.label}
 								</span>
 							</button>
@@ -193,12 +194,14 @@ export function BottomNav({
 				{/* Separate round Menu cepat button + EISD unified translucent indigo popup */}
 				{hasQuickMenu && (
 					<div className="pointer-events-auto relative">
-						{menuOpen && (
+						{
 							<div
 								id={menuId}
 								role="menu"
 								aria-label={quickMenuAriaLabel}
-								className="rs-quick-menu absolute right-0 bottom-[calc(var(--rs-fab-size)+var(--rs-space-3))] flex min-w-52 flex-col gap-1 rounded-rs-xl p-2"
+								data-open={menuOpen}
+								inert={!menuOpen}
+								className="rs-quick-menu absolute right-0 bottom-[calc(var(--rs-fab-size)+var(--rs-space-3))] flex min-w-52 flex-col gap-1 p-2"
 							>
 								{quickActions.map((item, index) => (
 									<button
@@ -206,17 +209,16 @@ export function BottomNav({
 										ref={index === 0 ? firstItemRef : undefined}
 										type="button"
 										role="menuitem"
-										style={getStaggerStyle(index)}
+										style={{ "--rs-i": index } as React.CSSProperties}
 										onClick={() => {
 											setMenuOpen(false);
 											item.onSelect();
 										}}
 										className={cn(
-											"rs-quick-item flex min-h-11 w-full cursor-pointer items-center gap-3 rounded-rs-md px-3.5 py-2 text-left rs-text-callout font-semibold whitespace-nowrap",
-											"transition-[background-color,transform] duration-[var(--rs-dur-press)] active:scale-[0.97]",
+											"rs-quick-item rs-text-menu flex min-h-11 w-full cursor-pointer items-center gap-3 whitespace-nowrap rounded-rs-md px-3.5 py-2 text-left",
 											item.isCurrent
-												? "bg-[var(--rs-quick-menu-hover)] font-bold"
-												: "hover:bg-[var(--rs-quick-menu-hover)]",
+												? "rs-text-menu-current bg-[var(--rs-surface)] text-[var(--rs-nav-active-fg)]"
+												: "hover:bg-[var(--rs-surface)]",
 										)}
 									>
 										<span className="inline-flex shrink-0" aria-hidden="true">
@@ -229,17 +231,19 @@ export function BottomNav({
 									<>
 										<div
 											aria-hidden="true"
-											className="my-1 h-px bg-[var(--rs-quick-menu-border)]"
+											className="my-1 h-px bg-[var(--rs-line)]"
 										/>
 										<button
 											type="button"
 											role="menuitem"
-											style={getStaggerStyle(quickActions.length)}
+											style={
+												{ "--rs-i": quickActions.length } as React.CSSProperties
+											}
 											onClick={() => {
 												setMenuOpen(false);
 												onManageQuickMenu();
 											}}
-											className="rs-quick-item flex min-h-11 w-full cursor-pointer items-center gap-3 rounded-rs-md px-3.5 py-2 text-left rs-text-callout font-semibold whitespace-nowrap hover:bg-[var(--rs-quick-menu-hover)]"
+											className="rs-quick-item rs-text-menu flex min-h-11 w-full cursor-pointer items-center gap-3 whitespace-nowrap rounded-rs-md px-3.5 py-2 text-left hover:bg-[var(--rs-surface)]"
 										>
 											<span className="inline-flex shrink-0" aria-hidden="true">
 												<PencilSimple size={18} weight="bold" />
@@ -249,7 +253,7 @@ export function BottomNav({
 									</>
 								)}
 							</div>
-						)}
+						}
 
 						<button
 							ref={triggerRef}
@@ -260,26 +264,45 @@ export function BottomNav({
 							aria-controls={menuOpen ? menuId : undefined}
 							onClick={() => setMenuOpen((prev) => !prev)}
 							className={cn(
-								"inline-flex size-[var(--rs-fab-size)] min-h-12 min-w-12 cursor-pointer items-center justify-center rounded-rs-full",
-								"bg-[image:var(--rs-fab-bg)] text-[var(--rs-fab-fg)]",
-								"transition-transform duration-[var(--rs-dur-slow)] ease-[var(--rs-ease-out)] active:scale-[0.94]",
-								isOnQuickItem || menuOpen
-									? "shadow-[var(--rs-shadow-fab-active)]"
-									: "shadow-[var(--rs-shadow-fab)]",
+								"relative inline-flex size-[var(--rs-fab-size)] min-h-12 min-w-12 cursor-pointer items-center justify-center overflow-hidden rounded-rs-full",
+								"bg-[var(--rs-glass-bg-thick)] backdrop-blur-xl",
+								"transition-[transform,box-shadow] duration-[var(--rs-dur-slow)] ease-[var(--rs-ease-out)] active:scale-[0.94]",
+								menuOpen
+									? "text-[var(--rs-nav-active-fg)] shadow-[var(--rs-shadow-2)]"
+									: isOnQuickItem
+										? "text-[var(--rs-fab-fg)] shadow-[var(--rs-shadow-fab-active)]"
+										: "text-[var(--rs-fab-fg)] shadow-[var(--rs-shadow-fab)]",
 							)}
 						>
+							{/* Lapisan merah memudar saat menu terbuka: tombol "meleleh" jadi kaca. */}
 							<span
 								aria-hidden="true"
 								className={cn(
-									"inline-flex transition-transform duration-[var(--rs-dur-slow)] ease-[var(--rs-ease-out)]",
-									menuOpen && "rotate-90",
+									"absolute inset-0 rounded-rs-full bg-[image:var(--rs-fab-bg)] transition-opacity duration-[var(--rs-dur-slow)] ease-[var(--rs-ease-out)]",
+									menuOpen ? "opacity-0" : "opacity-100",
+								)}
+							/>
+							<span
+								aria-hidden="true"
+								className={cn(
+									"absolute inline-flex transition-[transform,opacity] duration-[var(--rs-dur-slow)] ease-[var(--rs-ease-out)]",
+									menuOpen
+										? "-rotate-90 scale-50 opacity-0"
+										: "rotate-0 scale-100 opacity-100",
 								)}
 							>
-								{menuOpen ? (
-									<X size={24} weight="bold" />
-								) : (
-									<SquaresFour size={24} weight="fill" />
+								<SquaresFour size={24} weight="fill" />
+							</span>
+							<span
+								aria-hidden="true"
+								className={cn(
+									"absolute inline-flex transition-[transform,opacity] duration-[var(--rs-dur-slow)] ease-[var(--rs-ease-out)]",
+									menuOpen
+										? "rotate-0 scale-100 opacity-100"
+										: "rotate-90 scale-50 opacity-0",
 								)}
+							>
+								<X size={24} weight="bold" />
 							</span>
 						</button>
 					</div>

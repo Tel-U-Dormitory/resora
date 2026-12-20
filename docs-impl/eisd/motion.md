@@ -1,5 +1,7 @@
 # EISD Practicum — Spesifikasi Gerak & Animasi (`motion.md`)
 
+> **Untuk UI, yang berlaku [design system kanonik](../../docs/design-system.md).** Rujukan "05 §…" di dokumen ini menunjuk versi arsip `arsip/2026-12-17/05-Visual-Design-Specification.md`.
+
 Sumber: Observasi langsung `https://eisdpracticum.pages.dev` (`index-B2GsbYmC.css` & pengujian interaksi langsung, Light/Dark, 375×812 & 1280×800), `rencana-redesain-resora/02-Reference-Design-Analysis.md §11–12`, dan `05-Visual-Design-Specification.md §9–10`.
 Penanda wajib tiap nilai: **`[terukur]`** = diamati/dibaca dari CSS komputasi (`[O]`), **`[dari kode]`** = dibaca dari stylesheet/bundle REA (`[C]`), **`[dugaan]`** = inferensi / belum direkam langsung (`[I]`).
 

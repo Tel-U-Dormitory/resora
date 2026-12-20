@@ -89,7 +89,7 @@ export function AnnouncementsSheet({
 									onOpenChange(false);
 									router.push("/pengumuman" as Route);
 								}}
-								className="inline-flex cursor-pointer items-center gap-1 rs-text-caption font-bold text-[var(--rs-brand-ink)] hover:underline"
+								className="inline-flex cursor-pointer items-center gap-1 rs-text-action text-[var(--rs-brand-ink)] hover:underline"
 							>
 								<span>Kelola pengumuman</span>
 							</button>
@@ -100,7 +100,7 @@ export function AnnouncementsSheet({
 							type="button"
 							data-testid="btn-dismiss-all-announcements"
 							onClick={() => onDismissAll(visibleItems.map((i) => i.id))}
-							className="inline-flex cursor-pointer items-center gap-1.5 rs-text-caption font-bold text-[var(--rs-brand-ink)] transition-opacity hover:opacity-80"
+							className="inline-flex cursor-pointer items-center gap-1.5 rs-text-action text-[var(--rs-brand-ink)] transition-opacity hover:opacity-80"
 						>
 							<Trash size={14} weight="bold" aria-hidden="true" />
 							<span>Tandai dibaca semua</span>
@@ -109,7 +109,7 @@ export function AnnouncementsSheet({
 						<button
 							type="button"
 							onClick={onRestoreAll}
-							className="inline-flex cursor-pointer items-center gap-1 rs-text-caption font-bold text-[var(--rs-brand-ink)] hover:underline"
+							className="inline-flex cursor-pointer items-center gap-1 rs-text-action text-[var(--rs-brand-ink)] hover:underline"
 						>
 							<span>Tampilkan semua ({hiddenCount})</span>
 						</button>
@@ -127,12 +127,12 @@ export function AnnouncementsSheet({
 						<span className="inline-flex size-12 items-center justify-center rounded-rs-full bg-[var(--rs-brand-tint)] text-[var(--rs-brand-ink)]">
 							<Megaphone size={22} weight="duotone" aria-hidden="true" />
 						</span>
-						<p className="rs-text-headline text-[var(--rs-ink)]">
+						<p className="rs-text-title text-[var(--rs-ink)]">
 							{hiddenCount > 0
 								? "Semua pengumuman sudah dibaca"
 								: "Belum ada pengumuman aktif"}
 						</p>
-						<p className="rs-text-footnote max-w-64 text-[var(--rs-ink-muted)]">
+						<p className="rs-text-meta max-w-64 text-[var(--rs-ink-muted)]">
 							{hiddenCount > 0
 								? "Pengumuman aktif yang sudah ditandai dibaca masih bisa ditampilkan lagi."
 								: "Informasi resmi asrama yang aktif akan tampil di panel ini."}
@@ -141,7 +141,7 @@ export function AnnouncementsSheet({
 							<button
 								type="button"
 								onClick={onRestoreAll}
-								className="mt-1 inline-flex min-h-9 cursor-pointer items-center rounded-rs-full border border-[var(--rs-line)] bg-[var(--rs-surface-2)] px-4 rs-text-footnote font-bold text-[var(--rs-brand-ink)] transition-[background-color,transform] duration-[var(--rs-dur-press)] hover:bg-[var(--rs-brand-tint)] active:scale-[0.96]"
+								className="mt-1 inline-flex min-h-9 cursor-pointer items-center rounded-rs-full border border-[var(--rs-line)] bg-[var(--rs-surface-2)] px-4 rs-text-action text-[var(--rs-brand-ink)] transition-[background-color,transform] duration-[var(--rs-dur-press)] hover:bg-[var(--rs-brand-tint)] active:scale-[0.96]"
 							>
 								Tampilkan lagi
 							</button>
@@ -171,18 +171,18 @@ export function AnnouncementsSheet({
 										className="min-w-0 flex-1 cursor-pointer text-left"
 									>
 										<div className="flex flex-wrap items-center gap-1.5">
-											<span className="inline-flex items-center rounded-rs-xs bg-[var(--rs-brand-tint)] px-1.5 py-0.5 rs-text-caption font-bold text-[var(--rs-brand-ink)]">
+											<span className="inline-flex items-center rounded-rs-xs bg-[var(--rs-brand-tint)] px-1.5 py-0.5 rs-text-label text-[var(--rs-brand-ink)]">
 												ASRAMA
 											</span>
-											<h3 className="rs-text-callout font-bold text-[var(--rs-ink)]">
+											<h3 className="rs-text-item text-[var(--rs-ink)]">
 												{item.title}
 											</h3>
 										</div>
 										<p
 											className={
 												isExpanded
-													? "mt-1 rs-text-footnote whitespace-pre-line text-[var(--rs-ink-muted)]"
-													: "mt-1 line-clamp-2 rs-text-footnote text-[var(--rs-ink-muted)]"
+													? "mt-1 rs-text-meta whitespace-pre-line text-[var(--rs-ink-muted)]"
+													: "mt-1 line-clamp-2 rs-text-meta text-[var(--rs-ink-muted)]"
 											}
 										>
 											{item.content}
@@ -193,7 +193,7 @@ export function AnnouncementsSheet({
 												target="_blank"
 												rel="noopener noreferrer"
 												onClick={(e) => e.stopPropagation()}
-												className="mt-2 inline-flex items-center gap-1 rs-text-caption font-bold text-[var(--rs-brand-ink)] hover:underline"
+												className="mt-2 inline-flex items-center gap-1 rs-text-action text-[var(--rs-brand-ink)] hover:underline"
 											>
 												<span>Buka tautan</span>
 												<ArrowSquareOut

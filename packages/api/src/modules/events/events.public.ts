@@ -61,6 +61,7 @@ export {
 	eventHasDeletionReferences,
 	eventHasDtParticipants,
 	eventOrganizationHint,
+	listDuePublishedEvents,
 	listEvaluatableEvents,
 	listEventIdsWithDtParticipants,
 	listInvitedEvents,

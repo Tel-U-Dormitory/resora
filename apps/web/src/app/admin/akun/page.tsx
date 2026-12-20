@@ -1,11 +1,12 @@
-import { ModulePlaceholder } from "@/components/module-placeholder";
+"use client";
+
+import { RouteGuard } from "@/components/route-guard";
+import { AccountAdminPage } from "@/features/accounts/public";
 
 export default function AdminAkunPage() {
 	return (
-		<ModulePlaceholder
-			screenId="AKN-10"
-			title="Administrasi akun"
-			description="Direktori akun, hak akses tambahan, dan pengelolaan periode menjabat."
-		/>
+		<RouteGuard title="Administrasi akun">
+			<AccountAdminPage />
+		</RouteGuard>
 	);
 }

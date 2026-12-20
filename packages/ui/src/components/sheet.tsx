@@ -17,15 +17,22 @@ const sheetPopupVariants = cva(
 		variants: {
 			side: {
 				bottom:
-					"inset-x-0 bottom-0 max-h-[88dvh] rounded-t-rs-2xl pb-[env(safe-area-inset-bottom)]",
-				right: "inset-y-0 right-0 w-[min(30rem,100vw)] rounded-l-rs-panel",
+					"inset-x-0 bottom-0 max-h-[92dvh] rounded-t-[1.75rem] pb-[env(safe-area-inset-bottom)] shadow-[var(--rs-shadow-3)]",
+				/**
+				 * Adaptif (pola Apple): HP = bottom sheet dengan grabber;
+				 * desktop = panel kaca mengambang dari kanan, berjarak 12px dari tepi.
+				 */
+				right: [
+					"inset-x-0 bottom-0 max-h-[92dvh] rounded-t-[1.75rem] pb-[env(safe-area-inset-bottom)] shadow-[var(--rs-shadow-3)]",
+					"md:inset-x-auto md:top-3 md:right-3 md:bottom-3 md:max-h-none md:w-[min(28rem,calc(100vw-1.5rem))] md:rounded-[1.75rem] md:pb-0",
+				],
 				/**
 				 * EISD `.sheet.compact`: slides UP from bottom on BOTH mobile (bottom sheet)
 				 * and desktop (380px floating rounded-30px card at bottom-6 right-6).
 				 */
 				compact: [
 					"inset-x-0 bottom-0 max-h-[88dvh] rounded-t-[var(--rs-radius-compact)] pb-[env(safe-area-inset-bottom)]",
-					"md:inset-x-auto md:right-6 md:bottom-6 md:w-[23.75rem] md:max-h-[calc(100dvh-3rem)] md:rounded-[var(--rs-radius-compact)] md:pb-0",
+					"md:inset-x-auto md:right-6 md:bottom-6 md:max-h-[calc(100dvh-3rem)] md:w-[23.75rem] md:rounded-[var(--rs-radius-compact)] md:pb-0",
 				],
 			},
 			detent: {
@@ -83,7 +90,17 @@ export function Sheet({
 	} | null>(null);
 	const exitTimerRef = React.useRef<number | null>(null);
 
-	const isVertical = side === "bottom" || side === "compact";
+	const [isDesktop, setIsDesktop] = React.useState(false);
+	React.useEffect(() => {
+		const query = window.matchMedia("(min-width: 768px)");
+		const sync = () => setIsDesktop(query.matches);
+		sync();
+		query.addEventListener("change", sync);
+		return () => query.removeEventListener("change", sync);
+	}, []);
+
+	const isVertical =
+		side === "bottom" || side === "compact" || (side === "right" && !isDesktop);
 
 	React.useEffect(() => {
 		if (exitTimerRef.current) {
@@ -146,7 +163,7 @@ export function Sheet({
 			setDragY(rawDy);
 		} else {
 			// Smooth elastic rubber-band resistance when pulling upward
-			const resisted = -Math.min(32, Math.pow(-rawDy, 0.72) * 1.5);
+			const resisted = -Math.min(32, (-rawDy) ** 0.72 * 1.5);
 			setDragY(resisted);
 		}
 	};
@@ -206,14 +223,18 @@ export function Sheet({
 		>
 			<BaseDialog.Portal>
 				<BaseDialog.Backdrop
-					style={scrimOpacity !== undefined ? { opacity: scrimOpacity } : undefined}
+					style={
+						scrimOpacity !== undefined ? { opacity: scrimOpacity } : undefined
+					}
 					className={cn(
 						"rs-scrim fixed inset-0 z-40",
 						exiting ? "rs-scrim-exit" : !dragging && "rs-scrim-enter",
 					)}
 				/>
 				<BaseDialog.Popup
-					data-sheet-state={exiting ? "exiting" : dragging ? "dragging" : "open"}
+					data-sheet-state={
+						exiting ? "exiting" : dragging ? "dragging" : "open"
+					}
 					style={
 						isVertical
 							? ({
@@ -247,7 +268,7 @@ export function Sheet({
 						onPointerCancel={(e) => handleDragEnd(e, true)}
 						className={cn(
 							isVertical &&
-								"touch-none select-none cursor-grab active:cursor-grabbing",
+								"cursor-grab touch-none select-none active:cursor-grabbing",
 						)}
 					>
 						{isVertical && (
@@ -260,31 +281,31 @@ export function Sheet({
 						)}
 						<div
 							className={cn(
-								"flex items-start justify-between gap-3 px-6",
-								side === "compact"
-									? "pt-3.5 pb-3"
-									: "border-b border-[var(--rs-line)] py-4",
+								"flex items-start justify-between gap-3 px-5 md:px-6",
+								isVertical ? "pt-2 pb-3" : "pt-5 pb-3",
 							)}
 						>
 							<div className="min-w-0 flex-1">
-								<BaseDialog.Title className="rs-text-title-3 text-[var(--rs-ink)]">
+								<BaseDialog.Title className="rs-text-section text-[var(--rs-ink)]">
 									{title}
 								</BaseDialog.Title>
 								{description && (
-									<BaseDialog.Description className="rs-text-callout mt-1 text-[var(--rs-ink-muted)]">
+									<BaseDialog.Description className="rs-text-support mt-1 text-[var(--rs-ink-muted)]">
 										{description}
 									</BaseDialog.Description>
 								)}
 							</div>
+							{/* Tombol tutup ala iOS: lingkaran abu kecil, area sentuh 44px. */}
 							<BaseDialog.Close
 								aria-label={closeLabel}
 								className={cn(
-									"inline-flex size-11 min-h-11 min-w-11 shrink-0 cursor-pointer items-center justify-center rounded-rs-full",
-									"text-[var(--rs-ink-muted)] hover:bg-[var(--rs-brand-tint-2)] hover:text-[var(--rs-ink)]",
-									"transition-[background-color,color,transform] duration-[var(--rs-dur-press)] active:scale-[0.94]",
+									"group -mt-1.5 -mr-1.5 inline-flex size-11 min-h-11 min-w-11 shrink-0 cursor-pointer items-center justify-center rounded-rs-full",
+									"transition-transform duration-[var(--rs-dur-press)] active:scale-[0.92]",
 								)}
 							>
-								<X size={20} weight="bold" aria-hidden="true" />
+								<span className="grid size-8 place-items-center rounded-rs-full bg-[var(--rs-surface-2)] text-[var(--rs-ink-muted)] transition-colors group-hover:bg-[var(--rs-line)] group-hover:text-[var(--rs-ink)]">
+									<X size={15} weight="bold" aria-hidden="true" />
+								</span>
 							</BaseDialog.Close>
 						</div>
 					</div>
@@ -292,12 +313,12 @@ export function Sheet({
 					<div
 						// biome-ignore lint/a11y/noNoninteractiveTabindex: scrollable sheet body must be keyboard-scrollable (WCAG scrollable-region-focusable)
 						tabIndex={0}
-						className="flex-1 overflow-y-auto overscroll-contain px-6 py-4 outline-none"
+						className="flex-1 overflow-y-auto overscroll-contain px-5 pt-1 pb-5 outline-none md:px-6"
 					>
 						{children}
 					</div>
 					{footer && (
-						<div className="sticky bottom-0 flex items-center justify-end gap-2 border-t border-[var(--rs-line)] bg-[var(--rs-sheet-bg)] px-6 py-3.5">
+						<div className="sticky bottom-0 grid auto-cols-fr grid-flow-col gap-2 px-5 pt-2 pb-4 md:px-6 md:pb-5">
 							{footer}
 						</div>
 					)}

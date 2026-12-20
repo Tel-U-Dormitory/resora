@@ -81,8 +81,7 @@ export function CircularGauge({
 				y={cy + 4}
 				textAnchor="middle"
 				fill="var(--rs-ink)"
-				className="rs-tabular font-bold"
-				style={{ fontSize: "0.9375rem" }}
+				className="rs-text-title rs-tabular"
 			>
 				{label ?? `${clamped}%`}
 			</text>

@@ -36,7 +36,7 @@ export default function DitmawaPage() {
 		<RouteGuard title="Ringkasan">
 			<div className="flex flex-col gap-5" data-testid="ditmawa-overview">
 				<div className="flex items-center justify-between gap-3">
-					<h1 className="rs-text-display text-[var(--rs-ink)]">
+					<h1 className="rs-text-page-title text-[var(--rs-ink)]">
 						Ringkasan
 						<span className="rs-heading-dot" aria-hidden="true">
 							.
@@ -50,7 +50,7 @@ export default function DitmawaPage() {
 						<Card key={card.id} wash={card.wash}>
 							<CardHeader eyebrow={card.eyebrow} title={card.title} />
 							<CardBody>
-								<p className="rs-text-callout text-[var(--rs-ink-muted)]">
+								<p className="rs-text-support text-[var(--rs-ink-muted)]">
 									{card.description}
 								</p>
 							</CardBody>

@@ -8,16 +8,11 @@ import type * as React from "react";
  */
 export const cardVariants = cva(
 	[
-		"rounded-[var(--rs-card-radius)] text-[var(--rs-ink)]",
-		"transition-[box-shadow,border-color,transform] duration-[var(--rs-dur-fast)] ease-[var(--rs-ease-standard)]",
+		"rs-card-glass rounded-[var(--rs-card-radius)] text-[var(--rs-ink)]",
+		"transition-[box-shadow,transform] duration-[var(--rs-dur-fast)] ease-[var(--rs-ease-standard)]",
 	],
 	{
 		variants: {
-			surface: {
-				glass: "rs-card-glass",
-				solid:
-					"border border-[var(--rs-line)] bg-[var(--rs-surface)] shadow-[var(--rs-shadow-1)]",
-			},
 			wash: {
 				brand: "",
 				amber: "rs-card-wash-amber",
@@ -30,11 +25,11 @@ export const cardVariants = cva(
 			},
 			padding: {
 				none: "p-0",
-				default: "p-4.5 md:p-5.5",
+				default:
+					"p-[var(--rs-card-pad)] [--rs-card-pad:1.125rem] md:[--rs-card-pad:1.375rem]",
 			},
 		},
 		defaultVariants: {
-			surface: "glass",
 			wash: "brand",
 			interactive: false,
 			padding: "default",
@@ -50,7 +45,6 @@ export interface CardProps
 
 export function Card({
 	as: Comp = "section",
-	surface,
 	wash,
 	interactive,
 	padding,
@@ -59,10 +53,7 @@ export function Card({
 }: CardProps) {
 	return (
 		<Comp
-			className={cn(
-				cardVariants({ surface, wash, interactive, padding }),
-				className,
-			)}
+			className={cn(cardVariants({ wash, interactive, padding }), className)}
 			{...props}
 		/>
 	);
@@ -94,7 +85,7 @@ export function CardHeader({
 					</p>
 				)}
 				{title && (
-					<h2 className="rs-text-title-3 text-[var(--rs-ink)]">{title}</h2>
+					<h2 className="rs-text-card-title text-[var(--rs-ink)]">{title}</h2>
 				)}
 				{children}
 			</div>
@@ -117,7 +108,7 @@ export function CardFooter({
 	return (
 		<div
 			className={cn(
-				"mt-4 flex flex-wrap items-center justify-end gap-2 border-t border-[var(--rs-line)] pt-3",
+				"mt-4 flex flex-wrap items-center justify-end gap-2 border-[var(--rs-line)] border-t pt-3",
 				className,
 			)}
 			{...props}

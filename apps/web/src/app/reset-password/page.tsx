@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeft, ArrowRight, Key } from "@phosphor-icons/react";
+import { Key } from "@phosphor-icons/react";
 import { Button } from "@resora/ui/components/button";
 import type { Route } from "next";
 import Link from "next/link";
@@ -76,10 +76,10 @@ export default function ResetPasswordPage() {
 
 	return (
 		<AuthStage ariaLabel="Formulir reset password">
-			<h1 className="rs-text-display mt-7 mb-2 max-w-xs text-balance text-[var(--rs-ink)]">
+			<h1 className="rs-text-page-title mt-7 mb-2 max-w-xs text-balance text-[var(--rs-ink)]">
 				{completed ? "Password diperbarui" : "Buat password baru"}
 			</h1>
-			<p className="rs-text-subhead mb-7 max-w-xs font-medium text-[var(--rs-ink-muted)]">
+			<p className="rs-text-support mb-7 max-w-xs text-[var(--rs-ink-muted)]">
 				{completed
 					? "Password akun kamu berhasil diubah. Masuk kembali menggunakan password baru."
 					: "Masukkan password baru minimal 8 karakter untuk akun RESORA kamu."}
@@ -89,18 +89,12 @@ export default function ResetPasswordPage() {
 				<div className="flex w-full max-w-85 flex-col gap-5 text-left">
 					<div
 						role="status"
-						className="rs-text-footnote rounded-rs-md border border-[var(--rs-success-ink)] bg-[var(--rs-success-bg)] px-4 py-3.5 text-[var(--rs-success-ink)]"
+						className="rs-text-meta rounded-rs-md border border-[var(--rs-success-ink)] bg-[var(--rs-success-bg)] px-4 py-3.5 text-[var(--rs-success-ink)]"
 					>
 						Seluruh sesi lama telah dihentikan demi keamanan akun kamu.
 					</div>
 					<Link href={"/masuk" as Route} className="w-full">
-						<Button
-							type="button"
-							variant="primary"
-							size="lg"
-							block
-							trailingIcon={<ArrowRight size={18} />}
-						>
+						<Button type="button" variant="primary" size="lg" block>
 							Masuk ke akun
 						</Button>
 					</Link>
@@ -109,29 +103,22 @@ export default function ResetPasswordPage() {
 				<div className="flex w-full max-w-85 flex-col gap-5 text-left">
 					<div
 						role="alert"
-						className="rs-text-footnote rounded-rs-md border border-[var(--rs-danger-ink)] bg-[var(--rs-danger-bg)] px-4 py-3.5 text-[var(--rs-danger-ink)]"
+						className="rs-text-meta rounded-rs-md border border-[var(--rs-danger-ink)] bg-[var(--rs-danger-bg)] px-4 py-3.5 text-[var(--rs-danger-ink)]"
 					>
 						Token reset password tidak ditemukan atau tautan sudah tidak
 						berlaku.
 					</div>
 					<Link href={"/lupa-password" as Route} className="w-full">
-						<Button
-							type="button"
-							variant="primary"
-							size="lg"
-							block
-							trailingIcon={<ArrowRight size={18} />}
-						>
+						<Button type="button" variant="primary" size="lg" block>
 							Minta tautan reset baru
 						</Button>
 					</Link>
 					<div className="flex justify-center">
 						<Link
 							href={"/masuk" as Route}
-							className="rs-text-footnote inline-flex items-center gap-1.5 text-[var(--rs-brand-ink)] underline-offset-4 hover:underline"
+							className="rs-text-action inline-flex items-center text-[var(--rs-brand-ink)] underline-offset-4 hover:underline"
 						>
-							<ArrowLeft size={14} weight="bold" aria-hidden="true" />
-							<span>Kembali ke halaman masuk</span>
+							Kembali ke halaman masuk
 						</Link>
 					</div>
 				</div>
@@ -178,7 +165,6 @@ export default function ResetPasswordPage() {
 							block
 							loading={submitting}
 							loadingLabel="Menyimpan…"
-							trailingIcon={<ArrowRight size={18} />}
 						>
 							Simpan password baru
 						</Button>
@@ -187,10 +173,9 @@ export default function ResetPasswordPage() {
 					<div className="mt-5 flex justify-center">
 						<Link
 							href={"/masuk" as Route}
-							className="rs-text-footnote inline-flex items-center gap-1.5 text-[var(--rs-brand-ink)] underline-offset-4 hover:underline"
+							className="rs-text-action inline-flex items-center text-[var(--rs-brand-ink)] underline-offset-4 hover:underline"
 						>
-							<ArrowLeft size={14} weight="bold" aria-hidden="true" />
-							<span>Kembali ke halaman masuk</span>
+							Kembali ke halaman masuk
 						</Link>
 					</div>
 				</form>

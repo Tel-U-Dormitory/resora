@@ -9,12 +9,18 @@ import {
 	TextAreaField,
 	TextField,
 } from "@resora/ui/components/field";
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import type { Route } from "next";
 import { useParams, useRouter } from "next/navigation";
 import * as React from "react";
 import { useAccess } from "@/components/providers";
 import { RouteGuard } from "@/components/route-guard";
+import {
+	CATEGORY_5K_OPTIONS,
+	EvidenceUploader,
+	useEvidenceUploads,
+} from "@/features/attendance/public";
+import { notify } from "@/lib/notify";
 import { hasPermission } from "@/lib/rbac";
 import { trpc } from "@/utils/trpc";
 
@@ -26,9 +32,22 @@ export default function AjukanIzinPage() {
 	const router = useRouter();
 	const { access } = useAccess();
 	const canSubmitExcuse = hasPermission(access, "excuse.submit");
+	const eventsQuery = useQuery({
+		...trpc.attendance.list.queryOptions({}),
+		enabled: access.authenticated && Boolean(eventId),
+		retry: false,
+	});
+	const eventTitle = eventsQuery.data?.events.find(
+		(ev) => ev.id === eventId,
+	)?.title;
 
-	const [excuseKind, setExcuseKind] = React.useState<ExcuseKind>("LATE_EXCUSED");
-	const [category5k, setCategory5k] = React.useState("");
+	const [excuseKind, setExcuseKind] =
+		React.useState<ExcuseKind>("LATE_EXCUSED");
+	const [category5k, setCategory5k] = React.useState<string>(
+		CATEGORY_5K_OPTIONS[0],
+	);
+	const uploads = useEvidenceUploads();
+	const [evidenceError, setEvidenceError] = React.useState<string | null>(null);
 	const [reason, setReason] = React.useState("");
 	const [evidenceUrl, setEvidenceUrl] = React.useState("");
 	const [feedback, setFeedback] = React.useState<string | null>(null);
@@ -40,24 +59,64 @@ export default function AjukanIzinPage() {
 	async function handleSubmit(e: React.FormEvent) {
 		e.preventDefault();
 		setFeedback(null);
+		setEvidenceError(null);
 		if (reason.trim().length < 3) {
 			setFeedback("Isi alasan minimal 3 karakter sebelum mengirim.");
 			return;
 		}
-		setFeedback(
-			"Unggah minimal 1 bukti foto/video melalui penyimpanan R2 diperlukan oleh server untuk menyelesaikan pengajuan izin.",
-		);
+		if (uploads.busy) {
+			setFeedback("Tunggu unggahan bukti selesai dulu.");
+			return;
+		}
+		if (uploads.mediaIds.length === 0) {
+			setEvidenceError(
+				uploads.hasError
+					? "Unggahan bukti gagal. Coba unggah lagi atau pilih berkas lain."
+					: "Tambahkan minimal 1 bukti foto atau video sebelum mengirim.",
+			);
+			setFeedback("Izin butuh bukti: unggah minimal 1 foto atau video.");
+			return;
+		}
+		try {
+			await submitMutation.mutateAsync({
+				eventId,
+				excuseKind,
+				category5k: excuseKind === "ABSENT_5K" ? category5k : null,
+				reason: reason.trim(),
+				evidenceUrl: evidenceUrl.trim() || null,
+				mediaIds: uploads.mediaIds,
+			});
+		} catch (error) {
+			setFeedback(
+				error instanceof Error && error.message
+					? "Izin belum terkirim. Periksa isian lalu coba lagi."
+					: "Izin belum terkirim. Coba lagi.",
+			);
+			return;
+		}
+		notify.success("Izin terkirim. Menunggu keputusan HCO.");
+		router.push(`/kegiatan/${eventId}` as Route);
 	}
 
 	return (
-		<RouteGuard title="Ajukan izin">
+		<RouteGuard
+			title="Ajukan izin"
+			hideBottomNav
+			trail={[
+				{
+					label: eventTitle ?? "Detail kegiatan",
+					href: `/kegiatan/${eventId}`,
+				},
+				{ label: "Ajukan izin" },
+			]}
+		>
 			<div
 				className="mx-auto flex max-w-xl flex-col gap-5"
 				data-testid="screen-ABS-05"
 			>
-				<h1 className="rs-text-display text-[var(--rs-ink)]">
+				<h1 className="rs-text-page-title text-[var(--rs-ink)]">
 					Ajukan izin
-					<span className="text-[var(--rs-accent)]" aria-hidden="true">
+					<span className="rs-heading-dot" aria-hidden="true">
 						.
 					</span>
 				</h1>
@@ -79,7 +138,7 @@ export default function AjukanIzinPage() {
 				) : (
 					<Card>
 						<CardHeader
-							eyebrow={`KEGIATAN · ${eventId}`}
+							eyebrow={eventTitle ?? "Kegiatan"}
 							title="Formulir izin kehadiran"
 						/>
 						<CardBody>
@@ -97,13 +156,15 @@ export default function AjukanIzinPage() {
 								/>
 
 								{excuseKind === "ABSENT_5K" && (
-									<TextField
+									<SelectField
 										id="excuse-5k"
 										label="Kategori 5K"
-										placeholder="Contoh: Kesehatan / Kedukaan / Keagamaan"
 										value={category5k}
 										onChange={(e) => setCategory5k(e.target.value)}
-										required
+										options={CATEGORY_5K_OPTIONS.map((value) => ({
+											value,
+											label: value,
+										}))}
 									/>
 								)}
 
@@ -117,6 +178,8 @@ export default function AjukanIzinPage() {
 									required
 								/>
 
+								<EvidenceUploader uploads={uploads} error={evidenceError} />
+
 								<TextField
 									id="excuse-url"
 									label="Tautan bukti tambahan (opsional)"
@@ -128,7 +191,7 @@ export default function AjukanIzinPage() {
 								{feedback && (
 									<p
 										role="status"
-										className="rounded-rs-md bg-[var(--rs-info-bg)] px-3.5 py-2.5 rs-text-footnote text-[var(--rs-info-ink)]"
+										className="rs-text-meta rounded-rs-md bg-[var(--rs-info-bg)] px-3.5 py-2.5 text-[var(--rs-info-ink)]"
 									>
 										{feedback}
 									</p>
@@ -137,9 +200,8 @@ export default function AjukanIzinPage() {
 								<div className="flex justify-end gap-2">
 									<Button
 										variant="secondary"
-										onClick={() =>
-											router.push(`/kegiatan/${eventId}` as Route)
-										}
+										onClick={() => router.push(`/kegiatan/${eventId}` as Route)}
+										disabled={submitMutation.isPending}
 									>
 										Batal
 									</Button>

@@ -1,6 +1,6 @@
 # Ringkasan Konteks — Modul Pertama (RBAC, Absensi/Scan QR, Penilaian SR & Formulir)
 
-Sumber: `rencana-redesain-resora/` (`README`, `01–11`, `Architecture-Information`, `PRD-Amendments`, `Backend-Backlog`, `fitur-*`, `modules/ideate-*`), `resora-v2/docs`, dan router tRPC aktual di `RESORA-NEW/packages/api` + `packages/auth`.
+> **Pembaruan 20 Des 2026:** Design system kini diselaraskan dengan implementasi yang disetujui PM (`packages/ui/src/styles/tokens.css`, skala `.rs-text-*` + `pnpm check:type`, kaca 50% tanpa `border`, palet Soft Coral, komponen reusable — semuanya dirangkum di `docs/design-system.md`, acuan UI satu-satunya; rujukan "05 §…" di bawah menunjuk versi arsip). Di backend absensi, kode kehadiran 6 digit berputar tiap 60 detik (`qr.ts`) dan kategori absen manual (`manualExcuse`) sudah ditambahkan (belum ada rate-limit percobaan kode).
 
 ---
 
@@ -56,7 +56,7 @@ Aktor login backend: **`SR`**, **`DT`**, **`DITMAWA`**, **`SYSTEM_ADMIN`** (+ **
 ### C. Absensi & Scan QR (`ABS`) + Pendaftaran Peserta Luar
 | ID | Layar / Rute | Prosedur tRPC / Endpoint Backend |
 |---|---|---|
-| `ABS-01` | Pemindai QR (`/scan`) | `attendance.checkIn` · **Kode cadangan 5 karakter (`B-8`), pindai QR peserta luar (`B-2`), antrean offline: belum ada di backend** |
+| `ABS-01` | Pemindai QR (`/scan`) | `attendance.checkIn` (QR penuh **atau** kode 6 digit berputar 60 detik dari `qr.ts`) · **Pindai QR peserta luar (`B-2`), antrean offline, dan rate limit percobaan kode: belum ada di backend** |
 | `ABS-02` | Hasil hadir (overlay) | Respons `attendance.checkIn` |
 | `ABS-03` | Hasil belum berhasil (overlay) | Error terstruktur `attendance.checkIn` |
 | `ABS-04` | Detail teknis / diagnosis (sheet) | Metadata klien (GPS, error code) dari `attendance.checkIn`, tanpa tRPC tambahan |
@@ -64,7 +64,7 @@ Aktor login backend: **`SR`**, **`DT`**, **`DITMAWA`**, **`SYSTEM_ADMIN`** (+ **
 | `ABS-06` | Riwayat kehadiran & izin (`/kegiatan?segmen=riwayat`) | `attendance.{ownHistory,listMyExcuseRequests}` |
 | `ABS-07` | Detail kehadiran / izin saya (`?segmen=riwayat&id=`) | `attendance.{ownHistory,excuseDetail}` |
 | `ABS-08` | Tab Peserta & kehadiran + tab Izin (`/kegiatan/[id]?tab=kehadiran\|izin`) | `attendance.{detail,recap,exportCsv,listEventExcuseRequests,excuseDetail,reviewExcuseRequest}` |
-| `ABS-09` | Input / koreksi manual (sheet) | `attendance.{manualInsert,manualCorrect}` |
+| `ABS-09` | Input / koreksi manual (sheet) | `attendance.{manualInsert,manualCorrect,manualExcuse}` (mendukung kategori Pedoman HCO §7.4; konfirmasi kebijakan bukti foto/video terbuka) |
 | `ABS-10` | Audit peserta (sheet) | `attendance.auditHistory` |
 | `ABS-11` | Viewer bukti izin (modal) | `attendance.excuseDetail` (URL streaming privat R2) |
 | `ABS-12` | Matriks poin kehadiran (`/penilaian/poin`) | `attendance.{pointsPeriods,pointsRecap,exportPointsCsv}` |
@@ -111,7 +111,7 @@ Aktor login backend: **`SR`**, **`DT`**, **`DITMAWA`**, **`SYSTEM_ADMIN`** (+ **
 
 ## 4. Pertentangan Antar Dokumen (Dilaporkan, Tidak Diselesaikan Sendiri)
 
-1. **Bottom nav SR (4 tab + Menu cepat vs 5 tab dengan Scan di tengah):** `03 §2`, `05 §10`, `11 F-3`, `AI §0 IA-1` menetapkan 4 tab + Menu cepat (Scan item #1); namun `AI §2.2`, `§5.1`, `§0 IA-2/IA-9`, `03 §8`, `07 §10`, dan `ideate-absensi-scan-qr:3,29,50` masih menyebut "Tab Scan tengah" / 5 tab. Keputusan `C-2` (2 ketukan vs 1) juga masih terbuka di `11 §3`.
+1. **Bottom nav SR (diselesaikan di kode):** memakai **4 tab + tombol bulat Menu cepat** di Lapis 1 (aktif merah `--rs-nav-active-fg`). Referensi dokumen lama yang menyebut 5 tab/Scan tengah sudah usang.
 2. **Urutan item #1 Menu cepat & cakupan halaman:** `05 §10.6` mengunci **Scan** di posisi #1 (`tidak bisa dilepas`) dan `05 §10.1` menyebut isi tidak berganti antar halaman; bertentangan dengan `05 §10.9` dan `04 §7` yang menempatkan aksi **Buat** kontekstual sebagai item #1 di dalam modul. `01 §P8` & `04 §6` menyebut "Aksi cepat Beranda", sedangkan `03 §1–2` menampilkannya di semua Lapis 1.
 3. **Akses `Kegiatan` bagi `SYSTEM_ADMIN`:** `AI §11` memberi `SUPERADMIN` akses penuh `Kegiatan › Kelola` & `Evaluasi` (dan menyembunyikan `Scan`), tetapi `AI §5.4` & `§6` tidak menaruh tab `Kegiatan` di bottom nav maupun Hub Layanan HP — membuat kedua halaman itu tak punya jalur navigasi di HP; `AI §6` juga menulis "+ 3 item tab di sidebar desktop" yang mengimplikasikan `Scan QR` tampil untuk SA.
 4. **Akses `DT` pada Izin Kehadiran (`ABS-05`) & `ADAPTIF` pada Tab Izin (`ABS-08`):** `fitur-absensi-scan-qr` dan `ideate-absensi-scan-qr` mendaftarkan `DT` pada `ABS-05`, sedangkan kode backend aktual (`attendance.submitExcuseRequest`, `listMyExcuseRequests`) mengunci `canAccessPersonalSr` (hanya SR). `ideate-absensi-scan-qr:86` mencantumkan `ADAPTIF` pada `ABS-08` (gabungan tab Kehadiran + Izin), sedangkan `fitur-absensi-scan-qr:50-60` membatasi tab Izin ke `HCO` & `SUPERADMIN`.

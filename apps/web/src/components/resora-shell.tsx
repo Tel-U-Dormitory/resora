@@ -21,6 +21,12 @@ import { NavIcon } from "./nav-icon";
 import { useAccess } from "./providers";
 import { QuickMenuSheet } from "./quick-menu-sheet";
 
+export const OPEN_ANNOUNCEMENTS_EVENT = "resora:open-announcements";
+
+export function openAnnouncementsSheet() {
+	window.dispatchEvent(new Event(OPEN_ANNOUNCEMENTS_EVENT));
+}
+
 function useIndonesianClock() {
 	const [now, setNow] = React.useState<Date | null>(null);
 	React.useEffect(() => {
@@ -44,11 +50,43 @@ function useIndonesianClock() {
 	return { dateLabel, timeLabel };
 }
 
+export type TrailItem = { label: string; href?: string };
+
+/**
+ * Breadcrumb = jalur manual menuju halaman ini.
+ * Awal dari SCREEN_MATRIX (induk statis); bila URL lebih dalam dari layar induk
+ * (mis. /kegiatan/[id], /kegiatan/[id]/izin), induk jadi tautan lalu ditambah
+ * `trail` dari halaman, atau judul halaman bila tidak ada.
+ */
+function resolveBreadcrumbs(
+	pathname: string,
+	screen: ReturnType<typeof findScreenByPath>,
+	pageTitle: string,
+	trail?: readonly TrailItem[],
+): TrailItem[] {
+	if (!screen) return [{ label: pageTitle }];
+	const normalized = pathname.replace(/\/+$/, "") || "/";
+	const deeper = normalized !== screen.path;
+	if (!deeper && !trail) return [...screen.breadcrumbs];
+	const base = screen.breadcrumbs.map((crumb, index) =>
+		index === screen.breadcrumbs.length - 1 && !crumb.href
+			? { ...crumb, href: screen.path }
+			: crumb,
+	);
+	return [...base, ...(trail ?? [{ label: pageTitle }])];
+}
+
 export function ResoraShell({
 	title,
+	trail,
+	hideBottomNav = false,
 	children,
 }: {
 	title?: string;
+	/** Remah tambahan setelah layar induk, untuk halaman turunan. */
+	trail?: readonly TrailItem[];
+	/** Sembunyikan bottom nav HP di layar tugas/form Lapis 3. */
+	hideBottomNav?: boolean;
 	children: React.ReactNode;
 }) {
 	const router = useRouter();
@@ -64,6 +102,13 @@ export function ResoraShell({
 	const [customQuickIds, setCustomQuickIds] = React.useState<string[] | null>(
 		null,
 	);
+
+	// Lets pages (e.g. Beranda) open the announcements sheet without prop drilling.
+	React.useEffect(() => {
+		const open = () => setAnnouncementsOpen(true);
+		window.addEventListener(OPEN_ANNOUNCEMENTS_EVENT, open);
+		return () => window.removeEventListener(OPEN_ANNOUNCEMENTS_EVENT, open);
+	}, []);
 
 	const storageKey = `resora-quick-menu:${access.session?.userId ?? "anon"}`;
 	const dismissedBroadcastKey = `resora-broadcast-dismissed:${access.session?.userId ?? "anon"}`;
@@ -114,7 +159,22 @@ export function ResoraShell({
 
 	const screen = findScreenByPath(pathname);
 	const pageTitle = title ?? screen?.title ?? "RESORA";
-	const breadcrumbs = screen?.breadcrumbs ?? [{ label: pageTitle }];
+	const breadcrumbs = resolveBreadcrumbs(
+		pathname,
+		screen,
+		pageTitle,
+		trail,
+	).map((crumb) =>
+		crumb.href === "/beranda" && access.homePath !== "/beranda"
+			? { ...crumb, label: "Ringkasan", href: access.homePath }
+			: crumb,
+	);
+	const firstName = (access.displayName || "Pengguna").split(" ")[0];
+	// Di HP, halaman turunan memakai tombol kembali ke induk terdekat.
+	const parentCrumb =
+		breadcrumbs.length > 2
+			? [...breadcrumbs.slice(0, -1)].reverse().find((crumb) => crumb.href)
+			: undefined;
 
 	const bottomTabs = getBottomNavTabs(access).map((tab) => ({
 		id: tab.id,
@@ -183,10 +243,13 @@ export function ResoraShell({
 		})),
 	}));
 
+	// Halaman tanpa tab sendiri (Penilaian, Asrama, Kelola, …) dibuka dari Layanan,
+	// jadi tab Layanan yang aktif; bukan Beranda.
 	const activeTabId =
 		bottomTabs.find(
 			(tab) => pathname === tab.id || pathname.startsWith(`${tab.id}/`),
 		)?.id ??
+		bottomTabs.find((tab) => tab.id === "/layanan")?.id ??
 		bottomTabs[0]?.id ??
 		"/beranda";
 
@@ -213,6 +276,7 @@ export function ResoraShell({
 		<>
 			<AppShell
 				framed={!isHome}
+				hideBottomNav={hideBottomNav}
 				pageKey={pathname}
 				topBar={{
 					title: pageTitle,
@@ -230,6 +294,12 @@ export function ResoraShell({
 							/>
 						</button>
 					),
+					onBack: parentCrumb?.href
+						? () => router.push(parentCrumb.href as Route)
+						: undefined,
+					backLabel: parentCrumb
+						? `Kembali ke ${parentCrumb.label}`
+						: undefined,
 					breadcrumbs: breadcrumbs.map((crumb) => ({
 						label: crumb.label,
 						onClick: crumb.href
@@ -245,17 +315,17 @@ export function ResoraShell({
 							</>
 						) : undefined,
 					contextSlot: (
-						<div className="rs-glass inline-flex h-11 items-center gap-2.5 rounded-rs-full px-4 rs-text-footnote">
-							<span className="font-bold text-[var(--rs-ink)]">
-								Tel-U Dormitory
-							</span>
+						<div className="rs-glass rs-text-crumb inline-flex h-11 items-center gap-2.5 rounded-rs-full px-4">
+							<strong className="text-[var(--rs-ink)]">Tel-U Dormitory</strong>
 							<span className="h-3.5 w-px bg-[var(--rs-line-strong)]" />
 							<span className="rs-tabular text-[var(--rs-ink-muted)]">
 								2026/2027
 							</span>
 						</div>
 					),
-					announcementCount: canReadBroadcast ? unreadBroadcastCount : undefined,
+					announcementCount: canReadBroadcast
+						? unreadBroadcastCount
+						: undefined,
 					onAnnouncementClick: canReadBroadcast
 						? () => setAnnouncementsOpen(true)
 						: undefined,
@@ -276,11 +346,14 @@ export function ResoraShell({
 									className="size-full object-contain"
 								/>
 							</span>
-							<span className="flex min-w-0 flex-col leading-tight">
-								<span className="rs-text-footnote hidden max-w-44 truncate font-bold text-[var(--rs-ink)] sm:block">
+							<span className="flex min-w-0 flex-col">
+								<span className="rs-text-action max-w-28 truncate text-[var(--rs-ink)] sm:hidden">
+									{firstName}
+								</span>
+								<span className="rs-text-action hidden max-w-44 truncate text-[var(--rs-ink)] sm:block">
 									{access.displayName}
 								</span>
-								<span className="rs-text-caption max-w-36 truncate font-semibold text-[var(--rs-brand-ink)] sm:max-w-44">
+								<span className="rs-text-label max-w-28 truncate text-[var(--rs-brand-ink)] sm:max-w-44">
 									{access.accountBadge}
 								</span>
 							</span>
@@ -305,7 +378,7 @@ export function ResoraShell({
 					items: railItems,
 					bottomItem: {
 						id: "/saya",
-						label: "Saya",
+						label: "Pengaturan",
 						icon: <NavIcon name="settings" size={22} />,
 						activeIcon: <NavIcon name="settings" size={22} active />,
 					},

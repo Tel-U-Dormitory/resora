@@ -42,7 +42,7 @@ export function QuickMenuSheet({
 			description="Pilih sampai 4 halaman yang muncul saat tombol bulat ditekan."
 			footer={
 				<div className="flex w-full items-center justify-between gap-3">
-					<span className="rs-text-footnote rs-tabular text-[var(--rs-ink-muted)]">
+					<span className="rs-text-meta rs-tabular text-[var(--rs-ink-muted)]">
 						{selectedIds.length} dari {MAX_QUICK_ITEMS} dipilih
 					</span>
 					<Button variant="secondary" size="sm" onClick={onReset}>
@@ -94,7 +94,7 @@ export function QuickMenuSheet({
 							</span>
 
 							<span className="min-w-0 flex-1">
-								<span className="rs-text-headline block truncate text-[var(--rs-ink)]">
+								<span className="rs-text-title block truncate text-[var(--rs-ink)]">
 									{item.label}
 								</span>
 								{isLocked && (

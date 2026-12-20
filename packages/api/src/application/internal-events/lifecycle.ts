@@ -18,6 +18,7 @@ import {
 	getActiveSrDirectory,
 	getLiveOperationalIdentity,
 } from "../../modules/identity/identity.public";
+import { notifyAttendanceDataChanged } from "../../utils/cache-invalidation";
 import {
 	assertEventScopeOperator,
 	lockedEvent,
@@ -184,7 +185,7 @@ export async function closeEvent(
 	eventId: string,
 ) {
 	operator(identity);
-	return db.transaction(async (tx) => {
+	await db.transaction(async (tx) => {
 		const { event, session } = await lockedEvent(tx, eventId, identity);
 		requireState(event.status, "PUBLISHED");
 		const now = new Date();
@@ -192,4 +193,5 @@ export async function closeEvent(
 		await attendanceOperations.closeInternalSession(tx, session.id, now);
 		await eventOperations.closePublishedEvent(tx, eventId, now);
 	});
+	notifyAttendanceDataChanged();
 }

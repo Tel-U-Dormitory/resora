@@ -6,10 +6,12 @@ import react from "@vitejs/plugin-react";
 
 const currentDir = dirname(fileURLToPath(import.meta.url));
 const uiSrc = resolve(currentDir, "../src");
+const sharedFontsDir = resolve(currentDir, "../../../apps/web/src/styles/fonts");
 
 const config: StorybookConfig = {
 	stories: ["../src/**/*.stories.@(ts|tsx)"],
 	addons: ["@storybook/addon-a11y"],
+	staticDirs: [{ from: sharedFontsDir, to: "/fonts" }],
 	framework: {
 		name: "@storybook/react-vite",
 		options: {},

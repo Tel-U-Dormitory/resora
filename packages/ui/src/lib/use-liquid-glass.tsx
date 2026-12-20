@@ -11,6 +11,9 @@ const HOLD_DELAY_MS = 100;
 const DRAG_THRESHOLD_PX = 4;
 const PAD_X = 28;
 const PAD_Y = 28;
+const MAX_SPRING_STEP = 1 / 240;
+const useIsomorphicLayoutEffect =
+	typeof window !== "undefined" ? React.useLayoutEffect : React.useEffect;
 
 export interface PillBounds {
 	left: number;
@@ -39,9 +42,15 @@ function stepSpring(
 	zeta: number,
 	dt: number,
 ) {
-	const a = -2 * zeta * omega * s.v - omega * omega * (s.x - target);
-	s.v += a * dt;
-	s.x += s.v * dt;
+	// Euler eksplisit meledak bila 2·ζ·ω·dt > 2 (frame lambat + pegas kaku): bagi
+	// langkah jadi sub-langkah kecil supaya lensa tidak pernah terlempar.
+	const steps = Math.max(1, Math.ceil(dt / MAX_SPRING_STEP));
+	const h = dt / steps;
+	for (let i = 0; i < steps; i++) {
+		const a = -2 * zeta * omega * s.v - omega * omega * (s.x - target);
+		s.v += a * h;
+		s.x += s.v * h;
+	}
 }
 
 /**
@@ -66,6 +75,14 @@ export function useLiquidGlassDrag({
 	const itemRefs = React.useRef<Record<string, HTMLElement | null>>({});
 	const [pillBounds, setPillBounds] = React.useState<PillBounds | null>(null);
 	const [isLensActive, setIsLensActive] = React.useState(false);
+	// Lensa WebGL benar-benar sudah tergambar: sebelum itu pil biasa tetap terlihat.
+	const [lensReady, setLensReady] = React.useState(false);
+	const lensReadyRef = React.useRef(false);
+	const markLensReady = React.useCallback((ready: boolean) => {
+		if (lensReadyRef.current === ready) return;
+		lensReadyRef.current = ready;
+		setLensReady(ready);
+	}, []);
 	const [previewId, setPreviewId] = React.useState<string | null>(null);
 	const [fallbackPos, setFallbackPos] = React.useState<PillBounds | null>(null);
 
@@ -129,17 +146,37 @@ export function useLiquidGlassDrag({
 		[],
 	);
 
-	React.useEffect(() => {
+	useIsomorphicLayoutEffect(() => {
 		const update = () => {
 			const b = measureItemBounds(activeId);
 			if (b) setPillBounds(b);
 		};
 		update();
 		const raf = window.requestAnimationFrame(update);
+		let alive = true;
+		document.fonts?.ready
+			.then(() => {
+				if (alive) update();
+			})
+			.catch(() => undefined);
 		window.addEventListener("resize", update);
+		// Badge, font, atau lebar kontainer berubah → ukur ulang pil.
+		const observer =
+			typeof ResizeObserver === "undefined"
+				? null
+				: new ResizeObserver(() => update());
+		const track = trackRef.current;
+		if (observer && track) {
+			observer.observe(track);
+			for (const el of Object.values(itemRefs.current)) {
+				if (el) observer.observe(el);
+			}
+		}
 		return () => {
+			alive = false;
 			window.cancelAnimationFrame(raf);
 			window.removeEventListener("resize", update);
+			observer?.disconnect();
 		};
 	}, [activeId, idsSignature, measureItemBounds]);
 
@@ -189,9 +226,14 @@ export function useLiquidGlassDrag({
 	const runAnimationLoop = React.useCallback(() => {
 		stopLoop();
 		lastFrameRef.current = performance.now();
+		// Ukuran track & tema tidak berubah selama satu sesi geser: baca sekali.
+		const frame = { w: -1, h: -1, dark: false };
 
 		const tick = (now: number) => {
-			const dt = Math.min(0.032, Math.max(0.004, (now - lastFrameRef.current) / 1000));
+			const dt = Math.min(
+				0.032,
+				Math.max(0.004, (now - lastFrameRef.current) / 1000),
+			);
 			lastFrameRef.current = now;
 
 			const sp = springRef.current;
@@ -213,13 +255,16 @@ export function useLiquidGlassDrag({
 			const backdrop = backdropCanvasRef.current;
 
 			if (host && canvas && engine && backdrop) {
-				const hostRect = host.getBoundingClientRect();
 				const dpr = Math.min(2, window.devicePixelRatio || 1);
-				const isDark =
-					document.documentElement.classList.contains("dark") ||
-					document.documentElement.dataset.theme === "dark";
-				const w = hostRect.width + PAD_X * 2;
-				const h = hostRect.height + PAD_Y * 2;
+				if (frame.w < 0) {
+					const hostRect = host.getBoundingClientRect();
+					frame.w = hostRect.width + PAD_X * 2;
+					frame.h = hostRect.height + PAD_Y * 2;
+					frame.dark =
+						document.documentElement.classList.contains("dark") ||
+						document.documentElement.dataset.theme === "dark";
+				}
+				const { w, h, dark: isDark } = frame;
 
 				// Bulge +12% width and +36% height on horizontal bars (EISD exact)
 				const scaleW = axis === "x" ? 1 + 0.12 * lift : 1 + 0.14 * lift;
@@ -237,12 +282,11 @@ export function useLiquidGlassDrag({
 					halfW,
 					halfH,
 					radius:
-						axis === "y"
-							? Math.min(24, halfW, halfH)
-							: Math.min(halfW, halfH),
+						axis === "y" ? Math.min(24, halfW, halfH) : Math.min(halfW, halfH),
 					lift: Math.min(1, lift),
 					isDark,
 				});
+				markLensReady(true);
 			}
 
 			const settled =
@@ -254,6 +298,7 @@ export function useLiquidGlassDrag({
 
 			if (settled) {
 				sp.active = false;
+				markLensReady(false);
 				setIsLensActive(false);
 				setPreviewId(null);
 				setFallbackPos(null);
@@ -269,7 +314,7 @@ export function useLiquidGlassDrag({
 		};
 
 		rafRef.current = window.requestAnimationFrame(tick);
-	}, [axis, stopLoop]);
+	}, [axis, markLensReady, stopLoop]);
 
 	const updateTargetFromPointer = React.useCallback(
 		(clientX: number, clientY: number) => {
@@ -343,12 +388,20 @@ export function useLiquidGlassDrag({
 				// Capture after React commits lens-active state so active rail/tab colors normalize
 				window.requestAnimationFrame(() => {
 					if (!springRef.current.active) return;
-					void captureHostBackdrop(host, PAD_X, PAD_Y, dpr).then((captured) => {
-						backdropCanvasRef.current = captured;
-						if (springRef.current.active) {
-							runAnimationLoop();
-						}
-					});
+					captureHostBackdrop(host, PAD_X, PAD_Y, dpr)
+						.then((captured) => {
+							backdropCanvasRef.current = captured;
+							if (springRef.current.active) runAnimationLoop();
+						})
+						.catch(() => {
+							// Tangkapan gagal: jangan biarkan lensa menggantung tak terlihat.
+							springRef.current.active = false;
+							springRef.current.dragging = false;
+							springRef.current.targetLift = 0;
+							markLensReady(false);
+							setIsLensActive(false);
+							setPreviewId(null);
+						});
 				});
 			}
 		},
@@ -356,6 +409,7 @@ export function useLiquidGlassDrag({
 			activeId,
 			measureItemBounds,
 			pillBounds,
+			markLensReady,
 			runAnimationLoop,
 			updateTargetFromPointer,
 		],
@@ -490,7 +544,6 @@ export function useLiquidGlassDrag({
 	const lensCanvas = (
 		<canvas
 			ref={canvasRef}
-			aria-hidden="true"
 			data-glass-skip=""
 			data-testid="liquid-glass-canvas"
 			style={{
@@ -511,6 +564,7 @@ export function useLiquidGlassDrag({
 		setItemRef,
 		pillBounds,
 		isLensActive,
+		lensReady,
 		fallbackPos,
 		displayedId: isLensActive && previewId ? previewId : activeId,
 		suppressClickRef,

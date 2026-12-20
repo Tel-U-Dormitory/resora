@@ -1,9 +1,17 @@
 "use client";
 
-import { ChartBar } from "@phosphor-icons/react";
+import {
+	ChartBar,
+	DownloadSimple,
+	MagnifyingGlass,
+	Warning,
+} from "@phosphor-icons/react";
 import { Card, CardBody, CardHeader } from "@resora/ui/components/card";
 import { EmptyState } from "@resora/ui/components/empty-state";
 import { SelectField } from "@resora/ui/components/field";
+import { HeroPanel } from "@resora/ui/components/hero-panel";
+import { ListRow } from "@resora/ui/components/list-row";
+import { SearchFilterBar } from "@resora/ui/components/search-filter-bar";
 import { SkeletonRow } from "@resora/ui/components/skeleton";
 import {
 	Table,
@@ -13,10 +21,15 @@ import {
 	TableHeader,
 	TableRow,
 } from "@resora/ui/components/table";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import type { Route } from "next";
+import Link from "next/link";
 import * as React from "react";
 import { useAccess } from "@/components/providers";
 import { RouteGuard } from "@/components/route-guard";
+import { downloadCsv } from "@/lib/download";
+import { notify } from "@/lib/notify";
+import { hasPermission } from "@/lib/rbac";
 import { trpc } from "@/utils/trpc";
 
 export default function PoinKehadiranPage() {
@@ -31,35 +44,140 @@ export default function PoinKehadiranPage() {
 	const [selectedPeriodId, setSelectedPeriodId] = React.useState("");
 	const activePeriodId = selectedPeriodId || periods[0]?.periodId || "";
 
+	const queryClient = useQueryClient();
+	const [exporting, setExporting] = React.useState(false);
+	const canClassify = hasPermission(access, "events.scoring");
+
+	async function handleExport() {
+		setExporting(true);
+		try {
+			const file = await queryClient.fetchQuery({
+				...trpc.attendance.exportPointsCsv.queryOptions({
+					periodId: activePeriodId,
+				}),
+				staleTime: 0,
+			});
+			downloadCsv(file.filename, file.content);
+		} catch {
+			notify.error("Ekspor gagal. Periksa koneksi lalu coba lagi.");
+		} finally {
+			setExporting(false);
+		}
+	}
+
 	const recapQuery = useQuery({
 		...trpc.attendance.pointsRecap.queryOptions({ periodId: activePeriodId }),
 		enabled: Boolean(activePeriodId),
 		retry: false,
 	});
 
+	const [search, setSearch] = React.useState("");
+	const needle = search.trim().toLowerCase();
+	const rows = (recapQuery.data?.participants ?? []).filter(
+		(row) =>
+			!needle ||
+			`${row.name} ${row.currentBuildingName ?? ""}`
+				.toLowerCase()
+				.includes(needle),
+	);
+
+	const unclassified = (recapQuery.data?.events ?? []).filter(
+		(ev) => ev.scoringMode === null,
+	);
+
 	return (
 		<RouteGuard title="Poin kehadiran">
-			<div className="flex flex-col gap-5" data-testid="screen-ABS-12">
-				<h1 className="rs-text-display text-[var(--rs-ink)]">
-					Poin kehadiran
-					<span className="text-[var(--rs-accent)]" aria-hidden="true">
-						.
-					</span>
-				</h1>
+			<div
+				className="@container flex flex-col @min-[720px]:gap-6 gap-4"
+				data-testid="screen-ABS-12"
+			>
+				<HeroPanel
+					art="/assets/tile-penilaian.svg"
+					title="Poin kehadiran"
+					note="Poin kehadiran setiap SR pada periode menjabat."
+					menuLabel="Aksi poin kehadiran"
+					menu={
+						activePeriodId
+							? [
+									{
+										label: "Unduh CSV",
+										icon: <DownloadSimple size={18} />,
+										disabled: exporting,
+										testId: "points-export-csv",
+										onSelect: () => void handleExport(),
+									},
+								]
+							: []
+					}
+				/>
 
 				{periods.length > 0 && (
-					<div className="max-w-sm">
-						<SelectField
-							id="points-period"
-							label="Periode"
-							value={activePeriodId}
-							onChange={(e) => setSelectedPeriodId(e.target.value)}
-							options={periods.map((p) => ({
-								value: p.periodId,
-								label: p.name,
-							}))}
-						/>
+					<div className="flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
+						{periods.length > 1 ? (
+							<div className="w-full md:max-w-xs">
+								<SelectField
+									id="points-period"
+									label="Periode"
+									value={activePeriodId}
+									onChange={(e) => setSelectedPeriodId(e.target.value)}
+									options={periods.map((p) => ({
+										value: p.periodId,
+										label: p.name,
+									}))}
+								/>
+							</div>
+						) : (
+							<p className="rs-text-item text-[var(--rs-ink)]">
+								Periode {periods[0]?.name}
+							</p>
+						)}
+						<div className="md:w-96">
+							<SearchFilterBar
+								value={search}
+								onValueChange={setSearch}
+								ariaLabel="Cari SR"
+								placeholder="Cari nama atau gedung"
+							/>
+						</div>
 					</div>
+				)}
+
+				{unclassified.length > 0 && (
+					<Card
+						as="section"
+						aria-label="Kegiatan belum diklasifikasi"
+						data-testid="unclassified-events"
+					>
+						<CardHeader
+							eyebrow="PERLU TINDAKAN"
+							title={`${unclassified.length} kegiatan belum diklasifikasi`}
+							action={
+								<Warning
+									size={20}
+									weight="fill"
+									className="text-[var(--rs-warning-ink)]"
+									aria-hidden="true"
+								/>
+							}
+						/>
+						<CardBody className="grid gap-1">
+							<p className="rs-text-support mb-2 text-[var(--rs-ink-muted)]">
+								Kegiatan ini belum masuk perhitungan poin.
+								{canClassify
+									? " Buka kegiatan lalu pilih Dihitung atau Tidak dihitung."
+									: " KADEP HCO atau Superadmin perlu mengklasifikasikannya."}
+							</p>
+							{unclassified.map((ev) => (
+								<Link
+									key={ev.eventId}
+									href={`/kegiatan/${ev.eventId}` as Route}
+									className="rs-text-item rounded-rs-md px-2 py-2 text-[var(--rs-brand-ink)] hover:bg-[var(--rs-row-hover-bg)]"
+								>
+									{ev.title}
+								</Link>
+							))}
+						</CardBody>
+					</Card>
 				)}
 
 				{periodsQuery.isLoading || recapQuery.isLoading ? (
@@ -70,49 +188,65 @@ export default function PoinKehadiranPage() {
 				) : (recapQuery.data?.participants.length ?? 0) === 0 ? (
 					<EmptyState
 						illustration={<ChartBar size={44} weight="duotone" />}
-						title="Belum ada matriks poin kehadiran"
-						description="Matriks poin kehadiran Senior Resident akan muncul setelah periode memiliki kegiatan dinilai."
+						title="Belum ada poin kehadiran"
+						description="Poin kehadiran SR akan muncul setelah periode memiliki kegiatan dinilai."
+					/>
+				) : rows.length === 0 ? (
+					<EmptyState
+						illustration={<MagnifyingGlass size={40} />}
+						title="Tidak ada SR yang cocok"
+						description="Ubah kata kunci pencarian."
 					/>
 				) : (
-					<Table
-						caption="Matriks poin kehadiran Senior Resident"
-						toolbar={
-							<span className="rs-text-subhead text-[var(--rs-ink)]">
-								Keterangan: — tidak diundang · 0 belum hadir · angka = poin
-							</span>
-						}
-					>
-						<TableHeader>
-							<TableRow>
-								<TableHead>Nama</TableHead>
-								<TableHead>Gedung</TableHead>
-								<TableHead className="text-right">Hadir</TableHead>
-								<TableHead className="text-right">Total poin</TableHead>
-							</TableRow>
-						</TableHeader>
-						<TableBody>
-							{recapQuery.data?.participants.map((row) => (
-								<TableRow key={row.userId}>
-									<TableCell>{row.name}</TableCell>
-									<TableCell>{row.currentBuildingName ?? "—"}</TableCell>
-									<TableCell numeric>{row.attendedCount}</TableCell>
-									<TableCell numeric>{row.totalPoints}</TableCell>
-								</TableRow>
-							))}
-						</TableBody>
-					</Table>
+					<>
+						<div className="hidden md:block">
+							<Table caption="Poin kehadiran Senior Resident">
+								<TableHeader>
+									<TableRow>
+										<TableHead>Nama</TableHead>
+										<TableHead>Gedung</TableHead>
+										<TableHead className="text-right">Hadir</TableHead>
+										<TableHead className="text-right">Total poin</TableHead>
+										{unclassified.length > 0 && (
+											<TableHead className="text-right">
+												Belum diklasifikasi
+											</TableHead>
+										)}
+									</TableRow>
+								</TableHeader>
+								<TableBody>
+									{rows.map((row) => (
+										<TableRow key={row.userId}>
+											<TableCell>{row.name}</TableCell>
+											<TableCell>{row.currentBuildingName ?? "—"}</TableCell>
+											<TableCell numeric>{row.attendedCount}</TableCell>
+											<TableCell numeric>{row.totalPoints}</TableCell>
+											{unclassified.length > 0 && (
+												<TableCell numeric>{row.unclassifiedCount}</TableCell>
+											)}
+										</TableRow>
+									))}
+								</TableBody>
+							</Table>
+						</div>
+						<Card padding="none" className="md:hidden">
+							<div className="flex flex-col divide-y divide-[var(--rs-line)]">
+								{rows.map((row) => (
+									<ListRow
+										key={row.userId}
+										title={row.name}
+										meta={`${row.currentBuildingName ?? "—"} · hadir ${row.attendedCount}`}
+										trailing={
+											<span className="rs-text-item rs-tabular text-[var(--rs-ink)]">
+												{row.totalPoints}
+											</span>
+										}
+									/>
+								))}
+							</div>
+						</Card>
+					</>
 				)}
-
-				<Card>
-					<CardHeader eyebrow="LEGEND" title="Arti tanda pada matriks" />
-					<CardBody>
-						<p className="rs-text-callout text-[var(--rs-ink-muted)]">
-							Tanda <strong>—</strong> berarti tidak termasuk undangan,{" "}
-							<strong>0</strong> berarti tidak hadir atau terlambat tanpa izin,
-							dan angka menunjukkan poin kehadiran terhitung.
-						</p>
-					</CardBody>
-				</Card>
 			</div>
 		</RouteGuard>
 	);

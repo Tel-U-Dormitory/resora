@@ -15,6 +15,7 @@
 		"verify:attendance": "node scripts/verify-attendance.mjs"
 	},
 	"dependencies": {
+		"@phosphor-icons/react": "catalog:",
 		"@resora/api": "workspace:*",
 		"@resora/ui": "workspace:*",
 		"@swc/helpers": "^0.5.23",
@@ -28,7 +29,6 @@
 		"babel-plugin-react-compiler": "^1.0.0",
 		"better-auth": "catalog:",
 		"leaflet": "1.9.4",
-		"@phosphor-icons/react": "catalog:",
 		"next": "16.4.6",
 		"next-themes": "catalog:",
 		"qr-scanner": "1.4.2",
@@ -36,7 +36,6 @@
 		"react-apexcharts": "1.7.0",
 		"react-dom": "catalog:",
 		"sonner": "catalog:",
-		"styled-components": "^6.6.0",
 		"varlock": "catalog:",
 		"zod": "catalog:"
 	},

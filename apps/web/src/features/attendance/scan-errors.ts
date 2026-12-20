@@ -79,6 +79,15 @@ export function describeScanError(rawCode: string): ScanErrorPresentation {
 				recovery: "rescan",
 				recoveryLabel: "Pindai ulang",
 			};
+		case "INVALID_CODE":
+			return {
+				code: "INVALID_CODE",
+				title: "Kode tidak cocok",
+				detail:
+					"Kode berganti setiap 1 menit. Ketik kode yang sedang tampil di layar panitia.",
+				recovery: "rescan",
+				recoveryLabel: "Ketik ulang",
+			};
 		case "INVALID_QR":
 			return {
 				code: "INVALID_QR",
@@ -110,5 +119,25 @@ export function formatTimingLabel(timingClass: string): {
 	if (timingClass === "LATE") {
 		return { label: "Terlambat", tone: "warning" };
 	}
-	return { label: timingClass, tone: "neutral" };
+	const other: Record<string, string> = {
+		EARLY: "Lebih awal",
+		PRESENT: "Hadir",
+		EXCUSED: "Izin",
+		PENDING: "Belum scan",
+		ABSENT: "Tidak hadir",
+	};
+	return { label: other[timingClass] ?? "Tercatat", tone: "neutral" };
+}
+
+export function formatExcuseKindLabel(excuseKind: string): string {
+	switch (excuseKind) {
+		case "LATE_EXCUSED":
+			return "Izin terlambat";
+		case "ABSENT_5K":
+			return "Izin tidak hadir (5K)";
+		case "ABSENT_NON_5K":
+			return "Izin tidak hadir";
+		default:
+			return "Izin kehadiran";
+	}
 }

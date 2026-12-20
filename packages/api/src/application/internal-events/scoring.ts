@@ -10,6 +10,7 @@ import {
 	changeAttendanceScoringMode,
 } from "../../modules/events/events.public";
 import { canManageEventScoring } from "../../modules/identity/identity.public";
+import { notifyAttendanceDataChanged } from "../../utils/cache-invalidation";
 import { lockedEvent } from "./context";
 
 export async function setScoringMode(
@@ -26,7 +27,7 @@ export async function setScoringMode(
 			message: "SCORING_MODE_INPUT_INVALID",
 		});
 	const data = parsed.data;
-	return db.transaction(async (tx) => {
+	const result = await db.transaction(async (tx) => {
 		const { event, identity: live } = await lockedEvent(
 			tx,
 			data.eventId,
@@ -78,4 +79,8 @@ export async function setScoringMode(
 		});
 		return { scoringMode: data.scoringMode, changed: true };
 	});
+	if (result.changed) {
+		notifyAttendanceDataChanged();
+	}
+	return result;
 }

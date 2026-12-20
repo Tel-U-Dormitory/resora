@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowRight, IdentificationCard, Key } from "@phosphor-icons/react";
+import { IdentificationCard, Key } from "@phosphor-icons/react";
 import { Button } from "@resora/ui/components/button";
 import { Segmented } from "@resora/ui/components/segmented";
 import type { Route } from "next";
@@ -130,10 +130,10 @@ export default function MasukPage() {
 				/>
 			</div>
 
-			<h1 className="rs-text-display mt-6 mb-2 max-w-xs text-balance text-[var(--rs-ink)]">
+			<h1 className="rs-text-page-title mt-6 mb-2 max-w-xs text-balance text-[var(--rs-ink)]">
 				Masuk ke ruang kerja
 			</h1>
-			<p className="rs-text-subhead mb-7 max-w-xs font-medium text-[var(--rs-ink-muted)]">
+			<p className="rs-text-support mb-7 max-w-xs text-[var(--rs-ink-muted)]">
 				{activeMeta.description}
 			</p>
 
@@ -170,7 +170,7 @@ export default function MasukPage() {
 				<div className="mt-2.5 mb-5 flex justify-end">
 					<Link
 						href={"/lupa-password" as Route}
-						className="rs-text-footnote text-[var(--rs-brand-ink)] underline-offset-4 hover:underline"
+						className="rs-text-action text-[var(--rs-brand-ink)] underline-offset-4 hover:underline"
 					>
 						Lupa password?
 					</Link>
@@ -183,7 +183,6 @@ export default function MasukPage() {
 					block
 					loading={submitting}
 					loadingLabel="Memeriksa…"
-					trailingIcon={<ArrowRight size={18} />}
 				>
 					Masuk
 				</Button>

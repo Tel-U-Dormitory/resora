@@ -23,6 +23,7 @@ import {
 	syncSheetSourceSchema,
 	upsertSheetSourceSchema,
 } from "./penilaian.contracts";
+import { invalidatePeriodRecapCache } from "./penilaian-cache";
 import { evaluateGformBatch } from "./penilaian-import.service";
 import {
 	canManagePeriodGovernance,
@@ -559,7 +560,7 @@ export async function syncSheetSource(
 		sourceType: sourceRow.sourceType,
 	});
 
-	return db.transaction(async (tx) => {
+	const result = await db.transaction(async (tx) => {
 		const live = await getLiveOperationalIdentity(tx, identity.userId);
 		if (!live || !canManageRoutineEvaluation(live))
 			fail("FORBIDDEN", "HCO_REQUIRED");
@@ -674,4 +675,6 @@ export async function syncSheetSource(
 			...syncSummary,
 		};
 	});
+	invalidatePeriodRecapCache(sourceRow.evaluationPeriodId);
+	return result;
 }

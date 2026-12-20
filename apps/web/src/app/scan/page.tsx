@@ -2,37 +2,31 @@
 
 import {
 	ArrowClockwise,
-	Camera,
 	CheckCircle,
 	ClockCounterClockwise,
 	Copy,
 	Image as ImageIcon,
 	Info,
 	Key,
+	Lightning,
+	LightningSlash,
 	MapPin,
 	QrCode,
+	UserPlus,
 	WarningCircle,
+	X,
 } from "@phosphor-icons/react";
 import { Badge } from "@resora/ui/components/badge";
 import { Button } from "@resora/ui/components/button";
-import {
-	Card,
-	CardBody,
-	CardFooter,
-	CardHeader,
-} from "@resora/ui/components/card";
-import { EmptyState } from "@resora/ui/components/empty-state";
+import { CodeInput } from "@resora/ui/components/code-input";
 import { TextField } from "@resora/ui/components/field";
-import { ListRow } from "@resora/ui/components/list-row";
-import { Segmented } from "@resora/ui/components/segmented";
 import { Sheet } from "@resora/ui/components/sheet";
-import { SkeletonRow } from "@resora/ui/components/skeleton";
-import { Stepper, type StepStatus } from "@resora/ui/components/stepper";
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { cn } from "@resora/ui/lib/utils";
+import { useMutation } from "@tanstack/react-query";
 import type { Route } from "next";
 import { useRouter } from "next/navigation";
+import type QrScannerType from "qr-scanner";
 import * as React from "react";
-import { useAccess } from "@/components/providers";
 import { RouteGuard } from "@/components/route-guard";
 import {
 	describeScanError,
@@ -41,7 +35,17 @@ import {
 } from "@/features/attendance/public";
 import { trpc } from "@/utils/trpc";
 
-type ScanTab = "camera" | "manual" | "external";
+/**
+ * Scan kehadiran (ABS-01..04), layar penuh ala resora-v2:
+ * kamera langsung menyala saat halaman dibuka; mode bisa ditukar di bawah.
+ * - "event": anggota memindai QR kegiatan untuk dirinya sendiri.
+ * - "manual": kode 6 digit yang berganti tiap menit (tampil di panel HCO), atau token QR penuh.
+ * - "external": SR memindai QR personal peserta luar (backend B-1..B-3 belum ada).
+ */
+type ScanMode = "event" | "manual" | "external";
+type CamState = "starting" | "live" | "paused" | "denied" | "unavailable";
+type Phase = "scanning" | "locating" | "submitting" | "done" | "error";
+type Credential = { qrToken: string } | { code: string };
 
 interface CheckInSuccess {
 	status: "CHECKED_IN" | "ALREADY_CHECKED_IN";
@@ -58,204 +62,316 @@ interface DiagnosticSnapshot {
 	timestamp: string;
 }
 
-function requestCurrentLocation(): Promise<{
+interface Fix {
 	latitude: number;
 	longitude: number;
 	accuracyMeters: number;
 	sampledAt: number;
-}> {
+}
+
+const MODES: { value: ScanMode; label: string }[] = [
+	{ value: "event", label: "QR kegiatan" },
+	{ value: "manual", label: "Kode manual" },
+	{ value: "external", label: "Peserta luar" },
+];
+
+/** Lokasi dianggap segar selama 20 detik, jadi sampel pemanasan bisa langsung dipakai. */
+const FIX_MAX_AGE_MS = 20_000;
+
+function requestLocation(): Promise<Fix> {
 	return new Promise((resolve, reject) => {
 		if (typeof navigator === "undefined" || !navigator.geolocation) {
 			reject(new Error("GPS_DENIED"));
 			return;
 		}
 		navigator.geolocation.getCurrentPosition(
-			(pos) => {
+			(pos) =>
 				resolve({
 					latitude: pos.coords.latitude,
 					longitude: pos.coords.longitude,
 					accuracyMeters: pos.coords.accuracy,
 					sampledAt: pos.timestamp || Date.now(),
-				});
-			},
+				}),
 			() => reject(new Error("GPS_DENIED")),
 			{ enableHighAccuracy: true, timeout: 8000, maximumAge: 0 },
 		);
 	});
 }
 
-export default function ScanPage() {
+/** Gaya kaca Beranda: tanpa garis tepi; tepi dari pantulan cahaya + blur + bayangan. */
+const GLASS_CHIP =
+	"bg-[var(--rs-glass-bg-thick)] text-[var(--rs-ink)] shadow-[var(--rs-glass-highlight),var(--rs-shadow-1)] backdrop-blur-xl";
+const GLASS_CARD =
+	"rounded-rs-xl bg-[var(--rs-glass-card-bg)] text-[var(--rs-ink)] shadow-[var(--rs-glass-highlight),var(--rs-shadow-1)] backdrop-blur-xl";
+const ROUND_BTN = `${GLASS_CHIP} inline-flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-rs-full transition-transform duration-[var(--rs-dur-press)] active:scale-[0.94] disabled:cursor-default disabled:opacity-40`;
+const PILL_BTN = `${GLASS_CHIP} rs-text-action inline-flex h-11 cursor-pointer items-center justify-center gap-2 rounded-rs-full px-4 transition-transform duration-[var(--rs-dur-press)] active:scale-[0.96] disabled:cursor-default disabled:opacity-40`;
+
+function ScanScreen() {
 	const router = useRouter();
-	const { access } = useAccess();
-	const [tab, setTab] = React.useState<ScanTab>("camera");
+
+	const [mode, setMode] = React.useState<ScanMode>("event");
+	const [camState, setCamState] = React.useState<CamState>("starting");
+	const [hasFlash, setHasFlash] = React.useState(false);
+	const [flashOn, setFlashOn] = React.useState(false);
+	const [phase, setPhase] = React.useState<Phase>("scanning");
 	const [manualToken, setManualToken] = React.useState("");
-	const [pendingToken, setPendingToken] = React.useState<string | null>(null);
-	const [cameraActive, setCameraActive] = React.useState(false);
-	const [cameraMessage, setCameraMessage] = React.useState<string | null>(null);
-	const [permissionSheetOpen, setPermissionSheetOpen] = React.useState(false);
-	const [diagnosisOpen, setDiagnosisOpen] = React.useState(false);
-	const [copiedDiagnosis, setCopiedDiagnosis] = React.useState(false);
-	const [phase, setPhase] = React.useState<
-		"idle" | "locating" | "submitting" | "done" | "error"
-	>("idle");
-	const [successResult, setSuccessResult] =
-		React.useState<CheckInSuccess | null>(null);
-	const [errorResult, setErrorResult] =
-		React.useState<ScanErrorPresentation | null>(null);
+	const [manualCode, setManualCode] = React.useState("");
+	const [useFullToken, setUseFullToken] = React.useState(false);
+	const [pending, setPending] = React.useState<Credential | null>(null);
+	const [success, setSuccess] = React.useState<CheckInSuccess | null>(null);
+	const [error, setError] = React.useState<ScanErrorPresentation | null>(null);
+	const [externalToken, setExternalToken] = React.useState<string | null>(null);
 	const [diagnostic, setDiagnostic] = React.useState<DiagnosticSnapshot | null>(
 		null,
 	);
+	const [guideOpen, setGuideOpen] = React.useState(false);
+	const [diagnosisOpen, setDiagnosisOpen] = React.useState(false);
+	const [copied, setCopied] = React.useState(false);
 
 	const videoRef = React.useRef<HTMLVideoElement>(null);
-	const fileInputRef = React.useRef<HTMLInputElement>(null);
-	const startedAtRef = React.useRef<number>(Date.now());
-	const scannerRef = React.useRef<{ stop: () => void; destroy: () => void } | null>(
-		null,
-	);
+	const fileRef = React.useRef<HTMLInputElement>(null);
+	const scannerRef = React.useRef<QrScannerType | null>(null);
+	const generation = React.useRef(0);
+	const startedAt = React.useRef(Date.now());
+	const warmFix = React.useRef<Promise<Fix> | null>(null);
+	const modeRef = React.useRef(mode);
+	modeRef.current = mode;
 
-	const checkInMutation = useMutation(trpc.attendance.checkIn.mutationOptions());
-	const recentHistoryQuery = useQuery({
-		...trpc.attendance.ownHistory.queryOptions({ limit: 3, offset: 0 }),
-		enabled: access.authenticated,
-		retry: false,
-	});
+	const checkIn = useMutation(trpc.attendance.checkIn.mutationOptions());
 
-	const submitToken = React.useCallback(
-		async (token: string) => {
-			const cleaned = token.trim();
-			if (!cleaned) {
-				setErrorResult(describeScanError("INVALID_QR"));
-				setPhase("error");
-				return;
-			}
-			startedAtRef.current = Date.now();
-			setPendingToken(cleaned);
-			setSuccessResult(null);
-			setErrorResult(null);
-			setPhase("locating");
+	// Layar penuh: kunci gulir halaman di belakang kamera.
+	React.useEffect(() => {
+		const { style } = document.documentElement;
+		const previous = style.overflow;
+		style.overflow = "hidden";
+		return () => {
+			style.overflow = previous;
+		};
+	}, []);
 
-			let location: {
-				latitude: number;
-				longitude: number;
-				accuracyMeters: number;
-				sampledAt: number;
-			};
+	/* ---------------- Lokasi ---------------- */
+
+	const warmLocation = React.useCallback(() => {
+		const task = requestLocation();
+		task.catch(() => {});
+		warmFix.current = task;
+	}, []);
+
+	const freshLocation = async (): Promise<Fix> => {
+		const warm = warmFix.current;
+		warmFix.current = null;
+		if (warm) {
 			try {
-				location = await requestCurrentLocation();
+				const fix = await warm;
+				if (Date.now() - fix.sampledAt <= FIX_MAX_AGE_MS) return fix;
 			} catch {
-				const err = describeScanError("GPS_DENIED");
-				setErrorResult(err);
-				setDiagnostic({
-					code: err.code,
-					accuracyMeters: null,
-					sampleAgeSeconds: null,
-					timestamp: new Date().toISOString(),
-				});
-				setPhase("error");
-				return;
+				/* sampel pemanasan gagal: minta sampel baru di bawah */
 			}
+		}
+		return requestLocation();
+	};
 
-			const sampleAgeSeconds = Math.max(
-				0,
-				Math.round((Date.now() - location.sampledAt) / 1000),
-			);
-
-			if (location.accuracyMeters > 40) {
-				const err = describeScanError("GPS_INACCURATE");
-				setErrorResult(err);
-				setDiagnostic({
-					code: err.code,
-					accuracyMeters: Math.round(location.accuracyMeters),
-					sampleAgeSeconds,
-					timestamp: new Date().toISOString(),
-				});
-				setPhase("error");
-				return;
-			}
-
-			setPhase("submitting");
-			try {
-				const data = await checkInMutation.mutateAsync({
-					qrToken: cleaned,
-					location: {
-						latitude: location.latitude,
-						longitude: location.longitude,
-						accuracyMeters: location.accuracyMeters,
-					},
-				});
-				setSuccessResult({
-					status: data.status,
-					eventName: data.eventName,
-					attendanceAt: data.attendanceAt,
-					timingClass: data.timingClass,
-					elapsedMs: Date.now() - startedAtRef.current,
-				});
-				setDiagnostic({
-					code: data.status,
-					accuracyMeters: Math.round(location.accuracyMeters),
-					sampleAgeSeconds,
-					timestamp: new Date().toISOString(),
-				});
-				setPhase("done");
-				void recentHistoryQuery.refetch();
-			} catch (rawError) {
-				const code =
-					rawError instanceof Error ? rawError.message : "UNKNOWN_ERROR";
-				const err = describeScanError(code);
-				setErrorResult(err);
-				setDiagnostic({
-					code: err.code,
-					accuracyMeters: Math.round(location.accuracyMeters),
-					sampleAgeSeconds,
-					timestamp: new Date().toISOString(),
-				});
-				setPhase("error");
-			}
-		},
-		[checkInMutation, recentHistoryQuery.refetch],
-	);
+	/* ---------------- Kamera ---------------- */
 
 	const stopCamera = React.useCallback(() => {
+		generation.current++;
 		scannerRef.current?.stop();
 		scannerRef.current?.destroy();
 		scannerRef.current = null;
-		setCameraActive(false);
+		setFlashOn(false);
 	}, []);
 
-	React.useEffect(() => () => stopCamera(), [stopCamera]);
+	const decodedRef = React.useRef<(data: string) => void>(() => {});
 
-	async function startCamera() {
-		setCameraMessage(null);
-		if (!videoRef.current) return;
+	const startCamera = React.useCallback(async () => {
+		stopCamera();
+		const attempt = generation.current;
+		setCamState("starting");
+		if (
+			typeof window === "undefined" ||
+			!window.isSecureContext ||
+			!navigator.mediaDevices?.getUserMedia
+		) {
+			setCamState("unavailable");
+			return;
+		}
 		try {
 			const { default: QrScanner } = await import("qr-scanner");
+			if (attempt !== generation.current || !videoRef.current) return;
 			const scanner = new QrScanner(
 				videoRef.current,
 				(result) => {
-					stopCamera();
-					void submitToken(result.data);
+					if (attempt !== generation.current) return;
+					decodedRef.current(result.data);
 				},
-				{ preferredCamera: "environment", highlightScanRegion: true },
+				{
+					preferredCamera: "environment",
+					returnDetailedScanResult: true,
+					maxScansPerSecond: 8,
+				},
 			);
 			scannerRef.current = scanner;
 			await scanner.start();
-			setCameraActive(true);
-		} catch {
-			setCameraMessage(
-				"Kamera belum dapat dibuka di perangkat ini. Gunakan unggah gambar QR atau tab Kode manual.",
-			);
-			setCameraActive(false);
+			if (attempt !== generation.current) {
+				scanner.destroy();
+				return;
+			}
+			setCamState("live");
+			setHasFlash(await scanner.hasFlash().catch(() => false));
+		} catch (cause) {
+			if (attempt !== generation.current) return;
+			const denied =
+				(cause instanceof DOMException && cause.name === "NotAllowedError") ||
+				String(cause).toLowerCase().includes("permission");
+			setCamState(denied ? "denied" : "unavailable");
 		}
-	}
+	}, [stopCamera]);
 
-	async function handleGalleryUpload(
-		event: React.ChangeEvent<HTMLInputElement>,
-	) {
+	const pauseCamera = React.useCallback(() => {
+		stopCamera();
+		setCamState("paused");
+	}, [stopCamera]);
+
+	// Kamera langsung menyala saat halaman dibuka; lokasi dipanaskan bersamaan.
+	React.useEffect(() => {
+		void startCamera();
+		warmLocation();
+		return () => stopCamera();
+	}, [startCamera, stopCamera, warmLocation]);
+
+	/* ---------------- Pencatatan ---------------- */
+
+	const submitToken = (raw: string) => submit({ qrToken: raw.trim() });
+
+	const submit = async (credential: Credential) => {
+		if ("qrToken" in credential ? !credential.qrToken : !/^\d{6}$/.test(credential.code)) {
+			setError(describeScanError("qrToken" in credential ? "INVALID_QR" : "INVALID_CODE"));
+			setPhase("error");
+			return;
+		}
+		startedAt.current = Date.now();
+		setPending(credential);
+		setSuccess(null);
+		setError(null);
+		setPhase("locating");
+		try {
+			navigator.vibrate?.(40);
+		} catch {}
+
+		let fix: Fix;
+		try {
+			fix = await freshLocation();
+		} catch {
+			const err = describeScanError("GPS_DENIED");
+			setError(err);
+			setDiagnostic({
+				code: err.code,
+				accuracyMeters: null,
+				sampleAgeSeconds: null,
+				timestamp: new Date().toISOString(),
+			});
+			setPhase("error");
+			return;
+		}
+		const sampleAgeSeconds = Math.max(
+			0,
+			Math.round((Date.now() - fix.sampledAt) / 1000),
+		);
+		if (fix.accuracyMeters > 40) {
+			const err = describeScanError("GPS_INACCURATE");
+			setError(err);
+			setDiagnostic({
+				code: err.code,
+				accuracyMeters: Math.round(fix.accuracyMeters),
+				sampleAgeSeconds,
+				timestamp: new Date().toISOString(),
+			});
+			setPhase("error");
+			return;
+		}
+
+		setPhase("submitting");
+		try {
+			const data = await checkIn.mutateAsync({
+				...credential,
+				location: {
+					latitude: fix.latitude,
+					longitude: fix.longitude,
+					accuracyMeters: fix.accuracyMeters,
+				},
+			});
+			setSuccess({
+				status: data.status,
+				eventName: data.eventName,
+				attendanceAt: data.attendanceAt,
+				timingClass: data.timingClass,
+				elapsedMs: Date.now() - startedAt.current,
+			});
+			setDiagnostic({
+				code: data.status,
+				accuracyMeters: Math.round(fix.accuracyMeters),
+				sampleAgeSeconds,
+				timestamp: new Date().toISOString(),
+			});
+			setPhase("done");
+		} catch (rawError) {
+			const err = describeScanError(
+				rawError instanceof Error ? rawError.message : "UNKNOWN_ERROR",
+			);
+			setError(err);
+			setDiagnostic({
+				code: err.code,
+				accuracyMeters: Math.round(fix.accuracyMeters),
+				sampleAgeSeconds,
+				timestamp: new Date().toISOString(),
+			});
+			setPhase("error");
+		}
+	};
+
+	decodedRef.current = (data: string) => {
+		pauseCamera();
+		if (modeRef.current === "external") {
+			try {
+				navigator.vibrate?.(40);
+			} catch {}
+			setExternalToken(data);
+			return;
+		}
+		void submitToken(data);
+	};
+
+	const rescan = () => {
+		setPhase("scanning");
+		setSuccess(null);
+		setError(null);
+		setExternalToken(null);
+		setManualCode("");
+		warmLocation();
+		if (modeRef.current !== "manual") void startCamera();
+	};
+
+	const switchMode = (next: ScanMode) => {
+		if (next === mode) return;
+		setMode(next);
+		setExternalToken(null);
+		if (phase === "done" || phase === "error") {
+			setPhase("scanning");
+			setSuccess(null);
+			setError(null);
+		}
+		if (next === "manual") pauseCamera();
+		else if (camState !== "live") void startCamera();
+	};
+
+	const onGallery = async (event: React.ChangeEvent<HTMLInputElement>) => {
 		const file = event.target.files?.[0];
 		event.target.value = "";
 		if (!file) return;
-		if (file.size > 10 * 1024 * 1024) {
-			setCameraMessage("Ukuran gambar QR melebihi batas 10 MB.");
+		pauseCamera();
+		if (file.size > 10 * 1024 * 1024 || !file.type.startsWith("image/")) {
+			setError(describeScanError("INVALID_QR"));
+			setPhase("error");
 			return;
 		}
 		try {
@@ -263,16 +379,26 @@ export default function ScanPage() {
 			const result = await QrScanner.scanImage(file, {
 				returnDetailedScanResult: true,
 			});
-			await submitToken(result.data);
+			decodedRef.current(result.data);
 		} catch {
-			setErrorResult(describeScanError("INVALID_QR"));
+			setError(describeScanError("INVALID_QR"));
 			setPhase("error");
 		}
-	}
+	};
 
-	function handleCopyDiagnosis() {
-		if (!diagnostic || typeof navigator === "undefined" || !navigator.clipboard)
-			return;
+	const toggleFlash = async () => {
+		const scanner = scannerRef.current;
+		if (!scanner) return;
+		try {
+			await scanner.toggleFlash();
+			setFlashOn(scanner.isFlashOn());
+		} catch {
+			setHasFlash(false);
+		}
+	};
+
+	const copyDiagnosis = () => {
+		if (!diagnostic || !navigator.clipboard) return;
 		const text = [
 			`Kode: ${diagnostic.code}`,
 			`Akurasi GPS: ${diagnostic.accuracyMeters !== null ? `${diagnostic.accuracyMeters} m` : "—"}`,
@@ -280,489 +406,591 @@ export default function ScanPage() {
 			`Waktu: ${diagnostic.timestamp}`,
 		].join("\n");
 		void navigator.clipboard.writeText(text).then(() => {
-			setCopiedDiagnosis(true);
-			setTimeout(() => setCopiedDiagnosis(false), 1500);
+			setCopied(true);
+			setTimeout(() => setCopied(false), 1500);
 		});
-	}
+	};
 
-	const stepStatuses: readonly StepStatus[] = [
-		phase === "idle" ? "active" : "done",
-		phase === "locating"
-			? "active"
-			: phase === "submitting" || phase === "done"
-				? "done"
-				: "idle",
-		phase === "submitting" ? "active" : phase === "done" ? "done" : "idle",
-		phase === "done" ? "done" : "idle",
-	];
+	/* ---------------- Tampilan ---------------- */
+
+	const busy = phase === "locating" || phase === "submitting";
+	const showResult =
+		phase === "done" || phase === "error" || externalToken !== null;
+	const camBlocked = camState === "denied" || camState === "unavailable";
+	// Kamera hanya terlihat saat memindai; selebihnya latar Beranda + kartu kaca.
+	const cameraVisible =
+		mode !== "manual" &&
+		!showResult &&
+		(camState === "live" || camState === "starting");
+
+	const statusText = busy
+		? phase === "locating"
+			? "QR terbaca · memeriksa lokasi…"
+			: "Mencatat kehadiran…"
+		: camState === "starting"
+			? "Menyalakan kamera…"
+			: mode === "external"
+				? "Arahkan ke QR milik peserta luar"
+				: "Arahkan ke QR kegiatan";
 
 	return (
-		<RouteGuard title="Scan">
-			<div
-				className="flex flex-col gap-5"
-				data-testid="screen-ABS-01"
-			>
-				<div className="flex flex-wrap items-center justify-between gap-3">
-					<h1 className="rs-text-display text-[var(--rs-ink)]">
-						Scan
-						<span className="rs-heading-dot" aria-hidden="true">
-							.
-						</span>
-					</h1>
-					<Button
-						variant="secondary"
-						size="sm"
-						leadingIcon={<Info size={16} />}
-						onClick={() => setPermissionSheetOpen(true)}
-					>
-						Panduan izin
-					</Button>
-				</div>
-
-				<div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,0.9fr)] lg:items-start">
-					<div className="flex min-w-0 flex-col gap-5">
-						<Card padding="default" wash="brand">
-							<CardBody>
-								<Stepper
-									ariaLabel="Tahap pencatatan kehadiran"
-									steps={[
-										{ id: "qr", label: "QR", status: stepStatuses[0] ?? "idle" },
-										{
-											id: "gps",
-											label: "Lokasi",
-											status: stepStatuses[1] ?? "idle",
-										},
-										{
-											id: "verify",
-											label: "Periksa",
-											status: stepStatuses[2] ?? "idle",
-										},
-										{
-											id: "done",
-											label: "Hadir",
-											status: stepStatuses[3] ?? "idle",
-										},
-									]}
-								/>
-							</CardBody>
-						</Card>
-
-						<Segmented
-							ariaLabel="Mode pemindaian"
-							value={tab}
-							onValueChange={(next) => {
-								stopCamera();
-								setTab(next);
-							}}
-							options={[
-								{ value: "camera", label: "Kamera" },
-								{ value: "manual", label: "Kode manual" },
-								{ value: "external", label: "Peserta luar" },
-							]}
-						/>
-
-				{/* ABS-02: Hasil hadir (berhasil / sudah tercatat) */}
-				{phase === "done" && successResult && (
-					<Card data-testid="scan-result-success">
-						<CardHeader
-							eyebrow="ABSENSI TERCATAT"
-							title={
-								successResult.status === "ALREADY_CHECKED_IN"
-									? "Kehadiran kamu sudah tercatat sebelumnya"
-									: "Kehadiran kamu tercatat"
-							}
-							action={
-								<Badge
-									tone={formatTimingLabel(successResult.timingClass).tone}
-								>
-									{formatTimingLabel(successResult.timingClass).label}
-								</Badge>
-							}
-						/>
-						<CardBody>
-							<div className="flex items-start gap-3">
-								<CheckCircle
-									size={28}
-									weight="fill"
-									className="shrink-0 text-[var(--rs-success-ink)]"
-									aria-hidden="true"
-								/>
-								<div className="flex flex-col gap-1">
-									<p className="rs-text-headline text-[var(--rs-ink)]">
-										{successResult.eventName}
-									</p>
-									<p className="rs-text-footnote rs-tabular text-[var(--rs-ink-muted)]">
-										Tercatat pada{" "}
-										{new Date(successResult.attendanceAt).toLocaleString(
-											"id-ID",
-										)}{" "}
-										· {(successResult.elapsedMs / 1000).toFixed(1)} dtk
-									</p>
-								</div>
-							</div>
-						</CardBody>
-						<CardFooter>
-							<Button
-								variant="secondary"
-								onClick={() => {
-									setPhase("idle");
-									setSuccessResult(null);
-								}}
-							>
-								Pindai lagi
-							</Button>
-							<Button
-								variant="primary"
-								onClick={() =>
-									router.push("/kegiatan?segmen=riwayat" as Route)
-								}
-							>
-								Lihat riwayat
-							</Button>
-						</CardFooter>
-					</Card>
+		<main
+			className="fixed inset-0 z-0 overflow-hidden bg-[var(--rs-page)] [background:var(--rs-band)] text-[var(--rs-ink)]"
+			data-testid="screen-ABS-01"
+		>
+			{/* Kamera layar penuh */}
+			<video
+				ref={videoRef}
+				muted
+				playsInline
+				aria-label="Pratinjau kamera untuk memindai QR"
+				className={cn(
+					"absolute inset-0 size-full bg-black object-cover transition-opacity duration-300",
+					cameraVisible ? "opacity-100" : "opacity-0",
 				)}
+			/>
+			{cameraVisible && (
+				<div
+					aria-hidden="true"
+					className="pointer-events-none absolute inset-0"
+					style={{ backgroundImage: "var(--rs-scan-vignette)" }}
+				/>
+			)}
 
-				{/* ABS-03: Hasil belum berhasil */}
-				{phase === "error" && errorResult && (
-					<Card data-testid="scan-result-error">
-						<CardHeader
-							eyebrow="PERLU TINDAKAN"
-							title={errorResult.title}
-							action={<Badge tone="warning">{errorResult.code}</Badge>}
-						/>
-						<CardBody>
-							<div className="flex items-start gap-3">
-								<WarningCircle
-									size={28}
-									weight="fill"
-									className="shrink-0 text-[var(--rs-warning-ink)]"
-									aria-hidden="true"
-								/>
-								<p className="rs-text-callout text-[var(--rs-ink-muted)]">
-									{errorResult.detail}
-								</p>
-							</div>
-						</CardBody>
-						<CardFooter>
-							<Button
-								variant="ghost"
-								size="sm"
-								onClick={() => setDiagnosisOpen(true)}
-							>
-								Detail teknis
-							</Button>
-							{errorResult.recovery === "refresh_gps" && pendingToken ? (
-								<Button
-									variant="primary"
-									data-testid="btn-refresh-gps"
-									leadingIcon={<ArrowClockwise size={16} />}
-									onClick={() => void submitToken(pendingToken)}
-								>
-									{errorResult.recoveryLabel}
-								</Button>
-							) : errorResult.recovery === "open_history" ? (
-								<Button
-									variant="primary"
-									onClick={() =>
-										router.push("/kegiatan?segmen=riwayat" as Route)
-									}
-								>
-									{errorResult.recoveryLabel}
-								</Button>
-							) : (
-								<Button
-									variant="primary"
-									onClick={() => {
-										setPhase("idle");
-										setErrorResult(null);
-									}}
-								>
-									{errorResult.recoveryLabel}
-								</Button>
+			{/* Bar atas */}
+			<header className="absolute inset-x-0 top-0 z-10 flex items-center justify-between gap-3 px-4 pt-[max(env(safe-area-inset-top),1rem)]">
+				<button
+					type="button"
+					aria-label="Tutup scan"
+					onClick={() => {
+						stopCamera();
+						if (window.history.length > 1) router.back();
+						else router.push("/beranda" as Route);
+					}}
+					className={ROUND_BTN}
+				>
+					<X size={20} weight="bold" />
+				</button>
+				<h1
+					className={cn(
+						GLASS_CHIP,
+						"rs-text-title flex items-center gap-2 rounded-rs-full px-4 py-2.5",
+					)}
+				>
+					<span
+						aria-hidden="true"
+						className={cn(
+							"size-2 rounded-rs-full",
+							camState === "live"
+								? "bg-[var(--rs-success-ink)] shadow-[0_0_8px_var(--rs-success-ink)]"
+								: "bg-[var(--rs-ink-subtle)]",
+						)}
+					/>
+					{mode === "external" ? "Scan peserta luar" : "Scan kehadiran"}
+				</h1>
+				<div className="flex items-center gap-2">
+					{hasFlash && camState === "live" && (
+						<button
+							type="button"
+							aria-label={flashOn ? "Matikan senter" : "Nyalakan senter"}
+							aria-pressed={flashOn}
+							onClick={() => void toggleFlash()}
+							className={cn(
+								ROUND_BTN,
+								flashOn &&
+									"bg-[var(--rs-btn-primary-bg)] text-[var(--rs-btn-primary-fg)]",
 							)}
-						</CardFooter>
-					</Card>
-				)}
-
-				{/* ABS-01: Kamera QR */}
-				{tab === "camera" && (
-					<Card>
-						<CardHeader
-							eyebrow="PEMINDAI QR"
-							title="Arahkan kamera ke QR kegiatan"
-						/>
-						<CardBody>
-							<div className="relative overflow-hidden rounded-rs-lg border border-[var(--rs-line)] bg-[var(--rs-surface-2)]">
-								<video
-									ref={videoRef}
-									muted
-									playsInline
-									className="aspect-video w-full object-cover"
-								/>
-								{!cameraActive && (
-									<div className="absolute inset-0 flex flex-col items-center justify-center gap-3 p-4 text-center">
-										<QrCode
-											size={44}
-											weight="duotone"
-											className="text-[var(--rs-brand-ink)]"
-											aria-hidden="true"
-										/>
-										<p className="rs-text-callout max-w-sm text-[var(--rs-ink-muted)]">
-											{cameraMessage ??
-												"Tekan Buka kamera untuk memindai QR sesi kegiatan, atau pilih gambar QR dari galeri."}
-										</p>
-									</div>
-								)}
-							</div>
-							<input
-								ref={fileInputRef}
-								type="file"
-								accept="image/*"
-								className="sr-only"
-								aria-label="Pilih gambar QR dari galeri"
-								onChange={handleGalleryUpload}
-							/>
-						</CardBody>
-						<CardFooter>
-							<Button
-								variant="secondary"
-								leadingIcon={<ImageIcon size={18} />}
-								onClick={() => fileInputRef.current?.click()}
-							>
-								Dari galeri
-							</Button>
-							{cameraActive ? (
-								<Button variant="tonal" onClick={stopCamera}>
-									Tutup kamera
-								</Button>
+						>
+							{flashOn ? (
+								<Lightning size={20} weight="fill" />
 							) : (
+								<LightningSlash size={20} weight="bold" />
+							)}
+						</button>
+					)}
+					<button
+						type="button"
+						aria-label="Panduan izin kamera dan lokasi"
+						onClick={() => setGuideOpen(true)}
+						className={ROUND_BTN}
+					>
+						<Info size={20} weight="bold" />
+					</button>
+				</div>
+			</header>
+
+			{/* Bingkai pindai / pesan kamera */}
+			{mode !== "manual" && !showResult && (
+				<div className="absolute inset-x-0 top-[44%] flex -translate-y-1/2 flex-col items-center gap-4 px-8">
+					{camBlocked ? (
+						<div
+							className={cn(
+								GLASS_CARD,
+								"grid max-w-xs justify-items-center gap-3 p-5.5 text-center",
+							)}
+						>
+							<span className="grid size-14 place-items-center rounded-rs-full bg-[var(--rs-brand-tint)] text-[var(--rs-brand-ink)]">
+								<WarningCircle size={30} weight="fill" aria-hidden="true" />
+							</span>
+							<p className="rs-text-title">
+								{camState === "denied"
+									? "Izin kamera ditolak"
+									: "Kamera tidak tersedia"}
+							</p>
+							<p className="rs-text-support text-[var(--rs-ink-muted)]">
+								{camState === "denied"
+									? "Izinkan kamera untuk situs ini di pengaturan browser, lalu coba lagi."
+									: "Pakai gambar QR dari galeri atau masukkan kode manual."}
+							</p>
+							<div className="mt-1 flex flex-wrap justify-center gap-2">
 								<Button
-									variant="primary"
-									leadingIcon={<Camera size={18} />}
+									size="sm"
+									variant="secondary"
 									onClick={() => void startCamera()}
 								>
-									Buka kamera
+									Coba lagi
 								</Button>
+								<Button
+									size="sm"
+									variant="primary"
+									onClick={() => switchMode("manual")}
+								>
+									Kode manual
+								</Button>
+							</div>
+						</div>
+					) : (
+						<div
+							aria-hidden="true"
+							className={cn(
+								"relative aspect-square w-[min(68vw,17rem)] rounded-[1.75rem] shadow-[0_0_0_100vmax_rgba(0,0,0,0.35)]",
+								mode === "external"
+									? "text-[var(--rs-spot-gold-edge)]"
+									: "text-white",
 							)}
-						</CardFooter>
-					</Card>
-				)}
-
-				{/* ABS-01: Kode manual (token penuh ke backend + catatan jujur B-8) */}
-				{tab === "manual" && (
-					<Card>
-						<CardHeader
-							eyebrow="KODE MANUAL"
-							title="Tempel token QR kegiatan"
-						/>
-						<CardBody>
-							<form
-								onSubmit={(e) => {
-									e.preventDefault();
-									void submitToken(manualToken);
-								}}
-								className="flex flex-col gap-4"
-							>
-								<TextField
-									id="manual-qr-token"
-									name="qrToken"
-									label="Token QR"
-									placeholder="Tempel token QR dari panitia"
-									helper="Kode cadangan 5 karakter berputar belum tersedia di backend (backlog B-8). Gunakan token QR penuh."
-									leadingIcon={<Key size={18} />}
-									value={manualToken}
-									onChange={(e) => setManualToken(e.target.value)}
-									required
-								/>
-								<div className="flex justify-end">
-									<Button
-										type="submit"
-										variant="primary"
-										data-testid="btn-submit-manual-qr"
-										loading={phase === "locating" || phase === "submitting"}
-										loadingLabel="Mencatat…"
-									>
-										Catat hadir
-									</Button>
-								</div>
-							</form>
-						</CardBody>
-					</Card>
-				)}
-
-				{/* Peserta luar (B-1..B-3 belum ada di backend) */}
-				{tab === "external" && (
-					<EmptyState
-						illustration={<QrCode size={44} weight="duotone" />}
-						title="Pindai QR peserta luar belum tersedia"
-						description="Endpoint pendaftaran publik dan pemindaian QR personal peserta eksternal belum tersedia di backend (dicatat di docs-impl/backlog.md: B-1, B-2, B-3)."
-					/>
-				)}
-					</div>
-
-					<aside className="flex min-w-0 flex-col gap-5">
-						<Card wash="mint">
-							<CardHeader
-								eyebrow="RIWAYAT TERBARU"
-								title="Kehadiran terakhir"
-								action={
-									<Button
-										variant="ghost"
-										size="sm"
-										onClick={() =>
-											router.push("/kegiatan?segmen=riwayat" as Route)
-										}
-									>
-										Lihat semua
-									</Button>
-								}
-							/>
-							<CardBody>
-								{recentHistoryQuery.isLoading ? (
-									<div className="flex flex-col gap-2">
-										<SkeletonRow />
-										<SkeletonRow />
-									</div>
-								) : (recentHistoryQuery.data?.items?.length ?? 0) === 0 ? (
-									<p className="rs-text-callout text-[var(--rs-ink-muted)]">
-										Belum ada catatan kehadiran terbaru. Hasil pindai akan muncul di sini.
-									</p>
-								) : (
-									<div className="flex flex-col gap-1">
-										{recentHistoryQuery.data?.items?.map((item) => {
-											const timing = formatTimingLabel(
-												item.timingClass ?? item.presence,
-											);
-											const rowKey = item.attendanceId ?? item.event.id;
-											return (
-												<ListRow
-													key={rowKey}
-													leading={<ClockCounterClockwise size={18} />}
-													title={item.event.title}
-													meta={
-														item.attendanceAt
-															? new Date(item.attendanceAt).toLocaleString(
-																	"id-ID",
-																)
-															: new Date(item.event.startsAt).toLocaleString(
-																	"id-ID",
-																)
-													}
-													trailing={
-														<Badge tone={timing.tone}>{timing.label}</Badge>
-													}
-													onPress={() =>
-														router.push("/kegiatan?segmen=riwayat" as Route)
-													}
-												/>
-											);
-										})}
-									</div>
-								)}
-							</CardBody>
-						</Card>
-
-						<Card wash="blue">
-							<CardHeader
-								eyebrow="SYARAT HADIR"
-								title="Verifikasi lokasi dan QR"
-							/>
-							<CardBody>
-								<ul className="rs-text-footnote m-0 flex list-disc flex-col gap-2 pl-4 text-[var(--rs-ink-muted)]">
-									<li>Aktifkan Lokasi Tepat (akurasi GPS ≤ 40 meter).</li>
-									<li>Gunakan QR aktif dari panitia kegiatan yang sedang berlangsung.</li>
-									<li>Jika sinyal lemah, tekan Perbarui lokasi lalu ulangi sekali klik.</li>
-								</ul>
-							</CardBody>
-						</Card>
-					</aside>
-				</div>
-
-				{/* ABS-13: Pra-izin kamera & lokasi */}
-				<Sheet
-					open={permissionSheetOpen}
-					onOpenChange={setPermissionSheetOpen}
-					side="bottom"
-					title="Izin kamera dan lokasi"
-					description="Kamera dipakai membaca QR kegiatan, sedangkan Lokasi Tepat memastikan kamu berada di area kegiatan (akurasi ≤ 40 m)."
-					footer={
-						<Button
-							variant="primary"
-							onClick={() => setPermissionSheetOpen(false)}
 						>
-							Mengerti
-						</Button>
-					}
-				>
-					<div className="flex flex-col gap-3 rs-text-callout text-[var(--rs-ink-muted)]">
-						<div className="flex items-start gap-2.5">
-							<MapPin
-								size={20}
-								className="mt-0.5 shrink-0 text-[var(--rs-brand-ink)]"
-								aria-hidden="true"
-							/>
-							<p>
-								Di iPhone: buka Pengaturan › Privasi › Layanan Lokasi › Browser,
-								lalu aktifkan <strong>Lokasi Tepat</strong>.
+							{(["tl", "tr", "bl", "br"] as const).map((corner) => (
+								<span
+									key={corner}
+									className={cn(
+										"absolute size-10 border-current",
+										corner === "tl" &&
+											"top-0 left-0 rounded-tl-[1.75rem] border-t-4 border-l-4",
+										corner === "tr" &&
+											"top-0 right-0 rounded-tr-[1.75rem] border-t-4 border-r-4",
+										corner === "bl" &&
+											"bottom-0 left-0 rounded-bl-[1.75rem] border-b-4 border-l-4",
+										corner === "br" &&
+											"right-0 bottom-0 rounded-br-[1.75rem] border-r-4 border-b-4",
+									)}
+								/>
+							))}
+							{camState === "live" && !busy && <span className="rs-scan-line" />}
+							{busy && (
+								<span className="absolute inset-0 grid place-items-center">
+									<span className="size-10 animate-spin rounded-rs-full border-4 border-white/30 border-t-white" />
+								</span>
+							)}
+						</div>
+					)}
+					{!camBlocked && (
+						<p
+							role="status"
+							className={cn(
+								GLASS_CHIP,
+								"rs-text-support rounded-rs-full px-4 py-2 text-center",
+							)}
+						>
+							{statusText}
+						</p>
+					)}
+				</div>
+			)}
+
+			{/* Panel bawah: hasil / kode manual / kontrol */}
+			<div className="absolute inset-x-0 bottom-0 z-10 mx-auto flex w-full max-w-md flex-col gap-4 px-4 pb-[max(env(safe-area-inset-bottom),1.25rem)]">
+				{showResult ? (
+					<ResultPanel
+						success={phase === "done" ? success : null}
+						error={phase === "error" ? error : null}
+						externalToken={externalToken}
+						canRefreshGps={Boolean(pending)}
+						onRefreshGps={() => pending && void submit(pending)}
+						onRescan={rescan}
+						onHistory={() =>
+							router.push("/kegiatan?segmen=riwayat" as Route)
+						}
+						onDetails={() => setDiagnosisOpen(true)}
+						onDone={() => router.push("/beranda" as Route)}
+					/>
+				) : mode === "manual" ? (
+					<form
+						onSubmit={(e) => {
+							e.preventDefault();
+							void (useFullToken
+								? submitToken(manualToken)
+								: submit({ code: manualCode }));
+						}}
+						className={cn(GLASS_CARD, "grid gap-4 p-5")}
+					>
+						<div className="grid gap-1">
+							<h2 className="rs-text-card-title">
+								{useFullToken ? "Tempel token QR" : "Masukkan kode kehadiran"}
+							</h2>
+							<p className="rs-text-meta text-[var(--rs-ink-muted)]">
+								{useFullToken
+									? "Token lengkap dari panitia. Lokasi tetap diperiksa."
+									: "6 angka di layar panitia, berganti tiap 1 menit."}
 							</p>
 						</div>
-						<p>
-							Koordinat mentah tidak pernah ditampilkan di layar diagnosis dan
-							hanya dipakai untuk validasi kehadiran sesi ini.
+						{useFullToken ? (
+							<TextField
+								id="manual-qr-token"
+								name="qrToken"
+								label="Token QR"
+								placeholder="resora:v1:…"
+								leadingIcon={<Key size={18} />}
+								value={manualToken}
+								onChange={(e) => setManualToken(e.target.value)}
+								autoComplete="off"
+								required
+							/>
+						) : (
+							<CodeInput
+								id="manual-code"
+								label="Kode kehadiran 6 angka"
+								value={manualCode}
+								onValueChange={setManualCode}
+								onComplete={(code) => void submit({ code })}
+								disabled={busy}
+								autoFocus
+							/>
+						)}
+						<Button
+							type="submit"
+							variant="primary"
+							data-testid="btn-submit-manual-qr"
+							disabled={!useFullToken && manualCode.length < 6}
+							loading={busy}
+							loadingLabel={
+								phase === "locating" ? "Memeriksa lokasi…" : "Mencatat…"
+							}
+						>
+							Catat hadir
+						</Button>
+						<button
+							type="button"
+							onClick={() => setUseFullToken((v) => !v)}
+							className="rs-text-action w-fit cursor-pointer justify-self-center text-[var(--rs-brand-ink)]"
+						>
+							{useFullToken ? "Pakai kode 6 angka" : "Punya token QR lengkap?"}
+						</button>
+					</form>
+				) : null}
+
+				{/* Pilihan mode */}
+				{!showResult && (
+					<div
+						role="radiogroup"
+						aria-label="Mode pemindaian"
+						className={cn(GLASS_CHIP, "grid grid-cols-3 gap-1 rounded-rs-full p-1.5")}
+					>
+						{MODES.map((option) => (
+							<button
+								key={option.value}
+								type="button"
+								role="radio"
+								aria-checked={mode === option.value}
+								disabled={busy}
+								onClick={() => switchMode(option.value)}
+								className={cn(
+									"rs-text-chip min-h-10 cursor-pointer rounded-rs-full px-2 transition-colors",
+									mode === option.value
+										? "rs-text-chip-current bg-[var(--rs-surface)] text-[var(--rs-nav-active-fg)] shadow-[var(--rs-shadow-nav-pill)]"
+										: "text-[var(--rs-ink-muted)] hover:text-[var(--rs-ink)]",
+								)}
+							>
+								{option.label}
+							</button>
+						))}
+					</div>
+				)}
+
+				{/* Kontrol */}
+				{!showResult && mode !== "manual" && (
+					<div className="grid grid-cols-[1fr_auto_1fr] items-center gap-3">
+						<button
+							type="button"
+							onClick={() => fileRef.current?.click()}
+							disabled={busy}
+							className={cn(PILL_BTN, "justify-self-start")}
+						>
+							<ImageIcon size={18} weight="bold" aria-hidden="true" />
+							Galeri
+						</button>
+						<span
+							aria-hidden="true"
+							className={cn(
+								"grid size-18 place-items-center rounded-rs-full shadow-[var(--rs-glass-highlight),var(--rs-shadow-2)] ring-4 ring-[var(--rs-glass-bg-thick)]",
+								mode === "external"
+									? "bg-[var(--rs-spot-gold-cta-bg)] text-[var(--rs-spot-gold-cta-fg)]"
+									: "bg-[var(--rs-btn-primary-bg)] text-[var(--rs-btn-primary-fg)]",
+							)}
+						>
+							{mode === "external" ? (
+								<UserPlus size={28} weight="bold" />
+							) : (
+								<QrCode size={28} weight="bold" />
+							)}
+						</span>
+						<button
+							type="button"
+							onClick={() => router.push("/kegiatan?segmen=riwayat" as Route)}
+							className={cn(PILL_BTN, "justify-self-end")}
+						>
+							<ClockCounterClockwise size={18} weight="bold" aria-hidden="true" />
+							Riwayat
+						</button>
+					</div>
+				)}
+				<input
+					ref={fileRef}
+					type="file"
+					accept="image/*"
+					className="sr-only"
+					aria-label="Pilih gambar QR dari galeri"
+					onChange={onGallery}
+				/>
+			</div>
+
+			{/* ABS-13: Panduan izin kamera & lokasi */}
+			<Sheet
+				open={guideOpen}
+				onOpenChange={setGuideOpen}
+				side="bottom"
+				title="Izin kamera dan lokasi"
+				description="Kamera membaca QR. Lokasi Tepat memastikan kamu berada di area kegiatan (akurasi ≤ 40 m)."
+				footer={
+					<Button variant="primary" onClick={() => setGuideOpen(false)}>
+						Mengerti
+					</Button>
+				}
+			>
+				<ul className="rs-text-support flex flex-col gap-3 text-[var(--rs-ink-muted)]">
+					<li className="flex items-start gap-2.5">
+						<MapPin
+							size={20}
+							className="mt-0.5 shrink-0 text-[var(--rs-brand-ink)]"
+							aria-hidden="true"
+						/>
+						<span>
+							iPhone: Pengaturan › Privasi › Layanan Lokasi › Browser, aktifkan{" "}
+							<strong>Lokasi Tepat</strong>.
+						</span>
+					</li>
+					<li>Gunakan QR aktif dari kegiatan yang sedang berlangsung.</li>
+					<li>
+						Peserta luar: SR memindai QR personal milik peserta, bukan
+						sebaliknya.
+					</li>
+					<li>Koordinat mentah tidak pernah ditampilkan atau disimpan di layar.</li>
+				</ul>
+			</Sheet>
+
+			{/* ABS-04: Detail teknis */}
+			<Sheet
+				open={diagnosisOpen}
+				onOpenChange={setDiagnosisOpen}
+				side="bottom"
+				title="Detail teknis"
+				description="Salin informasi ini bila kamu perlu bantuan panitia HCO."
+				footer={
+					<>
+						<Button variant="secondary" onClick={() => setDiagnosisOpen(false)}>
+							Tutup
+						</Button>
+						<Button
+							variant="primary"
+							leadingIcon={<Copy size={16} />}
+							success={copied}
+							successLabel="Tersalin"
+							onClick={copyDiagnosis}
+						>
+							Salin diagnosis
+						</Button>
+					</>
+				}
+			>
+				<dl className="rs-text-support grid grid-cols-2 gap-3">
+					<dt className="text-[var(--rs-ink-muted)]">Kode status</dt>
+					<dd className="rs-text-item rs-tabular text-[var(--rs-ink)]">
+						{diagnostic?.code ?? "—"}
+					</dd>
+					<dt className="text-[var(--rs-ink-muted)]">Akurasi GPS</dt>
+					<dd className="rs-text-item rs-tabular text-[var(--rs-ink)]">
+						{diagnostic?.accuracyMeters != null
+							? `±${diagnostic.accuracyMeters} m`
+							: "—"}
+					</dd>
+					<dt className="text-[var(--rs-ink-muted)]">Umur sampel</dt>
+					<dd className="rs-text-item rs-tabular text-[var(--rs-ink)]">
+						{diagnostic?.sampleAgeSeconds != null
+							? `${diagnostic.sampleAgeSeconds} dtk`
+							: "—"}
+					</dd>
+				</dl>
+			</Sheet>
+		</main>
+	);
+}
+
+function ResultPanel({
+	success,
+	error,
+	externalToken,
+	canRefreshGps,
+	onRefreshGps,
+	onRescan,
+	onHistory,
+	onDetails,
+	onDone,
+}: {
+	success: CheckInSuccess | null;
+	error: ScanErrorPresentation | null;
+	externalToken: string | null;
+	canRefreshGps: boolean;
+	onRefreshGps: () => void;
+	onRescan: () => void;
+	onHistory: () => void;
+	onDetails: () => void;
+	onDone: () => void;
+}) {
+	const shell = cn(GLASS_CARD, "grid gap-4 p-5");
+
+	if (success) {
+		const timing = formatTimingLabel(success.timingClass);
+		return (
+			<section
+				className={shell}
+				data-testid="scan-result-success"
+				aria-live="polite"
+			>
+				<div className="flex items-start gap-3">
+					<span className="grid size-12 shrink-0 place-items-center rounded-rs-full bg-[var(--rs-success-bg)] text-[var(--rs-success-ink)]">
+						<CheckCircle size={28} weight="fill" aria-hidden="true" />
+					</span>
+					<div className="grid min-w-0 gap-1">
+						<h2 className="rs-text-card-title">
+							{success.status === "ALREADY_CHECKED_IN"
+								? "Sudah tercatat sebelumnya"
+								: "Kehadiran tercatat"}
+						</h2>
+						<p className="rs-text-item line-clamp-2">{success.eventName}</p>
+						<div className="rs-text-meta flex flex-wrap items-center gap-2 text-[var(--rs-ink-muted)]">
+							<Badge tone={timing.tone}>{timing.label}</Badge>
+							<span className="rs-tabular">
+								{new Date(success.attendanceAt).toLocaleTimeString("id-ID", {
+									hour: "2-digit",
+									minute: "2-digit",
+								})}{" "}
+								WIB
+							</span>
+						</div>
+					</div>
+				</div>
+				<div className="grid grid-cols-2 gap-2">
+					<Button variant="secondary" onClick={onHistory}>
+						Lihat riwayat
+					</Button>
+					<Button variant="primary" onClick={onDone}>
+						Selesai
+					</Button>
+				</div>
+			</section>
+		);
+	}
+
+	if (externalToken) {
+		return (
+			<section className={shell} data-testid="scan-result-external">
+				<div className="flex items-start gap-3">
+					<span className="grid size-12 shrink-0 place-items-center rounded-rs-full bg-[var(--rs-warning-bg)] text-[var(--rs-warning-ink)]">
+						<UserPlus size={26} weight="bold" aria-hidden="true" />
+					</span>
+					<div className="grid min-w-0 gap-1">
+						<h2 className="rs-text-card-title">QR peserta luar terbaca</h2>
+						<p className="rs-text-support text-[var(--rs-ink-muted)]">
+							Kehadiran peserta belum dicatat: pencatatan peserta luar belum
+							tersedia di server (backlog B-1–B-3).
 						</p>
 					</div>
-				</Sheet>
+				</div>
+				<Button variant="primary" onClick={onRescan}>
+					Pindai peserta berikutnya
+				</Button>
+			</section>
+		);
+	}
 
-				{/* ABS-04: Detail teknis / diagnosis */}
-				<Sheet
-					open={diagnosisOpen}
-					onOpenChange={setDiagnosisOpen}
-					side="bottom"
-					title="Detail teknis"
-					description="Salin informasi ini bila kamu perlu bantuan panitia HCO."
-					footer={
-						<>
-							<Button
-								variant="secondary"
-								onClick={() => setDiagnosisOpen(false)}
-							>
-								Tutup
-							</Button>
-							<Button
-								variant="primary"
-								leadingIcon={<Copy size={16} />}
-								success={copiedDiagnosis}
-								successLabel="Tersalin"
-								onClick={handleCopyDiagnosis}
-							>
-								Salin diagnosis
-							</Button>
-						</>
-					}
-				>
-					<dl className="grid grid-cols-2 gap-3 rs-text-callout">
-						<dt className="text-[var(--rs-ink-muted)]">Kode status</dt>
-						<dd className="rs-tabular font-bold text-[var(--rs-ink)]">
-							{diagnostic?.code ?? "—"}
-						</dd>
-						<dt className="text-[var(--rs-ink-muted)]">Akurasi GPS</dt>
-						<dd className="rs-tabular font-bold text-[var(--rs-ink)]">
-							{diagnostic?.accuracyMeters !== null &&
-							diagnostic?.accuracyMeters !== undefined
-								? `±${diagnostic.accuracyMeters} m`
-								: "—"}
-						</dd>
-						<dt className="text-[var(--rs-ink-muted)]">Umur sampel</dt>
-						<dd className="rs-tabular font-bold text-[var(--rs-ink)]">
-							{diagnostic?.sampleAgeSeconds !== null &&
-							diagnostic?.sampleAgeSeconds !== undefined
-								? `${diagnostic.sampleAgeSeconds} dtk`
-								: "—"}
-						</dd>
-					</dl>
-				</Sheet>
-			</div>
+	if (error) {
+		return (
+			<section
+				className={shell}
+				data-testid="scan-result-error"
+				aria-live="assertive"
+			>
+				<div className="flex items-start gap-3">
+					<span className="grid size-12 shrink-0 place-items-center rounded-rs-full bg-[var(--rs-warning-bg)] text-[var(--rs-warning-ink)]">
+						<WarningCircle size={28} weight="fill" aria-hidden="true" />
+					</span>
+					<div className="grid min-w-0 gap-1">
+						<h2 className="rs-text-card-title">{error.title}</h2>
+						<p className="rs-text-support text-[var(--rs-ink-muted)]">
+							{error.detail}
+						</p>
+						<button
+							type="button"
+							onClick={onDetails}
+							className="rs-text-action w-fit cursor-pointer text-[var(--rs-brand-ink)]"
+						>
+							Detail teknis
+						</button>
+					</div>
+				</div>
+				<div className="grid grid-cols-2 gap-2">
+					<Button variant="secondary" onClick={onRescan}>
+						Pindai ulang
+					</Button>
+					{error.recovery === "refresh_gps" && canRefreshGps ? (
+						<Button
+							variant="primary"
+							data-testid="btn-refresh-gps"
+							leadingIcon={<ArrowClockwise size={16} />}
+							onClick={onRefreshGps}
+						>
+							{error.recoveryLabel}
+						</Button>
+					) : error.recovery === "open_history" ? (
+						<Button variant="primary" onClick={onHistory}>
+							{error.recoveryLabel}
+						</Button>
+					) : (
+						<Button variant="primary" onClick={onRescan}>
+							{error.recoveryLabel}
+						</Button>
+					)}
+				</div>
+			</section>
+		);
+	}
+
+	return null;
+}
+
+export default function ScanPage() {
+	return (
+		<RouteGuard title="Scan" immersive>
+			<ScanScreen />
 		</RouteGuard>
 	);
 }

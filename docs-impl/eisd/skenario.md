@@ -1,5 +1,7 @@
 # EISD Practicum — Skenario Aksi → Respons (`skenario.md`)
 
+> **Arsip referensi pola EISD (17 Des 2026).** Penyebutan warna indigo/mint dan teks khusus asisten di bawah menggambarkan situs referensi, bukan token aktif RESORA. Untuk style & komponen aktif RESORA, ikuti `rencana-redesain-resora/05-Visual-Design-Specification.md` dan `packages/ui`.
+
 Sumber: `rencana-redesain-resora/02-Reference-Design-Analysis.md §14.5`, `05-Visual-Design-Specification.md §10`, dan `referensi-eisd/README.md` (observasi 17 Des 2026, akun asisten, hanya melihat tanpa mengubah data).
 Penanda wajib tiap baris: **`[terukur]`** = diamati langsung (`[O]`), **`[dari kode]`** = dibaca dari bundle/CSS (`[C]`), **`[dugaan]`** = inferensi / belum diuji langsung (`[I]`).
 

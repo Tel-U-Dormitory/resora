@@ -37,12 +37,14 @@ import {
 	listEventExcuseRequests,
 	listMyExcuseRequests,
 	manualCorrect,
+	manualExcuse,
 	manualInsert,
 	ownAttendanceDashboardSummary,
 	ownHistory,
 	pointsPeriods,
 	pointsRecap,
 	recap,
+	resolveSessionCode,
 	reviewExcuseRequest,
 	submitExcuseRequest,
 } from "../modules/attendance/attendance.public";
@@ -95,6 +97,10 @@ export const attendanceRouter = router({
 	manualInsert: protectedProcedure
 		.input(manualInsertSchema)
 		.mutation(({ ctx, input }) => manualInsert(ctx.db, ctx.identity, input)),
+	/** Izin tidak hadir (5K / non-5K) dicatat HCO: izin langsung disetujui. */
+	manualExcuse: protectedProcedure
+		.input(manualInsertSchema)
+		.mutation(({ ctx, input }) => manualExcuse(ctx.db, ctx.identity, input)),
 	manualCorrect: protectedProcedure
 		.input(manualCorrectSchema)
 		.mutation(({ ctx, input }) => manualCorrect(ctx.db, ctx.identity, input)),
@@ -147,10 +153,20 @@ export const attendanceRouter = router({
 		),
 	checkIn: protectedProcedure
 		.input(checkInSchema)
-		.mutation(({ ctx, input }) => {
+		.mutation(async ({ ctx, input }) => {
 			if (!ctx.qrSigningSecret)
 				throw new TRPCError({ code: "INTERNAL_SERVER_ERROR" });
-			return checkIn(ctx.db, ctx.identity, ctx.qrSigningSecret, input);
+			const qrToken =
+				input.qrToken ??
+				(input.code
+					? await resolveSessionCode(ctx.db, ctx.qrSigningSecret, input.code)
+					: null);
+			if (!qrToken)
+				throw new TRPCError({ code: "FORBIDDEN", message: "INVALID_CODE" });
+			return checkIn(ctx.db, ctx.identity, ctx.qrSigningSecret, {
+				qrToken,
+				location: input.location,
+			});
 		}),
 	list: protectedProcedure
 		.input(eventListSchema)

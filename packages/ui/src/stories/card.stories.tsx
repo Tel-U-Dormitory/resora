@@ -31,7 +31,7 @@ export const SemuaVarian: Story = {
 						}
 					/>
 					<CardBody>
-						<p className="rs-text-callout text-[var(--rs-ink-muted)]">
+						<p className="rs-text-support text-[var(--rs-ink-muted)]">
 							3 formulir penilaian menunggu pengisian sebelum batas waktu.
 						</p>
 					</CardBody>
@@ -45,10 +45,8 @@ export const SemuaVarian: Story = {
 				<Card interactive>
 					<CardHeader eyebrow="RINGKASAN" title="Kehadiran bulan ini" />
 					<CardBody>
-						<p className="rs-text-title-1 rs-tabular text-[var(--rs-ink)]">
-							92%
-						</p>
-						<p className="rs-text-footnote text-[var(--rs-ink-subtle)]">
+						<p className="rs-text-hero rs-tabular text-[var(--rs-ink)]">92%</p>
+						<p className="rs-text-meta text-[var(--rs-ink-subtle)]">
 							11 dari 12 kegiatan hadir tepat waktu.
 						</p>
 					</CardBody>

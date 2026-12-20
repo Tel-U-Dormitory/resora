@@ -359,7 +359,16 @@ async function main() {
 			fullPage: true,
 		});
 
-		// Verify Menu cepat popup opens as unified indigo glass card + Escape closes & restores focus
+		// Beranda HP 375 Light screenshot + Menu cepat + Hold-Drag Glass Lens Pill test
+		// (Menu cepat & BottomNav berada di Lapis 1; /scan kini layar fokus imersif)
+		await page.goto(`${baseUrl}/beranda`, { waitUntil: "networkidle" });
+		await page.waitForTimeout(450);
+		await page.screenshot({
+			path: join(screenshotDir, "eisd-parity-beranda-hp-light.png"),
+			fullPage: true,
+		});
+
+		// Verify Menu cepat popup opens + Escape closes & restores focus
 		const quickMenuBtn = page.getByRole("button", { name: "Menu cepat" });
 		await quickMenuBtn.click();
 		await page.getByRole("menu", { name: "Menu cepat" }).waitFor({ state: "visible" });
@@ -391,13 +400,6 @@ async function main() {
 		assert(focusRestored, "Escape on Menu cepat must restore focus to trigger");
 		console.info("✓ Menu cepat glass card opens & Escape restores focus");
 
-		// Beranda HP 375 Light screenshot + Hold-Drag Glass Lens Pill test
-		await page.goto(`${baseUrl}/beranda`, { waitUntil: "networkidle" });
-		await page.waitForTimeout(450);
-		await page.screenshot({
-			path: join(screenshotDir, "eisd-parity-beranda-hp-light.png"),
-			fullPage: true,
-		});
 		const navTrack = page.locator('nav[aria-label="Navigasi mobile"] .rs-glass-nav');
 		const berandaBox = await navTrack.getByRole("button", { name: "Beranda" }).boundingBox();
 		const kegiatanBox = await navTrack.getByRole("button", { name: "Kegiatan" }).boundingBox();
@@ -423,6 +425,31 @@ async function main() {
 		await page.waitForURL("**/kegiatan", { timeout: 5000 });
 		console.info("✓ BottomNav hold + drag glass lens switches to nearest tab (/kegiatan)");
 
+		// Segmented hold + drag liquid-glass pill on /kegiatan (Agenda -> Riwayat)
+		const kegSeg = page.locator('[role="tablist"]').first();
+		const agendaTabBox = await kegSeg.getByRole("tab").nth(0).boundingBox();
+		const riwayatTabBox = await kegSeg.getByRole("tab").nth(1).boundingBox();
+		assert(agendaTabBox && riwayatTabBox, "Kegiatan Segmented tabs must have bounding boxes");
+		await page.mouse.move(
+			agendaTabBox.x + agendaTabBox.width / 2,
+			agendaTabBox.y + agendaTabBox.height / 2,
+		);
+		await page.mouse.down();
+		await page.waitForTimeout(140);
+		await page.mouse.move(
+			riwayatTabBox.x + riwayatTabBox.width / 2,
+			riwayatTabBox.y + riwayatTabBox.height / 2,
+			{ steps: 8 },
+		);
+		const segDragging = await kegSeg.getAttribute("data-glass-dragging");
+		assert(segDragging === "true", "Hold + drag on Segmented must activate glass lens");
+		await page.waitForTimeout(160);
+		await page.screenshot({
+			path: join(screenshotDir, "eisd-parity-liquid-glass-segmented.png"),
+		});
+		await page.mouse.up();
+		console.info("✓ Segmented hold + drag glass lens switches tab on /kegiatan");
+
 		await page.goto(`${baseUrl}/scan`, { waitUntil: "networkidle" });
 		await page.waitForSelector('[data-testid="screen-ABS-01"]');
 
@@ -439,31 +466,10 @@ async function main() {
 		await page.keyboard.press("Escape");
 		await page.getByRole("dialog").waitFor({ state: "hidden" });
 
-		// Flow A: Segmented hold + drag liquid-glass pill (Kamera -> Kode manual) + Scan sukses (Target 07: <= 10s)
-		const segList = page.locator('[role="tablist"][aria-label="Mode pemindaian"]');
-		const camTabBox = await segList.getByRole("tab", { name: "Kamera" }).boundingBox();
-		const manualTabBox = await segList.getByRole("tab", { name: "Kode manual" }).boundingBox();
-		assert(camTabBox && manualTabBox, "Segmented tabs must have bounding boxes");
-		await page.mouse.move(
-			camTabBox.x + camTabBox.width / 2,
-			camTabBox.y + camTabBox.height / 2,
-		);
-		await page.mouse.down();
-		await page.waitForTimeout(140);
-		await page.mouse.move(
-			manualTabBox.x + manualTabBox.width / 2,
-			manualTabBox.y + manualTabBox.height / 2,
-			{ steps: 8 },
-		);
-		const segDragging = await segList.getAttribute("data-glass-dragging");
-		assert(segDragging === "true", "Hold + drag on Segmented must activate glass lens");
-		await page.waitForTimeout(160);
-		await page.screenshot({
-			path: join(screenshotDir, "eisd-parity-liquid-glass-segmented.png"),
-		});
-		await page.mouse.up();
+		// Flow A: Mode Kode manual -> token QR lengkap -> Scan sukses (Target 07: <= 10s)
+		await page.getByRole("radio", { name: "Kode manual" }).click();
+		await page.getByRole("button", { name: "Punya token QR lengkap?" }).click();
 		await page.waitForSelector("#manual-qr-token");
-		console.info("✓ Segmented hold + drag glass lens switches to Kode manual");
 		const t0 = Date.now();
 		await page.fill("#manual-qr-token", "valid-session-token-001");
 		await page.click('[data-testid="btn-submit-manual-qr"]');
@@ -475,13 +481,21 @@ async function main() {
 		);
 		console.info(`✓ Flow 1 (Scan sukses): ${elapsedMs}ms (target ≤10s)`);
 
-		// Flow B: Lokasi kurang akurat (>40m) -> Segarkan lokasi -> pulih 1 percobaan
-		await page.evaluate(() => {
+		// Reset to manual form for Flow B: Lokasi kurang akurat (>40m) -> Segarkan lokasi -> pulih 1 percobaan
+		await page.addInitScript(() => {
 			window.__mockGeoAccuracy = 75;
 		});
+		await page.goto(`${baseUrl}/scan`, { waitUntil: "networkidle" });
+		await page.waitForSelector('[data-testid="screen-ABS-01"]');
+		await page.getByRole("radio", { name: "Kode manual" }).click();
+		await page.getByRole("button", { name: "Punya token QR lengkap?" }).click();
+		await page.fill("#manual-qr-token", "valid-session-token-001");
 		await page.click('[data-testid="btn-submit-manual-qr"]');
 		await page.waitForSelector('[data-testid="scan-result-error"]');
 		await page.waitForSelector('[data-testid="btn-refresh-gps"]');
+		await page.addInitScript(() => {
+			window.__mockGeoAccuracy = 10;
+		});
 		await page.evaluate(() => {
 			window.__mockGeoAccuracy = 10;
 		});
@@ -491,6 +505,11 @@ async function main() {
 
 		// Flow C: Scan gagal (QR_EXPIRED) + Detail teknis sheet + Esc
 		checkInMode = "expired";
+		await page.goto(`${baseUrl}/scan`, { waitUntil: "networkidle" });
+		await page.waitForSelector('[data-testid="screen-ABS-01"]');
+		await page.getByRole("radio", { name: "Kode manual" }).click();
+		await page.getByRole("button", { name: "Punya token QR lengkap?" }).click();
+		await page.fill("#manual-qr-token", "valid-session-token-001");
 		await page.click('[data-testid="btn-submit-manual-qr"]');
 		await page.waitForSelector('[data-testid="scan-result-error"]');
 		const errText = await page
@@ -503,18 +522,21 @@ async function main() {
 		await page.getByRole("dialog").waitFor({ state: "hidden" });
 		console.info("✓ Flow 3 (Scan gagal + diagnosis sheet + Esc) passed");
 
-		// Flow D: Scan ganda (ALREADY_CHECKED_IN)
+		// Flow D: Scan ganda (ALREADY_CHECKED_IN) via 6-digit CodeInput
 		checkInMode = "duplicate";
-		await page.click('[data-testid="btn-submit-manual-qr"]');
+		await page.goto(`${baseUrl}/scan`, { waitUntil: "networkidle" });
+		await page.waitForSelector('[data-testid="screen-ABS-01"]');
+		await page.getByRole("radio", { name: "Kode manual" }).click();
+		await page.fill("#manual-code", "123456");
 		await page.waitForSelector('[data-testid="scan-result-success"]');
 		const dupText = await page
 			.locator('[data-testid="scan-result-success"]')
 			.innerText();
 		assert(
-			dupText.includes("sudah tercatat sebelumnya"),
+			dupText.toLowerCase().includes("sudah tercatat sebelumnya"),
 			`Duplicate message mismatch: ${dupText}`,
 		);
-		console.info("✓ Flow 4 (Scan ganda) passed");
+		console.info("✓ Flow 4 (Scan ganda via kode 6 angka) passed");
 
 		// Mode ringan check on /scan
 		await page.evaluate(() => {
@@ -522,10 +544,10 @@ async function main() {
 			document.documentElement.dataset.lite = "true";
 		});
 		const liteMetrics = await page.evaluate(() => {
-			const nav = document.querySelector(".rs-glass-nav");
+			const el = document.querySelector(".backdrop-blur-xl");
 			return {
-				blur: nav ? getComputedStyle(nav).backdropFilter : "none",
-				dur: nav ? getComputedStyle(nav).transitionDuration : "0s",
+				blur: el ? getComputedStyle(el).backdropFilter : "none",
+				dur: el ? getComputedStyle(el).transitionDuration : "0s",
 			};
 		});
 		assert(
@@ -886,7 +908,7 @@ async function main() {
 			.click();
 		await hcoPage
 			.locator('[data-testid="agenda-item-ev-done-1"]')
-			.getByText("Lihat rekap kehadiran")
+			.getByText("Lihat rekap")
 			.waitFor({ state: "visible", timeout: 3000 });
 		console.info("✓ Kegiatan EISD Agenda grouping & chevron expand strip work");
 		// Desktop Rail category flyout: verify sibling-mounted backdrop-blur over page content + axe
@@ -1013,15 +1035,15 @@ async function main() {
 			document.documentElement.dataset.theme = "dark";
 		});
 		await hcoPage.waitForTimeout(450);
-		const berandaDarkAxe = await new AxeBuilder({ page: hcoPage }).analyze();
-		assert(
-			berandaDarkAxe.violations.length === 0,
-			`Axe violations on /beranda dark: ${JSON.stringify(berandaDarkAxe.violations.map((v) => v.id))}`,
-		);
 		await hcoPage.screenshot({
 			path: join(screenshotDir, "eisd-parity-beranda-desktop-dark.png"),
 			fullPage: true,
 		});
+		const berandaDarkAxe = await new AxeBuilder({ page: hcoPage }).analyze();
+		assert(
+			berandaDarkAxe.violations.length === 0,
+			`Axe violations on /beranda dark: ${JSON.stringify(berandaDarkAxe.violations.map((v) => ({ id: v.id, nodes: v.nodes.map((n) => ({ t: n.target, s: n.any?.[0]?.message })) })))}`,
+		);
 		await hcoPage.evaluate(() => {
 			document.documentElement.classList.remove("dark");
 			document.documentElement.dataset.theme = "light";

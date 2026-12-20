@@ -21,6 +21,10 @@ import {
 import { eq, sql } from "drizzle-orm";
 import { migrate } from "drizzle-orm/node-postgres/migrator";
 import { appRouter } from "../../../../routers";
+import {
+	getPeriodRecapCacheStats,
+	resetPeriodRecapCacheStats,
+} from "../../penilaian-cache";
 
 function scratchTarget(value: string) {
 	const url = new URL(value);
@@ -343,11 +347,293 @@ const target = process.env.RESORA_PENILAIAN_TEST_DB_URL;
 			}>(
 				sql`SELECT relname, relrowsecurity FROM pg_class WHERE relname LIKE 'evaluation_%' AND relkind = 'r' ORDER BY relname`,
 			);
-			// 9 foundation tables + 3 custom-form tables (forms-prd §8).
-			expect(rls.rows.length).toBe(12);
+			// 9 foundation tables + 3 custom-form tables + 1 sheet-sources table.
+			expect(rls.rows.length).toBe(13);
 			for (const row of rls.rows) {
 				expect(row.relrowsecurity).toBe(true);
 			}
+		});
+
+		test("A-9: automatic active period derivation is idempotent, audited as SYSTEM, and supports dynamic setup/recalculation/cache", async () => {
+			resetPeriodRecapCacheStats();
+			const hcoCaller = makeCaller(ids.hcoKadep);
+			const rndKadepCaller = makeCaller(ids.rndKadep);
+			const rndSekdepCaller = makeCaller(ids.rndSekdep);
+			const rndMemberCaller = makeCaller(ids.rndMember);
+
+			// 1. Auto-period: calling listPeriods with zero evaluation periods derives 4 quarters from active SR tenure.
+			const [firstList, secondList] = await Promise.all([
+				rndMemberCaller.penilaian.listPeriods(),
+				hcoCaller.penilaian.listPeriods(),
+			]);
+			expect(firstList).toHaveLength(4);
+			expect(secondList).toHaveLength(4);
+			const activeAuto = secondList.find((p) => p.isActive);
+			expect(activeAuto).toBeDefined();
+			expect(activeAuto?.configVersion).toBe(1);
+
+			// Audited as SYSTEM (actorUserId = null -> actorName = "SYSTEM").
+			const autoAudits = await hcoCaller.penilaian.auditHistory({
+				evaluationPeriodId: activeAuto!.id,
+			});
+			expect(
+				autoAudits.some(
+					(a) =>
+						a.action === "PERIOD_AUTO_GENERATED" &&
+						a.actorUserId === null &&
+						a.actorName === "SYSTEM",
+				),
+			).toBe(true);
+
+			// 2. Auto event category derivation & uncategorized event reporting + periodBlockers as warnings.
+			const activeStarts = new Date(`${activeAuto!.startsOn}T09:00:00Z`);
+			const activeEnds = new Date(`${activeAuto!.startsOn}T11:00:00Z`);
+			const [building] = await db
+				.select()
+				.from(buildings)
+				.where(eq(buildings.code, "A"));
+			let weeklyAutoEventId = "";
+			let uncategorizedEventId = "";
+			await db.transaction(async (tx) => {
+				const [weeklyEvt] = await tx
+					.insert(events)
+					.values({
+						title: `${prefix} Olahraga Mingguan Asrama`,
+						createdByUserId: ids.hcoKadep,
+						startsAt: activeStarts,
+						endsAt: activeEnds,
+						status: "CLOSED",
+						visibility: "VISIBLE",
+						attendanceScoringMode: null, // Triggers periodBlockers warning without blocking display.
+						activityClassification: "REGULAR_EVENT",
+						organizationContext: "SR",
+						publishedAt: activeStarts,
+						closedAt: activeEnds,
+						rosterCriteria: {
+							allSr: true,
+							exclude: [],
+							include: [],
+							individuals: [],
+							inti: false,
+							kadep: false,
+							departments: [],
+						},
+					})
+					.returning();
+				weeklyAutoEventId = weeklyEvt!.id;
+
+				const [uncatEvt] = await tx
+					.insert(events)
+					.values({
+						title: `${prefix} Bakti Sosial Bersama`,
+						createdByUserId: ids.hcoKadep,
+						startsAt: activeStarts,
+						endsAt: activeEnds,
+						status: "CLOSED",
+						visibility: "VISIBLE",
+						attendanceScoringMode: "INCLUDED",
+						activityClassification: "REGULAR_EVENT",
+						organizationContext: "SR",
+						publishedAt: activeStarts,
+						closedAt: activeEnds,
+						rosterCriteria: {
+							allSr: true,
+							exclude: [],
+							include: [],
+							individuals: [],
+							inti: false,
+							kadep: false,
+							departments: [],
+						},
+					})
+					.returning();
+				uncategorizedEventId = uncatEvt!.id;
+
+				for (const evtId of [weeklyAutoEventId, uncategorizedEventId]) {
+					await tx.insert(attendanceSessions).values({
+						internalEventId: evtId,
+						centerLat: 0,
+						centerLng: 0,
+						status: "CLOSED",
+						activatedAt: activeStarts,
+						closedAt: activeEnds,
+						lateGraceMinutes: 15,
+					});
+					await tx.insert(eventParticipants).values([
+						{
+							eventId: evtId,
+							userId: ids.rndMember,
+							nim: "9901000005",
+							name: "Anggota RND Sintetis",
+							departmentCode: "RND",
+							positionCode: "ANGGOTA",
+							buildingCode: building!.code,
+							buildingName: building!.name,
+						},
+						{
+							eventId: evtId,
+							userId: ids.rndKadep,
+							nim: "9901000003",
+							name: "Kadep RND Sintetis",
+							departmentCode: "RND",
+							positionCode: "KADEP",
+							buildingCode: building!.code,
+							buildingName: building!.name,
+						},
+					]);
+				}
+			});
+
+			// Without manual setup, myEventTasks auto-categorizes the weekly event as WEEKLY.
+			const tasks = await rndKadepCaller.penilaian.myEventTasks({
+				evaluationPeriodId: activeAuto!.id,
+			});
+			expect(
+				tasks.some(
+					(t) => t.eventId === weeklyAutoEventId && t.category === "WEEKLY",
+				),
+			).toBe(true);
+			expect(tasks.some((t) => t.eventId === uncategorizedEventId)).toBe(false);
+
+			// Pre-final ownRecap is provisional, shows warnings & uncategorizedEvents without blocking display.
+			const ownBefore = await rndMemberCaller.penilaian.ownRecap({});
+			expect(ownBefore.status).toBe("SEMENTARA");
+			expect(ownBefore.provisional).toBe(true);
+			expect(ownBefore.completionPercentage).toBe(0);
+			expect(ownBefore.periodBlockers.length).toBeGreaterThan(0);
+			expect(
+				ownBefore.uncategorizedEvents.some(
+					(e) => e.eventId === uncategorizedEventId,
+				),
+			).toBe(true);
+			expect(ownBefore.recap?.detailed.evaluatorDetails).toBeNull();
+
+			// KADEP sees all-SR pre-final recap without evaluator identity/comments.
+			const kadepPreFinal = await rndKadepCaller.penilaian.recapList({
+				evaluationPeriodId: activeAuto!.id,
+			});
+			expect(kadepPreFinal.provisional).toBe(true);
+			expect(kadepPreFinal.rows).toHaveLength(6);
+
+			// Repeated live read hits per-period cache.
+			const hitsBefore = getPeriodRecapCacheStats().hits;
+			await hcoCaller.penilaian.recapList({
+				evaluationPeriodId: activeAuto!.id,
+			});
+			expect(getPeriodRecapCacheStats().hits).toBeGreaterThan(hitsBefore);
+
+			// 3. Submit department score -> single next request immediately reflects new score & higher completeness!
+			await rndKadepCaller.penilaian.submitDepartmentScore({
+				evaluationPeriodId: activeAuto!.id,
+				quarterNumber: activeAuto!.quarterNumber ?? 1,
+				targetUserId: ids.rndMember,
+				commitment: 80,
+				teamwork: 80,
+				attitude: 80,
+				contribution: 80,
+				comment: "Catatan rahasia departemen",
+			});
+
+			const ownAfterScore = await rndMemberCaller.penilaian.ownRecap({});
+			expect(ownAfterScore.provisional).toBe(true);
+			expect(ownAfterScore.completionPercentage).toBeGreaterThan(0);
+			expect(ownAfterScore.recap?.departmentWeighted).toBe(20); // 80 * 0.25 default
+			expect(ownAfterScore.recap?.detailed.evaluatorDetails).toBeNull();
+
+			// KADEP detail on rndMember also strips evaluator identity & comments.
+			const kadepDetail = await rndKadepCaller.penilaian.memberDetail({
+				evaluationPeriodId: activeAuto!.id,
+				targetUserId: ids.rndMember,
+			});
+			expect(kadepDetail.member.departmentWeighted).toBe(20);
+			expect(kadepDetail.member.detailed.evaluatorDetails).toBeNull();
+
+			// 4. Grant EVALUATION_SETUP_MANAGE to non-HCO SR (rndSekdep) -> change weights -> single request reflects new weighted score & configVersion!
+			await expect(
+				rndSekdepCaller.penilaian.updatePeriodConfig({
+					evaluationPeriodId: activeAuto!.id,
+					weightsConfig: {
+						annual: 0.25,
+						monthly: 0.1,
+						weekly: 0.1,
+						department: 0.4,
+						gform: 0.5,
+					},
+					reason: "Harus ditolak sebelum diberi hak",
+				}),
+			).rejects.toThrow();
+
+			await hcoCaller.identity.setAccountPermission({
+				userId: ids.rndSekdep,
+				permissionCode: "EVALUATION_SETUP_MANAGE",
+				enabled: true,
+			});
+			const sekdepCaps = await rndSekdepCaller.penilaian.myCapabilities();
+			expect(sekdepCaps.canManageEvaluationSetup).toBe(true);
+			expect(sekdepCaps.canManageGovernance).toBe(true);
+			expect(sekdepCaps.canViewComments).toBe(false);
+
+			const updatedPeriod = await rndSekdepCaller.penilaian.updatePeriodConfig({
+				evaluationPeriodId: activeAuto!.id,
+				weightsConfig: {
+					annual: 0.25,
+					monthly: 0.1,
+					weekly: 0.1,
+					department: 0.4,
+					gform: 0.5,
+				},
+				reason: "Naikkan bobot departemen ke 40%",
+			});
+			expect(updatedPeriod?.configVersion).toBe(2);
+
+			// Single request right after weight change immediately reflects 80 * 0.4 = 32 and configVersion 2!
+			const ownAfterWeight = await rndMemberCaller.penilaian.ownRecap({});
+			expect(ownAfterWeight.configVersion).toBe(2);
+			expect(ownAfterWeight.recap?.departmentWeighted).toBe(32);
+			expect(
+				ownAfterWeight.configHistory.some(
+					(h) => h.action === "PERIOD_CONFIG_UPDATED" && h.configVersion === 2,
+				),
+			).toBe(true);
+
+			// 5. Attendance mutation immediately invalidates cache and reflects in single request.
+			const attendanceBefore = ownAfterWeight.recap?.attendancePointsTotal ?? 0;
+			await hcoCaller.attendance.manualInsert({
+				eventId: uncategorizedEventId,
+				userId: ids.rndMember,
+				attendanceAt: activeStarts.toISOString(),
+				reason: "Uji invalidasi cache kehadiran",
+			});
+			const ownAfterAttendance = await rndMemberCaller.penilaian.ownRecap({});
+			expect(
+				ownAfterAttendance.recap?.attendancePointsTotal ?? 0,
+			).toBeGreaterThan(attendanceBefore);
+
+			// Classify the temporary test events so setScoringMode invalidation is exercised and subsequent lifecycle test stays isolated.
+			await hcoCaller.attendance.setScoringMode({
+				eventId: weeklyAutoEventId,
+				scoringMode: "EXCLUDED",
+			});
+			await hcoCaller.attendance.setScoringMode({
+				eventId: uncategorizedEventId,
+				scoringMode: "EXCLUDED",
+			});
+			const ownAfterClassify = await rndMemberCaller.penilaian.ownRecap({});
+			expect(ownAfterClassify.periodBlockers).toEqual([]);
+
+			// Revoke EVALUATION_SETUP_MANAGE -> rndSekdep loses governance immediately.
+			await hcoCaller.identity.setAccountPermission({
+				userId: ids.rndSekdep,
+				permissionCode: "EVALUATION_SETUP_MANAGE",
+				enabled: false,
+			});
+			await expect(
+				rndSekdepCaller.penilaian.updatePeriodConfig({
+					evaluationPeriodId: activeAuto!.id,
+					performanceThreshold: 70,
+					reason: "Harus ditolak setelah dicabut",
+				}),
+			).rejects.toThrow();
 		});
 
 		test("full evaluation lifecycle passes end-to-end with FR-EVAL-036 and immutability", async () => {
@@ -392,11 +678,14 @@ const target = process.env.RESORA_PENILAIAN_TEST_DB_URL;
 			});
 			expect(targets).toHaveLength(6);
 
-			// Regular SR cannot view pre-final recap.
+			// Regular SR sees provisional pre-final ownRecap without evaluator identity/comments (A-9).
 			const preFinalOwn = await rndMemberCaller.penilaian.ownRecap({
 				evaluationPeriodId: period.id,
 			});
-			expect(preFinalOwn.status).toBe("BELUM_FINAL");
+			expect(preFinalOwn.status).toBe("SEMENTARA");
+			expect(preFinalOwn.provisional).toBe(true);
+			expect(preFinalOwn.completionPercentage).toBe(0);
+			expect(preFinalOwn.recap?.detailed.evaluatorDetails).toBeNull();
 
 			// Score event across roster (hcoKadep scores everyone else; intiKetum scores hcoKadep).
 			const srIds = [

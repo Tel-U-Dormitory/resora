@@ -1,6 +1,5 @@
 "use client";
 
-import { CaretRight } from "@phosphor-icons/react";
 import { useLiquidGlassDrag } from "@resora/ui/lib/use-liquid-glass";
 import { cn } from "@resora/ui/lib/utils";
 import * as React from "react";
@@ -27,7 +26,6 @@ export interface RailProps {
 	bottomItem?: RailItem;
 	activeId: string;
 	onSelect: (id: string) => void;
-	expanded?: boolean;
 	ariaLabel?: string;
 	className?: string;
 }
@@ -45,7 +43,6 @@ export function Rail({
 	bottomItem,
 	activeId,
 	onSelect,
-	expanded = false,
 	ariaLabel = "Navigasi utama",
 	className,
 }: RailProps) {
@@ -157,20 +154,12 @@ export function Rail({
 				ref={asideRef}
 				aria-label={ariaLabel}
 				className={cn(
-					"rs-glass fixed top-4 bottom-4 left-4 z-40 flex flex-col items-center justify-between overflow-visible rounded-rs-2xl py-4",
-					expanded
-						? "w-[var(--rs-sidebar-w)] items-stretch px-3"
-						: "w-[var(--rs-rail-w)] px-2",
+					"rs-glass fixed top-4 bottom-4 left-4 z-40 flex w-[var(--rs-rail-w)] flex-col items-center justify-between overflow-visible rounded-rs-2xl px-2 py-4",
 					className,
 				)}
 			>
 				{/* Top logo */}
-				<div
-					className={cn(
-						"flex w-full shrink-0 items-center",
-						expanded ? "gap-3 px-2" : "justify-center",
-					)}
-				>
+				<div className="flex w-full shrink-0 items-center justify-center">
 					{logo}
 				</div>
 
@@ -220,11 +209,8 @@ export function Rail({
 											}
 										}}
 										className={cn(
-											"relative z-10 flex w-full cursor-pointer items-center rounded-rs-xl transition-[background-color,color,box-shadow,transform] duration-[var(--rs-dur-fast)] ease-[var(--rs-ease-out)]",
+											"relative z-10 flex min-h-15 w-full cursor-pointer flex-col items-center justify-center gap-1 rounded-rs-xl px-1.5 py-2 text-center transition-[background-color,color,box-shadow,transform] duration-[var(--rs-dur-fast)] ease-[var(--rs-ease-out)]",
 											!isLensActive && "active:scale-[0.96]",
-											expanded
-												? "min-h-11 justify-between gap-2.5 px-3 py-2 text-left"
-												: "min-h-15 flex-col justify-center gap-1 px-1.5 py-2 text-center",
 											isRealActive && !isLensActive
 												? "bg-[var(--rs-rail-active-bg)] text-[var(--rs-rail-active-fg)] shadow-[var(--rs-shadow-nav-pill)]"
 												: isFlyoutOpen && !isLensActive
@@ -234,34 +220,14 @@ export function Rail({
 														: "text-[var(--rs-ink-muted)] hover:bg-[var(--rs-surface)]/80 hover:text-[var(--rs-ink)]",
 										)}
 									>
-										<span
-											className={cn(
-												"inline-flex items-center",
-												expanded ? "gap-2.5" : "flex-col gap-1",
-											)}
-										>
+										<span className="inline-flex flex-col items-center gap-1">
 											<span aria-hidden="true">
 												{isActive && item.activeIcon
 													? item.activeIcon
 													: item.icon}
 											</span>
-											<span
-												className={
-													expanded
-														? "rs-text-subhead"
-														: "rs-text-caption font-semibold"
-												}
-											>
-												{item.label}
-											</span>
+											<span className="rs-text-nav">{item.label}</span>
 										</span>
-										{expanded && hasChildren && (
-											<CaretRight
-												size={14}
-												weight="bold"
-												aria-hidden="true"
-											/>
-										)}
 									</button>
 								</div>
 							);
@@ -282,10 +248,7 @@ export function Rail({
 							onSelect(bottomItem.id);
 						}}
 						className={cn(
-							"flex shrink-0 cursor-pointer items-center transition-[background-color,color,transform] duration-[var(--rs-dur-fast)] ease-[var(--rs-ease-out)] active:scale-[0.95]",
-							expanded
-								? "min-h-11 w-full gap-2.5 rounded-rs-xl px-3 py-2 text-left"
-								: "size-13 items-center justify-center rounded-rs-xl",
+							"flex size-13 shrink-0 cursor-pointer items-center justify-center rounded-rs-xl transition-[background-color,color,transform] duration-[var(--rs-dur-fast)] ease-[var(--rs-ease-out)] active:scale-[0.95]",
 							bottomItem.id === activePathOnly
 								? "bg-[var(--rs-rail-active-bg)] text-[var(--rs-rail-active-fg)] shadow-[var(--rs-shadow-nav-pill)]"
 								: "text-[var(--rs-ink-muted)] hover:bg-[var(--rs-surface)]/80 hover:text-[var(--rs-ink)]",
@@ -296,9 +259,6 @@ export function Rail({
 								? bottomItem.activeIcon
 								: bottomItem.icon}
 						</span>
-						{expanded && (
-							<span className="rs-text-subhead">{bottomItem.label}</span>
-						)}
 					</button>
 				)}
 			</aside>
@@ -311,9 +271,7 @@ export function Rail({
 					aria-label={`Submenu ${flyoutItem.label}`}
 					style={{
 						top: `${flyoutTop}px`,
-						left: expanded
-							? "calc(var(--rs-sidebar-w) + 28px)"
-							: "calc(var(--rs-rail-w) + 28px)",
+						left: "calc(var(--rs-rail-w) + 28px)",
 					}}
 					className="rs-glass-flyout rs-flyout-enter fixed z-50 w-66 rounded-rs-2xl p-3"
 				>
@@ -334,15 +292,16 @@ export function Rail({
 									key={child.id}
 									type="button"
 									role="menuitem"
+									aria-current={isChildActive ? "page" : undefined}
 									onClick={() => {
 										setFlyoutId(null);
 										onSelect(child.href ?? child.id);
 									}}
 									className={cn(
-										"flex min-h-12.5 w-full cursor-pointer items-center gap-3 rounded-rs-lg px-2 py-1.5 text-left rs-text-callout font-bold",
+										"rs-text-menu flex min-h-12.5 w-full cursor-pointer items-center gap-3 rounded-rs-lg px-2 py-1.5 text-left",
 										"transition-[background-color,transform] duration-[var(--rs-dur-press)] active:scale-[0.98]",
 										isChildActive
-											? "bg-[var(--rs-surface)]/85 text-[var(--rs-brand-ink)] shadow-[var(--rs-shadow-nav-pill)]"
+											? "rs-text-menu-current bg-[var(--rs-surface)]/85 text-[var(--rs-brand-ink)] shadow-[var(--rs-shadow-nav-pill)]"
 											: "text-[var(--rs-ink)] hover:bg-[var(--rs-surface)]/75",
 									)}
 								>

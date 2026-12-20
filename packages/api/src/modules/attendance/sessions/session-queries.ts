@@ -5,7 +5,7 @@ import {
 	attendanceSessions,
 	qrChallenges,
 } from "@resora/db/schema/attendance";
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq, inArray, ne, sql } from "drizzle-orm";
 
 import type { SessionFact } from "../session.types";
 
@@ -71,4 +71,21 @@ export async function currentChallenge(db: Db, sessionId: string) {
 				eq(qrChallenges.isCurrent, true),
 			),
 		);
+}
+
+export async function filterOpenSessionEventIds(
+	db: Db,
+	eventIds: readonly string[],
+): Promise<string[]> {
+	if (!eventIds.length) return [];
+	const rows = await db
+		.select({ eventId: attendanceSessions.internalEventId })
+		.from(attendanceSessions)
+		.where(
+			and(
+				inArray(attendanceSessions.internalEventId, [...eventIds]),
+				ne(attendanceSessions.status, "CLOSED"),
+			),
+		);
+	return rows.map((row) => row.eventId);
 }
