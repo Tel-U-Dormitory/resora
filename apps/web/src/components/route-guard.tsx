@@ -9,6 +9,7 @@ import { canAccessRoute } from "@/lib/rbac";
 import { ForbiddenView } from "./forbidden-view";
 import { useAccess } from "./providers";
 import { ResoraShell, type TrailItem } from "./resora-shell";
+import { useShell } from "./shell-host";
 
 export function RouteGuard({
 	title,
@@ -36,7 +37,19 @@ export function RouteGuard({
 		}
 	}, [access.authenticated, isLoading, router]);
 
-	if (isLoading || !access.authenticated) {
+	const ready = !isLoading && access.authenticated;
+	const allowed = ready && canAccessRoute(access, pathname);
+	const hosted = useShell(
+		!ready || (immersive && allowed)
+			? null
+			: {
+					title: allowed ? title : "Tidak berhak",
+					trail: allowed ? trail : undefined,
+					hideBottomNav: allowed ? hideBottomNav : false,
+				},
+	);
+
+	if (!ready) {
 		return (
 			<main className="mx-auto flex min-h-dvh max-w-3xl flex-col gap-4 px-4 py-8">
 				<Skeleton shape="line" className="h-8 w-40" />
@@ -48,9 +61,11 @@ export function RouteGuard({
 		);
 	}
 
-	const allowed = canAccessRoute(access, pathname);
-
 	if (immersive && allowed) return <>{children}</>;
+
+	const content = allowed ? children : <ForbiddenView />;
+	// Shell persisten dari ShellHost; fallback lama hanya bila tanpa host.
+	if (hosted) return <>{content}</>;
 
 	return (
 		<ResoraShell

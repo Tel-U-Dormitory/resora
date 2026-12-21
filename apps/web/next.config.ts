@@ -6,6 +6,8 @@ import type { NextConfig } from "next";
 import { getApiRewrites } from "./src/utils/api-rewrites";
 
 const nextConfig: NextConfig = {
+	// Uji e2e membangun ke folder terpisah agar tidak menimpa `.next` server dev.
+	distDir: process.env.RESORA_NEXT_DIST_DIR ?? ".next",
 	typedRoutes: true,
 	reactCompiler: true,
 	devIndicators: false,

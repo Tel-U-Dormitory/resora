@@ -6,7 +6,6 @@ import {
 	SquaresFour,
 	Trash,
 	UserPlus,
-	UsersThree,
 } from "@phosphor-icons/react";
 import { ActionMenu } from "@resora/ui/components/action-menu";
 import { Avatar } from "@resora/ui/components/avatar";
@@ -16,28 +15,35 @@ import { Card } from "@resora/ui/components/card";
 import { Chip } from "@resora/ui/components/chip";
 import { Dialog } from "@resora/ui/components/dialog";
 import { EmptyState } from "@resora/ui/components/empty-state";
-import {
-	SelectField,
-	TextAreaField,
-	TextField,
-} from "@resora/ui/components/field";
-import { HeroPanel } from "@resora/ui/components/hero-panel";
+import { TextAreaField, TextField } from "@resora/ui/components/field";
+import { ListPreview } from "@resora/ui/components/list-preview";
 import { ListRow } from "@resora/ui/components/list-row";
+import { LoadingBar } from "@resora/ui/components/loading-bar";
+import { ModuleHeader } from "@resora/ui/components/module-header";
 import { SearchFilterBar } from "@resora/ui/components/search-filter-bar";
 import { SectionCard } from "@resora/ui/components/section-card";
 import { Sheet } from "@resora/ui/components/sheet";
-import { SkeletonRow } from "@resora/ui/components/skeleton";
+import { Skeleton } from "@resora/ui/components/skeleton";
+import { StatusDot } from "@resora/ui/components/status-dot";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { Route } from "next";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import * as React from "react";
 import { adminErrorMessage } from "@/lib/admin-errors";
 import { notify } from "@/lib/notify";
 import { trpc } from "@/utils/trpc";
+import {
+	AddMembersSheet,
+	type CommitteeMember,
+	MemberSheet,
+} from "./member-sheets";
 
-const MAX_BULK = 30;
-/** Anggota yang tampil per divisi sebelum "Lihat lainnya". */
-const MEMBER_PREVIEW = 5;
+type View = "divisi" | "anggota";
+
+/** Anggota yang tampil per kartu divisi sebelum "Lihat n lainnya". */
+const MEMBER_PREVIEW = 3;
+/** Kolom cari anggota muncul bila anggota lebih dari ini. */
+const SEARCH_THRESHOLD = 8;
 
 export function CommitteeDetail({
 	committeeId,
@@ -47,7 +53,11 @@ export function CommitteeDetail({
 	onLoadedName?: (name: string) => void;
 }) {
 	const router = useRouter();
+	const pathname = usePathname();
+	const searchParams = useSearchParams();
 	const queryClient = useQueryClient();
+	const view: View =
+		searchParams.get("tampil") === "anggota" ? "anggota" : "divisi";
 	const detail = useQuery({
 		...trpc.committee.detail.queryOptions({ committeeId }),
 		retry: false,
@@ -81,9 +91,6 @@ export function CommitteeDetail({
 	const [name, setName] = React.useState("");
 	const [description, setDescription] = React.useState("");
 	const [confirmDelete, setConfirmDelete] = React.useState(false);
-	const [expandedDivisions, setExpandedDivisions] = React.useState<Set<string>>(
-		() => new Set(),
-	);
 	const [divisionDraft, setDivisionDraft] = React.useState<{
 		id: string | null;
 		name: string;
@@ -92,20 +99,25 @@ export function CommitteeDetail({
 		id: string;
 		name: string;
 	} | null>(null);
-	const [memberOpen, setMemberOpen] = React.useState(false);
-	const [targetDivision, setTargetDivision] = React.useState("");
-	const [position, setPosition] = React.useState("ANGGOTA");
+	const [addOpen, setAddOpen] = React.useState(false);
+	const [addDivision, setAddDivision] = React.useState("");
+	const [selected, setSelected] = React.useState<CommitteeMember | null>(null);
+	const [removing, setRemoving] = React.useState<CommitteeMember | null>(null);
 	const [search, setSearch] = React.useState("");
-	const [picked, setPicked] = React.useState<string[]>([]);
+	const [divisionFilter, setDivisionFilter] = React.useState<string | null>(
+		null,
+	);
+	const [positionFilter, setPositionFilter] = React.useState<string | null>(
+		null,
+	);
 	const [error, setError] = React.useState<string | null>(null);
 
-	const candidates = useQuery({
-		...trpc.committee.candidates.queryOptions({ committeeId, search }),
-		enabled: memberOpen && search.trim().length >= 2,
-		retry: false,
-	});
-
-	async function run(action: () => Promise<unknown>, done?: string) {
+	/** Menjalankan aksi; galat tampil di lembar yang terbuka, atau sebagai toast. */
+	async function run(
+		action: () => Promise<unknown>,
+		done?: string,
+		inSheet = true,
+	) {
 		setError(null);
 		try {
 			await action();
@@ -113,16 +125,31 @@ export function CommitteeDetail({
 			if (done) notify.success(done);
 			return true;
 		} catch (err) {
-			setError(adminErrorMessage(err));
+			const message = adminErrorMessage(err);
+			if (inSheet) setError(message);
+			else notify.error(message);
 			return false;
 		}
 	}
 
+	function setView(next: View) {
+		const params = new URLSearchParams(searchParams.toString());
+		if (next === "divisi") params.delete("tampil");
+		else params.set("tampil", next);
+		const qs = params.toString();
+		router.replace((qs ? `${pathname}?${qs}` : pathname) as Route, {
+			scroll: false,
+		});
+	}
+
 	if (detail.isLoading)
 		return (
-			<Card padding="none" className="p-2">
-				<SkeletonRow />
-				<SkeletonRow />
+			<Card className="flex flex-col gap-4" data-testid="screen-KEL-02">
+				<LoadingBar label="Memuat anggota kepanitiaan" />
+				<div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+					<Skeleton className="h-40" />
+					<Skeleton className="h-40" />
+				</div>
 			</Card>
 		);
 	if (!data)
@@ -141,35 +168,140 @@ export function CommitteeDetail({
 			/>
 		);
 
-	const positions = data.positionCatalog.filter((p) => p.isActive);
+	const positionRank = new Map(
+		data.positionCatalog.map((p, index) => [p.code, index]),
+	);
 	const positionLabel = (code: string) =>
 		data.positionCatalog.find((p) => p.code === code)?.label ?? code;
-	const firstDivision = data.divisions[0]?.id ?? "";
+	const divisionName = (id: string) =>
+		data.divisions.find((d) => d.id === id)?.name ?? "";
+	/** Jabatan inti (urutan katalog lebih awal) tampil lebih dulu. */
+	const byRank = (a: CommitteeMember, b: CommitteeMember) =>
+		(positionRank.get(a.positionCode) ?? 999) -
+			(positionRank.get(b.positionCode) ?? 999) ||
+		a.name.localeCompare(b.name, "id");
+	const members = [...data.members].sort(byRank);
+	const inactive = members.filter((m) => !m.eligible).length;
+	const divisionOptions = data.divisions.map((d) => ({
+		value: d.id,
+		label: d.name,
+	}));
+	const positionOptions = data.positionCatalog
+		.filter((p) => p.isActive)
+		.map((p) => ({ value: p.code, label: p.label }));
+	const usedPositions = data.positionCatalog.filter((p) =>
+		members.some((m) => m.positionCode === p.code),
+	);
+
+	const term = search.trim().toLowerCase();
+	const showSearch = members.length > SEARCH_THRESHOLD || term.length > 0;
+	const filtered = members.filter(
+		(m) =>
+			(!term ||
+				m.name.toLowerCase().includes(term) ||
+				m.nim.toLowerCase().includes(term)) &&
+			(view === "divisi" ||
+				!divisionFilter ||
+				m.divisionId === divisionFilter) &&
+			(view === "divisi" ||
+				!positionFilter ||
+				m.positionCode === positionFilter),
+	);
+	const flatList = view === "anggota" || term.length > 0;
+
+	function openAdd(divisionId?: string) {
+		setError(null);
+		setAddDivision(divisionId ?? data?.divisions[0]?.id ?? "");
+		setAddOpen(true);
+	}
+	function openDivision(draft: { id: string | null; name: string }) {
+		setError(null);
+		setDivisionDraft(draft);
+	}
+
+	const memberRow = (member: CommitteeMember, showDivision: boolean) => (
+		<ListRow
+			leading={<Avatar name={member.name} />}
+			title={member.name}
+			meta={
+				<span className="flex min-w-0 flex-wrap items-center gap-x-1.5">
+					<span>
+						{positionLabel(member.positionCode)}
+						{showDivision ? ` · ${divisionName(member.divisionId)}` : ""}
+					</span>
+					{!member.eligible && <StatusDot tone="warning" label="Tidak aktif" />}
+				</span>
+			}
+			trailing={
+				member.actorType === "DT" ? <Badge tone="info">DT</Badge> : undefined
+			}
+			showChevron
+			onPress={() => {
+				setError(null);
+				setSelected(member);
+			}}
+			data-testid="committee-member-row"
+		/>
+	);
+
+	const hasDivisions = data.divisions.length > 0;
 
 	return (
 		<div
 			className="@container flex flex-col @min-[720px]:gap-6 gap-4"
 			data-testid="screen-KEL-02"
 		>
-			<HeroPanel
-				eyebrow="Kepanitiaan"
+			<ModuleHeader
 				title={data.name}
-				note={data.description || undefined}
-				art="/assets/tile-jabatan.svg"
-				chips={[
-					{
-						key: "divisi",
-						icon: <SquaresFour size={14} weight="bold" />,
-						label: `${data.divisions.length} divisi`,
-					},
-					{
-						key: "anggota",
-						icon: <UsersThree size={14} weight="bold" />,
-						label: `${data.members.length} anggota`,
-					},
-				]}
-				menuLabel="Aksi kepanitiaan"
+				meta={[
+					`${data.divisions.length} divisi`,
+					`${members.length} anggota`,
+					inactive > 0 ? `${inactive} tidak aktif` : null,
+				]
+					.filter(Boolean)
+					.join(" · ")}
+				onBack={() => router.push("/kelola/kepanitiaan" as Route)}
+				backLabel="Kembali ke daftar kepanitiaan"
+				tabs={
+					hasDivisions
+						? [
+								{ value: "divisi", label: "Per divisi", shortLabel: "Divisi" },
+								{
+									value: "anggota",
+									label: "Semua anggota",
+									shortLabel: "Anggota",
+								},
+							]
+						: undefined
+				}
+				activeTab={view}
+				onTabChange={setView}
+				tabsLabel="Tampilan anggota"
+				primaryAction={
+					hasDivisions
+						? {
+								label: "Tambah anggota",
+								icon: <UserPlus size={18} weight="bold" />,
+								onClick: () => openAdd(),
+								testId: "committee-member-add",
+							}
+						: {
+								label: "Tambah divisi",
+								icon: <Plus size={18} weight="bold" />,
+								onClick: () => openDivision({ id: null, name: "" }),
+								testId: "committee-division-add",
+							}
+				}
 				menu={[
+					...(hasDivisions
+						? [
+								{
+									label: "Tambah divisi",
+									icon: <SquaresFour size={18} />,
+									onSelect: () => openDivision({ id: null, name: "" }),
+								},
+							]
+						: []),
 					{
 						label: "Ubah kepanitiaan",
 						icon: <PencilSimpleLine size={18} />,
@@ -183,201 +315,230 @@ export function CommitteeDetail({
 					{
 						label: "Hapus kepanitiaan",
 						icon: <Trash size={18} />,
-						tone: "danger",
-						onSelect: () => {
-							setError(null);
-							setConfirmDelete(true);
-						},
+						tone: "danger" as const,
+						onSelect: () => setConfirmDelete(true),
 					},
 				]}
-				actions={
-					<>
-						<Button
-							variant="secondary"
-							leadingIcon={<UserPlus size={18} weight="bold" />}
-							disabled={data.divisions.length === 0}
-							onClick={() => {
-								setError(null);
-								setTargetDivision(firstDivision);
-								setPicked([]);
-								setSearch("");
-								setMemberOpen(true);
-							}}
-						>
-							Anggota
-						</Button>
-						<Button
-							variant="secondary"
-							leadingIcon={<Plus size={18} weight="bold" />}
-							onClick={() => {
-								setError(null);
-								setDivisionDraft({ id: null, name: "" });
-							}}
-						>
-							Divisi
-						</Button>
-					</>
-				}
+				menuLabel="Aksi kepanitiaan"
+				testId="committee-header"
 			/>
 
-			{error && !editOpen && !memberOpen && !divisionDraft && (
-				<p
-					role="alert"
-					className="rs-text-meta rounded-rs-md bg-[var(--rs-danger-bg)] px-3.5 py-2.5 text-[var(--rs-danger-ink)]"
-				>
-					{error}
-				</p>
-			)}
-
-			{data.divisions.length === 0 ? (
-				<EmptyState
-					art="/assets/tile-jabatan.svg"
-					title="Belum ada divisi"
-					description="Tambahkan divisi dulu, lalu masukkan anggota ke divisinya."
-				/>
-			) : (
-				<div className="grid @min-[900px]:grid-cols-2 items-start @min-[720px]:gap-6 gap-4">
-					{data.divisions.map((division) => {
-						const members = data.members.filter(
-							(m) => m.divisionId === division.id,
-						);
-						const expanded = expandedDivisions.has(division.id);
-						const shown = expanded ? members : members.slice(0, MEMBER_PREVIEW);
-						return (
-							<SectionCard
-								key={division.id}
-								aria-label={`Divisi ${division.name}`}
-								data-testid={`division-${division.name}`}
-								title={division.name}
-								meta={`${members.length} anggota`}
-								trailing={
-									<ActionMenu
-										label={`Aksi divisi ${division.name}`}
-										items={[
-											{
-												label: "Ubah nama",
-												icon: <PencilSimpleLine size={18} />,
-												onSelect: () => {
-													setError(null);
-													setDivisionDraft({
-														id: division.id,
-														name: division.name,
-													});
-												},
-											},
-											{
-												label: "Hapus divisi",
-												icon: <Trash size={18} />,
-												tone: "danger",
-												onSelect: () => {
-													setError(null);
-													setDivisionDelete({
-														id: division.id,
-														name: division.name,
-													});
-												},
-											},
-										]}
-									/>
-								}
+			{!hasDivisions ? (
+				<Card>
+					<EmptyState
+						art="/assets/tile-jabatan.svg"
+						title="Belum ada divisi"
+						description="Tambahkan divisi dulu, lalu masukkan anggota ke divisinya."
+						action={
+							<Button
+								variant="primary"
+								leadingIcon={<Plus size={18} weight="bold" />}
+								onClick={() => openDivision({ id: null, name: "" })}
 							>
-								{members.length === 0 ? (
-									<p className="rs-text-support py-2 text-[var(--rs-ink-muted)]">
-										Belum ada anggota di divisi ini.
-									</p>
-								) : (
-									<ul className="-mx-2 flex flex-col">
-										{shown.map((member) => (
-											<li
-												key={member.userId}
-												className="[&+&]:border-[var(--rs-line)] [&+&]:border-t"
-											>
-												<ListRow
-													leading={<Avatar name={member.name} />}
-													title={member.name}
-													meta={
-														<span className="flex flex-wrap items-center gap-x-1.5 gap-y-1">
-															<strong className="font-[inherit] text-[var(--rs-brand-ink)]">
-																{positionLabel(member.positionCode)}
-															</strong>
-															<span>· {member.nim}</span>
-															{!member.eligible && (
-																<Badge tone="warning">Tidak aktif</Badge>
-															)}
-															{member.actorType === "DT" && (
-																<Badge tone="info">DT</Badge>
-															)}
-														</span>
-													}
-													trailing={
-														<ActionMenu
-															label={`Aksi untuk ${member.name}`}
-															items={[
-																...positions
-																	.filter((p) => p.code !== member.positionCode)
-																	.slice(0, 6)
-																	.map((p) => ({
-																		label: `Jadikan ${p.label}`,
-																		onSelect: () =>
-																			void run(
-																				() =>
-																					updateMember.mutateAsync({
-																						committeeId,
-																						userId: member.userId,
-																						divisionId: member.divisionId,
-																						positionCode: p.code,
-																					}),
-																				"Jabatan diperbarui.",
-																			),
-																	})),
-																{
-																	label: "Keluarkan",
-																	icon: <Trash size={18} />,
-																	tone: "danger" as const,
-																	onSelect: () =>
-																		void run(
-																			() =>
-																				removeMember.mutateAsync({
-																					committeeId,
-																					userId: member.userId,
-																				}),
-																			"Anggota dikeluarkan.",
-																		),
-																},
-															]}
-														/>
-													}
-												/>
-											</li>
-										))}
-									</ul>
-								)}
-								{members.length > MEMBER_PREVIEW && (
-									<Button
-										variant="ghost"
-										size="sm"
-										block
-										className="mt-2"
-										aria-expanded={expanded}
-										onClick={() =>
-											setExpandedDivisions((prev) => {
-												const next = new Set(prev);
-												if (next.has(division.id)) next.delete(division.id);
-												else next.add(division.id);
-												return next;
-											})
+								Tambah divisi
+							</Button>
+						}
+					/>
+				</Card>
+			) : (
+				<>
+					{(showSearch || view === "anggota") && (
+						<div className="flex flex-col gap-2">
+							{showSearch && (
+								<SearchFilterBar
+									id="committee-member-search"
+									ariaLabel="Cari anggota"
+									placeholder="Cari nama atau NIM…"
+									value={search}
+									onValueChange={setSearch}
+								/>
+							)}
+							{view === "anggota" && (
+								<div
+									className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1"
+									data-testid="committee-member-filters"
+								>
+									<Chip
+										selected={!divisionFilter && !positionFilter}
+										onSelectedChange={() => {
+											setDivisionFilter(null);
+											setPositionFilter(null);
+										}}
+									>
+										Semua
+									</Chip>
+									{data.divisions.map((d) => (
+										<Chip
+											key={d.id}
+											selected={divisionFilter === d.id}
+											onSelectedChange={(on) =>
+												setDivisionFilter(on ? d.id : null)
+											}
+										>
+											{d.name}
+										</Chip>
+									))}
+									{usedPositions.map((p) => (
+										<Chip
+											key={p.code}
+											selected={positionFilter === p.code}
+											onSelectedChange={(on) =>
+												setPositionFilter(on ? p.code : null)
+											}
+										>
+											{p.label}
+										</Chip>
+									))}
+								</div>
+							)}
+						</div>
+					)}
+
+					{flatList ? (
+						<SectionCard
+							as="div"
+							title={term ? "Hasil pencarian" : "Semua anggota"}
+							count={filtered.length}
+							data-testid="committee-member-list"
+						>
+							{filtered.length === 0 ? (
+								<p className="rs-text-support py-2 text-[var(--rs-ink-muted)]">
+									Tidak ada anggota yang cocok.
+								</p>
+							) : (
+								<ul className="-mx-2 flex flex-col">
+									{filtered.map((member) => (
+										<li
+											key={member.userId}
+											className="[&+&]:border-[var(--rs-line)] [&+&]:border-t"
+										>
+											{memberRow(member, true)}
+										</li>
+									))}
+								</ul>
+							)}
+						</SectionCard>
+					) : (
+						<div className="grid @min-[900px]:grid-cols-2 grid-cols-1 items-start gap-4 [&>*]:min-w-0">
+							{data.divisions.map((division) => {
+								const inDivision = members.filter(
+									(m) => m.divisionId === division.id,
+								);
+								return (
+									<SectionCard
+										key={division.id}
+										aria-label={`Divisi ${division.name}`}
+										data-testid={`division-${division.name}`}
+										title={division.name}
+										count={inDivision.length}
+										trailing={
+											<ActionMenu
+												label={`Aksi divisi ${division.name}`}
+												items={[
+													{
+														label: "Tambah anggota ke divisi ini",
+														icon: <UserPlus size={18} />,
+														onSelect: () => openAdd(division.id),
+													},
+													{
+														label: "Ubah nama",
+														icon: <PencilSimpleLine size={18} />,
+														onSelect: () =>
+															openDivision({
+																id: division.id,
+																name: division.name,
+															}),
+													},
+													{
+														label: "Hapus divisi",
+														icon: <Trash size={18} />,
+														tone: "danger" as const,
+														onSelect: () =>
+															setDivisionDelete({
+																id: division.id,
+																name: division.name,
+															}),
+													},
+												]}
+											/>
 										}
 									>
-										{expanded
-											? "Tampilkan lebih sedikit"
-											: `Lihat ${members.length - MEMBER_PREVIEW} lainnya`}
-									</Button>
-								)}
-							</SectionCard>
-						);
-					})}
-				</div>
+										{inDivision.length === 0 ? (
+											<div className="flex flex-col items-start gap-2 py-1">
+												<p className="rs-text-support text-[var(--rs-ink-muted)]">
+													Belum ada anggota di divisi ini.
+												</p>
+												<Button
+													variant="secondary"
+													size="sm"
+													leadingIcon={<UserPlus size={16} weight="bold" />}
+													onClick={() => openAdd(division.id)}
+												>
+													Tambah anggota
+												</Button>
+											</div>
+										) : (
+											<ListPreview
+												items={inDivision}
+												limit={MEMBER_PREVIEW}
+												getKey={(m) => m.userId}
+												listClassName="-mx-2 [&>li+li]:border-[var(--rs-line)] [&>li+li]:border-t"
+												renderItem={(m) => memberRow(m, false)}
+												moreTestId={`division-more-${division.name}`}
+											/>
+										)}
+									</SectionCard>
+								);
+							})}
+						</div>
+					)}
+				</>
 			)}
+
+			<MemberSheet
+				member={selected}
+				divisions={divisionOptions}
+				positions={positionOptions}
+				saving={updateMember.isPending}
+				error={error}
+				onClose={() => setSelected(null)}
+				onSave={async (divisionId, positionCode) => {
+					if (!selected) return;
+					const ok = await run(
+						() =>
+							updateMember.mutateAsync({
+								committeeId,
+								userId: selected.userId,
+								divisionId,
+								positionCode,
+							}),
+						"Posisi anggota diperbarui.",
+					);
+					if (ok) setSelected(null);
+				}}
+				onRemove={() => {
+					setRemoving(selected);
+					setSelected(null);
+				}}
+			/>
+
+			<AddMembersSheet
+				open={addOpen}
+				committeeId={committeeId}
+				divisions={divisionOptions}
+				positions={positionOptions}
+				defaultDivisionId={addDivision}
+				saving={addMembers.isPending}
+				error={error}
+				onClose={() => setAddOpen(false)}
+				onSubmit={async (input) => {
+					const ok = await run(
+						() => addMembers.mutateAsync({ committeeId, ...input }),
+						`${input.userIds.length} anggota ditambahkan ke ${divisionName(input.divisionId)}.`,
+					);
+					if (ok) setAddOpen(false);
+				}}
+			/>
 
 			{/* Ubah kepanitiaan */}
 			<Sheet
@@ -438,20 +599,51 @@ export function CommitteeDetail({
 				</div>
 			</Sheet>
 
-			{/* Divisi: tambah / ubah nama */}
+			{/* Divisi: tambah (bisa beruntun) / ubah nama */}
 			<Sheet
 				open={divisionDraft !== null}
 				onOpenChange={(open) => !open && setDivisionDraft(null)}
 				side="right"
 				title={divisionDraft?.id ? "Ubah nama divisi" : "Tambah divisi"}
+				description={
+					divisionDraft?.id
+						? undefined
+						: "Pakai “Simpan & tambah lagi” untuk membuat beberapa divisi sekaligus."
+				}
 				footer={
 					<>
 						<Button variant="secondary" onClick={() => setDivisionDraft(null)}>
 							Batal
 						</Button>
+						{!divisionDraft?.id && (
+							<Button
+								variant="secondary"
+								loading={createDivision.isPending}
+								data-testid="division-save-next"
+								onClick={async () => {
+									const trimmed = divisionDraft?.name.trim();
+									if (!trimmed) return setError("Nama divisi wajib diisi.");
+									const ok = await run(
+										() =>
+											createDivision.mutateAsync({
+												committeeId,
+												name: trimmed,
+											}),
+										`Divisi ${trimmed} ditambahkan.`,
+									);
+									if (ok) setDivisionDraft({ id: null, name: "" });
+								}}
+							>
+								Simpan & tambah lagi
+							</Button>
+						)}
 						<Button
 							variant="primary"
-							loading={createDivision.isPending || updateDivision.isPending}
+							loading={
+								updateDivision.isPending ||
+								(Boolean(divisionDraft?.id) && createDivision.isPending)
+							}
+							data-testid="division-save"
 							onClick={async () => {
 								if (!divisionDraft?.name.trim())
 									return setError("Nama divisi wajib diisi.");
@@ -500,101 +692,28 @@ export function CommitteeDetail({
 				</div>
 			</Sheet>
 
-			{/* Tambah anggota massal */}
-			<Sheet
-				open={memberOpen}
-				onOpenChange={setMemberOpen}
-				side="right"
-				title="Tambah anggota"
-				description={`Pilih sampai ${MAX_BULK} orang sekaligus; semuanya masuk divisi dan jabatan yang sama.`}
-				footer={
-					<>
-						<Button variant="secondary" onClick={() => setMemberOpen(false)}>
-							Batal
-						</Button>
-						<Button
-							variant="primary"
-							disabled={picked.length === 0}
-							loading={addMembers.isPending}
-							onClick={async () => {
-								const ok = await run(
-									() =>
-										addMembers.mutateAsync({
-											committeeId,
-											divisionId: targetDivision,
-											positionCode: position,
-											userIds: picked,
-										}),
-									`${picked.length} anggota ditambahkan.`,
-								);
-								if (ok) setMemberOpen(false);
-							}}
-						>
-							{picked.length > 0 ? `Tambah ${picked.length} orang` : "Tambah"}
-						</Button>
-					</>
-				}
-			>
-				<div className="flex flex-col gap-4">
-					<SelectField
-						id="member-division"
-						label="Divisi"
-						value={targetDivision}
-						onChange={(e) => setTargetDivision(e.target.value)}
-						options={data.divisions.map((d) => ({
-							value: d.id,
-							label: d.name,
-						}))}
-					/>
-					<SelectField
-						id="member-position"
-						label="Jabatan"
-						value={position}
-						onChange={(e) => setPosition(e.target.value)}
-						options={positions.map((p) => ({ value: p.code, label: p.label }))}
-					/>
-					<SearchFilterBar
-						id="member-search"
-						ariaLabel="Cari nama atau NIM"
-						placeholder="Cari nama atau NIM…"
-						helper="Ketik minimal 2 huruf."
-						value={search}
-						onValueChange={setSearch}
-					/>
-					<div className="flex flex-wrap gap-2" data-testid="member-candidates">
-						{(candidates.data ?? []).map((person) => {
-							const on = picked.includes(person.userId);
-							return (
-								<Chip
-									key={person.userId}
-									selected={on}
-									onSelectedChange={(next) =>
-										setPicked((cur) =>
-											next
-												? cur.length >= MAX_BULK
-													? cur
-													: [...cur, person.userId]
-												: cur.filter((id) => id !== person.userId),
-										)
-									}
-								>
-									{person.name}
-									{person.actorType === "DT" ? " (DT)" : ""}
-								</Chip>
-							);
-						})}
-					</div>
-					{error && (
-						<p
-							role="alert"
-							className="rs-text-meta text-[var(--rs-danger-ink)]"
-						>
-							{error}
-						</p>
-					)}
-				</div>
-			</Sheet>
-
+			<Dialog
+				open={removing !== null}
+				onOpenChange={(open) => !open && setRemoving(null)}
+				title={`Keluarkan ${removing?.name ?? ""}?`}
+				description="Orang ini tidak lagi menjadi peserta kegiatan yang memakai kepanitiaan ini. Bisa ditambahkan lagi nanti."
+				confirmLabel="Keluarkan"
+				confirmTone="danger"
+				confirmLoading={removeMember.isPending}
+				onConfirm={async () => {
+					if (!removing) return;
+					await run(
+						() =>
+							removeMember.mutateAsync({
+								committeeId,
+								userId: removing.userId,
+							}),
+						"Anggota dikeluarkan.",
+						false,
+					);
+					setRemoving(null);
+				}}
+			/>
 			<Dialog
 				open={confirmDelete}
 				onOpenChange={setConfirmDelete}
@@ -607,6 +726,7 @@ export function CommitteeDetail({
 					const ok = await run(
 						() => remove.mutateAsync({ committeeId }),
 						"Kepanitiaan dihapus.",
+						false,
 					);
 					setConfirmDelete(false);
 					if (ok) router.push("/kelola/kepanitiaan" as Route);
@@ -629,6 +749,7 @@ export function CommitteeDetail({
 								divisionId: divisionDelete.id,
 							}),
 						"Divisi dihapus.",
+						false,
 					);
 					setDivisionDelete(null);
 				}}

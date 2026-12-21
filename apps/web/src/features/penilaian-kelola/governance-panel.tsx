@@ -16,6 +16,7 @@ import { Sheet } from "@resora/ui/components/sheet";
 import { SkeletonRow } from "@resora/ui/components/skeleton";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import * as React from "react";
+import { LoadingBar } from "@resora/ui/components/loading-bar";
 import { notify } from "@/lib/notify";
 import { trpc } from "@/utils/trpc";
 import { kelolaErrorMessage } from "./kelola-errors";
@@ -209,7 +210,8 @@ export function GovernancePanel({
 				</CardHeader>
 				<CardBody className="p-0">
 					{correctableQuery.isLoading ? (
-						<div className="p-5">
+						<div className="flex flex-col gap-3 p-5">
+							<LoadingBar label="Memuat skor yang bisa dikoreksi" />
 							<SkeletonRow />
 						</div>
 					) : !correctable?.canCorrect ? (

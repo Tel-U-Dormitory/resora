@@ -11,6 +11,7 @@ import { EmptyState } from "@resora/ui/components/empty-state";
 import { SelectField } from "@resora/ui/components/field";
 import { HeroPanel } from "@resora/ui/components/hero-panel";
 import { ListRow } from "@resora/ui/components/list-row";
+import { LoadingBar } from "@resora/ui/components/loading-bar";
 import { SearchFilterBar } from "@resora/ui/components/search-filter-bar";
 import { SkeletonRow } from "@resora/ui/components/skeleton";
 import {
@@ -86,14 +87,14 @@ export default function PoinKehadiranPage() {
 	);
 
 	return (
-		<RouteGuard title="Poin kehadiran">
+		<RouteGuard title="Poin kehadiran SR">
 			<div
 				className="@container flex flex-col @min-[720px]:gap-6 gap-4"
 				data-testid="screen-ABS-12"
 			>
 				<HeroPanel
 					art="/assets/tile-penilaian.svg"
-					title="Poin kehadiran"
+					title="Poin kehadiran SR"
 					note="Poin kehadiran setiap SR pada periode menjabat."
 					menuLabel="Aksi poin kehadiran"
 					menu={
@@ -181,7 +182,8 @@ export default function PoinKehadiranPage() {
 				)}
 
 				{periodsQuery.isLoading || recapQuery.isLoading ? (
-					<Card padding="none" className="p-2">
+					<Card padding="none" className="flex flex-col gap-3 p-4">
+						<LoadingBar label="Memuat poin kehadiran SR" />
 						<SkeletonRow />
 						<SkeletonRow />
 					</Card>

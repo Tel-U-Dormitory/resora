@@ -58,6 +58,7 @@ export {
 } from "./event-oversight";
 export {
 	closedEventsForScoring,
+	countEventsByCommittee,
 	eventHasDeletionReferences,
 	eventHasDtParticipants,
 	eventOrganizationHint,

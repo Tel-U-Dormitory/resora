@@ -350,7 +350,7 @@ export default function BerandaPage() {
 			title: `Penilaian departemen TW ${evalDeptTasksQuery.data.quarterNumber}`,
 			status: "Belum dinilai",
 			meta: `${pendingDeptTargets.length} anggota menunggu`,
-			href: "/penilaian?tab=tugas",
+			href: "/penilaian?tab=tugas&fokus=departemen",
 			actionLabel: "Nilai",
 		});
 	}
@@ -483,8 +483,8 @@ export default function BerandaPage() {
 				badge: String(summaryReady.totalPoints),
 				title: "Poin kehadiran",
 				body: `${summaryReady.attendedCount} dari ${summaryReady.eventCount} kegiatan dihadiri di ${summaryReady.periodName}.`,
-				cta: "Lihat poin",
-				onClick: () => router.push("/penilaian/poin" as Route),
+				cta: "Lihat nilai saya",
+				onClick: () => router.push("/penilaian?tab=saya" as Route),
 			},
 		canSubmitExcuse && {
 			id: "spot-riwayat",
@@ -545,7 +545,7 @@ export default function BerandaPage() {
 			status: summaryReady
 				? `${summaryReady.totalPoints} poin periode ini`
 				: "Rekap per periode",
-			href: "/penilaian/poin",
+			href: "/penilaian?tab=saya",
 			bg: "var(--rs-tile-blue)",
 			art: "/assets/tile-penilaian.svg",
 		},

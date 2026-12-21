@@ -54,7 +54,10 @@
 		"check": "biome check --write .",
 		"check:tokens": "bun --no-env-file scripts/check-design-tokens.ts",
 		"test:backup": "bun --no-env-file test apps/server/src/database-backup.test.ts packages/db/scripts/download-backup.integration.test.ts",
-		"check:architecture": "bun --no-env-file scripts/check-architecture.ts"
+		"check:architecture": "bun --no-env-file scripts/check-architecture.ts",
+		"e2e:db:up": "docker compose -f docker-compose.e2e.yml up -d --wait",
+		"e2e:db:down": "docker compose -f docker-compose.e2e.yml down -v",
+		"test:e2e": "pnpm run e2e:db:up && pnpm --filter web run test:e2e"
 	},
 	"dependencies": {
 		"zod": "catalog:"

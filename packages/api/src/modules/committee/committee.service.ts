@@ -11,6 +11,7 @@ import { and, asc, count, desc, eq, ilike, inArray, sql } from "drizzle-orm";
 import type { z } from "zod";
 import { escapeLike } from "../../utils/database";
 import { getActiveDtCandidate, getActiveDtDirectory } from "../dt/dt.public";
+import { countEventsByCommittee } from "../events/events.public";
 import {
 	canAccessPersonalDt,
 	canAccessPersonalSr,
@@ -133,7 +134,41 @@ export async function listCommittees(
 		.select({ count: count() })
 		.from(committees)
 		.where(filter);
-	return { committees: rows, total: total?.count ?? 0 };
+	// Status kartu daftar: anggota yang tidak lagi aktif & kegiatan pemakai.
+	const ids = rows.map((row) => row.id);
+	const [memberRows, eventCounts, srDirectory, dtDirectory] = await Promise.all(
+		[
+			ids.length
+				? db
+						.select({
+							committeeId: committeeMembers.committeeId,
+							userId: committeeMembers.userId,
+						})
+						.from(committeeMembers)
+						.where(inArray(committeeMembers.committeeId, ids))
+				: Promise.resolve([]),
+			countEventsByCommittee(db, ids),
+			getActiveSrDirectory(db),
+			getActiveDtDirectory(db),
+		],
+	);
+	const eligibleIds = new Set([
+		...srDirectory.candidates.map((row) => row.userId),
+		...dtDirectory.map((row) => row.userId),
+	]);
+	const inactive = new Map<string, number>();
+	for (const row of memberRows) {
+		if (!eligibleIds.has(row.userId))
+			inactive.set(row.committeeId, (inactive.get(row.committeeId) ?? 0) + 1);
+	}
+	return {
+		committees: rows.map((row) => ({
+			...row,
+			inactiveCount: inactive.get(row.id) ?? 0,
+			eventCount: eventCounts.get(row.id) ?? 0,
+		})),
+		total: total?.count ?? 0,
+	};
 }
 
 export async function committeeDetail(

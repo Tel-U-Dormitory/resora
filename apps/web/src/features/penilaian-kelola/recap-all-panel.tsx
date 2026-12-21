@@ -29,6 +29,7 @@ import {
 } from "@resora/ui/components/table";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import * as React from "react";
+import { LoadingBar } from "@resora/ui/components/loading-bar";
 import { downloadCsv } from "@/lib/download";
 import { notify } from "@/lib/notify";
 import { trpc } from "@/utils/trpc";
@@ -38,6 +39,8 @@ export interface RecapAllPanelProps {
 	evaluationPeriodId: string;
 	/** Pemilih periode, ditaruh di dalam kartu rekap (bukan di atas halaman). */
 	periodControl?: React.ReactNode;
+	/** Sembunyikan badge status bila header halaman sudah menampilkannya. */
+	showStatus?: boolean;
 }
 
 function fmt(value: number | null | undefined): string {
@@ -62,6 +65,7 @@ function formatDateTime(value?: string | Date | null): string {
 export function RecapAllPanel({
 	evaluationPeriodId,
 	periodControl,
+	showStatus = true,
 }: RecapAllPanelProps) {
 	const queryClient = useQueryClient();
 	const [search, setSearch] = React.useState("");
@@ -163,6 +167,7 @@ export function RecapAllPanel({
 			<Card>
 				<CardBody className="flex flex-col gap-3">
 					{periodControl}
+					<LoadingBar label="Memuat rekap semua SR" />
 					<SkeletonRow />
 					<SkeletonRow />
 					<SkeletonRow />
@@ -193,12 +198,14 @@ export function RecapAllPanel({
 					title="Rekap semua SR"
 					action={
 						<div className="flex items-center gap-1 print:hidden">
-							<Badge
-								tone={data.provisional ? "warning" : "success"}
-								data-testid="kelola-recap-status-badge"
-							>
-								{data.provisional ? "Sementara" : "Terkunci"}
-							</Badge>
+							{showStatus && (
+								<Badge
+									tone={data.provisional ? "warning" : "success"}
+									data-testid="kelola-recap-status-badge"
+								>
+									{data.provisional ? "Sementara" : "Terkunci"}
+								</Badge>
+							)}
 							<ActionMenu
 								label="Aksi rekap semua SR"
 								testId="kelola-recap-menu"
@@ -469,6 +476,7 @@ export function RecapAllPanel({
 			>
 				{detailQuery.isLoading ? (
 					<div className="flex flex-col gap-3">
+						<LoadingBar label="Memuat rincian nilai" />
 						<SkeletonRow />
 						<SkeletonRow />
 					</div>

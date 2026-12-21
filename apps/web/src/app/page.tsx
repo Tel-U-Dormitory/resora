@@ -13,7 +13,9 @@ export default function HomePage() {
 
 	React.useEffect(() => {
 		if (isLoading) return;
-		router.replace((access.authenticated ? access.homePath : "/masuk") as Route);
+		router.replace(
+			(access.authenticated ? access.homePath : "/masuk") as Route,
+		);
 	}, [access.authenticated, access.homePath, isLoading, router]);
 
 	return (

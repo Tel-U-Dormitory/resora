@@ -10,12 +10,12 @@ import { RouteGuard } from "@/components/route-guard";
 import { getServiceHubGroups } from "@/lib/rbac";
 
 const HUB_DESCRIPTIONS: Record<string, string> = {
-	"/penilaian": "Tugas penilaian rekan dan rekap skor pribadi",
+	"/penilaian": "Tugas menilai, nilai saya, dan rekap SR",
 	"/pengumuman": "Pesan dan pengumuman aktif asrama",
 	"/berita-acara": "Catatan harian kegiatan pendampingan asrama",
 	"/pelanggaran": "Laporan pelanggaran tata tertib penghuni",
 	"/aspirasi": "Masukan anonim penghuni dan tindak lanjut",
-	"/penilaian/kelola": "Pengaturan periode, bobot, dan rekap SR",
+	"/penilaian?tab=kelola": "Formulir, poin kehadiran SR, periode, dan kunci",
 	"/penilaian/formulir": "Buat, terbitkan, dan pantau formulir penilaian",
 	"/kelola/kepanitiaan": "Daftar panitia, divisi, dan jabatan",
 	"/dt": "Data anggota dan penugasan Dorm Team",

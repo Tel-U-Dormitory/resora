@@ -1,11 +1,6 @@
 "use client";
 
-import {
-	ArrowSquareOut,
-	Info,
-	Megaphone,
-	Trash,
-} from "@phosphor-icons/react";
+import { ArrowSquareOut, Info, Megaphone, Trash } from "@phosphor-icons/react";
 import { Sheet } from "@resora/ui/components/sheet";
 import { SkeletonRow } from "@resora/ui/components/skeleton";
 import { useQuery } from "@tanstack/react-query";
@@ -78,7 +73,10 @@ export function AnnouncementsSheet({
 			side="compact"
 			title="Pengumuman"
 		>
-			<div className="flex flex-col gap-2" data-testid="announcements-sheet-body">
+			<div
+				className="flex flex-col gap-2"
+				data-testid="announcements-sheet-body"
+			>
 				{/* EISD top utility strip: optional Kelola on left, Hapus semua on right */}
 				<div className="flex items-center justify-between gap-2 pb-1">
 					<div>
@@ -89,7 +87,7 @@ export function AnnouncementsSheet({
 									onOpenChange(false);
 									router.push("/pengumuman" as Route);
 								}}
-								className="inline-flex cursor-pointer items-center gap-1 rs-text-action text-[var(--rs-brand-ink)] hover:underline"
+								className="rs-text-action inline-flex cursor-pointer items-center gap-1 text-[var(--rs-brand-ink)] hover:underline"
 							>
 								<span>Kelola pengumuman</span>
 							</button>
@@ -100,7 +98,7 @@ export function AnnouncementsSheet({
 							type="button"
 							data-testid="btn-dismiss-all-announcements"
 							onClick={() => onDismissAll(visibleItems.map((i) => i.id))}
-							className="inline-flex cursor-pointer items-center gap-1.5 rs-text-action text-[var(--rs-brand-ink)] transition-opacity hover:opacity-80"
+							className="rs-text-action inline-flex cursor-pointer items-center gap-1.5 text-[var(--rs-brand-ink)] transition-opacity hover:opacity-80"
 						>
 							<Trash size={14} weight="bold" aria-hidden="true" />
 							<span>Tandai dibaca semua</span>
@@ -109,7 +107,7 @@ export function AnnouncementsSheet({
 						<button
 							type="button"
 							onClick={onRestoreAll}
-							className="inline-flex cursor-pointer items-center gap-1 rs-text-action text-[var(--rs-brand-ink)] hover:underline"
+							className="rs-text-action inline-flex cursor-pointer items-center gap-1 text-[var(--rs-brand-ink)] hover:underline"
 						>
 							<span>Tampilkan semua ({hiddenCount})</span>
 						</button>
@@ -141,7 +139,7 @@ export function AnnouncementsSheet({
 							<button
 								type="button"
 								onClick={onRestoreAll}
-								className="mt-1 inline-flex min-h-9 cursor-pointer items-center rounded-rs-full border border-[var(--rs-line)] bg-[var(--rs-surface-2)] px-4 rs-text-action text-[var(--rs-brand-ink)] transition-[background-color,transform] duration-[var(--rs-dur-press)] hover:bg-[var(--rs-brand-tint)] active:scale-[0.96]"
+								className="rs-text-action mt-1 inline-flex min-h-9 cursor-pointer items-center rounded-rs-full border border-[var(--rs-line)] bg-[var(--rs-surface-2)] px-4 text-[var(--rs-brand-ink)] transition-[background-color,transform] duration-[var(--rs-dur-press)] hover:bg-[var(--rs-brand-tint)] active:scale-[0.96]"
 							>
 								Tampilkan lagi
 							</button>
@@ -165,13 +163,11 @@ export function AnnouncementsSheet({
 									{/* Content area — tap to expand full message */}
 									<button
 										type="button"
-										onClick={() =>
-											setExpandedId(isExpanded ? null : item.id)
-										}
+										onClick={() => setExpandedId(isExpanded ? null : item.id)}
 										className="min-w-0 flex-1 cursor-pointer text-left"
 									>
 										<div className="flex flex-wrap items-center gap-1.5">
-											<span className="inline-flex items-center rounded-rs-xs bg-[var(--rs-brand-tint)] px-1.5 py-0.5 rs-text-label text-[var(--rs-brand-ink)]">
+											<span className="rs-text-label inline-flex items-center rounded-rs-xs bg-[var(--rs-brand-tint)] px-1.5 py-0.5 text-[var(--rs-brand-ink)]">
 												ASRAMA
 											</span>
 											<h3 className="rs-text-item text-[var(--rs-ink)]">
@@ -181,8 +177,8 @@ export function AnnouncementsSheet({
 										<p
 											className={
 												isExpanded
-													? "mt-1 rs-text-meta whitespace-pre-line text-[var(--rs-ink-muted)]"
-													: "mt-1 line-clamp-2 rs-text-meta text-[var(--rs-ink-muted)]"
+													? "rs-text-meta mt-1 whitespace-pre-line text-[var(--rs-ink-muted)]"
+													: "rs-text-meta mt-1 line-clamp-2 text-[var(--rs-ink-muted)]"
 											}
 										>
 											{item.content}
@@ -193,7 +189,7 @@ export function AnnouncementsSheet({
 												target="_blank"
 												rel="noopener noreferrer"
 												onClick={(e) => e.stopPropagation()}
-												className="mt-2 inline-flex items-center gap-1 rs-text-action text-[var(--rs-brand-ink)] hover:underline"
+												className="rs-text-action mt-2 inline-flex items-center gap-1 text-[var(--rs-brand-ink)] hover:underline"
 											>
 												<span>Buka tautan</span>
 												<ArrowSquareOut
@@ -203,7 +199,7 @@ export function AnnouncementsSheet({
 												/>
 											</a>
 										)}
-										<p className="mt-1.5 rs-text-caption text-[var(--rs-ink-subtle)]">
+										<p className="rs-text-caption mt-1.5 text-[var(--rs-ink-subtle)]">
 											{formatRelativeTime(item.publishedAt)} ·{" "}
 											{item.creatorName}
 										</p>

@@ -3,6 +3,7 @@
 import type * as React from "react";
 import { cn } from "../lib/utils";
 import { ActionMenu, type ActionMenuItem } from "./action-menu";
+import { Button } from "./button";
 
 export interface HeroChip {
 	key: string;
@@ -25,6 +26,7 @@ export interface HeroPanelProps
 	chips?: readonly HeroChip[];
 	/** Tombol `Button variant="secondary"` (putih di atas merah). Maks. 2. */
 	actions?: React.ReactNode;
+	/** Aksi tambahan: menu ⋯ di mobile, tombol berlabel di desktop (≥ md). */
 	menu?: readonly ActionMenuItem[];
 	menuLabel?: string;
 	/** Ilustrasi SVG merek (`/assets/tile-*.svg`). */
@@ -64,7 +66,7 @@ export function HeroPanel({
 				<ActionMenu
 					items={menu}
 					label={menuLabel}
-					className="absolute @min-[560px]:top-4 top-3 @min-[560px]:right-4 right-3 text-[var(--rs-on-hero)] hover:bg-[var(--rs-hero-chip-bg)] hover:text-[var(--rs-on-hero)] print:hidden"
+					className="absolute @min-[560px]:top-4 top-3 @min-[560px]:right-4 right-3 text-[var(--rs-on-hero)] hover:bg-[var(--rs-hero-chip-bg)] hover:text-[var(--rs-on-hero)] md:hidden print:hidden"
 				/>
 			)}
 			{eyebrow && (
@@ -80,7 +82,12 @@ export function HeroPanel({
 			)}
 			<div className="flex min-w-0 items-center gap-4">
 				<div className="flex min-w-0 flex-1 flex-col gap-2">
-					<Title className={cn("rs-text-hero", hasMenu && !eyebrow && "pr-10")}>
+					<Title
+						className={cn(
+							"rs-text-hero",
+							hasMenu && !eyebrow && "max-md:pr-10",
+						)}
+					>
 						{title}
 					</Title>
 					{note && (
@@ -112,14 +119,35 @@ export function HeroPanel({
 						aria-hidden="true"
 						className={cn(
 							"@min-[560px]:h-32 h-20 w-auto shrink-0 select-none self-end object-contain drop-shadow-sm print:hidden",
-							hasMenu && !eyebrow && "mt-6",
+							hasMenu && !eyebrow && "max-md:mt-6",
 						)}
 					/>
 				)}
 			</div>
-			{actions && (
-				<div className="@min-[560px]:flex grid auto-cols-fr grid-flow-col @min-[560px]:flex-wrap gap-2.5 print:hidden">
+			{(actions || hasMenu) && (
+				<div
+					className={cn(
+						"@min-[560px]:flex grid auto-cols-fr grid-flow-col @min-[560px]:flex-wrap gap-2.5 print:hidden",
+						!actions && "max-md:hidden",
+					)}
+				>
 					{actions}
+					{hasMenu && menu && (
+						<div className="hidden md:contents">
+							{menu.map((item) => (
+								<Button
+									key={item.label}
+									variant={item.tone === "danger" ? "danger" : "secondary"}
+									leadingIcon={item.icon}
+									disabled={item.disabled}
+									data-testid={item.testId}
+									onClick={item.onSelect}
+								>
+									{item.label}
+								</Button>
+							))}
+						</div>
+					)}
 				</div>
 			)}
 		</section>

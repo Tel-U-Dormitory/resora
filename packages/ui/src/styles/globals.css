@@ -448,6 +448,20 @@
 	}
 }
 
+@keyframes rs-page-in {
+	from {
+		opacity: 0;
+		transform: translateY(14px) scale(0.985);
+	}
+	60% {
+		opacity: 1;
+	}
+	to {
+		opacity: 1;
+		transform: none;
+	}
+}
+
 @keyframes rs-motion-rise {
 	from {
 		opacity: 0;
@@ -698,8 +712,9 @@
 	z-index: 9999;
 }
 
+/* Masuk halaman: naik sedikit dengan pegas lembut (sedikit melampaui lalu menetap). */
 .rs-page-enter > * {
-	animation: rs-section-settle var(--rs-dur-settle) var(--rs-ease-out) backwards;
+	animation: rs-page-in var(--rs-dur-enter) var(--rs-ease-spring) backwards;
 }
 .rs-page-enter > *:nth-child(2) {
 	animation-delay: calc(var(--rs-stagger-step) * 1);
@@ -733,9 +748,9 @@
 	transform: translateY(0);
 	transition:
 		opacity var(--rs-dur-base) var(--rs-ease-out)
-			calc(90ms + var(--rs-stagger-step) * var(--rs-i, 0)),
+		calc(90ms + var(--rs-stagger-step) * var(--rs-i, 0)),
 		transform var(--rs-dur-base) var(--rs-ease-out)
-			calc(90ms + var(--rs-stagger-step) * var(--rs-i, 0)),
+		calc(90ms + var(--rs-stagger-step) * var(--rs-i, 0)),
 		background-color var(--rs-dur-press);
 }
 
@@ -807,6 +822,19 @@ html.lite .rs-mascot-enter,
 html.lite .rs-mascot-exit,
 html.lite .rs-popup-appear,
 html.lite .rs-popup-wait,
+/* Latar aktif rail/bottom nav: satu elemen yang meluncur dan memantul. */
+.rs-nav-indicator {
+	transition:
+		transform var(--rs-dur-bounce) var(--rs-ease-bounce),
+		width var(--rs-dur-bounce) var(--rs-ease-bounce),
+		height var(--rs-dur-bounce) var(--rs-ease-bounce),
+		opacity var(--rs-dur-fast) var(--rs-ease-out);
+}
+html.lite .rs-nav-indicator {
+	transition-duration: var(--rs-dur-fast);
+	transition-timing-function: var(--rs-ease-out);
+}
+
 html.lite .rs-scrim-enter,
 html.lite .rs-scrim-exit,
 html.lite .rs-page-enter > * {
@@ -814,6 +842,9 @@ html.lite .rs-page-enter > * {
 }
 
 @media (prefers-reduced-motion: reduce) {
+	.rs-nav-indicator {
+		transition-duration: 1ms;
+	}
 	.rs-quick-menu,
 	.rs-quick-menu[data-open="true"],
 	.rs-quick-item,
@@ -848,7 +879,12 @@ html.lite .rs-page-enter > * {
 	top: 8%;
 	height: 2px;
 	border-radius: 999px;
-	background: linear-gradient(90deg, transparent, var(--rs-raw-white), transparent);
+	background: linear-gradient(
+		90deg,
+		transparent,
+		var(--rs-raw-white),
+		transparent
+	);
 	box-shadow: var(--rs-scan-line-glow);
 	animation: rs-scan-sweep 2.2s ease-in-out infinite alternate;
 }

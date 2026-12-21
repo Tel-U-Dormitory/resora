@@ -1,32 +1,68 @@
 "use client";
 
-import { Plus, UsersThree } from "@phosphor-icons/react";
+import { Plus } from "@phosphor-icons/react";
 import { Button } from "@resora/ui/components/button";
+import { Card } from "@resora/ui/components/card";
 import { EmptyState } from "@resora/ui/components/empty-state";
+import { EntityCard } from "@resora/ui/components/entity-card";
 import { TextAreaField, TextField } from "@resora/ui/components/field";
-import { HeroPanel } from "@resora/ui/components/hero-panel";
-import { ListRow } from "@resora/ui/components/list-row";
+import { LoadingBar } from "@resora/ui/components/loading-bar";
+import { ModuleHeader } from "@resora/ui/components/module-header";
 import { SearchFilterBar } from "@resora/ui/components/search-filter-bar";
-import { SectionCard } from "@resora/ui/components/section-card";
-import { Segmented } from "@resora/ui/components/segmented";
 import { Sheet } from "@resora/ui/components/sheet";
-import { SkeletonRow } from "@resora/ui/components/skeleton";
+import { Skeleton } from "@resora/ui/components/skeleton";
+import type { StatusTone } from "@resora/ui/components/status-dot";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { Route } from "next";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import * as React from "react";
+import { useAccess } from "@/components/providers";
 import { adminErrorMessage } from "@/lib/admin-errors";
+import { notify } from "@/lib/notify";
+import { hasPermission } from "@/lib/rbac";
 import { trpc } from "@/utils/trpc";
 import { PositionCatalog } from "./position-catalog";
 
-type Tab = "kepanitiaan" | "jabatan";
+type Tab = "daftar" | "jabatan";
+
+/** Daftar dengan lebih dari ini baru diberi kolom cari (16-IA-UI-Kepanitiaan §6). */
+const SEARCH_THRESHOLD = 8;
+
+type CommitteeSummary = {
+	divisionCount: number;
+	memberCount: number;
+	inactiveCount: number;
+	eventCount: number;
+};
+
+/** Status kesiapan kepanitiaan sebagai sumber peserta kegiatan. */
+export function committeeStatus(row: CommitteeSummary): {
+	tone: StatusTone;
+	label: string;
+} {
+	if (row.divisionCount === 0)
+		return { tone: "warning", label: "Belum ada divisi" };
+	if (row.memberCount === 0)
+		return { tone: "warning", label: "Belum ada anggota" };
+	if (row.inactiveCount > 0)
+		return { tone: "warning", label: `${row.inactiveCount} tidak aktif` };
+	return { tone: "success", label: "Siap dipakai" };
+}
 
 export function CommitteeList() {
 	const router = useRouter();
+	const pathname = usePathname();
+	const searchParams = useSearchParams();
 	const queryClient = useQueryClient();
-	const [tab, setTab] = React.useState<Tab>("kepanitiaan");
+	const { access } = useAccess();
+	const canManagePositions = hasPermission(
+		access,
+		"committee.positions_manage",
+	);
+	const tab: Tab = searchParams.get("tab") === "jabatan" ? "jabatan" : "daftar";
 	const [search, setSearch] = React.useState("");
 	const [createOpen, setCreateOpen] = React.useState(false);
+	const [positionRequest, setPositionRequest] = React.useState(0);
 	const [name, setName] = React.useState("");
 	const [description, setDescription] = React.useState("");
 	const [error, setError] = React.useState<string | null>(null);
@@ -34,8 +70,19 @@ export function CommitteeList() {
 	const listQuery = useQuery({
 		...trpc.committee.list.queryOptions({ search, limit: 50, offset: 0 }),
 		retry: false,
+		placeholderData: (previous) => previous,
 	});
 	const create = useMutation(trpc.committee.create.mutationOptions());
+
+	function setTab(next: Tab) {
+		const params = new URLSearchParams(searchParams.toString());
+		if (next === "daftar") params.delete("tab");
+		else params.set("tab", next);
+		const qs = params.toString();
+		router.replace((qs ? `${pathname}?${qs}` : pathname) as Route, {
+			scroll: false,
+		});
+	}
 
 	async function handleCreate(event: React.FormEvent) {
 		event.preventDefault();
@@ -53,6 +100,7 @@ export function CommitteeList() {
 			setCreateOpen(false);
 			setName("");
 			setDescription("");
+			notify.success("Kepanitiaan dibuat. Tambahkan divisinya.");
 			if (row?.id) router.push(`/kelola/kepanitiaan/${row.id}` as Route);
 		} catch (err) {
 			setError(adminErrorMessage(err));
@@ -60,95 +108,122 @@ export function CommitteeList() {
 	}
 
 	const rows = listQuery.data?.committees ?? [];
+	const total = listQuery.data?.total ?? 0;
+	const showSearch = total > SEARCH_THRESHOLD || search.length > 0;
+
+	const primaryAction =
+		tab === "daftar"
+			? {
+					label: "Buat kepanitiaan",
+					icon: <Plus size={18} weight="bold" />,
+					onClick: () => setCreateOpen(true),
+					testId: "committee-create-open",
+				}
+			: canManagePositions
+				? {
+						label: "Tambah jabatan",
+						icon: <Plus size={18} weight="bold" />,
+						onClick: () => setPositionRequest((n) => n + 1),
+						testId: "position-create-open",
+					}
+				: undefined;
+
 	return (
 		<div
 			className="@container flex flex-col @min-[720px]:gap-6 gap-4"
 			data-testid="screen-KEL-01"
 		>
-			<HeroPanel
+			<ModuleHeader
 				title="Kepanitiaan"
-				note="Susun kepanitiaan dan jabatannya sebagai sumber peserta kegiatan."
-				art="/assets/tile-jabatan.svg"
-				actions={
-					tab === "kepanitiaan" ? (
-						<Button
-							variant="secondary"
-							leadingIcon={<Plus size={18} weight="bold" />}
-							onClick={() => setCreateOpen(true)}
-						>
-							Buat kepanitiaan
-						</Button>
-					) : undefined
-				}
-			/>
-			<Segmented
-				ariaLabel="Bagian kepanitiaan"
-				value={tab}
-				onValueChange={setTab}
-				options={[
-					{ value: "kepanitiaan", label: "Kepanitiaan" },
-					{ value: "jabatan", label: "Master jabatan" },
+				tabs={[
+					{ value: "daftar", label: "Daftar" },
+					{ value: "jabatan", label: "Jabatan" },
 				]}
+				activeTab={tab}
+				onTabChange={setTab}
+				tabsLabel="Bagian kepanitiaan"
+				primaryAction={primaryAction}
+				testId="committee-header"
 			/>
 
 			{tab === "jabatan" ? (
-				<PositionCatalog />
+				<PositionCatalog
+					canManage={canManagePositions}
+					createRequest={positionRequest}
+				/>
+			) : listQuery.isLoading ? (
+				<Card className="flex flex-col gap-4">
+					<LoadingBar label="Memuat daftar kepanitiaan" />
+					<div className="grid @min-[560px]:grid-cols-2 @min-[900px]:grid-cols-3 grid-cols-1 gap-3">
+						<Skeleton className="h-28" />
+						<Skeleton className="h-28" />
+						<Skeleton className="h-28" />
+					</div>
+				</Card>
 			) : (
-				<SectionCard as="div" title="Daftar kepanitiaan" count={rows.length}>
-					<SearchFilterBar
-						id="committee-search"
-						ariaLabel="Cari kepanitiaan"
-						placeholder="Cari nama kepanitiaan…"
-						value={search}
-						onValueChange={setSearch}
-						className="mb-3"
-					/>
-					{listQuery.isLoading ? (
-						<>
-							<SkeletonRow />
-							<SkeletonRow />
-						</>
-					) : rows.length === 0 ? (
-						<EmptyState
-							art="/assets/tile-jabatan.svg"
-							title={search ? "Tidak ada yang cocok" : "Belum ada kepanitiaan"}
-							description={
-								search
-									? "Coba kata kunci lain."
-									: "Buat kepanitiaan untuk dipakai sebagai sumber peserta kegiatan."
-							}
+				<div className="flex flex-col gap-3">
+					{showSearch && (
+						<SearchFilterBar
+							id="committee-search"
+							ariaLabel="Cari kepanitiaan"
+							placeholder="Cari nama kepanitiaan…"
+							value={search}
+							onValueChange={setSearch}
 						/>
+					)}
+					{rows.length === 0 ? (
+						<Card>
+							<EmptyState
+								art="/assets/tile-jabatan.svg"
+								title={
+									search ? "Tidak ada yang cocok" : "Belum ada kepanitiaan"
+								}
+								description={
+									search
+										? "Coba kata kunci lain."
+										: "Buat kepanitiaan untuk dipakai sebagai sumber peserta kegiatan."
+								}
+								action={
+									search ? undefined : (
+										<Button
+											variant="primary"
+											leadingIcon={<Plus size={18} weight="bold" />}
+											onClick={() => setCreateOpen(true)}
+										>
+											Buat kepanitiaan
+										</Button>
+									)
+								}
+							/>
+						</Card>
 					) : (
-						<ul
-							className="-mx-2 grid @min-[900px]:grid-cols-2 @min-[900px]:gap-x-4"
+						<div
+							className="grid @min-[560px]:grid-cols-2 @min-[900px]:grid-cols-3 grid-cols-1 items-stretch gap-3"
 							data-testid="committee-rows"
 						>
 							{rows.map((row) => (
-								<li
+								<EntityCard
 									key={row.id}
-									className="border-[var(--rs-line)] border-t first:border-t-0 @min-[900px]:[&:nth-child(2)]:border-t-0"
-								>
-									<ListRow
-										leading={
-											<span
-												aria-hidden="true"
-												className="inline-flex size-9 shrink-0 items-center justify-center rounded-rs-full bg-[var(--rs-brand-tint)] text-[var(--rs-brand-ink)]"
-											>
-												<UsersThree size={18} weight="bold" />
-											</span>
-										}
-										title={row.name}
-										meta={`${row.divisionCount} divisi · ${row.memberCount} anggota`}
-										showChevron
-										onPress={() =>
-											router.push(`/kelola/kepanitiaan/${row.id}` as Route)
-										}
-									/>
-								</li>
+									title={row.name}
+									meta={[
+										`${row.divisionCount} divisi · ${row.memberCount} anggota`,
+										row.eventCount > 0
+											? `dipakai ${row.eventCount} kegiatan`
+											: null,
+									]
+										.filter(Boolean)
+										.join(" · ")}
+									status={committeeStatus(row)}
+									onPress={() =>
+										router.push(`/kelola/kepanitiaan/${row.id}` as Route)
+									}
+									pressLabel={`Buka ${row.name}`}
+									data-testid="committee-card"
+								/>
 							))}
-						</ul>
+						</div>
 					)}
-				</SectionCard>
+				</div>
 			)}
 
 			<Sheet

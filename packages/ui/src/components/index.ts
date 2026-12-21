@@ -20,6 +20,7 @@ export { Chip, type ChipProps, chipVariants } from "./chip";
 export { DateField, TimeField } from "./date-time-field";
 export { Dialog, type DialogPhase, type DialogProps } from "./dialog";
 export { EmptyState, type EmptyStateProps } from "./empty-state";
+export { EntityCard, type EntityCardProps } from "./entity-card";
 export { ErrorState, type ErrorStateProps } from "./error-state";
 export {
 	Field,
@@ -38,8 +39,21 @@ export {
 	type HeroPanelProps,
 } from "./hero-panel";
 export { IconButton, type IconButtonProps } from "./icon-button";
+export { ListPreview, type ListPreviewProps } from "./list-preview";
 export { ListRow, type ListRowProps, listRowVariants } from "./list-row";
+export { LoadingBar, type LoadingBarProps } from "./loading-bar";
+export {
+	ModuleHeader,
+	type ModuleHeaderProps,
+	type ModulePrimaryAction,
+	type ModuleTab,
+} from "./module-header";
 export { PageHeader, type PageHeaderProps } from "./page-header";
+export {
+	PillSelect,
+	type PillSelectOption,
+	type PillSelectProps,
+} from "./pill-select";
 export {
 	DayTile,
 	type DayTileProps,
@@ -70,6 +84,7 @@ export {
 	SkeletonRow,
 	skeletonVariants,
 } from "./skeleton";
+export { StatusDot, type StatusDotProps, type StatusTone } from "./status-dot";
 export {
 	type StepItem,
 	Stepper,

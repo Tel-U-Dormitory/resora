@@ -14,6 +14,7 @@ import { Sheet } from "@resora/ui/components/sheet";
 import { SkeletonRow } from "@resora/ui/components/skeleton";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import * as React from "react";
+import { LoadingBar } from "@resora/ui/components/loading-bar";
 import { notify } from "@/lib/notify";
 import { trpc } from "@/utils/trpc";
 import { formErrorMessage } from "./form-errors";
@@ -66,7 +67,9 @@ export function SrFormsSection() {
 	);
 
 	const openForms = openFormsQuery.data ?? [];
-	if (!openFormsQuery.isLoading && openForms.length === 0) return null;
+	// Tidak merender kerangka saat memuat: bagian ini sering kosong, jadi
+	// kerangka lalu hilang membuat tata letak melompat (15-Audit-UI §4.1).
+	if (openFormsQuery.isLoading || openForms.length === 0) return null;
 
 	const task = taskQuery.data;
 
@@ -101,9 +104,6 @@ export function SrFormsSection() {
 		}
 	}
 
-	// Tanpa formulir terbuka, bagian ini tidak ditampilkan (bukan kartu kosong).
-	if (!openFormsQuery.isLoading && openForms.length === 0) return null;
-
 	return (
 		<section
 			aria-label="Formulir penilaian terbuka"
@@ -119,66 +119,58 @@ export function SrFormsSection() {
 				</span>
 			</div>
 
-			{openFormsQuery.isLoading ? (
-				<Card>
-					<CardBody className="flex flex-col gap-3">
-						<SkeletonRow />
-					</CardBody>
-				</Card>
-			) : (
-				<div className="flex flex-col gap-3">
-					{openForms.map((form) => {
-						const pct =
-							form.targetCount > 0
-								? Math.round((form.doneCount / form.targetCount) * 100)
-								: 0;
-						const allDone =
-							form.targetCount > 0 && form.doneCount >= form.targetCount;
-						return (
-							<Card key={form.id} data-testid={`sr-open-form-card-${form.id}`}>
-								<CardHeader
-									title={form.title}
-									action={
-										<Badge tone={allDone ? "success" : "warning"}>
-											<span className="rs-tabular">
-												{form.doneCount} dari {form.targetCount} SR dinilai
-											</span>
-										</Badge>
-									}
-								>
-									<p className="rs-text-meta mt-1 text-[var(--rs-ink-muted)]">
-										Ditutup {formatDeadline(form.closesAt)}
-									</p>
-								</CardHeader>
-								<CardBody className="flex flex-col gap-3 pt-0">
-									<ProgressBar
-										value={pct}
-										ariaLabel={`Progres formulir ${form.title}`}
-									/>
-									<div className="flex justify-end">
-										<Button
-											type="button"
-											size="sm"
-											variant={allDone ? "secondary" : "primary"}
-											leadingIcon={<ClipboardText size={16} />}
-											data-testid={`sr-open-form-btn-${form.id}`}
-											onClick={() => {
-												setActiveFormId(form.id);
-												setSelectedTarget(null);
-												setAnswers({});
-												setMissingIds(new Set());
-												setSubmitError(null);
-											}}
-										>
-											{allDone ? "Lihat status" : "Isi formulir"}
-										</Button>
-									</div>
-								</CardBody>
-							</Card>
-						);
-					})}
-				</div>
-			)}
+			<div className="flex flex-col gap-3">
+				{openForms.map((form) => {
+					const pct =
+						form.targetCount > 0
+							? Math.round((form.doneCount / form.targetCount) * 100)
+							: 0;
+					const allDone =
+						form.targetCount > 0 && form.doneCount >= form.targetCount;
+					return (
+						<Card key={form.id} data-testid={`sr-open-form-card-${form.id}`}>
+							<CardHeader
+								title={form.title}
+								action={
+									<Badge tone={allDone ? "success" : "warning"}>
+										<span className="rs-tabular">
+											{form.doneCount} dari {form.targetCount} SR dinilai
+										</span>
+									</Badge>
+								}
+							>
+								<p className="rs-text-meta mt-1 text-[var(--rs-ink-muted)]">
+									Ditutup {formatDeadline(form.closesAt)}
+								</p>
+							</CardHeader>
+							<CardBody className="flex flex-col gap-3 pt-0">
+								<ProgressBar
+									value={pct}
+									ariaLabel={`Progres formulir ${form.title}`}
+								/>
+								<div className="flex justify-end">
+									<Button
+										type="button"
+										size="sm"
+										variant={allDone ? "secondary" : "primary"}
+										leadingIcon={<ClipboardText size={16} />}
+										data-testid={`sr-open-form-btn-${form.id}`}
+										onClick={() => {
+											setActiveFormId(form.id);
+											setSelectedTarget(null);
+											setAnswers({});
+											setMissingIds(new Set());
+											setSubmitError(null);
+										}}
+									>
+										{allDone ? "Lihat status" : "Isi formulir"}
+									</Button>
+								</div>
+							</CardBody>
+						</Card>
+					);
+				})}
+			</div>
 
 			<Sheet
 				open={Boolean(activeFormId)}
@@ -230,6 +222,7 @@ export function SrFormsSection() {
 			>
 				{taskQuery.isLoading ? (
 					<div className="flex flex-col gap-3">
+						<LoadingBar label="Memuat pertanyaan formulir" />
 						<SkeletonRow />
 						<SkeletonRow />
 					</div>

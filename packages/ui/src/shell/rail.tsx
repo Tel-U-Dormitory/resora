@@ -1,6 +1,5 @@
 "use client";
 
-import { useLiquidGlassDrag } from "@resora/ui/lib/use-liquid-glass";
 import { cn } from "@resora/ui/lib/utils";
 import * as React from "react";
 
@@ -33,10 +32,14 @@ export interface RailProps {
 /**
  * EISD-exact floating glass navigation Rail (104px, radius 28px) with:
  * - Logo pinned at top, category navigation vertically centered, settings pinned at bottom
- * - Vertical WebGL2 refractive Liquid-Glass lens on hold/drag across rail categories
+ * - One red active background that slides (spring bounce) between items and the settings button; no glass lens here
  * - Sibling-mounted frosted glass flyout (`rs-glass-flyout`, outside `<aside>` backdrop root)
  *   so `backdrop-filter: blur(...)` genuinely blurs page elements behind the submenu
  */
+const BOTTOM_KEY = "__rail-bottom__";
+const useIsomorphicLayoutEffect =
+	typeof window === "undefined" ? React.useEffect : React.useLayoutEffect;
+
 export function Rail({
 	logo,
 	items,
@@ -54,7 +57,6 @@ export function Rail({
 
 	const flyoutItem = items.find((item) => item.id === flyoutId);
 
-	const itemIds = React.useMemo(() => items.map((item) => item.id), [items]);
 	const activePathOnly = activeId.split("?")[0] ?? activeId;
 	const resolvedActiveRailId = React.useMemo(() => {
 		const exact = items.find(
@@ -84,6 +86,67 @@ export function Rail({
 		return prefix?.id ?? "";
 	}, [activeId, activePathOnly, items]);
 
+	// Latar aktif langsung meluncur ke item yang diketuk (optimistis), lalu
+	// disetel ulang begitu rute benar-benar berganti.
+	// Tombol bawah (Pengaturan) ikut dilalui latar yang sama.
+	const isBottomActive = Boolean(
+		bottomItem && bottomItem.id === activePathOnly,
+	);
+	const currentKey = isBottomActive ? BOTTOM_KEY : resolvedActiveRailId;
+	const [pendingId, setPendingId] = React.useState<string | null>(null);
+	// biome-ignore lint/correctness/useExhaustiveDependencies: reset saat rute berganti.
+	React.useEffect(() => {
+		setPendingId(null);
+	}, [currentKey]);
+	const shownKey = pendingId ?? currentKey;
+	const shownRailId = shownKey === BOTTOM_KEY ? "" : shownKey;
+	const isBottomShown = shownKey === BOTTOM_KEY;
+	const go = (key: string | null, href: string) => {
+		setFlyoutId(null);
+		if (key && key !== currentKey) setPendingId(key);
+		onSelect(href);
+	};
+
+	// Satu latar merah untuk seluruh rail: diukur relatif ke <aside> agar bisa
+	// meluncur antarmenu maupun ke tombol Pengaturan di bawah.
+	const bottomRef = React.useRef<HTMLButtonElement>(null);
+	const [indicatorRect, setIndicatorRect] = React.useState<{
+		x: number;
+		y: number;
+		w: number;
+		h: number;
+	} | null>(null);
+	useIsomorphicLayoutEffect(() => {
+		const aside = asideRef.current;
+		if (!aside) return;
+		const update = () => {
+			const el = isBottomShown
+				? bottomRef.current
+				: shownRailId
+					? buttonRefs.current[shownRailId]
+					: null;
+			if (!el) return;
+			const a = aside.getBoundingClientRect();
+			const r = el.getBoundingClientRect();
+			if (r.width === 0) return;
+			setIndicatorRect({
+				x: r.left - a.left - aside.clientLeft,
+				y: r.top - a.top - aside.clientTop,
+				w: r.width,
+				h: r.height,
+			});
+		};
+		update();
+		const observer =
+			typeof ResizeObserver === "undefined" ? null : new ResizeObserver(update);
+		observer?.observe(aside);
+		window.addEventListener("resize", update);
+		return () => {
+			observer?.disconnect();
+			window.removeEventListener("resize", update);
+		};
+	}, [isBottomShown, shownRailId]);
+
 	const openFlyoutFor = React.useCallback(
 		(id: string) => {
 			const targetItem = items.find((item) => item.id === id);
@@ -99,27 +162,6 @@ export function Rail({
 		},
 		[items],
 	);
-
-	const {
-		trackRef,
-		setItemRef,
-		isLensActive,
-		displayedId,
-		suppressClickRef,
-		lensCanvas,
-		trackHandlers,
-	} = useLiquidGlassDrag({
-		ids: itemIds,
-		activeId: resolvedActiveRailId || itemIds[0] || "",
-		axis: "y",
-		trackPadding: 0,
-		onSelect: (id) => {
-			setFlyoutId(null);
-			const picked = items.find((item) => item.id === id);
-			const targetHref = picked?.href ?? picked?.children?.[0]?.id ?? id;
-			onSelect(targetHref);
-		},
-	});
 
 	React.useEffect(() => {
 		if (!flyoutId) return;
@@ -158,6 +200,20 @@ export function Rail({
 					className,
 				)}
 			>
+				{indicatorRect && (
+					<span
+						aria-hidden="true"
+						data-testid="rail-active-indicator"
+						style={{
+							transform: `translate(${indicatorRect.x}px, ${indicatorRect.y}px)`,
+							width: `${indicatorRect.w}px`,
+							height: `${indicatorRect.h}px`,
+							opacity: shownKey ? 1 : 0,
+						}}
+						className="rs-nav-indicator pointer-events-none absolute top-0 left-0 z-0 rounded-rs-xl bg-[var(--rs-rail-active-bg)] shadow-[var(--rs-shadow-nav-pill)]"
+					/>
+				)}
+
 				{/* Top logo */}
 				<div className="flex w-full shrink-0 items-center justify-center">
 					{logo}
@@ -168,20 +224,13 @@ export function Rail({
 					aria-label={ariaLabel}
 					className="my-auto flex w-full items-center py-4"
 				>
-					<div
-						ref={trackRef}
-						data-glass-dragging={isLensActive ? "true" : "false"}
-						{...trackHandlers}
-						className="relative flex w-full touch-none select-none flex-col gap-2 overflow-visible"
-					>
+					<div className="relative flex w-full flex-col gap-2">
 						{items.map((item) => {
 							const hasChildren = Boolean(
 								item.children && item.children.length > 0,
 							);
 							const isRealActive = item.id === resolvedActiveRailId;
-							const isActive = isLensActive
-								? item.id === displayedId
-								: isRealActive;
+							const isShown = item.id === shownRailId;
 							const isFlyoutOpen = flyoutId === item.id;
 
 							return (
@@ -189,14 +238,12 @@ export function Rail({
 									<button
 										ref={(el) => {
 											buttonRefs.current[item.id] = el;
-											setItemRef(item.id)(el);
 										}}
 										type="button"
 										aria-current={isRealActive ? "page" : undefined}
 										aria-haspopup={hasChildren ? "menu" : undefined}
 										aria-expanded={hasChildren ? isFlyoutOpen : undefined}
 										onClick={() => {
-											if (suppressClickRef.current) return;
 											if (hasChildren) {
 												if (flyoutId === item.id) {
 													setFlyoutId(null);
@@ -204,25 +251,22 @@ export function Rail({
 													openFlyoutFor(item.id);
 												}
 											} else {
-												setFlyoutId(null);
-												onSelect(item.href ?? item.id);
+												go(item.id, item.href ?? item.id);
 											}
 										}}
 										className={cn(
 											"relative z-10 flex min-h-15 w-full cursor-pointer flex-col items-center justify-center gap-1 rounded-rs-xl px-1.5 py-2 text-center transition-[background-color,color,box-shadow,transform] duration-[var(--rs-dur-fast)] ease-[var(--rs-ease-out)]",
-											!isLensActive && "active:scale-[0.96]",
-											isRealActive && !isLensActive
-												? "bg-[var(--rs-rail-active-bg)] text-[var(--rs-rail-active-fg)] shadow-[var(--rs-shadow-nav-pill)]"
-												: isFlyoutOpen && !isLensActive
+											"active:scale-[0.96]",
+											isShown
+												? "text-[var(--rs-rail-active-fg)]"
+												: isFlyoutOpen
 													? "bg-[var(--rs-surface)] text-[var(--rs-ink)] shadow-[var(--rs-shadow-nav-pill)]"
-													: isActive
-														? "text-[var(--rs-ink)]"
-														: "text-[var(--rs-ink-muted)] hover:bg-[var(--rs-surface)]/80 hover:text-[var(--rs-ink)]",
+													: "text-[var(--rs-ink-muted)] hover:bg-[var(--rs-surface)]/80 hover:text-[var(--rs-ink)]",
 										)}
 									>
 										<span className="inline-flex flex-col items-center gap-1">
 											<span aria-hidden="true">
-												{isActive && item.activeIcon
+												{isShown && item.activeIcon
 													? item.activeIcon
 													: item.icon}
 											</span>
@@ -232,30 +276,27 @@ export function Rail({
 								</div>
 							);
 						})}
-						{lensCanvas}
 					</div>
 				</nav>
 
 				{/* Bottom settings/account icon button */}
 				{bottomItem && (
 					<button
+						ref={bottomRef}
 						type="button"
 						aria-label={bottomItem.label}
 						title={bottomItem.label}
 						aria-current={bottomItem.id === activePathOnly ? "page" : undefined}
-						onClick={() => {
-							setFlyoutId(null);
-							onSelect(bottomItem.id);
-						}}
+						onClick={() => go(BOTTOM_KEY, bottomItem.id)}
 						className={cn(
-							"flex size-13 shrink-0 cursor-pointer items-center justify-center rounded-rs-xl transition-[background-color,color,transform] duration-[var(--rs-dur-fast)] ease-[var(--rs-ease-out)] active:scale-[0.95]",
-							bottomItem.id === activePathOnly
-								? "bg-[var(--rs-rail-active-bg)] text-[var(--rs-rail-active-fg)] shadow-[var(--rs-shadow-nav-pill)]"
+							"relative z-10 flex size-13 shrink-0 cursor-pointer items-center justify-center rounded-rs-xl transition-[background-color,color,transform] duration-[var(--rs-dur-fast)] ease-[var(--rs-ease-out)] active:scale-[0.95]",
+							isBottomShown
+								? "text-[var(--rs-rail-active-fg)]"
 								: "text-[var(--rs-ink-muted)] hover:bg-[var(--rs-surface)]/80 hover:text-[var(--rs-ink)]",
 						)}
 					>
 						<span aria-hidden="true">
-							{bottomItem.id === activePathOnly && bottomItem.activeIcon
+							{isBottomShown && bottomItem.activeIcon
 								? bottomItem.activeIcon
 								: bottomItem.icon}
 						</span>
@@ -293,10 +334,7 @@ export function Rail({
 									type="button"
 									role="menuitem"
 									aria-current={isChildActive ? "page" : undefined}
-									onClick={() => {
-										setFlyoutId(null);
-										onSelect(child.href ?? child.id);
-									}}
+									onClick={() => go(flyoutItem.id, child.href ?? child.id)}
 									className={cn(
 										"rs-text-menu flex min-h-12.5 w-full cursor-pointer items-center gap-3 rounded-rs-lg px-2 py-1.5 text-left",
 										"transition-[background-color,transform] duration-[var(--rs-dur-press)] active:scale-[0.98]",

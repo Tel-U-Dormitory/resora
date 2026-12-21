@@ -105,7 +105,7 @@ export function TopBar({
 									const isLast = index === breadcrumbs.length - 1;
 									return (
 										<li
-											key={crumb.label}
+											key={`${index}-${crumb.label}`}
 											className="inline-flex items-center gap-1.5"
 										>
 											{index > 0 && (

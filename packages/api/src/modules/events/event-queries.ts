@@ -91,6 +91,24 @@ const eventListFields = {
 	endsAt: events.endsAt,
 	visibility: events.visibility,
 };
+/** Jumlah kegiatan (belum dihapus) per kepanitiaan, untuk status daftar kepanitiaan. */
+export async function countEventsByCommittee(db: Db, committeeIds: string[]) {
+	if (!committeeIds.length) return new Map<string, number>();
+	const rows = await db
+		.select({
+			committeeId: events.committeeId,
+			total: sql<number>`count(*)::int`,
+		})
+		.from(events)
+		.where(inArray(events.committeeId, committeeIds))
+		.groupBy(events.committeeId);
+	return new Map(
+		rows.flatMap((row) =>
+			row.committeeId ? [[row.committeeId, row.total] as const] : [],
+		),
+	);
+}
+
 export async function eventOrganizationHint(db: Db, eventId: string) {
 	return await db
 		.select({ committeeId: events.committeeId })

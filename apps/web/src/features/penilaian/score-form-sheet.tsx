@@ -45,7 +45,16 @@ export type ScoringTargetContext =
 export interface ScoreFormSheetProps {
 	target: ScoringTargetContext | null;
 	onClose: () => void;
-	onSubmitted?: () => void;
+	/**
+	 * Dipanggil setelah nilai terkirim. Kembalikan `true` bila induk sudah
+	 * memindahkan lembar ke target berikutnya (mode antrean), agar lembar tidak
+	 * ditutup.
+	 */
+	onSubmitted?: (submitted: ScoringTargetContext) => boolean | undefined;
+	/** Mis. "Rekan 3 dari 6"; tampil di deskripsi lembar. */
+	queueLabel?: string;
+	/** Ada target berikutnya → tombol menjadi "Kirim & lanjut". */
+	hasNext?: boolean;
 }
 
 interface IndicatorField {
@@ -89,6 +98,8 @@ export function ScoreFormSheet({
 	target,
 	onClose,
 	onSubmitted,
+	queueLabel,
+	hasNext = false,
 }: ScoreFormSheetProps) {
 	const queryClient = useQueryClient();
 	const [draft, setDraft] = React.useState<ScoreDraft>(defaultScoreDraft);
@@ -190,8 +201,8 @@ export function ScoreFormSheet({
 			setConfirmOpen(false);
 			await queryClient.invalidateQueries({ queryKey: [["penilaian"]] });
 			notify.success(`Nilai untuk ${target.targetName} berhasil dikirim.`);
-			onSubmitted?.();
-			onClose();
+			const advanced = onSubmitted?.(target) === true;
+			if (!advanced) onClose();
 		} catch (error) {
 			setConfirmOpen(false);
 			const message = penilaianErrorMessage(error);
@@ -202,9 +213,15 @@ export function ScoreFormSheet({
 
 	const title = target ? `Nilai ${target.targetName}` : "Isi penilaian";
 	const description = target
-		? target.kind === "event"
-			? `${target.eventTitle} · ${target.targetSubtitle}`
-			: `Penilaian Departemen Triwulan ${target.quarterNumber} · ${target.targetSubtitle}`
+		? [
+				queueLabel,
+				target.kind === "event"
+					? target.eventTitle
+					: `Penilaian Departemen Triwulan ${target.quarterNumber}`,
+				target.targetSubtitle,
+			]
+				.filter(Boolean)
+				.join(" · ")
 		: undefined;
 
 	return (
@@ -234,13 +251,17 @@ export function ScoreFormSheet({
 							data-testid="score-form-open-confirm"
 							onClick={() => setConfirmOpen(true)}
 						>
-							Kirim nilai
+							{hasNext ? "Kirim & lanjut" : "Kirim nilai"}
 						</Button>
 					</div>
 				}
 			>
 				{target && (
-					<div className="flex flex-col gap-4" data-testid="score-form-sheet">
+					<div
+						className="flex flex-col gap-4"
+						data-testid="score-form-sheet"
+						data-target-user-id={target.targetUserId}
+					>
 						<div className="flex flex-wrap items-center justify-between gap-2 rounded-rs-md bg-[var(--rs-glass-bg-thick)] px-3.5 py-2.5 shadow-[var(--rs-glass-highlight),var(--rs-shadow-1)]">
 							<div>
 								<p className="rs-text-caption text-[var(--rs-ink-muted)]">

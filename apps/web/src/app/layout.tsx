@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import localFont from "next/font/local";
 import { Providers } from "@/components/providers";
+import { ShellHost } from "@/components/shell-host";
 import "../index.css";
 
 const plusJakartaSans = localFont({
@@ -27,7 +28,9 @@ export default function RootLayout({
 			suppressHydrationWarning
 		>
 			<body>
-				<Providers>{children}</Providers>
+				<Providers>
+					<ShellHost>{children}</ShellHost>
+				</Providers>
 			</body>
 		</html>
 	);

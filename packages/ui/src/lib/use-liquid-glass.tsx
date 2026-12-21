@@ -25,6 +25,12 @@ export interface PillBounds {
 export interface UseLiquidGlassOptions {
 	ids: readonly string[];
 	activeId: string;
+	/**
+	 * Item yang BENAR-BENAR sesuai rute (boleh ""). `activeId` bisa berupa
+	 * cadangan (mis. item pertama) atau pilihan optimistis; lepas lensa di item
+	 * yang sama dengan `activeId` tetap bernavigasi bila berbeda dari rute.
+	 */
+	currentId?: string;
 	axis?: "x" | "y";
 	onSelect: (id: string, origin?: { x: number; y: number }) => void;
 	trackPadding?: number;
@@ -66,6 +72,7 @@ function stepSpring(
 export function useLiquidGlassDrag({
 	ids,
 	activeId,
+	currentId,
 	axis = "x",
 	onSelect,
 	trackPadding = 4,
@@ -523,7 +530,7 @@ export function useLiquidGlassDrag({
 				? { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 }
 				: undefined;
 
-			if (targetId !== activeId) {
+			if (targetId !== (currentId ?? activeId)) {
 				onSelect(targetId, origin);
 			}
 		} else {

@@ -1,20 +1,14 @@
 "use client";
 
-import {
-	CheckCircle,
-	IdentificationBadge,
-	PencilSimple,
-	Plus,
-	Prohibit,
-} from "@phosphor-icons/react";
+import { CheckCircle, PencilSimple, Prohibit } from "@phosphor-icons/react";
 import { ActionMenu } from "@resora/ui/components/action-menu";
-import { Badge } from "@resora/ui/components/badge";
 import { Button } from "@resora/ui/components/button";
+import { Card } from "@resora/ui/components/card";
+import { EntityCard } from "@resora/ui/components/entity-card";
 import { SelectField, TextField } from "@resora/ui/components/field";
-import { ListRow } from "@resora/ui/components/list-row";
-import { SectionCard } from "@resora/ui/components/section-card";
+import { LoadingBar } from "@resora/ui/components/loading-bar";
 import { Sheet } from "@resora/ui/components/sheet";
-import { SkeletonRow } from "@resora/ui/components/skeleton";
+import { Skeleton } from "@resora/ui/components/skeleton";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import * as React from "react";
 import { adminErrorMessage } from "@/lib/admin-errors";
@@ -45,8 +39,25 @@ const EMPTY: Draft = {
 	isNew: true,
 };
 
+const SCOPE_SHORT: Record<Scope, string> = {
+	ALL_COMMITTEE: "Seluruh panitia",
+	OWN_DIVISION: "Divisi sendiri",
+	PEER_DIVISION: "Rekan divisi",
+	NONE: "Tidak menilai",
+};
+
+export interface PositionCatalogProps {
+	/** Hanya pemegang setup penilaian (KADEP HCO dst.) yang boleh mengubah. */
+	canManage: boolean;
+	/** Naik setiap kali header meminta "Tambah jabatan". */
+	createRequest: number;
+}
+
 /** Master jabatan kepanitiaan + relasi penilai (lingkup penilaian per jabatan). */
-export function PositionCatalog() {
+export function PositionCatalog({
+	canManage,
+	createRequest,
+}: PositionCatalogProps) {
 	const queryClient = useQueryClient();
 	const query = useQuery({
 		...trpc.committee.listPositionCatalog.queryOptions(),
@@ -60,6 +71,13 @@ export function PositionCatalog() {
 	);
 	const [draft, setDraft] = React.useState<Draft | null>(null);
 	const [error, setError] = React.useState<string | null>(null);
+
+	React.useEffect(() => {
+		if (createRequest > 0 && canManage) {
+			setError(null);
+			setDraft(EMPTY);
+		}
+	}, [createRequest, canManage]);
 
 	async function save(event: React.FormEvent) {
 		event.preventDefault();
@@ -94,93 +112,82 @@ export function PositionCatalog() {
 		}
 	}
 
+	const rows = query.data ?? [];
+	const editDraft = (item: (typeof rows)[number]): Draft => ({
+		code: item.code,
+		label: item.label,
+		evaluationScope: item.evaluationScope as Scope,
+		sortOrder: String(item.sortOrder),
+		isNew: false,
+	});
+
 	return (
-		<SectionCard
-			as="div"
-			title="Master jabatan"
-			count={(query.data ?? []).length}
-			meta="Jabatan panitia dan lingkup penilaiannya."
-			data-testid="position-catalog"
-			trailing={
-				<Button
-					variant="secondary"
-					size="sm"
-					leadingIcon={<Plus size={16} weight="bold" />}
-					onClick={() => setDraft(EMPTY)}
-				>
-					Tambah
-				</Button>
-			}
-		>
+		<div className="flex flex-col gap-3" data-testid="position-catalog">
+			<p className="rs-text-meta text-[var(--rs-ink-muted)]">
+				{canManage
+					? "Lingkup menilai menentukan siapa dinilai oleh pemegang jabatan. Ketuk jabatan untuk mengubah."
+					: "Lingkup menilai menentukan siapa dinilai oleh pemegang jabatan. Jabatan diatur oleh KADEP HCO."}
+			</p>
 			{error && !draft && (
-				<p
-					role="alert"
-					className="rs-text-meta mb-2 text-[var(--rs-danger-ink)]"
-				>
+				<p role="alert" className="rs-text-meta text-[var(--rs-danger-ink)]">
 					{error}
 				</p>
 			)}
 			{query.isLoading ? (
-				<>
-					<SkeletonRow />
-					<SkeletonRow />
-				</>
+				<Card className="flex flex-col gap-4">
+					<LoadingBar label="Memuat jabatan" />
+					<div className="grid @min-[560px]:grid-cols-2 @min-[900px]:grid-cols-3 grid-cols-1 gap-3">
+						<Skeleton className="h-24" />
+						<Skeleton className="h-24" />
+						<Skeleton className="h-24" />
+					</div>
+				</Card>
 			) : (
-				<ul className="-mx-2 flex flex-col">
-					{(query.data ?? []).map((item) => (
-						<li
+				<div
+					className="grid @min-[560px]:grid-cols-2 @min-[900px]:grid-cols-3 grid-cols-1 items-stretch gap-3"
+					data-testid="position-cards"
+				>
+					{rows.map((item) => (
+						<EntityCard
 							key={item.code}
-							className="[&+&]:border-[var(--rs-line)] [&+&]:border-t"
-						>
-							<ListRow
-								leading={
-									<span
-										aria-hidden="true"
-										className="inline-flex size-9 shrink-0 items-center justify-center rounded-rs-full bg-[var(--rs-brand-tint)] text-[var(--rs-brand-ink)]"
-									>
-										<IdentificationBadge size={18} weight="bold" />
-									</span>
-								}
-								title={item.label}
-								meta={`${item.code} · ${SCOPE_LABEL[item.evaluationScope as Scope] ?? item.evaluationScope}`}
-								trailing={
-									<span className="flex items-center gap-1">
-										{!item.isActive && <Badge tone="neutral">Nonaktif</Badge>}
-										<ActionMenu
-											label={`Aksi untuk ${item.label}`}
-											items={[
-												{
-													label: "Ubah",
-													icon: <PencilSimple size={18} />,
-													onSelect: () =>
-														setDraft({
-															code: item.code,
-															label: item.label,
-															evaluationScope: item.evaluationScope as Scope,
-															sortOrder: String(item.sortOrder),
-															isNew: false,
-														}),
-												},
-												item.isActive
-													? {
-															label: "Nonaktifkan",
-															icon: <Prohibit size={18} />,
-															tone: "danger" as const,
-															onSelect: () => void flip(item.code, false),
-														}
-													: {
-															label: "Aktifkan",
-															icon: <CheckCircle size={18} />,
-															onSelect: () => void flip(item.code, true),
-														},
-											]}
-										/>
-									</span>
-								}
-							/>
-						</li>
+							title={item.label}
+							meta={`${item.code} · menilai ${SCOPE_SHORT[item.evaluationScope as Scope]?.toLowerCase() ?? item.evaluationScope}`}
+							status={
+								item.isActive
+									? { tone: "success", label: "Aktif" }
+									: { tone: "neutral", label: "Nonaktif" }
+							}
+							onPress={canManage ? () => setDraft(editDraft(item)) : undefined}
+							pressLabel={`Ubah jabatan ${item.label}`}
+							trailing={
+								canManage ? (
+									<ActionMenu
+										label={`Aksi untuk ${item.label}`}
+										items={[
+											{
+												label: "Ubah",
+												icon: <PencilSimple size={18} />,
+												onSelect: () => setDraft(editDraft(item)),
+											},
+											item.isActive
+												? {
+														label: "Nonaktifkan",
+														icon: <Prohibit size={18} />,
+														tone: "danger" as const,
+														onSelect: () => void flip(item.code, false),
+													}
+												: {
+														label: "Aktifkan",
+														icon: <CheckCircle size={18} />,
+														onSelect: () => void flip(item.code, true),
+													},
+										]}
+									/>
+								) : undefined
+							}
+						/>
 					))}
-				</ul>
+				</div>
 			)}
 			<Sheet
 				open={draft !== null}
@@ -257,6 +264,6 @@ export function PositionCatalog() {
 					</form>
 				)}
 			</Sheet>
-		</SectionCard>
+		</div>
 	);
 }

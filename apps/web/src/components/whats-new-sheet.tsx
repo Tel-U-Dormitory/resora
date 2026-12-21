@@ -73,11 +73,7 @@ export function WhatsNewSheet({ open, onOpenChange }: WhatsNewSheetProps) {
 					: `RESORA ${CURRENT_APP_VERSION}`
 			}
 			footer={
-				<Button
-					variant="primary"
-					block
-					onClick={() => onOpenChange(false)}
-				>
+				<Button variant="primary" block onClick={() => onOpenChange(false)}>
 					Mengerti
 				</Button>
 			}
@@ -90,7 +86,7 @@ export function WhatsNewSheet({ open, onOpenChange }: WhatsNewSheetProps) {
 							<span className="inline-flex size-9 items-center justify-center rounded-rs-full bg-[var(--rs-surface)] text-[var(--rs-brand-ink)] shadow-[var(--rs-shadow-logo)]">
 								<Megaphone size={18} weight="bold" aria-hidden="true" />
 							</span>
-							<span className="inline-flex items-center rounded-rs-full bg-[var(--rs-brand)] px-3 py-1 rs-text-action text-[var(--rs-on-brand)]">
+							<span className="rs-text-action inline-flex items-center rounded-rs-full bg-[var(--rs-brand)] px-3 py-1 text-[var(--rs-on-brand)]">
 								{latest.version}
 							</span>
 						</div>

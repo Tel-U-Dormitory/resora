@@ -31,6 +31,7 @@ function makeSession(
 		canManageInternalEvents: false,
 		canManageBroadcast: false,
 		canManageCommittee: false,
+		canManageCommitteePositions: false,
 		canManageEventScoring: false,
 		canReadAttendancePoints: false,
 		canManageInternalAttendanceManually: false,
@@ -234,6 +235,34 @@ describe("RBAC single-source matrix", () => {
 		}
 		expect(getServiceHubGroups(resolveAccess(FIXTURES.dt))).toEqual([]);
 		expect(getServiceHubGroups(resolveAccess(FIXTURES.ditmawa))).toEqual([]);
+	});
+
+	it("shows one Penilaian rail entry whose flyout mirrors the page tabs", () => {
+		const penilaian = (session: (typeof FIXTURES)[keyof typeof FIXTURES]) =>
+			getRailItems(resolveAccess(session)).find((i) => i.id === "/penilaian");
+
+		// SR biasa: satu klik langsung masuk, tanpa flyout.
+		const sr = penilaian(FIXTURES.srDasar);
+		expect(sr?.label).toBe("Penilaian");
+		expect(sr?.href).toBe("/penilaian");
+		expect(sr?.children).toBeUndefined();
+
+		expect(penilaian(FIXTURES.kadep)?.children?.map((c) => c.label)).toEqual([
+			"Tugas",
+			"Nilai saya",
+			"Rekap SR",
+		]);
+		expect(penilaian(FIXTURES.hco)?.children?.map((c) => c.label)).toEqual([
+			"Tugas",
+			"Nilai saya",
+			"Rekap SR",
+			"Kelola",
+		]);
+		// Superadmin bukan SR: tanpa Tugas/Nilai saya, tidak ada jalan buntu.
+		expect(
+			penilaian(FIXTURES.superadmin)?.children?.map((c) => c.label),
+		).toEqual(["Rekap SR", "Kelola"]);
+		expect(penilaian(FIXTURES.dt)).toBeUndefined();
 	});
 
 	it("prevents scattered role/department/position checks in UI components", () => {

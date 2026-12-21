@@ -27,8 +27,7 @@ export function ResoraToaster() {
 					icon: "m-0 flex size-8 shrink-0 items-center justify-center",
 					content: "min-w-0 flex-1",
 					title: "rs-text-meta text-[var(--rs-ink)]",
-					description:
-						"rs-text-meta mt-0.5 text-[var(--rs-ink-muted)]",
+					description: "rs-text-meta mt-0.5 text-[var(--rs-ink-muted)]",
 					actionButton:
 						"rs-text-action inline-flex min-h-8 shrink-0 cursor-pointer items-center justify-center rounded-rs-full bg-[var(--rs-brand)] px-3 text-[var(--rs-on-brand)] transition-opacity duration-[var(--rs-dur-press)] hover:opacity-90",
 					cancelButton:

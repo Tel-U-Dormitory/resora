@@ -15,6 +15,7 @@ import { SelectField, TextField } from "@resora/ui/components/field";
 import { SkeletonRow } from "@resora/ui/components/skeleton";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import * as React from "react";
+import { LoadingBar } from "@resora/ui/components/loading-bar";
 import { notify } from "@/lib/notify";
 import { trpc } from "@/utils/trpc";
 import { formErrorMessage } from "./form-errors";
@@ -148,6 +149,7 @@ export function PublicFormView({ token }: PublicFormViewProps) {
 			{formQuery.isLoading ? (
 				<Card>
 					<CardBody className="flex flex-col gap-3">
+						<LoadingBar label="Memuat formulir" />
 						<SkeletonRow />
 						<SkeletonRow />
 						<SkeletonRow />

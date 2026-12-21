@@ -1087,3 +1087,47 @@ Keep each suite's target-name, empty/migrated state and actual host/port guards 
 Check-in/Event-admin expect the migration chain applied to their dedicated scratch
 database first; the other four initialize verified empty targets themselves. Do not
 point these commands at the normal application database.
+
+## Uji end-to-end (fase 5A)
+
+Playwright menguji aplikasi sungguhan (server Express + web Next.js) terhadap **Postgres lokal sekali pakai**. Tidak ada koneksi ke Supabase atau R2: server e2e (`apps/server/src/e2e-server.ts`) menolak mulai bila `DATABASE_URL` bukan `127.0.0.1/resora_identity_test_e2e` atau bila kredensial R2 terisi, dan seed menolak database lain. Variabel proses yang diatur `apps/web/playwright.config.ts` menimpa isi `apps/*/.env`.
+
+| Komponen | Nilai |
+| --- | --- |
+| DB uji | `docker-compose.e2e.yml`, container `resora-e2e-postgres`, `127.0.0.1:54329`, data di tmpfs |
+| Server uji | `http://localhost:3100` (`pnpm --dir apps/server run e2e:server`) |
+| Web uji | `http://localhost:3101`, build ke `apps/web/.next-e2e` (tidak menimpa `.next` server dev) |
+| Akun uji | `tests/e2e-fixtures/roster.ts` (18 akun; kata sandi uji hanya di berkas itu) |
+
+Jalankan dari akar repo:
+
+```bash
+pnpm run test:e2e
+```
+
+Perintah ini: menyalakan DB uji (menunggu sehat) → seed (`apps/server/src/scripts/seed-e2e.ts`: kosongkan schema, migrasi penuh, isi ulang) → `next build` + `next start` + server uji → Playwright. Mulai dari nol: `pnpm run e2e:db:down` lalu `pnpm run test:e2e`. Hentikan DB: `pnpm run e2e:db:down`.
+
+Perintah berguna (dari `apps/web`):
+
+```bash
+pnpm --dir ../server run e2e:seed                 # reset + isi ulang DB uji
+pnpm exec playwright test rbac --project=desktop  # satu berkas, satu project
+pnpm exec playwright show-report                  # laporan HTML terakhir
+```
+
+Seed (deterministik): periode menjabat aktif; 14 SR (INTI: Ketum, Waketum, Sekretaris, Bendahara; HCO: Kadep, Sekdep, Anggota; ADAPTIF: Kadep, Anggota; SOSIAL: Kadep, Sekdep, Anggota; RnD dan Media: Anggota), 2 DT aktif, 1 Ditmawa, 1 Superadmin; kegiatan draf, terbit, aktif dengan satu izin menunggu, tutup, dan rapat kepanitiaan; satu kepanitiaan ("Panitia E2E"). Uji yang menulis data membuat kegiatannya sendiri lewat API (`createActiveEvent` di `apps/web/e2e/helpers.ts`), jadi urutan antar uji tidak saling bergantung.
+
+Struktur uji (`apps/web/e2e/`):
+
+- `auth.setup.ts`: masuk sekali per peran lewat API Better Auth, simpan `storageState` di `e2e/.auth/` (diabaikan git). Spesifikasi memakai `test.use({ storageState: authFile("kadepHco") })`.
+- `rbac.matrix.ts`: matriks hak per peran dan jabatan, satu-satunya tempat ekspektasi menu dan layar.
+- `rbac.spec.ts`: layar yang bisa dibuka, URL langsung ke layar terlarang, kartu identitas, penolakan di server (FORBIDDEN lewat tRPC), kontrol positif. Berjalan di project `desktop` dan `mobile`.
+- `rbac.mobile.spec.ts`: tab bawah dan Menu cepat per peran (khusus HP 375 px).
+- `attendance.spec.ts`: scan kode 6 angka (sukses, ganda, kode salah, di luar radius), ajukan izin (validasi dan bukti wajib), tinjau izin, input manual.
+- `login.spec.ts`: masuk lewat formulir, kata sandi salah.
+
+Catatan:
+
+- Bila revisi Chromium bawaan Playwright belum terpasang, konfigurasi memakai Chromium terbaru di `~/.cache/ms-playwright` supaya tidak memaksa unduhan.
+- Unggah bukti izin ke R2 belum bisa diuji end-to-end (R2 sengaja dimatikan di uji); itu bagian fase 5C.
+- Port 3100, 3101, dan 54329 harus kosong; `reuseExistingServer` sengaja `false` agar tidak pernah memakai server dev yang terhubung ke DB bersama.

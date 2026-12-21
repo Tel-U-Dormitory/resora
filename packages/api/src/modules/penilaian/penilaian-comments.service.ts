@@ -5,10 +5,12 @@ import {
 	evaluationDepartmentScores,
 	evaluationEventScores,
 	evaluationGformResponses,
+	evaluationPeriodEvents,
 } from "@resora/db/schema/penilaian";
 import { TRPCError } from "@trpc/server";
 import { and, desc, eq, isNotNull } from "drizzle-orm";
 import type { z } from "zod";
+import { readEvents } from "../events/events.public";
 import {
 	canManageManualEvaluation,
 	getLiveOperationalIdentity,
@@ -269,8 +271,13 @@ export async function listOwnAnonymousComments(
 						id: evaluationEventScores.id,
 						comment: evaluationEventScores.comment,
 						createdAt: evaluationEventScores.submittedAt,
+						eventId: evaluationPeriodEvents.eventId,
 					})
 					.from(evaluationEventScores)
+					.innerJoin(
+						evaluationPeriodEvents,
+						eq(evaluationPeriodEvents.id, evaluationEventScores.periodEventId),
+					)
 					.where(
 						and(
 							eq(evaluationEventScores.evaluationPeriodId, evaluationPeriodId),
@@ -284,6 +291,7 @@ export async function listOwnAnonymousComments(
 						id: evaluationDepartmentScores.id,
 						comment: evaluationDepartmentScores.comment,
 						createdAt: evaluationDepartmentScores.submittedAt,
+						quarterNumber: evaluationDepartmentScores.quarterNumber,
 					})
 					.from(evaluationDepartmentScores)
 					.where(
@@ -317,22 +325,44 @@ export async function listOwnAnonymousComments(
 					),
 			]);
 
+			// Konteks kelompok untuk tampilan masukan (judul kegiatan / triwulan).
+			// Penilai tidak pernah ikut dikirim; waktu persis juga tidak dipakai UI.
+			const eventFacts = await readEvents(tx, [
+				...new Set(eventRows.map((r) => r.eventId)),
+			]);
+			const eventById = new Map(eventFacts.map((e) => [e.id, e]));
+
 			return [
-				...eventRows.map((r) => ({
-					id: r.id,
-					sourceLabel: "Penilaian Event",
-					comment: r.comment ?? "",
-					createdAt: r.createdAt.toISOString(),
-				})),
+				...eventRows.map((r) => {
+					const event = eventById.get(r.eventId);
+					return {
+						id: r.id,
+						sourceKind: "EVENT" as const,
+						sourceLabel: "Penilaian Event",
+						groupKey: `event:${r.eventId}`,
+						groupLabel: event?.title ?? "Kegiatan",
+						groupDate: event?.startsAt.toISOString() ?? null,
+						comment: r.comment ?? "",
+						createdAt: r.createdAt.toISOString(),
+					};
+				}),
 				...deptRows.map((r) => ({
 					id: r.id,
+					sourceKind: "DEPARTMENT" as const,
 					sourceLabel: "Penilaian Departemen",
+					groupKey: `dept:${r.quarterNumber}`,
+					groupLabel: `Departemen · Triwulan ${r.quarterNumber}`,
+					groupDate: null,
 					comment: r.comment ?? "",
 					createdAt: r.createdAt.toISOString(),
 				})),
 				...gformRows.map((r) => ({
 					id: r.id,
+					sourceKind: "EXTERNAL" as const,
 					sourceLabel: "Masukan Sesama SR / Eksternal",
+					groupKey: "external",
+					groupLabel: "Masukan sesama SR & eksternal",
+					groupDate: null,
 					comment: r.comment ?? "",
 					createdAt: r.createdAt.toISOString(),
 				})),

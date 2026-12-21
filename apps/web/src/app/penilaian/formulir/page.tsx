@@ -63,6 +63,11 @@ export default function PenilaianFormulirPage() {
 	const queryClient = useQueryClient();
 
 	const [selectedPeriodId, setSelectedPeriodId] = React.useState("");
+	// Periode dibawa dari Penilaian › Kelola (?periode=) agar tidak dipilih ulang.
+	React.useEffect(() => {
+		const fromUrl = new URLSearchParams(window.location.search).get("periode");
+		if (fromUrl) setSelectedPeriodId(fromUrl);
+	}, []);
 	const [selectedFormId, setSelectedFormId] = React.useState<string | null>(
 		null,
 	);

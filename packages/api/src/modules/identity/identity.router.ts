@@ -58,6 +58,7 @@ import {
 	canManageDt,
 	canManageEvaluationSetup,
 	canManageManualAttendance,
+	canManageManualEvaluation,
 	isValidSrAssignment,
 } from "./identity.public";
 import { getMyIdentityCard } from "./identity-card";
@@ -263,6 +264,10 @@ export const identityRouter = router({
 			canManageInternalEvents: canManageInternalEvent(identity),
 			canManageBroadcast: canManageBroadcast(identity),
 			canManageCommittee: canManageCommittee(identity),
+			canManageCommitteePositions: await canManageManualEvaluation(
+				ctx.db,
+				identity,
+			),
 			canManageEventScoring: canManageEventScoring(identity),
 			canReadAttendancePoints: canReadAttendancePoints(identity),
 			canManageInternalAttendanceManually: await canManageManualAttendance(

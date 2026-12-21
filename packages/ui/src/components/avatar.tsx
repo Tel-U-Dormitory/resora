@@ -16,7 +16,7 @@ function initials(name: string) {
 	const pick = parts.length > 2 ? [parts[0], parts[parts.length - 1]] : parts;
 	return pick
 		.slice(0, 2)
-		.map((p) => p[0]?.toUpperCase() ?? "")
+		.map((p) => p?.[0]?.toUpperCase() ?? "")
 		.join("");
 }
 

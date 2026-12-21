@@ -245,13 +245,31 @@ export function ResoraShell({
 
 	// Halaman tanpa tab sendiri (Penilaian, Asrama, Kelola, …) dibuka dari Layanan,
 	// jadi tab Layanan yang aktif; bukan Beranda.
-	const activeTabId =
+	const currentTabId =
 		bottomTabs.find(
 			(tab) => pathname === tab.id || pathname.startsWith(`${tab.id}/`),
-		)?.id ??
+		)?.id ?? "";
+	const activeTabId =
+		(currentTabId || undefined) ??
 		bottomTabs.find((tab) => tab.id === "/layanan")?.id ??
 		bottomTabs[0]?.id ??
 		"/beranda";
+
+	// Siapkan rute navigasi utama lebih awal agar pindah tab terasa instan
+	// (di dev juga memicu kompilasi rute sebelum diketuk).
+	const prefetchKey = [
+		...bottomTabs.map((tab) => tab.id),
+		...railItems.map((item) => item.href ?? item.id),
+		"/saya",
+	].join("|");
+	React.useEffect(() => {
+		const id = window.setTimeout(() => {
+			for (const href of new Set(prefetchKey.split("|"))) {
+				if (href.startsWith("/")) router.prefetch(href as Route);
+			}
+		}, 600);
+		return () => window.clearTimeout(id);
+	}, [prefetchKey, router]);
 
 	const canReadBroadcast = hasPermission(access, "broadcast.read");
 	const isHome = pathname === "/beranda" || pathname === "/ditmawa";
@@ -388,6 +406,7 @@ export function ResoraShell({
 				bottomNav={{
 					tabs: bottomTabs,
 					activeTabId,
+					currentTabId,
 					onTabSelect: (id) => router.push(id as Route),
 					quickActions,
 					onManageQuickMenu:

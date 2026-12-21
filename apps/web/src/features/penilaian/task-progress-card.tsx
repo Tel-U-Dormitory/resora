@@ -48,7 +48,7 @@ export interface TaskProgressCardProps {
 	evaluationPeriodId: string;
 	canEvaluateDepartment: boolean;
 	/** Pemilih periode (satu tempat untuk semua tab). */
-	periodControl: React.ReactNode;
+	periodControl?: React.ReactNode;
 	className?: string;
 }
 

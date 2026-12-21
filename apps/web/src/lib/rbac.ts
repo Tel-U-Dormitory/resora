@@ -29,11 +29,14 @@ export type PermissionKey =
 	| "broadcast.read"
 	| "broadcast.manage"
 	| "penilaian.view"
+	| "penilaian.self"
+	| "penilaian.setup"
 	| "penilaian.workspace"
 	| "penilaian.manage"
 	| "penilaian.forms_manage"
 	| "penilaian.points_read"
 	| "committee.manage"
+	| "committee.positions_manage"
 	| "daily_log.access"
 	| "daily_log.write"
 	| "daily_log.oversee"
@@ -86,6 +89,11 @@ export interface NavItemDefinition {
 	icon: NavIconKey;
 	requiredAny: readonly PermissionKey[];
 	children?: readonly Omit<NavItemDefinition, "children">[];
+	/**
+	 * Flyout hanya ditampilkan bila akun punya salah satu izin ini; tanpa itu
+	 * item tampil tunggal (label & href induk) supaya satu klik langsung masuk.
+	 */
+	flyoutRequiresAny?: readonly PermissionKey[];
 }
 
 export interface QuickActionDefinition {
@@ -164,6 +172,7 @@ export function resolveAccess(
 	}
 
 	if (isSr) {
+		perms.add("penilaian.self");
 		perms.add("violations.report");
 		perms.add("excuse.submit");
 	}
@@ -195,6 +204,10 @@ export function resolveAccess(
 		perms.add("penilaian.workspace");
 	}
 
+	if (session.canManageEvaluationSetup) {
+		perms.add("penilaian.setup");
+	}
+
 	if (session.canManageBroadcast) {
 		perms.add("broadcast.manage");
 		perms.add("events.manage");
@@ -202,6 +215,10 @@ export function resolveAccess(
 
 	if (session.canManageCommittee) {
 		perms.add("committee.manage");
+	}
+
+	if (session.canManageCommitteePositions) {
+		perms.add("committee.positions_manage");
 	}
 
 	if (session.canAccessDailyLog) {
@@ -350,33 +367,33 @@ export const SCREEN_MATRIX: readonly ScreenDefinition[] = [
 		id: "PNL-09",
 		path: "/penilaian/kelola",
 		title: "Kelola penilaian",
-		requiredAny: ["penilaian.manage", "penilaian.workspace"],
+		requiredAny: ["penilaian.manage", "penilaian.setup", "penilaian.workspace"],
 		breadcrumbs: [
 			{ label: "Beranda", href: "/beranda" },
-			{ label: "Penilaian", href: "/penilaian" },
+			{ label: "Penilaian", href: "/penilaian?tab=kelola" },
 			{ label: "Kelola" },
 		],
 	},
 	{
 		id: "ABS-12",
 		path: "/penilaian/poin",
-		title: "Poin kehadiran",
+		title: "Poin kehadiran SR",
 		requiredAny: ["penilaian.points_read"],
 		breadcrumbs: [
 			{ label: "Beranda", href: "/beranda" },
-			{ label: "Penilaian", href: "/penilaian" },
-			{ label: "Poin kehadiran" },
+			{ label: "Penilaian", href: "/penilaian?tab=kelola" },
+			{ label: "Poin kehadiran SR" },
 		],
 	},
 	{
 		id: "FRM-01",
 		path: "/penilaian/formulir",
-		title: "Formulir",
+		title: "Formulir penilaian",
 		requiredAny: ["penilaian.forms_manage"],
 		breadcrumbs: [
 			{ label: "Beranda", href: "/beranda" },
-			{ label: "Penilaian", href: "/penilaian" },
-			{ label: "Formulir" },
+			{ label: "Penilaian", href: "/penilaian?tab=kelola" },
+			{ label: "Formulir penilaian" },
 		],
 	},
 	{
@@ -672,44 +689,51 @@ const RAIL_MATRIX: readonly NavItemDefinition[] = [
 		],
 	},
 	{
+		// Satu pintu Penilaian (14-IA-Alur-Penilaian.md). Flyout = cermin tab
+		// halaman, hanya untuk akun pengelola; SR biasa langsung masuk.
 		id: "/penilaian",
 		label: "Penilaian",
 		href: "/penilaian",
 		icon: "assessment",
-		requiredAny: [
-			"penilaian.view",
-			"penilaian.points_read",
-			"penilaian.manage",
+		requiredAny: ["penilaian.view"],
+		flyoutRequiresAny: [
+			"penilaian.workspace",
 			"penilaian.forms_manage",
+			"penilaian.points_read",
+			"penilaian.setup",
 		],
 		children: [
 			{
-				id: "/penilaian",
-				label: "Penilaian saya",
-				href: "/penilaian",
-				icon: "assessment",
-				requiredAny: ["penilaian.view"],
-			},
-			{
-				id: "/penilaian/poin",
-				label: "Poin kehadiran",
-				href: "/penilaian/poin",
-				icon: "calendar",
-				requiredAny: ["penilaian.points_read"],
-			},
-			{
-				id: "/penilaian/kelola",
-				label: "Kelola penilaian",
-				href: "/penilaian/kelola",
-				icon: "assessment",
-				requiredAny: ["penilaian.manage", "penilaian.workspace"],
-			},
-			{
-				id: "/penilaian/formulir",
-				label: "Formulir penilaian",
-				href: "/penilaian/formulir",
+				id: "/penilaian?tab=tugas",
+				label: "Tugas",
+				href: "/penilaian?tab=tugas",
 				icon: "form",
-				requiredAny: ["penilaian.forms_manage"],
+				requiredAny: ["penilaian.self"],
+			},
+			{
+				id: "/penilaian?tab=saya",
+				label: "Nilai saya",
+				href: "/penilaian?tab=saya",
+				icon: "user",
+				requiredAny: ["penilaian.self"],
+			},
+			{
+				id: "/penilaian?tab=rekap-sr",
+				label: "Rekap SR",
+				href: "/penilaian?tab=rekap-sr",
+				icon: "assessment",
+				requiredAny: ["penilaian.workspace"],
+			},
+			{
+				id: "/penilaian?tab=kelola",
+				label: "Kelola",
+				href: "/penilaian?tab=kelola",
+				icon: "settings",
+				requiredAny: [
+					"penilaian.forms_manage",
+					"penilaian.points_read",
+					"penilaian.setup",
+				],
 			},
 		],
 	},
@@ -804,6 +828,14 @@ export function getRailItems(access: ResolvedAccess): NavItemDefinition[] {
 	const result: NavItemDefinition[] = [];
 	for (const item of RAIL_MATRIX) {
 		if (!hasAnyPermission(access, item.requiredAny)) continue;
+		if (
+			item.children &&
+			item.flyoutRequiresAny &&
+			!hasAnyPermission(access, item.flyoutRequiresAny)
+		) {
+			result.push({ ...item, children: undefined });
+			continue;
+		}
 		if (item.children) {
 			const visibleChildren = item.children.filter((child) =>
 				hasAnyPermission(access, child.requiredAny),
@@ -950,7 +982,7 @@ const EXTRA_QUICK_MENU_POOL: readonly {
 	},
 	{
 		id: "poin-kehadiran",
-		label: "Poin kehadiran",
+		label: "Poin kehadiran SR",
 		href: "/penilaian/poin",
 		icon: "assessment",
 		requiredAll: ["quick_menu.enabled", "penilaian.points_read"],
@@ -1096,8 +1128,8 @@ const HOME_SECTION_MATRIX: readonly HomeSectionDefinition[] = [
 		title: "Pengawasan dan persetujuan",
 		description:
 			"Tinjau berita acara, pengumuman, dan analitik kinerja sesuai kewenangan jabatan.",
-		href: "/penilaian/kelola",
-		actionLabel: "Buka kelola",
+		href: "/penilaian?tab=rekap-sr",
+		actionLabel: "Buka rekap SR",
 		requiredAny: ["penilaian.manage", "penilaian.workspace"],
 	},
 	{
@@ -1213,15 +1245,19 @@ const SERVICE_HUB_GROUPS: readonly ServiceHubGroupDefinition[] = [
 		title: "Kelola",
 		items: [
 			{
-				id: "/penilaian/kelola",
+				id: "/penilaian?tab=kelola",
 				label: "Kelola penilaian",
-				href: "/penilaian/kelola",
+				href: "/penilaian?tab=kelola",
 				icon: "assessment",
-				requiredAny: ["penilaian.manage", "penilaian.workspace"],
+				requiredAny: [
+					"penilaian.forms_manage",
+					"penilaian.points_read",
+					"penilaian.setup",
+				],
 			},
 			{
 				id: "/penilaian/formulir",
-				label: "Formulir",
+				label: "Formulir penilaian",
 				href: "/penilaian/formulir",
 				icon: "form",
 				requiredAny: ["penilaian.forms_manage"],

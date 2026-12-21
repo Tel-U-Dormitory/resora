@@ -11,10 +11,12 @@ export default function KepanitiaanDetailPage() {
 		React.useState("Detail kepanitiaan");
 	return (
 		<RouteGuard title={committeeName} trail={[{ label: committeeName }]}>
-			<CommitteeDetail
-				committeeId={params?.id ?? ""}
-				onLoadedName={setCommitteeName}
-			/>
+			<React.Suspense fallback={null}>
+				<CommitteeDetail
+					committeeId={params?.id ?? ""}
+					onLoadedName={setCommitteeName}
+				/>
+			</React.Suspense>
 		</RouteGuard>
 	);
 }

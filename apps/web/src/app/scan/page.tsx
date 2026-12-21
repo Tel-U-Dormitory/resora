@@ -244,8 +244,16 @@ function ScanScreen() {
 	const submitToken = (raw: string) => submit({ qrToken: raw.trim() });
 
 	const submit = async (credential: Credential) => {
-		if ("qrToken" in credential ? !credential.qrToken : !/^\d{6}$/.test(credential.code)) {
-			setError(describeScanError("qrToken" in credential ? "INVALID_QR" : "INVALID_CODE"));
+		if (
+			"qrToken" in credential
+				? !credential.qrToken
+				: !/^\d{6}$/.test(credential.code)
+		) {
+			setError(
+				describeScanError(
+					"qrToken" in credential ? "INVALID_QR" : "INVALID_CODE",
+				),
+			);
 			setPhase("error");
 			return;
 		}
@@ -435,7 +443,7 @@ function ScanScreen() {
 
 	return (
 		<main
-			className="fixed inset-0 z-0 overflow-hidden bg-[var(--rs-page)] [background:var(--rs-band)] text-[var(--rs-ink)]"
+			className="fixed inset-0 z-0 overflow-hidden bg-[var(--rs-page)] text-[var(--rs-ink)] [background:var(--rs-band)]"
 			data-testid="screen-ABS-01"
 		>
 			{/* Kamera layar penuh */}
@@ -585,7 +593,9 @@ function ScanScreen() {
 									)}
 								/>
 							))}
-							{camState === "live" && !busy && <span className="rs-scan-line" />}
+							{camState === "live" && !busy && (
+								<span className="rs-scan-line" />
+							)}
 							{busy && (
 								<span className="absolute inset-0 grid place-items-center">
 									<span className="size-10 animate-spin rounded-rs-full border-4 border-white/30 border-t-white" />
@@ -617,9 +627,7 @@ function ScanScreen() {
 						canRefreshGps={Boolean(pending)}
 						onRefreshGps={() => pending && void submit(pending)}
 						onRescan={rescan}
-						onHistory={() =>
-							router.push("/kegiatan?segmen=riwayat" as Route)
-						}
+						onHistory={() => router.push("/kegiatan?segmen=riwayat" as Route)}
 						onDetails={() => setDiagnosisOpen(true)}
 						onDone={() => router.push("/beranda" as Route)}
 					/>
@@ -693,7 +701,10 @@ function ScanScreen() {
 					<div
 						role="radiogroup"
 						aria-label="Mode pemindaian"
-						className={cn(GLASS_CHIP, "grid grid-cols-3 gap-1 rounded-rs-full p-1.5")}
+						className={cn(
+							GLASS_CHIP,
+							"grid grid-cols-3 gap-1 rounded-rs-full p-1.5",
+						)}
 					>
 						{MODES.map((option) => (
 							<button
@@ -748,7 +759,11 @@ function ScanScreen() {
 							onClick={() => router.push("/kegiatan?segmen=riwayat" as Route)}
 							className={cn(PILL_BTN, "justify-self-end")}
 						>
-							<ClockCounterClockwise size={18} weight="bold" aria-hidden="true" />
+							<ClockCounterClockwise
+								size={18}
+								weight="bold"
+								aria-hidden="true"
+							/>
 							Riwayat
 						</button>
 					</div>
@@ -793,7 +808,9 @@ function ScanScreen() {
 						Peserta luar: SR memindai QR personal milik peserta, bukan
 						sebaliknya.
 					</li>
-					<li>Koordinat mentah tidak pernah ditampilkan atau disimpan di layar.</li>
+					<li>
+						Koordinat mentah tidak pernah ditampilkan atau disimpan di layar.
+					</li>
 				</ul>
 			</Sheet>
 

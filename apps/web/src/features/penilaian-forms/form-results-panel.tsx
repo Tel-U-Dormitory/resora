@@ -18,6 +18,7 @@ import { Sheet } from "@resora/ui/components/sheet";
 import { SkeletonRow } from "@resora/ui/components/skeleton";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import * as React from "react";
+import { LoadingBar } from "@resora/ui/components/loading-bar";
 import { notify } from "@/lib/notify";
 import { trpc } from "@/utils/trpc";
 import { formErrorMessage } from "./form-errors";
@@ -112,6 +113,7 @@ export function FormResultsPanel({
 		return (
 			<Card>
 				<CardBody className="flex flex-col gap-3">
+					<LoadingBar label="Memuat hasil formulir" />
 					<SkeletonRow />
 					<SkeletonRow />
 				</CardBody>
@@ -254,6 +256,7 @@ export function FormResultsPanel({
 			>
 				{targetResultQuery.isLoading ? (
 					<div className="flex flex-col gap-3">
+						<LoadingBar label="Memuat jawaban" />
 						<SkeletonRow />
 						<SkeletonRow />
 					</div>

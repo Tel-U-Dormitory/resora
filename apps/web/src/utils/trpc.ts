@@ -3,6 +3,8 @@ import { QueryCache, QueryClient } from "@tanstack/react-query";
 import {
 	createTRPCClient,
 	httpBatchStreamLink,
+	httpLink,
+	splitLink,
 	TRPCClientError,
 } from "@trpc/client";
 import { createTRPCOptionsProxy } from "@trpc/tanstack-react-query";
@@ -31,24 +33,38 @@ export function clearClientCache() {
 	void clearPersistedQueries();
 }
 
+const trpcUrl = `${getServerUrl(process.env.NEXT_PUBLIC_SERVER_URL)}/trpc`;
+
+async function trpcFetch(url: RequestInfo | URL, options?: RequestInit) {
+	const response = await fetch(url, {
+		...options,
+		credentials: "include",
+	});
+	// Mutations are POST: cached pages that are not on screen must refetch.
+	if (options?.method === "POST")
+		void queryClient.invalidateQueries({
+			predicate: (query) => query.getObserversCount() === 0,
+			refetchType: "none",
+		});
+	return response;
+}
+
+/**
+ * Shell-wide queries that are slow and not needed to draw the page. Sent on
+ * their own so they never share a batch with page data (a batched request
+ * was measured holding `penilaian.myCapabilities` for 11 s).
+ */
+const UNBATCHED_PREFIXES = ["broadcast."] as const;
+
 export const trpcClient = createTRPCClient<AppRouter>({
 	links: [
-		// Each result is sent as soon as it is ready, not after the slowest one.
-		httpBatchStreamLink({
-			url: `${getServerUrl(process.env.NEXT_PUBLIC_SERVER_URL)}/trpc`,
-			async fetch(url, options) {
-				const response = await fetch(url, {
-					...options,
-					credentials: "include",
-				});
-				// Mutations are POST: cached pages that are not on screen must refetch.
-				if (options?.method === "POST")
-					void queryClient.invalidateQueries({
-						predicate: (query) => query.getObserversCount() === 0,
-						refetchType: "none",
-					});
-				return response;
-			},
+		splitLink({
+			condition: (op) =>
+				op.type === "query" &&
+				UNBATCHED_PREFIXES.some((prefix) => op.path.startsWith(prefix)),
+			true: httpLink({ url: trpcUrl, fetch: trpcFetch }),
+			// Each result is sent as soon as it is ready, not after the slowest one.
+			false: httpBatchStreamLink({ url: trpcUrl, fetch: trpcFetch }),
 		}),
 	],
 });

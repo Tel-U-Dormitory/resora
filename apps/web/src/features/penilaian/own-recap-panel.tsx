@@ -13,7 +13,10 @@ import { Badge } from "@resora/ui/components/badge";
 import { Button } from "@resora/ui/components/button";
 import { Card, CardBody, CardHeader } from "@resora/ui/components/card";
 import { EmptyState } from "@resora/ui/components/empty-state";
+import { EntityCard } from "@resora/ui/components/entity-card";
 import { CircularGauge, ProgressBar } from "@resora/ui/components/gauge";
+import { ListPreview } from "@resora/ui/components/list-preview";
+import { LoadingBar } from "@resora/ui/components/loading-bar";
 import { Sheet } from "@resora/ui/components/sheet";
 import { SkeletonRow } from "@resora/ui/components/skeleton";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -21,12 +24,15 @@ import * as React from "react";
 import { downloadCsv } from "@/lib/download";
 import { notify } from "@/lib/notify";
 import { trpc } from "@/utils/trpc";
+import { FeedbackBubble, PeerFeedbackList } from "./peer-feedback";
 import { penilaianErrorMessage } from "./penilaian-errors";
 
 export interface OwnRecapPanelProps {
 	evaluationPeriodId: string;
 	/** Pemilih periode, ditaruh di dalam kartu rekap (bukan di atas halaman). */
 	periodControl?: React.ReactNode;
+	/** Sembunyikan badge status bila header halaman sudah menampilkannya. */
+	showStatus?: boolean;
 }
 
 function formatScore(value: number | null | undefined): string {
@@ -51,10 +57,12 @@ function formatDateTime(value?: string | Date | null): string {
 export function OwnRecapPanel({
 	evaluationPeriodId,
 	periodControl,
+	showStatus = true,
 }: OwnRecapPanelProps) {
 	const queryClient = useQueryClient();
 	const [exporting, setExporting] = React.useState(false);
 	const [historyOpen, setHistoryOpen] = React.useState(false);
+	const [feedbackOpen, setFeedbackOpen] = React.useState(false);
 
 	const recapQuery = useQuery({
 		...trpc.penilaian.ownRecap.queryOptions({ evaluationPeriodId }),
@@ -97,6 +105,7 @@ export function OwnRecapPanel({
 			<Card>
 				<CardBody className="flex flex-col gap-3">
 					{periodControl}
+					<LoadingBar label="Memuat rekap nilaimu" />
 					<SkeletonRow />
 					<SkeletonRow />
 					<SkeletonRow />
@@ -172,12 +181,14 @@ export function OwnRecapPanel({
 					title="Rekap nilai pribadi"
 					action={
 						<div className="flex items-center gap-1 print:hidden">
-							<Badge
-								tone={isProvisional ? "warning" : "success"}
-								data-testid="recap-status-badge"
-							>
-								{isProvisional ? "Sementara" : "Terkunci"}
-							</Badge>
+							{showStatus && (
+								<Badge
+									tone={isProvisional ? "warning" : "success"}
+									data-testid="recap-status-badge"
+								>
+									{isProvisional ? "Sementara" : "Terkunci"}
+								</Badge>
+							)}
 							<ActionMenu
 								label="Aksi rekap pribadi"
 								testId="recap-menu"
@@ -359,72 +370,92 @@ export function OwnRecapPanel({
 			</Card>
 
 			{recap.detailed.eventHistory.length > 0 && (
-				<Card
-					as="section"
+				<section
 					aria-label="Riwayat penilaian kegiatan"
-					className="@min-[900px]:col-span-2"
+					className="@min-[900px]:col-span-2 flex flex-col gap-3"
+					data-testid="recap-event-cards"
 				>
-					<CardHeader title="Rincian nilai per kegiatan" />
-					<CardBody className="flex flex-col divide-y divide-[var(--rs-line)] p-0">
-						{recap.detailed.eventHistory.map((evt) => (
-							<div
-								key={evt.periodEventId}
-								className="flex flex-col gap-1 px-5 py-3.5 sm:flex-row sm:items-center sm:justify-between"
-							>
-								<div>
-									<p className="rs-text-item text-[var(--rs-ink)]">
-										{evt.title}
-									</p>
-									<p className="rs-text-meta rs-tabular text-[var(--rs-ink-muted)]">
-										Penilai masuk {evt.submittedEvaluators}/
-										{evt.expectedEvaluators} · Bobot{" "}
-										{Math.round(evt.weight * 100)}%
-									</p>
-								</div>
-								<div className="flex items-center gap-2">
-									<Badge tone={evt.isComplete ? "success" : "warning"}>
-										{evt.isComplete ? "Lengkap" : "Berjalan"}
-									</Badge>
-									<span className="rs-text-title rs-tabular text-[var(--rs-ink)]">
-										{formatScore(evt.rawAverage)}
-									</span>
-								</div>
-							</div>
-						))}
-					</CardBody>
-				</Card>
+					<div className="flex items-baseline justify-between gap-2">
+						<h2 className="rs-text-section text-[var(--rs-ink)]">
+							Nilai per kegiatan
+						</h2>
+						<span className="rs-text-meta rs-tabular text-[var(--rs-ink-muted)]">
+							{recap.detailed.eventHistory.length} kegiatan
+						</span>
+					</div>
+					<div className="grid @min-[560px]:grid-cols-2 @min-[900px]:grid-cols-3 grid-cols-1 gap-3">
+						{recap.detailed.eventHistory.map((evt) => {
+							const pct =
+								evt.expectedEvaluators > 0
+									? Math.round(
+											(evt.submittedEvaluators / evt.expectedEvaluators) * 100,
+										)
+									: 0;
+							return (
+								<EntityCard
+									key={evt.periodEventId}
+									title={evt.title}
+									metric={formatScore(evt.rawAverage)}
+									meta={`${evt.submittedEvaluators}/${evt.expectedEvaluators} penilai · bobot ${Math.round(evt.weight * 100)}%`}
+									status={
+										evt.isComplete
+											? { tone: "success", label: "Lengkap" }
+											: { tone: "warning", label: "Berjalan" }
+									}
+								>
+									<ProgressBar
+										value={pct}
+										ariaLabel={`Penilai masuk ${evt.title}`}
+									/>
+								</EntityCard>
+							);
+						})}
+					</div>
+				</section>
 			)}
 
 			{recap.detailed.departmentQuarters.length > 0 && (
-				<Card
-					as="section"
+				<section
 					aria-label="Rincian penilaian departemen"
-					className="@min-[900px]:col-span-2"
+					className="@min-[900px]:col-span-2 flex flex-col gap-3"
+					data-testid="recap-department-cards"
 				>
-					<CardHeader title="Nilai departemen per triwulan" />
-					<CardBody className="flex flex-col divide-y divide-[var(--rs-line)] p-0">
+					<h2 className="rs-text-section text-[var(--rs-ink)]">
+						Nilai departemen per triwulan
+					</h2>
+					<div className="grid @min-[560px]:grid-cols-2 @min-[900px]:grid-cols-3 grid-cols-1 gap-3">
 						{recap.detailed.departmentQuarters.map((q) => (
-							<div
+							<EntityCard
 								key={q.quarterNumber}
-								className="flex flex-col gap-1 px-5 py-3.5 sm:flex-row sm:items-center sm:justify-between"
+								title={`Triwulan ${q.quarterNumber}`}
+								metric={formatScore(q.rawAverage)}
 							>
-								<div>
-									<p className="rs-text-item text-[var(--rs-ink)]">
-										Triwulan {q.quarterNumber}
-									</p>
-									<p className="rs-text-meta rs-tabular text-[var(--rs-ink-muted)]">
-										Komitmen {formatScore(q.commitment)} · Teamwork{" "}
-										{formatScore(q.teamwork)} · Sikap {formatScore(q.attitude)}{" "}
-										· Kontribusi {formatScore(q.contribution)}
-									</p>
-								</div>
-								<span className="rs-text-title rs-tabular text-[var(--rs-ink)]">
-									{formatScore(q.rawAverage)}
-								</span>
-							</div>
+								<dl className="grid grid-cols-2 gap-x-4 gap-y-2">
+									{(
+										[
+											["Komitmen", q.commitment],
+											["Teamwork", q.teamwork],
+											["Sikap", q.attitude],
+											["Kontribusi", q.contribution],
+										] as const
+									).map(([label, value]) => (
+										<div
+											key={label}
+											className="flex items-baseline justify-between gap-2"
+										>
+											<dt className="rs-text-meta text-[var(--rs-ink-muted)]">
+												{label}
+											</dt>
+											<dd className="rs-text-label rs-tabular text-[var(--rs-ink)]">
+												{formatScore(value)}
+											</dd>
+										</div>
+									))}
+								</dl>
+							</EntityCard>
 						))}
-					</CardBody>
-				</Card>
+					</div>
+				</section>
 			)}
 
 			<Card
@@ -432,14 +463,26 @@ export function OwnRecapPanel({
 				aria-label="Masukan anonim untuk saya"
 				className="@min-[900px]:col-span-2"
 			>
-				<CardHeader title="Catatan dari rekan dan penilai">
+				<CardHeader
+					title="Masukan untukku"
+					action={
+						comments.length > 0 ? (
+							<span className="rs-text-meta rs-tabular text-[var(--rs-ink-muted)]">
+								{comments.length} masukan
+							</span>
+						) : undefined
+					}
+				>
 					<p className="rs-text-support mt-1 text-[var(--rs-ink-muted)]">
 						Identitas penilai tidak pernah ditampilkan.
 					</p>
 				</CardHeader>
 				<CardBody className="pt-0">
 					{commentsQuery.isLoading ? (
-						<SkeletonRow />
+						<div className="flex flex-col gap-3">
+							<LoadingBar label="Memuat masukan untukmu" />
+							<SkeletonRow />
+						</div>
 					) : comments.length === 0 ? (
 						<EmptyState
 							illustration={<ChatCenteredText size={36} />}
@@ -447,24 +490,36 @@ export function OwnRecapPanel({
 							description="Masukan anonim yang telah lolos moderasi akan tampil di sini."
 						/>
 					) : (
-						<div className="flex flex-col divide-y divide-[var(--rs-line)]">
-							{comments.map((item) => (
-								<div key={item.id} className="py-3 first:pt-0 last:pb-0">
-									<div className="flex flex-wrap items-center justify-between gap-2">
-										<Badge tone="neutral">{item.sourceLabel}</Badge>
-										<span className="rs-text-caption rs-tabular text-[var(--rs-ink-subtle)]">
-											{formatDateTime(item.createdAt)}
-										</span>
-									</div>
-									<p className="rs-text-body mt-2 text-[var(--rs-ink)]">
-										{item.comment}
+						<ListPreview
+							items={comments}
+							limit={2}
+							getKey={(item) => item.id}
+							listClassName="gap-2"
+							onMore={() => setFeedbackOpen(true)}
+							moreLabel={(_, total) => `Lihat semua masukan (${total})`}
+							moreTestId="peer-feedback-open"
+							renderItem={(item) => (
+								<div className="flex flex-col gap-1">
+									<p className="rs-text-caption text-[var(--rs-ink-subtle)]">
+										{item.groupLabel}
 									</p>
+									<FeedbackBubble item={item} />
 								</div>
-							))}
-						</div>
+							)}
+						/>
 					)}
 				</CardBody>
 			</Card>
+
+			<Sheet
+				open={feedbackOpen}
+				onOpenChange={setFeedbackOpen}
+				side="right"
+				title="Masukan untukku"
+				description={period.name}
+			>
+				<PeerFeedbackList items={comments} />
+			</Sheet>
 
 			<Sheet
 				open={historyOpen}

@@ -25,6 +25,8 @@ export interface QuickActionItem {
 export interface BottomNavProps {
 	tabs: readonly BottomNavTab[];
 	activeTabId: string;
+	/** Tab yang cocok dengan rute (boleh ""); `activeTabId` bisa cadangan. */
+	currentTabId?: string;
 	onTabSelect: (tabId: string) => void;
 	quickActions?: readonly QuickActionItem[];
 	onManageQuickMenu?: () => void;
@@ -46,6 +48,7 @@ export interface BottomNavProps {
 export function BottomNav({
 	tabs,
 	activeTabId,
+	currentTabId,
 	onTabSelect,
 	quickActions = [],
 	onManageQuickMenu,
@@ -60,6 +63,22 @@ export function BottomNav({
 	const firstItemRef = React.useRef<HTMLButtonElement>(null);
 	const menuId = React.useId();
 
+	// Pil langsung pindah saat diketuk (optimistis), tanpa menunggu rute baru
+	// selesai dimuat; disetel ulang begitu rute benar-benar berganti.
+	const [pendingId, setPendingId] = React.useState<string | null>(null);
+	const realId = currentTabId ?? activeTabId;
+	// biome-ignore lint/correctness/useExhaustiveDependencies: reset saat rute berganti.
+	React.useEffect(() => {
+		setPendingId(null);
+	}, [realId]);
+	const shownId = pendingId ?? activeTabId;
+	const selectTab = (id: string) => {
+		setMenuOpen(false);
+		if (id === realId) return;
+		setPendingId(id);
+		onTabSelect(id);
+	};
+
 	const hasQuickMenu = quickActions.length > 0;
 	const isOnQuickItem = quickActions.some((item) => item.isCurrent);
 	const tabIds = React.useMemo(() => tabs.map((t) => t.id), [tabs]);
@@ -69,7 +88,6 @@ export function BottomNav({
 		setItemRef,
 		pillBounds,
 		isLensActive,
-		lensReady,
 		fallbackPos,
 		displayedId,
 		suppressClickRef,
@@ -77,13 +95,11 @@ export function BottomNav({
 		trackHandlers,
 	} = useLiquidGlassDrag({
 		ids: tabIds,
-		activeId: activeTabId,
+		activeId: shownId,
+		currentId: realId,
 		axis: "x",
 		trackPadding: 5,
-		onSelect: (id) => {
-			setMenuOpen(false);
-			onTabSelect(id);
-		},
+		onSelect: selectTab,
 	});
 
 	React.useEffect(() => {
@@ -143,13 +159,12 @@ export function BottomNav({
 							style={{
 								transform: `translateX(${activeRect.left}px)`,
 								width: `${activeRect.width}px`,
-								opacity: lensReady && !fallbackPos ? 0 : 1,
 							}}
 							className={cn(
 								"pointer-events-none absolute top-1.25 bottom-1.25 left-0 z-0 rounded-rs-full",
 								fallbackPos
 									? "rs-glass-lens-active transition-[transform,width] duration-[var(--rs-dur-press)] ease-[var(--rs-ease-out)]"
-									: "bg-[var(--rs-nav-pill-bg)] shadow-[var(--rs-shadow-nav-pill)] transition-[transform,width,opacity] duration-[var(--rs-dur-slow)] ease-[var(--rs-ease-out)]",
+									: "rs-nav-indicator bg-[var(--rs-nav-pill-bg)] shadow-[var(--rs-shadow-nav-pill)]",
 							)}
 						/>
 					)}
@@ -164,13 +179,12 @@ export function BottomNav({
 								aria-current={isRealActive ? "page" : undefined}
 								onClick={() => {
 									if (suppressClickRef.current) return;
-									setMenuOpen(false);
-									onTabSelect(tab.id);
+									selectTab(tab.id);
 								}}
 								className={cn(
 									"relative z-10 inline-flex h-13 min-h-11 min-w-12 cursor-pointer flex-col items-center justify-center gap-0.5 rounded-rs-full px-2",
 									"transition-[color,transform] duration-[var(--rs-dur-press)] ease-[var(--rs-ease-out)]",
-									!isLensActive && "active:scale-[0.95]",
+									isLensActive ? "transition-none" : "active:scale-[0.95]",
 									isActive
 										? "text-[var(--rs-nav-active-fg)]"
 										: "text-[var(--rs-nav-fg)] hover:text-[var(--rs-ink)]",

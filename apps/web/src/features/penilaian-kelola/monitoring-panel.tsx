@@ -7,6 +7,7 @@ import { EmptyState } from "@resora/ui/components/empty-state";
 import { ProgressBar } from "@resora/ui/components/gauge";
 import { SkeletonRow } from "@resora/ui/components/skeleton";
 import { useQuery } from "@tanstack/react-query";
+import { LoadingBar } from "@resora/ui/components/loading-bar";
 import { trpc } from "@/utils/trpc";
 
 export interface MonitoringPanelProps {
@@ -30,6 +31,7 @@ export function MonitoringPanel({ evaluationPeriodId }: MonitoringPanelProps) {
 		return (
 			<Card>
 				<CardBody className="flex flex-col gap-3">
+					<LoadingBar label="Memuat progres pengisian" />
 					<SkeletonRow />
 					<SkeletonRow />
 					<SkeletonRow />

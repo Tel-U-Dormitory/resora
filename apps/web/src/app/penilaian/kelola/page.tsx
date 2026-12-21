@@ -1,42 +1,68 @@
 "use client";
 
-import {
-	CalendarBlank,
-	ClipboardText,
-	MedalMilitary,
-} from "@phosphor-icons/react";
+import { CalendarBlank } from "@phosphor-icons/react";
 import { Card, CardBody } from "@resora/ui/components/card";
 import { EmptyState } from "@resora/ui/components/empty-state";
 import { ErrorState } from "@resora/ui/components/error-state";
-import { HeroPanel } from "@resora/ui/components/hero-panel";
+import { LoadingBar } from "@resora/ui/components/loading-bar";
 import {
-	Segmented,
-	type SegmentedOption,
-} from "@resora/ui/components/segmented";
+	ModuleHeader,
+	type ModuleTab,
+} from "@resora/ui/components/module-header";
 import { SkeletonRow } from "@resora/ui/components/skeleton";
 import { useQuery } from "@tanstack/react-query";
 import type { Route } from "next";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import * as React from "react";
 import { useAccess } from "@/components/providers";
 import { RouteGuard } from "@/components/route-guard";
-import { PeriodPicker } from "@/features/penilaian/period-picker";
+import { PeriodPill } from "@/features/penilaian/period-pill";
 import {
 	GovernancePanel,
-	MonitoringPanel,
-	RecapAllPanel,
 	SettingsPanel,
 } from "@/features/penilaian-kelola/public";
 import { hasPermission } from "@/lib/rbac";
 import { trpc } from "@/utils/trpc";
 
-type KelolaTab = "rekap" | "monitoring" | "pengaturan" | "kunci";
+/**
+ * Tata kelola periode (dibuka dari Penilaian › Kelola). Rekap & pantauan
+ * semua SR pindah ke tab Rekap SR di /penilaian.
+ */
+type Bagian = "periode" | "kategori" | "kunci" | "delegasi";
 
-export default function PenilaianKelolaPage() {
+const BAGIAN_LABEL: Record<Bagian, string> = {
+	periode: "Periode & bobot",
+	kategori: "Kategori kegiatan",
+	kunci: "Kunci & koreksi",
+	delegasi: "Delegasi akses",
+};
+
+/** Label segmen dibuat pendek agar 4 bagian muat di HP tanpa digeser. */
+const BAGIAN_TAB: Record<Bagian, string> = {
+	periode: "Bobot",
+	kategori: "Kategori",
+	kunci: "Kunci",
+	delegasi: "Akses",
+};
+
+function parseBagian(raw: string | null): Bagian | null {
+	if (
+		raw === "periode" ||
+		raw === "kategori" ||
+		raw === "kunci" ||
+		raw === "delegasi"
+	)
+		return raw;
+	return null;
+}
+
+function KelolaContent() {
 	const { access } = useAccess();
 	const router = useRouter();
-	const [selectedPeriodId, setSelectedPeriodId] = React.useState("");
-	const [tab, setTab] = React.useState<KelolaTab>("rekap");
+	const pathname = usePathname();
+	const searchParams = useSearchParams();
+	const requested = parseBagian(searchParams.get("bagian"));
+	const periodParam = searchParams.get("periode") ?? "";
 
 	const capabilitiesQuery = useQuery({
 		...trpc.penilaian.myCapabilities.queryOptions(),
@@ -46,8 +72,7 @@ export default function PenilaianKelolaPage() {
 
 	const periodsQuery = useQuery({
 		...trpc.penilaian.listPeriods.queryOptions(),
-		enabled:
-			access.authenticated && Boolean(capabilitiesQuery.data?.canAccessModule),
+		enabled: access.authenticated && hasPermission(access, "penilaian.view"),
 		retry: false,
 	});
 
@@ -56,155 +81,135 @@ export default function PenilaianKelolaPage() {
 	const defaultPeriod =
 		periods.find((period) => period.isActive) ?? periods[0] ?? null;
 	const activePeriod =
-		periods.find((period) => period.id === selectedPeriodId) ?? defaultPeriod;
+		periods.find((period) => period.id === periodParam) ?? defaultPeriod;
 
-	const tabOptions = React.useMemo<SegmentedOption<KelolaTab>[]>(() => {
-		const opts: SegmentedOption<KelolaTab>[] = [];
-		if (caps?.canViewPreFinal || caps?.canViewAllFinal) {
-			opts.push({
-				value: "rekap",
-				label: "Rekap",
-				testId: "kelola-tab-rekap",
-			});
-		}
-		if (caps?.canViewPreFinal) {
-			opts.push({
-				value: "monitoring",
-				label: "Pantauan",
-				testId: "kelola-tab-monitoring",
-			});
-		}
-		if (caps?.canManageGovernance) {
-			opts.push({
-				value: "pengaturan",
-				label: "Atur",
-				testId: "kelola-tab-pengaturan",
-			});
-			opts.push({
-				value: "kunci",
-				label: "Kunci",
-				testId: "kelola-tab-kunci",
-			});
-		}
-		return opts;
-	}, [caps]);
+	const canDelegate = Boolean(caps?.canManageRoutine && caps?.canProposePoints);
+	const bagianOptions = React.useMemo<ModuleTab<Bagian>[]>(() => {
+		if (!caps?.canManageGovernance) return [];
+		const list: Bagian[] = ["periode", "kategori", "kunci"];
+		if (canDelegate) list.push("delegasi");
+		return list.map((value) => ({
+			value,
+			label: BAGIAN_TAB[value],
+			testId: `kelola-tab-${value}`,
+		}));
+	}, [caps?.canManageGovernance, canDelegate]);
 
-	const activeTab: KelolaTab = tabOptions.some((o) => o.value === tab)
-		? tab
-		: (tabOptions[0]?.value ?? "rekap");
+	// Tautan lama /penilaian/kelola untuk KADEP/INTI (hanya baca) → Rekap SR.
+	React.useEffect(() => {
+		if (!caps || caps.canManageGovernance) return;
+		router.replace(
+			(caps.canViewPreFinal || caps.canViewAllFinal
+				? "/penilaian?tab=rekap-sr"
+				: "/penilaian") as Route,
+		);
+	}, [caps, router]);
+
+	const activeBagian: Bagian =
+		requested && bagianOptions.some((o) => o.value === requested)
+			? requested
+			: "periode";
+
+	const replaceParams = (mutate: (params: URLSearchParams) => void) => {
+		const params = new URLSearchParams(searchParams.toString());
+		mutate(params);
+		const qs = params.toString();
+		router.replace((qs ? `${pathname}?${qs}` : pathname) as Route, {
+			scroll: false,
+		});
+	};
 
 	const isLoading = capabilitiesQuery.isLoading || periodsQuery.isLoading;
 
 	return (
-		<RouteGuard title="Kelola penilaian">
-			<div
-				className="@container flex flex-col @min-[720px]:gap-6 gap-4"
-				data-testid="screen-PNL-09"
-			>
-				<HeroPanel
-					art="/assets/tile-rekap.svg"
-					title="Kelola penilaian"
-					note="Pantau rekap semua SR, atur periode, dan koreksi skor."
-					menuLabel="Menu kelola penilaian"
-					menu={[
-						...(caps?.canManageRoutine
-							? [
-									{
-										label: "Formulir penilaian",
-										icon: <ClipboardText size={18} />,
-										onSelect: () => router.push("/penilaian/formulir" as Route),
-									},
-								]
-							: []),
-						...(hasPermission(access, "penilaian.points_read")
-							? [
-									{
-										label: "Poin kehadiran",
-										icon: <MedalMilitary size={18} />,
-										onSelect: () => router.push("/penilaian/poin" as Route),
-									},
-								]
-							: []),
-					]}
-				/>
+		<div
+			className="@container flex flex-col @min-[720px]:gap-6 gap-4"
+			data-testid="screen-PNL-09"
+		>
+			<ModuleHeader
+				title={BAGIAN_LABEL[activeBagian]}
+				context={
+					activePeriod ? (
+						<PeriodPill
+							periods={periods}
+							value={activePeriod}
+							onChange={(periodId) =>
+								replaceParams((params) => {
+									if (periodId && periodId !== defaultPeriod?.id) {
+										params.set("periode", periodId);
+									} else {
+										params.delete("periode");
+									}
+								})
+							}
+						/>
+					) : undefined
+				}
+				tabs={bagianOptions}
+				activeTab={activeBagian}
+				onTabChange={(next) =>
+					replaceParams((params) => params.set("bagian", next))
+				}
+				tabsLabel="Bagian tata kelola penilaian"
+				testId="penilaian-header"
+			/>
 
-				{isLoading ? (
+			{isLoading || (caps && !caps.canManageGovernance) ? (
+				<Card>
+					<CardBody className="flex flex-col gap-3">
+						<LoadingBar label="Memuat tata kelola penilaian" />
+						<SkeletonRow />
+						<SkeletonRow />
+					</CardBody>
+				</Card>
+			) : capabilitiesQuery.isError || periodsQuery.isError ? (
+				<ErrorState
+					title="Kelola penilaian gagal dimuat"
+					retrying={capabilitiesQuery.isFetching || periodsQuery.isFetching}
+					onRetry={() => {
+						void capabilitiesQuery.refetch();
+						void periodsQuery.refetch();
+					}}
+				/>
+			) : !activePeriod ? (
+				<EmptyState
+					illustration={<CalendarBlank size={40} />}
+					title="Belum ada periode penilaian aktif"
+					description="Periode penilaian akan terbentuk otomatis dari periode menjabat SR aktif."
+				/>
+			) : activeBagian === "kunci" ? (
+				<GovernancePanel
+					evaluationPeriodId={activePeriod.id}
+					periodName={activePeriod.name}
+					isLocked={activePeriod.isLocked}
+				/>
+			) : (
+				<SettingsPanel
+					key={`${activePeriod.id}-${activeBagian}`}
+					period={activePeriod}
+					section={activeBagian}
+				/>
+			)}
+		</div>
+	);
+}
+
+export default function PenilaianKelolaPage() {
+	return (
+		<RouteGuard title="Kelola penilaian">
+			<React.Suspense
+				fallback={
 					<Card>
 						<CardBody className="flex flex-col gap-3">
+							<LoadingBar label="Memuat tata kelola penilaian" />
 							<SkeletonRow />
 							<SkeletonRow />
 						</CardBody>
 					</Card>
-				) : capabilitiesQuery.isError || periodsQuery.isError ? (
-					<ErrorState
-						title="Kelola penilaian gagal dimuat"
-						retrying={capabilitiesQuery.isFetching || periodsQuery.isFetching}
-						onRetry={() => {
-							void capabilitiesQuery.refetch();
-							void periodsQuery.refetch();
-						}}
-					/>
-				) : !activePeriod ? (
-					<EmptyState
-						illustration={<CalendarBlank size={40} />}
-						title="Belum ada periode penilaian aktif"
-						description="Periode penilaian akan terbentuk otomatis dari periode menjabat SR aktif."
-					/>
-				) : tabOptions.length === 0 ? (
-					<EmptyState
-						illustration={<CalendarBlank size={40} />}
-						title="Tidak ada panel kelola untuk peran ini"
-						description="Hubungi KADEP HCO atau Superadmin bila kamu memerlukan hak setup penilaian."
-					/>
-				) : (
-					<>
-						<div className="flex flex-col gap-3 md:flex-row md:items-end md:justify-between print:hidden">
-							<Segmented
-								ariaLabel="Bagian kelola penilaian"
-								value={activeTab}
-								onValueChange={(next) => setTab(next as KelolaTab)}
-								options={tabOptions}
-							/>
-							{activeTab !== "rekap" && (
-								<PeriodPicker
-									id="kelola-period-select"
-									periods={periods}
-									value={activePeriod}
-									onChange={setSelectedPeriodId}
-								/>
-							)}
-						</div>
-
-						{activeTab === "rekap" && (
-							<RecapAllPanel
-								evaluationPeriodId={activePeriod.id}
-								periodControl={
-									<PeriodPicker
-										id="kelola-period-select"
-										periods={periods}
-										value={activePeriod}
-										onChange={setSelectedPeriodId}
-										showStatus={false}
-									/>
-								}
-							/>
-						)}
-						{activeTab === "monitoring" && (
-							<MonitoringPanel evaluationPeriodId={activePeriod.id} />
-						)}
-						{activeTab === "pengaturan" && caps?.canManageGovernance && (
-							<SettingsPanel period={activePeriod} />
-						)}
-						{activeTab === "kunci" && caps?.canManageGovernance && (
-							<GovernancePanel
-								evaluationPeriodId={activePeriod.id}
-								periodName={activePeriod.name}
-								isLocked={activePeriod.isLocked}
-							/>
-						)}
-					</>
-				)}
-			</div>
+				}
+			>
+				<KelolaContent />
+			</React.Suspense>
 		</RouteGuard>
 	);
 }
