@@ -313,7 +313,7 @@ export function Sheet({
 					<div
 						// biome-ignore lint/a11y/noNoninteractiveTabindex: scrollable sheet body must be keyboard-scrollable (WCAG scrollable-region-focusable)
 						tabIndex={0}
-						className="flex-1 overflow-y-auto overscroll-contain px-5 pt-1 pb-5 outline-none md:px-6"
+						className="flex-1 overflow-y-auto overflow-x-hidden overscroll-contain px-5 pt-1 pb-5 outline-none md:px-6"
 					>
 						{children}
 					</div>

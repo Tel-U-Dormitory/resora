@@ -1,20 +1,153 @@
 "use client";
 
-import { ChartBar, CheckCircle, Warning } from "@phosphor-icons/react";
+import {
+	Buildings,
+	CalendarBlank,
+	ChartBar,
+	CheckCircle,
+	ClipboardText,
+	HourglassMedium,
+	UserCircleMinus,
+	Warning,
+} from "@phosphor-icons/react";
+import { Avatar } from "@resora/ui/components/avatar";
 import { Badge } from "@resora/ui/components/badge";
-import { Card, CardBody, CardHeader } from "@resora/ui/components/card";
 import { EmptyState } from "@resora/ui/components/empty-state";
-import { ProgressBar } from "@resora/ui/components/gauge";
+import { CircularGauge, ProgressBar } from "@resora/ui/components/gauge";
+import { LoadingBar } from "@resora/ui/components/loading-bar";
+import { SearchFilterBar } from "@resora/ui/components/search-filter-bar";
 import { SkeletonRow } from "@resora/ui/components/skeleton";
 import { useQuery } from "@tanstack/react-query";
-import { LoadingBar } from "@resora/ui/components/loading-bar";
+import * as React from "react";
+import { matchesSearch } from "@/lib/text-search";
 import { trpc } from "@/utils/trpc";
+import { PreviewList, SheetSection, useOpenSections } from "./sheet-section";
+
+/** Daftar pendek cukup dibaca; pencarian baru tampil di atas jumlah ini. */
+const SEARCH_THRESHOLD = 3;
+
+const READINESS: Record<
+	string,
+	{ label: string; tone: "success" | "warning" | "neutral" }
+> = {
+	FINAL: { label: "Periode dikunci", tone: "success" },
+	SIAP_DIFINALISASI: { label: "Siap dikunci", tone: "success" },
+	BELUM_LENGKAP: { label: "Belum siap dikunci", tone: "warning" },
+	BELUM_TERSEDIA: { label: "Data belum tersedia", tone: "neutral" },
+};
 
 export interface MonitoringPanelProps {
 	evaluationPeriodId: string;
 }
 
+/** "Impor GForm SR & Maba (50%)" → "GForm SR & Maba": bobot tak perlu diulang per baris. */
+function shortComponent(name: string): string {
+	return name
+		.replace(/^(?:Impor |Event [A-Z]+: )/, "")
+		.replace(/\s*\(\d+(?:[.,]\d+)?%\)$/, "");
+}
+
+function percent(done: number, total: number): number {
+	return total > 0 ? Math.min(100, Math.floor((done / total) * 100)) : 0;
+}
+
+function DoneIcon() {
+	return (
+		<CheckCircle
+			size={18}
+			weight="fill"
+			className="shrink-0 text-[var(--rs-success-ink)]"
+			role="img"
+			aria-label="Selesai"
+		/>
+	);
+}
+
+/** Ubin satu komponen nilai: ikon, hitungan besar, batang bila belum selesai. */
+function ComponentTile({
+	icon,
+	label,
+	done,
+	total,
+}: {
+	icon: React.ReactNode;
+	label: string;
+	done: number;
+	total: number;
+}) {
+	const complete = total > 0 && done >= total;
+	return (
+		<div className="flex flex-col gap-2 rounded-rs-md bg-[var(--rs-glass-bg-thick)] p-3.5 shadow-[var(--rs-glass-highlight),var(--rs-shadow-1)]">
+			<div className="flex items-center gap-2 text-[var(--rs-brand-ink)]">
+				{icon}
+				<p className="rs-text-meta min-w-0 text-[var(--rs-ink-muted)]">
+					{label}
+				</p>
+			</div>
+			<p className="rs-text-section rs-tabular flex items-center justify-between gap-2 text-[var(--rs-ink)]">
+				{total > 0 ? `${done}/${total}` : "—"}
+				{complete && <DoneIcon />}
+			</p>
+			{!complete && (
+				<ProgressBar value={percent(done, total)} ariaLabel={label} />
+			)}
+		</div>
+	);
+}
+
+/** Selesai = centang + hitungan; batang hanya untuk yang masih berjalan. */
+function EventRow({
+	title,
+	done,
+	total,
+}: {
+	title: string;
+	done: number;
+	total: number;
+}) {
+	const complete = total > 0 && done >= total;
+	return (
+		<li className="flex flex-col gap-2 py-2.5">
+			<div className="flex items-center justify-between gap-3">
+				<span className="rs-text-body min-w-0 text-[var(--rs-ink)]">
+					{title}
+				</span>
+				<span className="rs-text-meta rs-tabular inline-flex shrink-0 items-center gap-1.5 text-[var(--rs-ink-muted)]">
+					{total > 0 ? `${done}/${total}` : "Belum ada target"}
+					{complete && <DoneIcon />}
+				</span>
+			</div>
+			{total > 0 && !complete && (
+				<ProgressBar value={percent(done, total)} ariaLabel={title} />
+			)}
+		</li>
+	);
+}
+
+function PersonRow({
+	name,
+	meta,
+	value,
+}: {
+	name: string;
+	meta: string;
+	value: string;
+}) {
+	return (
+		<li className="flex min-h-14 items-center gap-3 py-2">
+			<Avatar name={name} />
+			<div className="min-w-0 flex-1">
+				<p className="rs-text-body text-[var(--rs-ink)]">{name}</p>
+				<p className="rs-text-meta text-[var(--rs-ink-muted)]">{meta}</p>
+			</div>
+			<Badge tone="warning">{value}</Badge>
+		</li>
+	);
+}
+
 export function MonitoringPanel({ evaluationPeriodId }: MonitoringPanelProps) {
+	const [search, setSearch] = React.useState("");
+	const sections = useOpenSections("penilai");
 	const monitoringQuery = useQuery({
 		...trpc.penilaian.monitoring.queryOptions({ evaluationPeriodId }),
 		enabled: Boolean(evaluationPeriodId),
@@ -29,14 +162,12 @@ export function MonitoringPanel({ evaluationPeriodId }: MonitoringPanelProps) {
 
 	if (monitoringQuery.isLoading || completenessQuery.isLoading) {
 		return (
-			<Card>
-				<CardBody className="flex flex-col gap-3">
-					<LoadingBar label="Memuat progres pengisian" />
-					<SkeletonRow />
-					<SkeletonRow />
-					<SkeletonRow />
-				</CardBody>
-			</Card>
+			<div className="flex flex-col gap-3">
+				<LoadingBar label="Memuat progres pengisian" />
+				<SkeletonRow />
+				<SkeletonRow />
+				<SkeletonRow />
+			</div>
 		);
 	}
 
@@ -53,203 +184,194 @@ export function MonitoringPanel({ evaluationPeriodId }: MonitoringPanelProps) {
 		);
 	}
 
-	const pctAll =
-		mon.totalRosterCount > 0
-			? Math.round((mon.assessedCount / mon.totalRosterCount) * 100)
-			: 0;
-	const pctGform =
-		mon.gform.targetCount > 0
-			? Math.round((mon.gform.evaluatedCount / mon.gform.targetCount) * 100)
-			: 0;
+	const readiness = READINESS[mon.readinessStatus] ?? {
+		label: mon.readinessStatus,
+		tone: "neutral" as const,
+	};
+	// Saat mencari, ringkasan disembunyikan dan hanya bagian yang cocok tampil.
+	const searching = search.trim() !== "";
+	const searchable =
+		mon.department.pendingEvaluators.length +
+		mon.events.length +
+		comp.incompleteMembers.length;
+	const pendingEvaluators = mon.department.pendingEvaluators.filter((ev) =>
+		matchesSearch(search, [ev.name, ev.departmentCode, ev.positionCode]),
+	);
+	const events = mon.events.filter((evt) => matchesSearch(search, [evt.title]));
+	const incompleteMembers = comp.incompleteMembers.filter((member) =>
+		matchesSearch(search, [
+			member.name,
+			member.departmentCode,
+			...member.missingComponents,
+		]),
+	);
+	// Kekurangan yang sama pada semua SR cukup disebut sekali di judul bagian.
+	const sharedMissing =
+		comp.incompleteMembers.length > 1
+			? (comp.incompleteMembers[0]?.missingComponents ?? []).filter((name) =>
+					comp.incompleteMembers.every((member) =>
+						member.missingComponents.includes(name),
+					),
+				)
+			: [];
+	const noResults =
+		searching &&
+		pendingEvaluators.length + events.length + incompleteMembers.length === 0;
 
 	return (
-		<div className="flex flex-col gap-5" data-testid="kelola-monitoring-panel">
-			<div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-				<Card padding="default">
-					<p className="rs-text-caption text-[var(--rs-ink-muted)]">
-						SR lengkap semua komponen
-					</p>
-					<p className="rs-text-section rs-tabular mt-1 text-[var(--rs-ink)]">
-						{mon.assessedCount}/{mon.totalRosterCount} ({pctAll}%)
-					</p>
-					<div className="mt-2">
-						<ProgressBar value={pctAll} ariaLabel="Kelengkapan SR" />
-					</div>
-				</Card>
-				<Card padding="default">
-					<p className="rs-text-caption text-[var(--rs-ink-muted)]">
-						GForm SR & Maba terisi
-					</p>
-					<p className="rs-text-section rs-tabular mt-1 text-[var(--rs-ink)]">
-						{mon.gform.evaluatedCount}/{mon.gform.targetCount} ({pctGform}%)
-					</p>
-					<div className="mt-2">
-						<ProgressBar value={pctGform} ariaLabel="Progres GForm" />
-					</div>
-				</Card>
-				<Card padding="default">
-					<p className="rs-text-caption text-[var(--rs-ink-muted)]">
-						Kesiapan kunci periode
-					</p>
-					<div className="mt-2">
-						<Badge
-							tone={
-								mon.readinessStatus === "SIAP_DIFINALISASI" ||
-								mon.readinessStatus === "FINAL"
-									? "success"
-									: "warning"
-							}
-						>
-							{mon.readinessStatus}
-						</Badge>
-					</div>
-					<p className="rs-text-caption rs-tabular mt-2 text-[var(--rs-ink-muted)]">
-						{mon.uncategorizedEventCount} kegiatan belum berkategori
-					</p>
-				</Card>
-			</div>
-
-			<Card as="section" aria-label="Progres penilaian departemen">
-				<CardHeader
-					title="Progres penilaian departemen"
-					action={
-						<Badge
-							tone={
-								mon.department.targetCount > 0 &&
-								mon.department.evaluatedCount >= mon.department.targetCount
-									? "success"
-									: "warning"
-							}
-						>
-							<span className="rs-tabular">
-								{mon.department.evaluatedCount}/{mon.department.targetCount}{" "}
-								dinilai
-							</span>
-						</Badge>
-					}
+		<div
+			className="flex min-h-[60dvh] flex-col gap-4"
+			data-testid="kelola-monitoring-panel"
+		>
+			{searchable > SEARCH_THRESHOLD && (
+				<SearchFilterBar
+					value={search}
+					onValueChange={setSearch}
+					ariaLabel="Cari pada progres pengisian"
+					placeholder="Cari SR atau kegiatan"
 				/>
-				<CardBody className="flex flex-col gap-3 pt-0">
-					<ProgressBar
-						value={
-							mon.department.targetCount > 0
-								? Math.round(
-										(mon.department.evaluatedCount /
-											mon.department.targetCount) *
-											100,
-									)
-								: 0
-						}
-						ariaLabel="Progres penilaian departemen"
-					/>
-					{mon.department.pendingEvaluators.length === 0 ? (
-						<p className="rs-text-support text-[var(--rs-ink-muted)]">
-							Tidak ada penilai departemen yang menunggu pengisian.
-						</p>
-					) : (
-						<div className="flex flex-col divide-y divide-[var(--rs-line)]">
-							{mon.department.pendingEvaluators.map((ev) => (
-								<div
-									key={ev.userId}
-									className="flex items-center justify-between gap-2 py-2"
-								>
-									<div>
-										<p className="rs-text-item text-[var(--rs-ink)]">
-											{ev.name}
-										</p>
-										<p className="rs-text-caption text-[var(--rs-ink-muted)]">
-											{ev.departmentCode} · {ev.positionCode}
-										</p>
-									</div>
-									<Badge tone="warning">
-										<span className="rs-tabular">{ev.remaining} belum</span>
-									</Badge>
-								</div>
-							))}
-						</div>
-					)}
-				</CardBody>
-			</Card>
-
-			{mon.events.length > 0 && (
-				<Card as="section" aria-label="Progres penilaian kegiatan">
-					<CardHeader title="Progres penilaian per event" />
-					<CardBody className="flex flex-col gap-3 pt-0">
-						{mon.events.map((evt) => {
-							const pct =
-								evt.expectedPairs > 0
-									? Math.round((evt.submittedPairs / evt.expectedPairs) * 100)
-									: 0;
-							return (
-								<div key={evt.periodEventId} className="flex flex-col gap-1">
-									<div className="flex items-center justify-between gap-2">
-										<span className="rs-text-item text-[var(--rs-ink)]">
-											{evt.title}
-										</span>
-										<Badge tone={pct >= 100 ? "success" : "warning"}>
-											<span className="rs-tabular">
-												{evt.submittedPairs}/{evt.expectedPairs} ({pct}%)
-											</span>
-										</Badge>
-									</div>
-									<ProgressBar value={pct} ariaLabel={evt.title} />
-								</div>
-							);
-						})}
-					</CardBody>
-				</Card>
 			)}
 
-			<Card as="section" aria-label="SR belum lengkap">
-				<CardHeader
-					title={`SR belum lengkap (${comp.incompleteMembers.length})`}
-					action={
-						comp.incompleteMembers.length === 0 ? (
-							<Badge
-								tone="success"
-								icon={<CheckCircle size={14} weight="fill" />}
-							>
-								Semua lengkap
-							</Badge>
-						) : (
+			{noResults && (
+				<p
+					className="rs-text-support py-6 text-center text-[var(--rs-ink-muted)]"
+					role="status"
+				>
+					Tidak ada hasil untuk "{search.trim()}". SR yang sudah lengkap tidak
+					ada di daftar ini.
+				</p>
+			)}
+
+			{!searching && (
+				<div className="flex flex-col gap-3">
+					<div className="flex items-center gap-4 rounded-rs-lg bg-[var(--rs-brand-tint)] p-4">
+						<CircularGauge
+							value={percent(mon.assessedCount, mon.totalRosterCount)}
+							ariaLabel="Kelengkapan SR"
+							on="tint"
+						/>
+						<div className="flex min-w-0 flex-col items-start gap-2">
+							<p className="rs-text-section rs-tabular text-[var(--rs-ink)]">
+								{mon.assessedCount} dari {mon.totalRosterCount} SR lengkap
+							</p>
+							<Badge tone={readiness.tone}>{readiness.label}</Badge>
+						</div>
+					</div>
+					<div className="grid grid-cols-2 gap-3">
+						<ComponentTile
+							icon={<Buildings size={18} aria-hidden="true" />}
+							label="Departemen"
+							done={mon.department.evaluatedCount}
+							total={mon.department.targetCount}
+						/>
+						<ComponentTile
+							icon={<ClipboardText size={18} aria-hidden="true" />}
+							label="GForm"
+							done={mon.gform.evaluatedCount}
+							total={mon.gform.targetCount}
+						/>
+					</div>
+					{mon.uncategorizedEventCount > 0 && (
+						<p className="rs-text-support flex items-center gap-2 text-[var(--rs-warning-ink)]">
 							<Warning
-								size={20}
+								size={18}
 								weight="fill"
-								className="text-[var(--rs-warning-ink)]"
+								className="shrink-0"
 								aria-hidden="true"
 							/>
-						)
-					}
-				/>
-				<CardBody className="flex flex-col divide-y divide-[var(--rs-line)] p-0">
-					{comp.incompleteMembers.length === 0 ? (
-						<p className="rs-text-support px-5 py-4 text-[var(--rs-ink-muted)]">
-							Seluruh SR aktif telah memenuhi komponen penilaian.
+							{mon.uncategorizedEventCount} kegiatan belum berkategori
 						</p>
-					) : (
-						comp.incompleteMembers.map((member) => (
-							<div
-								key={member.userId}
-								className="flex flex-col gap-1 px-5 py-3 sm:flex-row sm:items-center sm:justify-between"
-							>
-								<div>
-									<p className="rs-text-item text-[var(--rs-ink)]">
-										{member.name}
-									</p>
-									<p className="rs-text-caption text-[var(--rs-ink-muted)]">
-										{member.departmentCode} · Kurang:{" "}
-										{member.missingComponents.join(", ") || "—"}
-									</p>
-								</div>
-								<Badge tone="warning">
-									<span className="rs-tabular">
-										{Math.round(member.completionPercentage)}%
-									</span>
-								</Badge>
-							</div>
-						))
 					)}
-				</CardBody>
-			</Card>
+				</div>
+			)}
+
+			<div>
+				{pendingEvaluators.length > 0 && (
+					<SheetSection
+						icon={<HourglassMedium size={20} />}
+						title="Penilai yang ditunggu"
+						meta="Penilaian departemen"
+						value={pendingEvaluators.length}
+						open={searching || sections.isOpen("penilai")}
+						onToggle={() => sections.toggle("penilai")}
+					>
+						<PreviewList
+							items={pendingEvaluators}
+							showAll={searching}
+							renderItem={(ev) => (
+								<PersonRow
+									key={ev.userId}
+									name={ev.name}
+									meta={`${ev.departmentCode} · ${ev.positionCode}`}
+									value={`${ev.remaining} belum`}
+								/>
+							)}
+						/>
+					</SheetSection>
+				)}
+
+				{events.length > 0 && (
+					<SheetSection
+						icon={<CalendarBlank size={20} />}
+						title="Kegiatan"
+						meta="Selesai dinilai"
+						value={`${events.filter((evt) => evt.expectedPairs > 0 && evt.submittedPairs >= evt.expectedPairs).length}/${events.length}`}
+						open={searching || sections.isOpen("kegiatan")}
+						onToggle={() => sections.toggle("kegiatan")}
+					>
+						<PreviewList
+							items={events}
+							showAll={searching}
+							renderItem={(evt) => (
+								<EventRow
+									key={evt.periodEventId}
+									title={evt.title}
+									done={evt.submittedPairs}
+									total={evt.expectedPairs}
+								/>
+							)}
+						/>
+					</SheetSection>
+				)}
+
+				{incompleteMembers.length > 0 && (
+					<SheetSection
+						icon={<UserCircleMinus size={20} />}
+						title="SR belum lengkap"
+						meta={
+							sharedMissing.length > 0
+								? `Semua kurang ${sharedMissing.map(shortComponent).join(", ")}`
+								: undefined
+						}
+						value={incompleteMembers.length}
+						open={searching || sections.isOpen("sr")}
+						onToggle={() => sections.toggle("sr")}
+					>
+						<PreviewList
+							items={incompleteMembers}
+							showAll={searching}
+							renderItem={(member) => {
+								const missing = member.missingComponents
+									.filter((name) => !sharedMissing.includes(name))
+									.map(shortComponent)
+									.join(", ");
+								return (
+									<PersonRow
+										key={member.userId}
+										name={member.name}
+										meta={
+											missing
+												? `${member.departmentCode} · Kurang ${missing}`
+												: member.departmentCode
+										}
+										value={`${Math.round(member.completionPercentage)}%`}
+									/>
+								);
+							}}
+						/>
+					</SheetSection>
+				)}
+			</div>
 		</div>
 	);
 }

@@ -51,7 +51,9 @@ export function AppShell({
 				<TopBar {...topBar} />
 				<main
 					className={cn(
-						"mx-auto w-full max-w-[var(--rs-content-max)] flex-1 px-4 pt-2 md:px-6 md:pb-8",
+						"mx-auto w-full flex-1 px-4 pt-2 md:px-6 md:pb-8",
+						// Semua halaman (berpanel maupun Beranda) mengisi seluruh lebar yang
+						// tersedia, dari rail sampai tepi kanan.
 						hideBottomNav ? "pb-8" : "pb-28",
 					)}
 				>
@@ -59,7 +61,7 @@ export function AppShell({
 						key={pageKey}
 						className={cn(
 							"rs-page-enter",
-							framed && "rs-page-panel md:p-8 lg:p-10",
+							framed && "rs-page-panel md:p-5 lg:p-8 xl:p-10",
 						)}
 					>
 						{children}

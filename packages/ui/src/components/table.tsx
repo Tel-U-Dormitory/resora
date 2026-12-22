@@ -6,12 +6,24 @@ export interface TableProps extends React.HTMLAttributes<HTMLDivElement> {
 	toolbar?: React.ReactNode;
 	footer?: React.ReactNode;
 	caption?: string;
+	/**
+	 * Tanpa bingkai & latar sendiri: dipakai di dalam `Card` agar tidak ada
+	 * kartu di dalam kartu.
+	 */
+	bare?: boolean;
+	/**
+	 * Kelas untuk wadah gulir tabel. Beri tinggi maksimum (mis. `max-h-[65vh]`)
+	 * agar kepala tabel lengket (`sticky`) saat baris digulir.
+	 */
+	scrollClassName?: string;
 }
 
 export function Table({
 	toolbar,
 	footer,
 	caption,
+	bare = false,
+	scrollClassName,
 	className,
 	children,
 	...props
@@ -19,7 +31,8 @@ export function Table({
 	return (
 		<div
 			className={cn(
-				"overflow-hidden rounded-[var(--rs-card-radius)] border border-[var(--rs-table-border)] bg-[var(--rs-table-bg)] shadow-[var(--rs-card-shadow)]",
+				!bare &&
+					"overflow-hidden rounded-[var(--rs-card-radius)] border border-[var(--rs-table-border)] bg-[var(--rs-table-bg)] shadow-[var(--rs-card-shadow)]",
 				className,
 			)}
 			{...props}
@@ -29,7 +42,7 @@ export function Table({
 					{toolbar}
 				</div>
 			)}
-			<div className="w-full overflow-x-auto">
+			<div className={cn("w-full overflow-x-auto", scrollClassName)}>
 				<table className="w-full border-collapse text-left">
 					{caption && <caption className="sr-only">{caption}</caption>}
 					{children}

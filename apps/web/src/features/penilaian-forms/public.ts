@@ -1,6 +1,7 @@
 export {
 	FormEditorPanel,
 	type FormEditorPanelProps,
+	type FormEditorTab,
 } from "./form-editor-panel";
 export { formErrorMessage } from "./form-errors";
 export {

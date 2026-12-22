@@ -90,7 +90,7 @@ bg-[var(--rs-glass-bg-thick)] shadow-[var(--rs-glass-highlight),var(--rs-shadow-
 | Jarak antarblok halaman | `gap-4` HP, `md:gap-6` desktop. Dalam kartu: `gap-3`/`gap-4`. Daftar padat: `gap-2`. |
 | Radius | Kartu `--rs-card-radius` (di `Card`). Tile ikon, ubin, blok dalam kartu, item menu: `rounded-rs-md`. Popup: `rounded-rs-lg`. Pil, tombol, chip, avatar, tombol ikon: `rounded-rs-full`. Sheet/Dialog: dari komponen. |
 | Tinggi | Tombol `--rs-btn-h-sm/md/lg`, field `--rs-field-h`, baris daftar ≥56px (`min-h-14`), item menu 44px (`min-h-11`). |
-| Lebar konten | `--rs-content-max` (sudah di `AppShell`). Form tugas: kolom ±640–720px di desktop. |
+| Lebar konten | Semua halaman (berpanel dan Beranda) mengisi seluruh lebar dari rail sampai tepi kanan, tanpa batas maksimum; padding panel `md:p-5 lg:p-8 xl:p-10`. Kolom form/tugas tetap dibatasi ±640–720px per halaman. `--rs-content-max` tidak lagi dipakai `AppShell`. |
 
 ## 5. Warna & status (WAJIB)
 
@@ -130,6 +130,7 @@ Impor per berkas: `@resora/ui/components/<nama-berkas>` (mis. `@resora/ui/compon
 | Kartu | `Card` (+ `CardHeader`, `CardBody`, `CardFooter`). `wash` `amber/mint/blue` untuk variasi kartu Beranda saja. `interactive` bila seluruh kartu bisa diklik. | Kartu di dalam kartu; menumpuk `backdrop-blur` pada tile di dalam `Card`. |
 | Pencarian & filter | `SearchFilterBar` (`value`, `onValueChange`, `ariaLabel`, `placeholder`, `filter`). Bila halaman tidak punya filter, kosongkan prop `filter` (tombol ikon tidak tampil). Bila ada `filter`, tombol ikon bulat kaca membuka `Sheet side="compact"` (HP swipe dari bawah, desktop mengambang di pojok kanan bawah seperti sheet Akun) dengan lencana jumlah filter aktif dan tombol Reset. | Membuat `<input type="search">` atau baris chip/dropdown filter terpisah di halaman daftar. |
 | Jadwal | `ScheduleRow` (`date`, `title`, `status`, `meta`, `details`). Ubin `DayTile` bergaya **kalender**: pita bulan · tanggal besar · hari, dihitung dari `date` (WIB). **Warna pita = status** lewat `tone`: `active` merah, `draft` kuning, `done` abu; status ikut dibacakan pembaca layar, jadi **jangan menambah badge status** di baris jadwal. `meta` hanya jam (`19.00–21.00 WIB`) atau waktu relatif; **jangan mengulang tanggal** yang sudah ada di ubin. Rincian di `details`: blok kaca tebal `rounded-rs-md` berisi (badge "Sedang berlangsung" bila relevan) → deskripsi `rs-text-support` → daftar info berkelompok §8 (tile ikon `size-9`, label `rs-text-caption`, durasi digabung ke Waktu) → garis `--rs-line` → aksi. Aksi utama (Scan QR, Lihat rekap, Kelola draf) = `Button primary` merah; aksi pendamping = `secondary` dengan ikon, label singkat (mis. "Izin" + `ClipboardText`). Tombol aksi di rincian = `Button secondary size="sm" block` dalam `grid auto-cols-fr grid-flow-col gap-2`. | Baris jadwal/ubin tanggal buatan sendiri; ubin berisi jam. |
+| Tabel data | `Table` (`@resora/ui/components/table`). `bare` = tanpa border/latar, dipakai di dalam `Card`; `scrollClassName` (mis. `max-h-[68vh]`) membuat wrapper gulir sehingga `thead` sticky tetap menempel. Angka pakai `rs-tabular`. Di HP ganti dengan `ListRow`. | Tabel `<table>` buatan sendiri. |
 | Baris menu / daftar ringan | `ListRow` (`leading`, `title`, `meta`, `trailing`, `showChevron`, `href`/`onPress`). | — |
 | Status | `Badge` (`tone`, `showDot`). | Teks berwarna lepas sebagai status. |
 | Filter | `Chip` (`selected`). | Chip sebagai tombol aksi. |
@@ -174,7 +175,7 @@ grid size-10 shrink-0 place-items-center rounded-rs-md bg-[var(--rs-brand-tint)]
 
 **Kepala panel**: tile ikon · judul `rs-text-card-title` (truncate) + baris status (titik `size-2 rounded-rs-full` warna tinta status + `rs-text-meta`, titik berdenyut `animate-pulse` hanya saat aktif) · tombol ikon di kanan.
 
-**Tombol ikon bulat** (aksi panel): `IconButton`. `tone="brand"` untuk aksi utama panel, `danger` untuk aksi tak terbalik.
+**Tombol ikon bulat** (aksi panel): `IconButton`. `tone="quiet"` untuk ikon polos di samping judul, `tone="brand"` untuk aksi utama panel, `danger` untuk aksi tak terbalik.
 
 **Baris daftar di kartu** (pengganti tabel di HP):
 ```
@@ -185,6 +186,28 @@ Isi: inisial (`grid size-9 place-items-center rounded-rs-full rs-text-label`, la
 **Keadaan kosong di dalam panel**: ubin kaca tebal terpusat (`rounded-rs-md`, resep §2, `p-6 text-center`) berisi ikon 28 `--rs-ink-muted`, `rs-text-title`, `rs-text-support`. Untuk halaman/daftar kosong gunakan `EmptyState`.
 
 **Kepala grup dalam daftar** (mis. Aktif · Draf kegiatan · Sudah selesai): `h3` berwarna status (ikon · `rs-text-eyebrow` · hitungan `rs-text-label`) diikuti garis `h-1 flex-1 rounded-rs-full bg-current opacity-30` sampai tepi isi kartu. Warna: merah `--rs-nav-active-fg` (aktif), `--rs-warning-ink` (draf), `--rs-success-ink` (selesai). Antargrup `gap-7`. Contoh: `apps/web/src/app/kegiatan/page.tsx`.
+
+**Grup tugas & baris tindakan** (Penilaian › Tugas): kepala grup di atas (Perlu dinilai · Belum dibuka · Selesai). Baris = judul + meta + "Batas hari ini/besok/tanggal" (tinta `--rs-warning-ink` bila < 48 jam) + progres + SATU tombol `secondary` ("Mulai"/"Nilai n") + caret `aria-expanded` untuk rincian target. Grup Selesai tertutup di balik tombol riwayat. Contoh: `features/penilaian/tasks-panel.tsx`.
+
+**Hero angka** (Penilaian › Nilai saya): satu kartu — label + lencana kelengkapan → angka `rs-text-stat` → satu kalimat "Terbesar: …" → batang proporsi bersegmen (warna token + legenda berupa baris komponen: titik · nama · dasar hitung · nilai · %). Nilai di luar nilai berbobot di kartu samping (≥900px) atau di bawahnya. **Aturan teks:** jangan menaruh deskripsi kecil di bawah judul kartu/grup bila judul sudah cukup; teks pendukung hanya untuk hal yang mengubah keputusan pengguna (mis. batas waktu, peringatan dampak luas).
+
+**Batang kontribusi** (Penilaian › Nilai saya): `ProgressBar` = porsi komponen terhadap TOTAL nilai berbobot pengguna (bukan terhadap bobot maksimum), dengan teks dasar `N kegiatan × pengali%`. Pengali (25/10/10/25/50) adalah pengali per kegiatan/triwulan dan total tidak dibatasi 100, jadi jangan menampilkannya sebagai "bobot dari 100%". Penjelasan di toggle "Cara menghitung". Contoh: `features/penilaian/own-recap-panel.tsx`.
+
+**Disclosure rincian** (Penilaian › Nilai saya): kartu "Rincian" berisi baris `min-h-14` (judul · ringkasan `rs-text-meta` · caret), satu terbuka sekali waktu, tertutup bawaan; dipakai agar halaman punya SATU hal dominan dan rincian tidak menumpuk. Contoh: `Disclosure` di `features/penilaian/own-recap-panel.tsx`.
+
+**Cari di dalam lembar** (Rekap SR › detail SR, Progres pengisian): `SearchFilterBar` tanpa `filter` di atas daftar + `matchesSearch` (`apps/web/src/lib/text-search.ts`) untuk data yang sudah dimuat penuh. Saat mencari, ringkasan disembunyikan dan hanya bagian yang cocok tampil; daftar ≤ 3 baris tanpa kolom cari. Beri isi lembar `min-h-[60dvh]` agar tingginya tidak meloncat saat hasil menyusut.
+
+**Hierarki isi lembar** (contoh: `features/penilaian-kelola/{monitoring-panel,evaluator-details,sheet-section}.tsx`), dari paling menonjol:
+1. Satu blok utama `rounded-rs-lg bg-[var(--rs-brand-tint)]`: `CircularGauge on="tint"` + kalimat `rs-text-section` + satu `Badge` status.
+2. Ubin angka (kaca tebal, 2 kolom): ikon + label `rs-text-meta`, angka `rs-text-section`, batang hanya bila belum selesai (selesai = centang).
+3. `SheetSection` yang bisa dilipat: ubin ikon `--rs-row-tile-bg`, judul `rs-text-title`, angka utama `rs-text-card-title` di kanan; hanya bagian pertama terbuka. Isi lewat `PreviewList` (5 baris + "Lihat n lainnya"); saat mencari semua terbuka.
+4. Baris orang: `Avatar` + nama `rs-text-body` (**tidak tebal**, agar judul bagian tetap dominan) + nilai dalam pil bulat (`rs-text-chip rounded-rs-full bg-[var(--rs-brand-tint)]`) atau `Badge` untuk status. Komentar dalam blok `--rs-brand-tint`.
+
+Bagian kosong dihilangkan, bukan diisi kalimat "tidak ada…"; informasi yang sama pada semua baris disebut sekali di judul bagian. Dua isi berbeda tujuan (angka vs. komentar) dipisah `Segmented` di puncak lembar.
+
+**Entri masukan** (bukan gelembung chat): titik berwarna + label sumber + teks, dikelompokkan per konteks; identitas penilai tidak pernah tampil. Contoh: `features/penilaian/peer-feedback.tsx`.
+
+**Daftar sumber daya dengan filter status**: `PageHeader` (1 tombol primary) → `SearchFilterBar` → `Chip` status dengan hitungan → `Table` (desktop) / `ListRow` (HP) dengan `ActionMenu` per baris. Contoh: `app/penilaian/formulir/page.tsx`.
 
 **Kotak galat form**: `role="alert" rounded-rs-md bg-[var(--rs-danger-bg)] px-3 py-2.5 rs-text-support text-[var(--rs-danger-ink)]`.
 
@@ -224,7 +247,7 @@ Gaya (selaras `apps/web/public/assets/tile-*.svg`, contoh paling ringkas: `tile-
 
 **Kepala halaman Kegiatan**: aksi utama hanya untuk pengelola (`events.manage_internal` atau `dt.manage`): `Button primary` "Buat kegiatan" (+ ikon Plus). SR/anggota tanpa hak itu **tidak melihat tombol apa pun** di kepala (Scan ada di Menu cepat dan Beranda).
 
-**Kepala halaman**: `h1 rs-text-page-title` + titik aksen → aksi utama. HP: aksi selebar layar berbagi baris (`grid auto-cols-fr grid-flow-col gap-2`), desktop `md:flex` di kanan.
+**Kepala modul** (`ModuleHeader`, bertab): desktop = baris datar tanpa kartu (judul `rs-text-page-title` + titik aksen · pil konteks · tab); HP = kartu kaca lengket dengan judul `rs-text-section`, dua baris. Judul tidak boleh terpecah. Penjelasan modul (mis. "Cara nilai dihitung") = prop `info`: ikon ⓘ tenang di samping judul; jangan membuat menu ⋯ yang isinya hanya satu penjelasan. **Kepala halaman**: `h1 rs-text-page-title` + titik aksen → aksi utama. HP: aksi selebar layar berbagi baris (`grid auto-cols-fr grid-flow-col gap-2`), desktop `md:flex` di kanan.
 
 **Breadcrumb**: `RouteGuard trail` berisi jalur lengkap sampai halaman ini (Beranda › Kegiatan › {nama} › Ajukan izin). HP: tombol kembali ke induk terdekat (otomatis).
 

@@ -1,10 +1,11 @@
 "use client";
 
 import {
+	CaretDown,
 	ChartBar,
-	ChatCenteredText,
 	ClockCounterClockwise,
 	DownloadSimple,
+	Info,
 	Printer,
 	Warning,
 } from "@phosphor-icons/react";
@@ -13,27 +14,48 @@ import { Badge } from "@resora/ui/components/badge";
 import { Button } from "@resora/ui/components/button";
 import { Card, CardBody, CardHeader } from "@resora/ui/components/card";
 import { EmptyState } from "@resora/ui/components/empty-state";
-import { EntityCard } from "@resora/ui/components/entity-card";
-import { CircularGauge, ProgressBar } from "@resora/ui/components/gauge";
-import { ListPreview } from "@resora/ui/components/list-preview";
+import { ProgressBar } from "@resora/ui/components/gauge";
 import { LoadingBar } from "@resora/ui/components/loading-bar";
 import { Sheet } from "@resora/ui/components/sheet";
 import { SkeletonRow } from "@resora/ui/components/skeleton";
+import {
+	Table,
+	TableBody,
+	TableCell,
+	TableHead,
+	TableHeader,
+	TableRow,
+} from "@resora/ui/components/table";
+import { cn } from "@resora/ui/lib/utils";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import * as React from "react";
 import { downloadCsv } from "@/lib/download";
 import { notify } from "@/lib/notify";
 import { trpc } from "@/utils/trpc";
-import { FeedbackBubble, PeerFeedbackList } from "./peer-feedback";
+import {
+	FeedbackGroupSection,
+	groupFeedback,
+	PeerFeedbackList,
+} from "./peer-feedback";
 import { penilaianErrorMessage } from "./penilaian-errors";
 
 export interface OwnRecapPanelProps {
 	evaluationPeriodId: string;
 	/** Pemilih periode, ditaruh di dalam kartu rekap (bukan di atas halaman). */
 	periodControl?: React.ReactNode;
-	/** Sembunyikan badge status bila header halaman sudah menampilkannya. */
+	/** Tampilkan badge status di kepala kartu (header halaman biasanya sudah memuatnya). */
 	showStatus?: boolean;
 }
+
+type EventCategory = "ANNUAL" | "MONTHLY" | "WEEKLY";
+
+const CATEGORY_LABEL: Record<EventCategory, string> = {
+	ANNUAL: "Tahunan",
+	MONTHLY: "Bulanan",
+	WEEKLY: "Mingguan",
+};
+
+const EVENT_PREVIEW_LIMIT = 6;
 
 function formatScore(value: number | null | undefined): string {
 	if (typeof value !== "number" || !Number.isFinite(value)) return "—";
@@ -54,6 +76,57 @@ function formatDateTime(value?: string | Date | null): string {
 	}).format(d);
 }
 
+function signed(value: number): string {
+	return value > 0 ? `+${value}` : String(value);
+}
+
+function Disclosure({
+	title,
+	summary,
+	open,
+	onToggle,
+	testId,
+	children,
+}: {
+	title: string;
+	summary: string;
+	open: boolean;
+	onToggle: () => void;
+	testId: string;
+	children: React.ReactNode;
+}) {
+	return (
+		<div className="border-[var(--rs-line)] border-t first:border-t-0">
+			<button
+				type="button"
+				className="rs-row-bleed flex min-h-14 w-full cursor-pointer items-center gap-3 py-2 text-left"
+				aria-expanded={open}
+				onClick={onToggle}
+			>
+				<span className="rs-text-item min-w-0 flex-1 text-[var(--rs-ink)]">
+					{title}
+				</span>
+				<span className="rs-text-meta rs-tabular shrink-0 text-[var(--rs-ink-muted)]">
+					{summary}
+				</span>
+				<CaretDown
+					size={16}
+					className={cn(
+						"shrink-0 text-[var(--rs-ink-muted)] transition-transform duration-[var(--rs-dur-fast)]",
+						open && "rotate-180",
+					)}
+					aria-hidden="true"
+				/>
+			</button>
+			{open && (
+				<div className="pb-4" data-testid={testId}>
+					{children}
+				</div>
+			)}
+		</div>
+	);
+}
+
 export function OwnRecapPanel({
 	evaluationPeriodId,
 	periodControl,
@@ -63,6 +136,14 @@ export function OwnRecapPanel({
 	const [exporting, setExporting] = React.useState(false);
 	const [historyOpen, setHistoryOpen] = React.useState(false);
 	const [feedbackOpen, setFeedbackOpen] = React.useState(false);
+	const [methodOpen, setMethodOpen] = React.useState(false);
+	const [allEvents, setAllEvents] = React.useState(false);
+	const [notesOpen, setNotesOpen] = React.useState(false);
+	const [detail, setDetail] = React.useState<
+		"events" | "dept" | "feedback" | null
+	>(null);
+	const toggleDetail = (key: "events" | "dept" | "feedback") =>
+		setDetail((current) => (current === key ? null : key));
 
 	const recapQuery = useQuery({
 		...trpc.penilaian.ownRecap.queryOptions({ evaluationPeriodId }),
@@ -131,107 +212,168 @@ export function OwnRecapPanel({
 	const { period, recap } = data;
 	const weights = period.weightsConfig;
 	const isProvisional = data.provisional;
-	const headlineScore =
-		recap.totalWeightedScore !== null
-			? recap.totalWeightedScore
-			: recap.knownWeightedPartial;
+	const isFinalTotal = recap.totalWeightedScore !== null;
+	const headlineScore = isFinalTotal
+		? recap.totalWeightedScore
+		: recap.knownWeightedPartial;
+	const pctOf = (w: number) => Math.round(w * 100);
 
+	const events = recap.detailed.eventHistory;
+	const eventCount = (category: EventCategory) =>
+		events.filter((evt) => evt.category === category).length;
+	const quarterCount = recap.detailed.departmentQuarters.length;
+
+	// Bobot = pengali per kegiatan / triwulan, bukan porsi dari 100 (PRD §5.2–5.4).
+	// Total sengaja tidak dibatasi 100, jadi batang menunjukkan kontribusi
+	// terhadap total, bukan kemajuan menuju batas maksimum.
 	const components = [
 		{
 			key: "annual",
 			label: "Event Tahunan",
-			weight: weights.annual,
+			basis: `${eventCount("ANNUAL")} kegiatan × ${pctOf(weights.annual)}%`,
 			weighted: recap.annualWeighted,
 		},
 		{
 			key: "monthly",
 			label: "Event Bulanan",
-			weight: weights.monthly,
+			basis: `${eventCount("MONTHLY")} kegiatan × ${pctOf(weights.monthly)}%`,
 			weighted: recap.monthlyWeighted,
 		},
 		{
 			key: "weekly",
 			label: "Event Mingguan",
-			weight: weights.weekly,
+			basis: `${eventCount("WEEKLY")} kegiatan × ${pctOf(weights.weekly)}%`,
 			weighted: recap.weeklyWeighted,
 		},
 		{
 			key: "department",
 			label: "Penilaian Departemen",
-			weight: weights.department,
+			basis: `${quarterCount} triwulan × ${pctOf(weights.department)}%`,
 			weighted: recap.departmentWeighted,
 		},
 		{
 			key: "gform",
 			label: "GForm SR & Maba",
-			weight: weights.gform,
+			basis: `rata-rata siklus × ${pctOf(weights.gform)}%`,
 			weighted: recap.gformWeighted,
 		},
 	];
+	const knownTotal = components.reduce((sum, c) => sum + (c.weighted ?? 0), 0);
+	const COMPONENT_COLORS: Record<string, string> = {
+		annual: "var(--rs-nav-active-fg)",
+		monthly: "var(--rs-accent)",
+		weekly: "var(--rs-raw-indigo-500)",
+		department: "var(--rs-raw-mint-500)",
+		gform: "var(--rs-ink-muted)",
+	};
+	const componentRows = components.map((item) => ({
+		...item,
+		color: COMPONENT_COLORS[item.key] ?? "var(--rs-ink-muted)",
+		share:
+			item.weighted !== null && knownTotal > 0
+				? Math.round((item.weighted / knownTotal) * 100)
+				: 0,
+	}));
+	const topComponent =
+		knownTotal > 0
+			? componentRows.reduce((best, c) =>
+					(c.weighted ?? 0) > (best.weighted ?? 0) ? c : best,
+				)
+			: null;
+
+	const notes = [
+		...data.warnings,
+		...(data.uncategorizedEvents.length > 0
+			? [
+					`${data.uncategorizedEvents.length} kegiatan belum berkategori sehingga belum masuk hitungan.`,
+				]
+			: []),
+	];
 
 	const comments = commentsQuery.data ?? [];
+	const feedbackGroups = groupFeedback(comments);
+
+	const visibleEvents = allEvents
+		? events
+		: events.slice(0, EVENT_PREVIEW_LIMIT);
+	const quarters = recap.detailed.departmentQuarters;
+	const aspects = [
+		{ label: "Komitmen", pick: (q: (typeof quarters)[number]) => q.commitment },
+		{ label: "Teamwork", pick: (q: (typeof quarters)[number]) => q.teamwork },
+		{ label: "Sikap", pick: (q: (typeof quarters)[number]) => q.attitude },
+		{
+			label: "Kontribusi",
+			pick: (q: (typeof quarters)[number]) => q.contribution,
+		},
+	];
 
 	return (
 		<div
-			className="grid @min-[900px]:grid-cols-2 items-start gap-5"
+			className="flex flex-col gap-4 @min-[720px]:gap-5"
 			data-testid="penilaian-recap-panel"
 		>
-			<Card as="section" aria-label="Ringkasan nilai pribadi" wash="amber">
-				<CardHeader
-					title="Rekap nilai pribadi"
-					action={
-						<div className="flex items-center gap-1 print:hidden">
-							{showStatus && (
+			{/* 1. Hero: angka → proporsi → asal tiap komponen; nilai terpisah di samping. */}
+			<div className="grid grid-cols-[minmax(0,1fr)] items-start gap-4 @min-[900px]:grid-cols-[minmax(0,1fr)_20rem] @min-[720px]:gap-5">
+				<Card as="section" aria-label="Ringkasan nilai pribadi" wash="amber">
+					<CardBody className="flex flex-col gap-5">
+						{periodControl && (
+							<div className="print:hidden">{periodControl}</div>
+						)}
+						<div className="flex items-center justify-between gap-2">
+							<div className="flex min-w-0 flex-wrap items-center gap-2">
+								<h2 className="rs-text-label text-[var(--rs-ink-muted)]">
+									Nilai saya
+								</h2>
 								<Badge
-									tone={isProvisional ? "warning" : "success"}
-									data-testid="recap-status-badge"
+									tone={data.completionPercentage < 100 ? "warning" : "success"}
+									data-testid="recap-completion-text"
 								>
-									{isProvisional ? "Sementara" : "Terkunci"}
+									Data {Math.round(data.completionPercentage)}% lengkap
 								</Badge>
-							)}
-							<ActionMenu
-								label="Aksi rekap pribadi"
-								testId="recap-menu"
-								items={[
-									{
-										label: "Cetak atau simpan PDF",
-										icon: <Printer size={18} />,
-										testId: "recap-print-btn",
-										onSelect: () => window.print(),
-									},
-									{
-										label: "Unduh CSV",
-										icon: <DownloadSimple size={18} />,
-										testId: "recap-csv-btn",
-										disabled: exporting,
-										onSelect: () => void handleDownloadCsv(),
-									},
-									...(data.configHistory.length > 0
-										? [
-												{
-													label: "Riwayat versi",
-													icon: <ClockCounterClockwise size={18} />,
-													onSelect: () => setHistoryOpen(true),
-												},
-											]
-										: []),
-								]}
-							/>
+								{showStatus && (
+									<Badge
+										tone={isProvisional ? "warning" : "success"}
+										data-testid="recap-status-badge"
+									>
+										{isProvisional ? "Sementara" : "Terkunci"}
+									</Badge>
+								)}
+							</div>
+							<div className="print:hidden">
+								<ActionMenu
+									label="Aksi rekap pribadi"
+									testId="recap-menu"
+									items={[
+										{
+											label: "Cetak atau simpan PDF",
+											icon: <Printer size={18} />,
+											testId: "recap-print-btn",
+											onSelect: () => window.print(),
+										},
+										{
+											label: "Unduh CSV",
+											icon: <DownloadSimple size={18} />,
+											testId: "recap-csv-btn",
+											disabled: exporting,
+											onSelect: () => void handleDownloadCsv(),
+										},
+										...(data.configHistory.length > 0
+											? [
+													{
+														label: "Riwayat versi",
+														icon: <ClockCounterClockwise size={18} />,
+														onSelect: () => setHistoryOpen(true),
+													},
+												]
+											: []),
+									]}
+								/>
+							</div>
 						</div>
-					}
-				>
-					<p className="rs-text-support mt-1 text-[var(--rs-ink-muted)]">
-						{isProvisional
-							? "Angka masih bisa berubah sampai periode dikunci."
-							: `Dikunci${period.finalizedAt ? ` ${formatDateTime(period.finalizedAt)}` : ""}.`}
-					</p>
-				</CardHeader>
-				<CardBody className="flex flex-col gap-5 pt-0">
-					{periodControl && <div className="print:hidden">{periodControl}</div>}
-					<div className="flex items-center justify-between gap-3">
-						<div className="min-w-0">
+
+						<div className="flex flex-col gap-1">
 							<p className="rs-text-caption text-[var(--rs-ink-muted)]">
-								{recap.totalWeightedScore !== null
+								{isFinalTotal
 									? "Total nilai berbobot"
 									: "Nilai berbobot sementara"}
 							</p>
@@ -241,273 +383,425 @@ export function OwnRecapPanel({
 							>
 								{formatScore(headlineScore)}
 							</p>
+							{topComponent && (
+								<p className="rs-text-support text-[var(--rs-ink-muted)]">
+									Terbesar:{" "}
+									<strong className="text-[var(--rs-ink)]">
+										{topComponent.label}
+									</strong>{" "}
+									· {formatScore(topComponent.weighted)} poin (
+									{topComponent.share}%)
+								</p>
+							)}
 						</div>
-						<div className="flex shrink-0 flex-col items-center gap-1">
-							<CircularGauge
-								value={Math.round(data.completionPercentage)}
-								ariaLabel="Kelengkapan data penilaian"
-							/>
-							<span
-								className="rs-text-caption text-[var(--rs-ink-muted)]"
-								data-testid="recap-completion-text"
-							>
-								Kelengkapan
-							</span>
-						</div>
-					</div>
 
-					<dl className="flex flex-col rounded-rs-md bg-[var(--rs-glass-bg-thick)] px-4 shadow-[var(--rs-glass-highlight),var(--rs-shadow-1)]">
-						{[
-							{
-								label: "Poin kehadiran",
-								value: String(recap.attendancePointsTotal),
-								testId: "recap-attendance-points",
-							},
-							{
-								label: "Penyesuaian poin",
-								value:
-									recap.netAdjustmentPoints > 0
-										? `+${recap.netAdjustmentPoints}`
-										: String(recap.netAdjustmentPoints),
-							},
-							{
-								label: "Evaluasi eksternal",
-								value: formatScore(recap.externalScoreAverage),
-							},
-						].map((row, index) => (
+						{knownTotal > 0 && (
 							<div
-								key={row.label}
-								className={`flex min-h-11 items-center justify-between gap-3 py-2.5 ${index > 0 ? "border-[var(--rs-line)] border-t" : ""}`}
+								className="flex h-3 w-full gap-0.5 overflow-hidden rounded-rs-full"
+								role="img"
+								aria-label={`Proporsi kontribusi: ${componentRows
+									.map((c) => `${c.label} ${c.share}%`)
+									.join(", ")}`}
 							>
-								<dt className="rs-text-body text-[var(--rs-ink)]">
-									{row.label}
-								</dt>
-								<dd
-									className="rs-text-item rs-tabular text-[var(--rs-ink)]"
-									data-testid={row.testId}
-								>
-									{row.value}
-								</dd>
+								{componentRows
+									.filter((c) => c.share > 0)
+									.map((c) => (
+										<span
+											key={c.key}
+											className="h-full min-w-1"
+											style={{ width: `${c.share}%`, background: c.color }}
+										/>
+									))}
 							</div>
-						))}
-					</dl>
-				</CardBody>
-			</Card>
+						)}
 
-			{(data.warnings.length > 0 || data.uncategorizedEvents.length > 0) && (
+						<div className="flex flex-col border-[var(--rs-line)] border-t pt-1">
+							<ul className="flex flex-col">
+								{componentRows.map((item) => (
+									<li
+										key={item.key}
+										className="flex min-h-14 items-center gap-3 border-[var(--rs-line)] border-t py-2 first:border-t-0"
+										data-testid={`recap-component-${item.key}`}
+									>
+										<span
+											aria-hidden="true"
+											className="size-2.5 shrink-0 rounded-rs-full"
+											style={{ background: item.color }}
+										/>
+										<div className="min-w-0 flex-1">
+											<p className="rs-text-item text-[var(--rs-ink)]">
+												{item.label}
+											</p>
+											<p className="rs-text-meta rs-tabular text-[var(--rs-ink-muted)]">
+												{item.weighted === null
+													? "Belum ada nilai"
+													: item.basis}
+											</p>
+										</div>
+										<div className="shrink-0 text-right">
+											<p className="rs-text-card-title rs-tabular text-[var(--rs-ink)]">
+												{formatScore(item.weighted)}
+											</p>
+											{item.weighted !== null && (
+												<p className="rs-text-caption rs-tabular text-[var(--rs-ink-muted)]">
+													{item.share}%
+												</p>
+											)}
+										</div>
+									</li>
+								))}
+							</ul>
+							<Button
+								type="button"
+								variant="ghost"
+								size="sm"
+								className="mt-1 self-start"
+								trailingIcon={
+									<CaretDown
+										size={16}
+										className={cn(
+											"transition-transform duration-[var(--rs-dur-fast)]",
+											methodOpen && "rotate-180",
+										)}
+									/>
+								}
+								aria-expanded={methodOpen}
+								onClick={() => setMethodOpen((open) => !open)}
+								data-testid="recap-method-toggle"
+							>
+								Cara menghitung
+							</Button>
+							{methodOpen && (
+								<div
+									className="flex gap-3 rounded-rs-md bg-[var(--rs-glass-bg-thick)] p-3.5 shadow-[var(--rs-glass-highlight),var(--rs-shadow-1)]"
+									data-testid="recap-method"
+								>
+									<Info
+										size={20}
+										className="mt-0.5 shrink-0 text-[var(--rs-brand-ink)]"
+										aria-hidden="true"
+									/>
+									<div className="flex min-w-0 flex-col gap-1.5">
+										<p className="rs-text-support text-[var(--rs-ink)]">
+											Setiap kegiatan dinilai dari rata-rata empat indikator
+											(Komitmen, Teamwork, Sikap, Kontribusi), lalu dikalikan
+											pengalinya. Nilai berbobot semua kegiatan dijumlahkan,
+											bukan dirata-rata.
+										</p>
+										<p className="rs-text-meta text-[var(--rs-ink-muted)]">
+											Pengali (25%, 10%, 10%, 25%, 50%) berlaku{" "}
+											<strong>per kegiatan atau per triwulan</strong>, bukan
+											bagian dari 100%. Karena itu jumlah pengali bisa melewati
+											100% dan total nilai tidak dibatasi 100. Konfigurasi
+											periode ini v{data.configVersion ?? period.configVersion}.
+										</p>
+									</div>
+								</div>
+							)}
+						</div>
+					</CardBody>
+				</Card>
+
+				<Card as="section" aria-label="Nilai di luar nilai berbobot">
+					<CardHeader title="Di luar nilai berbobot" />
+					<CardBody className="pt-0">
+						<dl className="flex flex-col">
+							{[
+								{
+									label: "Poin kehadiran",
+									value: String(recap.attendancePointsTotal),
+									testId: "recap-attendance-points",
+								},
+								{
+									label: "Penyesuaian poin",
+									value: signed(recap.netAdjustmentPoints),
+								},
+								{
+									label: "Evaluasi eksternal",
+									value: formatScore(recap.externalScoreAverage),
+								},
+							].map((row) => (
+								<div
+									key={row.label}
+									className="flex min-h-14 items-center justify-between gap-3 border-[var(--rs-line)] border-t py-2 first:border-t-0"
+								>
+									<dt className="rs-text-body text-[var(--rs-ink-muted)]">
+										{row.label}
+									</dt>
+									<dd
+										className="rs-text-section rs-tabular text-[var(--rs-ink)]"
+										data-testid={row.testId}
+									>
+										{row.value}
+									</dd>
+								</div>
+							))}
+						</dl>
+					</CardBody>
+				</Card>
+			</div>
+
+			{/* 2. Catatan kelengkapan: satu baris, rincian dibuka bila perlu. */}
+			{notes.length > 0 && (
 				<Card
 					as="section"
 					aria-label="Catatan kelengkapan periode"
 					data-testid="recap-warnings-card"
 				>
-					<CardHeader
-						title="Informasi kelengkapan data"
-						action={
+					<CardBody className="flex flex-col gap-2">
+						<button
+							type="button"
+							className="flex min-h-11 w-full cursor-pointer items-center gap-3 text-left"
+							aria-expanded={notesOpen}
+							onClick={() => setNotesOpen((open) => !open)}
+						>
 							<Warning
 								size={20}
 								weight="fill"
-								className="text-[var(--rs-warning-ink)]"
+								className="shrink-0 text-[var(--rs-warning-ink)]"
 								aria-hidden="true"
 							/>
-						}
-					/>
-					<CardBody className="flex flex-col gap-2 pt-0">
-						{data.warnings.map((warning) => (
-							<p
-								key={warning}
-								className="rs-text-support text-[var(--rs-ink-muted)]"
-							>
-								• {warning}
-							</p>
-						))}
-						{data.uncategorizedEvents.length > 0 && (
-							<p className="rs-text-meta text-[var(--rs-ink-subtle)]">
-								{data.uncategorizedEvents.length} kegiatan belum berkategori
-								sehingga belum masuk hitungan bobot.
-							</p>
+							<span className="rs-text-item min-w-0 flex-1 text-[var(--rs-ink)]">
+								{notes.length} catatan kelengkapan
+							</span>
+							<CaretDown
+								size={16}
+								className={cn(
+									"shrink-0 text-[var(--rs-ink-muted)] transition-transform duration-[var(--rs-dur-fast)]",
+									notesOpen && "rotate-180",
+								)}
+								aria-hidden="true"
+							/>
+						</button>
+						{notesOpen && (
+							<ul className="flex flex-col gap-1.5">
+								{notes.map((note) => (
+									<li
+										key={note}
+										className="rs-text-support text-[var(--rs-ink-muted)]"
+									>
+										• {note}
+									</li>
+								))}
+							</ul>
 						)}
 					</CardBody>
 				</Card>
 			)}
 
-			<Card as="section" aria-label="Lima komponen berbobot">
-				<CardHeader title="Lima komponen penilaian berbobot">
-					<p className="rs-text-support mt-1 text-[var(--rs-ink-muted)]">
-						Skor berbobot dihitung otomatis mengikuti bobot aktif periode ini.
-					</p>
-				</CardHeader>
-				<CardBody className="flex flex-col gap-4 pt-0">
-					{components.map((item) => {
-						const maxWeighted = Math.round(item.weight * 100);
-						const pct =
-							item.weighted !== null && maxWeighted > 0
-								? Math.min(100, Math.round((item.weighted / maxWeighted) * 100))
-								: 0;
-						return (
-							<div
-								key={item.key}
-								className="flex flex-col gap-1.5"
-								data-testid={`recap-component-${item.key}`}
-							>
-								<div className="flex items-center justify-between gap-2">
-									<div className="flex items-center gap-2">
-										<span className="rs-text-item text-[var(--rs-ink)]">
-											{item.label}
-										</span>
-										<span className="rs-text-meta rs-tabular text-[var(--rs-ink-muted)]">
-											bobot {maxWeighted}%
-										</span>
-									</div>
-									<span className="rs-text-item rs-tabular text-[var(--rs-ink)]">
-										{item.weighted !== null ? item.weighted.toFixed(2) : "—"}
-									</span>
+			{/* 3. Rincian: tertutup dulu agar halaman tidak penuh angka. */}
+			<Card as="section" aria-label="Rincian nilai">
+				<CardBody className="flex flex-col py-1">
+					{events.length > 0 && (
+						<Disclosure
+							title="Nilai per kegiatan"
+							summary={`${events.length} kegiatan`}
+							open={detail === "events"}
+							onToggle={() => toggleDetail("events")}
+							testId="recap-event-cards"
+						>
+							<div className="flex flex-col gap-2">
+								<div className="hidden @min-[720px]:block">
+									<Table bare>
+										<TableHeader>
+											<TableRow>
+												<TableHead>Kegiatan</TableHead>
+												<TableHead>Kategori</TableHead>
+												<TableHead className="text-right">Penilai</TableHead>
+												<TableHead className="text-right">Rata-rata</TableHead>
+												<TableHead className="text-right">Berbobot</TableHead>
+											</TableRow>
+										</TableHeader>
+										<TableBody>
+											{visibleEvents.map((evt) => (
+												<TableRow key={evt.periodEventId}>
+													<TableCell>
+														<span className="rs-text-item">{evt.title}</span>
+													</TableCell>
+													<TableCell>
+														<span className="rs-text-meta text-[var(--rs-ink-muted)]">
+															{CATEGORY_LABEL[evt.category]} · ×
+															{pctOf(evt.weight)}%
+														</span>
+													</TableCell>
+													<TableCell numeric>
+														<span
+															className={cn(
+																"rs-text-meta",
+																!evt.isComplete &&
+																	"text-[var(--rs-warning-ink)]",
+															)}
+														>
+															{evt.submittedEvaluators}/{evt.expectedEvaluators}
+															{evt.isComplete ? "" : " · berjalan"}
+														</span>
+													</TableCell>
+													<TableCell numeric>
+														{formatScore(evt.rawAverage)}
+													</TableCell>
+													<TableCell numeric>
+														<strong>{formatScore(evt.weightedScore)}</strong>
+													</TableCell>
+												</TableRow>
+											))}
+										</TableBody>
+									</Table>
 								</div>
-								<ProgressBar value={pct} ariaLabel={item.label} />
-							</div>
-						);
-					})}
-				</CardBody>
-			</Card>
-
-			{recap.detailed.eventHistory.length > 0 && (
-				<section
-					aria-label="Riwayat penilaian kegiatan"
-					className="@min-[900px]:col-span-2 flex flex-col gap-3"
-					data-testid="recap-event-cards"
-				>
-					<div className="flex items-baseline justify-between gap-2">
-						<h2 className="rs-text-section text-[var(--rs-ink)]">
-							Nilai per kegiatan
-						</h2>
-						<span className="rs-text-meta rs-tabular text-[var(--rs-ink-muted)]">
-							{recap.detailed.eventHistory.length} kegiatan
-						</span>
-					</div>
-					<div className="grid @min-[560px]:grid-cols-2 @min-[900px]:grid-cols-3 grid-cols-1 gap-3">
-						{recap.detailed.eventHistory.map((evt) => {
-							const pct =
-								evt.expectedEvaluators > 0
-									? Math.round(
-											(evt.submittedEvaluators / evt.expectedEvaluators) * 100,
-										)
-									: 0;
-							return (
-								<EntityCard
-									key={evt.periodEventId}
-									title={evt.title}
-									metric={formatScore(evt.rawAverage)}
-									meta={`${evt.submittedEvaluators}/${evt.expectedEvaluators} penilai · bobot ${Math.round(evt.weight * 100)}%`}
-									status={
-										evt.isComplete
-											? { tone: "success", label: "Lengkap" }
-											: { tone: "warning", label: "Berjalan" }
-									}
-								>
-									<ProgressBar
-										value={pct}
-										ariaLabel={`Penilai masuk ${evt.title}`}
-									/>
-								</EntityCard>
-							);
-						})}
-					</div>
-				</section>
-			)}
-
-			{recap.detailed.departmentQuarters.length > 0 && (
-				<section
-					aria-label="Rincian penilaian departemen"
-					className="@min-[900px]:col-span-2 flex flex-col gap-3"
-					data-testid="recap-department-cards"
-				>
-					<h2 className="rs-text-section text-[var(--rs-ink)]">
-						Nilai departemen per triwulan
-					</h2>
-					<div className="grid @min-[560px]:grid-cols-2 @min-[900px]:grid-cols-3 grid-cols-1 gap-3">
-						{recap.detailed.departmentQuarters.map((q) => (
-							<EntityCard
-								key={q.quarterNumber}
-								title={`Triwulan ${q.quarterNumber}`}
-								metric={formatScore(q.rawAverage)}
-							>
-								<dl className="grid grid-cols-2 gap-x-4 gap-y-2">
-									{(
-										[
-											["Komitmen", q.commitment],
-											["Teamwork", q.teamwork],
-											["Sikap", q.attitude],
-											["Kontribusi", q.contribution],
-										] as const
-									).map(([label, value]) => (
-										<div
-											key={label}
-											className="flex items-baseline justify-between gap-2"
+								<ul className="flex flex-col @min-[720px]:hidden">
+									{visibleEvents.map((evt) => (
+										<li
+											key={evt.periodEventId}
+											className="rs-row-bleed flex min-h-14 items-center gap-3 border-[var(--rs-line)] border-t py-2 first:border-t-0"
 										>
-											<dt className="rs-text-meta text-[var(--rs-ink-muted)]">
-												{label}
-											</dt>
-											<dd className="rs-text-label rs-tabular text-[var(--rs-ink)]">
-												{formatScore(value)}
-											</dd>
-										</div>
+											<div className="min-w-0 flex-1">
+												<p className="rs-text-item truncate text-[var(--rs-ink)]">
+													{evt.title}
+												</p>
+												<p
+													className={cn(
+														"rs-text-meta rs-tabular truncate",
+														evt.isComplete
+															? "text-[var(--rs-ink-muted)]"
+															: "text-[var(--rs-warning-ink)]",
+													)}
+												>
+													{CATEGORY_LABEL[evt.category]} · penilai{" "}
+													{evt.submittedEvaluators}/{evt.expectedEvaluators}
+													{evt.isComplete ? "" : " · berjalan"}
+												</p>
+											</div>
+											<div className="shrink-0 text-right">
+												<p className="rs-text-item rs-tabular text-[var(--rs-ink)]">
+													{formatScore(evt.weightedScore)}
+												</p>
+												<p className="rs-text-caption rs-tabular text-[var(--rs-ink-muted)]">
+													rata-rata {formatScore(evt.rawAverage)}
+												</p>
+											</div>
+										</li>
 									))}
-								</dl>
-							</EntityCard>
-						))}
-					</div>
-				</section>
-			)}
-
-			<Card
-				as="section"
-				aria-label="Masukan anonim untuk saya"
-				className="@min-[900px]:col-span-2"
-			>
-				<CardHeader
-					title="Masukan untukku"
-					action={
-						comments.length > 0 ? (
-							<span className="rs-text-meta rs-tabular text-[var(--rs-ink-muted)]">
-								{comments.length} masukan
-							</span>
-						) : undefined
-					}
-				>
-					<p className="rs-text-support mt-1 text-[var(--rs-ink-muted)]">
-						Identitas penilai tidak pernah ditampilkan.
-					</p>
-				</CardHeader>
-				<CardBody className="pt-0">
-					{commentsQuery.isLoading ? (
-						<div className="flex flex-col gap-3">
-							<LoadingBar label="Memuat masukan untukmu" />
-							<SkeletonRow />
-						</div>
-					) : comments.length === 0 ? (
-						<EmptyState
-							illustration={<ChatCenteredText size={36} />}
-							title="Belum ada masukan tertulis"
-							description="Masukan anonim yang telah lolos moderasi akan tampil di sini."
-						/>
-					) : (
-						<ListPreview
-							items={comments}
-							limit={2}
-							getKey={(item) => item.id}
-							listClassName="gap-2"
-							onMore={() => setFeedbackOpen(true)}
-							moreLabel={(_, total) => `Lihat semua masukan (${total})`}
-							moreTestId="peer-feedback-open"
-							renderItem={(item) => (
-								<div className="flex flex-col gap-1">
-									<p className="rs-text-caption text-[var(--rs-ink-subtle)]">
-										{item.groupLabel}
-									</p>
-									<FeedbackBubble item={item} />
-								</div>
-							)}
-						/>
+								</ul>
+								{events.length > EVENT_PREVIEW_LIMIT && (
+									<Button
+										type="button"
+										variant="ghost"
+										size="sm"
+										className="self-start"
+										onClick={() => setAllEvents((open) => !open)}
+									>
+										{allEvents
+											? "Ringkas daftar"
+											: `Lihat ${events.length - EVENT_PREVIEW_LIMIT} kegiatan lainnya`}
+									</Button>
+								)}
+							</div>
+						</Disclosure>
 					)}
+					{quarters.length > 0 && (
+						<Disclosure
+							title="Penilaian departemen per triwulan"
+							summary={`${quarters.length} triwulan`}
+							open={detail === "dept"}
+							onToggle={() => toggleDetail("dept")}
+							testId="recap-department-cards"
+						>
+							<Table bare>
+								<TableHeader>
+									<TableRow>
+										<TableHead>Aspek</TableHead>
+										{quarters.map((q) => (
+											<TableHead key={q.quarterNumber} className="text-right">
+												TW {q.quarterNumber}
+											</TableHead>
+										))}
+									</TableRow>
+								</TableHeader>
+								<TableBody>
+									{aspects.map((aspect) => (
+										<TableRow key={aspect.label}>
+											<TableCell>
+												<span className="rs-text-item">{aspect.label}</span>
+											</TableCell>
+											{quarters.map((q) => {
+												const value = aspect.pick(q);
+												return (
+													<TableCell key={q.quarterNumber} numeric>
+														<div className="ml-auto flex w-24 flex-col items-end gap-1">
+															<span>{formatScore(value)}</span>
+															<ProgressBar
+																value={value ?? 0}
+																ariaLabel={`${aspect.label} triwulan ${q.quarterNumber}`}
+															/>
+														</div>
+													</TableCell>
+												);
+											})}
+										</TableRow>
+									))}
+									<TableRow>
+										<TableCell>
+											<span className="rs-text-item">Rata-rata</span>
+										</TableCell>
+										{quarters.map((q) => (
+											<TableCell key={q.quarterNumber} numeric>
+												<strong>{formatScore(q.rawAverage)}</strong>
+											</TableCell>
+										))}
+									</TableRow>
+								</TableBody>
+							</Table>
+						</Disclosure>
+					)}
+					<Disclosure
+						title="Masukan untukku"
+						summary={
+							comments.length > 0
+								? `${comments.length} masukan · anonim`
+								: "Belum ada"
+						}
+						open={detail === "feedback"}
+						onToggle={() => toggleDetail("feedback")}
+						testId="recap-feedback"
+					>
+						{commentsQuery.isLoading ? (
+							<div className="flex flex-col gap-3">
+								<LoadingBar label="Memuat masukan untukmu" />
+								<SkeletonRow />
+							</div>
+						) : commentsQuery.isError ? (
+							<p
+								className="rs-text-support text-[var(--rs-danger-ink)]"
+								role="alert"
+							>
+								Masukan belum bisa dimuat. Muat ulang halaman untuk mencoba
+								lagi.
+							</p>
+						) : comments.length === 0 ? (
+							<p className="rs-text-support text-[var(--rs-ink-muted)]">
+								Belum ada masukan tertulis. Masukan anonim yang lolos moderasi
+								akan tampil di sini.
+							</p>
+						) : (
+							<div className="flex flex-col gap-4">
+								{feedbackGroups.slice(0, 2).map((group) => (
+									<FeedbackGroupSection key={group.key} group={group} />
+								))}
+								{(feedbackGroups.length > 2 ||
+									feedbackGroups.some((g) => g.items.length > 2)) && (
+									<Button
+										type="button"
+										variant="ghost"
+										size="sm"
+										className="self-start"
+										data-testid="peer-feedback-open"
+										onClick={() => setFeedbackOpen(true)}
+									>
+										Lihat semua masukan ({comments.length})
+									</Button>
+								)}
+							</div>
+						)}
+					</Disclosure>
 				</CardBody>
 			</Card>
 
@@ -526,7 +820,7 @@ export function OwnRecapPanel({
 				onOpenChange={setHistoryOpen}
 				side="compact"
 				title="Riwayat versi konfigurasi"
-				description={`Periode ${period.name} saat ini menggunakan konfigurasi v$data.configVersion ?? period.configVersion.`}
+				description={`Periode ${period.name} saat ini menggunakan konfigurasi v${data.configVersion ?? period.configVersion}.`}
 				footer={
 					<Button
 						type="button"

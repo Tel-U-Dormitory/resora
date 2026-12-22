@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeft } from "@phosphor-icons/react";
+import { ArrowLeft, Info } from "@phosphor-icons/react";
 import type * as React from "react";
 import { useNarrowScreen } from "../hooks/use-narrow-screen";
 import { cn } from "../lib/utils";
@@ -26,6 +26,8 @@ export interface ModuleHeaderProps<T extends string> {
 	title: string;
 	/** Satu baris ringkas di bawah judul, mis. "4 divisi · 26 anggota". */
 	meta?: React.ReactNode;
+	/** Penjelasan modul: ikon ⓘ tenang tepat di samping judul (HP & desktop). */
+	info?: { label: string; onClick: () => void; testId?: string };
 	/** Tombol kembali (desktop saja; di HP top bar sudah punya tombol kembali). */
 	onBack?: () => void;
 	backLabel?: string;
@@ -52,6 +54,7 @@ export interface ModuleHeaderProps<T extends string> {
 export function ModuleHeader<T extends string>({
 	title,
 	meta,
+	info,
 	onBack,
 	backLabel = "Kembali",
 	context,
@@ -101,8 +104,9 @@ export function ModuleHeader<T extends string>({
 	return (
 		<header
 			className={cn(
-				"sticky top-[var(--rs-topbar-h-sm)] z-10 flex flex-col gap-3 rounded-rs-lg bg-[var(--rs-glass-bg-thick)] p-3 shadow-[var(--rs-glass-highlight),var(--rs-shadow-1)] backdrop-blur-xl md:top-[var(--rs-topbar-h-lg)] md:p-3 md:pl-5 print:hidden",
-				hasTabs && "md:flex-row md:items-center md:justify-between md:gap-4",
+				"flex flex-col gap-2.5 max-md:sticky max-md:top-[var(--rs-topbar-h-sm)] max-md:z-10 max-md:rounded-rs-lg max-md:bg-[var(--rs-glass-bg-thick)] max-md:p-2.5 max-md:shadow-[var(--rs-glass-highlight),var(--rs-shadow-1)] max-md:backdrop-blur-xl print:hidden",
+				hasTabs &&
+					"md:flex-row md:flex-wrap md:items-center md:justify-between md:gap-x-4 md:gap-y-2",
 				className,
 			)}
 			data-testid={testId}
@@ -110,10 +114,10 @@ export function ModuleHeader<T extends string>({
 			<div
 				className={cn(
 					"flex min-w-0 items-center justify-between gap-2 md:gap-3",
-					hasTabs && "md:justify-start",
+					hasTabs && "md:flex-wrap md:justify-start",
 				)}
 			>
-				<div className="flex min-w-0 items-center gap-2">
+				<div className="flex shrink-0 items-center gap-2">
 					{onBack && (
 						<IconButton
 							label={backLabel}
@@ -123,10 +127,18 @@ export function ModuleHeader<T extends string>({
 						/>
 					)}
 					<div className="min-w-0">
-						<h1 className="rs-text-page-title line-clamp-2 min-w-0 break-words text-[var(--rs-ink)]">
-							{title}
-							<span className="rs-heading-dot" aria-hidden="true">
-								.
+						<h1 className="min-w-0 text-[var(--rs-ink)] [overflow-wrap:normal]">
+							<span className="rs-text-section line-clamp-2 md:hidden">
+								{title}
+								<span className="rs-heading-dot" aria-hidden="true">
+									.
+								</span>
+							</span>
+							<span className="rs-text-page-title hidden whitespace-nowrap md:inline">
+								{title}
+								<span className="rs-heading-dot" aria-hidden="true">
+									.
+								</span>
 							</span>
 						</h1>
 						{meta && (
@@ -135,8 +147,18 @@ export function ModuleHeader<T extends string>({
 							</p>
 						)}
 					</div>
+					{info && (
+						<IconButton
+							label={info.label}
+							icon={<Info size={20} aria-hidden="true" />}
+							onClick={info.onClick}
+							testId={info.testId}
+							tone="quiet"
+							className="-ml-1.5"
+						/>
+					)}
 				</div>
-				<div className="flex min-w-0 max-w-[64%] shrink-0 items-center justify-end gap-1 md:max-w-none md:gap-1.5">
+				<div className="flex min-w-0 shrink items-center justify-end gap-1 md:max-w-none md:gap-1.5">
 					{context}
 					{primaryMobile}
 					{!hasTabs && primaryDesktop}

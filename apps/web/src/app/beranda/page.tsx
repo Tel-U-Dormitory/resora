@@ -722,18 +722,21 @@ export default function BerandaPage() {
 								</span>
 							</div>
 						) : (
-							<ol className="flex flex-1 flex-col">
+							<ol className="flex flex-1 flex-col justify-start">
 								{visibleTasks.map((task) => (
 									<li
 										key={task.id}
 										data-testid={`home-task-${task.id}`}
-										className="flex flex-1 [&+&]:border-[var(--rs-line)] [&+&]:border-t"
+										className={cn(
+											"flex [&+&]:border-[var(--rs-line)] [&+&]:border-t",
+											visibleTasks.length > 2 && "flex-1",
+										)}
 									>
 										<button
 											type="button"
 											onClick={() => router.push(task.href as Route)}
 											className={cn(
-												"group grid cursor-pointer grid-cols-[2.25rem_minmax(0,1fr)_auto] items-center gap-3 py-2.5",
+												"group grid w-full cursor-pointer grid-cols-[2.25rem_minmax(0,1fr)_auto] items-center gap-3 py-2.5",
 												ROW_BLEED,
 											)}
 										>

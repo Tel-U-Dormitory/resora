@@ -1,6 +1,5 @@
 "use client";
 
-import { Info } from "@phosphor-icons/react";
 import { Card, CardBody } from "@resora/ui/components/card";
 import { EmptyState } from "@resora/ui/components/empty-state";
 import { ErrorState } from "@resora/ui/components/error-state";
@@ -21,14 +20,12 @@ import { PeriodPill } from "@/features/penilaian/period-pill";
 import {
 	OwnRecapPanel,
 	SchedulePanel,
-	TaskProgressCard,
 	TasksPanel,
 	useTaskProgress,
 } from "@/features/penilaian/public";
 import { SrFormsSection } from "@/features/penilaian-forms/public";
 import {
 	KelolaToolsPanel,
-	MonitoringSummary,
 	RecapAllPanel,
 } from "@/features/penilaian-kelola/public";
 import { hasPermission } from "@/lib/rbac";
@@ -195,17 +192,6 @@ function PenilaianContent() {
 		Boolean(activePeriod) &&
 		activeTab !== null;
 
-	const headerMenu = activePeriod
-		? [
-				{
-					label: "Cara nilai dihitung",
-					icon: <Info size={18} aria-hidden="true" />,
-					onSelect: () => setScheduleOpen(true),
-					testId: "penilaian-schedule-open",
-				},
-			]
-		: undefined;
-
 	return (
 		<div
 			className="@container flex flex-col @min-[720px]:gap-6 gap-4"
@@ -213,6 +199,15 @@ function PenilaianContent() {
 		>
 			<ModuleHeader
 				title="Penilaian"
+				info={
+					activePeriod
+						? {
+								label: "Cara nilai dihitung",
+								onClick: () => setScheduleOpen(true),
+								testId: "penilaian-schedule-open",
+							}
+						: undefined
+				}
 				context={
 					activePeriod ? (
 						<PeriodPill
@@ -226,8 +221,6 @@ function PenilaianContent() {
 				activeTab={activeTab ?? undefined}
 				onTabChange={setTab}
 				tabsLabel="Bagian penilaian"
-				menu={headerMenu}
-				menuLabel="Aksi penilaian"
 				testId="penilaian-header"
 			/>
 
@@ -259,23 +252,15 @@ function PenilaianContent() {
 			) : (
 				<>
 					{activeTab === "tugas" && (
-						<div className="flex flex-col gap-5">
-							{isSr && (
-								<TaskProgressCard
-									evaluationPeriodId={activePeriod.id}
-									canEvaluateDepartment={Boolean(caps?.canEvaluateDepartment)}
-								/>
-							)}
-							<SrFormsSection />
-							<TasksPanel
-								evaluationPeriodId={activePeriod.id}
-								canEvaluateDepartment={Boolean(caps?.canEvaluateDepartment)}
-								focusedEventId={focusedEventId}
-								focusDepartment={focusDepartment}
-								onClearFocusedEvent={clearFocus}
-								onAllDone={() => setTab("saya")}
-							/>
-						</div>
+						<TasksPanel
+							evaluationPeriodId={activePeriod.id}
+							canEvaluateDepartment={Boolean(caps?.canEvaluateDepartment)}
+							focusedEventId={focusedEventId}
+							focusDepartment={focusDepartment}
+							onClearFocusedEvent={clearFocus}
+							onAllDone={() => setTab("saya")}
+							extra={isSr ? <SrFormsSection /> : undefined}
+						/>
 					)}
 
 					{activeTab === "saya" && (
@@ -286,15 +271,11 @@ function PenilaianContent() {
 					)}
 
 					{activeTab === "rekap-sr" && (
-						<div className="flex flex-col gap-4">
-							{caps?.canViewPreFinal && (
-								<MonitoringSummary evaluationPeriodId={activePeriod.id} />
-							)}
-							<RecapAllPanel
-								evaluationPeriodId={activePeriod.id}
-								showStatus={false}
-							/>
-						</div>
+						<RecapAllPanel
+							evaluationPeriodId={activePeriod.id}
+							showStatus={false}
+							showMonitoring={Boolean(caps?.canViewPreFinal)}
+						/>
 					)}
 
 					{activeTab === "kelola" && (

@@ -50,6 +50,8 @@ interface EditableQuestion {
 
 export interface FormEditorPanelProps {
 	formId: string;
+	/** Sub-tab yang dibuka pertama (dari menu baris daftar). */
+	initialTab?: FormEditorTab;
 	onBack: () => void;
 	onDeleted: () => void;
 }
@@ -93,15 +95,16 @@ function buildScaleTemplate(
 	return items;
 }
 
+export type FormEditorTab = "editor" | "preview" | "results";
+
 export function FormEditorPanel({
 	formId,
+	initialTab = "editor",
 	onBack,
 	onDeleted,
 }: FormEditorPanelProps) {
 	const queryClient = useQueryClient();
-	const [subTab, setSubTab] = React.useState<"editor" | "preview" | "results">(
-		"editor",
-	);
+	const [subTab, setSubTab] = React.useState<FormEditorTab>(initialTab);
 
 	const formQuery = useQuery({
 		...trpc.penilaian.forms.get.queryOptions({ formId }),

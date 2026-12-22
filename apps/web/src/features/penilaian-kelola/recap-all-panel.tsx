@@ -1,21 +1,27 @@
 "use client";
 
 import {
+	CaretDown,
+	CaretLeft,
+	CaretRight,
 	ClockCounterClockwise,
 	DownloadSimple,
 	Eye,
 	Printer,
 	Users,
 	Warning,
+	X,
 } from "@phosphor-icons/react";
 import { ActionMenu } from "@resora/ui/components/action-menu";
 import { Badge } from "@resora/ui/components/badge";
 import { Button } from "@resora/ui/components/button";
-import { Card, CardBody, CardHeader } from "@resora/ui/components/card";
+import { Card, CardBody } from "@resora/ui/components/card";
 import { Chip } from "@resora/ui/components/chip";
 import { EmptyState } from "@resora/ui/components/empty-state";
-import { ProgressBar } from "@resora/ui/components/gauge";
+import { ErrorState } from "@resora/ui/components/error-state";
+import { CircularGauge, ProgressBar } from "@resora/ui/components/gauge";
 import { ListRow } from "@resora/ui/components/list-row";
+import { LoadingBar } from "@resora/ui/components/loading-bar";
 import { SearchFilterBar } from "@resora/ui/components/search-filter-bar";
 import { Sheet } from "@resora/ui/components/sheet";
 import { SkeletonRow } from "@resora/ui/components/skeleton";
@@ -27,21 +33,47 @@ import {
 	TableHeader,
 	TableRow,
 } from "@resora/ui/components/table";
+import { cn } from "@resora/ui/lib/utils";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import * as React from "react";
-import { LoadingBar } from "@resora/ui/components/loading-bar";
 import { downloadCsv } from "@/lib/download";
 import { notify } from "@/lib/notify";
 import { trpc } from "@/utils/trpc";
 import { kelolaErrorMessage } from "./kelola-errors";
+import { MemberDetail } from "./member-detail";
+import { MonitoringPanel } from "./monitoring-panel";
 
 export interface RecapAllPanelProps {
 	evaluationPeriodId: string;
 	/** Pemilih periode, ditaruh di dalam kartu rekap (bukan di atas halaman). */
 	periodControl?: React.ReactNode;
-	/** Sembunyikan badge status bila header halaman sudah menampilkannya. */
+	/** Tampilkan badge status di ringkasan (header halaman biasanya sudah memuatnya). */
 	showStatus?: boolean;
+	/** Gabungkan progres pengisian semua SR ke ringkasan (izin pantauan pra-final). */
+	showMonitoring?: boolean;
 }
+
+type SortKey = "name" | "completion" | "score" | "points";
+type SortDir = "asc" | "desc";
+
+interface PersistedState {
+	search: string;
+	department: string;
+	building: string;
+	sort: { key: SortKey; dir: SortDir } | null;
+	page: number;
+	selectedUserId: string | null;
+}
+
+const PAGE_SIZE = 25;
+
+const SORT_OPTIONS: readonly { key: SortKey; dir: SortDir; label: string }[] = [
+	{ key: "name", dir: "asc", label: "Nama A–Z" },
+	{ key: "score", dir: "desc", label: "Nilai tertinggi" },
+	{ key: "score", dir: "asc", label: "Nilai terendah" },
+	{ key: "completion", dir: "asc", label: "Kelengkapan terendah" },
+	{ key: "points", dir: "desc", label: "Poin hadir terbanyak" },
+];
 
 function fmt(value: number | null | undefined): string {
 	if (typeof value !== "number" || !Number.isFinite(value)) return "—";
@@ -62,20 +94,75 @@ function formatDateTime(value?: string | Date | null): string {
 	}).format(d);
 }
 
+const EMPTY_STATE: PersistedState = {
+	search: "",
+	department: "ALL",
+	building: "ALL",
+	sort: null,
+	page: 1,
+	selectedUserId: null,
+};
+
+/** Pencarian, filter, urutan, halaman, dan detail terbuka bertahan saat pindah tab. */
+function loadPersisted(key: string): PersistedState {
+	if (typeof window === "undefined") return EMPTY_STATE;
+	try {
+		const raw = window.sessionStorage.getItem(key);
+		if (!raw) return EMPTY_STATE;
+		return { ...EMPTY_STATE, ...(JSON.parse(raw) as Partial<PersistedState>) };
+	} catch {
+		return EMPTY_STATE;
+	}
+}
+
 export function RecapAllPanel({
 	evaluationPeriodId,
 	periodControl,
 	showStatus = true,
+	showMonitoring = false,
 }: RecapAllPanelProps) {
 	const queryClient = useQueryClient();
-	const [search, setSearch] = React.useState("");
-	const [departmentFilter, setDepartmentFilter] = React.useState<string>("ALL");
-	const [buildingFilter, setBuildingFilter] = React.useState<string>("ALL");
+	const storageKey = `resora:rekap-sr:${evaluationPeriodId}`;
+	const [initial] = React.useState(() => loadPersisted(storageKey));
+	const [search, setSearch] = React.useState(initial.search);
+	const [departmentFilter, setDepartmentFilter] = React.useState(
+		initial.department,
+	);
+	const [buildingFilter, setBuildingFilter] = React.useState(initial.building);
+	const [sort, setSort] = React.useState(initial.sort);
+	const [page, setPage] = React.useState(initial.page);
 	const [selectedUserId, setSelectedUserId] = React.useState<string | null>(
-		null,
+		initial.selectedUserId,
 	);
 	const [historyOpen, setHistoryOpen] = React.useState(false);
+	const [monitoringOpen, setMonitoringOpen] = React.useState(false);
+	const [notesOpen, setNotesOpen] = React.useState(false);
 	const [exporting, setExporting] = React.useState(false);
+	const [printing, setPrinting] = React.useState(false);
+
+	React.useEffect(() => {
+		const state: PersistedState = {
+			search,
+			department: departmentFilter,
+			building: buildingFilter,
+			sort,
+			page,
+			selectedUserId,
+		};
+		try {
+			window.sessionStorage.setItem(storageKey, JSON.stringify(state));
+		} catch {
+			// Penyimpanan penuh/dilarang: abaikan, fitur ini hanya kenyamanan.
+		}
+	}, [
+		buildingFilter,
+		departmentFilter,
+		page,
+		search,
+		selectedUserId,
+		sort,
+		storageKey,
+	]);
 
 	const recapQuery = useQuery({
 		...trpc.penilaian.recapList.queryOptions({
@@ -83,6 +170,12 @@ export function RecapAllPanel({
 			aggregateOnly: false,
 		}),
 		enabled: Boolean(evaluationPeriodId),
+		retry: false,
+	});
+
+	const monitoringQuery = useQuery({
+		...trpc.penilaian.monitoring.queryOptions({ evaluationPeriodId }),
+		enabled: showMonitoring && Boolean(evaluationPeriodId),
 		retry: false,
 	});
 
@@ -118,6 +211,15 @@ export function RecapAllPanel({
 		}
 	}
 
+	/** Cetak semua baris, bukan hanya halaman yang sedang tampil. */
+	function handlePrint() {
+		setPrinting(true);
+		window.setTimeout(() => {
+			window.print();
+			setPrinting(false);
+		}, 80);
+	}
+
 	const data = recapQuery.data;
 	const rows = data?.rows ?? [];
 
@@ -139,8 +241,11 @@ export function RecapAllPanel({
 	);
 
 	const q = search.trim().toLowerCase();
+	const scoreOf = (row: (typeof rows)[number]) =>
+		row.totalWeightedScore ?? row.knownWeightedPartial;
+
 	const filteredRows = React.useMemo(() => {
-		return rows.filter((row) => {
+		const matched = rows.filter((row) => {
 			if (departmentFilter !== "ALL" && row.departmentCode !== departmentFilter)
 				return false;
 			if (buildingFilter !== "ALL" && row.buildingCode !== buildingFilter)
@@ -157,10 +262,58 @@ export function RecapAllPanel({
 				.toLowerCase()
 				.includes(q);
 		});
-	}, [buildingFilter, departmentFilter, q, rows]);
+		if (!sort) return matched;
+		const dir = sort.dir === "asc" ? 1 : -1;
+		const value = (row: (typeof rows)[number]): number | string => {
+			if (sort.key === "name") return row.name.toLowerCase();
+			if (sort.key === "completion") return row.completionPercentage;
+			if (sort.key === "points") return row.attendancePointsTotal;
+			return scoreOf(row);
+		};
+		return [...matched].sort((a, b) => {
+			const av = value(a);
+			const bv = value(b);
+			if (typeof av === "string" && typeof bv === "string")
+				return av.localeCompare(bv, "id") * dir;
+			return ((av as number) - (bv as number)) * dir;
+		});
+	}, [buildingFilter, departmentFilter, q, rows, sort]);
 
 	const activeFilterCount =
 		(departmentFilter !== "ALL" ? 1 : 0) + (buildingFilter !== "ALL" ? 1 : 0);
+	const hasActiveQuery = activeFilterCount > 0 || q !== "";
+
+	const pageCount = Math.max(1, Math.ceil(filteredRows.length / PAGE_SIZE));
+	const currentPage = Math.min(page, pageCount);
+	const pagedRows = printing
+		? filteredRows
+		: filteredRows.slice(
+				(currentPage - 1) * PAGE_SIZE,
+				currentPage * PAGE_SIZE,
+			);
+	const rangeStart =
+		filteredRows.length === 0 ? 0 : (currentPage - 1) * PAGE_SIZE + 1;
+	const rangeEnd = Math.min(currentPage * PAGE_SIZE, filteredRows.length);
+
+	function resetFilters() {
+		setSearch("");
+		setDepartmentFilter("ALL");
+		setBuildingFilter("ALL");
+		setPage(1);
+	}
+
+	function toggleSort(key: SortKey) {
+		setPage(1);
+		setSort((prev) => {
+			if (!prev || prev.key !== key)
+				return { key, dir: key === "name" ? "asc" : "desc" };
+			if (prev.dir === "desc" && key !== "name") return { key, dir: "asc" };
+			if (prev.dir === "asc" && key === "name") return { key, dir: "desc" };
+			return null;
+		});
+	}
+	const sortDirection = (key: SortKey): "asc" | "desc" | "none" =>
+		sort?.key === key ? sort.dir : "none";
 
 	if (recapQuery.isLoading) {
 		return (
@@ -173,6 +326,16 @@ export function RecapAllPanel({
 					<SkeletonRow />
 				</CardBody>
 			</Card>
+		);
+	}
+
+	if (recapQuery.isError) {
+		return (
+			<ErrorState
+				title="Rekap semua SR gagal dimuat"
+				retrying={recapQuery.isFetching}
+				onRetry={() => void recapQuery.refetch()}
+			/>
 		);
 	}
 
@@ -190,14 +353,69 @@ export function RecapAllPanel({
 	}
 
 	const detail = detailQuery.data;
+	const mon = monitoringQuery.data;
+	const monPct =
+		mon && mon.totalRosterCount > 0
+			? Math.round((mon.assessedCount / mon.totalRosterCount) * 100)
+			: 0;
+	const noteCount =
+		data.warnings.length + (data.uncategorizedEvents.length > 0 ? 1 : 0);
+
+	const pagination =
+		filteredRows.length > PAGE_SIZE && !printing ? (
+			<>
+				<span className="rs-tabular">
+					{rangeStart}–{rangeEnd} dari {filteredRows.length} SR
+				</span>
+				<div className="flex items-center gap-1 print:hidden">
+					<Button
+						type="button"
+						variant="secondary"
+						size="sm"
+						leadingIcon={<CaretLeft size={16} />}
+						disabled={currentPage <= 1}
+						onClick={() => setPage(currentPage - 1)}
+					>
+						Sebelumnya
+					</Button>
+					<span className="rs-text-meta rs-tabular px-2">
+						{currentPage}/{pageCount}
+					</span>
+					<Button
+						type="button"
+						variant="secondary"
+						size="sm"
+						trailingIcon={<CaretRight size={16} />}
+						disabled={currentPage >= pageCount}
+						onClick={() => setPage(currentPage + 1)}
+					>
+						Berikutnya
+					</Button>
+				</div>
+			</>
+		) : undefined;
 
 	return (
-		<div className="flex flex-col gap-5" data-testid="kelola-recap-panel">
-			<Card>
-				<CardHeader
-					title="Rekap semua SR"
-					action={
-						<div className="flex items-center gap-1 print:hidden">
+		<div className="flex flex-col gap-4" data-testid="kelola-recap-panel">
+			{/* Ringkasan ringkas: kondisi pengisian + aksi utama di satu strip. */}
+			<Card as="section" aria-label="Ringkasan rekap semua SR">
+				<CardBody className="flex flex-col gap-3">
+					<div className="flex items-start justify-between gap-3">
+						<div className="min-w-0">
+							<h2 className="rs-text-card-title text-[var(--rs-ink)]">
+								Rekap semua SR
+							</h2>
+							<p
+								className="rs-text-meta rs-tabular mt-0.5 text-[var(--rs-ink-muted)]"
+								data-testid="kelola-config-version-text"
+							>
+								{filteredRows.length < rows.length
+									? `${filteredRows.length} dari ${rows.length} SR`
+									: `${rows.length} SR`}{" "}
+								· konfigurasi v{data.configVersion}
+							</p>
+						</div>
+						<div className="flex shrink-0 items-center gap-1 print:hidden">
 							{showStatus && (
 								<Badge
 									tone={data.provisional ? "warning" : "success"}
@@ -211,16 +429,16 @@ export function RecapAllPanel({
 								testId="kelola-recap-menu"
 								items={[
 									{
-										label: "Cetak atau simpan PDF",
-										icon: <Printer size={18} />,
-										onSelect: () => window.print(),
-									},
-									{
 										label: "Unduh CSV",
 										icon: <DownloadSimple size={18} />,
-										testId: "kelola-export-csv-btn",
+										testId: "kelola-export-csv-menu",
 										disabled: exporting,
 										onSelect: () => void handleExportCsv(),
+									},
+									{
+										label: "Cetak atau simpan PDF",
+										icon: <Printer size={18} />,
+										onSelect: handlePrint,
 									},
 									...(data.configHistory.length > 0
 										? [
@@ -235,65 +453,152 @@ export function RecapAllPanel({
 								]}
 							/>
 						</div>
-					}
-				>
-					<p
-						className="rs-text-meta rs-tabular mt-1 text-[var(--rs-ink-muted)]"
-						data-testid="kelola-config-version-text"
-					>
-						{filteredRows.length} dari {rows.length} SR · konfigurasi v
-						{data.configVersion}
-					</p>
-				</CardHeader>
-				{periodControl && (
-					<CardBody className="pt-0 print:hidden">{periodControl}</CardBody>
-				)}
-			</Card>
+					</div>
 
-			{(data.warnings.length > 0 || data.uncategorizedEvents.length > 0) && (
-				<Card>
-					<CardHeader
-						title="Catatan kelengkapan (tidak memblokir rekap)"
-						action={
-							<Warning
-								size={20}
-								weight="fill"
-								className="text-[var(--rs-warning-ink)]"
+					{periodControl && <div className="print:hidden">{periodControl}</div>}
+
+					{showMonitoring && mon && (
+						<button
+							type="button"
+							data-testid="rekap-monitoring-open"
+							onClick={() => setMonitoringOpen(true)}
+							aria-label={`Rincian progres pengisian: ${mon.assessedCount} dari ${mon.totalRosterCount} SR lengkap`}
+							className="flex w-full cursor-pointer items-center gap-4 rounded-rs-md bg-[var(--rs-brand-tint)] p-3 text-left transition-colors duration-[var(--rs-dur-fast)] hover:bg-[var(--rs-brand-tint-2)] md:px-5 print:hidden"
+						>
+							<CircularGauge
+								value={monPct}
+								ariaLabel="Progres pengisian semua SR"
+								on="tint"
+							/>
+							<span className="flex min-w-0 flex-1 flex-col gap-4 md:flex-row md:items-center md:justify-between">
+								<span className="flex flex-col">
+									<span className="rs-text-section rs-tabular text-[var(--rs-ink)]">
+										{mon.assessedCount}/{mon.totalRosterCount}
+									</span>
+									<span className="rs-text-support text-[var(--rs-ink-muted)]">
+										SR lengkap
+									</span>
+								</span>
+								<span className="hidden gap-10 md:flex lg:gap-16">
+									{(
+										[
+											[
+												"Departemen",
+												mon.department.evaluatedCount,
+												mon.department.targetCount,
+											],
+											[
+												"GForm SR & Maba",
+												mon.gform.evaluatedCount,
+												mon.gform.targetCount,
+											],
+											[
+												"Kegiatan selesai dinilai",
+												mon.events.filter(
+													(evt) =>
+														evt.expectedPairs > 0 &&
+														evt.submittedPairs >= evt.expectedPairs,
+												).length,
+												mon.events.length,
+											],
+										] as const
+									).map(([label, done, total]) => (
+										<span key={label} className="flex flex-col">
+											<span className="rs-text-card-title rs-tabular text-[var(--rs-ink)]">
+												{total > 0 ? `${done}/${total}` : "—"}
+											</span>
+											<span className="rs-text-meta text-[var(--rs-ink-muted)]">
+												{label}
+											</span>
+										</span>
+									))}
+								</span>
+							</span>
+							<CaretRight
+								size={18}
+								className="shrink-0 text-[var(--rs-ink-muted)]"
 								aria-hidden="true"
 							/>
-						}
-					/>
-					<CardBody className="flex flex-col gap-1.5 pt-0">
-						{data.warnings.map((w) => (
-							<p key={w} className="rs-text-support text-[var(--rs-ink-muted)]">
-								• {w}
-							</p>
-						))}
-						{data.uncategorizedEvents.length > 0 && (
-							<p className="rs-text-meta text-[var(--rs-ink-subtle)]">
-								{data.uncategorizedEvents.length} kegiatan belum berkategori
-								sehingga belum dihitung.
-							</p>
-						)}
-					</CardBody>
-				</Card>
-			)}
+						</button>
+					)}
 
-			<div className="print:hidden">
+					{noteCount > 0 && (
+						<div className="flex flex-col gap-2 print:hidden">
+							<button
+								type="button"
+								aria-expanded={notesOpen}
+								onClick={() => setNotesOpen((open) => !open)}
+								className="rs-text-support flex min-h-11 items-center gap-2 self-start text-[var(--rs-warning-ink)]"
+							>
+								<Warning size={18} weight="fill" aria-hidden="true" />
+								<span>{noteCount} catatan kelengkapan</span>
+								<CaretDown
+									size={16}
+									aria-hidden="true"
+									className={cn(
+										"transition-transform duration-[var(--rs-dur-fast)]",
+										notesOpen && "rotate-180",
+									)}
+								/>
+							</button>
+							{notesOpen && (
+								<div className="flex flex-col gap-1.5 pl-1">
+									{data.warnings.map((w) => (
+										<p
+											key={w}
+											className="rs-text-support text-[var(--rs-ink-muted)]"
+										>
+											• {w}
+										</p>
+									))}
+									{data.uncategorizedEvents.length > 0 && (
+										<p className="rs-text-support text-[var(--rs-ink-muted)]">
+											• {data.uncategorizedEvents.length} kegiatan belum
+											berkategori sehingga belum dihitung.
+										</p>
+									)}
+								</div>
+							)}
+						</div>
+					)}
+				</CardBody>
+			</Card>
+
+			{/* Cari, filter, urutan. */}
+			<div className="flex flex-col gap-2 print:hidden">
 				<SearchFilterBar
 					value={search}
-					onValueChange={setSearch}
+					onValueChange={(value) => {
+						setSearch(value);
+						setPage(1);
+					}}
 					ariaLabel="Cari SR pada rekap"
 					placeholder="Cari nama SR, NIM, departemen, atau gedung..."
 					filter={{
-						title: "Filter rekap SR",
+						title: "Filter dan urutan",
 						activeCount: activeFilterCount,
-						onReset: () => {
-							setDepartmentFilter("ALL");
-							setBuildingFilter("ALL");
-						},
+						onReset: resetFilters,
 						content: (
 							<div className="flex flex-col gap-4">
+								<div className="flex flex-col gap-2">
+									<p className="rs-text-label text-[var(--rs-ink)]">Urutkan</p>
+									<div className="flex flex-wrap gap-2">
+										{SORT_OPTIONS.map((option) => (
+											<Chip
+												key={option.label}
+												selected={
+													sort?.key === option.key && sort.dir === option.dir
+												}
+												onClick={() => {
+													setPage(1);
+													setSort({ key: option.key, dir: option.dir });
+												}}
+											>
+												{option.label}
+											</Chip>
+										))}
+									</div>
+								</div>
 								<div className="flex flex-col gap-2">
 									<p className="rs-text-label text-[var(--rs-ink)]">
 										Departemen
@@ -301,7 +606,10 @@ export function RecapAllPanel({
 									<div className="flex flex-wrap gap-2">
 										<Chip
 											selected={departmentFilter === "ALL"}
-											onClick={() => setDepartmentFilter("ALL")}
+											onClick={() => {
+												setDepartmentFilter("ALL");
+												setPage(1);
+											}}
 										>
 											Semua
 										</Chip>
@@ -309,7 +617,10 @@ export function RecapAllPanel({
 											<Chip
 												key={dept}
 												selected={departmentFilter === dept}
-												onClick={() => setDepartmentFilter(dept)}
+												onClick={() => {
+													setDepartmentFilter(dept);
+													setPage(1);
+												}}
 											>
 												{dept}
 											</Chip>
@@ -322,7 +633,10 @@ export function RecapAllPanel({
 										<div className="flex flex-wrap gap-2">
 											<Chip
 												selected={buildingFilter === "ALL"}
-												onClick={() => setBuildingFilter("ALL")}
+												onClick={() => {
+													setBuildingFilter("ALL");
+													setPage(1);
+												}}
 											>
 												Semua
 											</Chip>
@@ -330,7 +644,10 @@ export function RecapAllPanel({
 												<Chip
 													key={code}
 													selected={buildingFilter === code}
-													onClick={() => setBuildingFilter(code)}
+													onClick={() => {
+														setBuildingFilter(code);
+														setPage(1);
+													}}
 												>
 													{name}
 												</Chip>
@@ -342,6 +659,43 @@ export function RecapAllPanel({
 						),
 					}}
 				/>
+				{hasActiveQuery && (
+					<div
+						className="flex flex-wrap items-center gap-2"
+						data-testid="kelola-recap-active-filters"
+					>
+						{departmentFilter !== "ALL" && (
+							<Chip
+								selected
+								aria-label={`Hapus filter departemen ${departmentFilter}`}
+								onClick={() => setDepartmentFilter("ALL")}
+							>
+								Dept {departmentFilter}
+								<X size={14} weight="bold" aria-hidden="true" />
+							</Chip>
+						)}
+						{buildingFilter !== "ALL" && (
+							<Chip
+								selected
+								aria-label="Hapus filter gedung"
+								onClick={() => setBuildingFilter("ALL")}
+							>
+								Gedung{" "}
+								{buildings.find(([code]) => code === buildingFilter)?.[1] ??
+									buildingFilter}
+								<X size={14} weight="bold" aria-hidden="true" />
+							</Chip>
+						)}
+						<Button
+							type="button"
+							variant="ghost"
+							size="sm"
+							onClick={resetFilters}
+						>
+							Reset
+						</Button>
+					</div>
+				)}
 			</div>
 
 			{filteredRows.length === 0 ? (
@@ -349,118 +703,165 @@ export function RecapAllPanel({
 					illustration={<Users size={40} />}
 					title="Tidak ada SR yang cocok"
 					description="Ubah kata kunci pencarian atau reset filter departemen dan gedung."
+					action={
+						hasActiveQuery ? (
+							<Button type="button" variant="secondary" onClick={resetFilters}>
+								Reset pencarian dan filter
+							</Button>
+						) : undefined
+					}
 				/>
 			) : (
 				<>
-					{/* Tabel desktop */}
+					{/* Tabel desktop: kepala lengket, angka tabular, urut per kolom. */}
 					<div className="hidden md:block">
-						<Card padding="none">
-							<Table>
-								<TableHeader>
-									<TableRow>
-										<TableHead>SR</TableHead>
-										<TableHead>Dept / Gedung</TableHead>
-										<TableHead className="text-right">Kelengkapan</TableHead>
-										<TableHead className="text-right">Total berbobot</TableHead>
-										<TableHead className="text-right">Poin hadir</TableHead>
-										<TableHead className="w-12">
-											<span className="sr-only">Aksi</span>
-										</TableHead>
-									</TableRow>
-								</TableHeader>
-								<TableBody>
-									{filteredRows.map((row) => {
-										const score =
-											row.totalWeightedScore ?? row.knownWeightedPartial;
-										return (
-											<TableRow
-												key={row.userId}
-												data-testid={`kelola-recap-row-${row.userId}`}
+						<Table
+							caption="Rekap nilai semua SR"
+							scrollClassName={printing ? undefined : "max-h-[68vh]"}
+							footer={pagination}
+						>
+							<TableHeader>
+								<TableRow>
+									<TableHead
+										sortDirection={sortDirection("name")}
+										onSort={() => toggleSort("name")}
+									>
+										SR
+									</TableHead>
+									<TableHead>Dept · Jabatan</TableHead>
+									<TableHead>Gedung</TableHead>
+									<TableHead
+										className="text-right"
+										sortDirection={sortDirection("completion")}
+										onSort={() => toggleSort("completion")}
+									>
+										Kelengkapan
+									</TableHead>
+									<TableHead
+										className="text-right"
+										sortDirection={sortDirection("score")}
+										onSort={() => toggleSort("score")}
+									>
+										Total berbobot
+									</TableHead>
+									<TableHead
+										className="text-right"
+										sortDirection={sortDirection("points")}
+										onSort={() => toggleSort("points")}
+									>
+										Poin hadir
+									</TableHead>
+									<TableHead className="w-12">
+										<span className="sr-only">Aksi</span>
+									</TableHead>
+								</TableRow>
+							</TableHeader>
+							<TableBody>
+								{pagedRows.map((row) => (
+									<TableRow
+										key={row.userId}
+										data-testid={`kelola-recap-row-${row.userId}`}
+										className={cn(
+											"cursor-pointer",
+											selectedUserId === row.userId &&
+												"bg-[var(--rs-table-row-hover)]",
+										)}
+										onClick={() => setSelectedUserId(row.userId)}
+									>
+										<TableCell>
+											<p className="rs-text-item text-[var(--rs-ink)]">
+												{row.name}
+											</p>
+											<p className="rs-text-caption rs-tabular text-[var(--rs-ink-muted)]">
+												{row.nim}
+											</p>
+										</TableCell>
+										<TableCell>
+											<span className="rs-text-meta text-[var(--rs-ink)]">
+												{row.departmentCode} · {row.positionCode}
+											</span>
+										</TableCell>
+										<TableCell>
+											<span className="rs-text-meta text-[var(--rs-ink-muted)]">
+												{row.buildingName || row.buildingCode || "—"}
+											</span>
+										</TableCell>
+										<TableCell numeric>
+											<div className="ml-auto flex w-24 flex-col items-end gap-1">
+												<span className="rs-text-meta">
+													{Math.round(row.completionPercentage)}%
+												</span>
+												<ProgressBar
+													value={row.completionPercentage}
+													ariaLabel={`Kelengkapan ${row.name}`}
+												/>
+											</div>
+										</TableCell>
+										<TableCell numeric>
+											<span
+												className="rs-text-item"
+												data-testid={`kelola-recap-score-${row.userId}`}
 											>
-												<TableCell>
-													<p className="rs-text-item text-[var(--rs-ink)]">
-														{row.name}
-													</p>
-													<p className="rs-text-caption rs-tabular text-[var(--rs-ink-muted)]">
-														{row.nim}
-													</p>
-												</TableCell>
-												<TableCell>
-													<p className="rs-text-meta text-[var(--rs-ink)]">
-														{row.departmentCode} · {row.positionCode}
-													</p>
-													<p className="rs-text-caption text-[var(--rs-ink-muted)]">
-														{row.buildingName || row.buildingCode || "—"}
-													</p>
-												</TableCell>
-												<TableCell className="text-right">
-													<span className="rs-text-meta rs-tabular text-[var(--rs-ink)]">
-														{Math.round(row.completionPercentage)}%
-													</span>
-												</TableCell>
-												<TableCell className="text-right">
-													<span
-														className="rs-text-item rs-tabular text-[var(--rs-ink)]"
-														data-testid={`kelola-recap-score-${row.userId}`}
-													>
-														{fmt(score)}
-													</span>
-												</TableCell>
-												<TableCell className="text-right">
-													<span className="rs-text-meta rs-tabular text-[var(--rs-ink)]">
-														{row.attendancePointsTotal}
-													</span>
-												</TableCell>
-												<TableCell className="text-right">
-													<ActionMenu
-														label={`Aksi untuk ${row.name}`}
-														testId={`kelola-recap-menu-${row.userId}`}
-														items={[
-															{
-																label: "Lihat detail",
-																icon: <Eye size={18} />,
-																testId: `kelola-recap-detail-btn-${row.userId}`,
-																onSelect: () => setSelectedUserId(row.userId),
-															},
-														]}
-													/>
-												</TableCell>
-											</TableRow>
-										);
-									})}
-								</TableBody>
-							</Table>
-						</Card>
+												{fmt(scoreOf(row))}
+											</span>
+										</TableCell>
+										<TableCell numeric>
+											<span className="rs-text-meta">
+												{row.attendancePointsTotal}
+											</span>
+										</TableCell>
+										<TableCell
+											className="text-right"
+											onClick={(event) => event.stopPropagation()}
+										>
+											<ActionMenu
+												label={`Aksi untuk ${row.name}`}
+												testId={`kelola-recap-menu-${row.userId}`}
+												items={[
+													{
+														label: "Lihat detail",
+														icon: <Eye size={18} />,
+														testId: `kelola-recap-detail-btn-${row.userId}`,
+														onSelect: () => setSelectedUserId(row.userId),
+													},
+												]}
+											/>
+										</TableCell>
+									</TableRow>
+								))}
+							</TableBody>
+						</Table>
 					</div>
 
-					{/* Daftar ringkas mobile */}
-					<div className="md:hidden">
+					{/* Daftar ringkas mobile: satu ketukan membuka detail. */}
+					<div className="flex flex-col gap-2 md:hidden">
 						<Card padding="none">
 							<div className="flex flex-col divide-y divide-[var(--rs-line)]">
-								{filteredRows.map((row) => {
-									const score =
-										row.totalWeightedScore ?? row.knownWeightedPartial;
-									return (
-										<ListRow
-											key={row.userId}
-											title={row.name}
-											meta={`${row.departmentCode} · ${row.buildingName || row.buildingCode || "—"} · ${Math.round(row.completionPercentage)}%`}
-											onPress={() => setSelectedUserId(row.userId)}
-											trailing={
-												<span className="rs-text-item rs-tabular text-[var(--rs-ink)]">
-													{fmt(score)}
-												</span>
-											}
-										/>
-									);
-								})}
+								{pagedRows.map((row) => (
+									<ListRow
+										key={row.userId}
+										title={row.name}
+										meta={`${row.departmentCode} · ${row.buildingName || row.buildingCode || "—"} · ${Math.round(row.completionPercentage)}% lengkap`}
+										onPress={() => setSelectedUserId(row.userId)}
+										trailing={
+											<span className="rs-text-item rs-tabular text-[var(--rs-ink)]">
+												{fmt(scoreOf(row))}
+											</span>
+										}
+									/>
+								))}
 							</div>
 						</Card>
+						{pagination && (
+							<div className="rs-text-meta flex flex-wrap items-center justify-between gap-2 text-[var(--rs-ink-muted)]">
+								{pagination}
+							</div>
+						)}
 					</div>
 				</>
 			)}
 
-			{/* Sheet detail SR dengan privasi sesuai peran */}
+			{/* Drawer detail: konteks tabel tetap terlihat di belakangnya. */}
 			<Sheet
 				open={Boolean(selectedUserId)}
 				onOpenChange={(open) => {
@@ -480,135 +881,27 @@ export function RecapAllPanel({
 						<SkeletonRow />
 						<SkeletonRow />
 					</div>
-				) : !detail ? (
+				) : detailQuery.isError || !detail ? (
 					<p className="rs-text-support text-[var(--rs-ink-muted)]">
 						Detail penilaian SR tidak tersedia.
 					</p>
 				) : (
-					<div
-						className="flex flex-col gap-4"
-						data-testid="kelola-member-detail-sheet"
-					>
-						<div className="rounded-rs-md bg-[var(--rs-glass-bg-thick)] p-3.5 shadow-[var(--rs-glass-highlight),var(--rs-shadow-1)]">
-							<p className="rs-text-caption text-[var(--rs-ink-muted)]">
-								{detail.member.totalWeightedScore !== null
-									? "Total nilai berbobot"
-									: "Nilai berbobot sementara"}
-							</p>
-							<p className="rs-text-stat rs-tabular text-[var(--rs-ink)]">
-								{fmt(
-									detail.member.totalWeightedScore ??
-										detail.member.knownWeightedPartial,
-								)}
-							</p>
-							<div className="mt-2">
-								<ProgressBar
-									value={detail.member.completionPercentage}
-									ariaLabel="Kelengkapan komponen SR"
-								/>
-							</div>
-							<p className="rs-text-caption rs-tabular mt-1.5 text-[var(--rs-ink-muted)]">
-								Kelengkapan {Math.round(detail.member.completionPercentage)}% ·
-								Poin hadir {detail.member.attendancePointsTotal} · Penyesuaian{" "}
-								{detail.member.netAdjustmentPoints}
-							</p>
-						</div>
+					<MemberDetail
+						key={detail.member.userId}
+						member={detail.member}
+						formatScore={fmt}
+					/>
+				)}
+			</Sheet>
 
-						<div className="grid grid-cols-2 gap-2.5">
-							{[
-								["Event Tahunan", detail.member.annualWeighted],
-								["Event Bulanan", detail.member.monthlyWeighted],
-								["Event Mingguan", detail.member.weeklyWeighted],
-								["Departemen", detail.member.departmentWeighted],
-								["GForm SR/Maba", detail.member.gformWeighted],
-								["Eksternal", detail.member.externalScoreAverage],
-							].map(([label, val]) => (
-								<div
-									key={String(label)}
-									className="rounded-rs-md bg-[var(--rs-glass-bg-thick)] p-3 shadow-[var(--rs-glass-highlight),var(--rs-shadow-1)]"
-								>
-									<p className="rs-text-caption text-[var(--rs-ink-muted)]">
-										{label}
-									</p>
-									<p className="rs-text-title rs-tabular mt-0.5 text-[var(--rs-ink)]">
-										{fmt(val as number | null)}
-									</p>
-								</div>
-							))}
-						</div>
-
-						{/* Privasi A-9/D07: evaluatorDetails HANYA dikirim backend untuk HCO/Superadmin pada SR lain */}
-						{detail.member.detailed.evaluatorDetails ? (
-							<div
-								className="flex flex-col gap-3"
-								data-testid="kelola-sensitive-evaluator-details"
-							>
-								<h3 className="rs-text-title text-[var(--rs-ink)]">
-									Identitas penilai & komentar (HCO / Superadmin)
-								</h3>
-								{detail.member.detailed.evaluatorDetails.departmentScores.map(
-									(item) => (
-										<div
-											key={item.id}
-											className="rounded-rs-md bg-[var(--rs-glass-bg-thick)] p-3 shadow-[var(--rs-glass-highlight),var(--rs-shadow-1)]"
-										>
-											<p className="rs-text-item text-[var(--rs-ink)]">
-												{item.evaluatorName} · Departemen TW{" "}
-												{item.quarterNumber}
-											</p>
-											<p className="rs-text-caption rs-tabular text-[var(--rs-ink-muted)]">
-												Rata {fmt(item.averageScore)} ({item.commitment}/
-												{item.teamwork}/{item.attitude}/{item.contribution})
-											</p>
-											{item.comment && (
-												<p className="rs-text-support mt-1.5 text-[var(--rs-ink)]">
-													{item.comment}
-												</p>
-											)}
-										</div>
-									),
-								)}
-								{detail.member.detailed.evaluatorDetails.eventScores.map(
-									(item) => (
-										<div
-											key={item.id}
-											className="rounded-rs-md bg-[var(--rs-glass-bg-thick)] p-3 shadow-[var(--rs-glass-highlight),var(--rs-shadow-1)]"
-										>
-											<p className="rs-text-item text-[var(--rs-ink)]">
-												{item.evaluatorName} · {item.eventTitle}
-											</p>
-											<p className="rs-text-caption rs-tabular text-[var(--rs-ink-muted)]">
-												Rata {fmt(item.averageScore)}
-											</p>
-											{item.comment && (
-												<p className="rs-text-support mt-1.5 text-[var(--rs-ink)]">
-													{item.comment}
-												</p>
-											)}
-										</div>
-									),
-								)}
-								{detail.member.detailed.evaluatorDetails.departmentScores
-									.length === 0 &&
-									detail.member.detailed.evaluatorDetails.eventScores.length ===
-										0 && (
-										<p className="rs-text-support text-[var(--rs-ink-muted)]">
-											Belum ada penilaian masuk untuk SR ini.
-										</p>
-									)}
-							</div>
-						) : (
-							<div
-								className="rounded-rs-md bg-[var(--rs-glass-bg-thick)] p-3 shadow-[var(--rs-glass-highlight),var(--rs-shadow-1)]"
-								data-testid="kelola-privacy-notice"
-							>
-								<p className="rs-text-meta text-[var(--rs-ink-muted)]">
-									Identitas penilai dan komentar mentah disembunyikan sesuai
-									kebijakan privasi peran.
-								</p>
-							</div>
-						)}
-					</div>
+			<Sheet
+				open={monitoringOpen}
+				onOpenChange={setMonitoringOpen}
+				side="right"
+				title="Progres pengisian"
+			>
+				{monitoringOpen && (
+					<MonitoringPanel evaluationPeriodId={evaluationPeriodId} />
 				)}
 			</Sheet>
 

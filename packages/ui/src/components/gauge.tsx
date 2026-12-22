@@ -5,6 +5,8 @@ export interface CircularGaugeProps {
 	value: number;
 	label?: string;
 	ariaLabel?: string;
+	/** `tint`: lintasan terang untuk gauge di atas blok `--rs-brand-tint`. */
+	on?: "surface" | "tint";
 	className?: string;
 }
 
@@ -16,6 +18,7 @@ export function CircularGauge({
 	value,
 	label,
 	ariaLabel = "Progres",
+	on = "surface",
 	className,
 }: CircularGaugeProps) {
 	const clamped = Math.max(0, Math.min(100, Math.round(value)));
@@ -54,7 +57,7 @@ export function CircularGauge({
 			<path
 				d={describeArc(startDeg, endDeg)}
 				fill="none"
-				stroke="var(--rs-surface-2)"
+				stroke={on === "tint" ? "var(--rs-surface)" : "var(--rs-surface-2)"}
 				strokeWidth="10"
 				strokeLinecap="round"
 			/>

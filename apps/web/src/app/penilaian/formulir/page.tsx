@@ -1,9 +1,11 @@
 "use client";
 
-import { Plus } from "@phosphor-icons/react";
+import { ChartBar, Eye, PencilSimple, Plus } from "@phosphor-icons/react";
+import { ActionMenu } from "@resora/ui/components/action-menu";
 import { Badge } from "@resora/ui/components/badge";
 import { Button } from "@resora/ui/components/button";
-import { Card, CardBody, CardHeader } from "@resora/ui/components/card";
+import { Card, CardBody } from "@resora/ui/components/card";
+import { Chip } from "@resora/ui/components/chip";
 import { EmptyState } from "@resora/ui/components/empty-state";
 import { ErrorState } from "@resora/ui/components/error-state";
 import {
@@ -11,18 +13,28 @@ import {
 	TextAreaField,
 	TextField,
 } from "@resora/ui/components/field";
-import { HeroPanel } from "@resora/ui/components/hero-panel";
 import { ListRow } from "@resora/ui/components/list-row";
+import { PageHeader } from "@resora/ui/components/page-header";
 import { SearchFilterBar } from "@resora/ui/components/search-filter-bar";
 import { Sheet } from "@resora/ui/components/sheet";
 import { SkeletonRow } from "@resora/ui/components/skeleton";
+import { StatusDot } from "@resora/ui/components/status-dot";
+import {
+	Table,
+	TableBody,
+	TableCell,
+	TableHead,
+	TableHeader,
+	TableRow,
+} from "@resora/ui/components/table";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import * as React from "react";
 import { useAccess } from "@/components/providers";
 import { RouteGuard } from "@/components/route-guard";
-import { PeriodPicker } from "@/features/penilaian/period-picker";
+import { PeriodPill } from "@/features/penilaian/period-pill";
 import {
 	FormEditorPanel,
+	type FormEditorTab,
 	formErrorMessage,
 } from "@/features/penilaian-forms/public";
 import { notify } from "@/lib/notify";
@@ -58,6 +70,45 @@ function formatDateShort(iso: string): string {
 	}).format(d);
 }
 
+/** Status tampilan: "Terjadwal" = terbit tetapi belum waktu buka (turunan dari opensAt). */
+type FormView = "DRAFT" | "SCHEDULED" | "OPEN" | "CLOSED";
+
+const VIEW_LABEL: Record<FormView, string> = {
+	DRAFT: "Draf",
+	SCHEDULED: "Terjadwal",
+	OPEN: "Aktif",
+	CLOSED: "Ditutup",
+};
+const VIEW_TONE: Record<FormView, "warning" | "info" | "success" | "neutral"> =
+	{
+		DRAFT: "warning",
+		SCHEDULED: "info",
+		OPEN: "success",
+		CLOSED: "neutral",
+	};
+const VIEW_ORDER: readonly FormView[] = [
+	"OPEN",
+	"SCHEDULED",
+	"DRAFT",
+	"CLOSED",
+];
+
+function viewOf(form: {
+	status: "DRAFT" | "PUBLISHED" | "CLOSED";
+	opensAt: string;
+}): FormView {
+	if (form.status === "DRAFT") return "DRAFT";
+	if (form.status === "CLOSED") return "CLOSED";
+	return new Date(form.opensAt).getTime() > Date.now() ? "SCHEDULED" : "OPEN";
+}
+
+const ROLE_LABEL: Record<string, string> = {
+	SR: "Sesama SR",
+	MABA: "Maba",
+	ASUS: "ASUS",
+	DITMAWA: "Ditmawa",
+};
+
 export default function PenilaianFormulirPage() {
 	const { access } = useAccess();
 	const queryClient = useQueryClient();
@@ -65,11 +116,18 @@ export default function PenilaianFormulirPage() {
 	const [selectedPeriodId, setSelectedPeriodId] = React.useState("");
 	// Periode dibawa dari Penilaian › Kelola (?periode=) agar tidak dipilih ulang.
 	React.useEffect(() => {
-		const fromUrl = new URLSearchParams(window.location.search).get("periode");
+		const params = new URLSearchParams(window.location.search);
+		const fromUrl = params.get("periode");
 		if (fromUrl) setSelectedPeriodId(fromUrl);
+		const formFromUrl = params.get("formulir");
+		if (formFromUrl) setSelectedFormId(formFromUrl);
 	}, []);
 	const [selectedFormId, setSelectedFormId] = React.useState<string | null>(
 		null,
+	);
+	const [editorTab, setEditorTab] = React.useState<FormEditorTab>("editor");
+	const [statusFilter, setStatusFilter] = React.useState<FormView | "ALL">(
+		"ALL",
 	);
 	const [search, setSearch] = React.useState("");
 	const [createOpen, setCreateOpen] = React.useState(false);
@@ -101,6 +159,25 @@ export default function PenilaianFormulirPage() {
 		periods.find((period) => period.isActive) ?? periods[0] ?? null;
 	const activePeriod =
 		periods.find((period) => period.id === selectedPeriodId) ?? defaultPeriod;
+
+	const defaultPeriodId = defaultPeriod?.id ?? "";
+	const activePeriodId = activePeriod?.id ?? "";
+	// Periode & formulir terbuka ikut di URL: muat ulang dan tautan tetap di konteks yang sama.
+	React.useEffect(() => {
+		if (!activePeriodId) return;
+		const params = new URLSearchParams(window.location.search);
+		if (activePeriodId !== defaultPeriodId)
+			params.set("periode", activePeriodId);
+		else params.delete("periode");
+		if (selectedFormId) params.set("formulir", selectedFormId);
+		else params.delete("formulir");
+		const qs = params.toString();
+		window.history.replaceState(
+			null,
+			"",
+			qs ? `${window.location.pathname}?${qs}` : window.location.pathname,
+		);
+	}, [activePeriodId, defaultPeriodId, selectedFormId]);
 
 	const formsQuery = useQuery({
 		...trpc.penilaian.forms.list.queryOptions({
@@ -150,148 +227,309 @@ export default function PenilaianFormulirPage() {
 		}
 	}
 
-	const forms = formsQuery.data ?? [];
+	const forms = (formsQuery.data ?? []).map((item) => ({
+		...item,
+		view: viewOf(item),
+	}));
 	const q = search.trim().toLowerCase();
-	const filteredForms = forms.filter((item) => {
-		if (!q) return true;
-		return `${item.title} ${item.audience} ${item.respondentRole}`
-			.toLowerCase()
-			.includes(q);
-	});
+	const countOf = (view: FormView) =>
+		forms.filter((f) => f.view === view).length;
+	const filteredForms = forms
+		.filter((item) => {
+			if (statusFilter !== "ALL" && item.view !== statusFilter) return false;
+			if (!q) return true;
+			return `${item.title} ${item.audience} ${item.respondentRole}`
+				.toLowerCase()
+				.includes(q);
+		})
+		.sort(
+			(a, b) =>
+				VIEW_ORDER.indexOf(a.view) - VIEW_ORDER.indexOf(b.view) ||
+				new Date(a.closesAt).getTime() - new Date(b.closesAt).getTime(),
+		);
+	const isFiltering = q !== "" || statusFilter !== "ALL";
+	const canCreate = Boolean(activePeriod && !activePeriod.isLocked);
+
+	function openForm(formId: string, tab: FormEditorTab = "editor") {
+		setEditorTab(tab);
+		setSelectedFormId(formId);
+	}
 
 	return (
 		<RouteGuard title="Formulir penilaian">
 			<div
-				className="@container flex flex-col @min-[720px]:gap-6 gap-4"
+				className="@container flex flex-col @min-[720px]:gap-5 gap-4"
 				data-testid="screen-FRM-01"
 			>
-				{!selectedFormId && (
-					<HeroPanel
-						art="/assets/tile-formulir.svg"
-						title="Formulir penilaian"
-						note="Buat dan pantau formulir untuk SR maupun responden publik."
-						actions={
-							activePeriod && !activePeriod.isLocked ? (
-								<Button
-									type="button"
-									variant="secondary"
-									leadingIcon={<Plus size={18} />}
-									data-testid="create-form-open-btn"
-									onClick={() => {
-										const win = defaultWindow();
-										setNewOpensAt(win.opensAt);
-										setNewClosesAt(win.closesAt);
-										setCreateOpen(true);
-									}}
-								>
-									Buat formulir
-								</Button>
-							) : undefined
-						}
-					/>
-				)}
-
 				{selectedFormId ? (
 					<FormEditorPanel
+						key={selectedFormId}
 						formId={selectedFormId}
+						initialTab={editorTab}
 						onBack={() => setSelectedFormId(null)}
 						onDeleted={() => setSelectedFormId(null)}
 					/>
-				) : periodsQuery.isLoading ? (
-					<Card>
-						<CardBody className="flex flex-col gap-3">
-							<SkeletonRow />
-							<SkeletonRow />
-						</CardBody>
-					</Card>
-				) : periodsQuery.isError ? (
-					<ErrorState
-						title="Formulir gagal dimuat"
-						retrying={periodsQuery.isFetching}
-						onRetry={() => void periodsQuery.refetch()}
-					/>
-				) : !activePeriod ? (
-					<EmptyState
-						art="/assets/tile-formulir.svg"
-						title="Belum ada periode penilaian"
-						description="Periode penilaian akan dibuat otomatis saat masa kepengurusan SR aktif tersedia."
-					/>
 				) : (
 					<>
-						<div className="flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
-							<PeriodPicker
-								id="forms-period-select"
-								periods={periods}
-								value={activePeriod}
-								onChange={setSelectedPeriodId}
-							/>
-							<div className="md:w-96">
-								<SearchFilterBar
-									value={search}
-									onValueChange={setSearch}
-									ariaLabel="Cari formulir penilaian"
-									placeholder="Cari judul formulir"
-								/>
-							</div>
-						</div>
+						<PageHeader
+							title="Formulir penilaian"
+							action={
+								canCreate ? (
+									<Button
+										type="button"
+										variant="primary"
+										leadingIcon={<Plus size={18} />}
+										data-testid="create-form-open-btn"
+										onClick={() => {
+											const win = defaultWindow();
+											setNewOpensAt(win.opensAt);
+											setNewClosesAt(win.closesAt);
+											setCreateOpen(true);
+										}}
+									>
+										Buat formulir
+									</Button>
+								) : undefined
+							}
+						/>
 
-						{formsQuery.isLoading ? (
+						{periodsQuery.isLoading ? (
 							<Card>
 								<CardBody className="flex flex-col gap-3">
 									<SkeletonRow />
 									<SkeletonRow />
 								</CardBody>
 							</Card>
-						) : filteredForms.length === 0 ? (
+						) : periodsQuery.isError ? (
+							<ErrorState
+								title="Formulir gagal dimuat"
+								retrying={periodsQuery.isFetching}
+								onRetry={() => void periodsQuery.refetch()}
+							/>
+						) : !activePeriod ? (
 							<EmptyState
 								art="/assets/tile-formulir.svg"
-								title={
-									q
-										? "Tidak ada formulir yang cocok"
-										: "Belum ada formulir pada periode ini"
-								}
-								description={
-									q
-										? "Ubah kata kunci pencarian untuk melihat formulir lain."
-										: "Buat formulir baru untuk mengumpulkan penilaian sesama SR, Maba, atau pihak eksternal."
-								}
+								title="Belum ada periode penilaian"
+								description="Periode penilaian akan dibuat otomatis saat masa kepengurusan SR aktif tersedia."
 							/>
 						) : (
-							<Card>
-								<CardHeader
-									title={`Daftar formulir (${filteredForms.length})`}
-								/>
-								<CardBody className="p-0">
-									<div className="flex flex-col divide-y divide-[var(--rs-line)]">
-										{filteredForms.map((item) => (
-											<ListRow
-												key={item.id}
-												title={item.title}
-												meta={`${item.audience === "EXTERNAL" ? "Publik" : "Internal SR"} · ${item.responseCount} respons · tutup ${formatDateShort(item.closesAt)}`}
-												onPress={() => setSelectedFormId(item.id)}
-												data-testid={`form-list-item-${item.id}`}
-												trailing={
-													<Badge
-														tone={
-															item.status === "PUBLISHED"
-																? "success"
-																: item.status === "DRAFT"
-																	? "warning"
-																	: "neutral"
+							<>
+								{/* Konteks periode, pencarian, dan filter status. */}
+								<div className="flex flex-col gap-3">
+									<div className="flex flex-col gap-3 md:flex-row md:items-center">
+										<PeriodPill
+											periods={periods}
+											value={activePeriod}
+											onChange={setSelectedPeriodId}
+										/>
+										<div className="min-w-0 md:flex-1">
+											<SearchFilterBar
+												value={search}
+												onValueChange={setSearch}
+												ariaLabel="Cari formulir penilaian"
+												placeholder="Cari judul formulir"
+											/>
+										</div>
+									</div>
+									{forms.length > 0 && (
+										<div
+											className="flex flex-wrap items-center gap-2"
+											role="group"
+											aria-label="Filter status formulir"
+										>
+											<Chip
+												selected={statusFilter === "ALL"}
+												count={forms.length}
+												onClick={() => setStatusFilter("ALL")}
+											>
+												Semua
+											</Chip>
+											{VIEW_ORDER.filter((view) => countOf(view) > 0).map(
+												(view) => (
+													<Chip
+														key={view}
+														selected={statusFilter === view}
+														count={countOf(view)}
+														onClick={() =>
+															setStatusFilter(
+																statusFilter === view ? "ALL" : view,
+															)
 														}
 													>
-														{item.status === "PUBLISHED"
-															? "Terbit"
-															: item.status === "DRAFT"
-																? "Draf"
-																: "Tutup"}
-													</Badge>
-												}
-											/>
-										))}
-									</div>
-								</CardBody>
-							</Card>
+														{VIEW_LABEL[view]}
+													</Chip>
+												),
+											)}
+										</div>
+									)}
+								</div>
+
+								{formsQuery.isLoading ? (
+									<Card>
+										<CardBody className="flex flex-col gap-3">
+											<SkeletonRow />
+											<SkeletonRow />
+										</CardBody>
+									</Card>
+								) : formsQuery.isError ? (
+									<ErrorState
+										title="Daftar formulir gagal dimuat"
+										retrying={formsQuery.isFetching}
+										onRetry={() => void formsQuery.refetch()}
+									/>
+								) : filteredForms.length === 0 ? (
+									<EmptyState
+										art="/assets/tile-formulir.svg"
+										title={
+											isFiltering
+												? "Tidak ada formulir yang cocok"
+												: "Belum ada formulir pada periode ini"
+										}
+										description={
+											isFiltering
+												? "Ubah kata kunci atau pilih status Semua untuk melihat formulir lain."
+												: canCreate
+													? "Buat formulir baru untuk mengumpulkan penilaian sesama SR, Maba, atau pihak eksternal."
+													: "Periode ini terkunci sehingga formulir baru tidak bisa dibuat."
+										}
+										action={
+											isFiltering ? (
+												<Button
+													type="button"
+													variant="secondary"
+													onClick={() => {
+														setSearch("");
+														setStatusFilter("ALL");
+													}}
+												>
+													Reset pencarian dan filter
+												</Button>
+											) : undefined
+										}
+									/>
+								) : (
+									<>
+										<div className="hidden md:block">
+											<Table caption="Daftar formulir penilaian">
+												<TableHeader>
+													<TableRow>
+														<TableHead>Formulir</TableHead>
+														<TableHead>Responden</TableHead>
+														<TableHead className="text-right">
+															Respons
+														</TableHead>
+														<TableHead>Buka – tutup</TableHead>
+														<TableHead>Status</TableHead>
+														<TableHead className="w-12">
+															<span className="sr-only">Aksi</span>
+														</TableHead>
+													</TableRow>
+												</TableHeader>
+												<TableBody>
+													{filteredForms.map((item) => (
+														<TableRow
+															key={item.id}
+															className="cursor-pointer"
+															data-testid={`form-list-item-${item.id}`}
+															onClick={() => openForm(item.id)}
+														>
+															<TableCell>
+																<p className="rs-text-item text-[var(--rs-ink)]">
+																	{item.title}
+																</p>
+																<p className="rs-text-caption text-[var(--rs-ink-muted)]">
+																	{item.audience === "EXTERNAL"
+																		? "Publik, tanpa login"
+																		: "Internal SR"}{" "}
+																	· {item.questionCount} pertanyaan
+																</p>
+															</TableCell>
+															<TableCell>
+																<span className="rs-text-meta text-[var(--rs-ink)]">
+																	{ROLE_LABEL[item.respondentRole] ??
+																		item.respondentRole}
+																</span>
+															</TableCell>
+															<TableCell numeric>
+																{item.responseCount}
+															</TableCell>
+															<TableCell>
+																<span className="rs-text-meta rs-tabular text-[var(--rs-ink-muted)]">
+																	{formatDateShort(item.opensAt)} –{" "}
+																	{formatDateShort(item.closesAt)}
+																</span>
+															</TableCell>
+															<TableCell>
+																<Badge tone={VIEW_TONE[item.view]}>
+																	{VIEW_LABEL[item.view]}
+																</Badge>
+															</TableCell>
+															<TableCell
+																className="text-right"
+																onClick={(event) => event.stopPropagation()}
+															>
+																<ActionMenu
+																	label={`Aksi untuk ${item.title}`}
+																	testId={`form-row-menu-${item.id}`}
+																	items={[
+																		{
+																			label:
+																				item.view === "CLOSED"
+																					? "Lihat formulir"
+																					: "Ubah formulir",
+																			icon: <PencilSimple size={18} />,
+																			onSelect: () => openForm(item.id),
+																		},
+																		{
+																			label: "Pratinjau",
+																			icon: <Eye size={18} />,
+																			onSelect: () =>
+																				openForm(item.id, "preview"),
+																		},
+																		{
+																			label: "Lihat hasil",
+																			icon: <ChartBar size={18} />,
+																			disabled: item.view === "DRAFT",
+																			onSelect: () =>
+																				openForm(item.id, "results"),
+																		},
+																	]}
+																/>
+															</TableCell>
+														</TableRow>
+													))}
+												</TableBody>
+											</Table>
+										</div>
+
+										<Card padding="none" className="md:hidden">
+											<div className="flex flex-col divide-y divide-[var(--rs-line)]">
+												{filteredForms.map((item) => (
+													<ListRow
+														key={item.id}
+														title={item.title}
+														meta={
+															<>
+																<StatusDot
+																	tone={VIEW_TONE[item.view]}
+																	label={VIEW_LABEL[item.view]}
+																/>
+																<span className="rs-tabular block truncate">
+																	{item.responseCount} respons · tutup{" "}
+																	{formatDateShort(item.closesAt)}
+																</span>
+															</>
+														}
+														showChevron
+														onPress={() => openForm(item.id)}
+														data-testid={`form-list-item-${item.id}`}
+													/>
+												))}
+											</div>
+										</Card>
+									</>
+								)}
+							</>
 						)}
 					</>
 				)}

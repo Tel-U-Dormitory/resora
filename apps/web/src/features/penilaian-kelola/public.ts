@@ -11,10 +11,6 @@ export {
 	MonitoringPanel,
 	type MonitoringPanelProps,
 } from "./monitoring-panel";
-export {
-	MonitoringSummary,
-	type MonitoringSummaryProps,
-} from "./monitoring-summary";
 export { RecapAllPanel, type RecapAllPanelProps } from "./recap-all-panel";
 export {
 	SettingsPanel,

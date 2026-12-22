@@ -17,24 +17,27 @@ export interface PeerFeedbackItem {
 	createdAt: string;
 }
 
-/** Warna balon & label per sumber (pola feedback EISD). */
+/** Label & tinta per sumber. Makna sumber dibaca dari teks, warna hanya penegas. */
 const KIND_STYLE: Record<
 	PeerFeedbackKind,
-	{ label: string; bubble: string; ink: string }
+	{ label: string; short: string; dot: string; ink: string }
 > = {
 	EVENT: {
-		label: "Dari rekan kegiatan",
-		bubble: "bg-[var(--rs-neutral-bg)]",
+		label: "Rekan kegiatan",
+		short: "Kegiatan",
+		dot: "bg-[var(--rs-brand-ink)]",
 		ink: "text-[var(--rs-brand-ink)]",
 	},
 	DEPARTMENT: {
-		label: "Dari penilai departemen",
-		bubble: "bg-[var(--rs-success-bg)]",
+		label: "Penilai departemen",
+		short: "Departemen",
+		dot: "bg-[var(--rs-success-ink)]",
 		ink: "text-[var(--rs-success-ink)]",
 	},
 	EXTERNAL: {
-		label: "Dari sesama SR & eksternal",
-		bubble: "bg-[var(--rs-info-bg)]",
+		label: "Sesama SR & eksternal",
+		short: "Eksternal",
+		dot: "bg-[var(--rs-info-ink)]",
 		ink: "text-[var(--rs-info-ink)]",
 	},
 };
@@ -52,7 +55,6 @@ function formatDate(value: string | null): string | null {
 	const d = new Date(value);
 	if (Number.isNaN(d.getTime())) return null;
 	return new Intl.DateTimeFormat("id-ID", {
-		weekday: "long",
 		day: "numeric",
 		month: "long",
 		year: "numeric",
@@ -60,32 +62,39 @@ function formatDate(value: string | null): string | null {
 	}).format(d);
 }
 
-export function FeedbackBubble({ item }: { item: PeerFeedbackItem }) {
+/**
+ * Satu masukan: label sumber + isi. Sengaja bukan balon obrolan: masukan adalah
+ * catatan evaluasi, dibaca per konteks, bukan percakapan.
+ */
+export function FeedbackEntry({ item }: { item: PeerFeedbackItem }) {
 	const style = KIND_STYLE[item.sourceKind];
 	return (
-		<div
-			className={cn("w-fit max-w-full rounded-rs-lg px-4 py-3", style.bubble)}
-			data-testid="peer-feedback-bubble"
-		>
-			<p className={cn("rs-text-label", style.ink)}>
-				{style.label}
-			</p>
-			<p className="rs-text-body mt-0.5 whitespace-pre-line break-words text-[var(--rs-ink)]">
-				{item.comment}
-			</p>
-		</div>
+		<li className="flex gap-3 py-3" data-testid="peer-feedback-bubble">
+			<span
+				aria-hidden="true"
+				className={cn("mt-1.5 size-2 shrink-0 rounded-rs-full", style.dot)}
+			/>
+			<div className="min-w-0 flex-1">
+				<p className={cn("rs-text-label", style.ink)}>{style.label}</p>
+				<p className="rs-text-body mt-0.5 whitespace-pre-line break-words text-[var(--rs-ink)]">
+					{item.comment}
+				</p>
+			</div>
+		</li>
 	);
 }
 
-interface Group {
+export interface FeedbackGroup {
 	key: string;
 	label: string;
 	date: string | null;
 	items: PeerFeedbackItem[];
 }
 
-function groupItems(items: readonly PeerFeedbackItem[]): Group[] {
-	const map = new Map<string, Group>();
+export function groupFeedback(
+	items: readonly PeerFeedbackItem[],
+): FeedbackGroup[] {
+	const map = new Map<string, FeedbackGroup>();
 	for (const item of items) {
 		const group = map.get(item.groupKey) ?? {
 			key: item.groupKey,
@@ -100,9 +109,42 @@ function groupItems(items: readonly PeerFeedbackItem[]): Group[] {
 	return [...map.values()];
 }
 
+/** Jumlah masukan per sumber, urut tetap, hanya sumber yang ada. */
+export function countFeedbackByKind(items: readonly PeerFeedbackItem[]) {
+	return (["EVENT", "DEPARTMENT", "EXTERNAL"] as const)
+		.map((kind) => ({
+			kind,
+			label: KIND_STYLE[kind].short,
+			count: items.filter((i) => i.sourceKind === kind).length,
+		}))
+		.filter((entry) => entry.count > 0);
+}
+
+export function FeedbackGroupSection({ group }: { group: FeedbackGroup }) {
+	const date = formatDate(group.date);
+	return (
+		<section aria-label={group.label} className="flex flex-col">
+			<div className="flex items-baseline justify-between gap-3">
+				<h3 className="rs-text-item min-w-0 text-[var(--rs-ink)]">
+					{group.label}
+				</h3>
+				<span className="rs-text-meta rs-tabular shrink-0 text-[var(--rs-ink-muted)]">
+					{date ? `${date} · ` : ""}
+					{group.items.length} masukan
+				</span>
+			</div>
+			<ul className="flex flex-col divide-y divide-[var(--rs-line)]">
+				{group.items.map((item) => (
+					<FeedbackEntry key={item.id} item={item} />
+				))}
+			</ul>
+		</section>
+	);
+}
+
 /**
  * Daftar lengkap masukan anonim, dikelompokkan per kegiatan / triwulan
- * departemen / eksternal (15-Audit-UI §4.2, pola feedback EISD).
+ * departemen / eksternal (15-Audit-UI §4.2).
  */
 export function PeerFeedbackList({
 	items,
@@ -122,7 +164,7 @@ export function PeerFeedbackList({
 				item.comment.toLowerCase().includes(query) ||
 				item.groupLabel.toLowerCase().includes(query)),
 	);
-	const groups = groupItems(filtered);
+	const groups = groupFeedback(filtered);
 
 	return (
 		<div className="flex flex-col gap-4" data-testid="peer-feedback-list">
@@ -159,49 +201,24 @@ export function PeerFeedbackList({
 				</div>
 			)}
 
-			<div>
-				<p className="rs-text-meta rs-tabular text-[var(--rs-ink-muted)]">
-					{filtered.length} masukan dari {groups.length} sumber
-				</p>
-				<p className="rs-text-caption mt-1 text-[var(--rs-ink-subtle)]">
-					Identitas penilai tidak ditampilkan.
-				</p>
-			</div>
+			<p className="rs-text-meta rs-tabular text-[var(--rs-ink-muted)]">
+				{filtered.length} masukan dari {groups.length} sumber · identitas
+				penilai tidak ditampilkan
+			</p>
 
 			{groups.length === 0 ? (
 				<p className="rs-text-support text-[var(--rs-ink-muted)]">
 					Tidak ada masukan yang cocok.
 				</p>
 			) : (
-				groups.map((group) => {
-					const date = formatDate(group.date);
-					return (
-						<section
-							key={group.key}
-							aria-label={group.label}
-							className="flex flex-col gap-2 border-[var(--rs-line)] border-t pt-4"
-						>
-							<div className="flex items-baseline justify-between gap-3">
-								<h3 className="rs-text-item min-w-0 text-[var(--rs-ink)]">
-									{group.label}
-								</h3>
-								<span className="rs-text-meta rs-tabular shrink-0 text-[var(--rs-ink-muted)]">
-									{group.items.length} masukan
-								</span>
-							</div>
-							{date && (
-								<p className="rs-text-caption -mt-1 text-[var(--rs-ink-subtle)]">
-									{date}
-								</p>
-							)}
-							<div className="flex flex-col gap-2">
-								{group.items.map((item) => (
-									<FeedbackBubble key={item.id} item={item} />
-								))}
-							</div>
-						</section>
-					);
-				})
+				groups.map((group) => (
+					<div
+						key={group.key}
+						className="border-[var(--rs-line)] border-t pt-3"
+					>
+						<FeedbackGroupSection group={group} />
+					</div>
+				))
 			)}
 		</div>
 	);

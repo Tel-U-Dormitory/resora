@@ -77,6 +77,19 @@ Diambil dari pernyataan `import` pada file di bagian 2; versi dari `package.json
 
 ---
 
+### 4a. Penyegaran UI/UX Penilaian (Desember 2026)
+
+Hanya tampilan; **tidak ada perubahan rumus, RBAC, skema DB, atau kontrak API**.
+
+- **Tugas:** ringkasan ringkas ("X dari Y selesai", batas terdekat, tombol "Mulai/Lanjut menilai"), dikelompokkan Perlu dinilai / Belum dibuka / Selesai. Kartu progres terpisah dan `MonitoringSummary` dihapus (digabung ke Tugas dan Rekap SR).
+- **Nilai saya:** satu kartu utama (angka total → lima komponen dengan porsi terhadap total → tiga nilai terpisah), satu baris "N catatan kelengkapan" yang bisa dibuka, dan kartu "Rincian" berisi disclosure tertutup (Nilai per kegiatan, Penilaian departemen, Masukan untukku). Kelengkapan data cukup satu baris di bawah angka. Alasan: angka yang sama tidak lagi diulang di tiga kartu dan hanya satu hal yang dominan.
+- **Klarifikasi bobot "120%":** 25+10+10+25+50 hanyalah jumlah *pengali* (Tahunan 0,25, Bulanan 0,10, Mingguan 0,10 per kegiatan; Departemen 0,25 per triwulan; GForm 0,50 per siklus). Skor berbobot semua kegiatan dijumlahkan dan total sengaja tidak dibatasi 100 (PRD §5.2–5.4, `penilaian-calculator.ts`). UI kini menjelaskan ini, bukan menampilkannya sebagai porsi dari 100%.
+- **Rekap SR:** tabel padat (header sticky, urut, cari, filter departemen/gedung, 25 baris/halaman), unduh CSV eksplisit, drawer rincian, status pencarian/filter tersimpan di `sessionStorage` per periode. Kartu ringkasan: blok yang bisa diketuk berisi gauge "X/Y SR lengkap" (desktop juga Departemen, GForm, Kegiatan selesai dinilai); unduh CSV hanya ada di menu titik tiga. Lembar detail SR (`member-detail.tsx`): tab **Nilai** / **Penilai (n)**; tab Penilai hanya ada bila backend mengirim `evaluatorDetails` (HCO/Superadmin), dilipat per triwulan/kegiatan dengan rata-rata tampilan (rata-rata sederhana skor penilai, bukan nilai berbobot), penilai berkomentar didahulukan, dan dapat dicari. Lembar Progres pengisian (`monitoring-panel.tsx`): blok kelengkapan + status kunci, ubin Departemen & GForm, lalu bagian lipat Penilai yang ditunggu, Kegiatan, SR belum lengkap; bagian kosong tidak ditampilkan.
+- **Kelola:** kondisi periode, daftar "Perlu perhatian" dari data nyata, aksi dikelompokkan Operasi rutin / Konfigurasi periode / Tata kelola & akses.
+- **Formulir:** hero dihapus; `PageHeader` + tombol "Buat formulir", tabel/daftar dengan filter status (Aktif, Terjadwal, Draf, Ditutup; "Terjadwal" = PUBLISHED dengan `opensAt` di masa depan, turunan UI). Tidak ada fitur duplikasi formulir, jadi tidak ditambahkan.
+- **Komponen bersama:** `Table` (`bare`, `scrollClassName`) dan `ModuleHeader` (header membungkus di lebar md) diubah secara aditif.
+- **Belum dikerjakan / rekomendasi:** tren multi-periode butuh data lintas periode (belum ada endpoint); log audit belum punya UI (hanya riwayat konfigurasi); editor formulir, hasil, dan formulir publik `/f/[token]` belum disentuh; halaman `/penilaian/poin` belum ditinjau.
+
 ## 5. ERD Modul `penilaian`
 
 Dibuat langsung dari skema Drizzle: 13 tabel, semua kolom dan foreign key. Entitas tanpa kolom (`user`, `events`, `sr_periods`) milik modul lain. Check constraint dan trigger ada di file skema serta migrasi.
