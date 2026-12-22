@@ -271,7 +271,7 @@ async function expectFailure(
 				await api.updateMember({
 					...input,
 					divisionId: division.id,
-					positionCode: "PIC1",
+					positionCode: "PIC",
 				});
 				const detail = await api.detail({ committeeId: input.committeeId });
 				expect(detail.name).toBe(`Managed by ${key}`);
@@ -282,7 +282,7 @@ async function expectFailure(
 					{
 						userId: input.userId,
 						divisionId: division.id,
-						positionCode: "PIC1",
+						positionCode: "PIC",
 					},
 				]);
 				await expectFailure(
@@ -313,7 +313,7 @@ async function expectFailure(
 				});
 			}
 			const input = await fixture();
-			await caller().committee.addMember({ ...input, positionCode: "KADEP" });
+			await caller().committee.addMember({ ...input, positionCode: "KADIV" });
 			for (const key of ["rnd", "sr"]) {
 				await expectFailure(
 					caller(key).committee.detail({ committeeId: input.committeeId }),
@@ -500,14 +500,14 @@ async function expectFailure(
 			await caller().committee.updateMember({
 				...input,
 				divisionId: division?.id ?? "",
-				positionCode: "PIC1",
+				positionCode: "PIC",
 			});
 			expect(
 				(await caller().committee.detail({ committeeId: input.committeeId }))
 					.members[0],
 			).toMatchObject({
 				name: "Synthetic sr",
-				positionCode: "PIC1",
+				positionCode: "PIC",
 				divisionId: division?.id,
 				eligible: true,
 			});
@@ -605,7 +605,13 @@ async function expectFailure(
 				),
 			).toBe(false);
 			for (const row of candidates)
-				expect(Object.keys(row).sort()).toEqual(["name", "nim", "userId"]);
+				expect(Object.keys(row).sort()).toEqual([
+					"actorType",
+					"buildingName",
+					"name",
+					"nim",
+					"userId",
+				]);
 		});
 		test("failed later write rolls back division creation and committee timestamp", async () => {
 			const input = await fixture();
@@ -788,7 +794,7 @@ async function expectFailure(
 		});
 		test("published committee snapshots survive rename/reassignment/removal and FULL edit only applies explicit deltas", async () => {
 			const f = await fixture();
-			await caller().committee.addMember({ ...f, positionCode: "PIC1" });
+			await caller().committee.addMember({ ...f, positionCode: "PIC" });
 			const first = await caller("hco").attendance.create(
 				eventInput(f.committeeId),
 			);
@@ -802,7 +808,7 @@ async function expectFailure(
 			await caller().committee.updateMember({
 				...f,
 				divisionId: nextDivision.id,
-				positionCode: "PJ",
+				positionCode: "KADIV",
 			});
 			await caller().committee.updateDivision({
 				committeeId: f.committeeId,
@@ -821,7 +827,7 @@ async function expectFailure(
 			expect(
 				(await caller().attendance.detail(second)).participants[0],
 			).toMatchObject({
-				committeePosition: "PJ",
+				committeePosition: "KADIV",
 				committeeDivision: "Divisi terbaru",
 			});
 			expect((await caller().attendance.detail(second)).committeeName).toBe(
@@ -968,7 +974,7 @@ async function expectFailure(
 						db: tx as unknown as Database,
 						session: { user: { id: ids.sekdep } } as never,
 					})
-					.committee.updateMember({ ...f, positionCode: "PJ" });
+					.committee.updateMember({ ...f, positionCode: "KADIV" });
 				ready();
 				await releasePromise;
 			});
@@ -989,7 +995,7 @@ async function expectFailure(
 			expect(
 				(await caller().attendance.detail(event)).participants[0]
 					?.committeePosition,
-			).toBe("PJ");
+			).toBe("KADIV");
 		});
 		test("committee invitations preserve manual attendance, QR duplicate/lifecycle gates and historical reporting", async () => {
 			const f = await fixture();
@@ -997,7 +1003,7 @@ async function expectFailure(
 			await caller().committee.addMember({
 				...f,
 				userId: ids.rnd ?? "",
-				positionCode: "PIC2",
+				positionCode: "PIC",
 			});
 			const event = await caller("hco").attendance.create(
 				eventInput(f.committeeId),
@@ -1057,7 +1063,7 @@ async function expectFailure(
 		});
 		test("Phase 4 recap retains committee history across later membership changes and independent events", async () => {
 			const f = await fixture("Synthetic original committee");
-			await caller().committee.addMember({ ...f, positionCode: "PIC1" });
+			await caller().committee.addMember({ ...f, positionCode: "PIC" });
 			const first = await caller("hco").attendance.create({
 				...eventInput(f.committeeId),
 				rosterCriteria: { include: [ids.hco ?? ""] },
@@ -1077,7 +1083,7 @@ async function expectFailure(
 				divisionId: f.divisionId,
 				name: "Divisi terbaru",
 			});
-			await caller().committee.updateMember({ ...f, positionCode: "PJ" });
+			await caller().committee.updateMember({ ...f, positionCode: "KADIV" });
 			const second = await caller("hco").attendance.create(
 				eventInput(f.committeeId),
 			);
@@ -1093,7 +1099,7 @@ async function expectFailure(
 			if (!oldMember) throw Error("Missing snapshot participant");
 			expect(oldMember).toMatchObject({
 				committeeDivision: "Acara",
-				committeePosition: "PIC1",
+				committeePosition: "PIC",
 				presence: "PRESENT",
 				source: "MANUAL",
 			});
@@ -1109,7 +1115,7 @@ async function expectFailure(
 			expect(
 				filterRecapParticipants(historical.event, historical.participants, {
 					division: "Acara",
-					position: "PIC1",
+					position: "PIC",
 				}),
 			).toEqual([oldMember]);
 			expect(historical.counts).toEqual({
@@ -1123,7 +1129,7 @@ async function expectFailure(
 			expect(latest.event.committeeName).toBe("Synthetic renamed committee");
 			expect(latest.participants[0]).toMatchObject({
 				committeeDivision: "Divisi terbaru",
-				committeePosition: "PJ",
+				committeePosition: "KADIV",
 			});
 			await caller("hco").attendance.close(first);
 			expect((await caller("hco").attendance.recap(first)).counts).toEqual({
@@ -1172,7 +1178,7 @@ async function expectFailure(
 			return {
 				committeeId: f.committeeId,
 				divisionId: f.divisionId,
-				positionCode: "PIC1" as const,
+				positionCode: "PIC" as const,
 				userIds: [...bulkUserIds],
 			};
 		}
@@ -1197,7 +1203,7 @@ async function expectFailure(
 				committeeId: other.committeeId,
 				divisionId: other.divisionId,
 				userId: other.userIds[0] ?? "",
-				positionCode: "PJ",
+				positionCode: "KADIV",
 			});
 			const untouched = await bulkDetail(other);
 			for (const [operator, count] of [

@@ -27,6 +27,8 @@ const FORM_ERROR_MESSAGES: Record<string, string> = {
 		"Terlalu banyak permintaan dari perangkat ini. Tunggu sebentar lalu coba lagi.",
 	FORM_RATE_LIMIT_UNAVAILABLE:
 		"Layanan pembatas laju sedang sibuk. Coba beberapa saat lagi.",
+	SELF_CORRECTION_NOT_ALLOWED:
+		"Respons tentang dirimu hanya dapat diubah oleh anggota HCO lain.",
 	EVALUATION_PERIOD_FINALIZED:
 		"Periode penilaian sudah dikunci sehingga perubahan formulir tidak diizinkan.",
 	EVALUATION_PERIOD_NOT_FOUND: "Periode penilaian tidak ditemukan.",

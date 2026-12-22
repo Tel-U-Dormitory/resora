@@ -28,7 +28,9 @@ test("kode berganti tiap jendela 60 detik dan beda per kanal/tantangan", () => {
 		),
 	);
 	expect(next.size).toBeGreaterThan(1);
-	expect(sessionCode(secret, sessionId, challengeId, "DT", window)).not.toBe(base);
+	expect(sessionCode(secret, sessionId, challengeId, "DT", window)).not.toBe(
+		base,
+	);
 	expect(sessionCode(secret, sessionId, randomUUID(), "SR", window)).not.toBe(
 		base,
 	);
@@ -49,11 +51,10 @@ test("check-in menerima token ATAU kode, tidak keduanya", () => {
 		checkInSchema.safeParse({ qrToken: "resora:v1:x", location }).success,
 	).toBe(true);
 	expect(checkInSchema.safeParse({ location }).success).toBe(false);
+	expect(checkInSchema.safeParse({ code: "12345", location }).success).toBe(
+		false,
+	);
 	expect(
-		checkInSchema.safeParse({ code: "12345", location }).success,
-	).toBe(false);
-	expect(
-		checkInSchema.safeParse({ code: "012345", qrToken: "x", location })
-			.success,
+		checkInSchema.safeParse({ code: "012345", qrToken: "x", location }).success,
 	).toBe(false);
 });

@@ -27,6 +27,7 @@ export {
 } from "./event.inputs";
 
 export {
+	isCancelledEvent,
 	isDtScopedCriteria,
 	sameRoster,
 	visibilityActions,
@@ -42,6 +43,7 @@ export {
 	amendPublishedConfiguration,
 	amendPublishedDetails,
 	appendEventAudit,
+	assignCommitteeMainEvent,
 	changeAttendanceScoringMode,
 	changeVisibility,
 	closePublishedEvent,
@@ -51,6 +53,7 @@ export {
 	publishInternalDraft,
 	recordDraftDeletion,
 	replaceDraftDetails,
+	setEventEvaluationCategory,
 } from "./event-commands";
 export {
 	type OversightEventInput,
@@ -62,6 +65,8 @@ export {
 	eventHasDeletionReferences,
 	eventHasDtParticipants,
 	eventOrganizationHint,
+	finishedCommitteeEvents,
+	listCommitteeEvents,
 	listDuePublishedEvents,
 	listEvaluatableEvents,
 	listEventIdsWithDtParticipants,

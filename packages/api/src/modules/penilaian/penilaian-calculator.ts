@@ -3,11 +3,12 @@ import {
 	type EvaluationWeightsConfig,
 } from "@resora/db/schema/penilaian";
 import type { EvaluationReadinessStatus } from "./penilaian.contracts";
+import type { PositionBonusItem } from "./penilaian-bonus";
 
 export type IndicatorInput = {
 	commitment: number;
 	teamwork: number;
-	attitude: number;
+	communication: number;
 	contribution: number;
 };
 
@@ -29,7 +30,8 @@ export type GformResponseInput = {
 	sourceType: "SR_MABA" | "EXTERNAL_ASUS_DITMAWA";
 	cycleNumber: number;
 	targetUserId: string;
-	totalScore: number;
+	/** 0–100 per response, whatever the question count (Pedoman §5.3). */
+	normalizedScore: number;
 };
 
 export type PeriodEventConfigInput = {
@@ -103,15 +105,15 @@ export type MemberEvaluationCalculation = {
 	departmentWeighted: number | null;
 	gformScoreAverage: number | null;
 	gformWeighted: number | null;
+	/** Pedoman §8/§10.1: sum of position bonuses, unweighted and always known. */
+	positionBonus: number;
+	positionBonuses: PositionBonusItem[];
 	totalWeightedScore: number | null;
 	knownWeightedPartial: number;
 	completionPercentage: number;
 	attendancePointsTotal: number;
 	resoraAttendancePoints: number;
 	fallbackAttendancePoints: number;
-	netAdjustmentPoints: number;
-	approvedAdditionPoints: number;
-	approvedDeductionPoints: number;
 	externalScoreAverage: number | null;
 	externalResponseCount: number;
 	missingComponents: string[];
@@ -121,7 +123,10 @@ export type MemberEvaluationCalculation = {
 
 export function indicatorMean(input: IndicatorInput): number {
 	return (
-		(input.commitment + input.teamwork + input.attitude + input.contribution) /
+		(input.commitment +
+			input.teamwork +
+			input.communication +
+			input.contribution) /
 		4
 	);
 }
@@ -135,6 +140,8 @@ export function calculatePeriodEvaluations(params: {
 	performanceThreshold: number | null;
 	weightsConfig?: EvaluationWeightsConfig;
 	allowPostDeadlinePartial?: boolean;
+	/** The period is being locked, so every event is past its deadline (§10.3). */
+	evaluationClosed?: boolean;
 	/**
 	 * Periode triwulanan = satu penilaian Departemen dan satu siklus GForm
 	 * (Pedoman §4.1, §5.1: evaluasi tiap 3 bulan). Semua baris diperlakukan
@@ -151,11 +158,13 @@ export function calculatePeriodEvaluations(params: {
 	eventScores: EventScoreInput[];
 	departmentScores: DepartmentScoreInput[];
 	gformResponses: GformResponseInput[];
+	positionBonuses?: ReadonlyMap<string, PositionBonusItem[]>;
+	/** Committees whose finished events have no main event, so no bonus. */
+	committeesWithoutMainEvent?: string[];
 	attendanceByUserId: Map<
 		string,
 		{ resoraPoints: number; fallbackPoints: number }
 	>;
-	adjustmentsByUserId: Map<string, { additions: number; deductions: number }>;
 }) {
 	const allowPostDeadlinePartial = params.allowPostDeadlinePartial ?? true;
 	const singleQuarter = params.singleQuarterPeriod ?? false;
@@ -240,8 +249,9 @@ export function calculatePeriodEvaluations(params: {
 			);
 			const expectedEvaluators = expectedList.length;
 			const isPastDeadline =
-				pe.evaluationClosesAt instanceof Date &&
-				now.getTime() > pe.evaluationClosesAt.getTime();
+				params.evaluationClosed === true ||
+				(pe.evaluationClosesAt instanceof Date &&
+					now.getTime() > pe.evaluationClosesAt.getTime());
 			const isPartialAfterDeadline =
 				allowPostDeadlinePartial &&
 				isPastDeadline &&
@@ -336,7 +346,8 @@ export function calculatePeriodEvaluations(params: {
 			);
 			const cycleMeans = [...byCycle.values()].map(
 				(cRows) =>
-					cRows.reduce((sum, item) => sum + item.totalScore, 0) / cRows.length,
+					cRows.reduce((sum, item) => sum + item.normalizedScore, 0) /
+					cRows.length,
 			);
 			gformScoreAverage =
 				cycleMeans.reduce((sum, val) => sum + val, 0) / cycleMeans.length;
@@ -345,6 +356,13 @@ export function calculatePeriodEvaluations(params: {
 				0,
 			);
 		}
+
+		// Pedoman §8.2: never part of completeness, never capped.
+		const positionBonuses = params.positionBonuses?.get(target.userId) ?? [];
+		const positionBonus = positionBonuses.reduce(
+			(sum, item) => sum + item.points,
+			0,
+		);
 
 		const isComplete = missingComponents.length === 0;
 		const totalWeightedScore =
@@ -358,7 +376,8 @@ export function calculatePeriodEvaluations(params: {
 					monthlyWeighted +
 					weeklyWeighted +
 					departmentWeighted +
-					gformWeighted
+					gformWeighted +
+					positionBonus
 				: null;
 		if (isComplete && totalWeightedScore === null) {
 			// Invariant: a complete member always has a total (guards B1).
@@ -368,7 +387,8 @@ export function calculatePeriodEvaluations(params: {
 		const knownWeightedPartial =
 			sumKnown(eventBreakdowns.map((b) => b.weightedScore)) +
 			(departmentWeighted ?? 0) +
-			(gformWeighted ?? 0);
+			(gformWeighted ?? 0) +
+			positionBonus;
 
 		const mandatoryEvents = eventBreakdowns.filter((b) => b.isMandatory);
 		const completedMandatoryEvents = mandatoryEvents.filter(
@@ -388,13 +408,9 @@ export function calculatePeriodEvaluations(params: {
 			resoraPoints: 0,
 			fallbackPoints: 0,
 		};
-		const adjustment = params.adjustmentsByUserId.get(target.userId) ?? {
-			additions: 0,
-			deductions: 0,
-		};
 		const externalRows = externalByUser.get(target.userId) ?? [];
 		const externalScoreAverage = externalRows.length
-			? externalRows.reduce((sum, row) => sum + row.totalScore, 0) /
+			? externalRows.reduce((sum, row) => sum + row.normalizedScore, 0) /
 				externalRows.length
 			: null;
 
@@ -415,6 +431,8 @@ export function calculatePeriodEvaluations(params: {
 			departmentWeighted,
 			gformScoreAverage,
 			gformWeighted,
+			positionBonus,
+			positionBonuses,
 			totalWeightedScore,
 			knownWeightedPartial,
 			completionPercentage,
@@ -423,9 +441,6 @@ export function calculatePeriodEvaluations(params: {
 			// Pedoman §13.14: full precision here; rounding happens only in display.
 			attendancePointsTotal:
 				attendance.resoraPoints + attendance.fallbackPoints,
-			approvedAdditionPoints: adjustment.additions,
-			approvedDeductionPoints: adjustment.deductions,
-			netAdjustmentPoints: adjustment.additions - adjustment.deductions,
 			externalScoreAverage,
 			externalResponseCount: externalRows.length,
 			missingComponents,
@@ -453,8 +468,16 @@ export function calculatePeriodEvaluations(params: {
 		readinessStatus = "BELUM_LENGKAP";
 	}
 
+	const withoutMainEvent = params.committeesWithoutMainEvent ?? [];
 	const warnings = [
 		...periodBlockers,
+		...(withoutMainEvent.length > 0
+			? [
+					`${withoutMainEvent.length} kepanitiaan belum punya event utama sehingga bonus jabatannya belum dihitung (${withoutMainEvent
+						.slice(0, 3)
+						.join(", ")}${withoutMainEvent.length > 3 ? ", …" : ""})`,
+				]
+			: []),
 		...(uncategorizedEvents.length > 0
 			? [
 					`${uncategorizedEvents.length} event kegiatan belum terkategori dan tidak dihitung dalam skor (${uncategorizedEvents

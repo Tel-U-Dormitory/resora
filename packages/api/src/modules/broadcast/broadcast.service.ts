@@ -57,7 +57,7 @@ export function isBroadcastActive(
 		row.archivedAt === null && row.publishedAt <= now && row.expiresAt > now
 	);
 }
-function canOwn(identity: ActiveIdentity, creatorId: string) {
+function canOwn(identity: ActiveIdentity, creatorId: string | null) {
 	return (
 		canManageBroadcast(identity) &&
 		(identity.userId === creatorId || hasSuperadminPrivilege(identity))
@@ -73,7 +73,7 @@ function dto(
 		publishedAt: Date;
 		expiresAt: Date;
 		archivedAt: Date | null;
-		createdByUserId: string;
+		createdByUserId: string | null;
 	},
 	identity: ActiveIdentity,
 	now: Date,
@@ -97,7 +97,11 @@ function dto(
 	};
 }
 
-function authorName(names: Map<string, string>, userId: string) {
+/** Announcements RESORA publishes itself have no author account. */
+const SYSTEM_AUTHOR = "RESORA";
+
+function authorName(names: Map<string, string>, userId: string | null) {
+	if (userId === null) return SYSTEM_AUTHOR;
 	const name = names.get(userId);
 	if (name === undefined)
 		throw new Error("Broadcast author reference unavailable");
@@ -140,7 +144,7 @@ export async function listBroadcasts(
 				.where(filter);
 			const names = await getUserDisplayNames(
 				tx,
-				rows.map((row) => row.createdByUserId),
+				rows.flatMap((row) => row.createdByUserId ?? []),
 			);
 			return {
 				items: rows.map((row) =>
@@ -178,7 +182,10 @@ export async function broadcastDetail(
 				.from(broadcasts)
 				.where(eq(broadcasts.id, broadcastId));
 			if (!row) fail("BROADCAST_NOT_FOUND", "NOT_FOUND");
-			const names = await getUserDisplayNames(tx, [row.createdByUserId]);
+			const names = await getUserDisplayNames(
+				tx,
+				row.createdByUserId ? [row.createdByUserId] : [],
+			);
 			return dto(
 				{ ...row, creatorName: authorName(names, row.createdByUserId) },
 				live,
@@ -277,6 +284,37 @@ export function createBroadcast(
 		if (!row) throw Error("Missing broadcast");
 		return row;
 	});
+}
+/**
+ * Publishes an announcement from RESORA itself, inside the caller's
+ * transaction so it is sent exactly once. Never expose this to transport.
+ */
+export async function createSystemBroadcast(
+	tx: DatabaseTransaction,
+	input: {
+		title: string;
+		content: string;
+		linkUrl: string | null;
+		expiresAt: Date;
+		now: Date;
+	},
+) {
+	const latest = new Date(input.now.getTime() + sevenDays);
+	const [row] = await tx
+		.insert(broadcasts)
+		.values({
+			title: input.title,
+			content: input.content,
+			linkUrl: input.linkUrl,
+			createdByUserId: null,
+			publishedAt: input.now,
+			expiresAt: input.expiresAt < latest ? input.expiresAt : latest,
+			createdAt: input.now,
+			updatedAt: input.now,
+		})
+		.returning({ id: broadcasts.id });
+	if (!row) throw Error("Missing broadcast");
+	return row.id;
 }
 export function updateBroadcast(
 	db: Database,

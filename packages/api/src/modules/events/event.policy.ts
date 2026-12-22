@@ -2,6 +2,14 @@ import type { VisibilityAction } from "./event.inputs";
 
 import type { EventFact, RosterCriteria } from "./events.public";
 
+/** Closed before it started: the event was cancelled, never held. */
+export function isCancelledEvent(event: {
+	startsAt: Date;
+	closedAt?: Date | null;
+}) {
+	return Boolean(event.closedAt && event.closedAt < event.startsAt);
+}
+
 export function sameRoster(left: RosterCriteria, right: RosterCriteria) {
 	const normalize = (criteria: RosterCriteria) => ({
 		allSr: criteria.allSr,

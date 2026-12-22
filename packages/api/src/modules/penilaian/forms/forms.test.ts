@@ -4,6 +4,7 @@ import {
 	formSettingsErrors,
 	normalizeNim,
 	publishErrors,
+	responseScore,
 	submitPublicFormSchema,
 } from "./forms.contracts";
 import { effectiveFormStatus, srTargetsInScope } from "./forms.service";
@@ -66,7 +67,7 @@ describe("form settings and publication rules", () => {
 		).toEqual(["Waktu tutup harus setelah waktu buka."]);
 	});
 
-	test("linked component needs exactly 20 required scale questions", () => {
+	test("linked component accepts any number of required scale questions", () => {
 		const settings = {
 			audience: "SR" as const,
 			respondentRole: "SR" as const,
@@ -82,7 +83,18 @@ describe("form settings and publication rules", () => {
 				{ kind: "PARAGRAPH", required: false, options: null },
 			]),
 		).toEqual([]);
-		expect(publishErrors(settings, twenty.slice(1))[0]).toContain("tepat 20");
+		for (const count of [1, 10, 15, 18, 40])
+			expect(
+				publishErrors(
+					settings,
+					Array.from({ length: count }, () => scale()),
+				),
+			).toEqual([]);
+		expect(
+			publishErrors(settings, [
+				{ kind: "PARAGRAPH", required: true, options: null },
+			]),
+		).toEqual(["Komponen tertaut membutuhkan minimal satu pertanyaan skala."]);
 		expect(
 			publishErrors(settings, [...twenty.slice(1), scale(false)]),
 		).toContain("Semua pertanyaan skala pada komponen tertaut wajib diisi.");
@@ -104,6 +116,43 @@ describe("form settings and publication rules", () => {
 				{ kind: "CHOICE", required: true, options: ["Ya"] },
 			])[0],
 		).toContain("minimal 2 opsi");
+	});
+});
+
+describe("response score (Pedoman §5.3)", () => {
+	const score = (count: number, total: number) => {
+		const questions = Array.from({ length: count }, (_, i) => ({
+			id: `s${i}`,
+			kind: "SCALE_5" as const,
+		}));
+		const answers = Object.fromEntries(
+			questions.map((q, i) => [
+				q.id,
+				Math.floor(total / count) + (i < total % count ? 1 : 0),
+			]),
+		);
+		return responseScore(questions, answers);
+	};
+
+	test("any question count lands on the same 0–100 scale", () => {
+		expect(score(18, 72)).toBe(80);
+		expect(score(20, 85)).toBe(85);
+		expect(score(10, 42)).toBe(84);
+		expect(score(15, 75)).toBe(100);
+		expect(score(18, 18)).toBe(20);
+	});
+
+	test("text and choice answers never count; no scale answer means no score", () => {
+		expect(
+			responseScore(
+				[
+					{ id: "a", kind: "SCALE_5" },
+					{ id: "b", kind: "CHOICE" },
+				],
+				{ a: 4, b: 1 },
+			),
+		).toBe(80);
+		expect(responseScore([{ id: "b", kind: "CHOICE" }], { b: 1 })).toBeNull();
 	});
 });
 

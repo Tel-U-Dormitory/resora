@@ -15,6 +15,7 @@ import { penilaianRouter } from "../modules/penilaian/penilaian.router";
 import { violationsRouter } from "../modules/violations/violations.router";
 import { activityRouter } from "../transport/activity.router";
 import { attendanceRouter } from "../transport/attendance.router";
+import { committeeBonusRouter } from "../transport/committee-bonus.router";
 import { dtRouter } from "../transport/dt.router";
 
 export const appRouter = router({
@@ -35,7 +36,7 @@ export const appRouter = router({
 	broadcast: broadcastRouter,
 	cleanDorm: cleanDormRouter,
 	cms: cmsRouter,
-	committee: committeeRouter,
+	committee: t.mergeRouters(committeeRouter, committeeBonusRouter),
 	dailyLog: dailyLogRouter,
 	dashboard: dashboardRouter,
 	dt: dtRouter,

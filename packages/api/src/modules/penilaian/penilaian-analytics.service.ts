@@ -11,7 +11,6 @@ import {
 	evaluationGformResponses,
 	evaluationPeriodEvents,
 	evaluationPeriods,
-	evaluationPointTransactions,
 	evaluationResultSnapshots,
 } from "@resora/db/schema/penilaian";
 import { TRPCError } from "@trpc/server";
@@ -38,6 +37,7 @@ import {
 	ownRecapSchema as ownSchema,
 	recapFilterSchema as recapSchema,
 } from "./penilaian.contracts";
+import type { PositionBonusItem } from "./penilaian-bonus";
 import type { UncategorizedEventReport } from "./penilaian-calculator";
 import { ensureActiveEvaluationPeriod } from "./penilaian-periods.service";
 import {
@@ -61,11 +61,13 @@ type ProjectedRecapMember = {
 	weeklyWeighted: number | null;
 	departmentWeighted: number | null;
 	gformWeighted: number | null;
+	/** Pedoman §8: one row per committee, already summed in positionBonus. */
+	positionBonus: number;
+	positionBonuses: PositionBonusItem[];
 	totalWeightedScore: number | null;
 	knownWeightedPartial: number;
 	completionPercentage: number;
 	attendancePointsTotal: number;
-	netAdjustmentPoints: number;
 	externalScoreAverage: number | null;
 	isComplete: boolean;
 	missingComponents: string[];
@@ -171,6 +173,16 @@ export function csvNumber(value: number) {
 	return String(Math.round(value * 10_000) / 10_000);
 }
 
+/** "Dormfest – Kadiv Acara (+5); …" for the export. */
+export function positionBonusSummary(items: readonly PositionBonusItem[]) {
+	return items
+		.map(
+			(item) =>
+				`${item.committeeName} – ${item.position === "PIC" ? "PIC" : `Kadiv ${item.divisionName}`} (+${csvNumber(item.points)})`,
+		)
+		.join("; ");
+}
+
 function roundDisplay(value: number | null): number | null {
 	if (value === null) return null;
 	return Math.round(value * 100) / 100;
@@ -198,7 +210,6 @@ async function loadMemberDetailedBreakdown(
 		member: ProjectedRecapMember;
 		departmentWeight?: number;
 		includeSensitive: boolean;
-		includeAllTxStatuses: boolean;
 	},
 ) {
 	const [
@@ -206,7 +217,6 @@ async function loadMemberDetailedBreakdown(
 		eventScores,
 		deptScores,
 		attendanceFallbacks,
-		pointTransactions,
 		gformResponses,
 	] = await Promise.all([
 		tx
@@ -254,18 +264,6 @@ async function loadMemberDetailedBreakdown(
 					eq(evaluationAttendanceFallbacks.targetUserId, params.targetUserId),
 				),
 			),
-		tx
-			.select()
-			.from(evaluationPointTransactions)
-			.where(
-				and(
-					eq(
-						evaluationPointTransactions.evaluationPeriodId,
-						params.evaluationPeriodId,
-					),
-					eq(evaluationPointTransactions.targetUserId, params.targetUserId),
-				),
-			),
 		params.includeSensitive
 			? tx
 					.select()
@@ -289,8 +287,6 @@ async function loadMemberDetailedBreakdown(
 				gformScoreAverage?: number | null;
 				resoraAttendancePoints?: number;
 				fallbackAttendancePoints?: number;
-				approvedAdditionPoints?: number;
-				approvedDeductionPoints?: number;
 				externalResponseCount?: number;
 		  }
 		| undefined;
@@ -321,7 +317,7 @@ async function loadMemberDetailedBreakdown(
 		{
 			commitment: number;
 			teamwork: number;
-			attitude: number;
+			communication: number;
 			contribution: number;
 			count: number;
 		}
@@ -330,13 +326,13 @@ async function loadMemberDetailedBreakdown(
 		const curr = eventIndicatorMap.get(row.periodEventId) ?? {
 			commitment: 0,
 			teamwork: 0,
-			attitude: 0,
+			communication: 0,
 			contribution: 0,
 			count: 0,
 		};
 		curr.commitment += row.commitment;
 		curr.teamwork += row.teamwork;
-		curr.attitude += row.attitude;
+		curr.communication += row.communication;
 		curr.contribution += row.contribution;
 		curr.count++;
 		eventIndicatorMap.set(row.periodEventId, curr);
@@ -360,7 +356,7 @@ async function loadMemberDetailedBreakdown(
 				? {
 						commitment: roundDisplay(ind.commitment / ind.count),
 						teamwork: roundDisplay(ind.teamwork / ind.count),
-						attitude: roundDisplay(ind.attitude / ind.count),
+						communication: roundDisplay(ind.communication / ind.count),
 						contribution: roundDisplay(ind.contribution / ind.count),
 					}
 				: null,
@@ -381,24 +377,20 @@ async function loadMemberDetailedBreakdown(
 			const len = rows.length;
 			const commitment = rows.reduce((s, r) => s + r.commitment, 0) / len;
 			const teamwork = rows.reduce((s, r) => s + r.teamwork, 0) / len;
-			const attitude = rows.reduce((s, r) => s + r.attitude, 0) / len;
+			const communication = rows.reduce((s, r) => s + r.communication, 0) / len;
 			const contribution = rows.reduce((s, r) => s + r.contribution, 0) / len;
-			const rawAvg = (commitment + teamwork + attitude + contribution) / 4;
+			const rawAvg = (commitment + teamwork + communication + contribution) / 4;
 			return {
 				quarterNumber,
 				evaluatorCount: len,
 				commitment: roundDisplay(commitment),
 				teamwork: roundDisplay(teamwork),
-				attitude: roundDisplay(attitude),
+				communication: roundDisplay(communication),
 				contribution: roundDisplay(contribution),
 				rawAverage: roundDisplay(rawAvg),
 				weightedScore: roundDisplay(rawAvg * departmentWeight),
 			};
 		});
-
-	const visibleTx = pointTransactions.filter(
-		(txRow) => params.includeAllTxStatuses || txRow.status === "APPROVED",
-	);
 
 	let evaluatorDetails: {
 		eventScores: Array<{
@@ -407,7 +399,7 @@ async function loadMemberDetailedBreakdown(
 			evaluatorName: string;
 			commitment: number;
 			teamwork: number;
-			attitude: number;
+			communication: number;
 			contribution: number;
 			averageScore: number | null;
 			comment: string | null;
@@ -418,7 +410,7 @@ async function loadMemberDetailedBreakdown(
 			evaluatorName: string;
 			commitment: number;
 			teamwork: number;
-			attitude: number;
+			communication: number;
 			contribution: number;
 			averageScore: number | null;
 			comment: string | null;
@@ -430,6 +422,7 @@ async function loadMemberDetailedBreakdown(
 			respondentKey: string;
 			respondentRole: string;
 			totalScore: number;
+			normalizedScore: number;
 			comment: string | null;
 		}>;
 	} | null = null;
@@ -447,10 +440,10 @@ async function loadMemberDetailedBreakdown(
 					evaluatorNames.get(r.evaluatorUserId) ?? r.evaluatorUserId,
 				commitment: r.commitment,
 				teamwork: r.teamwork,
-				attitude: r.attitude,
+				communication: r.communication,
 				contribution: r.contribution,
 				averageScore: roundDisplay(
-					(r.commitment + r.teamwork + r.attitude + r.contribution) / 4,
+					(r.commitment + r.teamwork + r.communication + r.contribution) / 4,
 				),
 				comment: r.comment,
 			})),
@@ -461,10 +454,10 @@ async function loadMemberDetailedBreakdown(
 					evaluatorNames.get(r.evaluatorUserId) ?? r.evaluatorUserId,
 				commitment: r.commitment,
 				teamwork: r.teamwork,
-				attitude: r.attitude,
+				communication: r.communication,
 				contribution: r.contribution,
 				averageScore: roundDisplay(
-					(r.commitment + r.teamwork + r.attitude + r.contribution) / 4,
+					(r.commitment + r.teamwork + r.communication + r.contribution) / 4,
 				),
 				comment: r.comment,
 			})),
@@ -475,6 +468,7 @@ async function loadMemberDetailedBreakdown(
 				respondentKey: r.respondentKey,
 				respondentRole: r.respondentRole,
 				totalScore: r.totalScore,
+				normalizedScore: roundDisplay(r.normalizedScore) ?? r.normalizedScore,
 				comment: r.comment,
 			})),
 		};
@@ -498,17 +492,6 @@ async function loadMemberDetailedBreakdown(
 			earnedPoints: fb.earnedPoints,
 			maxPoints: fb.maxPoints,
 		})),
-		approvedAdditionPoints: cb?.approvedAdditionPoints ?? 0,
-		approvedDeductionPoints: cb?.approvedDeductionPoints ?? 0,
-		pointTransactions: visibleTx.map((pt) => ({
-			id: pt.id,
-			transactionType: pt.transactionType,
-			points: pt.points,
-			category: pt.category,
-			reason: pt.reason,
-			occurredOn: pt.occurredOn,
-			status: pt.status,
-		})),
 		evaluatorDetails,
 	};
 }
@@ -526,6 +509,7 @@ export async function loadPeriodDataset(
 		version: number;
 		configVersion?: number;
 		performanceThreshold: number | null;
+		sidakMaxPoints: number;
 		weightsConfig?: EvaluationWeightsConfig;
 		evaluatorRulesConfig?: EvaluationRulesConfig;
 		finalizedAt: Date | null;
@@ -564,35 +548,47 @@ export async function loadPeriodDataset(
 			warnings: [],
 			periodBlockers: [],
 			uncategorizedEvents: [],
-			members: snapshots.map((snap) => ({
-				userId: snap.targetUserId,
-				nim: snap.snapshotNim,
-				name: snap.snapshotName,
-				departmentCode: snap.snapshotDepartmentCode,
-				positionCode: snap.snapshotPositionCode,
-				buildingCode: snap.snapshotBuildingCode,
-				buildingName: snap.snapshotBuildingName,
-				annualWeighted: snap.annualWeighted,
-				monthlyWeighted: snap.monthlyWeighted,
-				weeklyWeighted: snap.weeklyWeighted,
-				departmentWeighted: snap.departmentWeighted,
-				gformWeighted: snap.gformWeighted,
-				totalWeightedScore: snap.totalWeightedScore,
-				knownWeightedPartial: snap.totalWeightedScore,
-				completionPercentage: 100,
-				attendancePointsTotal: snap.attendancePointsTotal,
-				netAdjustmentPoints: snap.netAdjustmentPoints,
-				externalScoreAverage: snap.externalScoreAverage,
-				isComplete: true,
-				missingComponents: [],
-				thresholdStatus:
-					period.performanceThreshold !== null
-						? snap.totalWeightedScore >= period.performanceThreshold
-							? "MEMENUHI_STANDAR"
-							: "PERLU_PENINGKATAN"
-						: null,
-				componentBreakdown: snap.componentBreakdown,
-			})),
+			members: snapshots.map((snap) => {
+				// Snapshots from before the automatic lock were always complete.
+				const saved = snap.componentBreakdown as {
+					missingComponents?: string[];
+					completionPercentage?: number;
+					knownWeightedPartial?: number;
+				};
+				return {
+					userId: snap.targetUserId,
+					nim: snap.snapshotNim,
+					name: snap.snapshotName,
+					departmentCode: snap.snapshotDepartmentCode,
+					positionCode: snap.snapshotPositionCode,
+					buildingCode: snap.snapshotBuildingCode,
+					buildingName: snap.snapshotBuildingName,
+					annualWeighted: snap.annualWeighted,
+					monthlyWeighted: snap.monthlyWeighted,
+					weeklyWeighted: snap.weeklyWeighted,
+					departmentWeighted: snap.departmentWeighted,
+					gformWeighted: snap.gformWeighted,
+					positionBonus: snap.positionBonus,
+					positionBonuses: (snap.componentBreakdown?.positionBonuses ??
+						[]) as PositionBonusItem[],
+					totalWeightedScore: snap.totalWeightedScore,
+					knownWeightedPartial:
+						snap.totalWeightedScore ?? saved.knownWeightedPartial ?? 0,
+					completionPercentage: saved.completionPercentage ?? 100,
+					attendancePointsTotal: snap.attendancePointsTotal,
+					externalScoreAverage: snap.externalScoreAverage,
+					isComplete: snap.totalWeightedScore !== null,
+					missingComponents: saved.missingComponents ?? [],
+					thresholdStatus:
+						period.performanceThreshold !== null &&
+						snap.totalWeightedScore !== null
+							? snap.totalWeightedScore >= period.performanceThreshold
+								? "MEMENUHI_STANDAR"
+								: "PERLU_PENINGKATAN"
+							: null,
+					componentBreakdown: snap.componentBreakdown,
+				};
+			}),
 		};
 	}
 
@@ -617,11 +613,12 @@ export async function loadPeriodDataset(
 			weeklyWeighted: m.weeklyWeighted,
 			departmentWeighted: m.departmentWeighted,
 			gformWeighted: m.gformWeighted,
+			positionBonus: m.positionBonus,
+			positionBonuses: m.positionBonuses,
 			totalWeightedScore: m.totalWeightedScore,
 			knownWeightedPartial: m.knownWeightedPartial,
 			completionPercentage: m.completionPercentage,
 			attendancePointsTotal: m.attendancePointsTotal,
-			netAdjustmentPoints: m.netAdjustmentPoints,
 			externalScoreAverage: m.externalScoreAverage,
 			isComplete: m.isComplete,
 			missingComponents: m.missingComponents,
@@ -632,8 +629,6 @@ export async function loadPeriodDataset(
 				gformScoreAverage: m.gformScoreAverage,
 				resoraAttendancePoints: m.resoraAttendancePoints,
 				fallbackAttendancePoints: m.fallbackAttendancePoints,
-				approvedAdditionPoints: m.approvedAdditionPoints,
-				approvedDeductionPoints: m.approvedDeductionPoints,
 				externalResponseCount: m.externalResponseCount,
 			},
 		})),
@@ -773,8 +768,6 @@ export async function getEvaluationMemberDetail(
 				member,
 				departmentWeight: dataset.weightsConfig.department,
 				includeSensitive,
-				includeAllTxStatuses:
-					canViewPreFinalResults(live) && member.userId !== live.userId,
 			});
 			const { componentBreakdown: _cb, ...memberSummary } = member;
 
@@ -863,7 +856,6 @@ export async function getOwnEvaluationRecap(
 							departmentWeight: dataset.weightsConfig.department,
 							// Own personal recap never exposes evaluator identities or comments (FR-EVAL-027/036/A-9).
 							includeSensitive: false,
-							includeAllTxStatuses: false,
 						})
 					: null;
 				const ownSummary = own
@@ -1157,9 +1149,10 @@ export async function exportEvaluationRecapCsv(
 		"Event Mingguan (10%)",
 		"Departemen (25%)",
 		"GForm SR/Maba (50%)",
+		"Bonus Jabatan",
 		"Total Nilai Berbobot",
+		"Rincian Bonus Jabatan",
 		"Poin Kehadiran",
-		"Poin Bersih (+/-)",
 		"Evaluasi Eksternal",
 		"Status Ambang",
 	];
@@ -1178,9 +1171,10 @@ export async function exportEvaluationRecapCsv(
 				row.weeklyWeighted ?? "",
 				row.departmentWeighted ?? "",
 				row.gformWeighted ?? "",
+				row.positionBonus,
 				row.totalWeightedScore ?? "",
+				csvCell(positionBonusSummary(row.positionBonuses)),
 				row.attendancePointsTotal,
-				row.netAdjustmentPoints,
 				row.externalScoreAverage ?? "",
 				csvCell(row.thresholdStatus ?? "Belum ditetapkan"),
 			]
@@ -1310,13 +1304,14 @@ export async function getEvaluationDashboardSummary(
 						configVersion: period.configVersion ?? 1,
 						warnings: dataset.warnings,
 						finalScore: roundDisplay(
-							own.totalWeightedScore ?? own.knownWeightedPartial,
+							// A locked but incomplete member has no official total (§10.3).
+							own.totalWeightedScore ??
+								(dataset.provisional ? own.knownWeightedPartial : null),
 						),
 						totalWeightedScore: roundDisplay(own.totalWeightedScore),
 						knownWeightedPartial: roundDisplay(own.knownWeightedPartial) ?? 0,
 						completionPercentage: own.completionPercentage,
 						attendancePointsTotal: own.attendancePointsTotal,
-						netAdjustmentPoints: own.netAdjustmentPoints,
 						thresholdStatus: own.thresholdStatus,
 						components: {
 							annualWeighted: roundDisplay(own.annualWeighted),
@@ -1324,6 +1319,7 @@ export async function getEvaluationDashboardSummary(
 							weeklyWeighted: roundDisplay(own.weeklyWeighted),
 							departmentWeighted: roundDisplay(own.departmentWeighted),
 							gformWeighted: roundDisplay(own.gformWeighted),
+							positionBonus: own.positionBonus,
 							externalScoreAverage: roundDisplay(own.externalScoreAverage),
 						},
 					},
@@ -1356,6 +1352,14 @@ const EVALUATOR_SUBMISSION_ACTIONS = new Set([
 	"EVENT_SCORE_SUBMITTED",
 	"DEPARTMENT_SCORE_SUBMITTED",
 ]);
+
+/** Manual scores store the evaluator they were entered on behalf of. */
+function withoutEvaluator(state: unknown) {
+	if (!state || typeof state !== "object" || !("onBehalfOfUserId" in state))
+		return state;
+	const { onBehalfOfUserId: _hidden, ...rest } = state;
+	return rest;
+}
 
 /** Score submissions reveal who evaluated whom (D07: HCO/SUPERADMIN only). */
 export function isEvaluatorSubmissionAudit(action: string) {
@@ -1400,9 +1404,10 @@ export async function listEvaluationAudits(
 
 			const canSeeEvaluators = canViewCommentsAndEvaluatorIdentity(live);
 			return rows.map((row) => {
+				const evaluatorIsSecret =
+					!canSeeEvaluators || row.targetUserId === live.userId;
 				const hideEvaluator =
-					isEvaluatorSubmissionAudit(row.action) &&
-					(!canSeeEvaluators || row.targetUserId === live.userId);
+					isEvaluatorSubmissionAudit(row.action) && evaluatorIsSecret;
 				return {
 					...row,
 					actorUserId: hideEvaluator ? null : row.actorUserId,
@@ -1413,7 +1418,11 @@ export async function listEvaluationAudits(
 							: (names.get(row.actorUserId) ?? null),
 					evaluatorHidden: hideEvaluator,
 					beforeState: hideEvaluator ? null : row.beforeState,
-					afterState: hideEvaluator ? null : row.afterState,
+					afterState: hideEvaluator
+						? null
+						: evaluatorIsSecret
+							? withoutEvaluator(row.afterState)
+							: row.afterState,
 					targetName: row.targetUserId
 						? (names.get(row.targetUserId) ?? null)
 						: null,
@@ -1505,14 +1514,13 @@ export async function getAnnualEvaluationRecap(
 						evaluationPeriodId: string;
 						periodName: string;
 						quarterNumber: number | null;
-						totalWeightedScore: number;
+						/** Null = "Belum lengkap", excluded from the sum and average. */
+						totalWeightedScore: number | null;
 						attendancePointsTotal: number;
-						netAdjustmentPoints: number;
 					}>;
 					cumulativeWeightedScore: number;
 					averageWeightedScore: number;
 					cumulativeAttendancePoints: number;
-					cumulativeNetAdjustmentPoints: number;
 				}
 			>();
 
@@ -1532,36 +1540,35 @@ export async function getAnnualEvaluationRecap(
 					cumulativeWeightedScore: 0,
 					averageWeightedScore: 0,
 					cumulativeAttendancePoints: 0,
-					cumulativeNetAdjustmentPoints: 0,
 				};
 				entry.periodScores.push({
 					evaluationPeriodId: snap.evaluationPeriodId,
 					periodName: pMeta.name,
 					quarterNumber: pMeta.quarterNumber,
-					totalWeightedScore: roundDisplay(snap.totalWeightedScore) ?? 0,
+					totalWeightedScore: roundDisplay(snap.totalWeightedScore),
 					attendancePointsTotal: roundDisplay(snap.attendancePointsTotal) ?? 0,
-					netAdjustmentPoints: roundDisplay(snap.netAdjustmentPoints) ?? 0,
 				});
-				entry.cumulativeWeightedScore += snap.totalWeightedScore;
+				entry.cumulativeWeightedScore += snap.totalWeightedScore ?? 0;
 				entry.cumulativeAttendancePoints += snap.attendancePointsTotal;
-				entry.cumulativeNetAdjustmentPoints += snap.netAdjustmentPoints;
 				memberMap.set(snap.targetUserId, entry);
 			}
 
 			const members = [...memberMap.values()]
 				.map((m) => ({
 					...m,
+					scoredPeriods: m.periodScores.filter(
+						(p) => p.totalWeightedScore !== null,
+					).length,
+				}))
+				.map((m) => ({
+					...m,
 					cumulativeWeightedScore: roundDisplay(m.cumulativeWeightedScore) ?? 0,
 					averageWeightedScore:
-						m.periodScores.length > 0
-							? (roundDisplay(
-									m.cumulativeWeightedScore / m.periodScores.length,
-								) ?? 0)
+						m.scoredPeriods > 0
+							? (roundDisplay(m.cumulativeWeightedScore / m.scoredPeriods) ?? 0)
 							: 0,
 					cumulativeAttendancePoints:
 						roundDisplay(m.cumulativeAttendancePoints) ?? 0,
-					cumulativeNetAdjustmentPoints:
-						roundDisplay(m.cumulativeNetAdjustmentPoints) ?? 0,
 				}))
 				.sort(
 					(a, b) =>

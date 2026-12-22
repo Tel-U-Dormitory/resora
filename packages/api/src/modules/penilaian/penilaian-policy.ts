@@ -61,6 +61,12 @@ export function canManagePeriodGovernance(
 	);
 }
 
+// A-11 (22 Des 2026): membuka revisi dan mendelegasikan hak konfigurasi hanya untuk
+// KADEP HCO dan Superadmin; pemegang EVALUATION_SETUP_MANAGE tidak termasuk.
+export function canOpenEvaluationRevision(identity: Identity) {
+	return canManagePeriodGovernance(identity);
+}
+
 // D01: Routine HCO operations (view pre-final, GForm imports, attendance fallback).
 export function canManageRoutineEvaluation(identity: Identity) {
 	return hasSuperadminPrivilege(identity) || isActiveHcoMember(identity);
@@ -86,20 +92,6 @@ export function canViewFinalAllMembers(identity: Identity) {
 // restricted to active HCO members and SUPERADMIN (PM decision 2026-11-27).
 export function canViewCommentsAndEvaluatorIdentity(identity: Identity) {
 	return hasSuperadminPrivilege(identity) || isActiveHcoMember(identity);
-}
-
-// FR-EVAL-035: KADEP (including KADEP HCO) and SUPERADMIN propose point transactions.
-export function canProposePointTransaction(identity: Identity) {
-	return hasSuperadminPrivilege(identity) || isStructuralKadep(identity);
-}
-
-// FR-EVAL-035: HCO and Inti verify/approve point transactions (+ SUPERADMIN).
-export function canApprovePointTransaction(identity: Identity) {
-	return (
-		hasSuperadminPrivilege(identity) ||
-		isActiveHcoMember(identity) ||
-		isIntiMember(identity)
-	);
 }
 
 // FR-EVAL-021/027: Any active SR or authorized viewer can read/export within their scope.
@@ -414,6 +406,8 @@ export function deriveEventEvaluationCategory(event: {
 	title: string;
 	committeeName?: string | null;
 	activityClassification?: string | null;
+	/** Chosen when the event was made; keywords are only the fallback. */
+	evaluationCategory?: EvaluationEventCategory | "NONE" | null;
 }): EvaluationEventCategory | null {
 	if (
 		event.activityClassification &&
@@ -421,6 +415,8 @@ export function deriveEventEvaluationCategory(event: {
 	) {
 		return null;
 	}
+	if (event.evaluationCategory === "NONE") return null;
+	if (event.evaluationCategory) return event.evaluationCategory;
 	const haystack = `${event.title} ${event.committeeName ?? ""}`;
 	if (ANNUAL_CATEGORY_PATTERN.test(haystack)) return "ANNUAL";
 	if (MONTHLY_CATEGORY_PATTERN.test(haystack)) return "MONTHLY";

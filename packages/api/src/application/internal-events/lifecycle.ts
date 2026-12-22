@@ -6,9 +6,13 @@ import { type EventDraft, eventDraftSchema } from "../../contracts/attendance";
 
 import * as attendanceOperations from "../../modules/attendance/attendance.public";
 
-import { getCommitteeRoster } from "../../modules/committee/committee.public";
+import {
+	committeeBonusHolder,
+	getCommitteeRoster,
+} from "../../modules/committee/committee.public";
 import { getActiveDtDirectory } from "../../modules/dt/dt.public";
 
+import type { EventFact } from "../../modules/events/events.public";
 import * as eventOperations from "../../modules/events/events.public";
 import {
 	resolveCommitteeRoster,
@@ -45,6 +49,26 @@ export async function createEvent(
 	});
 }
 
+/** Changing the main event's category changes the bonus of its PIC and Kadiv. */
+export async function assertMainEventCategoryEditor(
+	tx: DatabaseTransaction,
+	event: EventFact,
+	category: EventFact["evaluationCategory"],
+	actorUserId: string,
+) {
+	if (
+		event.isCommitteeMainEvent &&
+		event.committeeId &&
+		category !== undefined &&
+		category !== event.evaluationCategory &&
+		(await committeeBonusHolder(tx, event.committeeId, actorUserId))
+	)
+		throw new TRPCError({
+			code: "FORBIDDEN",
+			message: "COMMITTEE_BONUS_SELF_EDIT_DENIED",
+		});
+}
+
 // Callers authorize the draft and validate/lock any committee before inserting.
 export async function insertInternalEventDraft(
 	tx: DatabaseTransaction,
@@ -79,7 +103,18 @@ export async function editDraft(
 		await assertEventScopeOperator(tx, identity, draft);
 		requireState(event.status, "DRAFT");
 		requireState(session.status, "INACTIVE");
-		await eventOperations.replaceDraftDetails(tx, eventId, draft);
+		await assertMainEventCategoryEditor(
+			tx,
+			event,
+			draft.evaluationCategory,
+			identity.userId,
+		);
+		await eventOperations.replaceDraftDetails(
+			tx,
+			eventId,
+			draft,
+			(event.committeeId ?? null) !== (draft.committeeId ?? null),
+		);
 		await attendanceOperations.configureInternalSession(
 			tx,
 			eventId,

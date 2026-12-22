@@ -176,21 +176,19 @@ const target = process.env.RESORA_PERMISSION_TEST_DB_URL;
 		test("catalog/admin API is protected; grant/revoke/regrant are audited and idempotent", async () => {
 			expect(await caller().identity.permissionCatalog()).toHaveLength(3);
 			expect((await permissions("member")).catalog[0]?.category).toBe("HCO");
-			expect((await permissions("nonhco")).catalog.map((p) => p.code)).toEqual([
-				"EVALUATION_SETUP_MANAGE",
-			]);
+			expect((await permissions("nonhco")).catalog).toEqual([]);
 			expect((await permissions("inactive")).catalog[0]?.category).toBe("HCO");
-			// KADEP HCO can inspect EVALUATION_SETUP_MANAGE catalog, but cannot manage ATTENDANCE_MANUAL_MANAGE.
+			// Pedoman §12: KADEP HCO delegates attendance and setup access, not manual scores.
 			expect(
 				(await caller("kadep").identity.permissionCatalog()).map((p) => p.code),
-			).toEqual(["EVALUATION_SETUP_MANAGE"]);
+			).toEqual(["ATTENDANCE_MANUAL_MANAGE", "EVALUATION_SETUP_MANAGE"]);
 			for (const key of ["member", "sekdep", "nonhco"]) {
 				await rejected(
 					caller(key).identity.permissionCatalog(),
 					"SUPERADMIN_REQUIRED",
 				);
 			}
-			for (const key of ["member", "sekdep", "kadep", "nonhco"]) {
+			for (const key of ["member", "sekdep", "nonhco"]) {
 				await rejected(
 					caller(key).identity.setAccountPermission({
 						userId: ids.member as string,
@@ -200,6 +198,22 @@ const target = process.env.RESORA_PERMISSION_TEST_DB_URL;
 					"SUPERADMIN_REQUIRED",
 				);
 			}
+			await rejected(
+				caller("kadep").identity.setAccountPermission({
+					userId: ids.member as string,
+					permissionCode: "EVALUATION_MANUAL_MANAGE",
+					enabled: true,
+				}),
+				"SUPERADMIN_REQUIRED",
+			);
+			for (const enabled of [true, false])
+				expect(
+					await caller("kadep").identity.setAccountPermission({
+						userId: ids.member as string,
+						permissionCode: "ATTENDANCE_MANUAL_MANAGE",
+						enabled,
+					}),
+				).toMatchObject({ changed: true });
 			await rejected(set("kadep", true), "PERMISSION_ALREADY_INTRINSIC");
 			for (const key of [
 				"nonhco",
@@ -223,14 +237,16 @@ const target = process.env.RESORA_PERMISSION_TEST_DB_URL;
 			}>(
 				sql`SELECT action,details,actor_user_id FROM account_audit_logs WHERE target_user_id=${ids.member} ORDER BY created_at,id`,
 			);
-			expect(audits.rows.map((row) => row.action)).toEqual([
-				"ACCOUNT_PERMISSION_GRANTED",
-				"ACCOUNT_PERMISSION_REVOKED",
-				"ACCOUNT_PERMISSION_GRANTED",
+			// The first pair is the KADEP HCO grant and revoke.
+			expect(
+				audits.rows.map((row) => `${row.action} ${row.actor_user_id}`),
+			).toEqual([
+				`ACCOUNT_PERMISSION_GRANTED ${ids.kadep}`,
+				`ACCOUNT_PERMISSION_REVOKED ${ids.kadep}`,
+				`ACCOUNT_PERMISSION_GRANTED ${ids.admin}`,
+				`ACCOUNT_PERMISSION_REVOKED ${ids.admin}`,
+				`ACCOUNT_PERMISSION_GRANTED ${ids.admin}`,
 			]);
-			expect(audits.rows.every((row) => row.actor_user_id === ids.admin)).toBe(
-				true,
-			);
 			expect(audits.rows[0]?.details).toEqual({
 				permissionCode: "ATTENDANCE_MANUAL_MANAGE",
 				before: { active: false },
@@ -359,9 +375,7 @@ const target = process.env.RESORA_PERMISSION_TEST_DB_URL;
 				effective: false,
 			});
 			const outside = await permissions("member");
-			expect(outside.catalog.map((p) => p.code)).toEqual([
-				"EVALUATION_SETUP_MANAGE",
-			]);
+			expect(outside.catalog).toEqual([]);
 			expect(outside.permission.label).toBe("Input & Koreksi Absensi Manual");
 			await rejected(set("member", true), "PERMISSION_TARGET_INELIGIBLE");
 			await rejected(
@@ -580,7 +594,7 @@ const target = process.env.RESORA_PERMISSION_TEST_DB_URL;
 				);
 			}
 		}, 20000);
-		test("A-9: EVALUATION_SETUP_MANAGE can be granted and revoked by KADEP HCO or Superadmin for any active SR department", async () => {
+		test("A-11: EVALUATION_SETUP_MANAGE can be granted and revoked by KADEP HCO or Superadmin for HCO members only", async () => {
 			// Non-KADEP HCO & non-HCO SR cannot administer EVALUATION_SETUP_MANAGE.
 			for (const key of ["member", "sekdep", "nonhco"]) {
 				await rejected(
@@ -601,6 +615,7 @@ const target = process.env.RESORA_PERMISSION_TEST_DB_URL;
 				"unassigned",
 				"gated",
 				"invalid",
+				"nonhco",
 			]) {
 				await rejected(
 					caller("kadep").identity.setAccountPermission({
@@ -621,15 +636,14 @@ const target = process.env.RESORA_PERMISSION_TEST_DB_URL;
 				"PERMISSION_ALREADY_INTRINSIC",
 			);
 
-			// KADEP HCO grants EVALUATION_SETUP_MANAGE to an active RND SR (non-HCO).
-			const beforeSession = await caller("nonhco").identity.session();
+			// KADEP HCO grants EVALUATION_SETUP_MANAGE to an active HCO member.
+			const beforeSession = await caller("sekdep").identity.session();
 			expect(beforeSession?.canManageEvaluationSetup).toBe(false);
-			expect(beforeSession?.canAccessPenilaianWorkspace).toBe(false);
 
 			const grantedByKadep = await caller(
 				"kadep",
 			).identity.setAccountPermission({
-				userId: ids.nonhco as string,
+				userId: ids.sekdep as string,
 				permissionCode: "EVALUATION_SETUP_MANAGE",
 				enabled: true,
 			});
@@ -640,7 +654,7 @@ const target = process.env.RESORA_PERMISSION_TEST_DB_URL;
 				),
 			).toMatchObject({ intrinsic: false, explicit: true, effective: true });
 
-			const afterSession = await caller("nonhco").identity.session();
+			const afterSession = await caller("sekdep").identity.session();
 			expect(afterSession?.canManageEvaluationSetup).toBe(true);
 			expect(afterSession?.canAccessPenilaianWorkspace).toBe(true);
 			expect(afterSession?.canManageInternalAttendanceManually).toBe(false);
@@ -649,31 +663,31 @@ const target = process.env.RESORA_PERMISSION_TEST_DB_URL;
 			const revokedByKadep = await caller(
 				"kadep",
 			).identity.setAccountPermission({
-				userId: ids.nonhco as string,
+				userId: ids.sekdep as string,
 				permissionCode: "EVALUATION_SETUP_MANAGE",
 				enabled: false,
 			});
 			expect(revokedByKadep.changed).toBe(true);
 			expect(
-				(await caller("nonhco").identity.session())?.canManageEvaluationSetup,
+				(await caller("sekdep").identity.session())?.canManageEvaluationSetup,
 			).toBe(false);
 
-			// Superadmin can also grant and revoke EVALUATION_SETUP_MANAGE for non-HCO SR.
+			// Superadmin can also grant and revoke EVALUATION_SETUP_MANAGE for an HCO member.
 			const grantedByAdmin = await caller(
 				"admin",
 			).identity.setAccountPermission({
-				userId: ids.nonhco as string,
+				userId: ids.sekdep as string,
 				permissionCode: "EVALUATION_SETUP_MANAGE",
 				enabled: true,
 			});
 			expect(grantedByAdmin.changed).toBe(true);
 			expect(
-				(await caller("nonhco").identity.session())?.canManageEvaluationSetup,
+				(await caller("sekdep").identity.session())?.canManageEvaluationSetup,
 			).toBe(true);
 			const revokedByAdmin = await caller(
 				"admin",
 			).identity.setAccountPermission({
-				userId: ids.nonhco as string,
+				userId: ids.sekdep as string,
 				permissionCode: "EVALUATION_SETUP_MANAGE",
 				enabled: false,
 			});
@@ -684,7 +698,7 @@ const target = process.env.RESORA_PERMISSION_TEST_DB_URL;
 				actor_user_id: string;
 				details: Record<string, unknown>;
 			}>(
-				sql`SELECT action, actor_user_id, details FROM account_audit_logs WHERE target_user_id=${ids.nonhco} AND details->>'permissionCode'='EVALUATION_SETUP_MANAGE' ORDER BY created_at, id`,
+				sql`SELECT action, actor_user_id, details FROM account_audit_logs WHERE target_user_id=${ids.sekdep} AND details->>'permissionCode'='EVALUATION_SETUP_MANAGE' ORDER BY created_at, id`,
 			);
 			expect(audits.rows.map((r) => [r.action, r.actor_user_id])).toEqual([
 				["ACCOUNT_PERMISSION_GRANTED", ids.kadep as string],

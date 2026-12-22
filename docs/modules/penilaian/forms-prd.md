@@ -1,5 +1,7 @@
 # PRD — Formulir Penilaian SR (P3-01 Sesama SR + P3-02 Maba ke SR)
 
+> **Revisi 22 Desember 2026 (A-11).** Jika dokumen ini berbeda dari [`pedoman-penilaian-by-hco.md`](./pedoman-penilaian-by-hco.md), pedoman yang berlaku. Jumlah soal kini fleksibel dan skor dikonversi ke skala 100; penyebutan tepat 20 atau 10 soal tidak berlaku lagi (terimplementasi pada Tahap 3). Status pengerjaan: [`rencana-revisi-pedoman.md`](./rencana-revisi-pedoman.md).
+
 **Modul induk:** P1-01 Penilaian & Analitik (`penilaian`) — kapabilitas baru `forms`  
 **Sumber:** tab `P3-01 Penilaian Sesama SR` (`FR-PEER-001`–`024`) dan `P3-02 Penilaian Maba ke SR` (`FR-MABA-001`–`024`) pada [FR Modul Sistem](https://docs.google.com/spreadsheets/d/1oDqX5oEaxT7wscJVUJHIsRL_y6rlSXeiVOiDTx2hr2Y/edit), dibaca 29 November 2026; [PRD Penilaian](prd.md); [Architecture](../../architecture.md); [ADR 0006](../../decisions/0006-modular-monolith.md); [spesifikasi mobile-native](../../design/mobile-native-spec.md).  
 **Status dokumen:** **Terimplementasi (MVP)** — `evaluation_forms`, `evaluation_form_questions`, `evaluation_form_responses`, route `/penilaian/isi`, dan tautan publik `/f/[token]` sudah terimplementasi pada DB, API (`penilaian.forms.*`), dan frontend. UAT produksi tetap memerlukan persetujuan PM terpisah.
@@ -88,7 +90,7 @@ Traceability ke tab P3 dicantumkan di kolom terakhir. Baris P3 yang tidak tercan
 | --- | --- | --- |
 | `FORM-01` | Lihat daftar formulir per periode evaluasi dengan status, audiens, jumlah respons, dan jendela waktu. | PEER-001, MABA-001 |
 | `FORM-02` | Buat formulir: judul, deskripsi, audiens, cakupan target, komponen tertaut, siklus, `opensAt`/`closesAt`. | PEER-013, MABA-011 |
-| `FORM-03` | Susun pertanyaan: tambah, ubah, hapus, urutkan, tandai wajib. Tersedia kerangka cepat **"20 skala (GForm SR/Maba)"** dan **"10 skala (Eksternal)"** berisi pertanyaan kosong untuk diisi HCO (pertanyaan resmi belum tersedia, `FR-MABA-004`). | MABA-023, PEER-006 |
+| `FORM-03` | Susun pertanyaan: tambah, ubah, hapus, urutkan, tandai wajib. Isi **Jumlah soal skala** (1–40; awalnya 20 untuk SR/Maba, 10 untuk Eksternal) lalu **Buat kerangka** berisi pertanyaan kosong untuk diisi HCO (pertanyaan resmi belum tersedia, `FR-MABA-004`). | MABA-023, PEER-006 |
 | `FORM-04` | Pratinjau formulir sebagaimana dilihat responden. | — |
 | `FORM-05` | Publikasikan, ubah tanggal tutup, tutup formulir. | PEER-012, MABA-009 |
 | `FORM-06` | Salin tautan publik (audiens eksternal) dan bagikan lewat share sheet ponsel. | MABA-001 |
@@ -216,7 +218,7 @@ Desktop memakai komponen yang sama dengan lebar konten maksimal.
 
 | ID | Skenario |
 | --- | --- |
-| **AC-F1** | HCO membuat formulir, menyusun pertanyaan, memublikasikan, dan menutupnya. Non-HCO ditolak di server. Formulir tertaut tidak bisa dipublikasikan tanpa tepat 20/10 pertanyaan skala wajib. |
+| **AC-F1** | HCO membuat formulir, menyusun pertanyaan, memublikasikan, dan menutupnya. Non-HCO ditolak di server. Formulir tertaut tidak bisa dipublikasikan tanpa minimal satu pertanyaan skala, dan semua pertanyaan skalanya harus wajib. |
 | **AC-F2** | SR mengisi formulir audiens SR hanya untuk target dalam cakupannya. Menilai diri sendiri, target di luar cakupan, jawaban wajib kosong, nilai di luar rentang, dan pengiriman ganda ditolak. |
 | **AC-F3** | Pengguna tanpa login dapat mengisi formulir eksternal lewat tautan saat formulir terbuka. Tautan formulir draft/tutup/tidak dikenal tidak membocorkan isi. Rate limit berlaku. |
 | **AC-F4** | Respons tertaut muncul di rekap P1-01 dengan total dan rata-rata yang sama seperti bila diimpor. Pengecualian respons mengubah rekap secara atomik dan tercatat di audit. Respons ditolak bila periode `FINAL`. |
@@ -242,7 +244,7 @@ Snapshot ini berasal dari penelusuran statis frontend `resora-v2`. Status Draft/
 ### 11.2 Membuat dan mengubah informasi formulir
 
 1. **Buat formulir** membuka bottom sheet. Isi judul (maksimum 160 karakter), deskripsi opsional (1.000), audiens SR login atau eksternal publik, peran responden, cakupan target, siklus 1–12, komponen tertaut, waktu buka dan tutup. Default formulir baru: SR, segedung, tidak ditautkan, siklus pertama, jendela sekitar tujuh hari.
-2. Audiens SR mengunci peran menjadi SR. Eksternal menyediakan Maba/ASUS/Ditmawa dan tidak menyediakan cakupan sedepartemen. Memilih komponen SR/Maba menyesuaikan cakupan segedung dan peran SR/Maba; komponen eksternal menyesuaikan audiens/peran ASUS atau Ditmawa.
+2. Audiens SR mengunci peran menjadi SR. Eksternal menyediakan Maba/ASUS/Ditmawa/KKA/Help Desk dan tidak menyediakan cakupan sedepartemen. Memilih komponen SR/Maba menyesuaikan cakupan segedung dan peran SR/Maba; komponen eksternal menyesuaikan audiens/peran ASUS, Ditmawa, KKA, atau Help Desk.
 3. Aturan kombinasi serta waktu tutup setelah waktu buka ditampilkan sebagai pesan validasi. Judul kosong ditolak saat submit; tombol simpan nonaktif saat validasi kombinasi gagal atau sedang menyimpan.
 4. Setelah API sukses, sheet tutup, daftar dimuat ulang, dan detail formulir baru dibuka untuk menambah pertanyaan. Error menampilkan toast dan sheet tetap dapat diperbaiki.
 5. Pada detail **Edit info** tersedia selama status bukan CLOSED dan periode bukan FINAL. Untuk DRAFT seluruh pengaturan dapat diubah. Untuk PUBLISHED, UI mengunci audiens/peran/cakupan/siklus/komponen/waktu buka; judul, deskripsi dan waktu tutup masih bisa diubah. **Batal** menutup tanpa mengirim mutasi.
@@ -257,7 +259,7 @@ Snapshot ini berasal dari penelusuran statis frontend `resora-v2`. Status Draft/
 2. Jenis Pilihan menyediakan dua opsi awal, tambah sampai sepuluh, dan penghapusan opsi. Saat menyimpan, judul wajib nonkosong dan pilihan perlu minimal dua opsi nonkosong; pelanggaran menghasilkan toast, tanpa penyimpanan.
 3. **Simpan Pertanyaan** menambah atau mengganti item lalu mengirim seluruh daftar pertanyaan ke API. Sheet editor ditutup setelah menyerahkan draft ke handler; jika mutasi gagal toast ditampilkan, tanpa klaim perubahan sudah tersimpan.
 4. Tombol naik/turun memindah satu posisi dan langsung menyimpan daftar; batas pertama/terakhir dan pending menonaktifkan arah terkait. **Edit** memuat nilai item ke sheet. **Hapus pertanyaan** langsung menyimpan daftar tanpa item itu, tanpa konfirmasi kedua.
-5. Tombol **20 skala (GForm SR/Maba)** atau **10 skala (Eksternal)** mengganti seluruh daftar dengan kerangka skala wajib, bukan menambahkan ke daftar lama. Judul indikator pada kerangka merupakan teks awal yang dapat diedit.
+5. Tombol **Buat kerangka** (memakai angka di **Jumlah soal skala**) mengganti seluruh daftar dengan kerangka skala wajib, bukan menambahkan ke daftar lama. Judul indikator pada kerangka merupakan teks awal yang dapat diedit.
 6. Sukses penyimpanan menampilkan toast dan refresh data. Jika daftar kosong, UI mengarahkan untuk menambah manual atau memakai kerangka. Saat bukan DRAFT, kontrol perubahan pertanyaan tidak ditampilkan. Kontrol pertanyaan memeriksa DRAFT; penguncian FINAL tidak diterapkan seragam pada semua tombol editor ini, sehingga validasi server tetap menentukan penerimaan.
 
 **Sumber:** [pengelola pertanyaan](../../../apps/web/src/features/penilaian/forms/forms-manager-panel.tsx), [sheet pertanyaan](../../../apps/web/src/features/penilaian/forms/question-editor-sheet.tsx), [kerangka skala](../../../apps/web/src/features/penilaian/forms/forms-ui.ts).
@@ -265,7 +267,7 @@ Snapshot ini berasal dari penelusuran statis frontend `resora-v2`. Status Draft/
 ### 11.4 Pratinjau, publikasi, tutup dan hapus draft
 
 1. **Pratinjau** membuka sheet dengan contoh target SR dan pertanyaan saat ini. Jawaban dimulai kosong; **Uji Validasi Kirim** menggunakan aturan pertanyaan wajib, lalu hanya menampilkan toast simulasi valid. Tidak ada respons yang dikirim ke server.
-2. Pada DRAFT, UI menampilkan **Syarat sebelum publikasi** bila belum valid. Minimal satu pertanyaan dan pilihan minimal dua opsi diperlukan. Komponen SR/Maba perlu tepat 20 skala wajib; komponen eksternal tepat 10 skala wajib, selain validasi pengaturan.
+2. Pada DRAFT, UI menampilkan **Syarat sebelum publikasi** bila belum valid. Minimal satu pertanyaan dan pilihan minimal dua opsi diperlukan. Formulir tertaut perlu minimal satu pertanyaan skala dan semuanya wajib, berapa pun jumlahnya, selain validasi pengaturan. Hasil ditampilkan pada skala 100.
 3. **Publikasikan** hanya muncul pada DRAFT dan periode bukan FINAL; nonaktif bila syarat belum terpenuhi atau pending. Setelah API sukses, status/detail dimuat ulang dan toast menyatakan formulir siap diisi.
 4. PUBLISHED menawarkan **Tutup formulir**. Klik pertama membuka peringatan bahwa formulir tidak dapat dibuka kembali; **Ya, tutup** mengirim mutasi, **Batal** membatalkan. Tidak ada flow buka ulang pada UI.
 5. DRAFT tanpa respons menawarkan **Hapus draft** dengan konfirmasi permanen **Ya, hapus**. Sukses menghapus pilihan detail dan kembali ke daftar. Tombol konfirmasi nonaktif selama mutasi.

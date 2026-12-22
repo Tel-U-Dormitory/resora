@@ -17,6 +17,17 @@ import {
 const periodId = "11111111-1111-4111-8111-111111111111";
 const scoreId = "22222222-2222-4222-8222-222222222222";
 
+const hcoMember: ActiveIdentity = {
+	userId: "hco-member",
+	actor: "SR",
+	nim: "1000000009",
+	isActive: true,
+	mustChangePassword: false,
+	isSuperadmin: false,
+	departmentCode: "HCO",
+	positionCode: "ANGGOTA",
+	buildingId: "b-1",
+};
 const hcoKadep: ActiveIdentity = {
 	userId: "hco-kadep",
 	actor: "SR",
@@ -120,7 +131,7 @@ test("calculatePeriodEvaluations matches Pedoman §10.2 exact worked example (15
 		targetUserId: target,
 		commitment: val,
 		teamwork: val,
-		attitude: val,
+		communication: val,
 		contribution: val,
 	});
 	const eventScores = [
@@ -148,7 +159,7 @@ test("calculatePeriodEvaluations matches Pedoman §10.2 exact worked example (15
 			targetUserId: "sr-1",
 			commitment: 90,
 			teamwork: 90,
-			attitude: 90,
+			communication: 90,
 			contribution: 90,
 		},
 		{
@@ -158,7 +169,7 @@ test("calculatePeriodEvaluations matches Pedoman §10.2 exact worked example (15
 			targetUserId: "sr-2",
 			commitment: 80,
 			teamwork: 80,
-			attitude: 80,
+			communication: 80,
 			contribution: 80,
 		},
 	];
@@ -167,19 +178,19 @@ test("calculatePeriodEvaluations matches Pedoman §10.2 exact worked example (15
 			sourceType: "SR_MABA" as const,
 			cycleNumber: 1,
 			targetUserId: "sr-1",
-			totalScore: 85,
+			normalizedScore: 85,
 		},
 		{
 			sourceType: "SR_MABA" as const,
 			cycleNumber: 1,
 			targetUserId: "sr-2",
-			totalScore: 80,
+			normalizedScore: 80,
 		},
 		{
 			sourceType: "EXTERNAL_ASUS_DITMAWA" as const,
 			cycleNumber: 1,
 			targetUserId: "sr-1",
-			totalScore: 42,
+			normalizedScore: 84,
 		},
 	];
 
@@ -194,7 +205,6 @@ test("calculatePeriodEvaluations matches Pedoman §10.2 exact worked example (15
 		attendanceByUserId: new Map([
 			["sr-1", { resoraPoints: 24.2, fallbackPoints: 8 }],
 		]),
-		adjustmentsByUserId: new Map([["sr-1", { additions: 20, deductions: 5 }]]),
 	});
 
 	expect(result.readinessStatus).toBe("SIAP_DIFINALISASI");
@@ -206,8 +216,7 @@ test("calculatePeriodEvaluations matches Pedoman §10.2 exact worked example (15
 	expect(sr1?.gformWeighted).toBe(42.5);
 	expect(sr1?.totalWeightedScore).toBe(158.5);
 	expect(sr1?.attendancePointsTotal).toBe(32.2);
-	expect(sr1?.netAdjustmentPoints).toBe(15);
-	expect(sr1?.externalScoreAverage).toBe(42);
+	expect(sr1?.externalScoreAverage).toBe(84);
 	expect(sr1?.thresholdStatus).toBeNull();
 });
 
@@ -236,13 +245,12 @@ test("calculatePeriodEvaluations marks missing mandatory components BELUM_LENGKA
 				targetUserId: "sr-1",
 				commitment: 100,
 				teamwork: 100,
-				attitude: 100,
+				communication: 100,
 				contribution: 100,
 			},
 		],
 		gformResponses: [], // Missing GForm SR/Maba
 		attendanceByUserId: new Map(),
-		adjustmentsByUserId: new Map(),
 	});
 
 	expect(result.readinessStatus).toBe("BELUM_LENGKAP");
@@ -342,6 +350,8 @@ test("finalizeEvaluationPeriod blocks incomplete periods and openRevision increm
 								{
 									id: periodId,
 									srPeriodId: "sr-p1",
+									startsOn: "2026-07-01",
+									endsOn: "2026-12-31",
 									status: "OPEN",
 									version: 1,
 									performanceThreshold: null,
@@ -352,7 +362,9 @@ test("finalizeEvaluationPeriod blocks incomplete periods and openRevision increm
 					if (selectCount === 2) {
 						return { orderBy: async () => [] };
 					}
-					return Promise.resolve([]);
+					return Object.assign(Promise.resolve([]), {
+						orderBy: async () => [],
+					});
 				},
 			}),
 		}),
@@ -399,7 +411,7 @@ test("finalizeEvaluationPeriod blocks incomplete periods and openRevision increm
 			scoreId,
 			commitment: 90,
 			teamwork: 90,
-			attitude: 90,
+			communication: 90,
 			contribution: 90,
 			reason: "Koreksi input",
 		}),
@@ -407,6 +419,14 @@ test("finalizeEvaluationPeriod blocks incomplete periods and openRevision increm
 		code: "CONFLICT",
 		message: "EVALUATION_FINALIZED_OPEN_REVISION_REQUIRED",
 	});
+
+	// A-11: anggota HCO (juga pemegang hak konfigurasi) tidak boleh membuka revisi.
+	await expect(
+		openEvaluationRevision(finalDb, hcoMember, {
+			evaluationPeriodId: periodId,
+			reason: "Harus ditolak",
+		}),
+	).rejects.toMatchObject({ code: "FORBIDDEN" });
 
 	const reopened = await openEvaluationRevision(finalDb, hcoKadep, {
 		evaluationPeriodId: periodId,
@@ -473,7 +493,7 @@ test("listCorrectableScores returns labeled items for KADEP HCO and hides scores
 														evaluatorUserId: "eval-1",
 														commitment: 80,
 														teamwork: 84,
-														attitude: 88,
+														communication: 88,
 														contribution: 92,
 													},
 												],
@@ -519,11 +539,7 @@ test("attendance and adjustment totals keep full precision (Pedoman §13.14)", (
 		attendanceByUserId: new Map([
 			["sr-p", { resoraPoints: 7 * 0.6, fallbackPoints: 1 / 3 }],
 		]),
-		adjustmentsByUserId: new Map([
-			["sr-p", { additions: 1 / 3, deductions: 0 }],
-		]),
 	});
 	const member = result.members[0];
 	expect(member?.attendancePointsTotal).toBe(7 * 0.6 + 1 / 3);
-	expect(member?.netAdjustmentPoints).toBe(1 / 3);
 });

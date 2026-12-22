@@ -11,7 +11,7 @@ export const EVALUATION_WEIGHTS = {
 export const EVALUATION_INDICATORS = [
 	"Komitmen",
 	"Teamwork",
-	"Sikap",
+	"Komunikasi",
 	"Kontribusi",
 ] as const;
 
@@ -130,6 +130,21 @@ export const evaluationRulesConfigSchema = z
 	})
 	.strict();
 
+/** Pedoman §10.3: the lock day and its reminders, counted from the end date. */
+export const evaluationLockScheduleSchema = z
+	.object({
+		enabled: z.boolean(),
+		daysAfterEnd: z.number().int().min(1).max(60),
+		reminderDays: z
+			.array(z.number().int().min(1).max(60))
+			.max(5)
+			.transform((days) => [...new Set(days)].sort((a, b) => a - b)),
+	})
+	.strict()
+	.refine((v) => v.reminderDays.every((day) => day <= v.daysAfterEnd), {
+		message: "EVALUATION_REMINDER_AFTER_LOCK",
+	});
+
 export const createEvaluationPeriodSchema = z
 	.object({
 		srPeriodId: z.uuid(),
@@ -191,8 +206,9 @@ export const updateEvaluationPeriodConfigSchema = z
 		name: plainEvaluationText(1, 120).optional(),
 		periodKind: z.enum(["QUARTERLY", "CUSTOM"]).optional(),
 		quarterNumber: z.number().int().min(1).max(12).nullable().optional(),
-		startsOn: isoDate.nullable().optional(),
-		endsOn: isoDate.nullable().optional(),
+		// Dates can move but never be cleared: the schedule depends on them.
+		startsOn: isoDate.optional(),
+		endsOn: isoDate.optional(),
 		sidakMaxPoints: z.number().finite().positive().max(100).optional(),
 		performanceThreshold: z
 			.number()
@@ -202,6 +218,7 @@ export const updateEvaluationPeriodConfigSchema = z
 			.nullable()
 			.optional(),
 		schedules: evaluationSchedulesSchema.optional(),
+		lockSchedule: evaluationLockScheduleSchema.optional(),
 		weightsConfig: evaluationWeightsConfigSchema.optional(),
 		evaluatorRulesConfig: evaluationRulesConfigSchema.optional(),
 		reason: plainEvaluationText(1, 500).default(
@@ -219,6 +236,7 @@ export const updateEvaluationPeriodConfigSchema = z
 			value.sidakMaxPoints !== undefined ||
 			value.performanceThreshold !== undefined ||
 			value.schedules !== undefined ||
+			value.lockSchedule !== undefined ||
 			value.weightsConfig !== undefined ||
 			value.evaluatorRulesConfig !== undefined,
 		{ message: "EVALUATION_PERIOD_UPDATE_EMPTY" },
@@ -278,7 +296,7 @@ export const upsertManualEvaluationScoreSchema = z
 		evaluatorUserId: z.string().trim().min(1).max(128).optional(),
 		commitment: indicatorScoreSchema,
 		teamwork: indicatorScoreSchema,
-		attitude: indicatorScoreSchema,
+		communication: indicatorScoreSchema,
 		contribution: indicatorScoreSchema,
 		comment: plainEvaluationText(1, 2000, true).nullable().optional(),
 		reason: plainEvaluationText(3, 500),
@@ -309,7 +327,7 @@ export const submitEventEvaluationSchema = z
 		targetUserId: z.string().trim().min(1).max(128),
 		commitment: indicatorScoreSchema,
 		teamwork: indicatorScoreSchema,
-		attitude: indicatorScoreSchema,
+		communication: indicatorScoreSchema,
 		contribution: indicatorScoreSchema,
 		comment: plainEvaluationText(1, 2000, true).nullable().optional(),
 	})
@@ -329,25 +347,66 @@ export const submitDepartmentEvaluationSchema = z
 		targetUserId: z.string().trim().min(1).max(128),
 		commitment: indicatorScoreSchema,
 		teamwork: indicatorScoreSchema,
-		attitude: indicatorScoreSchema,
+		communication: indicatorScoreSchema,
 		contribution: indicatorScoreSchema,
 		comment: plainEvaluationText(1, 2000, true).nullable().optional(),
 	})
 	.strict();
+
+/** Pedoman §6: KKA and Help Desk follow the same external evaluation rules. */
+export const externalRespondentRoles = [
+	"ASUS",
+	"DITMAWA",
+	"KKA",
+	"HELP_DESK",
+] as const;
+export const respondentRoleSchema = z.enum([
+	"SR",
+	"MABA",
+	...externalRespondentRoles,
+]);
+
+/** Accepts sheet spellings such as "help desk"; null when it is not a role. */
+export function parseRespondentRole(raw: string) {
+	const parsed = respondentRoleSchema.safeParse(
+		raw
+			.trim()
+			.toUpperCase()
+			.replace(/[\s-]+/g, "_")
+			.replace("HELPDESK", "HELP_DESK"),
+	);
+	return parsed.success ? parsed.data : null;
+}
 
 export const gformSourceTypeSchema = z.enum([
 	"SR_MABA",
 	"EXTERNAL_ASUS_DITMAWA",
 ]);
 
+/** Most scale questions one respondent form may hold (Pedoman §5.1: flexible). */
+export const GFORM_MAX_QUESTIONS = 40;
+
+/** Pedoman §5.3: sum of 1–5 answers on a 0–100 scale, for any question count. */
+export function normalizedGformScore(total: number, questionCount: number) {
+	return (total * 100) / (questionCount * 5);
+}
+
+/** Highest N among q1..qN / p1..pN headers; a gap then shows as a missing answer. */
+export function countQuestionHeaders(headers: string[]) {
+	return headers.reduce((highest, header) => {
+		const match = /^[qp](\d{1,3})$/i.exec(header.trim());
+		return Math.max(highest, match ? Number(match[1]) : 0);
+	}, 0);
+}
+
 export const gformImportRowSchema = z
 	.object({
 		rowNumber: z.number().int().min(1).max(10_000),
 		respondentKey: plainEvaluationText(1, 160),
-		respondentRole: z.enum(["SR", "MABA", "ASUS", "DITMAWA"]),
+		respondentRole: respondentRoleSchema,
 		targetNim: plainEvaluationText(1, 64),
 		buildingCode: plainEvaluationText(1, 32).nullable().optional(),
-		answers: z.array(z.number().finite()).min(1).max(20),
+		answers: z.array(z.number().finite()).max(GFORM_MAX_QUESTIONS),
 		comment: plainEvaluationText(1, 2000, true).nullable().optional(),
 	})
 	.strict();
@@ -358,6 +417,8 @@ export const previewGformImportSchema = z
 		sourceType: gformSourceTypeSchema,
 		cycleNumber: z.number().int().min(1).max(12).default(1),
 		sourceReference: plainEvaluationText(1, 160),
+		/** Questions on the source form; rows with fewer answers are incomplete. */
+		questionCount: z.number().int().min(1).max(GFORM_MAX_QUESTIONS),
 		rows: z.array(gformImportRowSchema).min(1).max(2000),
 	})
 	.strict();
@@ -447,41 +508,14 @@ export const listAttendancePointsSchema = z
 	})
 	.strict();
 
-export const proposePointTransactionSchema = z
-	.object({
-		evaluationPeriodId: z.uuid(),
-		targetUserId: z.string().trim().min(1).max(128),
-		transactionType: z.enum(["ADDITION", "DEDUCTION"]),
-		points: z.number().finite().positive().max(1000),
-		category: plainEvaluationText(1, 100),
-		reason: plainEvaluationText(1, 1000, true),
-		occurredOn: isoDate,
-	})
-	.strict();
-
-export const decidePointTransactionSchema = z
-	.object({
-		evaluationPeriodId: z.uuid(),
-		transactionId: z.uuid(),
-		decision: z.enum(["APPROVED", "REJECTED"]),
-		decisionNote: plainEvaluationText(1, 500, true).nullable().optional(),
-	})
-	.strict();
-
-export const listPointTransactionsSchema = z
-	.object({
-		evaluationPeriodId: z.uuid(),
-		targetUserId: z.string().trim().min(1).max(128).optional(),
-		status: z.enum(["PENDING", "APPROVED", "REJECTED"]).optional(),
-	})
-	.strict();
-
 export const finalizeEvaluationPeriodSchema = z
 	.object({
 		evaluationPeriodId: z.uuid(),
 		reason: plainEvaluationText(1, 500).default(
 			"Finalisasi hasil penilaian KPI periode",
 		),
+		/** Lock with "Belum lengkap" members once the period is over (§10.3). */
+		allowIncomplete: z.boolean().default(false),
 	})
 	.strict();
 
@@ -499,7 +533,7 @@ export const correctEvaluationScoreSchema = z
 		scoreId: z.uuid(),
 		commitment: indicatorScoreSchema,
 		teamwork: indicatorScoreSchema,
-		attitude: indicatorScoreSchema,
+		communication: indicatorScoreSchema,
 		contribution: indicatorScoreSchema,
 		reason: plainEvaluationText(1, 1000, true),
 	})
@@ -568,13 +602,16 @@ export function parseCsvLine(line: string): string[] {
 export function parseGformCsv(
 	csvText: string,
 	sourceType: z.infer<typeof gformSourceTypeSchema>,
-): Array<z.input<typeof gformImportRowSchema>> {
+): {
+	questionCount: number;
+	rows: Array<z.input<typeof gformImportRowSchema>>;
+} {
 	const lines = csvText
 		.replace(/\r\n/g, "\n")
 		.replace(/\r/g, "\n")
 		.split("\n")
 		.filter((line) => line.trim().length > 0);
-	if (lines.length < 2) return [];
+	if (lines.length < 2) return { questionCount: 0, rows: [] };
 	const header = parseCsvLine(lines[0] ?? "").map((h) => h.toLowerCase());
 	const col = (names: string[]) =>
 		names.map((n) => header.indexOf(n)).find((idx) => idx >= 0) ?? -1;
@@ -588,21 +625,16 @@ export function parseGformCsv(
 	const targetIdx = col(["target_nim", "nim_target", "nim"]);
 	const buildingIdx = col(["building_code", "gedung"]);
 	const commentIdx = col(["comment", "komentar", "feedback"]);
-	const questionCount = sourceType === "SR_MABA" ? 20 : 10;
+	const questionCount = countQuestionHeaders(header);
 	const qIndices = Array.from({ length: questionCount }, (_, idx) =>
 		col([`q${idx + 1}`, `p${idx + 1}`]),
 	);
 
-	return lines.slice(1).map((line, index) => {
+	const rows = lines.slice(1).map((line, index) => {
 		const cells = parseCsvLine(line);
-		const rawRole = (cells[roleIdx] ?? "").toUpperCase();
-		const role = (
-			["SR", "MABA", "ASUS", "DITMAWA"].includes(rawRole)
-				? rawRole
-				: sourceType === "SR_MABA"
-					? "MABA"
-					: "ASUS"
-		) as "SR" | "MABA" | "ASUS" | "DITMAWA";
+		const role =
+			parseRespondentRole(cells[roleIdx] ?? "") ??
+			(sourceType === "SR_MABA" ? "MABA" : "ASUS");
 		const answers = qIndices
 			.map((idx) => (idx >= 0 ? Number(cells[idx]) : Number.NaN))
 			.filter((n) => Number.isFinite(n));
@@ -619,16 +651,20 @@ export function parseGformCsv(
 			comment: comment || null,
 		};
 	});
+	return { questionCount, rows };
 }
 
 export const sheetColumnMappingSchema = z
 	.object({
 		respondentKeyColumn: plainEvaluationText(1, 120),
 		respondentRoleColumn: plainEvaluationText(1, 120).nullable().default(null),
-		defaultRespondentRole: z.enum(["SR", "MABA", "ASUS", "DITMAWA"]),
+		defaultRespondentRole: respondentRoleSchema,
 		targetNimColumn: plainEvaluationText(1, 120),
 		buildingCodeColumn: plainEvaluationText(1, 120).nullable().default(null),
-		questionColumns: z.array(plainEvaluationText(1, 120)).max(20).default([]),
+		questionColumns: z
+			.array(plainEvaluationText(1, 120))
+			.max(GFORM_MAX_QUESTIONS)
+			.default([]),
 		commentColumn: plainEvaluationText(1, 120).nullable().default(null),
 	})
 	.strict();

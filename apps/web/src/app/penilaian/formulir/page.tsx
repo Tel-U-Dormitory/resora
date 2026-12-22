@@ -41,7 +41,7 @@ import { notify } from "@/lib/notify";
 import { trpc } from "@/utils/trpc";
 
 type Audience = "SR" | "EXTERNAL";
-type RespondentRole = "SR" | "MABA" | "ASUS" | "DITMAWA";
+type RespondentRole = "SR" | "MABA" | "ASUS" | "DITMAWA" | "KKA" | "HELP_DESK";
 type TargetScope = "BUILDING" | "DEPARTMENT" | "ALL";
 type LinkedComponent = "NONE" | "SR_MABA" | "EXTERNAL_ASUS_DITMAWA";
 
@@ -107,6 +107,8 @@ const ROLE_LABEL: Record<string, string> = {
 	MABA: "Maba",
 	ASUS: "ASUS",
 	DITMAWA: "Ditmawa",
+	KKA: "KKA",
+	HELP_DESK: "Help Desk",
 };
 
 export default function PenilaianFormulirPage() {
@@ -592,11 +594,11 @@ export default function PenilaianFormulirPage() {
 							onChange={(e) => {
 								const next = e.target.value as Audience;
 								setNewAudience(next);
-								if (next === "SR") {
-									setNewRole("SR");
-								} else {
+								if (next === "EXTERNAL") {
 									setNewRole("MABA");
 									if (newScope === "DEPARTMENT") setNewScope("BUILDING");
+								} else {
+									setNewRole("SR");
 								}
 							}}
 							options={[
@@ -613,13 +615,15 @@ export default function PenilaianFormulirPage() {
 							value={newRole}
 							onChange={(e) => setNewRole(e.target.value as RespondentRole)}
 							options={
-								newAudience === "SR"
-									? [{ value: "SR", label: "Sesama SR" }]
-									: [
+								newAudience === "EXTERNAL"
+									? [
 											{ value: "MABA", label: "Mahasiswa Baru (Maba)" },
 											{ value: "ASUS", label: "Asrama / ASUS" },
 											{ value: "DITMAWA", label: "Ditmawa" },
+											{ value: "KKA", label: "KKA" },
+											{ value: "HELP_DESK", label: "Help Desk" },
 										]
+									: [{ value: "SR", label: "Sesama SR" }]
 							}
 						/>
 						<SelectField
@@ -629,9 +633,9 @@ export default function PenilaianFormulirPage() {
 							onChange={(e) => setNewScope(e.target.value as TargetScope)}
 							options={[
 								{ value: "BUILDING", label: "SR segedung" },
-								...(newAudience === "SR"
-									? [{ value: "DEPARTMENT", label: "SR sedepartemen" }]
-									: []),
+								...(newAudience === "EXTERNAL"
+									? []
+									: [{ value: "DEPARTMENT", label: "SR sedepartemen" }]),
 								{ value: "ALL", label: "Semua SR aktif" },
 							]}
 						/>
@@ -643,10 +647,10 @@ export default function PenilaianFormulirPage() {
 								setNewComponent(e.target.value as LinkedComponent)
 							}
 							options={[
-								{ value: "SR_MABA", label: "GForm SR/Maba (50% · 20 skala)" },
+								{ value: "SR_MABA", label: "GForm SR/Maba (50%)" },
 								{
 									value: "EXTERNAL_ASUS_DITMAWA",
-									label: "Evaluasi Eksternal (10 skala)",
+									label: "Evaluasi eksternal (di luar nilai total)",
 								},
 								{ value: "NONE", label: "Tidak ditautkan (survei lepas)" },
 							]}

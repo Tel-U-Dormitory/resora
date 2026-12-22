@@ -24,6 +24,13 @@ export const rosterSchema = z
 export const reasonSchema = z.string().trim().min(1).max(2000);
 export const eventIdSchema = z.object({ eventId: z.uuid() }).strict();
 
+/** Pedoman §10.3.6; NONE marks a meeting or briefing that is never scored. */
+export const evaluationCategorySchema = z.enum([
+	"ANNUAL",
+	"MONTHLY",
+	"WEEKLY",
+	"NONE",
+]);
 export const eventDetailsShape = {
 	title: z.string().trim().min(1).max(200),
 	description: z.string().max(5000).default(""),
@@ -32,6 +39,8 @@ export const eventDetailsShape = {
 	rosterCriteria: rosterSchema,
 	organizationContext: z.enum(["SR", "COMMITTEE"]).optional(),
 	committeeId: z.uuid().nullable().optional(),
+	/** Omitted = keep what is stored; null = not chosen yet. */
+	evaluationCategory: evaluationCategorySchema.nullable().optional(),
 };
 const eventDetailsSchema = z.object(eventDetailsShape).strict();
 export type EventDetails = z.output<typeof eventDetailsSchema>;

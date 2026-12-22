@@ -29,9 +29,18 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { Route } from "next";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import * as React from "react";
+import { useAccess } from "@/components/providers";
 import { adminErrorMessage } from "@/lib/admin-errors";
 import { notify } from "@/lib/notify";
+import { hasPermission } from "@/lib/rbac";
 import { trpc } from "@/utils/trpc";
+import {
+	BonusCard,
+	type BonusDraft,
+	BonusField,
+	BonusSheet,
+	parseBonus,
+} from "./bonus-fields";
 import {
 	AddMembersSheet,
 	type CommitteeMember,
@@ -56,6 +65,8 @@ export function CommitteeDetail({
 	const pathname = usePathname();
 	const searchParams = useSearchParams();
 	const queryClient = useQueryClient();
+	const { access } = useAccess();
+	const canSetBonus = hasPermission(access, "penilaian.setup");
 	const view: View =
 		searchParams.get("tampil") === "anggota" ? "anggota" : "divisi";
 	const detail = useQuery({
@@ -69,6 +80,7 @@ export function CommitteeDetail({
 	const refresh = () => queryClient.invalidateQueries();
 
 	const update = useMutation(trpc.committee.update.mutationOptions());
+	const updateBonus = useMutation(trpc.committee.updateBonus.mutationOptions());
 	const remove = useMutation(trpc.committee.delete.mutationOptions());
 	const createDivision = useMutation(
 		trpc.committee.createDivision.mutationOptions(),
@@ -91,9 +103,11 @@ export function CommitteeDetail({
 	const [name, setName] = React.useState("");
 	const [description, setDescription] = React.useState("");
 	const [confirmDelete, setConfirmDelete] = React.useState(false);
+	const [bonusOpen, setBonusOpen] = React.useState(false);
 	const [divisionDraft, setDivisionDraft] = React.useState<{
 		id: string | null;
 		name: string;
+		kadivBonus?: BonusDraft;
 	} | null>(null);
 	const [divisionDelete, setDivisionDelete] = React.useState<{
 		id: string;
@@ -245,6 +259,21 @@ export function CommitteeDetail({
 	);
 
 	const hasDivisions = data.divisions.length > 0;
+	const defaultKadiv = data.category
+		? data.bonusDefaults[data.category].KADIV
+		: 0;
+	/** Isian divisi baru; bonus hanya dikirim bila HCO mengubah bawaannya. */
+	const kadivBonus = parseBonus(
+		divisionDraft?.kadivBonus ?? null,
+		defaultKadiv,
+	);
+	const newDivision = (trimmed: string) => ({
+		committeeId,
+		name: trimmed,
+		...(kadivBonus.ok && kadivBonus.value !== null
+			? { kadivBonus: kadivBonus.value }
+			: {}),
+	});
 
 	return (
 		<div
@@ -322,6 +351,20 @@ export function CommitteeDetail({
 				menuLabel="Aksi kepanitiaan"
 				testId="committee-header"
 			/>
+
+			{hasDivisions && view === "divisi" && !term && (
+				<BonusCard
+					data={data}
+					onEdit={
+						canSetBonus
+							? () => {
+									setError(null);
+									setBonusOpen(true);
+								}
+							: undefined
+					}
+				/>
+			)}
 
 			{!hasDivisions ? (
 				<Card>
@@ -540,6 +583,22 @@ export function CommitteeDetail({
 				}}
 			/>
 
+			{bonusOpen && (
+				<BonusSheet
+					data={data}
+					saving={updateBonus.isPending}
+					error={error}
+					onClose={() => setBonusOpen(false)}
+					onSave={async (input) => {
+						const ok = await run(
+							() => updateBonus.mutateAsync({ committeeId, ...input }),
+							"Bonus jabatan disimpan.",
+						);
+						if (ok) setBonusOpen(false);
+					}}
+				/>
+			)}
+
 			{/* Ubah kepanitiaan */}
 			<Sheet
 				open={editOpen}
@@ -623,12 +682,9 @@ export function CommitteeDetail({
 								onClick={async () => {
 									const trimmed = divisionDraft?.name.trim();
 									if (!trimmed) return setError("Nama divisi wajib diisi.");
+									if (!kadivBonus.ok) return;
 									const ok = await run(
-										() =>
-											createDivision.mutateAsync({
-												committeeId,
-												name: trimmed,
-											}),
+										() => createDivision.mutateAsync(newDivision(trimmed)),
 										`Divisi ${trimmed} ditambahkan.`,
 									);
 									if (ok) setDivisionDraft({ id: null, name: "" });
@@ -647,6 +703,7 @@ export function CommitteeDetail({
 							onClick={async () => {
 								if (!divisionDraft?.name.trim())
 									return setError("Nama divisi wajib diisi.");
+								if (!kadivBonus.ok) return;
 								const trimmed = divisionDraft.name.trim();
 								const ok = await run(
 									() =>
@@ -656,10 +713,7 @@ export function CommitteeDetail({
 													divisionId: divisionDraft.id,
 													name: trimmed,
 												})
-											: createDivision.mutateAsync({
-													committeeId,
-													name: trimmed,
-												}),
+											: createDivision.mutateAsync(newDivision(trimmed)),
 									"Divisi disimpan.",
 								);
 								if (ok) setDivisionDraft(null);
@@ -681,6 +735,19 @@ export function CommitteeDetail({
 							)
 						}
 					/>
+					{canSetBonus && divisionDraft && !divisionDraft.id && (
+						<BonusField
+							label="Bonus Kadiv"
+							draft={divisionDraft.kadivBonus ?? null}
+							fallback={defaultKadiv}
+							onChange={(next) =>
+								setDivisionDraft((cur) =>
+									cur ? { ...cur, kadivBonus: next } : cur,
+								)
+							}
+							testId="division-kadiv-bonus"
+						/>
+					)}
 					{error && (
 						<p
 							role="alert"

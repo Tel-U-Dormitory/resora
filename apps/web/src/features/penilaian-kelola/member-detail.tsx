@@ -3,12 +3,15 @@
 import { Badge } from "@resora/ui/components/badge";
 import { Segmented } from "@resora/ui/components/segmented";
 import * as React from "react";
+import { positionBonusLabel } from "@/lib/position-bonus";
 import {
 	EvaluatorDetails,
 	type EvaluatorDetailsData,
 } from "./evaluator-details";
 
 export interface MemberDetailProps {
+	/** Periode terkunci: SR tanpa total tampil "Belum lengkap". */
+	isLocked: boolean;
 	member: {
 		totalWeightedScore: number | null;
 		knownWeightedPartial: number | null;
@@ -18,8 +21,11 @@ export interface MemberDetailProps {
 		weeklyWeighted: number | null;
 		departmentWeighted: number | null;
 		gformWeighted: number | null;
+		positionBonus: number;
+		positionBonuses: (Parameters<typeof positionBonusLabel>[0] & {
+			committeeId: string;
+		})[];
 		attendancePointsTotal: number;
-		netAdjustmentPoints: number;
 		externalScoreAverage: number | null;
 		detailed: { evaluatorDetails?: EvaluatorDetailsData | null };
 	};
@@ -52,11 +58,14 @@ function ValueList({
  * Isi lembar detail satu SR. Angka dan komentar penilai dipisah tab agar
  * komentar (dan pencariannya) tidak tersembunyi di bawah daftar nilai.
  */
-export function MemberDetail({ member, formatScore }: MemberDetailProps) {
+export function MemberDetail({
+	isLocked,
+	member,
+	formatScore,
+}: MemberDetailProps) {
 	const [view, setView] = React.useState<"nilai" | "penilai">("nilai");
 	// Privasi A-9/D07: evaluatorDetails HANYA dikirim backend untuk HCO/Superadmin pada SR lain.
 	const evaluators = member.detailed.evaluatorDetails;
-	const adjustment = member.netAdjustmentPoints;
 
 	return (
 		<div
@@ -87,7 +96,7 @@ export function MemberDetail({ member, formatScore }: MemberDetailProps) {
 					<div className="flex flex-col gap-1">
 						<div className="flex items-center justify-between gap-2">
 							<p className="rs-text-caption text-[var(--rs-ink-muted)]">
-								{member.totalWeightedScore !== null
+								{isLocked || member.totalWeightedScore !== null
 									? "Total nilai berbobot"
 									: "Nilai berbobot sementara"}
 							</p>
@@ -98,9 +107,11 @@ export function MemberDetail({ member, formatScore }: MemberDetailProps) {
 							)}
 						</div>
 						<p className="rs-text-stat rs-tabular text-[var(--rs-ink)]">
-							{formatScore(
-								member.totalWeightedScore ?? member.knownWeightedPartial,
-							)}
+							{isLocked && member.totalWeightedScore === null
+								? "Belum lengkap"
+								: formatScore(
+										member.totalWeightedScore ?? member.knownWeightedPartial,
+									)}
 						</p>
 					</div>
 					<ValueList
@@ -110,8 +121,25 @@ export function MemberDetail({ member, formatScore }: MemberDetailProps) {
 							["Event Mingguan", formatScore(member.weeklyWeighted)],
 							["Departemen", formatScore(member.departmentWeighted)],
 							["GForm SR & Maba", formatScore(member.gformWeighted)],
+							["Bonus jabatan", formatScore(member.positionBonus)],
 						]}
 					/>
+					{member.positionBonuses.length > 0 && (
+						<ul
+							className="flex flex-col gap-1"
+							aria-label="Rincian bonus jabatan"
+							data-testid="kelola-bonus-detail"
+						>
+							{member.positionBonuses.map((item) => (
+								<li
+									key={item.committeeId}
+									className="rs-text-meta text-[var(--rs-ink-muted)]"
+								>
+									{positionBonusLabel(item)}
+								</li>
+							))}
+						</ul>
+					)}
 					<section aria-label="Di luar nilai berbobot">
 						<h3 className="rs-text-label text-[var(--rs-ink-muted)]">
 							Di luar nilai berbobot
@@ -119,10 +147,6 @@ export function MemberDetail({ member, formatScore }: MemberDetailProps) {
 						<ValueList
 							rows={[
 								["Poin kehadiran", String(member.attendancePointsTotal)],
-								[
-									"Penyesuaian poin",
-									adjustment > 0 ? `+${adjustment}` : String(adjustment),
-								],
 								[
 									"Evaluasi eksternal",
 									formatScore(member.externalScoreAverage),

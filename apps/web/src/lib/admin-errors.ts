@@ -7,6 +7,14 @@ const MESSAGES: Record<string, string> = {
 		"Anggota itu tidak aktif atau tidak memenuhi syarat.",
 	COMMITTEE_REFERENCE_IN_USE:
 		"Masih dipakai kegiatan atau penilaian, jadi tidak bisa dihapus.",
+	COMMITTEE_BONUS_MANAGE_REQUIRED:
+		"Bonus jabatan hanya bisa diatur Kadep HCO, Superadmin, atau anggota HCO yang diberi akses.",
+	COMMITTEE_BONUS_SELF_EDIT_DENIED:
+		"Kamu tidak bisa mengubah bonus jabatanmu sendiri. Minta HCO lain.",
+	COMMITTEE_MAIN_EVENT_INVALID:
+		"Event itu tidak bisa menjadi event utama. Pilih event lain.",
+	EVALUATION_PERIOD_FINALIZED:
+		"Periode penilaiannya sudah terkunci. Buka revisi dulu untuk mengubahnya.",
 	COMMITTEE_ACCESS_DENIED: "Akun ini tidak berhak mengelola kepanitiaan.",
 	EVALUATION_MANUAL_MANAGE_REQUIRED:
 		"Master jabatan hanya bisa diubah pemegang hak konfigurasi penilaian.",

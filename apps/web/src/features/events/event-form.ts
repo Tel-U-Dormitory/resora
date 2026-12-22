@@ -32,8 +32,21 @@ export const STEP_LABELS: Record<StepId, string> = {
 	tinjau: "Tinjau",
 };
 
+/** Pedoman §10.3.6; "" = belum dipilih, NONE = rapat/briefing (tidak dinilai). */
+export type EventCategoryChoice = "" | "ANNUAL" | "MONTHLY" | "WEEKLY" | "NONE";
+export const EVENT_CATEGORY_LABELS: Record<
+	Exclude<EventCategoryChoice, "">,
+	string
+> = {
+	ANNUAL: "Tahunan",
+	MONTHLY: "Bulanan",
+	WEEKLY: "Mingguan",
+	NONE: "Rapat atau briefing (tidak dinilai)",
+};
+
 export interface EventFormState {
 	title: string;
+	category: EventCategoryChoice;
 	description: string;
 	startDate: string;
 	startTime: string;
@@ -58,6 +71,7 @@ export interface EventFormState {
 
 export type FieldKey =
 	| "title"
+	| "category"
 	| "description"
 	| "startsAt"
 	| "endsAt"
@@ -73,6 +87,7 @@ export type FormErrors = Partial<Record<FieldKey, string>>;
 
 export const STEP_OF_FIELD: Record<FieldKey, StepId> = {
 	title: "info",
+	category: "info",
 	description: "info",
 	startsAt: "jadwal",
 	endsAt: "jadwal",
@@ -119,6 +134,7 @@ export function createInitialForm(scope: EventScope): EventFormState {
 	const end = toWibParts(new Date(Date.now() + 3 * 60 * 60_000));
 	return {
 		title: "",
+		category: scope === "dt" ? "NONE" : "",
 		description: "",
 		startDate: start.date,
 		startTime: start.time,
@@ -143,33 +159,37 @@ export function createInitialForm(scope: EventScope): EventFormState {
 }
 
 /** Bentuk detail server (`attendance.detail`) → state formulir. */
-export function formFromDetail(detail: {
-	event: {
-		title: string;
-		description: string | null;
-		startsAt: string | Date;
-		endsAt: string | Date;
-		organizationContext?: string | null;
-		committeeId?: string | null;
-		rosterCriteria: {
-			allSr: boolean;
-			allDt?: boolean;
-			inti: boolean;
-			kadep: boolean;
-			departments: string[];
-			individuals: string[];
-			include: string[];
-			exclude: string[];
+export function formFromDetail(
+	detail: {
+		event: {
+			title: string;
+			description: string | null;
+			startsAt: string | Date;
+			endsAt: string | Date;
+			organizationContext?: string | null;
+			committeeId?: string | null;
+			evaluationCategory?: Exclude<EventCategoryChoice, ""> | null;
+			rosterCriteria: {
+				allSr: boolean;
+				allDt?: boolean;
+				inti: boolean;
+				kadep: boolean;
+				departments: string[];
+				individuals: string[];
+				include: string[];
+				exclude: string[];
+			} | null;
+		};
+		session: {
+			centerLat: number | string;
+			centerLng: number | string;
+			geofenceRadiusM: number;
+			lateGraceMinutes: number;
+			qrTtlMinutes: number;
 		} | null;
-	};
-	session: {
-		centerLat: number | string;
-		centerLng: number | string;
-		geofenceRadiusM: number;
-		lateGraceMinutes: number;
-		qrTtlMinutes: number;
-	} | null;
-}): EventFormState {
+	},
+	scope: EventScope = "internal",
+): EventFormState {
 	const start = toWibParts(detail.event.startsAt);
 	const end = toWibParts(detail.event.endsAt);
 	const criteria = detail.event.rosterCriteria;
@@ -180,6 +200,7 @@ export function formFromDetail(detail: {
 		Math.abs(lng - DORM_HALL.lng) < 1e-7;
 	return {
 		title: detail.event.title,
+		category: detail.event.evaluationCategory ?? (scope === "dt" ? "NONE" : ""),
 		description: detail.event.description ?? "",
 		startDate: start.date,
 		startTime: start.time,
@@ -230,6 +251,7 @@ export interface DraftPayload {
 	startsAt: string;
 	endsAt: string;
 	organizationContext: AudienceKind;
+	evaluationCategory: Exclude<EventCategoryChoice, ""> | null;
 	committeeId: string | null;
 	rosterCriteria: {
 		allSr: boolean;
@@ -256,6 +278,7 @@ export function validateForm(form: EventFormState): FormErrors {
 	if (!form.title.trim()) errors.title = "Judul kegiatan wajib diisi.";
 	else if (form.title.trim().length > 200)
 		errors.title = "Judul maksimal 200 karakter.";
+	if (!form.category) errors.category = "Pilih kategori kegiatan.";
 	if (form.description.length > 5000)
 		errors.description = "Deskripsi maksimal 5.000 karakter.";
 
@@ -302,6 +325,7 @@ export function buildPayload(form: EventFormState): DraftPayload {
 		startsAt: wibToIso(form.startDate, form.startTime),
 		endsAt: wibToIso(form.endDate, form.endTime),
 		organizationContext: form.audience,
+		evaluationCategory: form.category || null,
 		committeeId: committee ? form.committeeId : null,
 		rosterCriteria: {
 			allSr: committee ? false : form.allSr,
@@ -403,6 +427,8 @@ export function mapServerError(error: unknown): {
 			const text = issue.message ?? "";
 			if (head === "title")
 				place("title", "Judul tidak valid. Isi 1–200 karakter.");
+			else if (head === "evaluationCategory")
+				place("category", "Pilih kategori kegiatan.");
 			else if (head === "description")
 				place("description", "Deskripsi terlalu panjang.");
 			else if (head === "startsAt")
@@ -438,6 +464,11 @@ export function mapServerError(error: unknown): {
 		place(
 			"participants",
 			"Konteks organisasi kegiatan tidak bisa diubah. Buat kegiatan baru.",
+		);
+	if (codeText.includes("COMMITTEE_BONUS_SELF_EDIT_DENIED"))
+		place(
+			"category",
+			"Kategori ini menentukan bonus jabatanmu sendiri. Minta HCO lain mengubahnya.",
 		);
 	if (codeText.includes("COMMITTEE_NOT_FOUND"))
 		place("committee", "Kepanitiaan tidak ditemukan.");
@@ -495,6 +526,8 @@ export function readLocalDraft(key: string): LocalDraft | null {
 		if (!raw) return null;
 		const parsed = JSON.parse(raw) as LocalDraft;
 		if (!parsed?.form || typeof parsed.form.title !== "string") return null;
+		// Draf lama belum punya kategori.
+		parsed.form.category ??= "";
 		return parsed;
 	} catch {
 		return null;

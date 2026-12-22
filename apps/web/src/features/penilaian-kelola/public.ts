@@ -1,3 +1,4 @@
+export { CommentsPanel } from "./comments-panel";
 export {
 	GovernancePanel,
 	type GovernancePanelProps,

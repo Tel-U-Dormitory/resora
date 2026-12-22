@@ -12,16 +12,16 @@ import {
 	evaluationGformResponses,
 	evaluationPeriodEvents,
 	evaluationPeriods,
-	evaluationPointTransactions,
 	evaluationResultSnapshots,
 } from "@resora/db/schema/penilaian";
 import { TRPCError } from "@trpc/server";
-import { and, asc, desc, eq } from "drizzle-orm";
+import { and, asc, desc, eq, ne } from "drizzle-orm";
 import type { z } from "zod";
 import { readPeriodAttendancePoints } from "../attendance/attendance.public";
 import { readCommitteePositionCatalog } from "../committee/committee.public";
 import {
 	invitationSnapshotsForEvents,
+	isCancelledEvent,
 	readEvents,
 } from "../events/events.public";
 import {
@@ -38,6 +38,7 @@ import {
 	finalizeEvaluationPeriodSchema,
 	openEvaluationRevisionSchema,
 } from "./penilaian.contracts";
+import { loadPositionBonuses, periodRange } from "./penilaian-bonus";
 import {
 	getCachedPeriodComputation,
 	invalidatePeriodRecapCache,
@@ -56,8 +57,10 @@ import {
 	buildEventEvaluationMatrix,
 	canManagePeriodGovernance,
 	canManageRoutineEvaluation,
+	canOpenEvaluationRevision,
 	canViewPreFinalResults,
 	deriveEventEvaluationCategory,
+	jakartaTodayIso,
 } from "./penilaian-policy";
 import { loadCandidateEvents } from "./penilaian-scoring.service";
 
@@ -71,13 +74,6 @@ function fail(
 	message: string,
 ): never {
 	throw new TRPCError({ code, message });
-}
-
-/** Pedoman §13.9: an unfinished component is never stored as 0. */
-function requireScore(value: number | null): number {
-	if (value === null)
-		fail("PRECONDITION_FAILED", "EVALUATION_INCOMPLETE_CANNOT_FINALIZE");
-	return value;
 }
 
 /** Keputusan PM (11 Des 2026): Inti SR menilai PIC event kepanitiaan. */
@@ -102,11 +98,19 @@ export async function loadLivePeriodComputation(
 		periodKind?: "QUARTERLY" | "CUSTOM";
 		configVersion?: number;
 		performanceThreshold: number | null;
+		sidakMaxPoints: number;
 		weightsConfig?: EvaluationWeightsConfig;
 		evaluatorRulesConfig?: EvaluationRulesConfig;
 	},
-	options?: { cacheScope?: object },
+	options?: {
+		cacheScope?: object;
+		/** Compute as at the lock moment: unfilled evaluators no longer count. */
+		evaluationClosed?: boolean;
+	},
 ) {
+	// A revision happens after the deadline and accepts no new submissions.
+	const evaluationClosed =
+		options?.evaluationClosed === true || period.status === "REVISING";
 	const cacheKey = {
 		evaluationPeriodId: period.id,
 		periodStatus: period.status,
@@ -115,7 +119,7 @@ export async function loadLivePeriodComputation(
 	};
 	const cached = getCachedPeriodComputation<
 		ReturnType<typeof calculatePeriodEvaluations>
-	>(options?.cacheScope, cacheKey);
+	>(options?.evaluationClosed ? undefined : options?.cacheScope, cacheKey);
 	if (cached) return cached;
 
 	const [
@@ -126,8 +130,8 @@ export async function loadLivePeriodComputation(
 		gformResponses,
 		attendancePrimary,
 		attendanceFallbacks,
-		pointTransactions,
 		positionCatalog,
+		positionBonuses,
 	] = await Promise.all([
 		readSrPeriodEvaluationRoster(tx, period.srPeriodId),
 		tx
@@ -148,7 +152,7 @@ export async function loadLivePeriodComputation(
 				sourceType: evaluationGformResponses.sourceType,
 				cycleNumber: evaluationGformResponses.cycleNumber,
 				targetUserId: evaluationGformResponses.targetUserId,
-				totalScore: evaluationGformResponses.totalScore,
+				normalizedScore: evaluationGformResponses.normalizedScore,
 			})
 			.from(evaluationGformResponses)
 			.where(eq(evaluationGformResponses.evaluationPeriodId, period.id)),
@@ -162,6 +166,7 @@ export async function loadLivePeriodComputation(
 				? { startsOn: period.startsOn, endsOn: period.endsOn }
 				: undefined,
 			true,
+			async () => () => period.sidakMaxPoints,
 		),
 		tx
 			.select({
@@ -170,21 +175,8 @@ export async function loadLivePeriodComputation(
 			})
 			.from(evaluationAttendanceFallbacks)
 			.where(eq(evaluationAttendanceFallbacks.evaluationPeriodId, period.id)),
-		tx
-			.select({
-				targetUserId: evaluationPointTransactions.targetUserId,
-				transactionType: evaluationPointTransactions.transactionType,
-				points: evaluationPointTransactions.points,
-				status: evaluationPointTransactions.status,
-			})
-			.from(evaluationPointTransactions)
-			.where(
-				and(
-					eq(evaluationPointTransactions.evaluationPeriodId, period.id),
-					eq(evaluationPointTransactions.status, "APPROVED"),
-				),
-			),
 		readCommitteePositionCatalog(tx, false),
+		loadPositionBonuses(tx, period),
 	]);
 
 	const eventIds = periodEventRows.map((pe) => pe.eventId);
@@ -198,8 +190,15 @@ export async function loadLivePeriodComputation(
 	const rules = period.evaluatorRulesConfig ?? DEFAULT_EVALUATION_RULES_CONFIG;
 	const intiUserIds = intiUserIdsFromRoster(roster);
 	const titles = new Map(eventRows.map((event) => [event.id, event.title]));
+	// A cancelled event was never held, so nobody owes a score for it.
+	const cancelledEventIds = new Set(
+		eventRows.filter(isCancelledEvent).map((event) => event.id),
+	);
 	const rosters = Map.groupBy(invitationRows, (row) => row.eventId);
-	const periodEvents = periodEventRows.map((pe) => {
+	const heldPeriodEvents = periodEventRows.filter(
+		(pe) => !cancelledEventIds.has(pe.eventId),
+	);
+	const periodEvents = heldPeriodEvents.map((pe) => {
 		const eventRoster = (rosters.get(pe.eventId) ?? []).filter(
 			(member) => member.positionCode !== "DT",
 		);
@@ -238,20 +237,6 @@ export async function loadLivePeriodComputation(
 		attendanceByUserId.set(fb.targetUserId, entry);
 	}
 
-	const adjustmentsByUserId = new Map<
-		string,
-		{ additions: number; deductions: number }
-	>();
-	for (const item of pointTransactions) {
-		const entry = adjustmentsByUserId.get(item.targetUserId) ?? {
-			additions: 0,
-			deductions: 0,
-		};
-		if (item.transactionType === "ADDITION") entry.additions += item.points;
-		else entry.deductions += item.points;
-		adjustmentsByUserId.set(item.targetUserId, entry);
-	}
-
 	// A-9: periodBlockers are warnings (never block display); unclassified attendance
 	// events are surfaced clearly to reviewers and setup managers.
 	const unclassifiedEvents = attendancePrimary.availableEvents.filter(
@@ -280,6 +265,7 @@ export async function loadLivePeriodComputation(
 		) {
 			continue;
 		}
+		if (event.evaluationCategory === "NONE") continue;
 		if (deriveEventEvaluationCategory(event) === null) {
 			uncategorizedEvents.push({
 				eventId: event.eventId,
@@ -298,6 +284,7 @@ export async function loadLivePeriodComputation(
 		performanceThreshold: period.performanceThreshold,
 		weightsConfig: period.weightsConfig ?? DEFAULT_EVALUATION_WEIGHTS_CONFIG,
 		allowPostDeadlinePartial: rules.allowPostDeadlinePartial,
+		evaluationClosed,
 		singleQuarterPeriod: (period.periodKind ?? "QUARTERLY") === "QUARTERLY",
 		periodBlockers,
 		uncategorizedEvents,
@@ -314,10 +301,12 @@ export async function loadLivePeriodComputation(
 		eventScores,
 		departmentScores,
 		gformResponses,
+		positionBonuses: positionBonuses.byUser,
+		committeesWithoutMainEvent: positionBonuses.committeesWithoutMainEvent,
 		attendanceByUserId,
-		adjustmentsByUserId,
 	});
-	setCachedPeriodComputation(options?.cacheScope, cacheKey, computed);
+	if (!options?.evaluationClosed)
+		setCachedPeriodComputation(options?.cacheScope, cacheKey, computed);
 	return computed;
 }
 
@@ -376,6 +365,113 @@ export async function getPeriodCompletenessStatus(
 	);
 }
 
+/**
+ * Freezes the results as one snapshot version. The caller holds the period row
+ * FOR UPDATE and has checked that it is not FINAL. `actorUserId: null` = SYSTEM.
+ */
+export async function lockEvaluationPeriod(
+	tx: DatabaseTransaction,
+	period: typeof evaluationPeriods.$inferSelect,
+	options: {
+		actorUserId: string | null;
+		reason: string;
+		allowIncomplete: boolean;
+	},
+) {
+	const computed = await loadLivePeriodComputation(tx, period, {
+		evaluationClosed: options.allowIncomplete,
+	});
+	if (
+		computed.members.length === 0 ||
+		(!options.allowIncomplete &&
+			computed.readinessStatus !== "SIAP_DIFINALISASI")
+	)
+		fail("PRECONDITION_FAILED", "EVALUATION_INCOMPLETE_CANNOT_FINALIZE");
+
+	const finalizedAt = new Date();
+	await tx.insert(evaluationResultSnapshots).values(
+		computed.members.map((member) => ({
+			evaluationPeriodId: period.id,
+			version: period.version,
+			targetUserId: member.target.userId,
+			snapshotNim: member.target.nim,
+			snapshotName: member.target.name,
+			snapshotDepartmentCode: member.target.departmentCode,
+			snapshotPositionCode: member.target.positionCode,
+			snapshotBuildingCode: member.target.buildingCode,
+			snapshotBuildingName: member.target.buildingName,
+			// Pedoman §13.9: an unfinished component stays null, never 0.
+			annualWeighted: member.annualWeighted,
+			monthlyWeighted: member.monthlyWeighted,
+			weeklyWeighted: member.weeklyWeighted,
+			departmentWeighted: member.departmentWeighted,
+			gformWeighted: member.gformWeighted,
+			positionBonus: member.positionBonus,
+			totalWeightedScore: member.totalWeightedScore,
+			attendancePointsTotal: member.attendancePointsTotal,
+			// A-11: transaksi poin dihapus; kolom NOT NULL ini dibuang bersama tabelnya.
+			netAdjustmentPoints: 0,
+			externalScoreAverage: member.externalScoreAverage,
+			componentBreakdown: {
+				configVersion: period.configVersion ?? 1,
+				weightsConfig: computed.weightsConfig,
+				eventBreakdowns: member.eventBreakdowns,
+				departmentScoreAverage: member.departmentScoreAverage,
+				gformScoreAverage: member.gformScoreAverage,
+				positionBonuses: member.positionBonuses,
+				resoraAttendancePoints: member.resoraAttendancePoints,
+				fallbackAttendancePoints: member.fallbackAttendancePoints,
+				externalResponseCount: member.externalResponseCount,
+				thresholdStatus: member.thresholdStatus,
+				isComplete: member.isComplete,
+				missingComponents: member.missingComponents,
+				completionPercentage: member.completionPercentage,
+				knownWeightedPartial: member.knownWeightedPartial,
+			},
+			finalizedByUserId: options.actorUserId,
+			finalizedAt,
+		})),
+	);
+
+	const [row] = await tx
+		.update(evaluationPeriods)
+		.set({
+			status: "FINAL",
+			finalizedAt,
+			finalizedByUserId: options.actorUserId,
+		})
+		.where(eq(evaluationPeriods.id, period.id))
+		.returning();
+
+	await tx.insert(evaluationAudits).values({
+		evaluationPeriodId: period.id,
+		entityType: "FINALIZATION",
+		entityId: period.id,
+		actorUserId: options.actorUserId,
+		action:
+			options.actorUserId === null
+				? "PERIOD_AUTO_FINALIZED"
+				: "PERIOD_FINALIZED",
+		reason: options.reason,
+		beforeState: {
+			status: period.status,
+			version: period.version,
+			configVersion: period.configVersion ?? 1,
+		},
+		afterState: {
+			...(options.actorUserId === null ? { actor: "SYSTEM" } : {}),
+			status: "FINAL",
+			version: period.version,
+			configVersion: period.configVersion ?? 1,
+			finalizedCount: computed.members.length,
+			incompleteCount: computed.unassessedCount,
+			warnings: computed.warnings,
+		},
+	});
+
+	return row;
+}
+
 export async function finalizeEvaluationPeriod(
 	db: Database,
 	identity: ActiveIdentity,
@@ -404,79 +500,17 @@ export async function finalizeEvaluationPeriod(
 		if (period.status === "FINAL")
 			fail("CONFLICT", "EVALUATION_PERIOD_ALREADY_FINAL");
 
-		const computed = await loadLivePeriodComputation(tx, period);
-		if (computed.readinessStatus !== "SIAP_DIFINALISASI")
-			fail("PRECONDITION_FAILED", "EVALUATION_INCOMPLETE_CANNOT_FINALIZE");
-
-		const finalizedAt = new Date();
-		await tx.insert(evaluationResultSnapshots).values(
-			computed.members.map((member) => ({
-				evaluationPeriodId: period.id,
-				version: period.version,
-				targetUserId: member.target.userId,
-				snapshotNim: member.target.nim,
-				snapshotName: member.target.name,
-				snapshotDepartmentCode: member.target.departmentCode,
-				snapshotPositionCode: member.target.positionCode,
-				snapshotBuildingCode: member.target.buildingCode,
-				snapshotBuildingName: member.target.buildingName,
-				annualWeighted: requireScore(member.annualWeighted),
-				monthlyWeighted: requireScore(member.monthlyWeighted),
-				weeklyWeighted: requireScore(member.weeklyWeighted),
-				departmentWeighted: requireScore(member.departmentWeighted),
-				gformWeighted: requireScore(member.gformWeighted),
-				totalWeightedScore: requireScore(member.totalWeightedScore),
-				attendancePointsTotal: member.attendancePointsTotal,
-				netAdjustmentPoints: member.netAdjustmentPoints,
-				externalScoreAverage: member.externalScoreAverage,
-				componentBreakdown: {
-					configVersion: period.configVersion ?? 1,
-					weightsConfig: computed.weightsConfig,
-					eventBreakdowns: member.eventBreakdowns,
-					departmentScoreAverage: member.departmentScoreAverage,
-					gformScoreAverage: member.gformScoreAverage,
-					resoraAttendancePoints: member.resoraAttendancePoints,
-					fallbackAttendancePoints: member.fallbackAttendancePoints,
-					approvedAdditionPoints: member.approvedAdditionPoints,
-					approvedDeductionPoints: member.approvedDeductionPoints,
-					externalResponseCount: member.externalResponseCount,
-					thresholdStatus: member.thresholdStatus,
-				},
-				finalizedByUserId: identity.userId,
-				finalizedAt,
-			})),
-		);
-
-		const [row] = await tx
-			.update(evaluationPeriods)
-			.set({
-				status: "FINAL",
-				finalizedAt,
-				finalizedByUserId: identity.userId,
-			})
-			.where(eq(evaluationPeriods.id, period.id))
-			.returning();
-
-		await tx.insert(evaluationAudits).values({
-			evaluationPeriodId: period.id,
-			entityType: "FINALIZATION",
-			entityId: period.id,
+		// §10.3: missing components are accepted only when evaluators had their
+		// full time, i.e. the period is over or it is being locked again.
+		const { endsOn } = await periodRange(tx, period);
+		const allowIncomplete =
+			data.allowIncomplete &&
+			(period.status === "REVISING" || endsOn < jakartaTodayIso());
+		const row = await lockEvaluationPeriod(tx, period, {
 			actorUserId: identity.userId,
-			action: "PERIOD_FINALIZED",
 			reason: data.reason,
-			beforeState: {
-				status: period.status,
-				version: period.version,
-				configVersion: period.configVersion ?? 1,
-			},
-			afterState: {
-				status: "FINAL",
-				version: period.version,
-				configVersion: period.configVersion ?? 1,
-				finalizedCount: computed.members.length,
-			},
+			allowIncomplete,
 		});
-
 		return row;
 	});
 	invalidatePeriodRecapCache(data.evaluationPeriodId);
@@ -488,19 +522,14 @@ export async function openEvaluationRevision(
 	identity: ActiveIdentity,
 	input: z.input<typeof openEvaluationRevisionSchema>,
 ) {
-	if (
-		!canManagePeriodGovernance(identity) &&
-		!(await canManageEvaluationSetup(db, identity))
-	)
+	if (!canOpenEvaluationRevision(identity))
 		fail("FORBIDDEN", "HCO_KADEP_OR_SUPERADMIN_REQUIRED");
 	const data = openEvaluationRevisionSchema.parse(input);
 
 	const updated = await db.transaction(async (tx) => {
 		const live = await getLiveOperationalIdentity(tx, identity.userId);
-		const allowed =
-			canManagePeriodGovernance(live) ||
-			(await canManageEvaluationSetup(tx, live, true));
-		if (!allowed) fail("FORBIDDEN", "HCO_KADEP_OR_SUPERADMIN_REQUIRED");
+		if (!canOpenEvaluationRevision(live))
+			fail("FORBIDDEN", "HCO_KADEP_OR_SUPERADMIN_REQUIRED");
 
 		const [period] = await tx
 			.select()
@@ -585,7 +614,7 @@ export async function correctEvaluationScore(
 				targetUserId: table.targetUserId,
 				commitment: table.commitment,
 				teamwork: table.teamwork,
-				attitude: table.attitude,
+				communication: table.communication,
 				contribution: table.contribution,
 			})
 			.from(table)
@@ -605,7 +634,7 @@ export async function correctEvaluationScore(
 			.set({
 				commitment: data.commitment,
 				teamwork: data.teamwork,
-				attitude: data.attitude,
+				communication: data.communication,
 				contribution: data.contribution,
 			})
 			.where(eq(table.id, existing.id))
@@ -614,7 +643,7 @@ export async function correctEvaluationScore(
 				targetUserId: table.targetUserId,
 				commitment: table.commitment,
 				teamwork: table.teamwork,
-				attitude: table.attitude,
+				communication: table.communication,
 				contribution: table.contribution,
 			});
 
@@ -629,13 +658,13 @@ export async function correctEvaluationScore(
 			beforeState: {
 				commitment: existing.commitment,
 				teamwork: existing.teamwork,
-				attitude: existing.attitude,
+				communication: existing.communication,
 				contribution: existing.contribution,
 			},
 			afterState: {
 				commitment: data.commitment,
 				teamwork: data.teamwork,
-				attitude: data.attitude,
+				communication: data.communication,
 				contribution: data.contribution,
 			},
 		});
@@ -665,7 +694,8 @@ export async function listCorrectableScores(
 				canManagePeriodGovernance(live) ||
 				(await canManageEvaluationSetup(tx, live)) ||
 				(await canManageManualEvaluation(tx, live));
-			if (!allowed) fail("FORBIDDEN", "HCO_KADEP_OR_SUPERADMIN_REQUIRED");
+			if (!live || !allowed)
+				fail("FORBIDDEN", "HCO_KADEP_OR_SUPERADMIN_REQUIRED");
 
 			const [period] = await tx
 				.select({
@@ -694,16 +724,23 @@ export async function listCorrectableScores(
 					.select()
 					.from(evaluationEventScores)
 					.where(
-						eq(evaluationEventScores.evaluationPeriodId, evaluationPeriodId),
+						and(
+							eq(evaluationEventScores.evaluationPeriodId, evaluationPeriodId),
+							// Pedoman §9.1: nobody sees who evaluated them.
+							ne(evaluationEventScores.targetUserId, live.userId),
+						),
 					)
 					.orderBy(desc(evaluationEventScores.submittedAt)),
 				tx
 					.select()
 					.from(evaluationDepartmentScores)
 					.where(
-						eq(
-							evaluationDepartmentScores.evaluationPeriodId,
-							evaluationPeriodId,
+						and(
+							eq(
+								evaluationDepartmentScores.evaluationPeriodId,
+								evaluationPeriodId,
+							),
+							ne(evaluationDepartmentScores.targetUserId, live.userId),
 						),
 					)
 					.orderBy(desc(evaluationDepartmentScores.submittedAt)),
@@ -742,7 +779,7 @@ export async function listCorrectableScores(
 						Math.round(
 							((row.commitment +
 								row.teamwork +
-								row.attitude +
+								row.communication +
 								row.contribution) /
 								4) *
 								100,
@@ -755,7 +792,7 @@ export async function listCorrectableScores(
 						evaluatorName,
 						commitment: row.commitment,
 						teamwork: row.teamwork,
-						attitude: row.attitude,
+						communication: row.communication,
 						contribution: row.contribution,
 						averageScore: avg,
 					};
@@ -768,7 +805,7 @@ export async function listCorrectableScores(
 						Math.round(
 							((row.commitment +
 								row.teamwork +
-								row.attitude +
+								row.communication +
 								row.contribution) /
 								4) *
 								100,
@@ -781,7 +818,7 @@ export async function listCorrectableScores(
 						evaluatorName,
 						commitment: row.commitment,
 						teamwork: row.teamwork,
-						attitude: row.attitude,
+						communication: row.communication,
 						contribution: row.contribution,
 						averageScore: avg,
 					};
@@ -792,6 +829,145 @@ export async function listCorrectableScores(
 		},
 		{ isolationLevel: "repeatable read", accessMode: "read only" },
 	);
+}
+
+/** Who still has to evaluate; shared by HCO monitoring and the lock reminder. */
+export async function readPeriodProgress(
+	tx: DatabaseTransaction,
+	period: typeof evaluationPeriods.$inferSelect,
+	cacheScope?: object,
+) {
+	const [
+		roster,
+		computed,
+		candidates,
+		eventScores,
+		departmentScores,
+		gformRows,
+	] = await Promise.all([
+		readSrPeriodEvaluationRoster(tx, period.srPeriodId),
+		loadLivePeriodComputation(tx, period, { cacheScope }),
+		loadCandidateEvents(tx, period),
+		tx
+			.select({
+				periodEventId: evaluationEventScores.periodEventId,
+				evaluatorUserId: evaluationEventScores.evaluatorUserId,
+				targetUserId: evaluationEventScores.targetUserId,
+			})
+			.from(evaluationEventScores)
+			.where(eq(evaluationEventScores.evaluationPeriodId, period.id)),
+		tx
+			.select({ targetUserId: evaluationDepartmentScores.targetUserId })
+			.from(evaluationDepartmentScores)
+			.where(eq(evaluationDepartmentScores.evaluationPeriodId, period.id)),
+		tx
+			.select({
+				sourceType: evaluationGformResponses.sourceType,
+				targetUserId: evaluationGformResponses.targetUserId,
+			})
+			.from(evaluationGformResponses)
+			.where(eq(evaluationGformResponses.evaluationPeriodId, period.id)),
+	]);
+
+	const members = new Map<string, MonitoringMember>(
+		roster.map((r) => [
+			r.userId,
+			{
+				userId: r.userId,
+				name: r.name,
+				nim: r.nim ?? "",
+				departmentCode: r.currentDepartmentCode,
+				positionCode: r.currentPositionCode,
+				buildingCode: r.currentBuildingCode ?? "",
+			},
+		]),
+	);
+	const activeMembers = roster
+		.filter((r) => r.isActive)
+		.flatMap((r) => {
+			const member = members.get(r.userId);
+			return member ? [member] : [];
+		});
+
+	const [participantsByEventRaw, positionCatalog] = await Promise.all([
+		invitationSnapshotsForEvents(
+			tx,
+			candidates.flatMap((candidate) =>
+				candidate.configured ? [candidate.eventId] : [],
+			),
+		),
+		readCommitteePositionCatalog(tx, false),
+	]);
+	const scopeByCode = new Map(
+		positionCatalog.map((item) => [item.code, item.evaluationScope]),
+	);
+	const participantsByEvent = Map.groupBy(
+		participantsByEventRaw,
+		(member) => member.eventId,
+	);
+	const events = [];
+	for (const candidate of candidates) {
+		if (!candidate.configured) continue;
+		const participants = (
+			participantsByEvent.get(candidate.eventId) ?? []
+		).filter((p) => p.positionCode !== "DT");
+		const matrix = buildEventEvaluationMatrix(
+			participants,
+			scopeByCode,
+			period.evaluatorRulesConfig,
+			{
+				intiUserIds: intiUserIdsFromRoster(roster),
+				category: candidate.configured.category,
+			},
+		);
+		events.push(
+			buildEventProgress(
+				{
+					periodEventId: candidate.configured.id,
+					title: candidate.title,
+					category: candidate.configured.category,
+					isMandatory: candidate.configured.isMandatory,
+					status: candidate.status,
+					endsAt: candidate.endsAt,
+					evaluationClosesAt: candidate.configured.evaluationClosesAt,
+					participantUserIds: participants.map((p) => p.userId),
+					expectedTargetsByEvaluator: matrix.targetsByEvaluator,
+				},
+				eventScores.filter(
+					(row) => row.periodEventId === candidate.configured?.id,
+				),
+				members,
+			),
+		);
+	}
+
+	const gformTargets = new Set(
+		gformRows
+			.filter((row) => row.sourceType === "SR_MABA")
+			.map((row) => row.targetUserId),
+	);
+	const externalTargets = new Set(
+		gformRows
+			.filter((row) => row.sourceType !== "SR_MABA")
+			.map((row) => row.targetUserId),
+	);
+
+	return {
+		computed,
+		candidates,
+		events,
+		department: buildDepartmentProgress(
+			activeMembers,
+			new Set(departmentScores.map((row) => row.targetUserId)),
+		),
+		gform: {
+			targetCount: activeMembers.length,
+			evaluatedCount: activeMembers.filter((m) => gformTargets.has(m.userId))
+				.length,
+			missingTargets: activeMembers.filter((m) => !gformTargets.has(m.userId)),
+		},
+		external: activeMembers.filter((m) => externalTargets.has(m.userId)).length,
+	};
 }
 
 /**
@@ -817,120 +993,8 @@ export async function getEvaluationMonitoring(
 				.where(eq(evaluationPeriods.id, evaluationPeriodId));
 			if (!period) fail("NOT_FOUND", "EVALUATION_PERIOD_NOT_FOUND");
 
-			const [
-				roster,
-				computed,
-				candidates,
-				eventScores,
-				departmentScores,
-				gformRows,
-			] = await Promise.all([
-				readSrPeriodEvaluationRoster(tx, period.srPeriodId),
-				loadLivePeriodComputation(tx, period, { cacheScope: db }),
-				loadCandidateEvents(tx, period),
-				tx
-					.select({
-						periodEventId: evaluationEventScores.periodEventId,
-						evaluatorUserId: evaluationEventScores.evaluatorUserId,
-						targetUserId: evaluationEventScores.targetUserId,
-					})
-					.from(evaluationEventScores)
-					.where(eq(evaluationEventScores.evaluationPeriodId, period.id)),
-				tx
-					.select({ targetUserId: evaluationDepartmentScores.targetUserId })
-					.from(evaluationDepartmentScores)
-					.where(eq(evaluationDepartmentScores.evaluationPeriodId, period.id)),
-				tx
-					.select({
-						sourceType: evaluationGformResponses.sourceType,
-						targetUserId: evaluationGformResponses.targetUserId,
-					})
-					.from(evaluationGformResponses)
-					.where(eq(evaluationGformResponses.evaluationPeriodId, period.id)),
-			]);
-
-			const members = new Map<string, MonitoringMember>(
-				roster.map((r) => [
-					r.userId,
-					{
-						userId: r.userId,
-						name: r.name,
-						nim: r.nim ?? "",
-						departmentCode: r.currentDepartmentCode,
-						positionCode: r.currentPositionCode,
-						buildingCode: r.currentBuildingCode ?? "",
-					},
-				]),
-			);
-			const activeMembers = roster
-				.filter((r) => r.isActive)
-				.flatMap((r) => {
-					const member = members.get(r.userId);
-					return member ? [member] : [];
-				});
-
-			const [participantsByEventRaw, positionCatalog] = await Promise.all([
-				invitationSnapshotsForEvents(
-					tx,
-					candidates.flatMap((candidate) =>
-						candidate.configured ? [candidate.eventId] : [],
-					),
-				),
-				readCommitteePositionCatalog(tx, false),
-			]);
-			const scopeByCode = new Map(
-				positionCatalog.map((item) => [item.code, item.evaluationScope]),
-			);
-			const participantsByEvent = Map.groupBy(
-				participantsByEventRaw,
-				(member) => member.eventId,
-			);
-			const events = [];
-			for (const candidate of candidates) {
-				if (!candidate.configured) continue;
-				const participants = (
-					participantsByEvent.get(candidate.eventId) ?? []
-				).filter((p) => p.positionCode !== "DT");
-				const matrix = buildEventEvaluationMatrix(
-					participants,
-					scopeByCode,
-					period.evaluatorRulesConfig,
-					{
-						intiUserIds: intiUserIdsFromRoster(roster),
-						category: candidate.configured.category,
-					},
-				);
-				events.push(
-					buildEventProgress(
-						{
-							periodEventId: candidate.configured.id,
-							title: candidate.title,
-							category: candidate.configured.category,
-							isMandatory: candidate.configured.isMandatory,
-							status: candidate.status,
-							endsAt: candidate.endsAt,
-							evaluationClosesAt: candidate.configured.evaluationClosesAt,
-							participantUserIds: participants.map((p) => p.userId),
-							expectedTargetsByEvaluator: matrix.targetsByEvaluator,
-						},
-						eventScores.filter(
-							(row) => row.periodEventId === candidate.configured?.id,
-						),
-						members,
-					),
-				);
-			}
-
-			const gformTargets = new Set(
-				gformRows
-					.filter((row) => row.sourceType === "SR_MABA")
-					.map((row) => row.targetUserId),
-			);
-			const externalTargets = new Set(
-				gformRows
-					.filter((row) => row.sourceType !== "SR_MABA")
-					.map((row) => row.targetUserId),
-			);
+			const { computed, candidates, events, department, gform, external } =
+				await readPeriodProgress(tx, period, db);
 
 			return {
 				period: {
@@ -952,22 +1016,9 @@ export async function getEvaluationMonitoring(
 					(c) => !c.configured && !c.otherPeriodName,
 				).length,
 				events,
-				department: buildDepartmentProgress(
-					activeMembers,
-					new Set(departmentScores.map((row) => row.targetUserId)),
-				),
-				gform: {
-					targetCount: activeMembers.length,
-					evaluatedCount: activeMembers.filter((m) =>
-						gformTargets.has(m.userId),
-					).length,
-					missingTargets: activeMembers.filter(
-						(m) => !gformTargets.has(m.userId),
-					),
-				},
-				externalEvaluatedCount: activeMembers.filter((m) =>
-					externalTargets.has(m.userId),
-				).length,
+				department,
+				gform,
+				externalEvaluatedCount: external,
 			};
 		},
 		{ isolationLevel: "repeatable read", accessMode: "read only" },

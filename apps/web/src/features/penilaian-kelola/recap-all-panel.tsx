@@ -38,6 +38,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import * as React from "react";
 import { downloadCsv } from "@/lib/download";
 import { notify } from "@/lib/notify";
+import { positionBonusLabel } from "@/lib/position-bonus";
 import { trpc } from "@/utils/trpc";
 import { kelolaErrorMessage } from "./kelola-errors";
 import { MemberDetail } from "./member-detail";
@@ -243,6 +244,11 @@ export function RecapAllPanel({
 	const q = search.trim().toLowerCase();
 	const scoreOf = (row: (typeof rows)[number]) =>
 		row.totalWeightedScore ?? row.knownWeightedPartial;
+	const isLocked = data?.period.status === "FINAL";
+	const scoreText = (row: (typeof rows)[number]) =>
+		isLocked && row.totalWeightedScore === null
+			? "Belum lengkap"
+			: fmt(scoreOf(row));
 
 	const filteredRows = React.useMemo(() => {
 		const matched = rows.filter((row) => {
@@ -737,6 +743,7 @@ export function RecapAllPanel({
 									>
 										Kelengkapan
 									</TableHead>
+									<TableHead className="text-right">Bonus jabatan</TableHead>
 									<TableHead
 										className="text-right"
 										sortDirection={sortDirection("score")}
@@ -798,11 +805,25 @@ export function RecapAllPanel({
 											</div>
 										</TableCell>
 										<TableCell numeric>
+											<span className="rs-text-meta">
+												{row.positionBonus > 0 ? `+${row.positionBonus}` : "—"}
+											</span>
+											{printing &&
+												row.positionBonuses.map((item) => (
+													<p
+														key={item.committeeId}
+														className="rs-text-caption text-[var(--rs-ink-muted)]"
+													>
+														{positionBonusLabel(item)}
+													</p>
+												))}
+										</TableCell>
+										<TableCell numeric>
 											<span
 												className="rs-text-item"
 												data-testid={`kelola-recap-score-${row.userId}`}
 											>
-												{fmt(scoreOf(row))}
+												{scoreText(row)}
 											</span>
 										</TableCell>
 										<TableCell numeric>
@@ -845,7 +866,7 @@ export function RecapAllPanel({
 										onPress={() => setSelectedUserId(row.userId)}
 										trailing={
 											<span className="rs-text-item rs-tabular text-[var(--rs-ink)]">
-												{fmt(scoreOf(row))}
+												{scoreText(row)}
 											</span>
 										}
 									/>
@@ -887,6 +908,7 @@ export function RecapAllPanel({
 					</p>
 				) : (
 					<MemberDetail
+						isLocked={isLocked}
 						key={detail.member.userId}
 						member={detail.member}
 						formatScore={fmt}

@@ -18,6 +18,7 @@ import { useAccess } from "@/components/providers";
 import { RouteGuard } from "@/components/route-guard";
 import { PeriodPill } from "@/features/penilaian/period-pill";
 import {
+	CommentsPanel,
 	GovernancePanel,
 	SettingsPanel,
 } from "@/features/penilaian-kelola/public";
@@ -28,28 +29,35 @@ import { trpc } from "@/utils/trpc";
  * Tata kelola periode (dibuka dari Penilaian › Kelola). Rekap & pantauan
  * semua SR pindah ke tab Rekap SR di /penilaian.
  */
-type Bagian = "periode" | "kategori" | "kunci" | "delegasi";
+type Bagian = "periode" | "kategori" | "kunci" | "komentar" | "delegasi";
 
 const BAGIAN_LABEL: Record<Bagian, string> = {
 	periode: "Periode & bobot",
 	kategori: "Kategori kegiatan",
 	kunci: "Kunci & koreksi",
+	komentar: "Komentar penilaian",
 	delegasi: "Delegasi akses",
 };
 
-/** Label segmen dibuat pendek agar 4 bagian muat di HP tanpa digeser. */
+/** Label segmen dibuat pendek agar 5 bagian muat di HP tanpa digeser. */
 const BAGIAN_TAB: Record<Bagian, string> = {
 	periode: "Bobot",
 	kategori: "Kategori",
 	kunci: "Kunci",
+	komentar: "Komentar",
 	delegasi: "Akses",
 };
+
+function jakartaToday() {
+	return new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Jakarta" });
+}
 
 function parseBagian(raw: string | null): Bagian | null {
 	if (
 		raw === "periode" ||
 		raw === "kategori" ||
 		raw === "kunci" ||
+		raw === "komentar" ||
 		raw === "delegasi"
 	)
 		return raw;
@@ -83,32 +91,38 @@ function KelolaContent() {
 	const activePeriod =
 		periods.find((period) => period.id === periodParam) ?? defaultPeriod;
 
-	const canDelegate = Boolean(caps?.canManageRoutine && caps?.canProposePoints);
+	const canManageGovernance = Boolean(caps?.canManageGovernance);
+	// Semua anggota HCO boleh memoderasi komentar (Pedoman §9.1).
+	const canModerate = Boolean(caps?.canManageRoutine);
+	const canOpenPage = canManageGovernance || canModerate;
+	const canDelegate = Boolean(caps?.canDelegateSetup);
 	const bagianOptions = React.useMemo<ModuleTab<Bagian>[]>(() => {
-		if (!caps?.canManageGovernance) return [];
-		const list: Bagian[] = ["periode", "kategori", "kunci"];
+		const list: Bagian[] = canManageGovernance
+			? ["periode", "kategori", "kunci"]
+			: [];
+		if (canModerate) list.push("komentar");
 		if (canDelegate) list.push("delegasi");
 		return list.map((value) => ({
 			value,
 			label: BAGIAN_TAB[value],
 			testId: `kelola-tab-${value}`,
 		}));
-	}, [caps?.canManageGovernance, canDelegate]);
+	}, [canManageGovernance, canModerate, canDelegate]);
 
 	// Tautan lama /penilaian/kelola untuk KADEP/INTI (hanya baca) → Rekap SR.
 	React.useEffect(() => {
-		if (!caps || caps.canManageGovernance) return;
+		if (!caps || canOpenPage) return;
 		router.replace(
 			(caps.canViewPreFinal || caps.canViewAllFinal
 				? "/penilaian?tab=rekap-sr"
 				: "/penilaian") as Route,
 		);
-	}, [caps, router]);
+	}, [caps, canOpenPage, router]);
 
 	const activeBagian: Bagian =
 		requested && bagianOptions.some((o) => o.value === requested)
 			? requested
-			: "periode";
+			: (bagianOptions[0]?.value ?? "periode");
 
 	const replaceParams = (mutate: (params: URLSearchParams) => void) => {
 		const params = new URLSearchParams(searchParams.toString());
@@ -154,7 +168,7 @@ function KelolaContent() {
 				testId="penilaian-header"
 			/>
 
-			{isLoading || (caps && !caps.canManageGovernance) ? (
+			{isLoading || (caps && !canOpenPage) ? (
 				<Card>
 					<CardBody className="flex flex-col gap-3">
 						<LoadingBar label="Memuat tata kelola penilaian" />
@@ -177,11 +191,21 @@ function KelolaContent() {
 					title="Belum ada periode penilaian aktif"
 					description="Periode penilaian akan terbentuk otomatis dari periode menjabat SR aktif."
 				/>
+			) : activeBagian === "komentar" ? (
+				<CommentsPanel evaluationPeriodId={activePeriod.id} />
 			) : activeBagian === "kunci" ? (
 				<GovernancePanel
 					evaluationPeriodId={activePeriod.id}
 					periodName={activePeriod.name}
+					canOpenRevision={Boolean(caps?.canOpenRevision)}
+					canFillScores={Boolean(caps?.canManageManualEvaluation)}
 					isLocked={activePeriod.isLocked}
+					isRevising={activePeriod.status === "REVISING"}
+					hasEnded={Boolean(
+						activePeriod.endsOn && activePeriod.endsOn < jakartaToday(),
+					)}
+					autoLockLastDay={activePeriod.autoLockLastDay}
+					lockedBySystem={activePeriod.lockedBySystem}
 				/>
 			) : (
 				<SettingsPanel

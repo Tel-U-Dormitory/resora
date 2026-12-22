@@ -16,10 +16,12 @@ import {
 // this file only composes the cross-owner shapes and re-exports for the router.
 
 export {
+	adjustmentHistorySchema,
 	attendanceExcuseKindSchema,
 	auditHistorySchema,
 	type CheckInInput,
 	checkInSchema,
+	correctPointsSchema,
 	excuseCompleteUploadSchema,
 	excuseDetailSchema,
 	excuseUploadIntentSchema,

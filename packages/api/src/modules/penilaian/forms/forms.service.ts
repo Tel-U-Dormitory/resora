@@ -46,6 +46,7 @@ import {
 	type publicFormSchema,
 	type publicTargetsSchema,
 	publishErrors,
+	responseScore,
 	type saveFormQuestionsSchema,
 	type submitPublicFormSchema,
 	type submitSrFormSchema,
@@ -652,27 +653,29 @@ export async function getFormResults(
 		const form = await readForm(tx, { id: input.formId });
 		if (!form) fail("NOT_FOUND", "FORM_NOT_FOUND");
 		const period = await readPeriod(tx, form.evaluationPeriodId);
-		const [roster, responses] = await Promise.all([
+		const [roster, questions, responses] = await Promise.all([
 			readSrPeriodEvaluationRoster(tx, period.srPeriodId),
+			readQuestions(tx, form.id),
 			tx
 				.select({
 					respondentKey: evaluationFormResponses.respondentKey,
 					targetUserId: evaluationFormResponses.targetUserId,
-					scaleTotal: evaluationFormResponses.scaleTotal,
+					answers: evaluationFormResponses.answers,
 					excludedAt: evaluationFormResponses.excludedAt,
 				})
 				.from(evaluationFormResponses)
 				.where(eq(evaluationFormResponses.formId, form.id)),
 		]);
 		const valid = responses.filter((r) => !r.excludedAt);
-		const byTarget = new Map<string, { count: number; totals: number[] }>();
+		const byTarget = new Map<string, { count: number; scores: number[] }>();
 		for (const response of valid) {
 			const entry = byTarget.get(response.targetUserId) ?? {
 				count: 0,
-				totals: [],
+				scores: [],
 			};
 			entry.count += 1;
-			if (response.scaleTotal !== null) entry.totals.push(response.scaleTotal);
+			const score = responseScore(questions, response.answers);
+			if (score !== null) entry.scores.push(score);
 			byTarget.set(response.targetUserId, entry);
 		}
 		const targets = activeRoster(roster)
@@ -681,8 +684,8 @@ export async function getFormResults(
 				return {
 					...targetDto(member),
 					responseCount: entry?.count ?? 0,
-					averageScaleTotal: entry?.totals.length
-						? entry.totals.reduce((a, b) => a + b, 0) / entry.totals.length
+					averageScore: entry?.scores.length
+						? entry.scores.reduce((a, b) => a + b, 0) / entry.scores.length
 						: null,
 				};
 			})
@@ -726,7 +729,10 @@ export async function getFormTargetResult(
 				.orderBy(desc(evaluationFormResponses.submittedAt)),
 		]);
 		const valid = responses.filter((r) => !r.excludedAt);
-		const showIdentity = canViewCommentsAndEvaluatorIdentity(actor);
+		// Pedoman §9.1: the evaluated SR sees totals, never who answered.
+		const showIdentity =
+			canViewCommentsAndEvaluatorIdentity(actor) &&
+			input.targetUserId !== actor.userId;
 		const perQuestion = questions.map((question) => {
 			const values = valid
 				.map((r) => r.answers[question.id])
@@ -774,6 +780,7 @@ export async function getFormTargetResult(
 						respondentKey: r.respondentKey,
 						submittedAt: r.submittedAt.toISOString(),
 						scaleTotal: r.scaleTotal,
+						score: responseScore(questions, r.answers),
 						answers: r.answers,
 						excluded: r.excludedAt
 							? {
@@ -801,6 +808,8 @@ async function setExclusion(
 			.where(eq(evaluationFormResponses.id, input.responseId))
 			.for("update");
 		if (!response) fail("NOT_FOUND", "FORM_RESPONSE_NOT_FOUND");
+		if (response.targetUserId === actor.userId)
+			fail("FORBIDDEN", "SELF_CORRECTION_NOT_ALLOWED");
 		const form = await readForm(tx, { id: response.formId }, "share");
 		if (!form) fail("NOT_FOUND", "FORM_NOT_FOUND");
 		const period = await readPeriod(tx, form.evaluationPeriodId, true);

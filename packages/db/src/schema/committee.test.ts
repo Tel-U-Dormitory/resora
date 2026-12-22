@@ -19,6 +19,8 @@ test("committee schema keeps structural identity and attendance separate", () =>
 		"id",
 		"name",
 		"description",
+		"event_category",
+		"pic_bonus",
 		"created_by_user_id",
 		"created_at",
 		"updated_at",

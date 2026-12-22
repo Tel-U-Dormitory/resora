@@ -14,19 +14,21 @@ export function isAttendanceScoredActivity(event: {
 /**
  * Pedoman §7.2 maximum points per activity:
  * - Rapat All Panitia: 10
- * - Sidak: 10 (keputusan PM 11 Des 2026: Sidak termasuk kegiatan all SR)
+ * - Sidak: per evaluation period, default 10 (A-11)
  * - Event besar seluruh SR: 10; event dengan sebagian SR sebagai panitia: 6
  */
-export function eventMaximumPoints(event: {
-	organizationContext: string;
-	rosterCriteria: { allSr?: boolean; exclude?: string[] } | null;
-	activityClassification?: string | null;
-}): 10 | 6 {
-	if (
-		event.activityClassification === "RAPAT_ALL_PANITIA" ||
-		event.activityClassification === "SIDAK"
-	)
-		return 10;
+export const DEFAULT_SIDAK_MAXIMUM = 10;
+
+export function eventMaximumPoints(
+	event: {
+		organizationContext: string;
+		rosterCriteria: { allSr?: boolean; exclude?: string[] } | null;
+		activityClassification?: string | null;
+	},
+	sidakMaximum: number = DEFAULT_SIDAK_MAXIMUM,
+): number {
+	if (event.activityClassification === "SIDAK") return sidakMaximum;
+	if (event.activityClassification === "RAPAT_ALL_PANITIA") return 10;
 	// Historical counts cannot prove coverage. Only the persisted SR all-SR rule can.
 	return event.organizationContext === "SR" &&
 		event.rosterCriteria?.allSr === true &&
@@ -45,12 +47,14 @@ type AttendanceStatus =
 	| "EXCUSED_NON_5K"
 	| "UNKNOWN";
 
-function scaleFromTen(base10: number, maximum: 10 | 6): number {
-	return maximum === 10 ? base10 : Math.round(base10 * 0.6 * 10) / 10;
+/** Three decimals keep a fractional Sidak maximum exact without float noise. */
+function scaleFromTen(base10: number, maximum: number): number {
+	return Math.round(base10 * maximum * 100) / 1000;
 }
 
 /**
- * Pedoman §7.4 complete 8-status attendance point policy (max 10 or max 6 with ×0.6):
+ * Pedoman §7.3 complete 8-status attendance point policy, scaled by maximum / 10
+ * (max 10; values in parentheses for max 6):
  * - On time / Early: 10 (6)
  * - Late ≤15m with approved excuse: 8 (4.8); without excuse: 7 (4.2)
  * - Late >15m with approved excuse: 6 (3.6); without excuse: 5 (3.0)
@@ -59,7 +63,7 @@ function scaleFromTen(base10: number, maximum: 10 | 6): number {
  * - Absent without excuse (Alfa): 0
  */
 export function attendancePoints(
-	maximum: 10 | 6,
+	maximum: number,
 	event: { startsAt: Date; closedAt: Date | null },
 	session: PointsSession | null,
 	record: PointsRecord | null,

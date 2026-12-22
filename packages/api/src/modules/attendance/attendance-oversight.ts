@@ -1,12 +1,28 @@
 import type { Database } from "@resora/db";
-import { readPeriodAttendancePoints } from "./points-recap";
+import {
+	type LoadSidakMaximum,
+	readPeriodAttendancePoints,
+} from "./points-recap";
 
 // Organization-level attendance/point aggregate for one SR period. Per-person rows
 // computed by Attendance are folded into totals here and never returned.
-export async function readAttendanceAggregate(db: Database, periodId: string) {
+export async function readAttendanceAggregate(
+	db: Database,
+	periodId: string,
+	loadSidakMaximum?: LoadSidakMaximum,
+) {
 	return db.transaction(
 		async (tx) => {
-			const recap = await readPeriodAttendancePoints(tx, periodId);
+			const recap = await readPeriodAttendancePoints(
+				tx,
+				periodId,
+				undefined,
+				undefined,
+				undefined,
+				undefined,
+				false,
+				loadSidakMaximum,
+			);
 			const participants = recap.participants;
 			const attended = participants.reduce((s, p) => s + p.attendedCount, 0);
 			const absent = participants.reduce((s, p) => s + p.absentCount, 0);

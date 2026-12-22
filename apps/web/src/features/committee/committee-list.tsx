@@ -5,7 +5,11 @@ import { Button } from "@resora/ui/components/button";
 import { Card } from "@resora/ui/components/card";
 import { EmptyState } from "@resora/ui/components/empty-state";
 import { EntityCard } from "@resora/ui/components/entity-card";
-import { TextAreaField, TextField } from "@resora/ui/components/field";
+import {
+	SelectField,
+	TextAreaField,
+	TextField,
+} from "@resora/ui/components/field";
 import { LoadingBar } from "@resora/ui/components/loading-bar";
 import { ModuleHeader } from "@resora/ui/components/module-header";
 import { SearchFilterBar } from "@resora/ui/components/search-filter-bar";
@@ -21,6 +25,13 @@ import { adminErrorMessage } from "@/lib/admin-errors";
 import { notify } from "@/lib/notify";
 import { hasPermission } from "@/lib/rbac";
 import { trpc } from "@/utils/trpc";
+import {
+	type BonusDraft,
+	BonusField,
+	CATEGORY_OPTIONS,
+	type CommitteeCategory,
+	parseBonus,
+} from "./bonus-fields";
 import { PositionCatalog } from "./position-catalog";
 
 type Tab = "daftar" | "jabatan";
@@ -65,6 +76,11 @@ export function CommitteeList() {
 	const [positionRequest, setPositionRequest] = React.useState(0);
 	const [name, setName] = React.useState("");
 	const [description, setDescription] = React.useState("");
+	const [category, setCategory] = React.useState<CommitteeCategory | null>(
+		null,
+	);
+	const [picBonus, setPicBonus] = React.useState<BonusDraft>(null);
+	const [categoryError, setCategoryError] = React.useState<string | null>(null);
 	const [error, setError] = React.useState<string | null>(null);
 
 	const listQuery = useQuery({
@@ -72,6 +88,13 @@ export function CommitteeList() {
 		retry: false,
 		placeholderData: (previous) => previous,
 	});
+	const canSetBonus = hasPermission(access, "penilaian.setup");
+	const bonusDefaults = useQuery({
+		...trpc.committee.bonusDefaults.queryOptions(),
+		enabled: createOpen && canSetBonus,
+		retry: false,
+	});
+	const defaultPic = category ? (bonusDefaults.data?.[category].PIC ?? 0) : 0;
 	const create = useMutation(trpc.committee.create.mutationOptions());
 
 	function setTab(next: Tab) {
@@ -91,15 +114,25 @@ export function CommitteeList() {
 			setError("Nama kepanitiaan wajib diisi.");
 			return;
 		}
+		if (!category) {
+			setCategoryError("Pilih kategori event utamanya.");
+			return;
+		}
+		const bonus = parseBonus(picBonus, defaultPic);
+		if (!bonus.ok) return;
 		try {
 			const row = await create.mutateAsync({
 				name: name.trim(),
 				description: description.trim(),
+				eventCategory: category,
+				...(bonus.value !== null ? { picBonus: bonus.value } : {}),
 			});
 			await queryClient.invalidateQueries();
 			setCreateOpen(false);
 			setName("");
 			setDescription("");
+			setCategory(null);
+			setPicBonus(null);
 			notify.success("Kepanitiaan dibuat. Tambahkan divisinya.");
 			if (row?.id) router.push(`/kelola/kepanitiaan/${row.id}` as Route);
 		} catch (err) {
@@ -267,6 +300,28 @@ export function CommitteeList() {
 						value={description}
 						onChange={(e) => setDescription(e.target.value)}
 					/>
+					<SelectField
+						id="committee-category"
+						label="Kategori event utama"
+						required
+						value={category ?? ""}
+						error={categoryError ?? undefined}
+						helper="Menentukan bonus bawaan untuk PIC dan Kadiv."
+						onChange={(e) => {
+							setCategory(e.target.value as CommitteeCategory);
+							setCategoryError(null);
+						}}
+						options={CATEGORY_OPTIONS}
+					/>
+					{canSetBonus && category && bonusDefaults.data && (
+						<BonusField
+							label="Bonus PIC"
+							draft={picBonus}
+							fallback={defaultPic}
+							onChange={setPicBonus}
+							testId="committee-pic-bonus"
+						/>
+					)}
 				</form>
 			</Sheet>
 		</div>

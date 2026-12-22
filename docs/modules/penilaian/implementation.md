@@ -1,7 +1,9 @@
 # Implementasi Modul `penilaian` (Penilaian Kinerja SR & Formulir Custom)
 
+> **Revisi 22 Desember 2026 (A-11).** Jika dokumen ini berbeda dari [`pedoman-penilaian-by-hco.md`](./pedoman-penilaian-by-hco.md), pedoman yang berlaku. Dokumen ini menggambarkan kode yang ada sekarang, yang baru mengikuti Tahap 1–4 revisi: indikator Komunikasi memakai kolom fisik `attitude` (field Drizzle/API `communication`), poin maksimal Sidak per periode berlaku di semua rekap kehadiran lewat `readSidakMaximum` yang disuntikkan ke modul Attendance, transaksi poin dihapus (tabel `evaluation_point_transactions` masih ada tetapi tidak dibaca atau ditulis aplikasi), hak konfigurasi hanya untuk anggota HCO, dan revisi hanya dibuka KADEP HCO/Superadmin. Bonus jabatan dihitung di `penilaian-bonus.ts` dari `committees.pic_bonus`, `committee_divisions.kadiv_bonus`, dan event utama (`events.is_committee_main_event`), lalu ditambahkan ke total dan disimpan di `evaluation_result_snapshots.position_bonus` beserta rinciannya. Perubahan bonus tercatat di `committee_bonus_audits` (hanya tambah). Perbaikan setelah audit menambah `penilaian-missing.service.ts`, penolakan `EVENT_CANCELLED` dan `SELF_MODERATION_NOT_ALLOWED`, serta migrasi `20261222063310_external_form_respondents` untuk responden `KKA`/`HELP_DESK`. Status pengerjaan: [`rencana-revisi-pedoman.md`](./rencana-revisi-pedoman.md).
+
 > **Status:** Modul baru terimplementasi penuh pada `resora-v2` (`resora` v1 hanya memiliki 3 file prototipe non-aktif tanpa skema DB atau router).  
-> **Lingkup:** Orkestrasi periode penilaian (`QUARTERLY`/`CUSTOM`, `generateQuarterlyPeriods`), penilaian event & departemen (4 indikator 0–100), impor GForm & sinkronisasi Google Sheets, formulir kuesioner in-app & publik (`/penilaian/isi`, `/f/[token]`), moderasi komentar, transaksi poin, rekap triwulanan/tahunan, dan finalisasi berversi.
+> **Lingkup:** Orkestrasi periode penilaian (`QUARTERLY`/`CUSTOM`, `generateQuarterlyPeriods`), penilaian event & departemen (4 indikator 0–100), impor GForm & sinkronisasi Google Sheets, formulir kuesioner in-app & publik (`/penilaian/isi`, `/f/[token]`), moderasi komentar, rekap triwulanan/tahunan, dan finalisasi berversi.
 
 ---
 
@@ -68,7 +70,7 @@ Diambil dari pernyataan `import` pada file di bagian 2; versi dari `package.json
 1. **Workspace Pengelola HCO / SUPERADMIN (`/penilaian`)** — hak tiap aksi berbeda, lihat bagian 6:
    - **Alur & Pantau (`overview`):** Setup periode (`generateQuarterlyPeriods` membuat Q1–Q4 otomatis), konfigurasi bobot/threshold/5K (`custom5kCategories`), cek kelengkapan 3 langkah, dan finalisasi / buka revisi (`openRevision`).
    - **Event & Formulir (`instruments`):** Pemetaan event tahunan/bulanan/mingguan, impor GForm CSV/XLSX, konfigurasi Google Sheets (`evaluation_sheet_sources`), dan pembuat formulir kuesioner (`penilaian.forms.*`).
-   - **Poin (`points`):** Rekap poin kehadiran otomatis dari `attendance.pointsRecap`, fallback manual, serta pengajuan & approval transaksi tambah/kurang poin (`ADDITION`/`DEDUCTION`).
+   - **Poin (`points`):** Rekap poin kehadiran otomatis dari `attendance.pointsRecap`, dan fallback manual.
    - **Hasil SR (`analytics`):** Rekap triwulanan, rekap tahunan (`annualRecap`), grafik analitik, ekspor CSV, dan panel moderasi komentar (`listCommentsForModeration`, `moderateComment`).
 2. **Workspace SR Penilai & Subjek (`/penilaian`, `/penilaian/isi`):**
    - Mengisi penilaian event & departemen (`Tugas Menilai`), mengisi kuesioner sesama SR di `/penilaian/isi`, melihat komentar anonim yang dikirim sendiri, serta melihat nilai pribadi setelah periode berstatus `FINAL`.
@@ -85,6 +87,7 @@ Hanya tampilan; **tidak ada perubahan rumus, RBAC, skema DB, atau kontrak API**.
 - **Nilai saya:** satu kartu utama (angka total → lima komponen dengan porsi terhadap total → tiga nilai terpisah), satu baris "N catatan kelengkapan" yang bisa dibuka, dan kartu "Rincian" berisi disclosure tertutup (Nilai per kegiatan, Penilaian departemen, Masukan untukku). Kelengkapan data cukup satu baris di bawah angka. Alasan: angka yang sama tidak lagi diulang di tiga kartu dan hanya satu hal yang dominan.
 - **Klarifikasi bobot "120%":** 25+10+10+25+50 hanyalah jumlah *pengali* (Tahunan 0,25, Bulanan 0,10, Mingguan 0,10 per kegiatan; Departemen 0,25 per triwulan; GForm 0,50 per siklus). Skor berbobot semua kegiatan dijumlahkan dan total sengaja tidak dibatasi 100 (PRD §5.2–5.4, `penilaian-calculator.ts`). UI kini menjelaskan ini, bukan menampilkannya sebagai porsi dari 100%.
 - **Rekap SR:** tabel padat (header sticky, urut, cari, filter departemen/gedung, 25 baris/halaman), unduh CSV eksplisit, drawer rincian, status pencarian/filter tersimpan di `sessionStorage` per periode. Kartu ringkasan: blok yang bisa diketuk berisi gauge "X/Y SR lengkap" (desktop juga Departemen, GForm, Kegiatan selesai dinilai); unduh CSV hanya ada di menu titik tiga. Lembar detail SR (`member-detail.tsx`): tab **Nilai** / **Penilai (n)**; tab Penilai hanya ada bila backend mengirim `evaluatorDetails` (HCO/Superadmin), dilipat per triwulan/kegiatan dengan rata-rata tampilan (rata-rata sederhana skor penilai, bukan nilai berbobot), penilai berkomentar didahulukan, dan dapat dicari. Lembar Progres pengisian (`monitoring-panel.tsx`): blok kelengkapan + status kunci, ubin Departemen & GForm, lalu bagian lipat Penilai yang ditunggu, Kegiatan, SR belum lengkap; bagian kosong tidak ditampilkan.
+- **Kelola › Kunci** memuat "Lengkapi nilai yang kosong" (`missingScores` → `upsertManualScore`) bagi pemegang hak nilai manual. **Kelola › Komentar** (`CommentsPanel`) terbuka untuk semua anggota HCO.
 - **Kelola:** kondisi periode, daftar "Perlu perhatian" dari data nyata, aksi dikelompokkan Operasi rutin / Konfigurasi periode / Tata kelola & akses.
 - **Formulir:** hero dihapus; `PageHeader` + tombol "Buat formulir", tabel/daftar dengan filter status (Aktif, Terjadwal, Draf, Ditutup; "Terjadwal" = PUBLISHED dengan `opensAt` di masa depan, turunan UI). Tidak ada fitur duplikasi formulir, jadi tidak ditambahkan.
 - **Komponen bersama:** `Table` (`bare`, `scrollClassName`) dan `ModuleHeader` (header membungkus di lebar md) diubah secara aditif.
@@ -276,7 +279,8 @@ erDiagram
         text target_user_id FK
         text building_code "nullable"
         jsonb answers
-        integer total_score
+        integer total_score "jumlah jawaban mentah"
+        double_precision normalized_score "skala 100, kolom turunan"
         text comment "nullable"
         text comment_moderation_status
         text comment_moderated_by_user_id FK "nullable"
@@ -354,6 +358,7 @@ erDiagram
         double_precision total_weighted_score
         double_precision attendance_points_total
         double_precision net_adjustment_points
+        double_precision position_bonus
         double_precision external_score_average "nullable"
         jsonb component_breakdown
         text finalized_by_user_id FK
@@ -409,8 +414,6 @@ flowchart LR
     F["Set periode aktif, finalisasi, buka revisi"]
     N["Konfigurasi event, nilai manual, koreksi nilai"]
     M["Pantau kelengkapan & moderasi komentar"]
-    P["Ajukan transaksi poin"]
-    D["Putuskan transaksi poin"]
     E["Nilai anggota departemen"]
     S["Nilai rekan event & isi form"]
     X["Isi form publik (/f/token)"]
@@ -419,15 +422,10 @@ flowchart LR
     GOV --> F
     GOV --> N
     GOV --> M
-    GOV --> P
-    GOV --> D
     GR --> A
     GR --> N
     HCO --> M
-    HCO --> D
-    INTI --> D
     INTI --> E
-    KD --> P
     KD --> E
     SR --> S
     EXT --> X
@@ -479,7 +477,7 @@ classDiagram
 
 | Gejala / Masalah | Kemungkinan Penyebab | Langkah Penanganan |
 | --- | --- | --- |
-| Finalisasi periode diblokir | Masih ada tugas penilaian wajib yang belum terisi atau event yang belum `CLOSED` | Cek tab **Alur & Pantau** -> bagian kelengkapan untuk melihat daftar penilai/event yang belum selesai. |
+| Finalisasi periode diblokir | Masih ada nilai yang belum lengkap dan periode belum berakhir. Setelah berakhir, pilih "Kunci walau belum lengkap" atau tunggu kunci otomatis | Cek tab **Alur & Pantau** -> bagian kelengkapan untuk melihat daftar penilai/event yang belum selesai. |
 | Nilai manual tidak bisa diedit oleh anggota HCO | User belum memiliki grant `EVALUATION_MANUAL_MANAGE` | Buka `/admin/users` sebagai `SUPERADMIN` dan aktifkan izin `EVALUATION_MANUAL_MANAGE` untuk SR HCO tersebut. |
 | Form publik `/f/[token]` menolak submit | Status form bukan `PUBLISHED`, di luar `opens_at..closes_at`, atau terkena rate limit IP | Periksa status & jadwal form di tab **Event & Formulir**, atau tunggu jeda rate limit. |
 | Anggota HCO tidak bisa membuat periode / finalisasi | Membuat dan mengatur periode butuh KADEP HCO, SUPERADMIN, atau grant `EVALUATION_MANUAL_MANAGE`; set aktif, finalisasi, dan revisi hanya KADEP HCO/SUPERADMIN | Minta peran yang sesuai; grant tidak membuka finalisasi. |
@@ -560,13 +558,6 @@ Cari kode yang muncul di respons/log, lalu buka lokasinya untuk melihat syarat y
 | `HCO_REQUIRED` | `api:modules/penilaian/forms/forms.service.ts:97`, `api:modules/penilaian/forms/forms.service.ts:100`, `api:modules/penilaian/penilaian-comments.service.ts:42` (+28) |
 | `Hasil penilaian periode aktif belum difinalisasi.` | `api:modules/penilaian/penilaian-analytics.service.ts:1083` |
 | `MANUAL_EVALUATION_TARGET_INCOMPLETE` | `api:modules/penilaian/penilaian.contracts.ts:285` |
-| `POINT_APPROVAL_HCO_OR_INTI_REQUIRED` | `api:modules/penilaian/penilaian-points.service.ts:357`, `api:modules/penilaian/penilaian-points.service.ts:363` |
-| `POINT_PROPOSAL_KADEP_REQUIRED` | `api:modules/penilaian/penilaian-points.service.ts:51`, `api:modules/penilaian/penilaian-points.service.ts:58`, `api:modules/penilaian/penilaian-points.service.ts:278` (+1) |
-| `POINT_SELF_DECISION_NOT_ALLOWED` | `api:modules/penilaian/penilaian-points.service.ts:398` |
-| `POINT_SELF_TRANSACTION_NOT_ALLOWED` | `api:modules/penilaian/penilaian-points.service.ts:302` |
-| `POINT_TRANSACTION_ALREADY_DECIDED` | `api:modules/penilaian/penilaian-points.service.ts:392` |
-| `POINT_TRANSACTION_CREATE_FAILED` | `api:modules/penilaian/penilaian-points.service.ts:326` |
-| `POINT_TRANSACTION_NOT_FOUND` | `api:modules/penilaian/penilaian-points.service.ts:390` |
 | `Periode evaluasi aktif belum ditetapkan.` | `api:modules/penilaian/penilaian-analytics.service.ts:1027` |
 | `SELF_CORRECTION_NOT_ALLOWED` | `api:modules/penilaian/penilaian-recap.service.ts:474` |
 | `SELF_EVALUATION_NOT_ALLOWED` | `api:modules/penilaian/penilaian-scoring.service.ts:576`, `api:modules/penilaian/penilaian-scoring.service.ts:796` |
@@ -584,8 +575,8 @@ Cari kode yang muncul di respons/log, lalu buka lokasinya untuk melihat syarat y
 
 **`penilaian.*`** — `packages/api/src/modules/penilaian/penilaian.router.ts`
 
-- query (`protectedProcedure`): `myCapabilities`, `srTenureOptions`, `listPeriods`, `candidateEvents`, `myEventTasks`, `eventEvaluationTask`, `myDepartmentTasks`, `listSheetSources`, `listCommentsForModeration`, `ownAnonymousComments`, `annualRecap`, `listGformImports`, `attendancePointsSummary`, `listPointProposalTargets`, `listPointTransactions`, `monitoring`, `completenessStatus`, `listCorrectableScores`, `recapList`, `memberDetail`, `ownRecap`, `analytics`, `exportRecapCsv`, `dashboardSummary`, `auditHistory`
-- mutation (`protectedProcedure`): `createPeriod`, `generateQuarterlyPeriods`, `updatePeriodConfig`, `setActivePeriod`, `configurePeriodEvent`, `submitEventScore`, `submitDepartmentScore`, `upsertManualScore`, `upsertSheetSource`, `deleteSheetSource`, `previewSheetSource`, `syncSheetSource`, `moderateComment`, `previewGformImport`, `confirmGformImport`, `recordAttendanceFallback`, `proposePointTransaction`, `decidePointTransaction`, `finalizePeriod`, `openRevision`, `correctScore`
+- query (`protectedProcedure`): `myCapabilities`, `srTenureOptions`, `listPeriods`, `candidateEvents`, `myEventTasks`, `eventEvaluationTask`, `myDepartmentTasks`, `listSheetSources`, `listCommentsForModeration`, `ownAnonymousComments`, `annualRecap`, `listGformImports`, `attendancePointsSummary`, `monitoring`, `completenessStatus`, `listCorrectableScores`, `recapList`, `memberDetail`, `ownRecap`, `analytics`, `exportRecapCsv`, `dashboardSummary`, `auditHistory`
+- mutation (`protectedProcedure`): `createPeriod`, `generateQuarterlyPeriods`, `updatePeriodConfig`, `setActivePeriod`, `configurePeriodEvent`, `submitEventScore`, `submitDepartmentScore`, `upsertManualScore`, `upsertSheetSource`, `deleteSheetSource`, `previewSheetSource`, `syncSheetSource`, `moderateComment`, `previewGformImport`, `confirmGformImport`, `recordAttendanceFallback`, `finalizePeriod`, `openRevision`, `correctScore`
 
 **`penilaian.forms.*`** — `packages/api/src/modules/penilaian/forms/forms.router.ts`
 
@@ -619,6 +610,8 @@ Cari kode yang muncul di respons/log, lalu buka lokasinya untuk melihat syarat y
 - `20261127112641_penilaian_foundation`
 - `20261129155252_evaluation_forms`
 - `20261208042758_penilaian_automated_evaluation_foundation`
+- `20261222034518_flexible_gform_scores`
+- `20261222040101_committee_position_bonus`
 
 **Tes unit/UI**
 
@@ -632,3 +625,10 @@ bun --no-env-file test apps/web/src/features/penilaian/forms/forms-ui.test.ts ap
 - `packages/api/src/modules/penilaian/tests/integration/penilaian.integration.test.ts`
 
 **Dokumen terkait:** `docs/setup.md`, `docs/architecture.md`, `docs/module-data-ownership.md`, dan PRD di folder ini (PRD = rencana; dokumen ini = yang terimplementasi).
+
+## Kunci otomatis dan koreksi poin (A-11 Tahap 5, 22 Des 2026)
+
+- `apps/server/src/index.ts` memanggil `reconcileEvaluationPeriods` (`packages/api/src/application/evaluation-schedule.ts`) tiap 60 detik. Aturan tanggalnya ada di `penilaian-schedule.ts`; penguncian, pengingat, dan pergantian periode aktif di `penilaian-schedule.service.ts`.
+- Baris periode dikunci (`FOR UPDATE`) dan diperiksa ulang, jadi beberapa server aman berjalan bersamaan. Pengingat yang sudah diproses dicatat di `evaluation_audits` (`LOCK_REMINDER_SENT` atau `LOCK_REMINDER_SKIPPED`); penguncian sistem dicatat sebagai `PERIOD_AUTO_FINALIZED`.
+- `finalized_by_user_id` kosong berarti dikunci sistem. `total_weighted_score` kosong berarti "Belum lengkap".
+- `attendance.correctPoints` dan `attendance.adjustmentHistory` mengelola koreksi poin. Layarnya: Poin kehadiran › pilih SR › pilih kegiatan.

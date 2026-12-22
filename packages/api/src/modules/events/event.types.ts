@@ -1,4 +1,7 @@
-import type { EventActivityClassification } from "@resora/db/schema/events";
+import type {
+	EventActivityClassification,
+	EventEvaluationCategory,
+} from "@resora/db/schema/events";
 import type { z } from "zod";
 import type { CommitteePosition } from "../committee/committee.contracts";
 import type { rosterSchema } from "./event.inputs";
@@ -22,6 +25,9 @@ export type EventFact = {
 	attendanceScoringMode: "INCLUDED" | "EXCLUDED" | null;
 	/** Pedoman §7.1–7.2 activity type; decides the attendance maximum points. */
 	activityClassification?: EventActivityClassification;
+	/** Pedoman §10.3.6; null until someone chooses it. */
+	evaluationCategory?: EventEvaluationCategory | null;
+	isCommitteeMainEvent?: boolean;
 	publishedAt: Date | null;
 	closedAt: Date | null;
 	createdAt: Date;
@@ -46,6 +52,7 @@ export type EventEditAuditState = {
 	startsAt: string;
 	endsAt: string;
 	rosterCriteria?: RosterCriteria;
+	evaluationCategory?: EventEvaluationCategory | null;
 	// Audit snapshot of the session configuration at edit time (owned by Attendance).
 	session?: {
 		centerLat: number;

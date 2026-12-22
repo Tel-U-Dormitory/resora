@@ -238,7 +238,7 @@ Gaya (selaras `apps/web/public/assets/tile-*.svg`, contoh paling ringkas: `tile-
 **Ikon panah pada tombol**: hindari ikon panah (`ArrowRight`/`ArrowLeft`/`CaretRight`) pada tombol aksi (`Lanjut`, `Kembali`, `Masuk`, `Lihat riwayat`, `Buka`). Sisakan chevron `›` hanya untuk baris navigasi/daftar (`ListRow`, `ScheduleRow` sempit, tautan teks `Lihat semua`, breadcrumb) dan panah pada tombol ikon bulat.
 
 **Kontrol mengisi wadahnya (WAJIB, simetri)**: di HP, kontrol di dalam kartu/tile **selebar wadah**, tidak menggantung di kiri.
-- `Segmented`: otomatis penuh di <768px dan selebar isi di ≥768px (`fullWidth` memaksa penuh di semua lebar).
+- `Segmented`: otomatis penuh di <768px dan selebar isi di ≥768px (`fullWidth` memaksa penuh di semua lebar). Lima pilihan atau lebih: jarak samping tab dirapatkan otomatis di <768px supaya semua tetap di dalam track pada 375px; pakai label satu kata.
 - Tombol tunggal di kartu/tile (CTA kartu Sorotan, "Akun saya", hero): `block` (atau `w-full sm:w-auto`); beberapa tombol berbagi baris dengan `grid auto-cols-fr grid-flow-col gap-2`.
 - CTA di tile berwarna (Sorotan, hero): tetap `Button variant="secondary"` (kaca tebal putih) — jangan membuat tombol emas/gelap sendiri. Letakkan di dasar tile (`mt-auto`) agar sejajar antar tile.
 - Pengecualian: tindakan teks kecil ("Lihat semua", "Buka ›") tetap selebar isi.

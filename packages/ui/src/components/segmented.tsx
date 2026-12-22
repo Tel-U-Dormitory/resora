@@ -156,7 +156,11 @@ export function Segmented<T extends string = string>({
 								"relative z-10 inline-flex items-center justify-center rounded-rs-full",
 								size === "icon"
 									? "size-9 min-h-9 min-w-9 p-0"
-									: "min-h-10.5 gap-1.5 px-4",
+									: cn(
+											"min-h-10.5 gap-1.5",
+											/* Lima tab harus muat di HP tanpa keluar dari track. */
+											options.length >= 5 ? "px-1.5 md:px-4" : "px-4",
+										),
 								"rs-text-chip cursor-pointer select-none whitespace-nowrap",
 								"transition-[color,transform] duration-[var(--rs-dur-fast)] ease-[var(--rs-ease-standard)]",
 								"disabled:pointer-events-none disabled:opacity-45",

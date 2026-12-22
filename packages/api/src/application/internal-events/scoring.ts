@@ -10,6 +10,7 @@ import {
 	changeAttendanceScoringMode,
 } from "../../modules/events/events.public";
 import { canManageEventScoring } from "../../modules/identity/identity.public";
+import { assertEvaluationDateUnlocked } from "../../modules/penilaian/penilaian.public";
 import { notifyAttendanceDataChanged } from "../../utils/cache-invalidation";
 import { lockedEvent } from "./context";
 
@@ -50,6 +51,7 @@ export async function setScoringMode(
 			previousClassification === nextClassification
 		)
 			return { scoringMode: data.scoringMode, changed: false };
+		await assertEvaluationDateUnlocked(tx, event.startsAt);
 		await changeAttendanceScoringMode(
 			tx,
 			event.id,

@@ -17,8 +17,10 @@ import {
 	readSrPeriodEvaluationRoster,
 } from "../identity/identity.public";
 import {
+	countQuestionHeaders,
 	deleteSheetSourceSchema,
 	evaluationPeriodIdSchema,
+	parseRespondentRole,
 	previewSheetSourceSchema,
 	syncSheetSourceSchema,
 	upsertSheetSourceSchema,
@@ -159,10 +161,17 @@ export function mapSheetTableToGformRows(params: {
 	headers: string[];
 	rows: string[][];
 	mapping: EvaluationSheetColumnMapping;
-	sourceType: "SR_MABA" | "EXTERNAL_ASUS_DITMAWA";
 }) {
-	const { headers, rows, mapping, sourceType } = params;
-	const expectedQuestions = sourceType === "SR_MABA" ? 20 : 10;
+	const { headers, rows, mapping } = params;
+	// Explicit columns define the form; otherwise detect q1..qN in the header.
+	// Unresolved columns leave rows short, so they are rejected as incomplete.
+	const questionColumns = mapping.questionColumns.length
+		? mapping.questionColumns
+		: Array.from({ length: countQuestionHeaders(headers) }, (_, index) =>
+				resolveColumnIndex(headers, `q${index + 1}`) >= 0
+					? `q${index + 1}`
+					: `p${index + 1}`,
+			);
 	const respondentIdx = resolveColumnIndex(
 		headers,
 		mapping.respondentKeyColumn,
@@ -172,28 +181,14 @@ export function mapSheetTableToGformRows(params: {
 	const buildingIdx = resolveColumnIndex(headers, mapping.buildingCodeColumn);
 	const commentIdx = resolveColumnIndex(headers, mapping.commentColumn);
 
-	const questionIndices = mapping.questionColumns
+	const questionIndices = questionColumns
 		.map((col) => resolveColumnIndex(headers, col))
 		.filter((idx) => idx >= 0);
 
-	// Auto-detect q1..q20 / q1..q10 if explicit question columns are empty.
-	if (questionIndices.length === 0) {
-		for (let q = 1; q <= expectedQuestions; q++) {
-			const idx = resolveColumnIndex(headers, `q${q}`);
-			if (idx >= 0) questionIndices.push(idx);
-		}
-	}
-
-	return rows.map((cells, idx) => {
-		const rawRole =
-			roleIdx >= 0 && cells[roleIdx]
-				? cells[roleIdx]!.trim().toUpperCase()
-				: mapping.defaultRespondentRole;
-		const respondentRole = (
-			["SR", "MABA", "ASUS", "DITMAWA"].includes(rawRole)
-				? rawRole
-				: mapping.defaultRespondentRole
-		) as "SR" | "MABA" | "ASUS" | "DITMAWA";
+	const mapped = rows.map((cells, idx) => {
+		const respondentRole =
+			parseRespondentRole(cells[roleIdx] ?? "") ??
+			mapping.defaultRespondentRole;
 
 		const answers = questionIndices.map((qIdx) => {
 			const raw = cells[qIdx] ?? "";
@@ -212,6 +207,7 @@ export function mapSheetTableToGformRows(params: {
 			comment: commentIdx >= 0 && cells[commentIdx] ? cells[commentIdx]! : null,
 		};
 	});
+	return { questionCount: questionColumns.length, rows: mapped };
 }
 
 export async function fetchGoogleSheetCsv(
@@ -475,15 +471,14 @@ export async function previewSheetSource(
 	const { exportCsvUrl } = parseGoogleSheetUrl(context.source.spreadsheetUrl);
 	const csvText = await fetchGoogleSheetCsv(exportCsvUrl);
 	const table = parseCsvTable(csvText);
-	const mappedRows = mapSheetTableToGformRows({
+	const mapped = mapSheetTableToGformRows({
 		headers: table.headers,
 		rows: table.rows,
 		mapping: context.source.columnMapping,
-		sourceType: context.source.sourceType,
 	});
 	const summary = evaluateGformBatch({
 		sourceType: context.source.sourceType,
-		rows: mappedRows,
+		...mapped,
 		roster: context.roster,
 		existingKeys: context.existingKeys,
 	});
@@ -553,11 +548,10 @@ export async function syncSheetSource(
 	}
 
 	const table = parseCsvTable(csvText);
-	const mappedRows = mapSheetTableToGformRows({
+	const mapped = mapSheetTableToGformRows({
 		headers: table.headers,
 		rows: table.rows,
 		mapping: sourceRow.columnMapping,
-		sourceType: sourceRow.sourceType,
 	});
 
 	const result = await db.transaction(async (tx) => {
@@ -606,7 +600,7 @@ export async function syncSheetSource(
 		);
 		const summary = evaluateGformBatch({
 			sourceType: sourceRow.sourceType,
-			rows: mappedRows,
+			...mapped,
 			roster,
 			existingKeys,
 		});

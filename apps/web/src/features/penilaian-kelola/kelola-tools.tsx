@@ -2,6 +2,7 @@
 
 import {
 	CalendarCheck,
+	ChatCircleText,
 	ClipboardText,
 	LockSimple,
 	MedalMilitary,
@@ -29,6 +30,7 @@ export interface KelolaToolsPanelProps {
 	periodQuery: string;
 	canManageForms: boolean;
 	canReadPoints: boolean;
+	canModerateComments: boolean;
 	canManageGovernance: boolean;
 	canDelegateSetup: boolean;
 	canViewMonitoring: boolean;
@@ -66,6 +68,7 @@ export function KelolaToolsPanel({
 	periodQuery,
 	canManageForms,
 	canReadPoints,
+	canModerateComments,
 	canManageGovernance,
 	canDelegateSetup,
 	canViewMonitoring,
@@ -146,6 +149,15 @@ export function KelolaToolsPanel({
 		});
 	}
 
+	if (canModerateComments) {
+		routine.push({
+			id: "komentar",
+			title: "Komentar penilaian",
+			href: withPeriod("/penilaian/kelola?bagian=komentar"),
+			icon: <ChatCircleText size={20} />,
+		});
+	}
+
 	const config: Tool[] = [];
 	const governance: Tool[] = [];
 	if (canManageGovernance) {
@@ -187,7 +199,7 @@ export function KelolaToolsPanel({
 		if (canDelegateSetup) {
 			governance.push({
 				id: "delegasi",
-				title: "Delegasi akses setup",
+				title: "Delegasi akses",
 				href: withPeriod("/penilaian/kelola?bagian=delegasi"),
 				icon: <ShieldWarning size={20} />,
 				sensitive: true,

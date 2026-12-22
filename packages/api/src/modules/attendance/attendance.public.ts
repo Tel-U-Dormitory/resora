@@ -2,10 +2,12 @@
 // locks and revalidates live Identity before writes; reuse the SAME transaction.
 
 export {
+	adjustmentHistorySchema,
 	attendanceExcuseKindSchema,
 	auditHistorySchema,
 	type CheckInInput,
 	checkInSchema,
+	correctPointsSchema,
 	excuseCompleteUploadSchema,
 	excuseDetailSchema,
 	excuseUploadIntentSchema,
@@ -20,6 +22,7 @@ export {
 	sessionConfigSchema,
 	submitExcuseRequestSchema,
 } from "./attendance.inputs";
+export type { AssertDateUnlocked } from "./attendance-adjustments";
 export {
 	completeExcuseUpload,
 	createExcuseUploadIntent,
@@ -48,12 +51,15 @@ export {
 	manualExcuse,
 	manualInsert,
 } from "./manual-attendance";
+export { adjustmentHistory, correctPoints } from "./points-correction";
+export { DEFAULT_SIDAK_MAXIMUM } from "./points-policy";
 export {
 	exportPointsCsv,
 	ownAttendanceDashboardSummary,
 	pointsPeriods,
 	pointsRecap,
 	readPeriodAttendancePoints,
+	type SidakMaximum,
 } from "./points-recap";
 export {
 	auditHistory,

@@ -7,7 +7,6 @@ import {
 	confirmGformImportSchema,
 	correctEvaluationScoreSchema,
 	createEvaluationPeriodSchema,
-	decidePointTransactionSchema,
 	deleteSheetSourceSchema,
 	evaluationAuditHistorySchema,
 	evaluationDashboardSummarySchema,
@@ -19,7 +18,6 @@ import {
 	listDepartmentTasksSchema,
 	listGformImportsSchema,
 	listModerationCommentsSchema,
-	listPointTransactionsSchema,
 	manualEvaluatorOptionsSchema,
 	memberDetailSchema,
 	moderateCommentSchema,
@@ -27,7 +25,6 @@ import {
 	ownRecapSchema,
 	previewGformImportSchema,
 	previewSheetSourceSchema,
-	proposePointTransactionSchema,
 	recapFilterSchema,
 	recordAttendanceFallbackSchema,
 	setActiveEvaluationPeriodSchema,
@@ -58,6 +55,7 @@ import {
 	listGformImports,
 	previewGformImport,
 } from "./penilaian-import.service";
+import { listMissingScores } from "./penilaian-missing.service";
 import {
 	createEvaluationPeriod,
 	generateQuarterlyPeriods,
@@ -68,11 +66,7 @@ import {
 	updateEvaluationPeriodConfig,
 } from "./penilaian-periods.service";
 import {
-	decidePointTransaction,
 	listAttendancePointsSummary,
-	listPointProposalTargets,
-	listPointTransactions,
-	proposePointTransaction,
 	recordAttendanceFallback,
 } from "./penilaian-points.service";
 import {
@@ -173,6 +167,9 @@ export const penilaianRouter = router({
 		.query(({ ctx, input }) =>
 			listManualEvaluatorOptions(ctx.db, ctx.identity, input),
 		),
+	missingScores: protectedProcedure
+		.input(evaluationPeriodIdSchema)
+		.query(({ ctx, input }) => listMissingScores(ctx.db, ctx.identity, input)),
 	upsertManualScore: protectedProcedure
 		.input(upsertManualEvaluationScoreSchema)
 		.mutation(({ ctx, input }) =>
@@ -239,26 +236,6 @@ export const penilaianRouter = router({
 		.input(listAttendancePointsSchema)
 		.query(({ ctx, input }) =>
 			listAttendancePointsSummary(ctx.db, ctx.identity, input),
-		),
-	listPointProposalTargets: protectedProcedure
-		.input(evaluationPeriodIdSchema)
-		.query(({ ctx, input }) =>
-			listPointProposalTargets(ctx.db, ctx.identity, input),
-		),
-	proposePointTransaction: protectedProcedure
-		.input(proposePointTransactionSchema)
-		.mutation(({ ctx, input }) =>
-			proposePointTransaction(ctx.db, ctx.identity, input),
-		),
-	decidePointTransaction: protectedProcedure
-		.input(decidePointTransactionSchema)
-		.mutation(({ ctx, input }) =>
-			decidePointTransaction(ctx.db, ctx.identity, input),
-		),
-	listPointTransactions: protectedProcedure
-		.input(listPointTransactionsSchema)
-		.query(({ ctx, input }) =>
-			listPointTransactions(ctx.db, ctx.identity, input),
 		),
 	monitoring: protectedProcedure
 		.input(evaluationPeriodIdSchema)

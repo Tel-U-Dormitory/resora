@@ -14,5 +14,6 @@ export {
 	type ScanErrorPresentation,
 	type ScanRecoveryAction,
 } from "./scan-errors";
+export { type PointsActivity, PointsSheet } from "./points-sheet";
 export { ScoringCard } from "./scoring-card";
 export { SessionCodePanel } from "./session-code-panel";

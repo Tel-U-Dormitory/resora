@@ -41,8 +41,8 @@ export const permissionCatalog = [
 		categoryLabel: "Penilaian SR",
 		label: "Kelola Pengaturan Penilaian SR",
 		description:
-			"Mengizinkan pengelolaan periode, bobot, jadwal, kategori event, kunci periode, dan revisi penilaian SR (boleh diberikan ke SR departemen mana pun oleh KADEP HCO atau Superadmin).",
-		eligibleDepartment: null,
+			"Mengizinkan pengelolaan periode, bobot, jadwal, kategori event, dan kunci periode penilaian SR. Hanya untuk anggota HCO, diberikan oleh KADEP HCO atau Superadmin; tidak termasuk membuka revisi.",
+		eligibleDepartment: "HCO",
 	},
 ] as const;
 
@@ -56,9 +56,7 @@ export function applicablePermissions(
 	if (!departmentCode || !officialDepartmentCodes.has(departmentCode))
 		return [];
 	return permissionCatalog.filter(
-		(permission) =>
-			permission.eligibleDepartment === null ||
-			permission.eligibleDepartment === departmentCode,
+		(permission) => permission.eligibleDepartment === departmentCode,
 	);
 }
 
@@ -77,6 +75,7 @@ export function eligibleForEvaluationSetupGrant(
 ) {
 	return (
 		canAccessPersonalSr(identity) &&
+		identity.departmentCode === "HCO" &&
 		isValidSrAssignment(identity.departmentCode, identity.positionCode)
 	);
 }
@@ -86,7 +85,11 @@ export function canAdministerPermission(
 	permissionCode: PermissionCode,
 ) {
 	if (hasSuperadminPrivilege(identity)) return true;
-	if (permissionCode === "EVALUATION_SETUP_MANAGE") {
+	// Pedoman §12: KADEP HCO gives HCO members setup and attendance access.
+	if (
+		permissionCode === "EVALUATION_SETUP_MANAGE" ||
+		permissionCode === "ATTENDANCE_MANUAL_MANAGE"
+	) {
 		return canManageInternalAttendanceManually(identity);
 	}
 	return false;

@@ -22,7 +22,7 @@ export interface EvaluatorDetailsData {
 		quarterNumber: number;
 		commitment: number;
 		teamwork: number;
-		attitude: number;
+		communication: number;
 		contribution: number;
 	})[];
 	eventScores: readonly (EvaluatorScore & { eventTitle: string })[];
@@ -52,7 +52,7 @@ function toEntries(data: EvaluatorDetailsData): Entry[] {
 			aspects: [
 				["Komitmen", item.commitment],
 				["Teamwork", item.teamwork],
-				["Sikap", item.attitude],
+				["Komunikasi", item.communication],
 				["Kontribusi", item.contribution],
 			] as const,
 			comment: item.comment,

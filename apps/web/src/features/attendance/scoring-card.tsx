@@ -68,10 +68,13 @@ export function ScoringCard({
 				scoringMode: effectiveMode,
 				activityClassification: kind,
 			});
-		} catch {
+		} catch (cause) {
 			setConfirm(false);
 			setError(
-				"Klasifikasi belum tersimpan. Muat ulang halaman lalu coba lagi.",
+				cause instanceof Error &&
+					cause.message === "EVALUATION_PERIOD_FINALIZED"
+					? "Periode penilaian kegiatan ini sudah dikunci. Buka revisi dulu untuk mengubahnya."
+					: "Klasifikasi belum tersimpan. Muat ulang halaman lalu coba lagi.",
 			);
 			return;
 		}

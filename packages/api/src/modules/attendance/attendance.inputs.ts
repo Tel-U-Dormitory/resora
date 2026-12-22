@@ -108,6 +108,18 @@ export const manualCorrectSchema = z
 		reason: reasonSchema,
 	})
 	.strict();
+/** Pedoman §7.5: `points: null` returns the member to the automatic rule. */
+export const correctPointsSchema = eventIdSchema
+	.extend({
+		periodId: z.uuid(),
+		userId: z.string().min(1).max(128),
+		points: z.number().finite().min(0).max(100).multipleOf(0.001).nullable(),
+		reason: reasonSchema,
+	})
+	.strict();
+export const adjustmentHistorySchema = eventIdSchema
+	.extend({ userId: z.string().min(1).max(128) })
+	.strict();
 export const auditHistorySchema = eventIdSchema.extend({
 	userId: z.string().min(1).max(128),
 	limit: z.number().int().min(1).max(100).default(50),

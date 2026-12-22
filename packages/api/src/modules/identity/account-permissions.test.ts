@@ -50,7 +50,7 @@ test("typed permission catalog and strict management inputs reject arbitrary pri
 		code: "EVALUATION_SETUP_MANAGE",
 		category: "PENILAIAN",
 		categoryLabel: "Penilaian SR",
-		eligibleDepartment: null,
+		eligibleDepartment: "HCO",
 	});
 	for (const permissionCode of [
 		"EVALUATION_MANUAL_MANAGE",
@@ -81,7 +81,7 @@ test("typed permission catalog and strict management inputs reject arbitrary pri
 		}).success,
 	).toBe(false);
 });
-test("applicable catalog follows structural department with cross-department EVALUATION_SETUP_MANAGE", () => {
+test("applicable catalog follows structural department; all permissions are HCO-only (A-11)", () => {
 	expect(applicablePermissions("HCO")).toEqual([...permissionCatalog]);
 	for (const department of [
 		"RND",
@@ -92,14 +92,12 @@ test("applicable catalog follows structural department with cross-department EVA
 		"SPIRITUAL",
 		"INTI",
 	]) {
-		expect(applicablePermissions(department).map((p) => p.code)).toEqual([
-			"EVALUATION_SETUP_MANAGE",
-		]);
+		expect(applicablePermissions(department)).toEqual([]);
 	}
 	for (const department of ["UNKNOWN", null, undefined])
 		expect(applicablePermissions(department)).toEqual([]);
 });
-test("EVALUATION_SETUP_MANAGE admin authority allows Superadmin and KADEP HCO only", () => {
+test("setup and attendance admin authority allows Superadmin and KADEP HCO only", () => {
 	const kadepHco = { ...identity, positionCode: "KADEP" as const };
 	const superadmin = { ...identity, isSuperadmin: true };
 	const rndKadep = {
@@ -112,8 +110,12 @@ test("EVALUATION_SETUP_MANAGE admin authority allows Superadmin and KADEP HCO on
 		true,
 	);
 	expect(canAdministerPermission(kadepHco, "ATTENDANCE_MANUAL_MANAGE")).toBe(
-		false,
+		true,
 	);
+	for (const other of [identity, rndKadep])
+		expect(canAdministerPermission(other, "ATTENDANCE_MANUAL_MANAGE")).toBe(
+			false,
+		);
 	expect(canAdministerPermission(kadepHco, "EVALUATION_MANUAL_MANAGE")).toBe(
 		false,
 	);
@@ -152,25 +154,31 @@ test("intrinsic/explicit/effective permissions retain structural role isolation 
 	])
 		expect(manualPermissionState(sr, true).effective).toBe(false);
 
-	// EVALUATION_SETUP_MANAGE is grantable to any active valid SR department.
+	// A-11: EVALUATION_SETUP_MANAGE is grantable to active HCO members only.
 	const rndMember = { ...identity, departmentCode: "RND" };
-	expect(evaluationSetupPermissionState(rndMember, false)).toEqual({
+	expect(evaluationSetupPermissionState(rndMember, true)).toEqual({
+		intrinsic: false,
+		explicit: true,
+		effective: false,
+		eligibleForGrant: false,
+	});
+	expect(evaluationSetupPermissionState(identity, false)).toEqual({
 		intrinsic: false,
 		explicit: false,
 		effective: false,
 		eligibleForGrant: true,
 	});
-	expect(evaluationSetupPermissionState(rndMember, true)).toEqual({
+	expect(evaluationSetupPermissionState(identity, true)).toEqual({
 		intrinsic: false,
 		explicit: true,
 		effective: true,
 		eligibleForGrant: true,
 	});
 	for (const ineligible of [
-		{ ...rndMember, isActive: false },
-		{ ...rndMember, positionCode: "KETUM" },
-		{ ...rndMember, passwordResetRequired: true as const },
-		{ ...rndMember, isSuperadmin: true, mustChangePassword: true },
+		{ ...identity, isActive: false },
+		{ ...identity, positionCode: "KETUM" },
+		{ ...identity, passwordResetRequired: true as const },
+		{ ...identity, isSuperadmin: true, mustChangePassword: true },
 	]) {
 		expect(evaluationSetupPermissionState(ineligible, true).effective).toBe(
 			false,
@@ -217,17 +225,18 @@ test("grant lookup fails closed on database failure; non-eligible and intrinsic 
 	expect(
 		await canManageManualEvaluation(db, { ...identity, positionCode: "KADEP" }),
 	).toBe(true);
-	// EVALUATION_SETUP_MANAGE queries grants for valid non-HCO SR too, and fails closed.
-	await expect(
-		canManageEvaluationSetup(db, { ...identity, departmentCode: "RND" }),
-	).rejects.toThrow("synthetic database unavailable");
+	await expect(canManageEvaluationSetup(db, identity)).rejects.toThrow(
+		"synthetic database unavailable",
+	);
+	expect(
+		await canManageEvaluationSetup(db, { ...identity, departmentCode: "RND" }),
+	).toBe(false);
 	expect(
 		await canManageEvaluationSetup(db, { ...identity, positionCode: "KADEP" }),
 	).toBe(true);
 	expect(
 		await canManageEvaluationSetup(db, {
 			...identity,
-			departmentCode: "RND",
 			isActive: false,
 		}),
 	).toBe(false);

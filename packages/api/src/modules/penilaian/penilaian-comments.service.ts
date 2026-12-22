@@ -8,7 +8,7 @@ import {
 	evaluationPeriodEvents,
 } from "@resora/db/schema/penilaian";
 import { TRPCError } from "@trpc/server";
-import { and, desc, eq, isNotNull } from "drizzle-orm";
+import { and, desc, eq, isNotNull, ne } from "drizzle-orm";
 import type { z } from "zod";
 import { readEvents } from "../events/events.public";
 import {
@@ -47,7 +47,8 @@ export async function listCommentsForModeration(
 	return db.transaction(
 		async (tx) => {
 			const live = await readOperationalIdentity(tx, identity.userId);
-			if (!canManageRoutineEvaluation(live)) fail("FORBIDDEN", "HCO_REQUIRED");
+			if (!live || !canManageRoutineEvaluation(live))
+				fail("FORBIDDEN", "HCO_REQUIRED");
 			const canSeeIdentity = canViewCommentsAndEvaluatorIdentity(live);
 
 			const [eventRows, deptRows, gformRows] = await Promise.all([
@@ -70,6 +71,8 @@ export async function listCommentsForModeration(
 								data.evaluationPeriodId,
 							),
 							isNotNull(evaluationEventScores.comment),
+							// Pedoman §9.1: comments about the viewer stay anonymous to them.
+							ne(evaluationEventScores.targetUserId, live.userId),
 						),
 					)
 					.orderBy(desc(evaluationEventScores.submittedAt)),
@@ -93,6 +96,7 @@ export async function listCommentsForModeration(
 								data.evaluationPeriodId,
 							),
 							isNotNull(evaluationDepartmentScores.comment),
+							ne(evaluationDepartmentScores.targetUserId, live.userId),
 						),
 					)
 					.orderBy(desc(evaluationDepartmentScores.submittedAt)),
@@ -115,6 +119,7 @@ export async function listCommentsForModeration(
 								data.evaluationPeriodId,
 							),
 							isNotNull(evaluationGformResponses.comment),
+							ne(evaluationGformResponses.targetUserId, live.userId),
 						),
 					)
 					.orderBy(desc(evaluationGformResponses.importedAt)),
@@ -219,6 +224,8 @@ export async function moderateComment(
 			)
 			.for("update");
 		if (!existing) fail("NOT_FOUND", "COMMENT_RECORD_NOT_FOUND");
+		if (existing.targetUserId === live.userId)
+			fail("FORBIDDEN", "SELF_MODERATION_NOT_ALLOWED");
 
 		await tx
 			.update(table)

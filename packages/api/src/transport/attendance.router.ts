@@ -1,10 +1,12 @@
 import { TRPCError } from "@trpc/server";
 import * as attendance from "../application/internal-events";
 import {
+	adjustmentHistorySchema,
 	administrativeHistorySchema,
 	advancedEventEditSchema,
 	auditHistorySchema,
 	checkInSchema,
+	correctPointsSchema,
 	deleteDraftSchema,
 	eventAuditHistorySchema,
 	eventDraftSchema,
@@ -27,9 +29,11 @@ import {
 } from "../contracts/attendance";
 import { protectedProcedure, router } from "../index";
 import {
+	adjustmentHistory,
 	auditHistory,
 	checkIn,
 	completeExcuseUpload,
+	correctPoints,
 	createExcuseUploadIntent,
 	excuseDetail,
 	exportCsv,
@@ -52,20 +56,40 @@ import {
 	deletedDraftHistory,
 	eventAuditHistory,
 } from "../modules/events/events.public";
+import {
+	assertEvaluationDateUnlocked,
+	readSidakMaximum,
+} from "../modules/penilaian/penilaian.public";
 
 export const attendanceRouter = router({
 	ownDashboardSummary: protectedProcedure.query(({ ctx }) =>
-		ownAttendanceDashboardSummary(ctx.db, ctx.identity),
+		ownAttendanceDashboardSummary(ctx.db, ctx.identity, readSidakMaximum),
 	),
 	pointsPeriods: protectedProcedure.query(({ ctx }) =>
 		pointsPeriods(ctx.db, ctx.identity),
 	),
 	exportPointsCsv: protectedProcedure
 		.input(pointsRecapSchema)
-		.query(({ ctx, input }) => exportPointsCsv(ctx.db, ctx.identity, input)),
+		.query(({ ctx, input }) =>
+			exportPointsCsv(ctx.db, ctx.identity, input, readSidakMaximum),
+		),
 	pointsRecap: protectedProcedure
 		.input(pointsRecapSchema)
-		.query(({ ctx, input }) => pointsRecap(ctx.db, ctx.identity, input)),
+		.query(({ ctx, input }) =>
+			pointsRecap(ctx.db, ctx.identity, input, readSidakMaximum),
+		),
+	/** Pedoman §7.5: poin per kegiatan, alasan wajib, ditolak saat terkunci. */
+	correctPoints: protectedProcedure
+		.input(correctPointsSchema)
+		.mutation(({ ctx, input }) =>
+			correctPoints(ctx.db, ctx.identity, input, {
+				assertUnlocked: assertEvaluationDateUnlocked,
+				loadSidakMaximum: readSidakMaximum,
+			}),
+		),
+	adjustmentHistory: protectedProcedure
+		.input(adjustmentHistorySchema)
+		.query(({ ctx, input }) => adjustmentHistory(ctx.db, ctx.identity, input)),
 	setScoringMode: protectedProcedure
 		.input(setScoringModeSchema)
 		.mutation(({ ctx, input }) =>
@@ -96,14 +120,20 @@ export const attendanceRouter = router({
 		),
 	manualInsert: protectedProcedure
 		.input(manualInsertSchema)
-		.mutation(({ ctx, input }) => manualInsert(ctx.db, ctx.identity, input)),
+		.mutation(({ ctx, input }) =>
+			manualInsert(ctx.db, ctx.identity, input, assertEvaluationDateUnlocked),
+		),
 	/** Izin tidak hadir (5K / non-5K) dicatat HCO: izin langsung disetujui. */
 	manualExcuse: protectedProcedure
 		.input(manualInsertSchema)
-		.mutation(({ ctx, input }) => manualExcuse(ctx.db, ctx.identity, input)),
+		.mutation(({ ctx, input }) =>
+			manualExcuse(ctx.db, ctx.identity, input, assertEvaluationDateUnlocked),
+		),
 	manualCorrect: protectedProcedure
 		.input(manualCorrectSchema)
-		.mutation(({ ctx, input }) => manualCorrect(ctx.db, ctx.identity, input)),
+		.mutation(({ ctx, input }) =>
+			manualCorrect(ctx.db, ctx.identity, input, assertEvaluationDateUnlocked),
+		),
 	auditHistory: protectedProcedure
 		.input(auditHistorySchema)
 		.query(({ ctx, input }) => auditHistory(ctx.db, ctx.identity, input)),
@@ -149,7 +179,12 @@ export const attendanceRouter = router({
 	reviewExcuseRequest: protectedProcedure
 		.input(reviewExcuseRequestSchema)
 		.mutation(({ ctx, input }) =>
-			reviewExcuseRequest(ctx.db, ctx.identity, input),
+			reviewExcuseRequest(
+				ctx.db,
+				ctx.identity,
+				input,
+				assertEvaluationDateUnlocked,
+			),
 		),
 	checkIn: protectedProcedure
 		.input(checkInSchema)

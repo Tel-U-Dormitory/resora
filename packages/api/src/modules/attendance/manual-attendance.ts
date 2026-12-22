@@ -22,6 +22,12 @@ import {
 } from "../identity/identity.public";
 import { manualCorrectSchema, manualInsertSchema } from "./attendance.inputs";
 import {
+	type AssertDateUnlocked,
+	assertNotSelf,
+	excuseState,
+	recordExcuseAdjustment,
+} from "./attendance-adjustments";
+import {
 	auditState,
 	classifyTiming,
 	manualEffectiveTime,
@@ -43,6 +49,7 @@ async function lockContext(
 	tx: DatabaseTransaction,
 	identity: ActiveIdentity,
 	eventId: string,
+	assertUnlocked?: AssertDateUnlocked,
 ) {
 	const [event] = await lockEventForManagement(tx, eventId);
 	if (!event) throw new TRPCError({ code: "NOT_FOUND" });
@@ -60,6 +67,7 @@ async function lockContext(
 			message: "MANUAL_ACCESS_REQUIRED",
 		});
 	await requireOperator(tx, live, true);
+	await assertUnlocked?.(tx, event.startsAt);
 	return { event, session };
 }
 
@@ -86,6 +94,16 @@ async function upsertApprovedExcuse(
 		reviewNote: "Dicatat manual oleh HCO",
 		updatedAt: values.now,
 	};
+	const [before] = await tx
+		.select()
+		.from(attendanceExcuseRequests)
+		.where(
+			and(
+				eq(attendanceExcuseRequests.eventId, values.eventId),
+				eq(attendanceExcuseRequests.userId, values.userId),
+			),
+		)
+		.for("update");
 	await tx
 		.insert(attendanceExcuseRequests)
 		.values({
@@ -101,6 +119,15 @@ async function upsertApprovedExcuse(
 			],
 			set: row,
 		});
+	await recordExcuseAdjustment(tx, {
+		eventId: values.eventId,
+		userId: values.userId,
+		actorUserId: values.reviewerId,
+		before: excuseState(before),
+		after: excuseState(row),
+		reason: values.reason,
+		now: values.now,
+	});
 }
 
 async function requireInvitation(
@@ -117,11 +144,18 @@ export async function manualInsert(
 	db: Database,
 	identity: ActiveIdentity,
 	input: z.input<typeof manualInsertSchema>,
+	assertUnlocked?: AssertDateUnlocked,
 ) {
 	await requireOperator(db, identity);
 	const data = manualInsertSchema.parse(input);
+	assertNotSelf(identity, data.userId);
 	const result = await db.transaction(async (tx) => {
-		const { event, session } = await lockContext(tx, identity, data.eventId);
+		const { event, session } = await lockContext(
+			tx,
+			identity,
+			data.eventId,
+			assertUnlocked,
+		);
 		await requireInvitation(tx, event.id, data.userId);
 		const now = new Date();
 		if (data.category === "ABSENT_5K" || data.category === "ABSENT_NON_5K")
@@ -235,6 +269,7 @@ export async function manualCorrect(
 	db: Database,
 	identity: ActiveIdentity,
 	input: z.infer<typeof manualCorrectSchema>,
+	assertUnlocked?: AssertDateUnlocked,
 ) {
 	await requireOperator(db, identity);
 	const data = manualCorrectSchema.parse(input);
@@ -248,7 +283,12 @@ export async function manualCorrect(
 			)
 			.where(eq(attendanceRecords.id, data.attendanceId));
 		if (!binding) throw new TRPCError({ code: "NOT_FOUND" });
-		const { event, session } = await lockContext(tx, identity, binding.eventId);
+		const { event, session } = await lockContext(
+			tx,
+			identity,
+			binding.eventId,
+			assertUnlocked,
+		);
 		const [record] = await tx
 			.select()
 			.from(attendanceRecords)
@@ -260,6 +300,7 @@ export async function manualCorrect(
 			)
 			.for("update");
 		if (!record) throw new TRPCError({ code: "NOT_FOUND" });
+		assertNotSelf(identity, record.userId);
 		await requireInvitation(tx, event.id, record.userId);
 		// Historical correction uses the invitation, even if its participant is now inactive.
 		const now = new Date();
@@ -303,14 +344,21 @@ export async function manualExcuse(
 	db: Database,
 	identity: ActiveIdentity,
 	input: z.input<typeof manualInsertSchema>,
+	assertUnlocked?: AssertDateUnlocked,
 ) {
 	await requireOperator(db, identity);
 	const data = manualInsertSchema.parse(input);
+	assertNotSelf(identity, data.userId);
 	if (data.category !== "ABSENT_5K" && data.category !== "ABSENT_NON_5K")
 		throw new TRPCError({ code: "BAD_REQUEST", message: "CATEGORY_INVALID" });
 	const kind = data.category;
 	const result = await db.transaction(async (tx) => {
-		const { event, session } = await lockContext(tx, identity, data.eventId);
+		const { event, session } = await lockContext(
+			tx,
+			identity,
+			data.eventId,
+			assertUnlocked,
+		);
 		await requireInvitation(tx, event.id, data.userId);
 		const now = new Date();
 		const permitted =

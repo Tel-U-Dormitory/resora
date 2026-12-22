@@ -56,9 +56,6 @@ export async function readFinalEvaluationAggregate(db: Database) {
 				needsImprovementCount: dataset.members.filter(
 					(m) => m.thresholdStatus === "PERLU_PENINGKATAN",
 				).length,
-				netAdjustmentPoints: round(
-					dataset.members.reduce((s, m) => s + m.netAdjustmentPoints, 0),
-				),
 				byDepartment: [...byDepartment.entries()]
 					.map(([departmentCode, row]) => ({
 						departmentCode,

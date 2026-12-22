@@ -107,7 +107,11 @@ function PenilaianContent() {
 	const canManageForms = hasPermission(access, "penilaian.forms_manage");
 	const canManageGovernance = Boolean(caps?.canManageGovernance);
 	const canViewRecap = Boolean(caps?.canViewPreFinal || caps?.canViewAllFinal);
-	const showKelola = canManageGovernance || canManageForms || canReadPoints;
+	const showKelola =
+		canManageGovernance ||
+		canManageForms ||
+		canReadPoints ||
+		Boolean(caps?.canManageRoutine);
 
 	const availableTabs = React.useMemo<PenilaianTab[]>(() => {
 		const tabs: PenilaianTab[] = [];
@@ -287,10 +291,9 @@ function PenilaianContent() {
 							periodQuery={periodQuery}
 							canManageForms={canManageForms}
 							canReadPoints={canReadPoints}
+							canModerateComments={Boolean(caps?.canManageRoutine)}
 							canManageGovernance={canManageGovernance}
-							canDelegateSetup={Boolean(
-								caps?.canManageRoutine && caps?.canProposePoints,
-							)}
+							canDelegateSetup={Boolean(caps?.canDelegateSetup)}
 							canViewMonitoring={Boolean(caps?.canViewPreFinal)}
 						/>
 					)}

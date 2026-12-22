@@ -1,7 +1,7 @@
 export interface ScoreDraft {
 	commitment: number;
 	teamwork: number;
-	attitude: number;
+	communication: number;
 	contribution: number;
 	comment: string;
 	updatedAt: string;
@@ -13,7 +13,7 @@ export function defaultScoreDraft(): ScoreDraft {
 	return {
 		commitment: DEFAULT_SCORE,
 		teamwork: DEFAULT_SCORE,
-		attitude: DEFAULT_SCORE,
+		communication: DEFAULT_SCORE,
 		contribution: DEFAULT_SCORE,
 		comment: "",
 		updatedAt: "",
@@ -45,7 +45,7 @@ export function loadScoreDraft(key: string): ScoreDraft | null {
 		return {
 			commitment: clampScore(parsed.commitment),
 			teamwork: clampScore(parsed.teamwork),
-			attitude: clampScore(parsed.attitude),
+			communication: clampScore(parsed.communication),
 			contribution: clampScore(parsed.contribution),
 			comment: typeof parsed.comment === "string" ? parsed.comment : "",
 			updatedAt: typeof parsed.updatedAt === "string" ? parsed.updatedAt : "",

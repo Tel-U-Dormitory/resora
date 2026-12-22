@@ -7,7 +7,10 @@ import {
 	readOrganizationSummary,
 	readScoringPeriods,
 } from "../identity/identity.public";
-import { readFinalEvaluationAggregate } from "../penilaian/penilaian.public";
+import {
+	readFinalEvaluationAggregate,
+	readSidakMaximum,
+} from "../penilaian/penilaian.public";
 import { readViolationAggregate } from "../violations/violations.public";
 
 // Dashboard consumes other modules only through their `.public` operations. This
@@ -39,7 +42,8 @@ export function databaseSources(db: Database): DitmawaSources {
 		periods: () => readScoringPeriods(db),
 		organization: () => readOrganizationSummary(db),
 		events: (input) => readEventOversight(db, input),
-		attendance: (periodId) => readAttendanceAggregate(db, periodId),
+		attendance: (periodId) =>
+			readAttendanceAggregate(db, periodId, readSidakMaximum),
 		performance: () => readFinalEvaluationAggregate(db),
 		violations: (input) => readViolationAggregate(db, input),
 		cleanliness: () => readCleanlinessAggregate(db, { periodLimit: 6 }),

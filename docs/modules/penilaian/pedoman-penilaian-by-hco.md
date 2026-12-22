@@ -1,4 +1,8 @@
-Berikut adalah file Markdown (`.md`) sesuai dengan pedoman yang kamu berikan, tanpa penambahan atau pengurangan konten.
+> **Revisi 22 Desember 2026.** Disetujui HCO menurut konfirmasi pemilik proyek pada 22 Desember 2026 (nama penyetuju di HCO belum dicatat). Teks sebelum revisi ada di riwayat git.
+>
+> Yang berubah: indikator **Sikap** diganti **Komunikasi** (§3, §4); jumlah soal formulir fleksibel dengan skor skala 100 (§5, §6); toleransi terlambat dan koreksi kehadiran manual (§7); transaksi poin tambahan/pengurangan dihapus dan diganti **bonus jabatan** (§8); bonus jabatan masuk nilai total serta periode dan finalisasi berjalan otomatis (§10); hak konfigurasi (§12).
+>
+> Dokumen ini adalah aturan, bukan bukti implementasi. Status pengerjaan: [`rencana-revisi-pedoman.md`](./rencana-revisi-pedoman.md).
 
 ```markdown
 # PEDOMAN PEMBUATAN WEBSITE PENILAIAN SENIOR RESIDENT (SR)
@@ -12,7 +16,7 @@ Website ini dibuat untuk mengelola dan mengevaluasi kinerja Senior Resident (SR)
 5. Penilaian Departemen.
 6. Penilaian GForm SR dan Maba.
 7. Evaluasi eksternal ASUS dan Ditmawa.
-8. Penambahan dan pengurangan poin.
+8. Bonus jabatan kepanitiaan.
 9. Komentar dan masukan secara anonim.
 10. Rekapitulasi hasil penilaian setiap SR.
 
@@ -34,7 +38,9 @@ Pembagian bobot setiap komponen adalah sebagai berikut:
 *   Hasil pembobotan setiap event dijumlahkan.
 *   Nilai event tidak dirata-ratakan terlebih dahulu sebelum dikalikan bobot.
 *   Jumlah nilai akhir dapat melebihi 100 karena setiap event memiliki pembobotan tersendiri.
-*   Kehadiran dan poin tambahan/pengurangan tetap dihitung secara terpisah.
+*   Kehadiran tetap dihitung secara terpisah.
+*   Bonus jabatan (§8) ditambahkan langsung ke nilai total tanpa dikalikan bobot.
+*   Bobot di atas adalah nilai bawaan. Kadep HCO, Superadmin, dan anggota HCO yang diberi akses dapat mengubahnya per periode; setiap perubahan tercatat.
 
 ## 3. SISTEM PENILAIAN EVENT
 Penilaian event dibagi menjadi tiga kategori:
@@ -49,26 +55,26 @@ Setiap event dinilai menggunakan empat indikator:
 | :--- | :--- |
 | Komitmen | 0–100 |
 | Teamwork | 0–100 |
-| Sikap | 0–100 |
+| Komunikasi | 0–100 |
 | Kontribusi | 0–100 |
 
 **Keterangan indikator:**
 *   **Komitmen:** Tanggung jawab dan konsistensi dalam menjalankan tugas.
 *   **Teamwork:** Kemampuan bekerja sama dengan anggota lain.
-*   **Sikap:** Perilaku, kedisiplinan, dan etika selama kegiatan.
+*   **Komunikasi:** Kejelasan dan ketepatan waktu menyampaikan informasi, responsif, serta etika dan kesantunan selama kegiatan.
 *   **Kontribusi:** Keaktifan dan kontribusi terhadap keberhasilan kegiatan.
 
 Setiap indikator diberikan nilai langsung dalam rentang 0–100. Penilai tidak memulai dari nilai 100 lalu mengurangi poin.
 
 ### 3.2 Perhitungan Nilai dari Satu Penilai
 **Rumus:**
-`Nilai Penilai = (Komitmen + Teamwork + Sikap + Kontribusi) / 4`
+`Nilai Penilai = (Komitmen + Teamwork + Komunikasi + Kontribusi) / 4`
 
 **Contoh:**
 Seorang penilai memberikan nilai:
 *   Komitmen = 90
 *   Teamwork = 85
-*   Sikap = 90
+*   Komunikasi = 90
 *   Kontribusi = 95
 
 **Langkah 1.** Jumlahkan seluruh nilai indikator.
@@ -249,7 +255,7 @@ Total Nilai Mingguan = 27
 **Indikator:**
 1. Komitmen.
 2. Teamwork.
-3. Sikap.
+3. Komunikasi.
 4. Kontribusi.
 
 Setiap indikator menggunakan rentang nilai 0–100.
@@ -259,7 +265,7 @@ Setiap indikator menggunakan rentang nilai 0–100.
 Nilai dari penilaian Departemen:
 *   Komitmen = 90
 *   Teamwork = 85
-*   Sikap = 90
+*   Komunikasi = 90
 *   Kontribusi = 95
 
 **Langkah 1.** Jumlahkan seluruh nilai indikator.
@@ -292,7 +298,8 @@ Jika terdapat beberapa periode penilaian, setiap hasil periode dapat dijumlahkan
 
 ### 5.1 Ketentuan GForm
 *   Bobot GForm = 50%.
-*   GForm berisi 20 pertanyaan.
+*   Jumlah pertanyaan tidak harus 20; mengikuti formulir yang ditetapkan HCO dan boleh berbeda antara formulir SR dan Maba.
+*   Skor setiap respons dikonversi ke skala 100, sehingga formulir dengan jumlah soal berbeda dapat digabungkan.
 *   Setiap pertanyaan menggunakan skala 1–5.
 *   GForm diisi oleh seluruh SR dan Maba sesuai ketentuan pengisian.
 *   Penilaian digunakan untuk mengetahui kontribusi SR di luar kegiatan formal, termasuk kontribusi dan interaksi di lingkungan gedung.
@@ -309,17 +316,17 @@ Jika terdapat beberapa periode penilaian, setiap hasil periode dapat dijumlahkan
 
 ### 5.3 Perhitungan Nilai GForm
 **Rumus:**
-`Total Nilai GForm = Jawaban 1 + Jawaban 2 + ... + Jawaban 20`
+`Nilai Responden = (Jumlah Seluruh Jawaban / (Jumlah Pertanyaan × 5)) × 100`
 
-**Nilai minimum:**
-20 pertanyaan × 1 = 20
+**Nilai maksimum:** 100, berapa pun jumlah pertanyaannya.
 
-**Nilai maksimum:**
-20 pertanyaan × 5 = 100
+**Nilai minimum:** 20, yaitu jika semua jawaban bernilai 1.
 
-**Contoh:**
-Seorang responden memberikan total nilai 85 dari 20 pertanyaan.
-Total Nilai GForm = 85
+**Contoh 1:** formulir 20 pertanyaan dengan jumlah jawaban 85.
+Nilai Responden = (85 / 100) × 100 = 85
+
+**Contoh 2:** formulir 18 pertanyaan dengan jumlah jawaban 72.
+Nilai Responden = (72 / 90) × 100 = 80
 
 ### 5.4 Perhitungan Jika Terdapat Beberapa Responden
 Jika beberapa responden memberikan penilaian kepada satu SR, hitung rata-rata nilai responden terlebih dahulu.
@@ -364,28 +371,18 @@ Nilai Akhir GForm = 42,5
 *   Hasil penilaian ditampilkan dalam rekapitulasi.
 
 ## 6. EVALUASI EKSTERNAL ASUS DAN DITMAWA
-Evaluasi eksternal dilakukan melalui GForm ASUS dan Ditmawa.
+Evaluasi eksternal dilakukan melalui GForm ASUS dan Ditmawa. Formulir KKA dan Help Desk mengikuti ketentuan yang sama: disimpan terpisah dan tidak masuk nilai total.
 
 **Ketentuan:**
 *   Penilaian berasal dari pihak ASUS dan Ditmawa.
-*   Terdapat 10 pertanyaan.
+*   Jumlah pertanyaan mengikuti formulir yang ditetapkan HCO.
 *   Setiap pertanyaan menggunakan skala 1–5.
 *   Penilaian berfokus pada komunikasi, koordinasi, dan kerja sama SR dengan pihak eksternal.
 
-**Perhitungan nilai satu responden:**
-`Total Nilai = Jawaban 1 + Jawaban 2 + ... + Jawaban 10`
+**Perhitungan nilai satu responden:** sama dengan §5.3, yaitu dikonversi ke skala 100.
 
-**Nilai minimum:**
-10 × 1 = 10
-
-**Nilai maksimum:**
-10 × 5 = 50
-
-**Contoh:**
-Total jawaban seorang responden adalah 42.
-Nilai Evaluasi Eksternal = 42
-
-**Hasil:** Nilai evaluasi eksternal adalah 42 dari maksimal 50.
+**Contoh:** formulir 10 pertanyaan dengan jumlah jawaban 42.
+Nilai Evaluasi Eksternal = (42 / 50) × 100 = 84
 
 Evaluasi ASUS dan Ditmawa harus disimpan dalam modul tersendiri. Nilainya tidak otomatis dimasukkan ke nilai akhir berbobot sebelum ada ketentuan pembobotan resmi.
 
@@ -406,21 +403,23 @@ Khusus rapat, yang dihitung adalah Rapat All Panitia, bukan rapat divisi.
 | Rapat All Panitia | 10 poin |
 | Event besar yang melibatkan seluruh SR | 10 poin |
 | Event yang hanya melibatkan sebagian SR sebagai panitia | 6 poin |
-| Sidak | Dapat diatur oleh Admin |
+| Sidak | Bawaan 10 poin, dapat diatur |
 
 ### 7.3 Ketentuan Poin Kehadiran
 Untuk kegiatan dengan poin maksimal 10:
 
 | Status Kehadiran | Poin |
 | :--- | :--- |
-| Hadir tepat waktu | 10 |
-| Terlambat dengan izin | 8 |
-| Terlambat tanpa izin, maksimal 15 menit | 7 |
-| Terlambat melebihi 15 menit dengan izin | 6 |
-| Terlambat melebihi 15 menit tanpa izin | 5 |
+| Hadir tepat waktu, termasuk sampai batas toleransi | 10 |
+| Terlambat maksimal 15 menit setelah batas toleransi, dengan izin | 8 |
+| Terlambat maksimal 15 menit setelah batas toleransi, tanpa izin | 7 |
+| Terlambat lebih dari 15 menit setelah batas toleransi, dengan izin | 6 |
+| Terlambat lebih dari 15 menit setelah batas toleransi, tanpa izin | 5 |
 | Izin dengan alasan 5K | 4 |
 | Izin di luar alasan 5K | 3 |
 | Alfa tanpa keterangan | 0 |
+
+**Toleransi:** bawaan 15 menit dari jam mulai. Dengan toleransi bawaan, SR yang datang 0–15 menit setelah jam mulai dihitung tepat waktu, lebih dari 15 sampai 30 menit mendapat 7 atau 8 poin, dan lebih dari 30 menit mendapat 5 atau 6 poin.
 
 Untuk kegiatan dengan poin maksimal 6, gunakan faktor pengali 0,6.
 
@@ -428,8 +427,8 @@ Untuk kegiatan dengan poin maksimal 6, gunakan faktor pengali 0,6.
 Poin hadir tepat waktu = 10 × 0,6
 Poin hadir tepat waktu = 6
 
-Poin terlambat dengan izin = 8 × 0,6
-Poin terlambat dengan izin = 4,8
+Poin terlambat maksimal 15 menit dengan izin = 8 × 0,6
+Poin terlambat maksimal 15 menit dengan izin = 4,8
 
 Poin terlambat tanpa izin maksimal 15 menit = 7 × 0,6
 Poin terlambat tanpa izin maksimal 15 menit = 4,2
@@ -459,45 +458,37 @@ Total Poin Kehadiran = 32,2
 *   Tidak memiliki batas maksimal total.
 *   Tidak dikonversi menjadi persentase.
 *   Tidak dimasukkan ke dalam rumus nilai berbobot.
-*   Admin dapat mengatur poin maksimal Sidak.
+*   Poin maksimal Sidak dapat diatur oleh pemegang hak konfigurasi (§12).
 
-## 8. PENAMBAHAN DAN PENGURANGAN POIN
-Website harus menyediakan fitur untuk menambahkan atau mengurangi poin SR berdasarkan kontribusi tambahan maupun pelanggaran yang telah diverifikasi.
+### 7.5 Koreksi Kehadiran Manual
+*   Kadep HCO, Superadmin, dan anggota HCO yang diberi akses dapat mengubah status kehadiran dan poin kehadiran per kegiatan.
+*   Koreksi hanya dapat dilakukan sebelum periode dikunci. Setelah dikunci, periode harus dibuka lewat revisi (§10.4).
+*   Alasan wajib diisi. Nilai sebelum dan sesudah, waktu, serta pengubahnya tercatat.
+*   Tidak ada yang boleh mengubah kehadiran atau poin miliknya sendiri.
+*   Koreksi hanya berlaku untuk kehadiran. Bonus jabatan tidak boleh dimasukkan ke poin kehadiran, dan nilai total tidak dapat diketik langsung.
 
-### 8.1 Sumber Penilaian
-Penambahan atau pengurangan poin dapat didasarkan pada:
-*   Form keluhan.
-*   Form komentar.
-*   Kontribusi tambahan.
-*   Pelanggaran atau permasalahan yang telah diverifikasi.
+## 8. BONUS JABATAN KEPANITIAAN
+Transaksi penambahan dan pengurangan poin **tidak lagi digunakan**, termasuk pengurangan poin karena pelanggaran. Penggantinya adalah bonus otomatis berdasarkan jabatan SR di kepanitiaan.
 
-### 8.2 Rumus Perhitungan
-`Total Poin Bersih = Total Poin Tambahan - Total Poin Pengurangan`
+### 8.1 Nilai Bawaan
 
-**Contoh:**
-Diketahui:
-*   Poin tambahan = 20.
-*   Poin pengurangan = 5.
+| Jabatan | Event Tahunan dan Bulanan | Event Mingguan |
+| :--- | :--- | :--- |
+| PIC / Ketua Pelaksana | +10 | +5 |
+| Kadiv | +5 | 0 |
+| Jabatan lain | 0 | 0 |
 
-**Langkah 1.** Masukkan total poin tambahan.
-Total Poin Tambahan = 20
+### 8.2 Ketentuan
+1. Bonus terisi otomatis saat kepanitiaan dan divisinya dibuat, dan dapat diubah di layar yang sama. Bonus PIC diatur di tingkat kepanitiaan; bonus Kadiv diatur per divisi.
+2. Yang dapat mengubah bonus adalah Kadep HCO, Superadmin, dan anggota HCO yang diberi akses. Setiap perubahan tercatat, dan tidak ada yang boleh mengubah bonusnya sendiri.
+3. Bonus diberikan satu kali per kepanitiaan, bukan per rapat atau sesi.
+4. SR yang menjabat di beberapa kepanitiaan memperoleh jumlah seluruh bonusnya.
+5. Bonus masuk ke periode saat event utama selesai. Jika event dibatalkan, bonus tidak diberikan.
+6. Bonus tampil sebagai baris terpisah bernama "Bonus jabatan" dan ditambahkan ke nilai total.
+7. Setelah periode dikunci, bonus hanya dapat berubah lewat revisi.
 
-**Langkah 2.** Kurangi dengan total poin pengurangan.
-Total Poin Bersih = 20 - 5
-Total Poin Bersih = 15
-
-**Hasil:** Total poin bersih adalah 15 poin.
-
-Setiap transaksi harus menyimpan:
-*   Nama SR.
-*   Jenis transaksi.
-*   Jumlah poin.
-*   Kategori.
-*   Alasan.
-*   Tanggal.
-*   Status persetujuan.
-
-Poin tambahan dan pengurangan tidak otomatis mengubah nilai kehadiran atau nilai komponen berbobot.
+**Contoh:** seorang SR menjadi Kadiv di satu event tahunan dan PIC di satu event mingguan.
+Bonus Jabatan = 5 + 5 = 10
 
 ## 9. FITUR KOMENTAR ANONIM
 Website menyediakan fitur komentar anonim agar anggota dapat menyampaikan kritik, saran, dan masukan terhadap SR.
@@ -508,13 +499,13 @@ Website menyediakan fitur komentar anonim agar anggota dapat menyampaikan kritik
 3. Admin dapat mengelola komentar sesuai kebijakan privasi.
 4. Komentar dapat dimoderasi jika mengandung spam, penghinaan, atau informasi pribadi.
 5. Komentar tidak otomatis mengubah nilai.
-6. Jika komentar digunakan sebagai dasar penambahan atau pengurangan poin, harus melalui verifikasi dan persetujuan.
+6. Komentar tidak dapat dijadikan dasar penambahan atau pengurangan poin.
 
 ## 10. PERHITUNGAN REKAPITULASI NILAI
 Setelah seluruh komponen selesai dihitung, sistem menjumlahkan seluruh nilai berbobot.
 
 ### 10.1 Rumus Nilai Total
-`Nilai Total = Total Nilai Event Tahunan + Total Nilai Event Bulanan + Total Nilai Event Mingguan + Nilai Departemen + Nilai GForm`
+`Nilai Total = Total Nilai Event Tahunan + Total Nilai Event Bulanan + Total Nilai Event Mingguan + Nilai Departemen + Nilai GForm + Bonus Jabatan`
 
 **Keterangan:**
 *   Total Nilai Event Tahunan merupakan jumlah hasil pembobotan setiap event tahunan.
@@ -522,6 +513,7 @@ Setelah seluruh komponen selesai dihitung, sistem menjumlahkan seluruh nilai ber
 *   Total Nilai Event Mingguan merupakan jumlah hasil pembobotan setiap event mingguan.
 *   Nilai Departemen merupakan nilai setelah dikalikan bobot 25%.
 *   Nilai GForm merupakan nilai setelah dikalikan bobot 50%.
+*   Bonus Jabatan merupakan jumlah bonus sesuai §8, tanpa dikalikan bobot.
 
 ### 10.2 Contoh Perhitungan Rekapitulasi
 Diketahui:
@@ -544,6 +536,9 @@ Diketahui:
 
 **GForm:**
 *   Nilai rata-rata = 85
+
+**Bonus Jabatan:**
+*   Kadiv di satu event tahunan = 5
 
 **Langkah 1.** Hitung seluruh Event Tahunan.
 Event 1 = 90 × 0,25 = 22,5
@@ -575,12 +570,28 @@ Nilai GForm = 85 × 0,50
 Nilai GForm = 42,5
 
 **Langkah 6.** Jumlahkan seluruh nilai berbobot.
-Nilai Total = 47,5 + 29 + 17 + 22,5 + 42,5
-Nilai Total = 158,5
+Jumlah Nilai Berbobot = 47,5 + 29 + 17 + 22,5 + 42,5
+Jumlah Nilai Berbobot = 158,5
 
-**Hasil:** Total nilai SR adalah 158,5 poin.
+**Langkah 7.** Tambahkan bonus jabatan.
+Nilai Total = 158,5 + 5
+Nilai Total = 163,5
+
+**Hasil:** Total nilai SR adalah 163,5 poin.
 
 Nilai tersebut merupakan hasil akumulasi pembobotan setiap event dan komponen lainnya. Nilai ini tidak perlu dibatasi menjadi 100.
+
+### 10.3 Periode dan Finalisasi Otomatis
+1. Sistem membuat dan mengaktifkan periode triwulan secara otomatis.
+2. Sistem mengunci periode secara otomatis **7 hari setelah periode berakhir**, dengan pengingat sebelumnya kepada penilai yang belum mengisi.
+3. Saat dikunci, nilai event dihitung dari penilai yang sudah mengisi.
+4. Komponen yang belum memiliki nilai sama sekali ditandai **"Belum lengkap"**, bukan 0. SR tersebut belum memperoleh nilai total resmi sampai datanya dilengkapi lewat revisi.
+5. Jadwal dan aturan bawaan ini dapat diubah oleh pemegang hak konfigurasi (§12), termasuk mengunci lebih awal secara manual.
+6. Kategori Tahunan, Bulanan, atau Mingguan dipilih saat kegiatan dibuat, supaya penilaiannya berjalan otomatis.
+
+### 10.4 Revisi Setelah Dikunci
+*   Hanya Kadep HCO dan Superadmin yang dapat membuka revisi, dengan alasan tertulis.
+*   Hasil sebelum revisi tetap tersimpan sebagai versi terdahulu.
 
 ## 11. FITUR DAN HALAMAN WEBSITE
 Website minimal memiliki halaman berikut:
@@ -597,7 +608,7 @@ Website minimal memiliki halaman berikut:
 | Penilaian Departemen | Mengelola evaluasi departemen |
 | GForm SR dan Maba | Mengelola hasil evaluasi internal |
 | Evaluasi Eksternal | Menyimpan hasil ASUS dan Ditmawa |
-| Poin Tambahan/Pengurangan | Mengelola perubahan poin SR |
+| Bonus Jabatan | Diatur saat membuat kepanitiaan dan divisi |
 | Komentar Anonim | Menampilkan dan memoderasi masukan |
 | Rekapitulasi | Menampilkan akumulasi nilai setiap SR |
 | Export Data | Mengunduh laporan Excel atau PDF |
@@ -606,7 +617,9 @@ Website minimal memiliki halaman berikut:
 
 | Pengguna | Hak Akses |
 | :--- | :--- |
-| Admin | Mengelola seluruh data dan pengaturan website |
+| Superadmin | Mengelola seluruh data dan pengaturan website |
+| Kadep HCO | Mengatur periode, bobot, bonus, dan kehadiran; mengunci periode; membuka revisi; memberi akses kepada anggota HCO |
+| Anggota HCO yang diberi akses | Mengatur periode, bobot, bonus, dan kehadiran serta mengunci periode; **tidak** dapat membuka revisi |
 | PIC | Memberikan penilaian event sesuai kewenangan |
 | Kadiv | Memberikan penilaian event dan departemen sesuai kewenangan |
 | Wakadiv | Memberikan penilaian event sesuai kewenangan |
@@ -615,7 +628,7 @@ Website minimal memiliki halaman berikut:
 | Pengelola GForm | Mengelola dan merekap hasil GForm |
 | ASUS dan Ditmawa | Memberikan evaluasi eksternal sesuai akses |
 
-Setiap pengguna hanya dapat mengakses fitur sesuai hak aksesnya.
+Setiap pengguna hanya dapat mengakses fitur sesuai hak aksesnya. Akses konfigurasi hanya dapat diberikan kepada anggota departemen HCO, dan tidak berlaku untuk data milik pemegang akses sendiri.
 
 ## 13. KETENTUAN TEKNIS UNTUK DEVELOPER
 1. Semua indikator event dan departemen menggunakan rentang nilai 0–100.
@@ -625,11 +638,11 @@ Setiap pengguna hanya dapat mengakses fitur sesuai hak aksesnya.
 5. Nilai Departemen dan GForm dihitung menggunakan ketentuan pembobotan masing-masing.
 6. Jumlah nilai akhir tidak boleh otomatis dibatasi menjadi 100.
 7. Kehadiran dihitung secara terpisah menggunakan akumulasi poin.
-8. Poin tambahan dan pengurangan disimpan secara terpisah.
+8. Bonus jabatan dihitung otomatis dari jabatan kepanitiaan dan ditampilkan sebagai baris tersendiri.
 9. Penilaian yang belum lengkap tidak boleh otomatis dianggap bernilai 0.
 10. Sistem harus mencegah penilaian ganda dari pengguna yang sama sesuai aturan.
 11. Sistem harus menyimpan riwayat perubahan nilai dan identitas pengguna yang melakukan perubahan.
-12. Admin dapat mengatur periode evaluasi, daftar penilai, kegiatan, dan poin maksimal Sidak.
+12. Pemegang hak konfigurasi (§12) dapat mengatur periode evaluasi, daftar penilai, kegiatan, dan poin maksimal Sidak.
 13. Sistem harus menyediakan fitur pencarian berdasarkan nama SR, gedung, departemen, event, dan periode.
 14. Pembulatan hanya dilakukan saat menampilkan hasil. Perhitungan internal tetap menggunakan nilai presisi penuh.
 15. Sistem harus menyediakan backup data dan keamanan akun.
@@ -645,8 +658,8 @@ Setiap SR memiliki halaman profil penilaian yang menampilkan:
 | Event Mingguan | Total nilai berbobot seluruh event |
 | Departemen | Nilai berbobot |
 | GForm SR dan Maba | Nilai berbobot |
-| Total Nilai | Jumlah seluruh nilai berbobot |
-| Poin Tambahan/Pengurangan | Total poin bersih |
+| Bonus Jabatan | Jumlah bonus kepanitiaan |
+| Total Nilai | Jumlah seluruh nilai berbobot ditambah bonus jabatan |
 | Evaluasi Eksternal | Rekapitulasi ASUS dan Ditmawa |
 
 Website juga harus menampilkan:
@@ -657,7 +670,8 @@ Website juga harus menampilkan:
 *   Riwayat evaluasi.
 *   Status penilaian.
 *   Detail kehadiran.
-*   Riwayat penambahan dan pengurangan poin.
+*   Rincian bonus jabatan per kepanitiaan.
+*   Riwayat koreksi kehadiran.
 
 ## 15. PRINSIP UTAMA SISTEM
 1. Setiap event dihitung secara individual.
@@ -665,7 +679,7 @@ Website juga harus menampilkan:
 3. Seluruh hasil pembobotan event dijumlahkan.
 4. Tidak menggunakan rata-rata seluruh event sebelum pembobotan.
 5. Nilai kehadiran tetap terpisah dari nilai berbobot.
-6. Poin tambahan dan pengurangan tidak mengubah nilai komponen secara otomatis.
+6. Bonus jabatan menambah nilai total, tetapi tidak mengubah nilai komponen.
 7. Evaluasi eksternal ASUS dan Ditmawa tetap terpisah sampai ada keputusan pembobotan resmi.
 8. Setiap perubahan data harus memiliki riwayat.
 9. Sistem harus transparan, konsisten, dan dapat dipertanggungjawabkan.

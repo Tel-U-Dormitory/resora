@@ -10,6 +10,18 @@ import {
 import { TRPCError } from "@trpc/server";
 import { and, asc, eq, inArray } from "drizzle-orm";
 
+export {
+	type BonusPosition,
+	type CommitteeEventCategory,
+	resolvePositionBonus,
+	scoredCategory,
+} from "./committee.bonus";
+export {
+	committeeBonusHolder,
+	readCommitteeBonusSources,
+	updateCommitteeBonus,
+} from "./committee.bonus.service";
+export { updateCommitteeBonusSchema } from "./committee.schema";
 export type { CommitteeEvaluationScope };
 
 export async function readCommitteePositionCatalog(

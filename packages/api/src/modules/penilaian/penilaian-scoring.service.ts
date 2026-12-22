@@ -10,13 +10,18 @@ import {
 import { TRPCError } from "@trpc/server";
 import { and, asc, desc, eq, inArray, ne } from "drizzle-orm";
 import type { z } from "zod";
-import { readCommitteePositionCatalog } from "../committee/committee.public";
+import {
+	committeeBonusHolder,
+	readCommitteePositionCatalog,
+} from "../committee/committee.public";
 import {
 	invitationSnapshots,
 	invitationSnapshotsForEvents,
+	isCancelledEvent,
 	listEvaluatableEvents,
 	readEvent,
 	readEvents,
+	setEventEvaluationCategory,
 } from "../events/events.public";
 import {
 	canManageEvaluationSetup,
@@ -228,6 +233,7 @@ export async function syncAutoDerivedPeriodEvents(
 				.onConflictDoNothing()
 				.returning();
 			if (!saved) continue;
+			await setEventEvaluationCategory(tx, candidate.eventId, category, true);
 			created.push(saved);
 			await tx.insert(evaluationAudits).values({
 				evaluationPeriodId: period.id,
@@ -361,6 +367,17 @@ export async function configurePeriodEvent(
 			if (elsewhere) fail("CONFLICT", "EVENT_IN_OTHER_PERIOD");
 		}
 
+		if (event.evaluationCategory !== data.category) {
+			// The main event's category decides the bonus (Pedoman §8.2).
+			if (
+				event.isCommitteeMainEvent &&
+				event.committeeId &&
+				(await committeeBonusHolder(tx, event.committeeId, identity.userId))
+			)
+				fail("FORBIDDEN", "COMMITTEE_BONUS_SELF_EDIT_DENIED");
+			await setEventEvaluationCategory(tx, event.id, data.category);
+		}
+
 		const closesAt =
 			data.evaluationClosesAt !== undefined
 				? data.evaluationClosesAt
@@ -487,7 +504,7 @@ export async function listMyEventEvaluationTasks(
 					targetUserId: evaluationEventScores.targetUserId,
 					commitment: evaluationEventScores.commitment,
 					teamwork: evaluationEventScores.teamwork,
-					attitude: evaluationEventScores.attitude,
+					communication: evaluationEventScores.communication,
 					contribution: evaluationEventScores.contribution,
 					submittedAt: evaluationEventScores.submittedAt,
 				})
@@ -519,6 +536,7 @@ export async function listMyEventEvaluationTasks(
 				const event = eventsById.get(pe.eventId);
 				if (
 					!event ||
+					isCancelledEvent(event) ||
 					(event.status !== "PUBLISHED" && event.status !== "CLOSED")
 				)
 					continue;
@@ -589,6 +607,7 @@ export async function getEventEvaluationTaskForEvent(
 			const [event] = await readEvent(tx, eventId);
 			if (
 				!event ||
+				isCancelledEvent(event) ||
 				(event.status !== "PUBLISHED" && event.status !== "CLOSED")
 			) {
 				return { isEvaluatable: false as const };
@@ -647,7 +666,7 @@ export async function getEventEvaluationTaskForEvent(
 					targetUserId: evaluationEventScores.targetUserId,
 					commitment: evaluationEventScores.commitment,
 					teamwork: evaluationEventScores.teamwork,
-					attitude: evaluationEventScores.attitude,
+					communication: evaluationEventScores.communication,
 					contribution: evaluationEventScores.contribution,
 					submittedAt: evaluationEventScores.submittedAt,
 				})
@@ -749,6 +768,7 @@ export async function submitEventEvaluation(
 		const [event] = await readEvent(tx, periodEvent.eventId);
 		if (!event || (event.status !== "PUBLISHED" && event.status !== "CLOSED"))
 			fail("CONFLICT", "EVENT_NOT_PUBLISHED");
+		if (isCancelledEvent(event)) fail("CONFLICT", "EVENT_CANCELLED");
 		if (!hasEventEnded(event.endsAt, undefined, event.status))
 			fail("CONFLICT", "EVENT_NOT_FINISHED");
 
@@ -802,7 +822,7 @@ export async function submitEventEvaluation(
 				targetUserId: data.targetUserId,
 				commitment: data.commitment,
 				teamwork: data.teamwork,
-				attitude: data.attitude,
+				communication: data.communication,
 				contribution: data.contribution,
 				comment: data.comment ?? null,
 			})
@@ -812,7 +832,7 @@ export async function submitEventEvaluation(
 				targetUserId: evaluationEventScores.targetUserId,
 				commitment: evaluationEventScores.commitment,
 				teamwork: evaluationEventScores.teamwork,
-				attitude: evaluationEventScores.attitude,
+				communication: evaluationEventScores.communication,
 				contribution: evaluationEventScores.contribution,
 				submittedAt: evaluationEventScores.submittedAt,
 			});
@@ -836,7 +856,7 @@ export async function submitEventEvaluation(
 				periodEventId: data.periodEventId,
 				commitment: data.commitment,
 				teamwork: data.teamwork,
-				attitude: data.attitude,
+				communication: data.communication,
 				contribution: data.contribution,
 			},
 		});
@@ -885,7 +905,7 @@ export async function listMyDepartmentEvaluationTasks(
 					evaluatorUserId: evaluationDepartmentScores.evaluatorUserId,
 					commitment: evaluationDepartmentScores.commitment,
 					teamwork: evaluationDepartmentScores.teamwork,
-					attitude: evaluationDepartmentScores.attitude,
+					communication: evaluationDepartmentScores.communication,
 					contribution: evaluationDepartmentScores.contribution,
 					submittedAt: evaluationDepartmentScores.submittedAt,
 				})
@@ -926,7 +946,7 @@ export async function listMyDepartmentEvaluationTasks(
 								? {
 										commitment: row.commitment,
 										teamwork: row.teamwork,
-										attitude: row.attitude,
+										communication: row.communication,
 										contribution: row.contribution,
 										submittedAt: row.submittedAt,
 									}
@@ -1020,7 +1040,7 @@ export async function submitDepartmentEvaluation(
 				targetPositionCode: target.currentPositionCode,
 				commitment: data.commitment,
 				teamwork: data.teamwork,
-				attitude: data.attitude,
+				communication: data.communication,
 				contribution: data.contribution,
 				comment: data.comment ?? null,
 			})
@@ -1030,7 +1050,7 @@ export async function submitDepartmentEvaluation(
 				targetUserId: evaluationDepartmentScores.targetUserId,
 				commitment: evaluationDepartmentScores.commitment,
 				teamwork: evaluationDepartmentScores.teamwork,
-				attitude: evaluationDepartmentScores.attitude,
+				communication: evaluationDepartmentScores.communication,
 				contribution: evaluationDepartmentScores.contribution,
 				submittedAt: evaluationDepartmentScores.submittedAt,
 			});
@@ -1056,7 +1076,7 @@ export async function submitDepartmentEvaluation(
 				targetPositionCode: target.currentPositionCode,
 				commitment: data.commitment,
 				teamwork: data.teamwork,
-				attitude: data.attitude,
+				communication: data.communication,
 				contribution: data.contribution,
 			},
 		});
@@ -1143,10 +1163,12 @@ async function eventEvaluatorsForTarget(
 			),
 		);
 	if (!periodEvent) fail("NOT_FOUND", "EVALUATION_PERIOD_EVENT_NOT_FOUND");
-	const [roster, positionCatalog] = await Promise.all([
+	const [[event], roster, positionCatalog] = await Promise.all([
+		readEvent(tx, periodEvent.eventId),
 		invitationSnapshots(tx, periodEvent.eventId),
 		readCommitteePositionCatalog(tx, false),
 	]);
+	if (event && isCancelledEvent(event)) fail("CONFLICT", "EVENT_CANCELLED");
 	const eventRoster = roster.filter((member) => member.positionCode !== "DT");
 	if (!eventRoster.some((member) => member.userId === targetUserId))
 		fail("BAD_REQUEST", "TARGET_NOT_IN_EVENT_ROSTER");
@@ -1307,7 +1329,7 @@ export async function upsertManualEvaluationScore(
 		const scores = {
 			commitment: data.commitment,
 			teamwork: data.teamwork,
-			attitude: data.attitude,
+			communication: data.communication,
 			contribution: data.contribution,
 		};
 
@@ -1384,7 +1406,7 @@ export async function upsertManualEvaluationScore(
 					? {
 							commitment: existing.commitment,
 							teamwork: existing.teamwork,
-							attitude: existing.attitude,
+							communication: existing.communication,
 							contribution: existing.contribution,
 						}
 					: null,
@@ -1488,7 +1510,7 @@ export async function upsertManualEvaluationScore(
 				? {
 						commitment: existing.commitment,
 						teamwork: existing.teamwork,
-						attitude: existing.attitude,
+						communication: existing.communication,
 						contribution: existing.contribution,
 					}
 				: null,

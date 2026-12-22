@@ -49,7 +49,6 @@ test("parseCsvTable and mapSheetTableToGformRows handle quoted values and auto-d
 	const mapped = mapSheetTableToGformRows({
 		headers: table.headers,
 		rows: table.rows,
-		sourceType: "EXTERNAL_ASUS_DITMAWA",
 		mapping: {
 			respondentKeyColumn: "NIM Responden",
 			respondentRoleColumn: null,
@@ -60,7 +59,8 @@ test("parseCsvTable and mapSheetTableToGformRows handle quoted values and auto-d
 			commentColumn: "Komentar",
 		},
 	});
-	expect(mapped[0]).toEqual({
+	expect(mapped.questionCount).toBe(10);
+	expect(mapped.rows[0]).toEqual({
 		rowNumber: 2,
 		respondentKey: "asus-01",
 		respondentRole: "ASUS",

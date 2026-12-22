@@ -3,11 +3,12 @@ import type { Database } from "@resora/db";
 import {
 	DEFAULT_EVALUATION_RULES_CONFIG,
 	DEFAULT_EVALUATION_WEIGHTS_CONFIG,
+	evaluationAttendanceFallbacks,
 	evaluationAudits,
 	evaluationPeriods,
 } from "@resora/db/schema/penilaian";
 import { TRPCError } from "@trpc/server";
-import { asc, desc, eq, inArray, ne, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, ne, sql } from "drizzle-orm";
 import type { z } from "zod";
 import {
 	canManageEvaluationSetup,
@@ -30,10 +31,9 @@ import {
 	invalidatePeriodRecapCache,
 } from "./penilaian-cache";
 import {
-	canApprovePointTransaction,
 	canManagePeriodGovernance,
 	canManageRoutineEvaluation,
-	canProposePointTransaction,
+	canOpenEvaluationRevision,
 	canReadPenilaianModule,
 	canViewCommentsAndEvaluatorIdentity,
 	canViewFinalAllMembers,
@@ -46,6 +46,7 @@ import {
 	jakartaTodayIso,
 	splitSrPeriodIntoQuarters,
 } from "./penilaian-policy";
+import { autoLockLastDay } from "./penilaian-schedule";
 
 function fail(
 	code: "FORBIDDEN" | "NOT_FOUND" | "BAD_REQUEST" | "CONFLICT",
@@ -300,6 +301,8 @@ export async function listEvaluationPeriods(
 						configVersion: evaluationPeriods.configVersion,
 						isActive: evaluationPeriods.isActive,
 						schedules: evaluationPeriods.schedules,
+						lockSchedule: evaluationPeriods.lockSchedule,
+						finalizedByUserId: evaluationPeriods.finalizedByUserId,
 						weightsConfig: evaluationPeriods.weightsConfig,
 						evaluatorRulesConfig: evaluationPeriods.evaluatorRulesConfig,
 						sidakMaxPoints: evaluationPeriods.sidakMaxPoints,
@@ -312,7 +315,7 @@ export async function listEvaluationPeriods(
 						desc(evaluationPeriods.isActive),
 						desc(evaluationPeriods.createdAt),
 					);
-				return { canSeePreFinal, rows };
+				return { canSeePreFinal, rows, tenures: await readScoringPeriods(tx) };
 			},
 			{ isolationLevel: "repeatable read", accessMode: "read only" },
 		);
@@ -325,8 +328,18 @@ export async function listEvaluationPeriods(
 		}
 	}
 
-	return result.rows.map((row) => ({
+	const tenureById = new Map(result.tenures.map((t) => [t.periodId, t]));
+	const rows = result.rows.map((row) => ({
 		...row,
+		// Older periods may lack dates; they then span their whole SR tenure.
+		startsOn: row.startsOn ?? tenureById.get(row.srPeriodId)?.startsOn ?? null,
+		endsOn: row.endsOn ?? tenureById.get(row.srPeriodId)?.endsOn ?? null,
+	}));
+	return rows.map(({ finalizedByUserId, ...row }) => ({
+		...row,
+		/** Last day evaluators can still submit; null when locking is manual. */
+		autoLockLastDay: autoLockLastDay(row),
+		lockedBySystem: row.status === "FINAL" && finalizedByUserId === null,
 		configVersion: row.configVersion ?? 1,
 		isFinalized: row.status === "FINAL",
 		isLocked: row.status === "FINAL",
@@ -614,6 +627,7 @@ export async function updateEvaluationPeriodConfig(
 				? data.performanceThreshold
 				: period.performanceThreshold;
 		const nextSchedules = data.schedules ?? period.schedules;
+		const nextLockSchedule = data.lockSchedule ?? period.lockSchedule;
 		const nextWeights = data.weightsConfig ?? period.weightsConfig;
 		const nextRules = data.evaluatorRulesConfig ?? period.evaluatorRulesConfig;
 		const prevConfigVersion = period.configVersion ?? 1;
@@ -630,12 +644,28 @@ export async function updateEvaluationPeriodConfig(
 				sidakMaxPoints: nextSidakMax,
 				performanceThreshold: nextThreshold,
 				schedules: nextSchedules,
+				lockSchedule: nextLockSchedule,
 				weightsConfig: nextWeights,
 				evaluatorRulesConfig: nextRules,
 				configVersion: nextConfigVersion,
 			})
 			.where(eq(evaluationPeriods.id, period.id))
 			.returning();
+
+		// Fallback Sidak rows store their points, so rescale them to the new maximum.
+		if (nextSidakMax !== period.sidakMaxPoints)
+			await tx
+				.update(evaluationAttendanceFallbacks)
+				.set({
+					earnedPoints: sql`round((${evaluationAttendanceFallbacks.earnedPoints} / ${evaluationAttendanceFallbacks.maxPoints} * ${nextSidakMax}::double precision)::numeric, 6)`,
+					maxPoints: nextSidakMax,
+				})
+				.where(
+					and(
+						eq(evaluationAttendanceFallbacks.evaluationPeriodId, period.id),
+						eq(evaluationAttendanceFallbacks.activityType, "SIDAK"),
+					),
+				);
 
 		await tx.insert(evaluationAudits).values({
 			evaluationPeriodId: period.id,
@@ -654,6 +684,7 @@ export async function updateEvaluationPeriodConfig(
 				sidakMaxPoints: period.sidakMaxPoints,
 				performanceThreshold: period.performanceThreshold,
 				schedules: period.schedules,
+				lockSchedule: period.lockSchedule,
 				weightsConfig: period.weightsConfig,
 				evaluatorRulesConfig: period.evaluatorRulesConfig,
 			},
@@ -667,6 +698,7 @@ export async function updateEvaluationPeriodConfig(
 				sidakMaxPoints: nextSidakMax,
 				performanceThreshold: nextThreshold,
 				schedules: nextSchedules,
+				lockSchedule: nextLockSchedule,
 				weightsConfig: nextWeights,
 				evaluatorRulesConfig: nextRules,
 			},
@@ -763,8 +795,8 @@ export async function getPenilaianCapabilities(
 				canViewPreFinal: canViewPreFinalResults(live),
 				canViewAllFinal: canViewFinalAllMembers(live),
 				canViewComments: canViewCommentsAndEvaluatorIdentity(live),
-				canProposePoints: canProposePointTransaction(live),
-				canApprovePoints: canApprovePointTransaction(live),
+				canOpenRevision: canOpenEvaluationRevision(live),
+				canDelegateSetup: canOpenEvaluationRevision(live),
 				canEvaluateDepartment:
 					isStructuralKadep(live) || isIntiMember(live) || isKadepHco(live),
 				isSr: isActiveValidSr(live),

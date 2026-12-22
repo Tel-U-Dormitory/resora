@@ -21,10 +21,12 @@ import {
 	readSrPeriodRoster,
 } from "../identity/identity.public";
 import { pointsRecapSchema } from "./attendance.inputs";
+import { readPointCorrections } from "./attendance-adjustments";
 import type { ApprovedExcuseRow } from "./attendance-excuse.service";
 import { pointsCsv } from "./points-csv";
 import {
 	attendancePoints,
+	DEFAULT_SIDAK_MAXIMUM,
 	eventMaximumPoints,
 	isAttendanceScoredActivity,
 	type PointsRecord,
@@ -53,7 +55,20 @@ type Cell = {
 	scoringStatus: "SCORED" | "UNCLASSIFIED" | "UNSCORABLE" | "NOT_INVITED";
 	points: number | null;
 	maximumPoints: number | null;
+	/** Points set by HCO instead of the rule (Pedoman §7.5). */
+	isCorrected: boolean;
 };
+
+/** Sidak maximum for an event, resolved by its start time. */
+export type SidakMaximum = (startsAt: Date) => number;
+/**
+ * Loads the configured Sidak maximum. Evaluation owns that setting, so callers
+ * inject the reader instead of Attendance reading `evaluation_*` tables.
+ */
+export type LoadSidakMaximum = (
+	tx: Database | DatabaseTransaction,
+	srPeriodId: string,
+) => Promise<SidakMaximum>;
 
 // Pure matrix construction; indexes avoid per-cell searches or database queries.
 export function aggregateAttendancePoints(
@@ -62,7 +77,12 @@ export function aggregateAttendancePoints(
 	invitations: Snapshot[],
 	attendance: SessionAttendance[],
 	approvedExcuses: readonly ApprovedExcuseRow[] = [],
+	sidakMaximum: SidakMaximum = () => DEFAULT_SIDAK_MAXIMUM,
+	/** Corrected points keyed by `eventId:userId`. */
+	corrections: ReadonlyMap<string, number> = new Map(),
 ) {
+	const maximumFor = (event: ScoringEvent) =>
+		eventMaximumPoints(event, sidakMaximum(event.startsAt));
 	const events = sourceEvents.filter(
 		(event) =>
 			isAttendanceScoredActivity(event) &&
@@ -90,7 +110,7 @@ export function aggregateAttendancePoints(
 		return {
 			...metadata,
 			maximumPoints:
-				event.scoringMode === "INCLUDED" ? eventMaximumPoints(event) : null,
+				event.scoringMode === "INCLUDED" ? maximumFor(event) : null,
 		};
 	});
 	return {
@@ -99,7 +119,7 @@ export function aggregateAttendancePoints(
 			let attendedCount = 0;
 			let absentCount = 0;
 			let eventCount = 0;
-			let totalTenths = 0;
+			let totalThousandths = 0;
 			let maximumPossiblePoints = 0;
 			let unclassifiedCount = 0;
 			let scoringStatus: "COMPLETE" | "PARTIAL" = "COMPLETE";
@@ -113,15 +133,25 @@ export function aggregateAttendancePoints(
 						scoringStatus: "NOT_INVITED",
 						points: null,
 						maximumPoints: null,
+						isCorrected: false,
 					};
 				const { eventId, userId: _user, ...snapshot } = invitation;
-				const result = attendancePoints(
-					eventMaximumPoints(event),
+				const byRule = attendancePoints(
+					maximumFor(event),
 					event,
 					sessions.get(eventId) ?? null,
 					records.get(eventId)?.get(person.userId) ?? null,
 					excuseByEventUser.get(`${eventId}:${person.userId}`) ?? null,
 				);
+				const corrected = corrections.get(`${eventId}:${person.userId}`);
+				// A maximum lowered later still caps an earlier correction.
+				const result =
+					corrected === undefined
+						? byRule
+						: {
+								...byRule,
+								points: Math.min(corrected, maximumFor(event)),
+							};
 				if (event.scoringMode === null) {
 					unclassifiedCount++;
 					scoringStatus = "PARTIAL";
@@ -132,27 +162,29 @@ export function aggregateAttendancePoints(
 						scoringStatus: "UNCLASSIFIED",
 						points: null,
 						maximumPoints: null,
+						isCorrected: false,
 					};
 				}
 				eventCount++;
-				const maximumPoints = eventMaximumPoints(event);
+				const maximumPoints = maximumFor(event);
 				maximumPossiblePoints += maximumPoints;
 				if (result.points === null) scoringStatus = "PARTIAL";
 				else {
-					totalTenths += Math.round(result.points * 10);
+					totalThousandths += Math.round(result.points * 1000);
 					if (
 						result.attendanceStatus === "ABSENT" ||
 						result.attendanceStatus === "EXCUSED_5K" ||
 						result.attendanceStatus === "EXCUSED_NON_5K"
 					)
 						absentCount++;
-					else attendedCount++;
+					else if (result.attendanceStatus !== "UNKNOWN") attendedCount++;
 				}
 				return {
 					eventId,
 					snapshot,
 					...result,
 					maximumPoints,
+					isCorrected: corrected !== undefined,
 					scoringStatus: result.points === null ? "UNSCORABLE" : "SCORED",
 				};
 			});
@@ -162,7 +194,7 @@ export function aggregateAttendancePoints(
 				attendedCount,
 				absentCount,
 				eventCount,
-				totalPoints: totalTenths / 10,
+				totalPoints: totalThousandths / 1000,
 				maximumPossiblePoints,
 				unclassifiedCount,
 				// Callback assignments are not reflected in TypeScript's outer control-flow narrowing.
@@ -180,6 +212,7 @@ export async function readPeriodAttendancePoints(
 	knownPeriod?: Awaited<ReturnType<typeof readSrPeriod>>,
 	dateRange?: { startsOn: string; endsOn: string },
 	includeArchived = false,
+	loadSidakMaximum?: LoadSidakMaximum,
 ) {
 	const period = knownPeriod ?? (await readSrPeriod(tx, periodId));
 	if (!period)
@@ -265,6 +298,8 @@ export async function readPeriodAttendancePoints(
 				scoringMode,
 				visibility,
 				activityClassification,
+				evaluationCategory,
+				committeeName,
 			}) => ({
 				eventId,
 				title,
@@ -272,6 +307,8 @@ export async function readPeriodAttendancePoints(
 				scoringMode,
 				visibility,
 				activityClassification,
+				evaluationCategory,
+				committeeName,
 			}),
 		),
 		...aggregateAttendancePoints(
@@ -280,6 +317,8 @@ export async function readPeriodAttendancePoints(
 			invitations,
 			attendance,
 			approvedExcuses,
+			await loadSidakMaximum?.(tx, periodId),
+			await readPointCorrections(tx, eventIds, userIds),
 		),
 	};
 }
@@ -288,6 +327,7 @@ export async function pointsRecap(
 	db: Database,
 	identity: ActiveIdentity,
 	input: z.input<typeof pointsRecapSchema>,
+	loadSidakMaximum?: LoadSidakMaximum,
 ) {
 	if (!canReadAttendancePoints(identity))
 		throw new TRPCError({ code: "FORBIDDEN" });
@@ -300,7 +340,16 @@ export async function pointsRecap(
 				)
 			)
 				throw new TRPCError({ code: "FORBIDDEN" });
-			return readPeriodAttendancePoints(tx, periodId, selectedEventIds);
+			return readPeriodAttendancePoints(
+				tx,
+				periodId,
+				selectedEventIds,
+				undefined,
+				undefined,
+				undefined,
+				false,
+				loadSidakMaximum,
+			);
 		},
 		{ isolationLevel: "repeatable read", accessMode: "read only" },
 	);
@@ -327,8 +376,9 @@ export async function exportPointsCsv(
 	db: Database,
 	identity: ActiveIdentity,
 	input: z.input<typeof pointsRecapSchema>,
+	loadSidakMaximum?: LoadSidakMaximum,
 ) {
-	const report = await pointsRecap(db, identity, input);
+	const report = await pointsRecap(db, identity, input, loadSidakMaximum);
 	return {
 		filename: `attendance-points-${report.period.id}-${report.period.startsOn}-${report.period.endsOn}.csv`,
 		content: pointsCsv(report),
@@ -338,6 +388,7 @@ export async function exportPointsCsv(
 export async function ownAttendanceDashboardSummary(
 	db: Database,
 	identity: ActiveIdentity,
+	loadSidakMaximum?: LoadSidakMaximum,
 ) {
 	if (!canAccessPersonalSr(identity)) {
 		return {
@@ -393,6 +444,9 @@ export async function ownAttendanceDashboardSummary(
 					startsOn: current.startsOn,
 					endsOn: current.endsOn,
 				},
+				undefined,
+				false,
+				loadSidakMaximum,
 			);
 			const own = recap.participants.find((p) => p.userId === live.userId);
 			if (!own) {

@@ -1,5 +1,7 @@
 # Audit Sistem Penilaian vs Pedoman HCO
 
+> **Revisi 22 Desember 2026 (A-11).** Jika dokumen ini berbeda dari [`pedoman-penilaian-by-hco.md`](./pedoman-penilaian-by-hco.md), pedoman yang berlaku. Audit ini memakai pedoman sebelum revisi, jadi temuan tentang bobot terkunci, transaksi poin, Sikap, dan jumlah soal perlu dibaca sebagai riwayat. Status pengerjaan: [`rencana-revisi-pedoman.md`](./rencana-revisi-pedoman.md).
+
 **Tanggal:** 11 Desember 2026 · **Branch:** `fix/penilaian-pedoman-alignment` (basis `dev` @ `e97e230`)
 **Sumber kebenaran tunggal:** [`pedoman-penilaian-by-hco.md`](./pedoman-penilaian-by-hco.md). Jika PRD/kode berbeda dari pedoman, pedoman yang dipakai.
 **Status:** temuan + rencana. Belum ada perubahan kode.
@@ -16,7 +18,7 @@ Bukti: pembacaan kode + skrip uji terhadap `calculatePeriodEvaluations` (kasus 1
 | §3.3 Nilai event = rata-rata penilai | kalkulator (tapi lihat B2) |
 | §2, §3.4–3.6 Bobot per event, dijumlah, tanpa rata-rata antar-event | `byCategory` → `sumNullable` |
 | §10 Total tidak di-clamp 100 | tidak ada clamp |
-| §5 GForm 20 soal skala 1–5, eksternal 10 soal, eksternal tidak masuk total | validasi impor + constraint DB `total_score`/`answers` |
+| §5–6 GForm skala 1–5 dengan jumlah soal fleksibel (1–40), dikonversi ke skala 100; eksternal tidak masuk total | validasi formulir/impor/Sheets, constraint DB, kolom turunan `normalized_score` |
 | §7.3 Delapan status kehadiran 10/8/7/6/5/4/3/0, faktor 0,6 | `attendancePoints`, `ATTENDANCE_STATUS_BASE_10` |
 | §7.4 Poin kehadiran akumulatif, terpisah dari nilai berbobot | `attendancePointsTotal` di luar `totalWeightedScore` |
 | §8 Poin bersih = tambahan − pengurangan (hanya APPROVED), tidak mengubah komponen | `penilaian-points.service.ts` |
@@ -39,6 +41,8 @@ Kesesuaian dengan pedoman §7:
 | **Rapat All Panitia** | **10** | **6** (dianggap event sebagian) | ❌ B6 |
 | **Rapat divisi** | **tidak dihitung** | dihitung 6 kalau HCO set `INCLUDED` | ❌ B6 |
 | Sidak | diatur Admin | event Sidak di RESORA dapat 10/6; `sidakMaxPoints` hanya berlaku di input fallback | ❌ B6 |
+
+> **Pembaruan 22 Des 2026:** temuan Sidak (B6) dan usulan K3 digantikan A-11: batas Sidak diatur per periode dan berlaku untuk event RESORA.
 
 Kolom `events.activityClassification` (`REGULAR_EVENT`/`RAPAT_ALL_PANITIA`/`RAPAT_DEPARTEMEN`/`SIDAK`) sudah ada di DB, tetapi **tidak dipakai perhitungan dan tidak bisa diisi dari API/UI** (hanya dipakai seed).
 
@@ -202,5 +206,7 @@ Keputusan PM yang dipakai: **K1** PIC dinilai Inti SR · **K2/K3** Sidak = kegia
 | M8 SR kirim saat REVISING | ✅ | Ditolak (`EVALUATION_PERIOD_IN_REVISION`) |
 | GForm `?? 0` | ✅ | Respons formulir tertaut tanpa jawaban skala ditolak, bukan disimpan 0 |
 | Presisi fallback | ✅ | Poin fallback disimpan presisi penuh (§13.14) |
+
+**Pembaruan 22 Des 2026:** temuan audit ulang (hak kehadiran cadangan, identitas penilai, event batal, periode tanpa tanggal, layar lengkapi nilai dan moderasi, delegasi KADEP HCO, KKA/Help Desk) sudah diperbaiki di lokal. Rinciannya di [`rencana-revisi-pedoman.md`](./rencana-revisi-pedoman.md) bagian "Perbaikan setelah audit".
 
 Golden test pedoman: `packages/api/src/modules/penilaian/penilaian-pedoman.test.ts` (§3.2–§10.2, termasuk total 158,5).

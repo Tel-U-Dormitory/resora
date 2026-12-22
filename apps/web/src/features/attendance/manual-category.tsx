@@ -193,6 +193,18 @@ export function manualErrorMessage(message: string | undefined) {
 			return "Kegiatan sudah ditutup. Isi jam hadir.";
 		case "MANUAL_LIFECYCLE_INVALID":
 			return "Kehadiran kegiatan ini belum atau tidak lagi bisa diisi manual.";
+		case "SELF_ATTENDANCE_EDIT_NOT_ALLOWED":
+			return "Kamu tidak bisa mengubah kehadiran atau poinmu sendiri. Minta HCO lain.";
+		case "EVALUATION_PERIOD_FINALIZED":
+			return "Periode penilaian kegiatan ini sudah dikunci. Buka revisi dulu untuk mengubahnya.";
+		case "MANUAL_ACCESS_REQUIRED":
+			return "Akun ini tidak berhak mengubah kehadiran atau poin.";
+		case "POINTS_ABOVE_MAXIMUM":
+			return "Poin melebihi batas kegiatan ini.";
+		case "POINTS_CELL_NOT_SCORED":
+			return "Kegiatan ini tidak dihitung poinnya untuk SR tersebut.";
+		case "POINTS_NOT_CORRECTED":
+			return "Poin ini sudah mengikuti aturan.";
 		case "NOT_INVITED":
 			return "Peserta tidak terdaftar di kegiatan ini.";
 		default:

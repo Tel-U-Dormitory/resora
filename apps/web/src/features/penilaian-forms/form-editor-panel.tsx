@@ -35,7 +35,7 @@ import { FormResultsPanel } from "./form-results-panel";
 import { type FormQuestionKind, QuestionRenderer } from "./question-renderer";
 
 type Audience = "SR" | "EXTERNAL";
-type RespondentRole = "SR" | "MABA" | "ASUS" | "DITMAWA";
+type RespondentRole = "SR" | "MABA" | "ASUS" | "DITMAWA" | "KKA" | "HELP_DESK";
 type TargetScope = "BUILDING" | "DEPARTMENT" | "ALL";
 type LinkedComponent = "NONE" | "SR_MABA" | "EXTERNAL_ASUS_DITMAWA";
 
@@ -72,10 +72,7 @@ function fromLocalInputValue(localValue: string): string {
 	return `${localValue}:00+07:00`;
 }
 
-function buildScaleTemplate(
-	count: 20 | 10,
-	prefix: string,
-): EditableQuestion[] {
+function buildScaleTemplate(count: number, prefix: string): EditableQuestion[] {
 	const items: EditableQuestion[] = Array.from({ length: count }, (_, i) => ({
 		localId: `tpl-${count}-${i + 1}-${Date.now()}`,
 		kind: "SCALE_5" as const,
@@ -84,14 +81,15 @@ function buildScaleTemplate(
 		required: true,
 		options: [],
 	}));
-	items.push({
-		localId: `tpl-${count}-note-${Date.now()}`,
-		kind: "PARAGRAPH",
-		title: "Catatan atau masukan tambahan (opsional)",
-		description: "Saran membangun untuk peningkatan kinerja SR.",
-		required: false,
-		options: [],
-	});
+	if (count < MAX_QUESTIONS)
+		items.push({
+			localId: `tpl-${count}-note-${Date.now()}`,
+			kind: "PARAGRAPH",
+			title: "Catatan atau masukan tambahan (opsional)",
+			description: "Saran membangun untuk peningkatan kinerja SR.",
+			required: false,
+			options: [],
+		});
 	return items;
 }
 
@@ -124,6 +122,9 @@ export function FormEditorPanel({
 	const [opensAtLocal, setOpensAtLocal] = React.useState("");
 	const [closesAtLocal, setClosesAtLocal] = React.useState("");
 	const [questions, setQuestions] = React.useState<EditableQuestion[]>([]);
+	const [templateCountInput, setTemplateCountInput] = React.useState<
+		string | null
+	>(null);
 	const [previewAnswers, setPreviewAnswers] = React.useState<
 		Record<string, number | string>
 	>({});
@@ -359,6 +360,24 @@ export function FormEditorPanel({
 	}
 
 	const scaleCount = questions.filter((q) => q.kind === "SCALE_5").length;
+	const isExternalComponent = linkedComponent === "EXTERNAL_ASUS_DITMAWA";
+	const templateCount =
+		templateCountInput ?? (isExternalComponent ? "10" : "20");
+
+	function loadScaleTemplate() {
+		const count = Number(templateCount);
+		if (!Number.isInteger(count) || count < 1 || count > MAX_QUESTIONS) {
+			notify.error(`Isi jumlah soal skala 1–${MAX_QUESTIONS}.`);
+			return;
+		}
+		setQuestions(
+			buildScaleTemplate(
+				count,
+				isExternalComponent ? "Evaluasi Eksternal" : "Evaluasi SR/Maba",
+			),
+		);
+		notify.success(`Kerangka ${count} pertanyaan skala dimuat.`);
+	}
 
 	return (
 		<div className="flex flex-col gap-5" data-testid="form-editor-panel">
@@ -545,6 +564,8 @@ export function FormEditorPanel({
 													{ value: "MABA", label: "Mahasiswa Baru (Maba)" },
 													{ value: "ASUS", label: "Asrama / ASUS" },
 													{ value: "DITMAWA", label: "Ditmawa" },
+													{ value: "KKA", label: "KKA" },
+													{ value: "HELP_DESK", label: "Help Desk" },
 												]
 									}
 								/>
@@ -576,11 +597,11 @@ export function FormEditorPanel({
 										{ value: "NONE", label: "Tidak ditautkan (survei lepas)" },
 										{
 											value: "SR_MABA",
-											label: "GForm SR/Maba (50% · 20 skala)",
+											label: "GForm SR/Maba (50%)",
 										},
 										{
 											value: "EXTERNAL_ASUS_DITMAWA",
-											label: "Evaluasi Eksternal (10 skala)",
+											label: "Evaluasi eksternal (di luar nilai total)",
 										},
 									]}
 								/>
@@ -640,40 +661,35 @@ export function FormEditorPanel({
 							}
 						>
 							<p className="rs-text-support mt-1 text-[var(--rs-ink-muted)]">
-								Susun hingga 40 pertanyaan dengan 4 jenis atau gunakan kerangka
-								cepat.
+								Jumlah soal bebas, hingga {MAX_QUESTIONS}. Nilai setiap respons
+								dihitung ke skala 100. Membuat kerangka mengganti daftar soal di
+								bawah.
 							</p>
 						</CardHeader>
 						<CardBody className="flex flex-col gap-4 pt-0">
 							{canEditQuestions && (
-								<div className="flex flex-wrap items-center gap-2">
+								<div className="flex flex-wrap items-end gap-2">
+									<div className="w-36">
+										<TextField
+											id="template-scale-count"
+											label="Jumlah soal skala"
+											type="number"
+											min={1}
+											max={MAX_QUESTIONS}
+											value={templateCount}
+											data-testid="template-scale-count-input"
+											onChange={(e) => setTemplateCountInput(e.target.value)}
+										/>
+									</div>
 									<Button
 										type="button"
 										size="sm"
 										variant="secondary"
 										leadingIcon={<Sparkle size={16} />}
-										data-testid="template-20-scale-btn"
-										onClick={() => {
-											setQuestions(buildScaleTemplate(20, "Evaluasi SR/Maba"));
-											notify.success("Kerangka 20 pertanyaan skala dimuat.");
-										}}
+										data-testid="template-scale-btn"
+										onClick={loadScaleTemplate}
 									>
-										Kerangka 20 skala (SR/Maba)
-									</Button>
-									<Button
-										type="button"
-										size="sm"
-										variant="secondary"
-										leadingIcon={<Sparkle size={16} />}
-										data-testid="template-10-scale-btn"
-										onClick={() => {
-											setQuestions(
-												buildScaleTemplate(10, "Evaluasi Eksternal"),
-											);
-											notify.success("Kerangka 10 pertanyaan skala dimuat.");
-										}}
-									>
-										Kerangka 10 skala (Eksternal)
+										Buat kerangka
 									</Button>
 									<Button
 										type="button"
@@ -690,8 +706,8 @@ export function FormEditorPanel({
 
 							{questions.length === 0 ? (
 								<p className="rs-text-support text-[var(--rs-ink-muted)]">
-									Belum ada pertanyaan. Klik "Tambah pertanyaan" atau pilih
-									kerangka cepat di atas.
+									Belum ada pertanyaan. Klik "Tambah pertanyaan" atau "Buat
+									kerangka".
 								</p>
 							) : (
 								<div className="flex flex-col gap-3">

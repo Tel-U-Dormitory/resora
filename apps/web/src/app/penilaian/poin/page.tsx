@@ -28,6 +28,7 @@ import Link from "next/link";
 import * as React from "react";
 import { useAccess } from "@/components/providers";
 import { RouteGuard } from "@/components/route-guard";
+import { type PointsActivity, PointsSheet } from "@/features/attendance/public";
 import { downloadCsv } from "@/lib/download";
 import { notify } from "@/lib/notify";
 import { hasPermission } from "@/lib/rbac";
@@ -81,6 +82,43 @@ export default function PoinKehadiranPage() {
 				.toLowerCase()
 				.includes(needle),
 	);
+
+	const canCorrect = hasPermission(access, "events.manual_attendance");
+	const lockedQuery = useQuery({
+		...trpc.penilaian.listPeriods.queryOptions(),
+		enabled: canCorrect,
+		retry: false,
+	});
+	const [selectedUserId, setSelectedUserId] = React.useState<string | null>(
+		null,
+	);
+	const selected = recapQuery.data?.participants.find(
+		(row) => row.userId === selectedUserId,
+	);
+	const activities: PointsActivity[] = (selected?.events ?? [])
+		.flatMap((cell) => {
+			const event = recapQuery.data?.events.find(
+				(ev) => ev.eventId === cell.eventId,
+			);
+			if (!event || cell.maximumPoints === null) return [];
+			const day = new Date(event.startsAt).toLocaleDateString("en-CA", {
+				timeZone: "Asia/Jakarta",
+			});
+			return [
+				{
+					...cell,
+					title: event.title,
+					startsAt: event.startsAt,
+					isLocked: (lockedQuery.data ?? []).some(
+						(period) =>
+							period.isLocked &&
+							(!period.startsOn || period.startsOn <= day) &&
+							(!period.endsOn || day <= period.endsOn),
+					),
+				},
+			];
+		})
+		.reverse();
 
 	const unclassified = (recapQuery.data?.events ?? []).filter(
 		(ev) => ev.scoringMode === null,
@@ -218,8 +256,20 @@ export default function PoinKehadiranPage() {
 								</TableHeader>
 								<TableBody>
 									{rows.map((row) => (
-										<TableRow key={row.userId}>
-											<TableCell>{row.name}</TableCell>
+										<TableRow
+											key={row.userId}
+											className="cursor-pointer"
+											onClick={() => setSelectedUserId(row.userId)}
+										>
+											<TableCell>
+												<button
+													type="button"
+													className="cursor-pointer text-left"
+													data-testid={`points-row-${row.userId}`}
+												>
+													{row.name}
+												</button>
+											</TableCell>
 											<TableCell>{row.currentBuildingName ?? "—"}</TableCell>
 											<TableCell numeric>{row.attendedCount}</TableCell>
 											<TableCell numeric>{row.totalPoints}</TableCell>
@@ -237,6 +287,8 @@ export default function PoinKehadiranPage() {
 									<ListRow
 										key={row.userId}
 										title={row.name}
+										onPress={() => setSelectedUserId(row.userId)}
+										data-testid={`points-row-hp-${row.userId}`}
 										meta={`${row.currentBuildingName ?? "—"} · hadir ${row.attendedCount}`}
 										trailing={
 											<span className="rs-text-item rs-tabular text-[var(--rs-ink)]">
@@ -248,6 +300,17 @@ export default function PoinKehadiranPage() {
 							</div>
 						</Card>
 					</>
+				)}
+
+				{selected && (
+					<PointsSheet
+						key={selected.userId}
+						periodId={activePeriodId}
+						member={{ ...selected, activities }}
+						canCorrect={canCorrect}
+						isSelf={access.session?.userId === selected.userId}
+						onClose={() => setSelectedUserId(null)}
+					/>
 				)}
 			</div>
 		</RouteGuard>

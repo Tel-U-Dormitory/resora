@@ -50,6 +50,11 @@ import {
 	reviewExcuseRequestSchema,
 	submitExcuseRequestSchema,
 } from "./attendance.inputs";
+import {
+	type AssertDateUnlocked,
+	excuseState,
+	recordExcuseAdjustment,
+} from "./attendance-adjustments";
 
 const storageUnavailableMessage = "EXCUSE_STORAGE_UNAVAILABLE";
 /** Signed media URLs must outlive a whole video playback (ranged GETs reuse it). */
@@ -429,6 +434,7 @@ export async function reviewExcuseRequest(
 	db: Database,
 	identity: ActiveIdentity,
 	input: z.input<typeof reviewExcuseRequestSchema>,
+	assertUnlocked?: AssertDateUnlocked,
 ) {
 	const data = reviewExcuseRequestSchema.parse(input);
 
@@ -455,17 +461,33 @@ export async function reviewExcuseRequest(
 				message: "SELF_EXCUSE_REVIEW_NOT_ALLOWED",
 			});
 		}
+		if (assertUnlocked) {
+			const [event] = await readEvent(tx, existing.eventId);
+			if (event) await assertUnlocked(tx, event.startsAt);
+		}
+		const now = new Date();
 
 		const [updated] = await tx
 			.update(attendanceExcuseRequests)
 			.set({
 				status: data.decision,
 				reviewedByUserId: live.userId,
-				reviewedAt: new Date(),
+				reviewedAt: now,
 				reviewNote: data.reviewNote ?? null,
 			})
 			.where(eq(attendanceExcuseRequests.id, existing.id))
 			.returning();
+		await recordExcuseAdjustment(tx, {
+			eventId: existing.eventId,
+			userId: existing.userId,
+			actorUserId: live.userId,
+			before: excuseState(existing),
+			after: excuseState(updated),
+			reason:
+				data.reviewNote?.trim() ||
+				(data.decision === "APPROVED" ? "Izin disetujui" : "Izin ditolak"),
+			now,
+		});
 
 		return updated!;
 	});

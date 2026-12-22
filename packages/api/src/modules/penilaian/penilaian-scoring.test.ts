@@ -211,7 +211,7 @@ test("submitEventEvaluation blocks self-evaluation, non-roster targets, duplicat
 			targetUserId: rndMember.userId,
 			commitment: 90,
 			teamwork: 85,
-			attitude: 90,
+			communication: 90,
 			contribution: 95,
 		}),
 	).rejects.toMatchObject({
@@ -259,7 +259,7 @@ test("submitEventEvaluation blocks self-evaluation, non-roster targets, duplicat
 							targetUserId: rndSekdep.userId,
 							commitment: 90,
 							teamwork: 85,
-							attitude: 90,
+							communication: 90,
 							contribution: 95,
 							submittedAt: new Date(),
 						},
@@ -278,7 +278,7 @@ test("submitEventEvaluation blocks self-evaluation, non-roster targets, duplicat
 		targetUserId: rndSekdep.userId,
 		commitment: 90,
 		teamwork: 85,
-		attitude: 90,
+		communication: 90,
 		contribution: 95,
 	});
 	expect(saved.commitment).toBe(90);
@@ -293,7 +293,7 @@ test("submitEventEvaluation blocks self-evaluation, non-roster targets, duplicat
 			targetUserId: "outside-user",
 			commitment: 90,
 			teamwork: 85,
-			attitude: 90,
+			communication: 90,
 			contribution: 95,
 		}),
 	).rejects.toMatchObject({
@@ -318,7 +318,7 @@ test("submitEventEvaluation blocks self-evaluation, non-roster targets, duplicat
 			targetUserId: rndSekdep.userId,
 			commitment: 90,
 			teamwork: 85,
-			attitude: 90,
+			communication: 90,
 			contribution: 95,
 		}),
 	).rejects.toMatchObject({ code: "CONFLICT", message: "EVENT_NOT_FINISHED" });
@@ -357,7 +357,7 @@ test("submitDepartmentEvaluation rejects SEKDEP and enforces D03 evaluator rules
 							targetUserId: "rnd-kadep",
 							commitment: 90,
 							teamwork: 85,
-							attitude: 90,
+							communication: 90,
 							contribution: 95,
 							submittedAt: new Date(),
 						},
@@ -379,7 +379,7 @@ test("submitDepartmentEvaluation rejects SEKDEP and enforces D03 evaluator rules
 			targetUserId: "rnd-member",
 			commitment: 80,
 			teamwork: 80,
-			attitude: 80,
+			communication: 80,
 			contribution: 80,
 		}),
 	).rejects.toMatchObject({
@@ -397,7 +397,7 @@ test("submitDepartmentEvaluation rejects SEKDEP and enforces D03 evaluator rules
 			targetUserId: "rnd-kadep",
 			commitment: 90,
 			teamwork: 90,
-			attitude: 90,
+			communication: 90,
 			contribution: 90,
 		}),
 	).rejects.toMatchObject({ code: "BAD_REQUEST" });
@@ -410,7 +410,7 @@ test("submitDepartmentEvaluation rejects SEKDEP and enforces D03 evaluator rules
 		targetUserId: "rnd-kadep",
 		commitment: 90,
 		teamwork: 85,
-		attitude: 90,
+		communication: 90,
 		contribution: 95,
 	});
 	expect(saved.targetUserId).toBe("rnd-kadep");

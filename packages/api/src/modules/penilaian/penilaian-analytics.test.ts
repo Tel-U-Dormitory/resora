@@ -10,7 +10,6 @@ import {
 	evaluationGformResponses,
 	evaluationPeriodEvents,
 	evaluationPeriods,
-	evaluationPointTransactions,
 	evaluationResultSnapshots,
 } from "@resora/db/schema/penilaian";
 import { notifyAttendanceDataChanged } from "../../utils/cache-invalidation";
@@ -63,6 +62,8 @@ const sr1: ActiveIdentity = {
 const finalPeriod = {
 	id: periodId,
 	srPeriodId: "sr-p1",
+	startsOn: "2026-07-01",
+	endsOn: "2026-12-31",
 	name: "Evaluasi Triwulan 1",
 	status: "FINAL" as const,
 	version: 1,
@@ -90,8 +91,7 @@ const snapshots = [
 		gformWeighted: 42.5,
 		totalWeightedScore: 158.5,
 		attendancePointsTotal: 32.2,
-		netAdjustmentPoints: 15,
-		externalScoreAverage: 42,
+		externalScoreAverage: 84,
 		componentBreakdown: { eventBreakdowns: [] },
 	},
 	{
@@ -112,7 +112,6 @@ const snapshots = [
 		gformWeighted: 40,
 		totalWeightedScore: 100,
 		attendancePointsTotal: 20,
-		netAdjustmentPoints: 0,
 		externalScoreAverage: null,
 		componentBreakdown: { eventBreakdowns: [] },
 	},
@@ -214,7 +213,7 @@ const mockEventScores = [
 		targetUserId: "sr-1",
 		commitment: 90,
 		teamwork: 88,
-		attitude: 92,
+		communication: 92,
 		contribution: 90,
 		comment: "Kinerja event sangat baik",
 	},
@@ -229,7 +228,7 @@ const mockDeptScores = [
 		targetUserId: "sr-1",
 		commitment: 90,
 		teamwork: 90,
-		attitude: 90,
+		communication: 90,
 		contribution: 90,
 		comment: "Catatan departemen rahasia HCO",
 	},
@@ -245,6 +244,7 @@ const mockGform = [
 		respondentRole: "MABA" as const,
 		targetUserId: "sr-1",
 		totalScore: 85,
+		normalizedScore: 85,
 		comment: "Sangat membantu di gedung",
 	},
 ];
@@ -257,7 +257,6 @@ function makeFinalDb(periodRow: Record<string, unknown> = finalPeriod) {
 		if (table === evaluationEventScores) return mockEventScores;
 		if (table === evaluationDepartmentScores) return mockDeptScores;
 		if (table === evaluationAttendanceFallbacks) return [];
-		if (table === evaluationPointTransactions) return [];
 		if (table === evaluationGformResponses) return mockGform;
 		if (table === evaluationAudits) return [];
 		return [];

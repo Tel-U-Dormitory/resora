@@ -245,6 +245,7 @@ const target = process.env.RESORA_PENILAIAN_TEST_DB_URL;
 				sourceType: "SR_MABA",
 				targetUserId: ids.srA2,
 				totalScore: 80,
+				normalizedScore: 80,
 				respondentRole: "SR",
 				buildingCode: "A",
 				comment: "Masukan",
@@ -298,6 +299,72 @@ const target = process.env.RESORA_PENILAIAN_TEST_DB_URL;
 					answers,
 				}),
 			).rejects.toThrow("FORM_NOT_OPEN");
+		});
+
+		test("10, 15, 18 and 20 question forms store raw totals and 0–100 scores", async () => {
+			const hco = caller(ids.hco);
+			// [questions, raw total, score]; 72 of 18 questions must give 80.
+			const cases = [
+				[10, 42, 84],
+				[15, 60, 80],
+				[18, 72, 80],
+				[20, 85, 85],
+			] as const;
+			for (const [index, [count, total, score]] of cases.entries()) {
+				const { formId } = await hco.penilaian.forms.create({
+					evaluationPeriodId: periodId,
+					title: `${prefix} ${count} soal`,
+					description: null,
+					audience: "SR",
+					respondentRole: "SR",
+					targetScope: "BUILDING",
+					linkedComponent: "SR_MABA",
+					cycleNumber: index + 2,
+					...window(),
+				});
+				await hco.penilaian.forms.saveQuestions({
+					formId,
+					questions: twentyScales.slice(0, count),
+				});
+				await hco.penilaian.forms.publish({ formId });
+				const sr = caller(ids.srA1);
+				const { questions } = await sr.penilaian.forms.myTask({ formId });
+				await sr.penilaian.forms.submit({
+					formId,
+					targetUserId: ids.srA2,
+					answers: Object.fromEntries(
+						questions.map((q, i) => [
+							q.id,
+							Math.floor(total / count) + (i < total % count ? 1 : 0),
+						]),
+					),
+				});
+				const [copy] = await db
+					.select()
+					.from(evaluationGformResponses)
+					.where(
+						eq(evaluationGformResponses.sourceReference, `FORM:${formId}`),
+					);
+				expect(copy?.answers).toHaveLength(count);
+				expect(copy).toMatchObject({
+					totalScore: total,
+					normalizedScore: score,
+				});
+				const results = await hco.penilaian.forms.results({ formId });
+				expect(
+					results.targets.find((t) => t.userId === ids.srA2)?.averageScore,
+				).toBe(score);
+				// Overlapping forms of one component must share a cycle.
+				await hco.penilaian.forms.close({ formId });
+			}
+			// The database itself rejects a total its answers cannot reach.
+			await expect(
+				db
+					.update(evaluationGformResponses)
+					.set({ totalScore: 91 })
+					.where(eq(evaluationGformResponses.cycleNumber, 4))
+					.execute(),
+			).rejects.toThrow();
 		});
 
 		test("external form: public access, name-only targets, NIM dedup", async () => {

@@ -27,6 +27,7 @@ import {
 	lockedRosterEvent,
 	sessionConfiguration,
 } from "./context";
+import { assertMainEventCategoryEditor } from "./lifecycle";
 
 export async function advancedEditEvent(
 	db: Database,
@@ -81,6 +82,19 @@ export async function advancedEditEvent(
 					code: "BAD_REQUEST",
 					message: "EVENT_ORGANIZATION_FROZEN",
 				});
+			await assertMainEventCategoryEditor(
+				tx,
+				event,
+				draft.evaluationCategory,
+				identity.userId,
+			);
+			if (
+				draft.evaluationCategory !== undefined &&
+				draft.evaluationCategory !== (event.evaluationCategory ?? null)
+			) {
+				before.evaluationCategory = event.evaluationCategory ?? null;
+				after.evaluationCategory = draft.evaluationCategory;
+			}
 			const rosterChanged = !sameRoster(
 				event.rosterCriteria,
 				draft.rosterCriteria,

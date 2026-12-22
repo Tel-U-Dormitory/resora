@@ -49,7 +49,10 @@ export default function UbahKegiatanPage() {
 			<EventWizard
 				scope={detail.hasSrAudience ? "internal" : "dt"}
 				eventId={eventId}
-				initialForm={formFromDetail(detail)}
+				initialForm={formFromDetail(
+					detail,
+					detail.hasSrAudience ? "internal" : "dt",
+				)}
 				canDeleteServerDraft={Boolean(detail.administration?.canDeleteDraft)}
 			/>
 		);

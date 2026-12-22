@@ -4,7 +4,9 @@
  * (`docs/modules/penilaian/audit-pedoman.md`).
  */
 import { describe, expect, test } from "bun:test";
+import { resolvePositionBonus } from "../committee/committee.bonus";
 import { calculateFallbackAttendancePoints } from "./penilaian.contracts";
+import { buildPositionBonuses } from "./penilaian-bonus";
 import {
 	calculatePeriodEvaluations,
 	type DepartmentScoreInput,
@@ -29,7 +31,7 @@ const member = (userId: string): RosterTargetInput => ({
 const uniform = (value: number) => ({
 	commitment: value,
 	teamwork: value,
-	attitude: value,
+	communication: value,
 	contribution: value,
 });
 
@@ -61,13 +63,13 @@ const deptScore = (
 
 const gform = (
 	targetUserId: string,
-	totalScore: number,
+	normalizedScore: number,
 	cycleNumber = 1,
 ): GformResponseInput => ({
 	sourceType: "SR_MABA",
 	cycleNumber,
 	targetUserId,
-	totalScore,
+	normalizedScore,
 });
 
 /** One event where a single evaluator E scores target T. */
@@ -91,7 +93,6 @@ const base = {
 	periodStatus: "OPEN" as const,
 	performanceThreshold: null,
 	attendanceByUserId: new Map(),
-	adjustmentsByUserId: new Map(),
 };
 
 describe("Pedoman worked examples", () => {
@@ -100,7 +101,7 @@ describe("Pedoman worked examples", () => {
 			indicatorMean({
 				commitment: 90,
 				teamwork: 85,
-				attitude: 90,
+				communication: 90,
 				contribution: 95,
 			}),
 		).toBe(90);
@@ -171,7 +172,7 @@ describe("Pedoman worked examples", () => {
 					...deptScore("T", 0),
 					commitment: 90,
 					teamwork: 85,
-					attitude: 90,
+					communication: 90,
 					contribution: 95,
 				},
 			],
@@ -222,6 +223,84 @@ describe("Pedoman worked examples", () => {
 		expect(m?.weeklyWeighted).toBeCloseTo(17, 10);
 		expect(m?.totalWeightedScore).toBeCloseTo(158.5, 10);
 		expect(out.readinessStatus).toBe("SIAP_DIFINALISASI");
+
+		// §10.2 baris terakhir: Kadiv event tahunan +5 → 163,5.
+		const withBonus = calculatePeriodEvaluations({
+			...base,
+			roster: [member("T")],
+			periodEvents: events,
+			eventScores: scores,
+			departmentScores: [deptScore("T", 90)],
+			gformResponses: [gform("T", 85)],
+			positionBonuses: buildPositionBonuses(
+				[finished("dormfest")],
+				[source("dormfest", "KADIV")],
+			),
+		}).members[0];
+		expect(withBonus?.positionBonus).toBe(5);
+		expect(withBonus?.totalWeightedScore).toBeCloseTo(163.5, 10);
+	});
+
+	const finished = (
+		committeeId: string,
+		category: "ANNUAL" | "MONTHLY" | "WEEKLY" | "NONE" | null = "ANNUAL",
+		isMainEvent = true,
+	) => ({
+		title: committeeId,
+		committeeId,
+		evaluationCategory: category,
+		isMainEvent,
+	});
+	const source = (
+		committeeId: string,
+		position: "PIC" | "KADIV",
+		override: number | null = null,
+		eventCategory: "ANNUAL" | "MONTHLY" | "WEEKLY" | null = null,
+	) => ({
+		committeeId,
+		committeeName: committeeId,
+		eventCategory,
+		picBonus: null,
+		holders: [{ userId: "T", position, divisionName: "Acara", override }],
+	});
+	const points = (...args: Parameters<typeof buildPositionBonuses>) =>
+		(buildPositionBonuses(...args).get("T") ?? []).map((b) => b.points);
+
+	test.each([
+		["ANNUAL", 10, 5],
+		["MONTHLY", 10, 5],
+		["WEEKLY", 5, 0],
+	] as const)(
+		"§8.1 bonus bawaan %s: PIC %p, Kadiv %p",
+		(category, pic, kadiv) => {
+			expect(resolvePositionBonus("PIC", category, null)).toBe(pic);
+			expect(resolvePositionBonus("KADIV", category, null)).toBe(kadiv);
+		},
+	);
+
+	test("§8.2 bonus dihitung sekali per kepanitiaan dan dijumlah antar kepanitiaan", () => {
+		// Kadiv tahunan (5) + PIC mingguan (5); rapat dan sesi lain tidak menambah.
+		expect(
+			points(
+				[
+					finished("a"),
+					finished("a", "ANNUAL", false),
+					finished("a", "NONE", false),
+					finished("b", "WEEKLY"),
+				],
+				[source("a", "KADIV"), source("b", "PIC")],
+			),
+		).toEqual([5, 5]);
+		// Tanpa event utama yang selesai, tidak ada bonus.
+		expect(
+			points([finished("a", "ANNUAL", false)], [source("a", "PIC")]),
+		).toEqual([]);
+		// Angka HCO menang, termasuk 0; kategori kepanitiaan jadi cadangan.
+		expect(points([finished("a")], [source("a", "PIC", 12)])).toEqual([12]);
+		expect(points([finished("a")], [source("a", "PIC", 0)])).toEqual([]);
+		expect(
+			points([finished("a", null)], [source("a", "PIC", null, "MONTHLY")]),
+		).toEqual([10]);
 	});
 
 	test("A-9: bobot default berlaku tanpa konfigurasi, bobot kustom langsung mengubah hasil", () => {

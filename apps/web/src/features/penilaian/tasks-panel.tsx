@@ -90,13 +90,13 @@ function isUrgent(date: Date | null): boolean {
 function submittedAverage(submission: {
 	commitment: number;
 	teamwork: number;
-	attitude: number;
+	communication: number;
 	contribution: number;
 }): number {
 	return (
 		(submission.commitment +
 			submission.teamwork +
-			submission.attitude +
+			submission.communication +
 			submission.contribution) /
 		4
 	);
@@ -721,7 +721,7 @@ export function TasksPanel({
 
 	return (
 		<div
-			className="flex flex-col gap-4 @min-[720px]:gap-5"
+			className="flex flex-col @min-[720px]:gap-5 gap-4"
 			data-testid="penilaian-tasks-panel"
 		>
 			{/* Ringkasan ringkas: satu angka, satu batang, satu aksi. */}
@@ -733,7 +733,7 @@ export function TasksPanel({
 					data-testid={allDone ? "penilaian-all-done" : undefined}
 				>
 					<CardBody className="flex flex-col gap-3">
-						<div className="flex flex-col gap-3 @min-[560px]:flex-row @min-[560px]:items-center @min-[560px]:gap-5">
+						<div className="flex @min-[560px]:flex-row flex-col @min-[560px]:items-center @min-[560px]:gap-5 gap-3">
 							<div className="flex min-w-0 flex-1 items-start gap-3">
 								{allDone && (
 									<CheckCircle

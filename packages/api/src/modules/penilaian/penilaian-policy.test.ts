@@ -3,11 +3,10 @@ import type { ActiveIdentity } from "@resora/auth/sr-access";
 import { calculatePeriodEvaluations } from "./penilaian-calculator";
 import {
 	buildEventEvaluationMatrix,
-	canApprovePointTransaction,
 	canEvaluateDepartmentTarget,
 	canManagePeriodGovernance,
 	canManageRoutineEvaluation,
-	canProposePointTransaction,
+	canOpenEvaluationRevision,
 	canViewCommentsAndEvaluatorIdentity,
 	canViewFinalAllMembers,
 	canViewPreFinalResults,
@@ -148,17 +147,11 @@ test("deriveEventEvaluationCategory maps cadence rules and leaves non-matching o
 	).toBeNull();
 });
 
-test("point transactions follow FR-EVAL-035 proposer and approver roles", () => {
-	expect(canProposePointTransaction(rndKadep)).toBe(true);
-	expect(canProposePointTransaction(hcoKadep)).toBe(true);
-	expect(canProposePointTransaction(systemAdmin)).toBe(true);
-	expect(canProposePointTransaction(rndSekdep)).toBe(false);
-	expect(canProposePointTransaction(rndMember)).toBe(false);
-
-	expect(canApprovePointTransaction(hcoMember)).toBe(true);
-	expect(canApprovePointTransaction(intiKetum)).toBe(true);
-	expect(canApprovePointTransaction(systemAdmin)).toBe(true);
-	expect(canApprovePointTransaction(rndKadep)).toBe(false);
+test("A-11: only KADEP HCO and Superadmin may open a revision", () => {
+	expect(canOpenEvaluationRevision(hcoKadep)).toBe(true);
+	expect(canOpenEvaluationRevision(systemAdmin)).toBe(true);
+	for (const identity of [hcoMember, intiKetum, rndKadep, rndMember])
+		expect(canOpenEvaluationRevision(identity)).toBe(false);
 });
 
 test("department evaluation matrix enforces D03 and FR-EVAL-032", () => {
@@ -358,7 +351,7 @@ test("post-deadline completeness computes average from valid evaluators (>=1) wi
 				targetUserId: "staff",
 				commitment: 80,
 				teamwork: 80,
-				attitude: 80,
+				communication: 80,
 				contribution: 80,
 			},
 		],
@@ -370,7 +363,7 @@ test("post-deadline completeness computes average from valid evaluators (>=1) wi
 				targetUserId: "staff",
 				commitment: 90,
 				teamwork: 90,
-				attitude: 90,
+				communication: 90,
 				contribution: 90,
 			},
 		],
@@ -379,11 +372,10 @@ test("post-deadline completeness computes average from valid evaluators (>=1) wi
 				sourceType: "SR_MABA",
 				cycleNumber: 1,
 				targetUserId: "staff",
-				totalScore: 80,
+				normalizedScore: 80,
 			},
 		],
 		attendanceByUserId: new Map(),
-		adjustmentsByUserId: new Map(),
 	});
 
 	const staffCalc = result.members[0]!;
@@ -417,7 +409,6 @@ test("post-deadline completeness computes average from valid evaluators (>=1) wi
 		departmentScores: [],
 		gformResponses: [],
 		attendanceByUserId: new Map(),
-		adjustmentsByUserId: new Map(),
 	});
 	expect(zeroResult.members[0]?.isComplete).toBe(false);
 	expect(zeroResult.members[0]?.annualWeighted).toBeNull();

@@ -5,7 +5,11 @@ import { Button } from "@resora/ui/components/button";
 import { Card } from "@resora/ui/components/card";
 import { DateField, TimeField } from "@resora/ui/components/date-time-field";
 import { Dialog } from "@resora/ui/components/dialog";
-import { TextAreaField, TextField } from "@resora/ui/components/field";
+import {
+	SelectField,
+	TextAreaField,
+	TextField,
+} from "@resora/ui/components/field";
 import { Segmented } from "@resora/ui/components/segmented";
 import { type StepItem, Stepper } from "@resora/ui/components/stepper";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -21,6 +25,8 @@ import {
 	clearLocalDraft,
 	createInitialForm,
 	DORM_HALL,
+	EVENT_CATEGORY_LABELS,
+	type EventCategoryChoice,
 	type EventFormState,
 	type EventScope,
 	type FieldKey,
@@ -166,6 +172,7 @@ export function EventWizard({
 			};
 			if (touched.includes("title")) drop("title");
 			if (touched.includes("description")) drop("description");
+			if (touched.includes("category")) drop("category");
 			if (touched.some((k) => k.startsWith("start"))) drop("startsAt");
 			if (touched.some((k) => k.startsWith("end"))) drop("endsAt");
 			if (touched.includes("lat")) drop("lat");
@@ -592,6 +599,22 @@ export function EventWizard({
 							error={errors.title}
 							onChange={(e) => patch({ title: e.target.value })}
 						/>
+						{scope === "internal" && (
+							<SelectField
+								id="event-category"
+								label="Kategori kegiatan"
+								required
+								value={form.category}
+								error={errors.category}
+								helper="Menentukan bobot nilai. Untuk kepanitiaan, HCO memilih event utamanya di halaman kepanitiaan."
+								onChange={(e) =>
+									patch({ category: e.target.value as EventCategoryChoice })
+								}
+								options={Object.entries(EVENT_CATEGORY_LABELS).map(
+									([value, label]) => ({ value, label }),
+								)}
+							/>
+						)}
 						<TextAreaField
 							label="Deskripsi"
 							value={form.description}
@@ -758,6 +781,14 @@ export function EventWizard({
 							{(
 								[
 									["Judul", form.title.trim()],
+									...(scope === "internal" && form.category
+										? [
+												[
+													"Kategori",
+													EVENT_CATEGORY_LABELS[form.category],
+												] as const,
+											]
+										: []),
 									["Deskripsi", form.description.trim() || "—"],
 									["Jadwal", formatWibRange(form)],
 									["Lokasi", placeLabel],

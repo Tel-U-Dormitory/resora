@@ -16,9 +16,8 @@ export const broadcasts = pgTable(
 		title: text("title").notNull(),
 		content: text("content").notNull(),
 		linkUrl: text("link_url"),
-		createdByUserId: text("created_by_user_id")
-			.notNull()
-			.references(() => user.id),
+		// Null when RESORA itself published it (evaluation lock reminders).
+		createdByUserId: text("created_by_user_id").references(() => user.id),
 		updatedByUserId: text("updated_by_user_id").references(() => user.id),
 		publishedAt: timestamp("published_at", { withTimezone: true }).notNull(),
 		expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
@@ -64,7 +63,6 @@ export const broadcastRelations = defineRelationsPart(
 			creator: r.one.user({
 				from: r.broadcasts.createdByUserId,
 				to: r.user.id,
-				optional: false,
 			}),
 			editor: r.one.user({ from: r.broadcasts.updatedByUserId, to: r.user.id }),
 		},

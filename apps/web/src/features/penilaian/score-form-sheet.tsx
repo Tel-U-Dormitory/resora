@@ -58,7 +58,7 @@ export interface ScoreFormSheetProps {
 }
 
 interface IndicatorField {
-	key: "commitment" | "teamwork" | "attitude" | "contribution";
+	key: "commitment" | "teamwork" | "communication" | "contribution";
 	label: string;
 	hint: string;
 }
@@ -72,12 +72,12 @@ const INDICATORS: readonly IndicatorField[] = [
 	{
 		key: "teamwork",
 		label: "Teamwork",
-		hint: "Kerja sama dan komunikasi dengan rekan (0–100).",
+		hint: "Kerja sama dan saling membantu dengan rekan (0–100).",
 	},
 	{
-		key: "attitude",
-		label: "Sikap",
-		hint: "Etika, keterbukaan masukan, dan keteladanan (0–100).",
+		key: "communication",
+		label: "Komunikasi",
+		hint: "Informasi jelas dan tepat waktu, responsif, serta santun (0–100).",
 	},
 	{
 		key: "contribution",
@@ -155,7 +155,10 @@ export function ScoreFormSheet({
 	const submitting = eventMutation.isPending || deptMutation.isPending;
 
 	const average =
-		(draft.commitment + draft.teamwork + draft.attitude + draft.contribution) /
+		(draft.commitment +
+			draft.teamwork +
+			draft.communication +
+			draft.contribution) /
 		4;
 
 	const isValid =
@@ -163,8 +166,8 @@ export function ScoreFormSheet({
 		draft.commitment <= 100 &&
 		draft.teamwork >= 0 &&
 		draft.teamwork <= 100 &&
-		draft.attitude >= 0 &&
-		draft.attitude <= 100 &&
+		draft.communication >= 0 &&
+		draft.communication <= 100 &&
 		draft.contribution >= 0 &&
 		draft.contribution <= 100;
 
@@ -180,7 +183,7 @@ export function ScoreFormSheet({
 					targetUserId: target.targetUserId,
 					commitment: draft.commitment,
 					teamwork: draft.teamwork,
-					attitude: draft.attitude,
+					communication: draft.communication,
 					contribution: draft.contribution,
 					comment: trimmedComment || undefined,
 				});
@@ -191,7 +194,7 @@ export function ScoreFormSheet({
 					targetUserId: target.targetUserId,
 					commitment: draft.commitment,
 					teamwork: draft.teamwork,
-					attitude: draft.attitude,
+					communication: draft.communication,
 					contribution: draft.contribution,
 					comment: trimmedComment || undefined,
 				});
@@ -354,7 +357,7 @@ export function ScoreFormSheet({
 						<TextAreaField
 							id="score-comment"
 							label="Catatan / masukan (opsional)"
-							helper="Masukan yang dikirim akan tampil anonim kepada rekan setelah moderasi."
+							helper="Tampil tanpa namamu kepada rekan. HCO dapat menyembunyikan spam, hinaan, atau data pribadi."
 							rows={3}
 							maxLength={1000}
 							placeholder="Tulis apresiasi atau saran perbaikan yang membangun..."
@@ -404,10 +407,10 @@ export function ScoreFormSheet({
 						</div>
 						<div>
 							<p className="rs-text-caption text-[var(--rs-ink-muted)]">
-								Sikap
+								Komunikasi
 							</p>
 							<p className="rs-text-item rs-tabular text-[var(--rs-ink)]">
-								{draft.attitude}
+								{draft.communication}
 							</p>
 						</div>
 						<div>

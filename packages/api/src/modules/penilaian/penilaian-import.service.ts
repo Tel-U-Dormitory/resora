@@ -15,10 +15,14 @@ import {
 } from "../identity/identity.public";
 import {
 	confirmGformImportSchema,
+	externalRespondentRoles,
+	GFORM_MAX_QUESTIONS,
 	type gformImportRowSchema,
 	type gformSourceTypeSchema,
 	listGformImportsSchema,
+	normalizedGformScore,
 	previewGformImportSchema,
+	type respondentRoleSchema,
 } from "./penilaian.contracts";
 import { invalidatePeriodRecapCache } from "./penilaian-cache";
 import {
@@ -35,13 +39,14 @@ type EvaluatedImportRow = {
 	status: "VALID" | "INVALID" | "DUPLICATE";
 	errors: string[];
 	normalizedRespondentKey: string;
-	respondentRole: "SR" | "MABA" | "ASUS" | "DITMAWA";
+	respondentRole: z.infer<typeof respondentRoleSchema>;
 	targetUserId: string | null;
 	targetNim: string;
 	targetName: string | null;
 	buildingCode: string | null;
 	answers: number[];
 	totalScore: number | null;
+	normalizedScore: number | null;
 	comment: string | null;
 };
 
@@ -58,15 +63,17 @@ function normalizeKey(value: string) {
 
 export function evaluateGformBatch(params: {
 	sourceType: z.infer<typeof gformSourceTypeSchema>;
+	/** Questions on the source form (0 = no question column was found). */
+	questionCount: number;
 	rows: Array<z.infer<typeof gformImportRowSchema>>;
 	roster: RosterMember[];
 	existingKeys: Set<string>;
 }) {
-	const expectedQuestions = params.sourceType === "SR_MABA" ? 20 : 10;
+	const expectedQuestions = params.questionCount;
 	const allowedRoles =
 		params.sourceType === "SR_MABA"
 			? new Set(["SR", "MABA"])
-			: new Set(["ASUS", "DITMAWA"]);
+			: new Set<string>(externalRespondentRoles);
 	const rosterByNim = new Map(
 		params.roster
 			.filter((member): member is RosterMember & { nim: string } =>
@@ -91,7 +98,11 @@ export function evaluateGformBatch(params: {
 		if (!target) {
 			errors.push(`Target NIM ${targetNim} tidak terdaftar pada periode SR`);
 		}
-		if (row.answers.length !== expectedQuestions) {
+		if (expectedQuestions < 1 || expectedQuestions > GFORM_MAX_QUESTIONS) {
+			errors.push(
+				`Jumlah kolom pertanyaan harus 1–${GFORM_MAX_QUESTIONS} (terbaca ${expectedQuestions})`,
+			);
+		} else if (row.answers.length !== expectedQuestions) {
 			errors.push(
 				`Jumlah jawaban harus tepat ${expectedQuestions} pertanyaan (diterima ${row.answers.length})`,
 			);
@@ -164,6 +175,10 @@ export function evaluateGformBatch(params: {
 			buildingCode: target?.currentBuildingCode ?? normalizedBuilding,
 			answers: row.answers,
 			totalScore,
+			normalizedScore:
+				totalScore === null
+					? null
+					: normalizedGformScore(totalScore, expectedQuestions),
 			comment: row.comment?.trim() ? row.comment.trim() : null,
 		});
 	}
@@ -233,6 +248,7 @@ export async function previewGformImport(
 			);
 			const summary = evaluateGformBatch({
 				sourceType: data.sourceType,
+				questionCount: data.questionCount,
 				rows: data.rows,
 				roster,
 				existingKeys,
@@ -311,6 +327,7 @@ export async function confirmGformImport(
 		);
 		const summary = evaluateGformBatch({
 			sourceType: data.sourceType,
+			questionCount: data.questionCount,
 			rows: data.rows,
 			roster,
 			existingKeys,
@@ -362,6 +379,7 @@ export async function confirmGformImport(
 				sourceType: data.sourceType,
 				cycleNumber: data.cycleNumber,
 				sourceReference: data.sourceReference,
+				questionCount: data.questionCount,
 				insertedCount: rowsToInsert.length,
 				skippedDuplicates: summary.duplicateCount,
 			},
@@ -389,7 +407,8 @@ export async function listGformImports(
 	return db.transaction(
 		async (tx) => {
 			const live = await readOperationalIdentity(tx, identity.userId);
-			if (!canManageRoutineEvaluation(live)) fail("FORBIDDEN", "HCO_REQUIRED");
+			if (!live || !canManageRoutineEvaluation(live))
+				fail("FORBIDDEN", "HCO_REQUIRED");
 
 			const canSeeSensitive = canViewCommentsAndEvaluatorIdentity(live);
 			const rows = await tx
@@ -403,6 +422,7 @@ export async function listGformImports(
 					targetUserId: evaluationGformResponses.targetUserId,
 					buildingCode: evaluationGformResponses.buildingCode,
 					totalScore: evaluationGformResponses.totalScore,
+					normalizedScore: evaluationGformResponses.normalizedScore,
 					comment: evaluationGformResponses.comment,
 					importedAt: evaluationGformResponses.importedAt,
 				})
@@ -420,11 +440,15 @@ export async function listGformImports(
 				)
 				.orderBy(desc(evaluationGformResponses.importedAt));
 
-			return rows.map((row) => ({
-				...row,
-				respondentKey: canSeeSensitive ? row.respondentKey : null,
-				comment: canSeeSensitive ? row.comment : null,
-			}));
+			// Pedoman §9.1: rows about the viewer never name their respondent.
+			return rows.map((row) => {
+				const visible = canSeeSensitive && row.targetUserId !== live.userId;
+				return {
+					...row,
+					respondentKey: visible ? row.respondentKey : null,
+					comment: visible ? row.comment : null,
+				};
+			});
 		},
 		{ isolationLevel: "repeatable read", accessMode: "read only" },
 	);

@@ -1,4 +1,5 @@
 import { reconcileEventSessions } from "@resora/api/application/auto-session";
+import { reconcileEvaluationPeriods } from "@resora/api/application/evaluation-schedule";
 import { createApp } from "./app";
 import { databaseBackup } from "./database-backup";
 import { ENV } from "./env.server";
@@ -51,3 +52,24 @@ const reconcileSessions = () =>
 	);
 void reconcileSessions();
 setInterval(reconcileSessions, 60_000).unref();
+
+// Periode penilaian diingatkan, dikunci, dan dilanjutkan otomatis sesuai jadwal
+// yang diatur HCO di Kelola penilaian (Pedoman §10.3).
+let reconcilingPeriods = false;
+const reconcilePeriods = async () => {
+	if (reconcilingPeriods) return;
+	reconcilingPeriods = true;
+	try {
+		const { errors } = await reconcileEvaluationPeriods(db, {
+			appUrl: ENV.CORS_ORIGIN,
+		});
+		for (const error of errors)
+			console.error("Jadwal kunci periode gagal", error);
+	} catch (error) {
+		console.error("reconcileEvaluationPeriods gagal", error);
+	} finally {
+		reconcilingPeriods = false;
+	}
+};
+void reconcilePeriods();
+setInterval(reconcilePeriods, 60_000).unref();

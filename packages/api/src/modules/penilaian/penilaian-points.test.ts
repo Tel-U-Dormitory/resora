@@ -6,15 +6,11 @@ import * as eventsPublic from "../events/events.public";
 import * as identityPublic from "../identity/identity.public";
 import { calculateFallbackAttendancePoints } from "./penilaian.contracts";
 import {
-	decidePointTransaction,
 	listAttendancePointsSummary,
-	listPointTransactions,
-	proposePointTransaction,
 	recordAttendanceFallback,
 } from "./penilaian-points.service";
 
 const periodId = "11111111-1111-4111-8111-111111111111";
-const txId = "22222222-2222-4222-8222-222222222222";
 
 const hcoMember: ActiveIdentity = {
 	userId: "hco-1",
@@ -27,18 +23,6 @@ const hcoMember: ActiveIdentity = {
 	positionCode: "ANGGOTA",
 	buildingId: "b-1",
 };
-const intiMember: ActiveIdentity = {
-	...hcoMember,
-	userId: "inti-1",
-	departmentCode: "INTI",
-	positionCode: "KETUM",
-};
-const rndKadep: ActiveIdentity = {
-	...hcoMember,
-	userId: "rnd-kadep",
-	departmentCode: "RND",
-	positionCode: "KADEP",
-};
 const rndMember: ActiveIdentity = {
 	...hcoMember,
 	userId: "rnd-member",
@@ -46,17 +30,22 @@ const rndMember: ActiveIdentity = {
 	positionCode: "ANGGOTA",
 };
 
-let liveIdentity: ActiveIdentity = hcoMember;
+const hcoKadep: ActiveIdentity = {
+	...hcoMember,
+	userId: "hco-kadep",
+	positionCode: "KADEP",
+};
+
+let liveIdentity: ActiveIdentity = hcoKadep;
 let liveSpy: ReturnType<typeof spyOn>;
 let readSpy: ReturnType<typeof spyOn>;
 let rosterSpy: ReturnType<typeof spyOn>;
-let namesSpy: ReturnType<typeof spyOn>;
 let attendanceSpy: ReturnType<typeof spyOn>;
 let scoringEventsSpy: ReturnType<typeof spyOn>;
 let scoringInvitesSpy: ReturnType<typeof spyOn>;
 
 beforeEach(() => {
-	liveIdentity = hcoMember;
+	liveIdentity = hcoKadep;
 	liveSpy = spyOn(
 		identityPublic,
 		"getLiveOperationalIdentity",
@@ -80,13 +69,6 @@ beforeEach(() => {
 			currentBuildingName: "Gedung A",
 		},
 	]);
-	namesSpy = spyOn(identityPublic, "getUserDisplayNames").mockResolvedValue(
-		new Map([
-			["rnd-member", "Member RnD"],
-			["rnd-kadep", "Kadep RnD"],
-			["inti-1", "Ketum"],
-		]),
-	);
 	scoringEventsSpy = spyOn(
 		eventsPublic,
 		"closedEventsForScoring",
@@ -136,7 +118,6 @@ afterEach(() => {
 	liveSpy.mockRestore();
 	readSpy.mockRestore();
 	rosterSpy.mockRestore();
-	namesSpy.mockRestore();
 	attendanceSpy.mockRestore();
 });
 
@@ -219,7 +200,7 @@ test("recordAttendanceFallback enforces HCO and combines with Attendance RESORA 
 		transaction: async (run: (t: typeof tx) => unknown) => run(tx),
 	} as unknown as Database;
 
-	const created = await recordAttendanceFallback(db, hcoMember, {
+	const created = await recordAttendanceFallback(db, hcoKadep, {
 		evaluationPeriodId: periodId,
 		targetUserId: "rnd-member",
 		activityType: "SIDAK",
@@ -278,159 +259,43 @@ test("recordAttendanceFallback enforces HCO and combines with Attendance RESORA 
 	});
 });
 
-test("point transactions follow KADEP proposal, HCO/Inti approval, and net calculation (FR-EVAL-009/035)", async () => {
-	const deniedDb = { transaction: async () => null } as unknown as Database;
-	await expect(
-		proposePointTransaction(deniedDb, rndMember, {
-			evaluationPeriodId: periodId,
-			targetUserId: "rnd-member",
-			transactionType: "ADDITION",
-			points: 10,
-			category: "Kontribusi",
-			reason: "Panitia tambahan",
-			occurredOn: "2026-10-10",
-		}),
-	).rejects.toMatchObject({ code: "FORBIDDEN" });
-
-	liveIdentity = rndKadep;
-	const proposeTx = {
-		select: () => ({
-			from: () => ({
-				where: () => ({
-					for: async () => [
-						{ id: periodId, srPeriodId: "sr-p1", status: "OPEN" },
-					],
-				}),
-			}),
-		}),
-		insert: () => ({
-			values: (val: Record<string, unknown>) => {
-				if ("entityType" in val) return Promise.resolve([val]);
-				return {
-					returning: async () => [{ id: txId, ...val }],
-				};
-			},
-		}),
-	};
-	const proposeDb = {
-		transaction: async (run: (t: typeof proposeTx) => unknown) =>
-			run(proposeTx),
-	} as unknown as Database;
-
-	const proposed = await proposePointTransaction(proposeDb, rndKadep, {
+test("recordAttendanceFallback needs the attendance right and refuses own points", async () => {
+	const input = {
 		evaluationPeriodId: periodId,
 		targetUserId: "rnd-member",
-		transactionType: "ADDITION",
-		points: 20,
-		category: "Kontribusi",
-		reason: "Panitia tambahan",
-		occurredOn: "2026-10-10",
-	});
-	expect(proposed.status).toBe("PENDING");
+		activityType: "SIDAK" as const,
+		activityTitle: "Sidak Malam",
+		activityDate: "2026-10-10",
+		attendanceStatus: "HADIR_TEPAT_WAKTU" as const,
+		notes: "Sidak asrama",
+	};
+	const noGrants = {
+		select: () => ({
+			from: () => ({
+				where: () =>
+					Object.assign(Promise.resolve([]), { for: async () => [] }),
+			}),
+		}),
+		insert: () => {
+			throw new Error("must not insert");
+		},
+	};
+	const db = {
+		transaction: async (run: (t: typeof noGrants) => unknown) => run(noGrants),
+	} as unknown as Database;
 
-	// Only HCO/Inti/SUPERADMIN can decide; KADEP is denied.
+	liveIdentity = hcoMember;
 	await expect(
-		decidePointTransaction(proposeDb, rndKadep, {
-			evaluationPeriodId: periodId,
-			transactionId: txId,
-			decision: "APPROVED",
-		}),
-	).rejects.toMatchObject({ code: "FORBIDDEN" });
+		recordAttendanceFallback(db, hcoMember, input),
+	).rejects.toMatchObject({ message: "MANUAL_ACCESS_REQUIRED" });
 
-	liveIdentity = intiMember;
-	let decideCall = 0;
-	const decideTx = {
-		select: () => ({
-			from: () => ({
-				where: () => ({
-					for: async () => {
-						decideCall++;
-						if (decideCall === 1) return [{ id: periodId, status: "OPEN" }];
-						return [
-							{
-								id: txId,
-								evaluationPeriodId: periodId,
-								targetUserId: "rnd-member",
-								transactionType: "ADDITION",
-								points: 20,
-								status: "PENDING",
-							},
-						];
-					},
-				}),
-			}),
+	liveIdentity = hcoKadep;
+	await expect(
+		recordAttendanceFallback(db, hcoKadep, {
+			...input,
+			targetUserId: hcoKadep.userId,
 		}),
-		update: () => ({
-			set: (val: Record<string, unknown>) => ({
-				where: () => ({
-					returning: async () => [{ id: txId, ...val }],
-				}),
-			}),
-		}),
-		insert: () => ({ values: async () => [] }),
-	};
-	const decideDb = {
-		transaction: async (run: (t: typeof decideTx) => unknown) => run(decideTx),
-	} as unknown as Database;
-	const decided = await decidePointTransaction(decideDb, intiMember, {
-		evaluationPeriodId: periodId,
-		transactionId: txId,
-		decision: "APPROVED",
-		decisionNote: "Sesuai kontribusi",
-	});
-	expect(decided?.status).toBe("APPROVED");
-
-	// Net calculation ignores PENDING/REJECTED and sums APPROVED (20 - 5 = 15).
-	let listCall = 0;
-	const listTx = {
-		select: () => ({
-			from: () => ({
-				where: () => {
-					listCall++;
-					if (listCall === 1)
-						return Promise.resolve([{ id: periodId, status: "OPEN" }]);
-					return {
-						orderBy: async () => [
-							{
-								id: "t1",
-								targetUserId: "rnd-member",
-								transactionType: "ADDITION",
-								points: 20,
-								status: "APPROVED",
-								proposedByUserId: "rnd-kadep",
-								decidedByUserId: "inti-1",
-							},
-							{
-								id: "t2",
-								targetUserId: "rnd-member",
-								transactionType: "DEDUCTION",
-								points: 5,
-								status: "APPROVED",
-								proposedByUserId: "rnd-kadep",
-								decidedByUserId: "inti-1",
-							},
-							{
-								id: "t3",
-								targetUserId: "rnd-member",
-								transactionType: "ADDITION",
-								points: 99,
-								status: "PENDING",
-								proposedByUserId: "rnd-kadep",
-								decidedByUserId: null,
-							},
-						],
-					};
-				},
-			}),
-		}),
-	};
-	const listDb = {
-		transaction: async (run: (t: typeof listTx) => unknown) => run(listTx),
-	} as unknown as Database;
-	const listed = await listPointTransactions(listDb, intiMember, {
-		evaluationPeriodId: periodId,
-	});
-	expect(listed.netTotalsByUser["rnd-member"]?.net).toBe(15);
+	).rejects.toMatchObject({ message: "SELF_ATTENDANCE_EDIT_NOT_ALLOWED" });
 });
 
 test("recordAttendanceFallback refuses an activity already counted by a RESORA event (no double count)", async () => {
@@ -474,7 +339,7 @@ test("recordAttendanceFallback refuses an activity already counted by a RESORA e
 		{ eventId: "ev-sidak", userId: "rnd-member" },
 	]);
 	await expect(
-		recordAttendanceFallback(db, hcoMember, {
+		recordAttendanceFallback(db, hcoKadep, {
 			evaluationPeriodId: periodId,
 			targetUserId: "rnd-member",
 			activityType: "SIDAK",

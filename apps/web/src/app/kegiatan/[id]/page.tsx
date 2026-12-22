@@ -253,11 +253,18 @@ export default function KegiatanDetailPage() {
 
 	async function handleReviewDecision(decision: "APPROVED" | "REJECTED") {
 		if (!selectedExcuseId) return;
-		await reviewExcuseMutation.mutateAsync({
-			excuseId: selectedExcuseId,
-			decision,
-			reviewNote: reviewNote.trim() || null,
-		});
+		try {
+			await reviewExcuseMutation.mutateAsync({
+				excuseId: selectedExcuseId,
+				decision,
+				reviewNote: reviewNote.trim() || null,
+			});
+		} catch (error) {
+			notify.error(
+				manualErrorMessage(error instanceof Error ? error.message : undefined),
+			);
+			return;
+		}
 		setSelectedExcuseId(null);
 		setReviewNote("");
 		void excusesQuery.refetch();

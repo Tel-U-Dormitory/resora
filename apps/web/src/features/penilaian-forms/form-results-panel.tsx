@@ -13,12 +13,12 @@ import { Dialog } from "@resora/ui/components/dialog";
 import { EmptyState } from "@resora/ui/components/empty-state";
 import { TextAreaField } from "@resora/ui/components/field";
 import { ListRow } from "@resora/ui/components/list-row";
+import { LoadingBar } from "@resora/ui/components/loading-bar";
 import { SearchFilterBar } from "@resora/ui/components/search-filter-bar";
 import { Sheet } from "@resora/ui/components/sheet";
 import { SkeletonRow } from "@resora/ui/components/skeleton";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import * as React from "react";
-import { LoadingBar } from "@resora/ui/components/loading-bar";
 import { notify } from "@/lib/notify";
 import { trpc } from "@/utils/trpc";
 import { formErrorMessage } from "./form-errors";
@@ -38,6 +38,10 @@ function formatDateTime(value: string): string {
 		minute: "2-digit",
 		timeZone: "Asia/Jakarta",
 	}).format(d);
+}
+
+function formatScore(value: number): string {
+	return value.toLocaleString("id-ID", { maximumFractionDigits: 1 });
 }
 
 export function FormResultsPanel({
@@ -222,10 +226,10 @@ export function FormResultsPanel({
 									data-testid={`form-result-target-${target.userId}`}
 									trailing={
 										<div className="flex items-center gap-2">
-											{target.averageScaleTotal !== null && (
+											{target.averageScore !== null && (
 												<Badge tone="info">
 													<span className="rs-tabular">
-														Rata {target.averageScaleTotal.toFixed(1)}
+														Rata-rata {formatScore(target.averageScore)}/100
 													</span>
 												</Badge>
 											)}
@@ -297,8 +301,8 @@ export function FormResultsPanel({
 							</h3>
 							{targetResultQuery.data.responses.length === 0 ? (
 								<p className="rs-text-support text-[var(--rs-ink-muted)]">
-									Belum ada respons individual atau identitas disembunyikan
-									sesuai hak akses.
+									Belum ada respons individual yang bisa ditampilkan. Respons
+									tentang dirimu sendiri selalu disembunyikan.
 								</p>
 							) : (
 								targetResultQuery.data.responses.map((resp) => (
@@ -314,8 +318,8 @@ export function FormResultsPanel({
 												</p>
 												<p className="rs-text-caption rs-tabular text-[var(--rs-ink-muted)]">
 													{formatDateTime(resp.submittedAt)}
-													{resp.scaleTotal !== null
-														? ` · total ${resp.scaleTotal}`
+													{resp.score !== null
+														? ` · nilai ${formatScore(resp.score)}/100`
 														: ""}
 												</p>
 											</div>

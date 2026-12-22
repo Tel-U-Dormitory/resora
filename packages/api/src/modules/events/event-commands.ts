@@ -5,7 +5,7 @@ import {
 	events,
 } from "@resora/db/schema/events";
 import { TRPCError } from "@trpc/server";
-import { eq } from "drizzle-orm";
+import { and, eq, isNull } from "drizzle-orm";
 import type { EventDetails } from "./event.inputs";
 import type { EventAuditEvidence, EventFact } from "./event.types";
 import {
@@ -32,6 +32,54 @@ export async function changeAttendanceScoringMode(
 		.where(eq(events.id, eventId));
 }
 
+/** A meeting can never stay the committee's main event. */
+function categoryChange(category: EventDetails["evaluationCategory"]) {
+	if (category === undefined) return {};
+	return category === "NONE"
+		? { evaluationCategory: category, isCommitteeMainEvent: false }
+		: { evaluationCategory: category };
+}
+
+/** Keeps the event in step with the category HCO sets in an evaluation period. */
+export async function setEventEvaluationCategory(
+	db: Db,
+	eventId: string,
+	category: "ANNUAL" | "MONTHLY" | "WEEKLY",
+	onlyIfUnset = false,
+) {
+	await db
+		.update(events)
+		.set({ evaluationCategory: category })
+		.where(
+			and(
+				eq(events.id, eventId),
+				onlyIfUnset ? isNull(events.evaluationCategory) : undefined,
+			),
+		);
+}
+
+/** Callers hold the committee row lock, so the partial unique index never races. */
+export async function assignCommitteeMainEvent(
+	db: Db,
+	committeeId: string,
+	eventId: string | null,
+) {
+	await db
+		.update(events)
+		.set({ isCommitteeMainEvent: false })
+		.where(
+			and(
+				eq(events.committeeId, committeeId),
+				eq(events.isCommitteeMainEvent, true),
+			),
+		);
+	if (eventId)
+		await db
+			.update(events)
+			.set({ isCommitteeMainEvent: true })
+			.where(and(eq(events.id, eventId), eq(events.committeeId, committeeId)));
+}
+
 export async function amendPublishedConfiguration(
 	db: Db,
 	eventId: string,
@@ -46,6 +94,7 @@ export async function amendPublishedConfiguration(
 			startsAt: new Date(draft.startsAt),
 			endsAt: new Date(draft.endsAt),
 			...(rosterChanged ? { rosterCriteria: draft.rosterCriteria } : {}),
+			...categoryChange(draft.evaluationCategory),
 		})
 		.where(eq(events.id, eventId));
 }
@@ -137,6 +186,7 @@ export async function createInternalDraft(
 			rosterCriteria: draft.rosterCriteria,
 			organizationContext: draft.organizationContext ?? "SR",
 			committeeId: draft.committeeId ?? null,
+			evaluationCategory: draft.evaluationCategory ?? null,
 		})
 		.returning(eventFactFields);
 }
@@ -145,6 +195,7 @@ export async function replaceDraftDetails(
 	db: Db,
 	eventId: string,
 	draft: EventDetails,
+	committeeChanged: boolean,
 ) {
 	await db
 		.update(events)
@@ -157,6 +208,8 @@ export async function replaceDraftDetails(
 			organizationContext: draft.organizationContext ?? "SR",
 			committeeId: draft.committeeId ?? null,
 			snapshotCommitteeName: null,
+			...(committeeChanged ? { isCommitteeMainEvent: false } : {}),
+			...categoryChange(draft.evaluationCategory),
 		})
 		.where(eq(events.id, eventId));
 }

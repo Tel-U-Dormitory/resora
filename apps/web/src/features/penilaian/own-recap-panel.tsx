@@ -31,6 +31,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import * as React from "react";
 import { downloadCsv } from "@/lib/download";
 import { notify } from "@/lib/notify";
+import { positionBonusLabel } from "@/lib/position-bonus";
 import { trpc } from "@/utils/trpc";
 import {
 	FeedbackGroupSection,
@@ -74,10 +75,6 @@ function formatDateTime(value?: string | Date | null): string {
 		minute: "2-digit",
 		timeZone: "Asia/Jakarta",
 	}).format(d);
-}
-
-function signed(value: number): string {
-	return value > 0 ? `+${value}` : String(value);
 }
 
 function Disclosure({
@@ -213,6 +210,8 @@ export function OwnRecapPanel({
 	const weights = period.weightsConfig;
 	const isProvisional = data.provisional;
 	const isFinalTotal = recap.totalWeightedScore !== null;
+	// Terkunci tanpa data lengkap: tidak ada total resmi (Pedoman §10.3).
+	const isLockedIncomplete = !isProvisional && !isFinalTotal;
 	const headlineScore = isFinalTotal
 		? recap.totalWeightedScore
 		: recap.knownWeightedPartial;
@@ -257,6 +256,14 @@ export function OwnRecapPanel({
 			basis: `rata-rata siklus × ${pctOf(weights.gform)}%`,
 			weighted: recap.gformWeighted,
 		},
+		{
+			key: "bonus",
+			label: "Bonus jabatan",
+			basis: recap.positionBonuses.length
+				? recap.positionBonuses.map(positionBonusLabel).join(" · ")
+				: "PIC dan Kadiv setelah event utama selesai",
+			weighted: recap.positionBonus,
+		},
 	];
 	const knownTotal = components.reduce((sum, c) => sum + (c.weighted ?? 0), 0);
 	const COMPONENT_COLORS: Record<string, string> = {
@@ -265,6 +272,7 @@ export function OwnRecapPanel({
 		weekly: "var(--rs-raw-indigo-500)",
 		department: "var(--rs-raw-mint-500)",
 		gform: "var(--rs-ink-muted)",
+		bonus: "var(--rs-raw-amber-300)",
 	};
 	const componentRows = components.map((item) => ({
 		...item,
@@ -300,7 +308,10 @@ export function OwnRecapPanel({
 	const aspects = [
 		{ label: "Komitmen", pick: (q: (typeof quarters)[number]) => q.commitment },
 		{ label: "Teamwork", pick: (q: (typeof quarters)[number]) => q.teamwork },
-		{ label: "Sikap", pick: (q: (typeof quarters)[number]) => q.attitude },
+		{
+			label: "Komunikasi",
+			pick: (q: (typeof quarters)[number]) => q.communication,
+		},
 		{
 			label: "Kontribusi",
 			pick: (q: (typeof quarters)[number]) => q.contribution,
@@ -309,11 +320,11 @@ export function OwnRecapPanel({
 
 	return (
 		<div
-			className="flex flex-col gap-4 @min-[720px]:gap-5"
+			className="flex flex-col @min-[720px]:gap-5 gap-4"
 			data-testid="penilaian-recap-panel"
 		>
 			{/* 1. Hero: angka → proporsi → asal tiap komponen; nilai terpisah di samping. */}
-			<div className="grid grid-cols-[minmax(0,1fr)] items-start gap-4 @min-[900px]:grid-cols-[minmax(0,1fr)_20rem] @min-[720px]:gap-5">
+			<div className="grid @min-[900px]:grid-cols-[minmax(0,1fr)_20rem] grid-cols-[minmax(0,1fr)] items-start @min-[720px]:gap-5 gap-4">
 				<Card as="section" aria-label="Ringkasan nilai pribadi" wash="amber">
 					<CardBody className="flex flex-col gap-5">
 						{periodControl && (
@@ -373,7 +384,7 @@ export function OwnRecapPanel({
 
 						<div className="flex flex-col gap-1">
 							<p className="rs-text-caption text-[var(--rs-ink-muted)]">
-								{isFinalTotal
+								{isFinalTotal || isLockedIncomplete
 									? "Total nilai berbobot"
 									: "Nilai berbobot sementara"}
 							</p>
@@ -381,9 +392,17 @@ export function OwnRecapPanel({
 								className="rs-text-stat rs-tabular text-[var(--rs-ink)]"
 								data-testid="recap-headline-score"
 							>
-								{formatScore(headlineScore)}
+								{isLockedIncomplete
+									? "Belum lengkap"
+									: formatScore(headlineScore)}
 							</p>
-							{topComponent && (
+							{isLockedIncomplete && (
+								<p className="rs-text-support text-[var(--rs-ink-muted)]">
+									Periode dikunci sebelum semua nilaimu masuk, jadi belum ada
+									total resmi. Hubungi HCO bila perlu revisi.
+								</p>
+							)}
+							{topComponent && !isLockedIncomplete && (
 								<p className="rs-text-support text-[var(--rs-ink-muted)]">
 									Terbesar:{" "}
 									<strong className="text-[var(--rs-ink)]">
@@ -484,9 +503,13 @@ export function OwnRecapPanel({
 									<div className="flex min-w-0 flex-col gap-1.5">
 										<p className="rs-text-support text-[var(--rs-ink)]">
 											Setiap kegiatan dinilai dari rata-rata empat indikator
-											(Komitmen, Teamwork, Sikap, Kontribusi), lalu dikalikan
-											pengalinya. Nilai berbobot semua kegiatan dijumlahkan,
-											bukan dirata-rata.
+											(Komitmen, Teamwork, Komunikasi, Kontribusi), lalu
+											dikalikan pengalinya. Nilai berbobot semua kegiatan
+											dijumlahkan, bukan dirata-rata.
+										</p>
+										<p className="rs-text-support text-[var(--rs-ink)]">
+											Bonus jabatan ditambahkan apa adanya, sekali per
+											kepanitiaan.
 										</p>
 										<p className="rs-text-meta text-[var(--rs-ink-muted)]">
 											Pengali (25%, 10%, 10%, 25%, 50%) berlaku{" "}
@@ -511,10 +534,6 @@ export function OwnRecapPanel({
 									label: "Poin kehadiran",
 									value: String(recap.attendancePointsTotal),
 									testId: "recap-attendance-points",
-								},
-								{
-									label: "Penyesuaian poin",
-									value: signed(recap.netAdjustmentPoints),
 								},
 								{
 									label: "Evaluasi eksternal",
@@ -601,7 +620,7 @@ export function OwnRecapPanel({
 							testId="recap-event-cards"
 						>
 							<div className="flex flex-col gap-2">
-								<div className="hidden @min-[720px]:block">
+								<div className="@min-[720px]:block hidden">
 									<Table bare>
 										<TableHeader>
 											<TableRow>
@@ -647,7 +666,7 @@ export function OwnRecapPanel({
 										</TableBody>
 									</Table>
 								</div>
-								<ul className="flex flex-col @min-[720px]:hidden">
+								<ul className="flex @min-[720px]:hidden flex-col">
 									{visibleEvents.map((evt) => (
 										<li
 											key={evt.periodEventId}
@@ -778,8 +797,8 @@ export function OwnRecapPanel({
 							</p>
 						) : comments.length === 0 ? (
 							<p className="rs-text-support text-[var(--rs-ink-muted)]">
-								Belum ada masukan tertulis. Masukan anonim yang lolos moderasi
-								akan tampil di sini.
+								Belum ada masukan tertulis. Masukan anonim dari penilai akan
+								tampil di sini.
 							</p>
 						) : (
 							<div className="flex flex-col gap-4">
