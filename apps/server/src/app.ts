@@ -202,7 +202,9 @@ export function createApp(
 				: [];
 		const diagnosticOperations = [
 			...(procedures.includes("identity.session") ? ["IDENTITY_SESSION"] : []),
-			...(procedures.includes("privateData") ? ["DASHBOARD_DATA"] : []),
+			...(procedures.includes("dashboard.highlights")
+				? ["DASHBOARD_DATA"]
+				: []),
 		];
 		const operations = diagnosticOperations.length
 			? diagnosticOperations

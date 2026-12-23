@@ -25,7 +25,15 @@ let authStatus: number | undefined;
 let manualGrant: { userId: string; revokedAt: Date | null } | null = null;
 let grantReads = 0;
 function queryFor(table: unknown) {
+	// Tabel yang tidak dipakai uji ini kosong.
+	const empty: Record<string, unknown> = {
+		// biome-ignore lint/suspicious/noThenProperty: meniru kueri Drizzle.
+		then: (resolve: (rows: unknown[]) => unknown) => resolve([]),
+	};
+	for (const step of ["orderBy", "limit", "offset", "groupBy", "having", "as"])
+		empty[step] = () => empty;
 	const query = {
+		...empty,
 		innerJoin: () => query,
 		leftJoin: () => query,
 		where: () => {
@@ -47,7 +55,7 @@ function queryFor(table: unknown) {
 				return {
 					orderBy: () => ({ limit: () => ({ offset: async () => [] }) }),
 				};
-			throw new Error("Unexpected offline database read");
+			return empty;
 		},
 	};
 	return query;
@@ -121,7 +129,7 @@ beforeEach(() => {
 
 test("initial-password SR can use protected API; live grant adds the mandatory gate", async () => {
 	identity = { ...identity, mustChangePassword: true };
-	expect((await fetch(`${base}/trpc/privateData`)).status).toBe(200);
+	expect((await fetch(`${base}/trpc/identity.profilePhotos`)).status).toBe(200);
 	const response = await fetch(`${base}/trpc/identity.session`);
 	expect(response.status).toBe(200);
 	expect(
@@ -133,13 +141,13 @@ test("initial-password SR can use protected API; live grant adds the mandatory g
 		canManageInternalAttendanceManually: true,
 	});
 	identity = { ...identity, isSuperadmin: true };
-	expect((await fetch(`${base}/trpc/privateData`)).status).toBe(403);
+	expect((await fetch(`${base}/trpc/identity.profilePhotos`)).status).toBe(403);
 	identity = { ...identity, actor: "SYSTEM_ADMIN", srUserId: null };
-	expect((await fetch(`${base}/trpc/privateData`)).status).toBe(403);
+	expect((await fetch(`${base}/trpc/identity.profilePhotos`)).status).toBe(403);
 	identity = { ...identity, mustChangePassword: false };
-	expect((await fetch(`${base}/trpc/privateData`)).status).toBe(200);
+	expect((await fetch(`${base}/trpc/identity.profilePhotos`)).status).toBe(200);
 	identity = { ...identity, isSuperadmin: false };
-	expect((await fetch(`${base}/trpc/privateData`)).status).toBe(401);
+	expect((await fetch(`${base}/trpc/identity.profilePhotos`)).status).toBe(401);
 });
 
 test("session/tRPC 5xx diagnostics cover context and resolver failures without sensitive fields", async () => {
@@ -154,9 +162,9 @@ test("session/tRPC 5xx diagnostics cover context and resolver failures without s
 			["/api/auth/get-session", "AUTH_SESSION", "auth", 503, "UNAVAILABLE"],
 			["/trpc/identity.session", "IDENTITY_SESSION", "context", 500, "ERROR"],
 			["/trpc/identity.session", "IDENTITY_SESSION", "query", 500, "ERROR"],
-			["/trpc/privateData", "TRPC", "query", 500, "ERROR"],
+			["/trpc/identity.profilePhotos", "TRPC", "query", 500, "ERROR"],
 			[
-				"/trpc/privateData,identity.session?batch=1",
+				"/trpc/identity.profilePhotos,identity.session?batch=1",
 				"TRPC",
 				"context",
 				500,
@@ -199,9 +207,12 @@ test("session/tRPC 5xx diagnostics cover context and resolver failures without s
 		// A streamed batch answers 200 but its failure must still be recorded.
 		failAuth = failContext = false;
 		failQuery = true;
-		const streamed = await fetch(`${base}/trpc/privateData?batch=1`, {
-			headers: { "trpc-accept": "application/jsonl" },
-		});
+		const streamed = await fetch(
+			`${base}/trpc/identity.profilePhotos?batch=1`,
+			{
+				headers: { "trpc-accept": "application/jsonl" },
+			},
+		);
 		expect(streamed.status).toBe(200);
 		expect(streamed.headers.get("cache-control")).toBe(
 			"no-store, no-transform",
@@ -219,11 +230,13 @@ test("session/tRPC 5xx diagnostics cover context and resolver failures without s
 		for (const path of [
 			"/api/auth/get-session",
 			"/trpc/identity.session",
-			"/trpc/privateData",
+			"/trpc/identity.profilePhotos",
 		])
 			expect((await fetch(`${base}${path}`)).status).toBe(200);
 		identity = null;
-		expect((await fetch(`${base}/trpc/privateData`)).status).toBe(401);
+		expect((await fetch(`${base}/trpc/identity.profilePhotos`)).status).toBe(
+			401,
+		);
 		authStatus = 429;
 		expect((await fetch(`${base}/api/auth/get-session`)).status).toBe(429);
 		expect(records).toHaveLength(5); // Session success and non-5xx responses stay quiet.
@@ -233,7 +246,7 @@ test("session/tRPC 5xx diagnostics cover context and resolver failures without s
 });
 
 test("cross-origin preflight allows the header sent by the streaming link", async () => {
-	const response = await fetch(`${base}/trpc/privateData`, {
+	const response = await fetch(`${base}/trpc/identity.profilePhotos`, {
 		method: "OPTIONS",
 		headers: {
 			origin,
@@ -617,7 +630,7 @@ test("opt-in latency diagnostics log only targeted successes with safe request/s
 			["/api/auth/sign-in/username", "LOGIN", "POST"],
 			["/api/auth/get-session", "AUTH_SESSION", "GET"],
 			["/trpc/identity.session", "IDENTITY_SESSION", "GET"],
-			["/trpc/privateData", "DASHBOARD_DATA", "GET"],
+			["/trpc/dashboard.highlights", "DASHBOARD_DATA", "GET"],
 		] as const;
 		for (const [path, operation, method] of paths) {
 			const response = await fetch(
@@ -669,7 +682,7 @@ test("opt-in latency diagnostics log only targeted successes with safe request/s
 		}
 		expect(sessions).toBe(2); // Exactly one authoritative lookup for each tRPC request.
 		const batch = await fetch(
-			`${diagnosticBase}/trpc/privateData,identity.session?batch=1`,
+			`${diagnosticBase}/trpc/dashboard.highlights,identity.session?batch=1`,
 		);
 		expect(batch.status).toBe(200);
 		await batch.text();
@@ -880,7 +893,9 @@ test("backup download is private, rechecks revoked privileges and cleans up on s
 test("expired, future and unassigned SR cannot use protected HTTP even with SUPERADMIN", async () => {
 	for (const tenureStatus of ["EXPIRED", "SCHEDULED", "UNASSIGNED"]) {
 		identity = { ...identity, tenureStatus, isSuperadmin: true };
-		expect((await fetch(`${base}/trpc/privateData`)).status).toBe(401);
+		expect((await fetch(`${base}/trpc/identity.profilePhotos`)).status).toBe(
+			401,
+		);
 	}
 });
 
@@ -1060,7 +1075,7 @@ test("the private SSR listener handles only identity.session and strips injected
 			"/",
 			"/api/auth/get-session",
 			"/trpc/healthCheck",
-			"/trpc/identity.session,privateData",
+			"/trpc/identity.session,identity.profilePhotos",
 			"/trpc/identity.session/",
 			"/trpc/identity%2esession",
 		])

@@ -81,7 +81,7 @@ function Pelanggaran() {
 	const pilihan = usePilihan(DASAR);
 	const panel = React.useRef(null);
 	const query = useQuery({
-		...trpc.pelanggaran.list.queryOptions(),
+		...trpc.violations.list.queryOptions(),
 		retry: false,
 	});
 	const [tab, setTab] = React.useState("LAPORAN");
@@ -89,7 +89,7 @@ function Pelanggaran() {
 	const [saring, setSaring] = React.useState(TANPA_SARING);
 	const [formulir, setFormulir] = React.useState({ buka: false, lama: null });
 	const [hapusBuka, setHapusBuka] = React.useState(false);
-	const hapus = useAksi(trpc.pelanggaran.hapus, [trpc.pelanggaran.list]);
+	const hapus = useAksi(trpc.violations.remove, [trpc.violations.list]);
 	const lapor = () => setFormulir({ buka: true, lama: null });
 	useAksiAlamat(DASAR, (aksi) => aksi === "baru" && lapor());
 
@@ -283,7 +283,7 @@ function Pelanggaran() {
 		);
 	else if (terpilih) {
 		const p = terpilih;
-		const lain = aktif.filter((x) => x.nim === p.nim && x.id !== p.id);
+		const lain = aktif.filter((x) => x.nim === p.nim && x.id !== pilihan.id);
 		isi = (
 			<IsiModul
 				testId="plg-isi"
@@ -434,6 +434,7 @@ function Pelanggaran() {
 				bahaya
 				tunggu={hapus.tunggu}
 				onKirim={async (alasan) => {
+					if (!terpilih) return;
 					if (
 						!(await hapus.jalan(
 							{ id: terpilih.id, alasan },

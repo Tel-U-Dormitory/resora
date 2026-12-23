@@ -1,483 +1,417 @@
+import type { ActiveIdentity } from "@resora/auth/sr-access";
 import type { Database, DatabaseTransaction } from "@resora/db";
 import {
 	cleanDormFloors,
 	cleanDormInspections,
+	cleanDormMedia,
 	cleanDormPeriods,
 	cleanDormRooms,
 	cleanDormRoomTargets,
 } from "@resora/db/schema/clean-dorm";
-import { TRPCError } from "@trpc/server";
-import { and, asc, desc, eq, exists, inArray, sql } from "drizzle-orm";
+import type { ObjectStorage } from "@resora/storage";
+import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import type { z } from "zod";
+import { addDays, startOfJakartaDay } from "../../utils/date";
+import { fail } from "../../utils/errors";
+import { readPhotos } from "../../utils/inline-photo";
 import {
-	type ActiveIdentity,
-	getActiveBuilding,
+	authorizedTransaction,
+	canAccessDormOperations,
+	canAccessPersonalSr,
+	canManageCleanDormPeriods,
 	getActiveBuildings,
-	getDormitoryClassification,
-	getLiveOperationalIdentity,
 	getUserDisplayNames,
-	hasCleanDormPeriodGrant,
-	hasSuperadminPrivilege,
-	readOperationalIdentity,
+	readBuildingDirectory,
 } from "../identity/identity.public";
-import type {
-	createPeriodInput,
-	createRoomInput,
-	updatePeriodInput,
-	updateRoomInput,
+import {
+	roomAddress,
+	type savePeriodSchema,
+	type saveRoomSchema,
+	type setRoomActiveSchema,
+	type viewRoomsSchema,
 } from "./clean-dorm.contracts";
-import { isKadepAdaptif, requireInspector } from "./clean-dorm.policy";
-import { compareRoomPlacement } from "./room-order";
+import { type Period, readPeriods, withProgress } from "./clean-dorm-progress";
 
-export const periodFields = {
-	id: cleanDormPeriods.id,
-	name: cleanDormPeriods.name,
-	startsAt: cleanDormPeriods.startsAt,
-	endsAt: cleanDormPeriods.endsAt,
-	version: cleanDormPeriods.version,
-	status: sql<"UPCOMING" | "OPEN" | "ENDED">`case
-		when statement_timestamp() < ${cleanDormPeriods.startsAt} then 'UPCOMING'
-		when statement_timestamp() < ${cleanDormPeriods.endsAt} then 'OPEN'
-		else 'ENDED' end`,
-};
+type Inspection = typeof cleanDormInspections.$inferSelect;
 
-async function canManagePeriods(
-	tx: DatabaseTransaction,
-	identity: ActiveIdentity,
-	lock = false,
-) {
-	return (
-		isKadepAdaptif(identity) ||
-		hasSuperadminPrivilege(identity) ||
-		hasCleanDormPeriodGrant(tx, identity.userId, lock)
-	);
+const floorNumber = (label: string) => Number(/\d+/.exec(label)?.[0] ?? 1);
+const byRoomNumber = new Intl.Collator("id-ID", { numeric: true });
+
+function readRooms(tx: DatabaseTransaction, buildingId: string) {
+	return tx
+		.select({
+			id: cleanDormRooms.id,
+			number: cleanDormRooms.label,
+			floorId: cleanDormFloors.id,
+			floor: cleanDormFloors.label,
+			isActive: cleanDormRooms.isActive,
+			inactiveReason: cleanDormRooms.inactiveReason,
+		})
+		.from(cleanDormRooms)
+		.innerJoin(cleanDormFloors, eq(cleanDormFloors.id, cleanDormRooms.floorId))
+		.where(eq(cleanDormFloors.buildingId, buildingId));
 }
 
-async function requirePeriodManager(tx: DatabaseTransaction, userId: string) {
-	const identity = await getLiveOperationalIdentity(tx, userId);
-	if (!identity || !(await canManagePeriods(tx, identity, true))) {
-		throw new TRPCError({
-			code: "FORBIDDEN",
-			message: "Akses kelola periode diperlukan.",
-		});
+/** Satu laporan per kamar: yang sudah terkirim, kalau belum ada draf terbarunya. */
+function currentReports(rows: readonly Inspection[]) {
+	const reports = new Map<string, Inspection>();
+	for (const row of rows) {
+		const other = reports.get(row.roomId);
+		if (
+			!other ||
+			(row.finalizedAt && !other.finalizedAt) ||
+			(Boolean(row.finalizedAt) === Boolean(other.finalizedAt) &&
+				row.updatedAt > other.updatedAt)
+		)
+			reports.set(row.roomId, row);
 	}
+	return reports;
 }
 
-export function workspace(db: Database, userId: string) {
-	return db.transaction(
-		async (tx) => {
-			const identity = requireInspector(
-				await readOperationalIdentity(tx, userId),
+async function presentReports(
+	tx: DatabaseTransaction,
+	storage: ObjectStorage | undefined,
+	rows: readonly Inspection[],
+) {
+	const reports = currentReports(rows);
+	const ids = [...reports.values()].map((report) => report.id);
+	const [media, names] = await Promise.all([
+		ids.length
+			? tx
+					.select()
+					.from(cleanDormMedia)
+					.where(
+						and(
+							inArray(cleanDormMedia.inspectionId, ids),
+							eq(cleanDormMedia.mediaKind, "IMAGE"),
+						),
+					)
+					.orderBy(asc(cleanDormMedia.position))
+			: [],
+		getUserDisplayNames(
+			tx,
+			rows.map((row) => row.updatedByUserId ?? row.inspectorUserId),
+		),
+	]);
+	const presented = await Promise.all(
+		[...reports].map(async ([roomId, row]) => {
+			const photos = (section: string) =>
+				readPhotos(
+					storage,
+					media
+						.filter(
+							(item) =>
+								item.inspectionId === row.id && item.section === section,
+						)
+						.map(({ id, privateObjectKey, width, height }) => ({
+							id,
+							key: privateObjectKey,
+							width: width ?? 1,
+							height: height ?? 1,
+						})),
+				);
+			const [fotoToilet, fotoTidur] = await Promise.all([
+				photos("BATHROOM"),
+				photos("BEDROOM"),
+			]);
+			const report = {
+				toilet: row.bathroom ?? 0,
+				tidur: row.room ?? 0,
+				aroma: row.odor ?? 0,
+				// Laporan versi lama menyimpan catatan per bagian.
+				catatan:
+					row.notes ??
+					[row.bathroomDescription, row.roomDescription, row.odorDescription]
+						.filter((text) => text?.trim())
+						.join("\n"),
+				konflik: row.hasResidentConflict ?? false,
+				penjelasan: row.conflictDescription ?? "",
+				fotoToilet,
+				fotoTidur,
+				status: row.finalizedAt ? ("TERKIRIM" as const) : ("DRAF" as const),
+				oleh: names.get(row.updatedByUserId ?? row.inspectorUserId) ?? "",
+				waktu: (row.finalizedAt ?? row.updatedAt).toISOString(),
+			};
+			return [roomId, report] as const;
+		}),
+	);
+	return new Map(presented);
+}
+
+const publicPeriod = ({ createdByUserId: _createdBy, ...period }: Period) =>
+	period;
+
+export function viewRooms(
+	db: Database,
+	storage: ObjectStorage | undefined,
+	identity: ActiveIdentity,
+	{ gedung, periodeId }: z.infer<typeof viewRoomsSchema>,
+) {
+	return authorizedTransaction(
+		db,
+		identity.userId,
+		canAccessDormOperations,
+		async (tx, live) => {
+			const [buildings, canManage] = await Promise.all([
+				getActiveBuildings(tx),
+				canManageCleanDormPeriods(tx, live),
+			]);
+			const ownId = live.actor === "SR" ? live.buildingId : null;
+			const building =
+				(canManage && buildings.find((item) => item.code === gedung)) ||
+				buildings.find((item) => item.id === ownId) ||
+				buildings[0] ||
+				fail("NOT_FOUND", "GEDUNG_TIDAK_ADA");
+			const periods = (await readPeriods(tx)).filter((period) =>
+				period.gedung.includes(building.code),
 			);
-			const { buildingId } = identity;
-			const building = await getActiveBuilding(tx, buildingId);
-			const inventory = await tx
-				.select({
-					floorId: cleanDormFloors.id,
-					floorLabel: cleanDormFloors.label,
-					roomId: cleanDormRooms.id,
-					roomLabel: cleanDormRooms.label,
-					isActive: cleanDormRooms.isActive,
-					inactiveReason: cleanDormRooms.inactiveReason,
-				})
+			const selected =
+				periods.find((period) => period.id === periodeId) ??
+				periods.find((period) => period.status === "BUKA") ??
+				periods.find((period) => period.status === "SELESAI") ??
+				periods.at(-1) ??
+				null;
+			const previous = selected
+				? periods.find((period) => period.selesai < selected.mulai)
+				: undefined;
+			const rooms = await readRooms(tx, building.id);
+			const reportsIn = async (period: Period | null | undefined) =>
+				presentReports(
+					tx,
+					storage,
+					period && rooms.length
+						? await tx
+								.select()
+								.from(cleanDormInspections)
+								.where(
+									and(
+										eq(cleanDormInspections.periodId, period.id),
+										inArray(
+											cleanDormInspections.roomId,
+											rooms.map((room) => room.id),
+										),
+									),
+								)
+						: [],
+				);
+			const current = await reportsIn(selected);
+			const before = await reportsIn(previous);
+			return {
+				gedung: building.code,
+				gedungNama: building.name,
+				gedungku: canAccessPersonalSr(live) && live.buildingId === building.id,
+				pilihanPeriode: periods.map(publicPeriod),
+				periode: selected && publicPeriod(selected),
+				kamar: rooms
+					.map((room) => ({
+						id: roomAddress(building.code, room.id),
+						nomor: room.number,
+						lantai: floorNumber(room.floor),
+						aktif: room.isActive,
+						alasanNonaktif: room.isActive ? null : room.inactiveReason,
+						laporan: current.get(room.id) ?? null,
+						lalu: before.get(room.id) ?? null,
+					}))
+					.sort((a, b) => byRoomNumber.compare(a.nomor, b.nomor)),
+			};
+		},
+	);
+}
+
+export function listPeriods(db: Database, identity: ActiveIdentity) {
+	return authorizedTransaction(
+		db,
+		identity.userId,
+		canAccessDormOperations,
+		async (tx, live) => {
+			if (!(await canManageCleanDormPeriods(tx, live)))
+				fail("FORBIDDEN", "LAPORAN_BUKAN_HAK");
+			const periods = await withProgress(tx, await readPeriods(tx));
+			const names = await getUserDisplayNames(
+				tx,
+				periods.flatMap((period) => period.createdByUserId ?? []),
+			);
+			return periods.map(({ createdByUserId, ...period }) => ({
+				...period,
+				oleh: names.get(createdByUserId ?? "") ?? null,
+			}));
+		},
+	);
+}
+
+// ---------- Kamar ----------
+
+/** Kamar hanya diatur SR yang tinggal di gedungnya. */
+export async function lockOwnRoom(
+	tx: DatabaseTransaction,
+	live: ActiveIdentity,
+	roomId: string,
+) {
+	const [room] = await tx
+		.select({
+			id: cleanDormRooms.id,
+			number: cleanDormRooms.label,
+			isActive: cleanDormRooms.isActive,
+			floorId: cleanDormFloors.id,
+			floor: cleanDormFloors.label,
+			buildingId: cleanDormFloors.buildingId,
+		})
+		.from(cleanDormRooms)
+		.innerJoin(cleanDormFloors, eq(cleanDormFloors.id, cleanDormRooms.floorId))
+		.where(eq(cleanDormRooms.id, roomId))
+		.for("update", { of: cleanDormRooms });
+	if (!room) fail("NOT_FOUND", "LAPORAN_TIDAK_ADA");
+	if (!canAccessPersonalSr(live) || live.buildingId !== room.buildingId)
+		fail("FORBIDDEN", "KAMAR_GEDUNG_LAIN");
+	return room;
+}
+
+export function saveRoom(
+	db: Database,
+	identity: ActiveIdentity,
+	{ id, nomor, lantai }: z.infer<typeof saveRoomSchema>,
+) {
+	return authorizedTransaction(
+		db,
+		identity.userId,
+		canAccessPersonalSr,
+		async (tx, live) => {
+			if (live.actor !== "SR") fail("FORBIDDEN", "LAPORAN_BUKAN_HAK");
+			const { buildingId } = live;
+			await tx.execute(
+				sql`SELECT pg_advisory_xact_lock(hashtext(${`clean-dorm-rooms:${buildingId}`}))`,
+			);
+			if (id) await lockOwnRoom(tx, live, id);
+			const rooms = await readRooms(tx, buildingId);
+			if (rooms.some((room) => room.number === nomor && room.id !== id))
+				fail("CONFLICT", "KAMAR_SUDAH_ADA");
+			const label = `Lantai ${lantai}`;
+			await tx
+				.insert(cleanDormFloors)
+				.values({ buildingId, label })
+				.onConflictDoNothing();
+			const [floor] = await tx
+				.select({ id: cleanDormFloors.id })
 				.from(cleanDormFloors)
-				.leftJoin(
-					cleanDormRooms,
-					eq(cleanDormRooms.floorId, cleanDormFloors.id),
-				)
-				.where(eq(cleanDormFloors.buildingId, buildingId));
-			const periods = await tx
-				.select(periodFields)
-				.from(cleanDormPeriods)
-				.where(
-					exists(
-						tx
-							.select({ id: cleanDormRoomTargets.roomId })
-							.from(cleanDormRoomTargets)
-							.where(
-								and(
-									eq(cleanDormRoomTargets.periodId, cleanDormPeriods.id),
-									eq(cleanDormRoomTargets.buildingId, buildingId),
-								),
-							),
-					),
-				)
-				.orderBy(desc(cleanDormPeriods.startsAt), asc(cleanDormPeriods.id));
-			const canManage = await canManagePeriods(tx, identity);
-			const names = await getUserDisplayNames(tx, [userId]);
-			return {
-				inspector: {
-					userId,
-					name: names.get(userId) ?? "Senior Resident",
-				},
-				building,
-				inventory: inventory.sort(compareRoomPlacement),
-				periods,
-				canManage,
-			};
-		},
-		{ isolationLevel: "repeatable read", accessMode: "read only" },
-	);
-}
-
-export function periodTargets(
-	db: Database,
-	userId: string,
-	periodId: string,
-	buildingId: string,
-) {
-	return db.transaction(
-		async (tx) => {
-			requireInspector(await readOperationalIdentity(tx, userId), buildingId);
-			const targets = await tx
-				.select({
-					roomId: cleanDormRoomTargets.roomId,
-					roomLabel: cleanDormRoomTargets.roomLabel,
-					floorId: cleanDormRoomTargets.floorId,
-					floorLabel: cleanDormRoomTargets.floorLabel,
-					buildingName: cleanDormRoomTargets.buildingName,
-				})
-				.from(cleanDormRoomTargets)
 				.where(
 					and(
-						eq(cleanDormRoomTargets.periodId, periodId),
-						eq(cleanDormRoomTargets.buildingId, buildingId),
+						eq(cleanDormFloors.buildingId, buildingId),
+						eq(cleanDormFloors.label, label),
 					),
 				);
-			if (targets.length === 0) {
-				throw new TRPCError({
-					code: "NOT_FOUND",
-					message: "Periode tidak tersedia untuk gedung ini.",
-				});
-			}
-			const inspections = await tx
-				.select({
-					roomId: cleanDormInspections.roomId,
-					finalizedAt: cleanDormInspections.finalizedAt,
-				})
-				.from(cleanDormInspections)
-				.where(
-					and(
-						eq(cleanDormInspections.periodId, periodId),
-						eq(cleanDormInspections.inspectorUserId, userId),
-					),
-				);
-			const statusByRoom = new Map<string, "DRAFT" | "FINALIZED">();
-			for (const row of inspections) {
-				statusByRoom.set(row.roomId, row.finalizedAt ? "FINALIZED" : "DRAFT");
-			}
-			const enriched = targets.sort(compareRoomPlacement).map((target) => ({
-				...target,
-				inspectionStatus: statusByRoom.get(target.roomId) ?? ("NONE" as const),
-			}));
-			const finalizedCount = enriched.filter(
-				(item) => item.inspectionStatus === "FINALIZED",
-			).length;
-			const draftCount = enriched.filter(
-				(item) => item.inspectionStatus === "DRAFT",
-			).length;
-			const inspectedCount = finalizedCount + draftCount;
-			return {
-				targetCount: enriched.length,
-				inspectedCount,
-				finalizedCount,
-				draftCount,
-				remainingCount: Math.max(0, enriched.length - inspectedCount),
-				targets: enriched,
-			};
+			if (!floor) throw Error("Floor insert failed");
+			const values = { floorId: floor.id, label: nomor };
+			const [room] = id
+				? await tx
+						.update(cleanDormRooms)
+						.set(values)
+						.where(eq(cleanDormRooms.id, id))
+						.returning({ id: cleanDormRooms.id })
+				: await tx
+						.insert(cleanDormRooms)
+						.values(values)
+						.returning({ id: cleanDormRooms.id });
+			if (!room) throw Error("Room save failed");
+			const code = (await readBuildingDirectory(tx)).get(buildingId)?.code;
+			return { id: roomAddress(code ?? "", room.id) };
 		},
-		{ isolationLevel: "repeatable read", accessMode: "read only" },
+		{ write: true },
 	);
 }
 
-export function management(db: Database, userId: string) {
-	return db.transaction(
-		async (tx) => {
-			const identity = await readOperationalIdentity(tx, userId);
-			if (!identity || !(await canManagePeriods(tx, identity))) return null;
-			const buildings = (await getActiveBuildings(tx)).map((building) => ({
-				...building,
-				classification: getDormitoryClassification(building.code),
-			}));
-			const periods = await tx
-				.select(periodFields)
-				.from(cleanDormPeriods)
-				.orderBy(desc(cleanDormPeriods.startsAt), asc(cleanDormPeriods.id));
-			return { buildings, periods };
-		},
-		{ isolationLevel: "repeatable read", accessMode: "read only" },
-	);
-}
-
-export function createPeriod(
+export function setRoomActive(
 	db: Database,
-	userId: string,
-	input: z.infer<typeof createPeriodInput>,
+	identity: ActiveIdentity,
+	{ id, aktif, alasan }: z.infer<typeof setRoomActiveSchema>,
 ) {
-	return db.transaction(
-		async (tx) => {
-			await requirePeriodManager(tx, userId);
-			const buildings = new Map(
-				(await getActiveBuildings(tx)).map((building) => [
-					building.id,
-					building.name,
-				]),
+	return authorizedTransaction(
+		db,
+		identity.userId,
+		canAccessPersonalSr,
+		async (tx, live) => {
+			await lockOwnRoom(tx, live, id);
+			await tx
+				.update(cleanDormRooms)
+				.set({ isActive: aktif, inactiveReason: aktif ? null : alasan })
+				.where(eq(cleanDormRooms.id, id));
+			return {};
+		},
+		{ write: true },
+	);
+}
+
+// ---------- Periode ----------
+
+export function savePeriod(
+	db: Database,
+	identity: ActiveIdentity,
+	{ id, nama, mulai, selesai, gedung }: z.infer<typeof savePeriodSchema>,
+) {
+	return authorizedTransaction(
+		db,
+		identity.userId,
+		canAccessDormOperations,
+		async (tx, live) => {
+			if (!(await canManageCleanDormPeriods(tx, live, true)))
+				fail("FORBIDDEN", "LAPORAN_BUKAN_HAK");
+			await tx.execute(
+				sql`SELECT pg_advisory_xact_lock(hashtext('clean-dorm-periods'))`,
 			);
-			const rooms = await tx
-				.select({
-					roomId: cleanDormRooms.id,
-					roomLabel: cleanDormRooms.label,
-					floorId: cleanDormFloors.id,
-					floorLabel: cleanDormFloors.label,
-					buildingId: cleanDormFloors.buildingId,
-				})
-				.from(cleanDormRooms)
-				.innerJoin(
-					cleanDormFloors,
-					eq(cleanDormRooms.floorId, cleanDormFloors.id),
+			const periods = await readPeriods(tx);
+			const current = id && periods.find((period) => period.id === id);
+			if (id && !current) fail("NOT_FOUND", "LAPORAN_TIDAK_ADA");
+			// Gedung periode yang sudah dibuka tidak bisa diganti.
+			const codes = current ? current.gedung : [...new Set(gedung)];
+			if (
+				periods.some(
+					(period) =>
+						period.id !== id &&
+						period.mulai <= selesai &&
+						mulai <= period.selesai &&
+						period.gedung.some((code) => codes.includes(code)),
 				)
-				.where(
-					and(
-						inArray(cleanDormFloors.buildingId, input.buildingIds),
-						eq(cleanDormRooms.isActive, true),
-					),
-				);
-			const covered = new Set(rooms.map((room) => room.buildingId));
-			for (const id of input.buildingIds) {
-				if (!buildings.has(id) || !covered.has(id)) {
-					throw new TRPCError({
-						code: "BAD_REQUEST",
-						message: "Setiap gedung harus aktif dan memiliki daftar kamar.",
-					});
-				}
+			)
+				fail("CONFLICT", "PERIODE_BENTROK");
+			const values = {
+				name: nama,
+				startsAt: startOfJakartaDay(mulai),
+				endsAt: startOfJakartaDay(addDays(selesai, 1)),
+			};
+			if (id) {
+				await tx
+					.update(cleanDormPeriods)
+					.set({ ...values, version: sql`${cleanDormPeriods.version} + 1` })
+					.where(eq(cleanDormPeriods.id, id));
+				return { id };
 			}
+			const buildings = (await getActiveBuildings(tx)).filter((building) =>
+				codes.includes(building.code),
+			);
 			const [period] = await tx
 				.insert(cleanDormPeriods)
-				.values({
-					name: input.name,
-					startsAt: new Date(input.startsAt),
-					endsAt: new Date(input.endsAt),
-				})
+				.values({ ...values, createdByUserId: live.userId })
 				.returning({ id: cleanDormPeriods.id });
-			if (!period) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR" });
-			await tx.insert(cleanDormRoomTargets).values(
-				rooms.map((room) => ({
-					...room,
-					periodId: period.id,
-					buildingName: buildings.get(room.buildingId) ?? "",
-				})),
-			);
-			return period;
-		},
-		{ isolationLevel: "repeatable read" },
-	);
-}
-
-export function updatePeriod(
-	db: Database,
-	userId: string,
-	input: z.infer<typeof updatePeriodInput>,
-) {
-	return db.transaction(async (tx) => {
-		await requirePeriodManager(tx, userId);
-		const [updated] = await tx
-			.update(cleanDormPeriods)
-			.set({
-				name: input.name,
-				startsAt: new Date(input.startsAt),
-				endsAt: new Date(input.endsAt),
-				version: sql`${cleanDormPeriods.version} + 1`,
-			})
-			.where(
-				and(
-					eq(cleanDormPeriods.id, input.periodId),
-					eq(cleanDormPeriods.version, input.version),
-				),
-			)
-			.returning({ id: cleanDormPeriods.id });
-		if (updated) return updated;
-
-		const [period] = await tx
-			.select({ id: cleanDormPeriods.id })
-			.from(cleanDormPeriods)
-			.where(eq(cleanDormPeriods.id, input.periodId));
-		if (!period)
-			throw new TRPCError({
-				code: "NOT_FOUND",
-				message: "Periode tidak ditemukan.",
-			});
-		throw new TRPCError({
-			code: "CONFLICT",
-			message: "Periode sudah berubah. Muat ulang sebelum menyimpan.",
-		});
-	});
-}
-
-const DEFAULT_FLOORS = [
-	{ label: "Lantai 1", floorNum: 1, roomCount: 22 },
-	{ label: "Lantai 2", floorNum: 2, roomCount: 24 },
-	{ label: "Lantai 3", floorNum: 3, roomCount: 24 },
-	{ label: "Lantai 4", floorNum: 4, roomCount: 24 },
-] as const;
-
-export function initDefaultRooms(db: Database, userId: string) {
-	return db.transaction(async (tx) => {
-		const identity = requireInspector(
-			await getLiveOperationalIdentity(tx, userId),
-		);
-		const { buildingId } = identity;
-		await getActiveBuilding(tx, buildingId);
-
-		await tx
-			.insert(cleanDormFloors)
-			.values(DEFAULT_FLOORS.map((f) => ({ buildingId, label: f.label })))
-			.onConflictDoNothing();
-
-		const floors = await tx
-			.select({ id: cleanDormFloors.id, label: cleanDormFloors.label })
-			.from(cleanDormFloors)
-			.where(eq(cleanDormFloors.buildingId, buildingId));
-		const floorByLabel = new Map(floors.map((f) => [f.label, f.id]));
-
-		const roomsToInsert: Array<{
-			floorId: string;
-			label: string;
-			isActive: boolean;
-		}> = [];
-		for (const def of DEFAULT_FLOORS) {
-			const floorId = floorByLabel.get(def.label);
-			if (!floorId) continue;
-			for (let n = 1; n <= def.roomCount; n++) {
-				roomsToInsert.push({
-					floorId,
-					label: String(def.floorNum * 100 + n),
-					isActive: true,
-				});
-			}
-		}
-		if (roomsToInsert.length > 0) {
-			await tx
-				.insert(cleanDormRooms)
-				.values(roomsToInsert)
-				.onConflictDoNothing();
-		}
-		return { created: roomsToInsert.length };
-	});
-}
-
-export function createRoom(
-	db: Database,
-	userId: string,
-	input: z.infer<typeof createRoomInput>,
-) {
-	return db.transaction(async (tx) => {
-		const identity = requireInspector(
-			await getLiveOperationalIdentity(tx, userId),
-		);
-		const [floor] = await tx
-			.select({
-				id: cleanDormFloors.id,
-				buildingId: cleanDormFloors.buildingId,
-			})
-			.from(cleanDormFloors)
-			.where(eq(cleanDormFloors.id, input.floorId));
-		if (!floor || floor.buildingId !== identity.buildingId) {
-			throw new TRPCError({
-				code: "FORBIDDEN",
-				message: "Lantai tidak berada di gedung Anda.",
-			});
-		}
-		const [existing] = await tx
-			.select({ id: cleanDormRooms.id })
-			.from(cleanDormRooms)
-			.where(
-				and(
-					eq(cleanDormRooms.floorId, input.floorId),
-					eq(cleanDormRooms.label, input.label),
-				),
-			);
-		if (existing) {
-			throw new TRPCError({
-				code: "CONFLICT",
-				message: "Nama kamar sudah ada di lantai ini.",
-			});
-		}
-		const [created] = await tx
-			.insert(cleanDormRooms)
-			.values({ floorId: input.floorId, label: input.label, isActive: true })
-			.returning({
-				id: cleanDormRooms.id,
-				label: cleanDormRooms.label,
-				isActive: cleanDormRooms.isActive,
-			});
-		return created;
-	});
-}
-
-export function updateRoom(
-	db: Database,
-	userId: string,
-	input: z.infer<typeof updateRoomInput>,
-) {
-	return db.transaction(async (tx) => {
-		const identity = requireInspector(
-			await getLiveOperationalIdentity(tx, userId),
-		);
-		const [room] = await tx
-			.select({
-				id: cleanDormRooms.id,
-				floorId: cleanDormRooms.floorId,
-				buildingId: cleanDormFloors.buildingId,
-			})
-			.from(cleanDormRooms)
-			.innerJoin(
-				cleanDormFloors,
-				eq(cleanDormFloors.id, cleanDormRooms.floorId),
-			)
-			.where(eq(cleanDormRooms.id, input.roomId));
-		if (!room || room.buildingId !== identity.buildingId) {
-			throw new TRPCError({
-				code: "FORBIDDEN",
-				message: "Kamar tidak berada di gedung Anda.",
-			});
-		}
-		if (input.label !== undefined) {
-			const [dup] = await tx
-				.select({ id: cleanDormRooms.id })
-				.from(cleanDormRooms)
-				.where(
-					and(
-						eq(cleanDormRooms.floorId, room.floorId),
-						eq(cleanDormRooms.label, input.label),
-					),
+			if (!period) throw Error("Period insert failed");
+			// Daftar sasaran menandai gedung yang ikut periode ini.
+			for (const building of buildings) {
+				const rooms = await readRooms(tx, building.id);
+				if (!rooms.length) fail("BAD_REQUEST", "GEDUNG_BELUM_ADA_KAMAR");
+				await tx.insert(cleanDormRoomTargets).values(
+					rooms.map((room) => ({
+						periodId: period.id,
+						roomId: room.id,
+						buildingId: building.id,
+						buildingName: building.name,
+						floorId: room.floorId,
+						floorLabel: room.floor,
+						roomLabel: room.number,
+					})),
 				);
-			if (dup && dup.id !== room.id) {
-				throw new TRPCError({
-					code: "CONFLICT",
-					message: "Nama kamar sudah ada di lantai ini.",
-				});
 			}
-		}
-		const nextReason =
-			input.isActive === true
-				? null
-				: input.isActive === false
-					? (input.inactiveReason ?? "Staf")
-					: input.inactiveReason;
-		const [updated] = await tx
-			.update(cleanDormRooms)
-			.set({
-				...(input.label !== undefined ? { label: input.label } : {}),
-				...(input.isActive !== undefined ? { isActive: input.isActive } : {}),
-				...(nextReason !== undefined ? { inactiveReason: nextReason } : {}),
-			})
-			.where(eq(cleanDormRooms.id, input.roomId))
-			.returning({
-				id: cleanDormRooms.id,
-				label: cleanDormRooms.label,
-				isActive: cleanDormRooms.isActive,
-				inactiveReason: cleanDormRooms.inactiveReason,
-			});
-		return updated;
-	});
+			if (buildings.length !== codes.length)
+				fail("BAD_REQUEST", "GEDUNG_TIDAK_ADA");
+			return { id: period.id };
+		},
+		{ write: true },
+	);
 }

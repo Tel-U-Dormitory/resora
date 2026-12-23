@@ -66,6 +66,12 @@ export type ObjectStorage = {
 		bytes: Uint8Array;
 		contentType: string | undefined;
 	}>;
+	/** Untuk berkas kecil yang isinya sudah diperiksa server. */
+	putPrivateObject: (
+		key: string,
+		bytes: Uint8Array,
+		contentType: string,
+	) => Promise<void>;
 	copyPrivateObject: (
 		sourceKey: string,
 		targetKey: string,
@@ -254,6 +260,22 @@ export function createR2Storage(config: R2StorageConfig) {
 			if (bytes.byteLength > maxBytes)
 				throw new Error("Range response exceeded requested head size");
 			return { bytes, contentType: result.ContentType };
+		},
+		putPrivateObject: async (
+			key: string,
+			bytes: Uint8Array,
+			contentType: string,
+		) => {
+			assertObjectKey(key);
+			assertContentType(contentType);
+			await client.send(
+				new PutObjectCommand({
+					Bucket: config.privateBucket,
+					Key: key,
+					Body: bytes,
+					ContentType: contentType,
+				}),
+			);
 		},
 		copyPrivateObject: async (
 			sourceKey: string,

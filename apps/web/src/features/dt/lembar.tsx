@@ -46,7 +46,7 @@ export function FormulirCalon({ open, lama, onOpenChange, onSelesai }) {
 	const [nilai, setNilai] = React.useState(awal);
 	const [salah, setSalah] = React.useState({});
 	const [galat, setGalat] = React.useState(null);
-	const simpan = useAksi(trpc.dt.simpan, [trpc.dt.list], { onGalat: setGalat });
+	const simpan = useAksi(trpc.dt.save, [trpc.dt.list], { onGalat: setGalat });
 	React.useEffect(() => {
 		if (!open) return;
 		setNilai(awal());
@@ -180,7 +180,7 @@ export function FormulirCalon({ open, lama, onOpenChange, onSelesai }) {
 export function LembarTugas({ open, onOpenChange, a }) {
 	const [gedung, setGedung] = React.useState(a.gedung);
 	const [program, setProgram] = React.useState(a.program ?? "");
-	const aksi = useAksi(trpc.dt.tugaskan, [trpc.dt.list]);
+	const aksi = useAksi(trpc.dt.assign, [trpc.dt.list]);
 	React.useEffect(() => {
 		if (!open) return;
 		setGedung(a.gedung);
@@ -229,7 +229,7 @@ export function LembarPerpanjang({ open, onOpenChange, a, onKredensial }) {
 		geserHari(a.akhir > tanggalWib() ? a.akhir : tanggalWib(), 90);
 	const [akhir, setAkhir] = React.useState(usul);
 	const [salah, setSalah] = React.useState(null);
-	const aksi = useAksi(trpc.dt.perpanjang, [trpc.dt.list], {
+	const aksi = useAksi(trpc.dt.extend, [trpc.dt.list], {
 		onGalat: setSalah,
 	});
 	React.useEffect(() => {

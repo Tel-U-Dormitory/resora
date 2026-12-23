@@ -63,7 +63,7 @@ export function FormulirAcara({ open, lama, onOpenChange, onSelesai }) {
 	const [nilai, setNilai] = React.useState(awal);
 	const [salah, setSalah] = React.useState({});
 	const [galat, setGalat] = React.useState(null);
-	const simpan = useAksi(trpc.pesertaLuar.simpan, [trpc.pesertaLuar.list], {
+	const simpan = useAksi(trpc.guestEvent.save, [trpc.guestEvent.list], {
 		onGalat: setGalat,
 	});
 	const ubah = (kunci, isi) => {
@@ -281,7 +281,7 @@ export function TambahPeserta({ open, onOpenChange, d }) {
 	const [hadir, setHadir] = React.useState(false);
 	const [salah, setSalah] = React.useState({});
 	const [galat, setGalat] = React.useState(null);
-	const tambah = useAksi(trpc.pesertaLuar.tambah, [trpc.pesertaLuar.list], {
+	const tambah = useAksi(trpc.guestEvent.addGuest, [trpc.guestEvent.list], {
 		onGalat: setGalat,
 	});
 	React.useEffect(() => {

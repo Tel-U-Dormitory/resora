@@ -27,18 +27,17 @@ export function HalamanTiket() {
 	const { id } = useParams();
 	const router = useRouter();
 	const query = useQuery({
-		...trpc.pesertaLuar.tiket.queryOptions({ id }),
+		...trpc.guestEvent.ticket.queryOptions({ id }),
 		staleTime: 0,
 		retry: false,
 	});
 	const [yakin, setYakin] = React.useState(false);
-	const batal = useAksi(trpc.pesertaLuar.batal, [
-		trpc.pesertaLuar.tiket,
-		trpc.pesertaLuar.publik,
+	const batal = useAksi(trpc.guestEvent.cancelTicket, [
+		trpc.guestEvent.ticket,
+		trpc.guestEvent.publicEvent,
 	]);
 	const t = query.data;
 	const mati = t?.batal || t?.acaraBatal;
-	const url = tautan(`/tiket/${id}`);
 	if (query.isLoading || query.isError || !t)
 		return (
 			<HalamanPublik testId="screen-TMU-03">
@@ -58,6 +57,7 @@ export function HalamanTiket() {
 				)}
 			</HalamanPublik>
 		);
+	const url = tautan(`/tiket/${id}`);
 	return (
 		<HalamanPublik testId="screen-TMU-03">
 			<Card as="article" className="k-tiket">

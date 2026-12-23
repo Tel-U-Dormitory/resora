@@ -1,177 +1,80 @@
 import { z } from "zod";
+import { inlinePhotoSchema } from "../../utils/inline-photo.schema";
+import { plainText } from "../../utils/plain-text";
 
-const id = z.uuid().transform((value) => value.toLowerCase());
+/** Alamat kamar di layar: kode gedung lalu ID kamarnya. */
+export const roomAddress = (buildingCode: string, roomId: string) =>
+	`${buildingCode}-${roomId}`;
 
-const windowFields = z.object({
-	name: z.string().trim().min(1).max(120),
-	startsAt: z.iso.datetime({ offset: true }),
-	endsAt: z.iso.datetime({ offset: true }),
-});
-
-function validWindow(window: z.infer<typeof windowFields>) {
-	return Date.parse(window.startsAt) < Date.parse(window.endsAt);
-}
-
-const windowError = {
-	path: ["endsAt"],
-	message: "Waktu selesai harus setelah waktu mulai.",
-};
-
-export const createPeriodInput = windowFields
-	.extend({
-		buildingIds: z
-			.array(id)
-			.nonempty()
-			.refine(
-				(ids) => new Set(ids).size === ids.length,
-				"Gedung yang sama hanya dapat dipilih satu kali.",
-			),
-	})
-	.strict()
-	.refine(validWindow, windowError);
-
-export const updatePeriodInput = windowFields
-	.extend({ periodId: id, version: z.number().int().positive() })
-	.strict()
-	.refine(validWindow, windowError);
-
-export const periodTargetsInput = z
-	.object({ periodId: id, buildingId: id })
-	.strict();
-
-export const inspectionCriteria = {
-	bathroom: "Kondisi kebersihan toilet",
-	room: "Kondisi kebersihan kamar tidur",
-	odor: "Aroma ruangan",
-} as const;
-
-export const cleanDormMediaSections = ["BATHROOM", "BEDROOM", "ODOR"] as const;
-export type CleanDormMediaSection = (typeof cleanDormMediaSections)[number];
-
-export const cleanDormImageTypes = [
-	"image/jpeg",
-	"image/png",
-	"image/webp",
-] as const;
-export const cleanDormVideoTypes = [
-	"video/mp4",
-	"video/webm",
-	"video/quicktime",
-] as const;
-export const cleanDormMediaTypes = [
-	...cleanDormImageTypes,
-	...cleanDormVideoTypes,
-] as const;
-export type CleanDormMediaContentType = (typeof cleanDormMediaTypes)[number];
-
-export const cleanDormMaxMediaBytes = 10 * 1024 * 1024;
-export const cleanDormMaxMediaPerSection = 2;
-export const inspectionDescriptionLimit = 2000;
-
-const rating = z.number().int().min(1).max(5).nullable();
-const inspectionRatings = z
-	.object({
-		bathroom: rating,
-		room: rating,
-		odor: rating,
-	})
-	.strict();
-
-export type InspectionRatings = z.infer<typeof inspectionRatings>;
-
-const optionalDescription = z
+const roomAddressSchema = z
 	.string()
-	.trim()
-	.max(inspectionDescriptionLimit)
-	.nullable()
-	.optional();
+	.max(60)
+	.transform((value) => value.slice(value.indexOf("-") + 1))
+	.pipe(z.uuid());
 
-const inspectionDescriptions = z
+const buildingCode = z.string().min(1).max(20);
+/** Nol berarti belum dinilai. */
+const rating = z.number().int().min(0).max(5);
+const photos = z.array(inlinePhotoSchema).max(2);
+
+export const viewRoomsSchema = z
 	.object({
-		bathroom: optionalDescription,
-		room: optionalDescription,
-		odor: optionalDescription,
+		gedung: buildingCode.nullish(),
+		periodeId: z.uuid().nullish(),
 	})
 	.strict();
 
-export type InspectionDescriptions = {
-	bathroom: string | null;
-	room: string | null;
-	odor: string | null;
-};
-
-const sectionMediaIds = z
-	.array(id)
-	.max(cleanDormMaxMediaPerSection)
-	.refine(
-		(ids) => new Set(ids).size === ids.length,
-		"Media duplikat pada kategori yang sama.",
-	);
-
-const inspectionMedia = z
+export const draftReportSchema = z
 	.object({
-		bathroom: sectionMediaIds,
-		bedroom: sectionMediaIds,
-		odor: sectionMediaIds,
+		periodeId: z.uuid(),
+		kamarId: roomAddressSchema,
+		toilet: rating,
+		tidur: rating,
+		aroma: rating,
+		catatan: plainText(0, 500, true),
+		konflik: z.boolean(),
+		penjelasan: plainText(0, 500, true),
+		fotoToilet: photos,
+		fotoTidur: photos,
 	})
 	.strict();
 
-export const inspectionTargetInput = z
-	.object({ periodId: id, roomId: id })
-	.strict();
+export const finalReportSchema = draftReportSchema.refine(
+	(report) =>
+		report.toilet > 0 &&
+		report.tidur > 0 &&
+		report.aroma > 0 &&
+		report.fotoToilet.length > 0 &&
+		report.fotoTidur.length > 0 &&
+		(!report.konflik || report.penjelasan.length > 0),
+	"KAMAR_BELUM_LENGKAP",
+);
+export type RoomReport = z.infer<typeof draftReportSchema>;
 
-export const cleanDormUploadIntentInput = z
+export const saveRoomSchema = z
 	.object({
-		contentType: z.enum(cleanDormMediaTypes),
+		id: roomAddressSchema.optional(),
+		nomor: plainText(1, 20),
+		lantai: z.number().int().min(1).max(99),
 	})
 	.strict();
 
-export const cleanDormCompleteUploadInput = z
+export const setRoomActiveSchema = z
 	.object({
-		uploadIntentId: id,
-	})
-	.strict();
-
-export const saveInspectionDraftInput = inspectionTargetInput
-	.extend({
-		version: z.number().int().positive().nullable(),
-		ratings: inspectionRatings,
-		descriptions: inspectionDescriptions,
-		hasResidentConflict: z.boolean().nullable(),
-		conflictDescription: optionalDescription,
-		media: inspectionMedia,
+		id: roomAddressSchema,
+		aktif: z.boolean(),
+		alasan: plainText(0, 500, true).nullish(),
 	})
 	.strict()
-	.refine((value) => {
-		const allIds = [
-			...value.media.bathroom,
-			...value.media.bedroom,
-			...value.media.odor,
-		];
-		return new Set(allIds).size === allIds.length;
-	}, "Media yang sama tidak dapat dipakai di lebih dari satu kategori.");
+	.refine((input) => input.aktif || Boolean(input.alasan), "ALASAN_WAJIB");
 
-export const finalizeInspectionInput = inspectionTargetInput
-	.extend({
-		version: z.number().int().positive(),
-	})
-	.strict();
-
-export const createRoomInput = z
+export const savePeriodSchema = z
 	.object({
-		floorId: id,
-		label: z.string().trim().min(1).max(40),
-	})
-	.strict();
-
-export const updateRoomInput = z
-	.object({
-		roomId: id,
-		label: z.string().trim().min(1).max(40).optional(),
-		isActive: z.boolean().optional(),
-		inactiveReason: z.string().trim().min(1).max(120).nullable().optional(),
+		id: z.uuid().optional(),
+		nama: plainText(1, 100),
+		mulai: z.iso.date(),
+		selesai: z.iso.date(),
+		gedung: z.array(buildingCode).min(1).max(50),
 	})
 	.strict()
-	.refine((v) => v.label !== undefined || v.isActive !== undefined, {
-		message: "Perubahan kamar diperlukan.",
-	});
+	.refine((input) => input.mulai <= input.selesai, "INVALID_PERIOD_DATES");

@@ -17,7 +17,7 @@ import { tanggalSitus } from "@/features/cms/bagian";
 import { notify } from "@/lib/notify";
 import { trpc } from "@/utils/trpc";
 
-const SEGAR = [trpc.situs.media, trpc.situs.konten, trpc.situs.tur];
+const SEGAR = [trpc.cms.media, trpc.cms.contents, trpc.cms.photoTour];
 
 const ikon = (Ikon) => <Ikon size={18} weight="bold" />;
 
@@ -164,7 +164,7 @@ export function PilihMedia({
 	onPilih,
 }) {
 	const query = useQuery({
-		...trpc.situs.media.queryOptions(),
+		...trpc.cms.media.queryOptions(),
 		retry: false,
 		enabled: open,
 	});
@@ -316,8 +316,8 @@ export function SusunFoto({ foto, ubah }) {
 }
 
 export function Galeri() {
-	const query = useQuery({ ...trpc.situs.media.queryOptions(), retry: false });
-	const hapus = useAksi(trpc.situs.hapusMedia, SEGAR);
+	const query = useQuery({ ...trpc.cms.media.queryOptions(), retry: false });
+	const hapus = useAksi(trpc.cms.deleteMedia, SEGAR);
 	const [jenis, setJenis] = React.useState("FOTO");
 	const [memilih, setMemilih] = React.useState(false);
 	const [ids, setIds] = React.useState([]);

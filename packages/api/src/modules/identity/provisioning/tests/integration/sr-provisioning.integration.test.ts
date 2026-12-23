@@ -211,7 +211,7 @@ async function rejected(operation: Promise<unknown>, code: string) {
 					body: JSON.stringify(body),
 				}),
 			);
-		const rpc = (cookie?: string, path = "privateData") =>
+		const rpc = (cookie?: string, path = "identity.profilePhotos") =>
 			fetch(`${base}/trpc/${path}`, { headers: cookie ? { cookie } : {} });
 
 		beforeAll(async () => {

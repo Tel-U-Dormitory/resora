@@ -84,9 +84,9 @@ function Penyunting({ lama, jenis }) {
 	const [salah, setSalah] = React.useState(false);
 	const [tautan, setTautan] = React.useState("");
 	const [salahTautan, setSalahTautan] = React.useState(null);
-	const simpan = useAksi(trpc.situs.simpanKonten, [
-		trpc.situs.konten,
-		trpc.situs.media,
+	const simpan = useAksi(trpc.cms.saveContent, [
+		trpc.cms.contents,
+		trpc.cms.media,
 	]);
 	const kegiatan = k.jenis === "KEGIATAN";
 	const kotor = JSON.stringify(k) !== JSON.stringify(awal);
@@ -479,7 +479,7 @@ function UbahKonten() {
 	const { id } = useParams();
 	const baru = { baru: "BERITA", "kegiatan-baru": "KEGIATAN" }[id];
 	const query = useQuery({
-		...trpc.situs.konten.queryOptions(),
+		...trpc.cms.contents.queryOptions(),
 		retry: false,
 		enabled: !baru,
 	});

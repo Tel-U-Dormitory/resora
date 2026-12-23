@@ -214,7 +214,7 @@ function LembarTur({ item, onOpenChange, onSimpan }) {
 }
 
 export function TurFoto() {
-	const query = useQuery({ ...trpc.situs.tur.queryOptions(), retry: false });
+	const query = useQuery({ ...trpc.cms.photoTour.queryOptions(), retry: false });
 	return <Muat query={query}>{(data) => <IsiTur data={data} />}</Muat>;
 }
 
@@ -252,7 +252,7 @@ function IsiTur({ data }) {
 				<KendaliTerbit
 					s={s}
 					nama="tur"
-					segar={[trpc.situs.tur, trpc.situs.media]}
+					segar={[trpc.cms.photoTour, trpc.cms.media]}
 					status={data.status}
 					diubah={data.diubah}
 					halangan={
@@ -403,7 +403,7 @@ const MAKS_KARTU = 20;
 
 export function Informasi() {
 	const query = useQuery({
-		...trpc.situs.informasi.queryOptions(),
+		...trpc.cms.information.queryOptions(),
 		retry: false,
 	});
 	const [nama, setNama] = React.useState("kehidupan");
@@ -471,7 +471,7 @@ function IsiInformasi({ nama, data }) {
 				<KendaliTerbit
 					s={s}
 					nama={nama}
-					segar={[trpc.situs.informasi]}
+					segar={[trpc.cms.information]}
 					status={data.status}
 					diubah={data.diubah}
 					halangan={
@@ -706,9 +706,9 @@ function LembarGedung({ item, daftar, tunggu, onOpenChange, onSimpan }) {
 }
 
 export function DaftarGedung() {
-	const query = useQuery({ ...trpc.situs.gedung.queryOptions(), retry: false });
-	const sr = useQuery({ ...trpc.situs.sr.queryOptions(), retry: false });
-	const simpan = useAksi(trpc.situs.simpanGedung, [trpc.situs.gedung]);
+	const query = useQuery({ ...trpc.cms.buildings.queryOptions(), retry: false });
+	const sr = useQuery({ ...trpc.cms.seniorResidents.queryOptions(), retry: false });
+	const simpan = useAksi(trpc.cms.saveBuildings, [trpc.cms.buildings]);
 	const [sunting, setSunting] = React.useState(null);
 	return (
 		<Muat query={query}>
@@ -822,7 +822,7 @@ function peranSr({ departemen, jabatan }) {
 }
 
 export function DaftarSr() {
-	const query = useQuery({ ...trpc.situs.sr.queryOptions(), retry: false });
+	const query = useQuery({ ...trpc.cms.seniorResidents.queryOptions(), retry: false });
 	const [kata, setKata] = React.useState("");
 	const [gedung, setGedung] = React.useState("");
 	return (

@@ -14,6 +14,7 @@ export const permissionCodes = [
 	"ATTENDANCE_MANUAL_MANAGE",
 	"EVALUATION_MANUAL_MANAGE",
 	"EVALUATION_SETUP_MANAGE",
+	"CLEAN_DORM_PERIOD_MANAGE",
 ] as const;
 export type PermissionCode = (typeof permissionCodes)[number];
 export const permissionCatalog = [
@@ -43,6 +44,15 @@ export const permissionCatalog = [
 		description:
 			"Mengizinkan pengelolaan periode, bobot, jadwal, kategori event, dan kunci periode penilaian SR. Hanya untuk anggota HCO, diberikan oleh KADEP HCO atau Superadmin; tidak termasuk membuka revisi.",
 		eligibleDepartment: "HCO",
+	},
+	{
+		code: permissionCodes[3],
+		category: "KEBERSIHAN",
+		categoryLabel: "Kebersihan kamar",
+		label: "Kelola periode inspeksi kamar",
+		description:
+			"Membuka dan mengubah periode inspeksi kamar, serta melihat kemajuan semua gedung. Untuk anggota ADAPTIF.",
+		eligibleDepartment: "ADAPTIF",
 	},
 ] as const;
 
@@ -138,11 +148,31 @@ export function evaluationSetupPermissionState(
 	};
 }
 
+/** Kadep Adaptif dan superadmin mengelola periode inspeksi; anggota Adaptif lain perlu diberi izin. */
+export function cleanDormPermissionState(
+	identity: ActiveIdentity | null | undefined,
+	explicit: boolean,
+) {
+	const eligible =
+		canAccessPersonalSr(identity) && identity.departmentCode === "ADAPTIF";
+	const intrinsic =
+		hasSuperadminPrivilege(identity) ||
+		(eligible && identity.positionCode === "KADEP");
+	return {
+		intrinsic,
+		explicit,
+		effective: intrinsic || (explicit && eligible),
+		eligibleForGrant: eligible && !intrinsic,
+	};
+}
+
 export function permissionState(
 	identity: ActiveIdentity | null | undefined,
 	permissionCode: PermissionCode,
 	explicit: boolean,
 ) {
+	if (permissionCode === "CLEAN_DORM_PERIOD_MANAGE")
+		return cleanDormPermissionState(identity, explicit);
 	if (permissionCode === "EVALUATION_SETUP_MANAGE") {
 		return evaluationSetupPermissionState(identity, explicit);
 	}

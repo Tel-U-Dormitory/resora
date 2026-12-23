@@ -1,12 +1,6 @@
 import { expect, test } from "bun:test";
-import {
-	cmsSaveStructuredPageSchema,
-	cmsStructuredPageSlugSchema,
-} from "./cms.contracts";
-import {
-	DEFAULT_STRUCTURED_PAGES_BOOTSTRAP,
-	projectPublicStructuredPage,
-} from "./cms-structured-pages";
+import { cmsStructuredPageSlugSchema, savePageSchema } from "./cms.contracts";
+import { projectPublicStructuredPage } from "./cms-structured-pages";
 
 test("structured page contracts accept only the three fixed section keys and two page slugs", () => {
 	expect(cmsStructuredPageSlugSchema.safeParse("asrama").success).toBe(true);
@@ -17,32 +11,14 @@ test("structured page contracts accept only the three fixed section keys and two
 		false,
 	);
 
-	expect(
-		cmsSaveStructuredPageSchema.safeParse({
-			sectionKey: "dorm-life",
-			expectedVersion: 0,
-			intro: "Intro plain text",
-			items: [{ title: "Hunian", text: "<script>literal</script>" }],
-		}).success,
-	).toBe(true);
-
-	expect(
-		cmsSaveStructuredPageSchema.safeParse({
-			sectionKey: "extra-page-builder",
-			expectedVersion: 0,
-			intro: "Not allowed",
-			items: [],
-		}).success,
-	).toBe(false);
-
-	expect(
-		cmsSaveStructuredPageSchema.safeParse({
-			sectionKey: "sr-roles",
-			expectedVersion: 0,
-			intro: "Bad\u0000control",
-			items: [],
-		}).success,
-	).toBe(false);
+	const sah = (nama: string, intro: string) =>
+		savePageSchema.safeParse({
+			nama,
+			isi: { intro, kartu: [{ judul: "Hunian", teks: "<b>apa adanya</b>" }] },
+		}).success;
+	expect(sah("kehidupan", "Pengantar")).toBe(true);
+	expect(sah("halaman-bebas", "Pengantar")).toBe(false);
+	expect(sah("peran", "Bad\u0000control")).toBe(false);
 });
 
 test("public structured page projection preserves canonical order and returns null when empty", () => {
@@ -94,16 +70,4 @@ test("public structured page projection preserves canonical order and returns nu
 			},
 		],
 	});
-});
-
-test("initial structured pages bootstrap preserves exact 3 approved sections and 9 cards", () => {
-	expect(DEFAULT_STRUCTURED_PAGES_BOOTSTRAP.map((s) => s.sectionKey)).toEqual([
-		"dorm-life",
-		"sr-organization",
-		"sr-roles",
-	]);
-	for (const section of DEFAULT_STRUCTURED_PAGES_BOOTSTRAP) {
-		expect(section.intro.length).toBeGreaterThan(0);
-		expect(section.items).toHaveLength(3);
-	}
 });

@@ -27,7 +27,7 @@ export function HalamanVerifikasi() {
 	const { kode } = useParams();
 	const { access } = useAccess();
 	const query = useQuery({
-		...trpc.profil.verifikasi.queryOptions({ kode }),
+		...trpc.identity.verifyCard.queryOptions({ kode }),
 		staleTime: 0,
 	});
 	const [waktu] = React.useState(() =>

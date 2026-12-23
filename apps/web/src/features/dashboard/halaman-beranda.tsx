@@ -153,12 +153,12 @@ export function HalamanBeranda() {
 	});
 	// Same query key as the shell badge, so it is served from cache.
 	const aspirasiQuery = useQuery({
-		...trpc.aspirasi.kelola.queryOptions(),
+		...trpc.aspiration.managed.queryOptions(),
 		enabled: hasPermission(access, "aspiration.manage"),
 	});
 	const [semuaTugas, setSemuaTugas] = React.useState(false);
 	const kamarQuery = useQuery({
-		...trpc.kebersihan.tugas.queryOptions(),
+		...trpc.cleanDorm.task.queryOptions(),
 		enabled: hasPermission(access, "rooms.view"),
 	});
 	const dtQuery = useQuery({

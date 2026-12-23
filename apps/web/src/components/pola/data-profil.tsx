@@ -8,7 +8,7 @@ import { trpc } from "@/utils/trpc";
 export function useProfil(enabled = true) {
 	const { access } = useAccess();
 	return useQuery({
-		...trpc.profil.saya.queryOptions(),
+		...trpc.identity.myProfile.queryOptions(),
 		enabled: enabled && access.authenticated,
 	});
 }

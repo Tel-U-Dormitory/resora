@@ -1,81 +1,63 @@
 import { protectedProcedure, router } from "../../index";
 import {
+	aspirationDraftSchema,
 	aspirationIdSchema,
-	aspirationListSchema,
 	aspirationNoteSchema,
-	aspirationPublicDraftSchema,
-	aspirationSensitivitySchema,
 	aspirationStatusSchema,
-	aspirationSubmitSchema,
-	aspirationTransitionSchema,
 	aspirationWithdrawSchema,
+	submitAspirationSchema,
 } from "./aspiration.contracts";
 import {
-	addAspirationNote,
-	aspirationDetail,
-	aspirationSubmissionContext,
-	aspirationSummary,
-	discardAspirationPublicDraft,
-	listAspirations,
+	aspirationQuota,
+	changeAspirationStatus,
+	draftAspirationText,
+	listManagedAspirations,
+	listPublishedForMembers,
+	noteAspiration,
 	publishAspiration,
-	saveAspirationPublicDraft,
-	setAspirationSensitivity,
 	submitAspiration,
-	updateAspirationStatus,
+	toggleAspirationSensitivity,
 	withdrawAspiration,
 } from "./aspiration.service";
 
-// Every procedure rechecks live access in its transaction. Public website
-// delivery is the REST API in apps/server (aspiration.public.ts).
+// Situs publik membaca lewat REST di apps/server (aspiration.public.ts).
 export const aspirationRouter = router({
-	submissionContext: protectedProcedure.query(({ ctx }) =>
-		aspirationSubmissionContext(ctx.db, ctx.anonymousKeySecret, ctx.identity),
+	quota: protectedProcedure.query(({ ctx }) =>
+		aspirationQuota(ctx.db, ctx.anonymousKeySecret, ctx.identity),
 	),
 	submit: protectedProcedure
-		.input(aspirationSubmitSchema)
+		.input(submitAspirationSchema)
 		.mutation(({ ctx, input }) =>
 			submitAspiration(ctx.db, ctx.anonymousKeySecret, ctx.identity, input),
 		),
-	list: protectedProcedure
-		.input(aspirationListSchema)
-		.query(({ ctx, input }) => listAspirations(ctx.db, ctx.identity, input)),
-	summary: protectedProcedure.query(({ ctx }) =>
-		aspirationSummary(ctx.db, ctx.identity),
+	published: protectedProcedure.query(({ ctx }) =>
+		listPublishedForMembers(ctx.db, ctx.identity),
 	),
-	detail: protectedProcedure
-		.input(aspirationIdSchema)
-		.query(({ ctx, input }) =>
-			aspirationDetail(ctx.db, ctx.identity, input.aspirationId),
-		),
-	updateStatus: protectedProcedure
+	managed: protectedProcedure.query(({ ctx }) =>
+		listManagedAspirations(ctx.db, ctx.identity),
+	),
+	changeStatus: protectedProcedure
 		.input(aspirationStatusSchema)
 		.mutation(({ ctx, input }) =>
-			updateAspirationStatus(ctx.db, ctx.identity, input),
+			changeAspirationStatus(ctx.db, ctx.identity, input),
 		),
-	setSensitivity: protectedProcedure
-		.input(aspirationSensitivitySchema)
-		.mutation(({ ctx, input }) =>
-			setAspirationSensitivity(ctx.db, ctx.identity, input),
-		),
-	addNote: protectedProcedure
+	note: protectedProcedure
 		.input(aspirationNoteSchema)
+		.mutation(({ ctx, input }) => noteAspiration(ctx.db, ctx.identity, input)),
+	toggleSensitivity: protectedProcedure
+		.input(aspirationIdSchema)
 		.mutation(({ ctx, input }) =>
-			addAspirationNote(ctx.db, ctx.identity, input),
+			toggleAspirationSensitivity(ctx.db, ctx.identity, input.id),
 		),
-	savePublicDraft: protectedProcedure
-		.input(aspirationPublicDraftSchema)
+	draft: protectedProcedure
+		.input(aspirationDraftSchema)
 		.mutation(({ ctx, input }) =>
-			saveAspirationPublicDraft(ctx.db, ctx.identity, input),
-		),
-	discardPublicDraft: protectedProcedure
-		.input(aspirationTransitionSchema)
-		.mutation(({ ctx, input }) =>
-			discardAspirationPublicDraft(ctx.db, ctx.identity, input),
+			draftAspirationText(ctx.db, ctx.identity, input),
 		),
 	publish: protectedProcedure
-		.input(aspirationTransitionSchema)
+		.input(aspirationIdSchema)
 		.mutation(({ ctx, input }) =>
-			publishAspiration(ctx.db, ctx.identity, input),
+			publishAspiration(ctx.db, ctx.identity, input.id),
 		),
 	withdraw: protectedProcedure
 		.input(aspirationWithdrawSchema)

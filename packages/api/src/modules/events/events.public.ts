@@ -55,10 +55,7 @@ export {
 	replaceDraftDetails,
 	setEventEvaluationCategory,
 } from "./event-commands";
-export {
-	type OversightEventInput,
-	readEventOversight,
-} from "./event-oversight";
+export { readEventOversight } from "./event-oversight";
 export {
 	closedEventsForScoring,
 	countEventsByCommittee,

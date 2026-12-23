@@ -37,6 +37,7 @@ export const userProfiles = pgTable(
 		passwordResetRequired: boolean("password_reset_required")
 			.default(false)
 			.notNull(),
+		photoObjectKey: text("photo_object_key"),
 		createdAt: timestamp("created_at", { withTimezone: true })
 			.defaultNow()
 			.notNull(),

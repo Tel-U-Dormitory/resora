@@ -237,11 +237,11 @@ function PesertaLuar() {
 	const pilihan = usePilihan(DASAR);
 	const panel = React.useRef(null);
 	const query = useQuery({
-		...trpc.pesertaLuar.list.queryOptions(),
+		...trpc.guestEvent.list.queryOptions(),
 		retry: false,
 	});
 	const bolehBuat = useQuery({
-		...trpc.pesertaLuar.hak.queryOptions(),
+		...trpc.guestEvent.access.queryOptions(),
 		retry: false,
 	}).data?.bolehBuat;
 	const [kata, setKata] = React.useState("");
@@ -255,11 +255,11 @@ function PesertaLuar() {
 		jenis: "hadir",
 		peserta: null,
 	});
-	const segar = [trpc.pesertaLuar.list];
-	const pendaftaran = useAksi(trpc.pesertaLuar.pendaftaran, segar);
-	const batalkan = useAksi(trpc.pesertaLuar.batalkanAcara, segar);
-	const catat = useAksi(trpc.pesertaLuar.koreksi, segar);
-	const keluarkan = useAksi(trpc.pesertaLuar.keluarkan, segar);
+	const segar = [trpc.guestEvent.list];
+	const pendaftaran = useAksi(trpc.guestEvent.setRegistration, segar);
+	const batalkan = useAksi(trpc.guestEvent.cancelEvent, segar);
+	const catat = useAksi(trpc.guestEvent.correctAttendance, segar);
+	const keluarkan = useAksi(trpc.guestEvent.removeGuest, segar);
 	const buat = () => setFormulir({ buka: true, lama: null });
 	useAksiAlamat(DASAR, (aksi) => aksi === "baru" && buat());
 

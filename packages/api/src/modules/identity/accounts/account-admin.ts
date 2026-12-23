@@ -1,9 +1,9 @@
 import { randomBytes } from "node:crypto";
 import { type AuthConfig, createAuth } from "@resora/auth";
 import type { ActiveIdentity } from "@resora/auth/sr-access";
-import type { Database } from "@resora/db";
+import type { Database, DatabaseTransaction } from "@resora/db";
 import { isValidSrAssignment } from "@resora/db/organization";
-import { account, session, user } from "@resora/db/schema/auth";
+import { user } from "@resora/db/schema/auth";
 import {
 	accountAuditLogs,
 	buildings,
@@ -16,27 +16,46 @@ import {
 	userProfiles,
 } from "@resora/db/schema/identity";
 import { srTenurePeriods, srTenureStatus } from "@resora/db/sr-tenure";
+import type { ObjectStorage } from "@resora/storage";
 import { TRPCError } from "@trpc/server";
-import { and, asc, eq, ilike, or, sql } from "drizzle-orm";
+import { and, asc, eq, ilike, ne, or, sql } from "drizzle-orm";
 import type { z } from "zod";
 import { escapeLike } from "../../../utils/database";
+import { fail } from "../../../utils/errors";
+import { deletePhotos, photoUrl } from "../../../utils/inline-photo";
 import {
+	findActiveBuildingByCode,
 	getActiveBuildings,
 	getLiveOperationalIdentity,
 } from "../identity.public";
 import { hasSuperadminPrivilege } from "../identity-policy";
+import { storeProfilePhoto } from "../profile-photo";
 import { createSrAccount } from "../provisioning/sr-account";
 import {
+	type accountIdSchema,
 	archiveAccountSchema,
 	createAccountSchema,
+	type createDitmawaAccountSchema,
 	listAccountsSchema,
-	resetAccountPasswordSchema,
 	updateAccountSchema,
 } from "./account-admin.schema";
+import {
+	createLoginUser,
+	endSessions,
+	findLoginOwners,
+	issueTemporaryPassword,
+	lockIdentityNames,
+	requireAuthConfig,
+} from "./account-credentials";
 
-function requireAdmin(identity: ActiveIdentity | null) {
+export function requireAdmin(identity: ActiveIdentity | null) {
 	if (!hasSuperadminPrivilege(identity))
-		throw new TRPCError({ code: "FORBIDDEN", message: "SUPERADMIN_REQUIRED" });
+		fail("FORBIDDEN", "SUPERADMIN_REQUIRED");
+}
+
+function isUniqueViolation(error: unknown) {
+	const failure = error as { code?: string; cause?: { code?: string } } | null;
+	return failure?.code === "23505" || failure?.cause?.code === "23505";
 }
 
 export async function accountReferences(
@@ -69,19 +88,76 @@ export async function accountReferences(
 	};
 }
 
+const accountRow = {
+	userId: user.id,
+	actor: userProfiles.actor,
+	photoObjectKey: userProfiles.photoObjectKey,
+	updatedAt: userProfiles.updatedAt,
+	tenureStatus: srTenureStatus(user.id),
+	periods: srTenurePeriods(user.id),
+	nim: user.username,
+	name: user.name,
+	email: user.email,
+	departmentCode: srProfiles.departmentCode,
+	department: departments.name,
+	positionCode: srProfiles.positionCode,
+	position: positions.name,
+	buildingCode: buildings.code,
+	building: buildings.name,
+	isActive: userProfiles.isActive,
+	isSuperadmin: sql<boolean>`${systemPrivileges.userId} IS NOT NULL`,
+};
+
+function selectAccounts(tx: Pick<Database, "select">) {
+	return tx
+		.select(accountRow)
+		.from(user)
+		.innerJoin(userProfiles, eq(userProfiles.userId, user.id))
+		.leftJoin(srProfiles, eq(srProfiles.userId, user.id))
+		.leftJoin(departments, eq(departments.code, srProfiles.departmentCode))
+		.leftJoin(positions, eq(positions.code, srProfiles.positionCode))
+		.leftJoin(buildings, eq(buildings.id, srProfiles.buildingId))
+		.leftJoin(
+			systemPrivileges,
+			and(
+				eq(systemPrivileges.userId, user.id),
+				eq(systemPrivileges.privilegeCode, "SUPERADMIN"),
+			),
+		)
+		.$dynamic();
+}
+
+async function presentAccount(
+	storage: ObjectStorage | undefined,
+	{
+		photoObjectKey,
+		...row
+	}: Awaited<ReturnType<typeof selectAccounts>>[number],
+) {
+	return {
+		...row,
+		nim: row.nim ?? "",
+		foto: await photoUrl(storage, photoObjectKey),
+	};
+}
+
 export async function listAccounts(
 	db: Database,
+	storage: ObjectStorage | undefined,
 	identity: ActiveIdentity,
 	input: z.input<typeof listAccountsSchema>,
-	snapshot = false,
 ) {
 	requireAdmin(identity);
 	const data = listAccountsSchema.parse(input);
 	const search = `%${escapeLike(data.search)}%`;
 	const filter = and(
-		eq(userProfiles.actor, "SR"),
+		eq(userProfiles.actor, data.actor),
 		data.search
-			? or(ilike(user.name, search), ilike(user.username, search))
+			? or(
+					ilike(user.name, search),
+					ilike(user.username, search),
+					ilike(user.email, search),
+				)
 			: undefined,
 		data.departmentCode
 			? eq(srProfiles.departmentCode, data.departmentCode)
@@ -90,61 +166,100 @@ export async function listAccounts(
 			? undefined
 			: eq(userProfiles.isActive, data.isActive),
 	);
-	return db.transaction(
+	const [total, rows] = await db.transaction(
 		async (tx) => {
 			const [count] = await tx
 				.select({ total: sql<number>`count(*)::int` })
 				.from(user)
 				.innerJoin(userProfiles, eq(userProfiles.userId, user.id))
-				.innerJoin(srProfiles, eq(srProfiles.userId, user.id))
+				.leftJoin(srProfiles, eq(srProfiles.userId, user.id))
 				.where(filter);
-			const query = tx
-				.select({
-					userId: user.id,
-					updatedAt: userProfiles.updatedAt,
-					tenureStatus: srTenureStatus(user.id),
-					periods: srTenurePeriods(user.id),
-					nim: user.username,
-					name: user.name,
-					email: user.email,
-					departmentCode: srProfiles.departmentCode,
-					department: departments.name,
-					positionCode: srProfiles.positionCode,
-					position: positions.name,
-					buildingCode: buildings.code,
-					building: buildings.name,
-					isActive: userProfiles.isActive,
-					isSuperadmin: sql<boolean>`${systemPrivileges.userId} IS NOT NULL`,
-				})
-				.from(user)
-				.innerJoin(userProfiles, eq(userProfiles.userId, user.id))
-				.innerJoin(srProfiles, eq(srProfiles.userId, user.id))
-				.leftJoin(departments, eq(departments.code, srProfiles.departmentCode))
-				.leftJoin(positions, eq(positions.code, srProfiles.positionCode))
-				.leftJoin(buildings, eq(buildings.id, srProfiles.buildingId))
-				.leftJoin(
-					systemPrivileges,
-					and(
-						eq(systemPrivileges.userId, user.id),
-						eq(systemPrivileges.privilegeCode, "SUPERADMIN"),
-					),
-				)
-				.where(filter)
-				.orderBy(asc(user.username), asc(user.id));
-			const accounts = snapshot
-				? await query
-				: await query
-						.limit(data.pageSize)
-						.offset((data.page - 1) * data.pageSize);
-			return {
-				accounts,
-				total: count?.total ?? 0,
-				page: data.page,
-				pageSize: data.pageSize,
-			};
+			return [
+				count?.total ?? 0,
+				await selectAccounts(tx)
+					.where(filter)
+					.orderBy(asc(user.username), asc(user.id))
+					.limit(data.pageSize)
+					.offset((data.page - 1) * data.pageSize),
+			] as const;
 		},
 		{ accessMode: "read only", isolationLevel: "repeatable read" },
 	);
+	return {
+		accounts: await Promise.all(
+			rows.map((row) => presentAccount(storage, row)),
+		),
+		total,
+		page: data.page,
+		pageSize: data.pageSize,
+	};
+}
+
+/** Satu akun, supaya tautan langsung tetap terbuka walau tidak ada di halaman daftar yang tampil. */
+export async function readAccount(
+	db: Database,
+	storage: ObjectStorage | undefined,
+	identity: ActiveIdentity,
+	{ userId }: z.infer<typeof accountIdSchema>,
+) {
+	requireAdmin(identity);
+	const [row] = await selectAccounts(db).where(
+		and(eq(user.id, userId), ne(userProfiles.actor, "SYSTEM_ADMIN")),
+	);
+	return row ? presentAccount(storage, row) : null;
+}
+
+/** Penugasan SR harus resmi dan semua rujukannya masih aktif. Mengembalikan id gedung. */
+async function requireAssignment(
+	tx: DatabaseTransaction,
+	input: {
+		departmentCode?: string | null;
+		positionCode?: string | null;
+		buildingCode?: string | null;
+	},
+) {
+	const departmentCode = input.departmentCode ?? "";
+	const positionCode = input.positionCode ?? "";
+	if (!isValidSrAssignment(departmentCode, positionCode))
+		fail("BAD_REQUEST", "INVALID_ORGANIZATION_ASSIGNMENT");
+	const [department] = await tx
+		.select()
+		.from(departments)
+		.where(eq(departments.code, departmentCode))
+		.for("share");
+	const [position] = await tx
+		.select()
+		.from(positions)
+		.where(eq(positions.code, positionCode))
+		.for("share");
+	const building = await requireActiveBuilding(tx, input.buildingCode);
+	if (!department?.isActive || !position?.isActive)
+		fail("BAD_REQUEST", "INVALID_OR_INACTIVE_ORGANIZATION_REFERENCE");
+	return building;
+}
+
+async function requireActiveBuilding(
+	tx: DatabaseTransaction,
+	code: string | null | undefined,
+) {
+	const building = code ? await findActiveBuildingByCode(tx, code) : null;
+	return (
+		building?.id ??
+		fail("BAD_REQUEST", "INVALID_OR_INACTIVE_ORGANIZATION_REFERENCE")
+	);
+}
+
+async function requireFreeLogin(
+	tx: DatabaseTransaction,
+	nim: string,
+	email: string,
+	ownUserId?: string,
+) {
+	const owners = await findLoginOwners(tx, nim, email);
+	if (owners.byUsername && owners.byUsername.userId !== ownUserId)
+		fail("CONFLICT", "NIM_EXISTS");
+	if (owners.byEmail && owners.byEmail.userId !== ownUserId)
+		fail("CONFLICT", "EMAIL_EXISTS");
 }
 
 export async function createAccount(
@@ -155,59 +270,20 @@ export async function createAccount(
 ) {
 	requireAdmin(identity);
 	const data = createAccountSchema.parse(input);
-	if (!isValidSrAssignment(data.departmentCode, data.positionCode))
-		throw new TRPCError({
-			code: "BAD_REQUEST",
-			message: "INVALID_ORGANIZATION_ASSIGNMENT",
-		});
-	if (!authConfig) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR" });
+	const config = requireAuthConfig(authConfig);
 	try {
 		return await db.transaction(async (tx) => {
 			requireAdmin(await getLiveOperationalIdentity(tx, identity.userId));
-			// Share the existing CSV lock: normalized identity conflicts are checked before creation.
-			await tx.execute(
-				sql`SELECT pg_advisory_xact_lock(hashtext('resora:sr-csv-provisioning'))`,
-			);
-			const [department] = await tx
-				.select()
-				.from(departments)
-				.where(eq(departments.code, data.departmentCode))
-				.for("share");
-			const [position] = await tx
-				.select()
-				.from(positions)
-				.where(eq(positions.code, data.positionCode))
-				.for("share");
-			const [building] = await tx
-				.select()
-				.from(buildings)
-				.where(eq(buildings.code, data.buildingCode))
-				.for("share");
-			if (!department?.isActive || !position?.isActive || !building?.isActive)
-				throw new TRPCError({
-					code: "BAD_REQUEST",
-					message: "INVALID_OR_INACTIVE_ORGANIZATION_REFERENCE",
-				});
-			const existing = await tx
-				.select({ nim: user.username, email: user.email })
-				.from(user)
-				.where(
-					or(
-						eq(user.username, data.nim),
-						eq(sql`lower(${user.email})`, data.email),
-					),
-				);
-			if (existing.some((row) => row.nim === data.nim))
-				throw new TRPCError({ code: "CONFLICT", message: "NIM_EXISTS" });
-			if (existing.length)
-				throw new TRPCError({ code: "CONFLICT", message: "EMAIL_EXISTS" });
-			const context = await createAuth(authConfig, tx).$context;
+			await lockIdentityNames(tx);
+			const building = await requireAssignment(tx, data);
+			await requireFreeLogin(tx, data.nim, data.email);
+			const context = await createAuth(config, tx).$context;
 			const temporaryPassword = randomBytes(18).toString("base64url");
 			const passwordHash = await context.password.hash(temporaryPassword);
 			const userId = await createSrAccount(
 				tx,
 				context,
-				{ ...data, buildingId: building.id, isActive: true },
+				{ ...data, buildingId: building, isActive: true },
 				passwordHash,
 			);
 			if (data.periodId) {
@@ -216,11 +292,7 @@ export async function createAccount(
 					.from(srPeriods)
 					.where(eq(srPeriods.id, data.periodId))
 					.for("share");
-				if (!period)
-					throw new TRPCError({
-						code: "BAD_REQUEST",
-						message: "PERIOD_NOT_FOUND",
-					});
+				if (!period) fail("BAD_REQUEST", "PERIOD_NOT_FOUND");
 				await tx
 					.insert(srPeriodMemberships)
 					.values({ userId, periodId: period.id });
@@ -249,222 +321,250 @@ export async function createAccount(
 		});
 	} catch (error) {
 		if (error instanceof TRPCError) throw error;
-		const databaseError = error as {
-			code?: string;
-			cause?: { code?: string };
-		} | null;
-		if (
-			databaseError?.code === "23505" ||
-			databaseError?.cause?.code === "23505"
-		)
-			throw new TRPCError({ code: "CONFLICT", message: "NIM_OR_EMAIL_EXISTS" });
+		if (isUniqueViolation(error)) fail("CONFLICT", "NIM_OR_EMAIL_EXISTS");
 		// A lost commit acknowledgement cannot safely be reported as definitely rolled back.
-		throw new TRPCError({
-			code: "INTERNAL_SERVER_ERROR",
-			message: "ACCOUNT_CREATE_OUTCOME_UNCONFIRMED",
-		});
+		fail("INTERNAL_SERVER_ERROR", "ACCOUNT_CREATE_OUTCOME_UNCONFIRMED");
 	}
+}
+
+/** Mengunci akun yang dikelola. Superadmin sistem tidak pernah diubah dari sini. */
+async function lockManagedAccount(tx: DatabaseTransaction, userId: string) {
+	const [target] = await tx
+		.select()
+		.from(userProfiles)
+		.where(
+			and(
+				eq(userProfiles.userId, userId),
+				ne(userProfiles.actor, "SYSTEM_ADMIN"),
+			),
+		)
+		.for("update");
+	return target ?? fail("NOT_FOUND", "SR_ACCOUNT_NOT_FOUND");
 }
 
 export async function resetAccountPassword(
 	db: Database,
 	identity: ActiveIdentity,
 	authConfig: AuthConfig | undefined,
-	input: z.input<typeof resetAccountPasswordSchema>,
+	{ userId }: z.infer<typeof accountIdSchema>,
 ) {
 	requireAdmin(identity);
-	const data = resetAccountPasswordSchema.parse(input);
-	if (!authConfig) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR" });
+	const config = requireAuthConfig(authConfig);
 	return db.transaction(async (tx) => {
 		requireAdmin(await getLiveOperationalIdentity(tx, identity.userId));
-		const [target] = await tx
-			.select({ userId: userProfiles.userId })
-			.from(userProfiles)
-			.where(
-				and(eq(userProfiles.userId, data.userId), eq(userProfiles.actor, "SR")),
-			)
-			.for("update");
-		if (!target)
-			throw new TRPCError({
-				code: "NOT_FOUND",
-				message: "SR_ACCOUNT_NOT_FOUND",
-			});
-		const context = await createAuth(authConfig, tx).$context;
-		const temporaryPassword = randomBytes(18).toString("base64url");
-		const hash = await context.password.hash(temporaryPassword);
-		const updated = await tx
-			.update(account)
-			.set({ password: hash })
-			.where(
-				and(
-					eq(account.userId, data.userId),
-					eq(account.providerId, "credential"),
-				),
-			)
-			.returning({ id: account.id });
-		if (updated.length !== 1)
-			throw new TRPCError({
-				code: "CONFLICT",
-				message: "INVALID_CREDENTIAL_ACCOUNT",
-			});
-		await tx
-			.update(userProfiles)
-			.set({ mustChangePassword: true, passwordResetRequired: true })
-			.where(eq(userProfiles.userId, data.userId));
-		await tx.delete(session).where(eq(session.userId, data.userId));
+		await lockManagedAccount(tx, userId);
+		const temporaryPassword = await issueTemporaryPassword(tx, config, userId);
 		await tx.insert(accountAuditLogs).values({
 			actorUserId: identity.userId,
-			targetUserId: data.userId,
+			targetUserId: userId,
 			action: "PASSWORD_RESET",
 		});
 		return { temporaryPassword };
 	});
 }
 
-// Both actions lock the same profile as password reset and period assignment.
-// Audit and session revocation commit atomically with the account change.
-export async function maintainAccount(
+/** Memindahkan penugasan DT; dititipkan pemanggil karena keanggotaannya milik modul dt. */
+export type MoveDtBuilding = (
+	tx: DatabaseTransaction,
+	actorUserId: string,
+	userId: string,
+	buildingId: string,
+) => Promise<void>;
+
+/** Mengubah atau mengarsipkan akun. Audit dan pencabutan sesi ikut dalam transaksi yang sama. */
+async function maintainAccount(
 	db: Database,
 	identity: ActiveIdentity,
-	input:
-		| z.input<typeof updateAccountSchema>
-		| z.input<typeof archiveAccountSchema>,
-	archive = false,
+	target: { userId: string; expectedUpdatedAt: string },
+	action: "ACCOUNT_UPDATED" | "ACCOUNT_ARCHIVED",
+	/** Mengembalikan perubahan profil dan catatan auditnya. */
+	change: (
+		tx: DatabaseTransaction,
+		before: typeof userProfiles.$inferSelect,
+	) => Promise<{
+		profile: Partial<typeof userProfiles.$inferInsert>;
+		details: Record<string, unknown>;
+	}>,
 ) {
 	requireAdmin(identity);
-	const data = archive
-		? { kind: "archive" as const, ...archiveAccountSchema.parse(input) }
-		: { kind: "edit" as const, ...updateAccountSchema.parse(input) };
 	try {
 		return await db.transaction(async (tx) => {
 			requireAdmin(await getLiveOperationalIdentity(tx, identity.userId));
-			await tx.execute(
-				sql`SELECT pg_advisory_xact_lock(hashtext('resora:sr-csv-provisioning'))`,
-			);
-			const [target] = await tx
-				.select()
-				.from(userProfiles)
-				.where(
-					and(
-						eq(userProfiles.userId, data.userId),
-						eq(userProfiles.actor, "SR"),
-					),
-				)
-				.for("update");
-			if (!target)
-				throw new TRPCError({
-					code: "NOT_FOUND",
-					message: "SR_ACCOUNT_NOT_FOUND",
-				});
-			if (target.updatedAt.toISOString() !== data.expectedUpdatedAt)
-				throw new TRPCError({
-					code: "CONFLICT",
-					message:
-						"Data akun sudah berubah. Perbarui data sebelum mencoba lagi.",
-				});
+			await lockIdentityNames(tx);
+			const before = await lockManagedAccount(tx, target.userId);
+			if (before.updatedAt.toISOString() !== target.expectedUpdatedAt)
+				fail(
+					"CONFLICT",
+					"Data akun sudah berubah. Perbarui data sebelum mencoba lagi.",
+				);
+			const { profile, details } = await change(tx, before);
+			await tx
+				.update(userProfiles)
+				.set({
+					...profile,
+					updatedAt: sql`greatest(clock_timestamp(), ${userProfiles.updatedAt} + interval '1 millisecond')`,
+				})
+				.where(eq(userProfiles.userId, target.userId));
+			await endSessions(tx, target.userId);
+			await tx.insert(accountAuditLogs).values({
+				actorUserId: identity.userId,
+				targetUserId: target.userId,
+				action,
+				details,
+			});
+			return { userId: target.userId, previousPhoto: before.photoObjectKey };
+		});
+	} catch (error) {
+		if (error instanceof TRPCError) throw error;
+		if (isUniqueViolation(error)) fail("CONFLICT", "NIM_OR_EMAIL_EXISTS");
+		fail(
+			"INTERNAL_SERVER_ERROR",
+			"Perubahan belum dapat dipastikan. Perbarui data sebelum mencoba lagi.",
+		);
+	}
+}
+
+export async function updateAccount(
+	db: Database,
+	storage: ObjectStorage | undefined,
+	identity: ActiveIdentity,
+	input: z.input<typeof updateAccountSchema>,
+	moveDtBuilding: MoveDtBuilding,
+) {
+	requireAdmin(identity);
+	const data = updateAccountSchema.parse(input);
+	const { userId } = data;
+	const photoKey =
+		data.foto === null
+			? null
+			: data.foto?.startsWith("data:")
+				? await storeProfilePhoto(storage, userId, data.foto)
+				: undefined;
+	const { previousPhoto } = await maintainAccount(
+		db,
+		identity,
+		data,
+		"ACCOUNT_UPDATED",
+		async (tx, target) => {
 			const [before] = await tx
 				.select({
 					name: user.name,
+					nim: user.username,
 					email: user.email,
 					departmentCode: srProfiles.departmentCode,
 					positionCode: srProfiles.positionCode,
 					buildingId: srProfiles.buildingId,
 				})
 				.from(user)
-				.innerJoin(srProfiles, eq(srProfiles.userId, user.id))
-				.where(eq(user.id, data.userId));
-			if (!before)
-				throw new TRPCError({
-					code: "NOT_FOUND",
-					message: "SR_ACCOUNT_NOT_FOUND",
+				.leftJoin(srProfiles, eq(srProfiles.userId, user.id))
+				.where(eq(user.id, userId));
+			if (!before) fail("NOT_FOUND", "SR_ACCOUNT_NOT_FOUND");
+			const nim = data.nim ?? before.nim ?? "";
+			const assignment: Record<string, unknown> = {};
+			if (target.actor === "SR") {
+				const buildingId = await requireAssignment(tx, data);
+				Object.assign(assignment, {
+					departmentCode: data.departmentCode,
+					positionCode: data.positionCode,
+					buildingId,
 				});
-			if (data.kind === "edit") {
-				if (!isValidSrAssignment(data.departmentCode, data.positionCode))
-					throw new TRPCError({
-						code: "BAD_REQUEST",
-						message: "INVALID_ORGANIZATION_ASSIGNMENT",
-					});
-				const [department] = await tx
-					.select()
-					.from(departments)
-					.where(eq(departments.code, data.departmentCode))
-					.for("share");
-				const [position] = await tx
-					.select()
-					.from(positions)
-					.where(eq(positions.code, data.positionCode))
-					.for("share");
-				const [building] = await tx
-					.select()
-					.from(buildings)
-					.where(eq(buildings.code, data.buildingCode))
-					.for("share");
-				if (!department?.isActive || !position?.isActive || !building?.isActive)
-					throw new TRPCError({
-						code: "BAD_REQUEST",
-						message: "INVALID_OR_INACTIVE_ORGANIZATION_REFERENCE",
-					});
-				const [duplicate] = await tx
-					.select({ id: user.id })
-					.from(user)
-					.where(eq(sql`lower(${user.email})`, data.email));
-				if (duplicate && duplicate.id !== data.userId)
-					throw new TRPCError({ code: "CONFLICT", message: "EMAIL_EXISTS" });
-				await tx
-					.update(user)
-					.set({
-						name: data.name,
-						email: data.email,
-						...(data.email !== before.email ? { emailVerified: false } : {}),
-					})
-					.where(eq(user.id, data.userId));
 				await tx
 					.update(srProfiles)
-					.set({
-						departmentCode: data.departmentCode,
-						positionCode: data.positionCode,
-						buildingId: building.id,
-					})
-					.where(eq(srProfiles.userId, data.userId));
+					.set(assignment)
+					.where(eq(srProfiles.userId, userId));
+			} else if (target.actor === "DT") {
+				const buildingId = await requireActiveBuilding(tx, data.buildingCode);
+				Object.assign(assignment, { buildingId });
+				await moveDtBuilding(tx, identity.userId, userId, buildingId);
 			}
+			await requireFreeLogin(tx, nim, data.email, userId);
 			await tx
-				.update(userProfiles)
+				.update(user)
 				.set({
-					isActive: data.kind === "edit" ? data.isActive : false,
-					updatedAt: sql`greatest(clock_timestamp(), ${userProfiles.updatedAt} + interval '1 millisecond')`,
+					name: data.name,
+					email: data.email,
+					username: nim,
+					displayUsername: nim,
+					...(data.email !== before.email && { emailVerified: false }),
 				})
-				.where(eq(userProfiles.userId, data.userId));
-			await tx.delete(session).where(eq(session.userId, data.userId));
-			await tx.insert(accountAuditLogs).values({
-				actorUserId: identity.userId,
-				targetUserId: data.userId,
-				action: archive ? "ACCOUNT_ARCHIVED" : "ACCOUNT_UPDATED",
+				.where(eq(user.id, userId));
+			return {
+				profile: {
+					isActive: data.isActive,
+					...(photoKey !== undefined && { photoObjectKey: photoKey }),
+				},
 				details: {
 					before: { ...before, isActive: target.isActive },
-					after:
-						data.kind === "edit"
-							? {
-									name: data.name,
-									email: data.email,
-									departmentCode: data.departmentCode,
-									positionCode: data.positionCode,
-									buildingCode: data.buildingCode,
-									isActive: data.isActive,
-								}
-							: { isActive: false },
+					after: {
+						name: data.name,
+						nim,
+						email: data.email,
+						...assignment,
+						isActive: data.isActive,
+					},
 				},
+			};
+		},
+	);
+	if (photoKey !== undefined && previousPhoto && previousPhoto !== photoKey)
+		await deletePhotos(storage, [previousPhoto]);
+	return { userId };
+}
+
+export async function archiveAccount(
+	db: Database,
+	identity: ActiveIdentity,
+	input: z.input<typeof archiveAccountSchema>,
+) {
+	const { userId } = await maintainAccount(
+		db,
+		identity,
+		archiveAccountSchema.parse(input),
+		"ACCOUNT_ARCHIVED",
+		async (_tx, target) => ({
+			profile: { isActive: false },
+			details: {
+				before: { isActive: target.isActive },
+				after: { isActive: false },
+			},
+		}),
+	);
+	return { userId };
+}
+
+export async function createDitmawaAccount(
+	db: Database,
+	identity: ActiveIdentity,
+	authConfig: AuthConfig | undefined,
+	data: z.infer<typeof createDitmawaAccountSchema>,
+) {
+	requireAdmin(identity);
+	const config = requireAuthConfig(authConfig);
+	try {
+		return await db.transaction(async (tx) => {
+			requireAdmin(await getLiveOperationalIdentity(tx, identity.userId));
+			await lockIdentityNames(tx);
+			await requireFreeLogin(tx, data.username, data.email);
+			const userId = await createLoginUser(tx, config, "DITMAWA", {
+				...data,
+				isActive: true,
 			});
-			return { userId: data.userId };
+			const temporaryPassword = await issueTemporaryPassword(
+				tx,
+				config,
+				userId,
+			);
+			await tx.insert(accountAuditLogs).values({
+				actorUserId: identity.userId,
+				targetUserId: userId,
+				action: "ACCOUNT_CREATED",
+				details: { actor: "DITMAWA" },
+			});
+			return { userId, ...data, temporaryPassword };
 		});
 	} catch (error) {
 		if (error instanceof TRPCError) throw error;
-		const failure = error as { code?: string; cause?: { code?: string } };
-		if (failure.code === "23505" || failure.cause?.code === "23505")
-			throw new TRPCError({ code: "CONFLICT", message: "EMAIL_EXISTS" });
-		throw new TRPCError({
-			code: "INTERNAL_SERVER_ERROR",
-			message:
-				"Perubahan belum dapat dipastikan. Perbarui data sebelum mencoba lagi.",
-		});
+		if (isUniqueViolation(error)) fail("CONFLICT", "NIM_OR_EMAIL_EXISTS");
+		fail("INTERNAL_SERVER_ERROR", "ACCOUNT_CREATE_OUTCOME_UNCONFIRMED");
 	}
 }

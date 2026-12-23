@@ -45,7 +45,7 @@ export function HalamanDaftar() {
 	const router = useRouter();
 	const [perangkat] = React.useState(tandaPerangkat);
 	const query = useQuery({
-		...trpc.pesertaLuar.publik.queryOptions({ token, perangkat }),
+		...trpc.guestEvent.publicEvent.queryOptions({ token, perangkat }),
 		staleTime: 0,
 		retry: false,
 	});
@@ -57,7 +57,7 @@ export function HalamanDaftar() {
 	});
 	const [salah, setSalah] = React.useState({});
 	const [galat, setGalat] = React.useState(null);
-	const daftar = useAksi(trpc.pesertaLuar.daftar, [trpc.pesertaLuar.publik], {
+	const daftar = useAksi(trpc.guestEvent.register, [trpc.guestEvent.publicEvent], {
 		onGalat: (pesan) => {
 			const isian = pesan.startsWith("Email")
 				? "email"

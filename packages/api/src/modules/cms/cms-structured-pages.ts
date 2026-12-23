@@ -1,26 +1,24 @@
 import type { ActiveIdentity } from "@resora/auth/sr-access";
-import type { Database, DatabaseTransaction } from "@resora/db";
+import type { Database } from "@resora/db";
 import {
 	cmsStructuredPageAudits,
 	cmsStructuredPages,
 } from "@resora/db/schema/cms";
-import { TRPCError } from "@trpc/server";
 import { and, eq, inArray } from "drizzle-orm";
-import type { z } from "zod";
 import { databaseNow } from "../../utils/database";
-import {
-	canManageCms,
-	getLiveOperationalIdentity,
-	getUserDisplayNames,
-} from "../identity/identity.public";
-import {
-	CMS_STRUCTURED_SECTION_KEYS,
-	type CmsStatus,
-	type CmsStructuredPageSlug,
-	type CmsStructuredSectionKey,
-	type cmsSaveStructuredPageSchema,
-	type cmsStructuredPageTransitionSchema,
+import { fail } from "../../utils/errors";
+import type {
+	CmsStructuredPageSlug,
+	CmsStructuredSectionKey,
+	SaveInformation,
 } from "./cms.contracts";
+import {
+	editCms,
+	editorStamp,
+	publicationChange,
+	readCms,
+	STATUS_ON_SCREEN,
+} from "./cms-editor";
 
 export type StructuredInfoItemDto = {
 	title: string;
@@ -52,54 +50,6 @@ export const STRUCTURED_PAGE_SECTION_MAP: Record<
 	asrama: ["dorm-life", "sr-organization"],
 	"senior-resident": ["sr-roles"],
 };
-
-export const STRUCTURED_SECTION_LABELS: Record<
-	CmsStructuredSectionKey,
-	{ title: string; pageSlug: CmsStructuredPageSlug }
-> = {
-	"dorm-life": { title: "Kehidupan Asrama", pageSlug: "asrama" },
-	"sr-organization": {
-		title: "Organisasi Senior Resident",
-		pageSlug: "asrama",
-	},
-	"sr-roles": { title: "Peran Senior Resident", pageSlug: "senior-resident" },
-};
-
-// Exact approved initial content from landing-page-asrama/src/features/site-content/content.ts.
-// Imported as DRAFT only with ON CONFLICT DO NOTHING so repeated bootstrap never overwrites edits.
-export const DEFAULT_STRUCTURED_PAGES_BOOTSTRAP: ReadonlyArray<{
-	sectionKey: CmsStructuredSectionKey;
-	intro: string;
-	items: ReadonlyArray<StructuredInfoItemDto>;
-}> = [
-	{
-		sectionKey: "dorm-life",
-		intro: "Gambaran kehidupan di Asrama Putra dan Putri Telkom University.",
-		items: [
-			{ title: "Hunian dan fasilitas", text: null },
-			{ title: "Kegiatan penghuni", text: null },
-			{ title: "Kehidupan bersama", text: null },
-		],
-	},
-	{
-		sectionKey: "sr-organization",
-		intro: "Organisasi Senior Resident yang mendampingi kehidupan asrama.",
-		items: [
-			{ title: "Struktur organisasi", text: null },
-			{ title: "Departemen", text: null },
-			{ title: "Senior Resident per gedung", text: null },
-		],
-	},
-	{
-		sectionKey: "sr-roles",
-		intro: "Peran dan tanggung jawab Senior Resident di asrama.",
-		items: [
-			{ title: "Peran Senior Resident", text: null },
-			{ title: "Tanggung jawab", text: null },
-			{ title: "Batasan dan kewenangan", text: null },
-		],
-	},
-];
 
 export function projectPublicStructuredPage(
 	slug: CmsStructuredPageSlug,
@@ -139,250 +89,85 @@ export function projectPublicStructuredPage(
 	};
 }
 
-function precheck(identity: ActiveIdentity) {
-	if (!canManageCms(identity)) {
-		throw new TRPCError({ code: "FORBIDDEN", message: "CMS_ACCESS_DENIED" });
-	}
-}
+const SECTIONS = {
+	kehidupan: "dorm-life",
+	organisasi: "sr-organization",
+	peran: "sr-roles",
+} as const satisfies Record<SaveInformation["nama"], CmsStructuredSectionKey>;
 
-async function requireLiveEditor(
-	tx: DatabaseTransaction,
-	identity: ActiveIdentity,
-) {
-	const live = await getLiveOperationalIdentity(tx, identity.userId);
-	if (!live || !canManageCms(live)) {
-		throw new TRPCError({ code: "FORBIDDEN", message: "CMS_ACCESS_DENIED" });
-	}
-	return live;
-}
-
-export async function listCmsStructuredPages(
-	db: Database,
-	identity: ActiveIdentity,
-) {
-	precheck(identity);
-	return db.transaction(async (tx) => {
-		await requireLiveEditor(tx, identity);
+export function readInformation(db: Database, identity: ActiveIdentity) {
+	return readCms(db, identity, async (tx) => {
 		const rows = await tx.select().from(cmsStructuredPages);
-		const byKey = new Map(rows.map((row) => [row.sectionKey, row]));
-		const editorIds = rows.map((row) => row.updatedByUserId);
-		const names = editorIds.length
-			? await getUserDisplayNames(tx, editorIds)
-			: new Map<string, string>();
-		const items = CMS_STRUCTURED_SECTION_KEYS.map((sectionKey) => {
-			const row = byKey.get(sectionKey);
-			const meta = STRUCTURED_SECTION_LABELS[sectionKey];
+		const stamp = await editorStamp(tx, rows);
+		const read = (name: keyof typeof SECTIONS) => {
+			const row = rows.find((item) => item.sectionKey === SECTIONS[name]);
 			return {
-				sectionKey,
-				label: meta.title,
-				pageSlug: meta.pageSlug,
 				intro: row?.intro ?? "",
-				items: row?.items ?? [],
-				status: (row?.status ?? "DRAFT") as CmsStatus,
-				version: row?.version ?? 0,
-				updatedAt: row?.updatedAt ?? null,
-				publishedAt: row?.publishedAt ?? null,
-				unpublishedAt: row?.unpublishedAt ?? null,
-				updatedByName: row ? (names.get(row.updatedByUserId) ?? null) : null,
+				kartu: (row?.items ?? []).map((item) => ({
+					judul: item.title,
+					teks: item.text ?? "",
+				})),
+				status: STATUS_ON_SCREEN[row?.status ?? "DRAFT"],
+				diubah: row ? stamp(row) : null,
 			};
-		});
-		return { items };
+		};
+		return {
+			kehidupan: read("kehidupan"),
+			organisasi: read("organisasi"),
+			peran: read("peran"),
+		};
 	});
 }
 
-export async function saveCmsStructuredPage(
+export function saveInformation(
 	db: Database,
 	identity: ActiveIdentity,
-	input: z.infer<typeof cmsSaveStructuredPageSchema>,
+	{ nama, isi, status }: SaveInformation,
 ) {
-	precheck(identity);
-	return db.transaction(async (tx) => {
-		const live = await requireLiveEditor(tx, identity);
-		const [existing] = await tx
+	return editCms(db, identity, async (tx, live) => {
+		const sectionKey = SECTIONS[nama];
+		const [page] = await tx
 			.select()
 			.from(cmsStructuredPages)
-			.where(eq(cmsStructuredPages.sectionKey, input.sectionKey))
+			.where(eq(cmsStructuredPages.sectionKey, sectionKey))
 			.for("update");
 		const now = await databaseNow(tx);
-
-		if (!existing) {
-			if (input.expectedVersion !== 0) {
-				throw new TRPCError({
-					code: "CONFLICT",
-					message: "CMS_VERSION_CONFLICT",
-				});
-			}
-			await tx.insert(cmsStructuredPages).values({
-				sectionKey: input.sectionKey,
-				intro: input.intro,
-				items: input.items,
-				status: "DRAFT",
-				version: 1,
-				updatedByUserId: live.userId,
-				createdAt: now,
-				updatedAt: now,
-			});
-			await tx.insert(cmsStructuredPageAudits).values({
-				sectionKey: input.sectionKey,
-				actorUserId: live.userId,
-				action: "CREATED",
-				beforeState: null,
-				afterState: {
-					introLength: input.intro.length,
-					itemCount: input.items.length,
-					status: "DRAFT",
-				},
-				createdAt: now,
-			});
-			return { sectionKey: input.sectionKey, version: 1 };
-		}
-
-		if (existing.version !== input.expectedVersion) {
-			throw new TRPCError({
-				code: "CONFLICT",
-				message: "CMS_VERSION_CONFLICT",
-			});
-		}
-		const nextVersion = existing.version + 1;
+		const change = publicationChange(page, status, live.userId, now);
+		const nextStatus = change.status ?? page?.status ?? "DRAFT";
+		if (
+			nextStatus === "PUBLISHED" &&
+			(!isi.intro || isi.kartu.some((card) => !card.judul))
+		)
+			fail("BAD_REQUEST", "INFORMASI_BELUM_LENGKAP");
+		const values = {
+			...change,
+			intro: isi.intro,
+			items: isi.kartu.map((card) => ({
+				title: card.judul,
+				text: card.teks || null,
+			})),
+			version: (page?.version ?? 0) + 1,
+			updatedByUserId: live.userId,
+			updatedAt: now,
+		};
 		await tx
-			.update(cmsStructuredPages)
-			.set({
-				intro: input.intro,
-				items: input.items,
-				version: nextVersion,
-				updatedByUserId: live.userId,
-				updatedAt: now,
-			})
-			.where(eq(cmsStructuredPages.sectionKey, input.sectionKey));
+			.insert(cmsStructuredPages)
+			.values({ sectionKey, createdAt: now, ...values })
+			.onConflictDoUpdate({
+				target: cmsStructuredPages.sectionKey,
+				set: values,
+			});
 		await tx.insert(cmsStructuredPageAudits).values({
-			sectionKey: input.sectionKey,
+			sectionKey,
 			actorUserId: live.userId,
-			action: "UPDATED",
-			beforeState: {
-				introLength: existing.intro.length,
-				itemCount: existing.items.length,
-				status: existing.status,
-			},
-			afterState: {
-				introLength: input.intro.length,
-				itemCount: input.items.length,
-				status: existing.status,
-			},
+			action: change.action ?? (page ? "UPDATED" : "CREATED"),
+			beforeState: page
+				? { status: page.status, itemCount: page.items.length }
+				: null,
+			afterState: { status: nextStatus, itemCount: isi.kartu.length },
 			createdAt: now,
 		});
-		return { sectionKey: input.sectionKey, version: nextVersion };
-	});
-}
-
-export async function publishCmsStructuredPage(
-	db: Database,
-	identity: ActiveIdentity,
-	input: z.infer<typeof cmsStructuredPageTransitionSchema>,
-) {
-	precheck(identity);
-	return db.transaction(async (tx) => {
-		const live = await requireLiveEditor(tx, identity);
-		const [existing] = await tx
-			.select()
-			.from(cmsStructuredPages)
-			.where(eq(cmsStructuredPages.sectionKey, input.sectionKey))
-			.for("update");
-		if (!existing) {
-			throw new TRPCError({
-				code: "NOT_FOUND",
-				message: "CMS_CONTENT_NOT_FOUND",
-			});
-		}
-		if (existing.version !== input.expectedVersion) {
-			throw new TRPCError({
-				code: "CONFLICT",
-				message: "CMS_VERSION_CONFLICT",
-			});
-		}
-		if (existing.status === "PUBLISHED") {
-			throw new TRPCError({
-				code: "BAD_REQUEST",
-				message: "CMS_TRANSITION_INVALID",
-			});
-		}
-		const now = await databaseNow(tx);
-		const nextVersion = existing.version + 1;
-		await tx
-			.update(cmsStructuredPages)
-			.set({
-				status: "PUBLISHED",
-				publishedAt: now,
-				publishedByUserId: live.userId,
-				firstPublishedAt: existing.firstPublishedAt ?? now,
-				updatedByUserId: live.userId,
-				updatedAt: now,
-				version: nextVersion,
-			})
-			.where(eq(cmsStructuredPages.sectionKey, input.sectionKey));
-		await tx.insert(cmsStructuredPageAudits).values({
-			sectionKey: input.sectionKey,
-			actorUserId: live.userId,
-			action: "PUBLISHED",
-			beforeState: { status: existing.status },
-			afterState: { status: "PUBLISHED" },
-			createdAt: now,
-		});
-		return { sectionKey: input.sectionKey, version: nextVersion };
-	});
-}
-
-export async function unpublishCmsStructuredPage(
-	db: Database,
-	identity: ActiveIdentity,
-	input: z.infer<typeof cmsStructuredPageTransitionSchema>,
-) {
-	precheck(identity);
-	return db.transaction(async (tx) => {
-		const live = await requireLiveEditor(tx, identity);
-		const [existing] = await tx
-			.select()
-			.from(cmsStructuredPages)
-			.where(eq(cmsStructuredPages.sectionKey, input.sectionKey))
-			.for("update");
-		if (!existing) {
-			throw new TRPCError({
-				code: "NOT_FOUND",
-				message: "CMS_CONTENT_NOT_FOUND",
-			});
-		}
-		if (existing.version !== input.expectedVersion) {
-			throw new TRPCError({
-				code: "CONFLICT",
-				message: "CMS_VERSION_CONFLICT",
-			});
-		}
-		if (existing.status !== "PUBLISHED") {
-			throw new TRPCError({
-				code: "BAD_REQUEST",
-				message: "CMS_TRANSITION_INVALID",
-			});
-		}
-		const now = await databaseNow(tx);
-		const nextVersion = existing.version + 1;
-		await tx
-			.update(cmsStructuredPages)
-			.set({
-				status: "UNPUBLISHED",
-				unpublishedAt: now,
-				updatedByUserId: live.userId,
-				updatedAt: now,
-				version: nextVersion,
-			})
-			.where(eq(cmsStructuredPages.sectionKey, input.sectionKey));
-		await tx.insert(cmsStructuredPageAudits).values({
-			sectionKey: input.sectionKey,
-			actorUserId: live.userId,
-			action: "UNPUBLISHED",
-			beforeState: { status: "PUBLISHED" },
-			afterState: { status: "UNPUBLISHED" },
-			createdAt: now,
-		});
-		return { sectionKey: input.sectionKey, version: nextVersion };
+		return {};
 	});
 }
 
@@ -405,51 +190,4 @@ export async function getPublishedStructuredPage(
 			),
 		);
 	return projectPublicStructuredPage(slug, rows);
-}
-
-// Idempotent bootstrap preserving approved landing text/order as DRAFT only.
-// Never overwrites existing editor edits; never executed automatically on active DBs.
-export async function bootstrapCmsStructuredPages(
-	db: Database,
-	actorUserId: string,
-) {
-	return db.transaction(async (tx) => {
-		const now = await databaseNow(tx);
-		let inserted = 0;
-		let skipped = 0;
-		for (const seed of DEFAULT_STRUCTURED_PAGES_BOOTSTRAP) {
-			const rows = await tx
-				.insert(cmsStructuredPages)
-				.values({
-					sectionKey: seed.sectionKey,
-					intro: seed.intro,
-					items: [...seed.items],
-					status: "DRAFT",
-					version: 1,
-					updatedByUserId: actorUserId,
-					createdAt: now,
-					updatedAt: now,
-				})
-				.onConflictDoNothing({ target: cmsStructuredPages.sectionKey })
-				.returning({ sectionKey: cmsStructuredPages.sectionKey });
-			if (rows.length) {
-				inserted++;
-				await tx.insert(cmsStructuredPageAudits).values({
-					sectionKey: seed.sectionKey,
-					actorUserId,
-					action: "BOOTSTRAPPED",
-					beforeState: null,
-					afterState: {
-						introLength: seed.intro.length,
-						itemCount: seed.items.length,
-						status: "DRAFT",
-					},
-					createdAt: now,
-				});
-			} else {
-				skipped++;
-			}
-		}
-		return { inserted, skipped };
-	});
 }

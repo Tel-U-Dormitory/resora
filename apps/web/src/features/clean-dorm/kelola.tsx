@@ -139,8 +139,8 @@ export function FormulirPeriode({ open, lama, onOpenChange }) {
 	const [salah, setSalah] = React.useState({});
 	const [galat, setGalat] = React.useState(null);
 	const simpan = useAksi(
-		trpc.kebersihan.simpanPeriode,
-		[trpc.kebersihan.periode, trpc.kebersihan.lihat, trpc.kebersihan.tugas],
+		trpc.cleanDorm.savePeriod,
+		[trpc.cleanDorm.periods, trpc.cleanDorm.view, trpc.cleanDorm.task],
 		{ onGalat: setGalat },
 	);
 	React.useEffect(() => {
@@ -296,7 +296,7 @@ export function FormulirPeriode({ open, lama, onOpenChange }) {
 export function FormulirKamar({ open, lama, onOpenChange, onSelesai }) {
 	const [nilai, setNilai] = React.useState({ nomor: "", lantai: "" });
 	const [salah, setSalah] = React.useState({});
-	const simpan = useAksi(trpc.kebersihan.simpanKamar, [trpc.kebersihan.lihat], {
+	const simpan = useAksi(trpc.cleanDorm.saveRoom, [trpc.cleanDorm.view], {
 		onGalat: (nomor) => setSalah({ nomor }),
 	});
 	React.useEffect(() => {

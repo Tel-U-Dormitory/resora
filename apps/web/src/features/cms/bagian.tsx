@@ -187,7 +187,7 @@ export function KendaliTerbit({
 	susun,
 }) {
 	const [tanya, setTanya] = React.useState(null);
-	const simpan = useAksi(trpc.situs.simpanLembar, segar);
+	const simpan = useAksi(trpc.cms.savePage, segar);
 	const terbit = status === "TERBIT";
 	async function kirim(statusBaru, pesan) {
 		if (

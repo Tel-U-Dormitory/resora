@@ -76,8 +76,8 @@ export const Hati = ({ isi, size = 26 }) => (
 export function useSuka() {
 	const { access } = useAccess();
 	const queryClient = useQueryClient();
-	const mutasi = useMutation(trpc.beritaAcara.suka.mutationOptions());
-	const kunci = trpc.beritaAcara.list.queryKey();
+	const mutasi = useMutation(trpc.dailyLog.like.mutationOptions());
+	const kunci = trpc.dailyLog.list.queryKey();
 	return async (b, suka) => {
 		if (b.sukaku === suka) return;
 		const namaku = access.session.name;
@@ -402,7 +402,7 @@ export const DaftarKomentar = ({ b, onHapus }) =>
 
 export function TulisKomentar({ b, teks, setTeks }) {
 	const { access } = useAccess();
-	const kirim = useAksi(trpc.beritaAcara.komentar, [trpc.beritaAcara.list]);
+	const kirim = useAksi(trpc.dailyLog.comment, [trpc.dailyLog.list]);
 	async function simpan(event) {
 		event.preventDefault();
 		const isi = teks.trim();
@@ -503,7 +503,7 @@ export function FormulirMomen({ open, onOpenChange, lama, onSelesai }) {
 				};
 	const [nilai, setNilai] = React.useState(awal);
 	const [galat, setGalat] = React.useState(null);
-	const kirim = useAksi(trpc.beritaAcara.simpan, [trpc.beritaAcara.list], {
+	const kirim = useAksi(trpc.dailyLog.save, [trpc.dailyLog.list], {
 		onGalat: setGalat,
 	});
 	React.useEffect(() => {

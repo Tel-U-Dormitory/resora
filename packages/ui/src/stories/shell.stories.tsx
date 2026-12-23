@@ -1,4 +1,5 @@
 import {
+	Bell,
 	CalendarDots,
 	ChartBar,
 	ClipboardText,
@@ -59,8 +60,16 @@ export const BottomNavDanMenuCepat: Story = {
 			<div className="relative min-h-96 bg-[image:var(--rs-band)] p-4">
 				<TopBar
 					title="Beranda"
-					announcementCount={2}
-					onAnnouncementClick={() => undefined}
+					kabar={[
+						{
+							jenis: "INBOX",
+							label: "Inbox",
+							testId: "top-inbox",
+							icon: <Bell size={20} />,
+							jumlah: 2,
+						},
+					]}
+					onKabar={() => undefined}
 					accountSlot={<Badge tone="info">SR</Badge>}
 				/>
 				<Card className="mt-4">
@@ -162,8 +171,16 @@ export const RailDanTopBarDesktop: Story = {
 						{ label: "Penilaian" },
 					]}
 					contextSlot={<Badge tone="info">Periode 2026/2027</Badge>}
-					announcementCount={1}
-					onAnnouncementClick={() => undefined}
+					kabar={[
+						{
+							jenis: "INBOX",
+							label: "Inbox",
+							testId: "top-inbox",
+							icon: <Bell size={20} />,
+							jumlah: 1,
+						},
+					]}
+					onKabar={() => undefined}
 					accountSlot={
 						<Button variant="secondary" size="sm">
 							Akun saya

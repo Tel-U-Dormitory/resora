@@ -42,7 +42,6 @@ function makeSession(
 		canManageAspiration: false,
 		canAccessDailyLog: false,
 		canWriteDailyLog: false,
-		canOverseeDailyLog: false,
 		isSuperadmin: false,
 	};
 
@@ -81,7 +80,6 @@ const FIXTURES = {
 		canSubmitAspiration: true,
 		canAccessDailyLog: true,
 		canWriteDailyLog: true,
-		canOverseeDailyLog: true,
 	}),
 	inti: makeSession({
 		actor: "SR",
@@ -92,7 +90,6 @@ const FIXTURES = {
 		canSubmitAspiration: true,
 		canAccessDailyLog: true,
 		canWriteDailyLog: true,
-		canOverseeDailyLog: true,
 	}),
 	hco: makeSession({
 		actor: "SR",
@@ -129,9 +126,12 @@ const FIXTURES = {
 	dt: makeSession({
 		actor: "DT",
 		canSubmitAspiration: true,
+		canAccessDailyLog: true,
+		canWriteDailyLog: true,
 	}),
 	ditmawa: makeSession({
 		actor: "DITMAWA",
+		canAccessDailyLog: true,
 	}),
 	superadmin: makeSession({
 		actor: "SYSTEM_ADMIN",
@@ -148,7 +148,6 @@ const FIXTURES = {
 		canManageCms: true,
 		canManageAspiration: true,
 		canAccessDailyLog: true,
-		canOverseeDailyLog: true,
 	}),
 };
 
@@ -168,11 +167,11 @@ describe("RBAC single-source matrix", () => {
 
 		expect(
 			getQuickActions(resolveAccess(FIXTURES.kadep)).map((a) => a.id),
-		).toContain("buat-pengumuman");
+		).toContain("kirim-broadcast");
 
 		expect(
 			getQuickActions(resolveAccess(FIXTURES.dt)).map((a) => a.id),
-		).toEqual(["scan", "kirim-aspirasi"]);
+		).toEqual(["scan", "tulis-ba", "kirim-aspirasi", "keanggotaan-dt"]);
 
 		expect(getQuickActions(resolveAccess(FIXTURES.ditmawa))).toEqual([]);
 		expect(getQuickActions(resolveAccess(FIXTURES.superadmin))).toEqual([]);

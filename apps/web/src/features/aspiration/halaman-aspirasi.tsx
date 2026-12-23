@@ -93,7 +93,7 @@ function Aspirasi() {
 	const pilihan = usePilihan(DASAR);
 	const panel = React.useRef(null);
 	const query = useQuery({
-		...(mengelola ? trpc.aspirasi.kelola : trpc.aspirasi.terbit).queryOptions(),
+		...(mengelola ? trpc.aspiration.managed : trpc.aspiration.published).queryOptions(),
 		retry: false,
 	});
 	const [tab, setTab] = React.useState("ANTREAN");
@@ -101,13 +101,13 @@ function Aspirasi() {
 	const [jenis, setJenis] = React.useState("");
 	const [formulir, setFormulir] = React.useState(false);
 	const [lembar, setLembar] = React.useState(null);
-	const data = [trpc.aspirasi.kelola, trpc.aspirasi.terbit];
-	const status = useAksi(trpc.aspirasi.status, data);
-	const catat = useAksi(trpc.aspirasi.catat, data);
-	const sensitif = useAksi(trpc.aspirasi.sensitif, data);
-	const susun = useAksi(trpc.aspirasi.susun, data);
-	const terbitkan = useAksi(trpc.aspirasi.terbitkan, data);
-	const tarik = useAksi(trpc.aspirasi.tarik, data);
+	const data = [trpc.aspiration.managed, trpc.aspiration.published];
+	const status = useAksi(trpc.aspiration.changeStatus, data);
+	const catat = useAksi(trpc.aspiration.note, data);
+	const sensitif = useAksi(trpc.aspiration.toggleSensitivity, data);
+	const susun = useAksi(trpc.aspiration.draft, data);
+	const terbitkan = useAksi(trpc.aspiration.publish, data);
+	const tarik = useAksi(trpc.aspiration.withdraw, data);
 	const kirim = () => setFormulir(true);
 	useAksiAlamat(DASAR, (aksi) => aksi === "baru" && bolehKirim && kirim());
 

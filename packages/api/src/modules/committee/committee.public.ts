@@ -8,7 +8,7 @@ import {
 	DEFAULT_COMMITTEE_POSITION_CATALOG,
 } from "@resora/db/schema/committee";
 import { TRPCError } from "@trpc/server";
-import { and, asc, eq, inArray } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray } from "drizzle-orm";
 
 export {
 	type BonusPosition,
@@ -112,4 +112,25 @@ export async function listCommitteesForUsers(
 		)
 		.where(inArray(committeeMembers.userId, [...new Set(userIds)]))
 		.orderBy(asc(committees.name), asc(committeeDivisions.name));
+}
+
+/** Kepanitiaan terakhir yang memuat pengguna. */
+export async function readLatestMembership(
+	db: Database,
+	userId: string,
+	since: Date,
+) {
+	const [row] = await db
+		.select({ id: committees.id, name: committees.name })
+		.from(committeeMembers)
+		.innerJoin(committees, eq(committees.id, committeeMembers.committeeId))
+		.where(
+			and(
+				eq(committeeMembers.userId, userId),
+				gte(committees.updatedAt, since),
+			),
+		)
+		.orderBy(desc(committees.updatedAt))
+		.limit(1);
+	return row ?? null;
 }

@@ -6,56 +6,6 @@ export const CMS_MAX_VIDEO_DURATION_SECONDS = 300; // 5 minutes
 export const CMS_MAX_ACTIVITY_VIDEOS = 3;
 export const CMS_VIDEO_HEADER_INSPECT_BYTES = 64 * 1024; // 64 KB bounded head read
 
-const YOUTUBE_ID_REGEX = /^[A-Za-z0-9_-]{11}$/;
-const ALLOWED_YOUTUBE_HOSTS = new Set([
-	"youtube.com",
-	"www.youtube.com",
-	"m.youtube.com",
-	"youtu.be",
-]);
-
-/**
- * Strictly parses an admin-entered YouTube URL and returns the normalized 11-char ID.
- * Rejects arbitrary HTML/iframe/script, lookalike hosts, unsupported providers, and credentials.
- */
-export function parseYouTubeVideoId(rawInput: string): string | null {
-	const trimmed = rawInput.trim();
-	if (!trimmed || /[\s<>"'`]/.test(trimmed)) return null;
-	let url: URL;
-	try {
-		url = new URL(trimmed);
-	} catch {
-		return null;
-	}
-	if (url.protocol !== "https:" && url.protocol !== "http:") return null;
-	if (url.username || url.password) return null;
-	const host = url.hostname.toLowerCase();
-	if (!ALLOWED_YOUTUBE_HOSTS.has(host)) return null;
-
-	let candidate: string | null = null;
-	if (host === "youtu.be") {
-		const segments = url.pathname.split("/").filter(Boolean);
-		if (segments.length === 1) candidate = segments[0] ?? null;
-	} else if (url.pathname === "/watch") {
-		candidate = url.searchParams.get("v");
-	} else {
-		const segments = url.pathname.split("/").filter(Boolean);
-		if (segments.length === 2 && segments[0] === "shorts") {
-			candidate = segments[1] ?? null;
-		}
-	}
-
-	if (!candidate || !YOUTUBE_ID_REGEX.test(candidate)) return null;
-	return candidate;
-}
-
-export function buildTrustedYouTubeEmbedUrl(youtubeId: string): string {
-	if (!YOUTUBE_ID_REGEX.test(youtubeId)) {
-		throw new Error("CMS_YOUTUBE_URL_INVALID");
-	}
-	return `https://www.youtube-nocookie.com/embed/${youtubeId}?rel=0&modestbranding=1`;
-}
-
 const APPROVED_MP4_BRANDS = new Set([
 	"isom",
 	"iso2",

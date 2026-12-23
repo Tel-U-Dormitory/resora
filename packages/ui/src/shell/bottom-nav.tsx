@@ -548,7 +548,7 @@ export function BottomNav({
 								const lewati = sudahSentuh.current && e.detail > 0;
 								sudahSentuh.current = false;
 								if (!lewati)
-									langsung
+									langsung && semuaLayanan
 										? semuaLayanan.onSelect()
 										: setMenuOpen((prev) => !prev);
 							}}

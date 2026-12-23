@@ -744,7 +744,7 @@ function Ditmawa() {
 	const [periodeId, setPeriodeId] = useIngatan("ditmawa-periode", undefined);
 	const [kebersihanId, setKebersihanId] = React.useState();
 	const query = useQuery({
-		...trpc.ditmawa.ringkasan.queryOptions({ periodeId, kebersihanId }),
+		...trpc.dashboard.ditmawaSummary.queryOptions({ periodeId, kebersihanId }),
 		retry: false,
 		placeholderData: keepPreviousData,
 	});

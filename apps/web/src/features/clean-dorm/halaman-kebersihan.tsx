@@ -78,16 +78,16 @@ function Kebersihan() {
 		if (kelola && tujuan && tujuan !== gedung) setGedung(tujuan);
 	}, [pilihan.id]);
 	const query = useQuery({
-		...trpc.kebersihan.lihat.queryOptions({ gedung, periodeId }),
+		...trpc.cleanDorm.view.queryOptions({ gedung, periodeId }),
 		placeholderData: (lama) => lama,
 		retry: false,
 	});
 	const periodeQuery = useQuery({
-		...trpc.kebersihan.periode.queryOptions(),
+		...trpc.cleanDorm.periods.queryOptions(),
 		enabled: kelola,
 		retry: false,
 	});
-	const aktifkan = useAksi(trpc.kebersihan.aktifKamar, [trpc.kebersihan.lihat]);
+	const aktifkan = useAksi(trpc.cleanDorm.setRoomActive, [trpc.cleanDorm.view]);
 	const buatPeriode = () => setFormPeriode({ buka: true, lama: null });
 	useAksiAlamat(DASAR, (aksi) => aksi === "periode" && kelola && buatPeriode());
 

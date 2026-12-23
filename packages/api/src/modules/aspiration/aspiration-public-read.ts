@@ -1,6 +1,6 @@
 import type { Database } from "@resora/db";
 import { aspirations } from "@resora/db/schema/aspiration";
-import { and, count, desc, eq } from "drizzle-orm";
+import { and, count, desc, eq, gte } from "drizzle-orm";
 import type { z } from "zod";
 import {
 	ASPIRATION_CATEGORIES,
@@ -59,4 +59,26 @@ export async function listPublishedAspirations(
 		}),
 		total: total?.value ?? 0,
 	};
+}
+
+/** Tanggapan terbaru yang sudah diterbitkan. */
+export async function readLatestPublishedAspiration(db: Database, since: Date) {
+	const [row] = await db
+		.select({
+			id: aspirations.id,
+			body: aspirations.publicBody,
+			publishedAt: aspirations.publishedAt,
+		})
+		.from(aspirations)
+		.where(
+			and(
+				eq(aspirations.publicationStatus, "PUBLISHED"),
+				gte(aspirations.publishedAt, since),
+			),
+		)
+		.orderBy(desc(aspirations.publishedAt), desc(aspirations.id))
+		.limit(1);
+	return row?.publishedAt
+		? { id: row.id, body: row.body ?? "", publishedAt: row.publishedAt }
+		: null;
 }

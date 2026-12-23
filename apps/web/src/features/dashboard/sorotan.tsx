@@ -28,7 +28,7 @@ export function Sorotan({ userId, tetap, className, kepala }) {
 	const router = useRouter();
 	const kunci = `resora-sorotan:${userId}`;
 	const query = useQuery({
-		...trpc.beranda.sorotan.queryOptions(),
+		...trpc.dashboard.highlights.queryOptions(),
 		retry: false,
 	});
 	const tanda = useTandaBaca(userId);

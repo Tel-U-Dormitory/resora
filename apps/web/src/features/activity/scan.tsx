@@ -32,7 +32,7 @@ export function useScanTamu(aktif) {
 		hasPermission(access, "attendance.scan");
 	const diminta = useSearchParams().get("peserta");
 	const query = useQuery({
-		...trpc.pesertaLuar.list.queryOptions(),
+		...trpc.guestEvent.list.queryOptions(),
 		enabled: boleh && aktif,
 		retry: false,
 	});
@@ -41,7 +41,7 @@ export function useScanTamu(aktif) {
 	const d = kegiatan.find((x) => x.id === pilih) ?? kegiatan[0] ?? null;
 	const [hasil, setHasil] = React.useState(null);
 	const terakhir = React.useRef({ isi: null, waktu: 0 });
-	const aksi = useAksi(trpc.pesertaLuar.scan, [trpc.pesertaLuar.list], {
+	const aksi = useAksi(trpc.guestEvent.scan, [trpc.guestEvent.list], {
 		onGalat: (pesan) => setHasil({ hasil: "GALAT", pesan, no: Date.now() }),
 	});
 	async function baca(isi, cara = "QR") {

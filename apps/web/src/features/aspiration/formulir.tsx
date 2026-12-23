@@ -36,12 +36,12 @@ export function FormulirAspirasi({ open, onOpenChange }) {
 	const [galat, setGalat] = React.useState(null);
 	const [terkirim, setTerkirim] = React.useState(false);
 	const kuota = useQuery({
-		...trpc.aspirasi.kuota.queryOptions(),
+		...trpc.aspiration.quota.queryOptions(),
 		enabled: open,
 	});
 	const kirim = useAksi(
-		trpc.aspirasi.kirim,
-		[trpc.aspirasi.kuota, trpc.aspirasi.kelola],
+		trpc.aspiration.submit,
+		[trpc.aspiration.quota, trpc.aspiration.managed],
 		{ onGalat: setGalat },
 	);
 	React.useEffect(() => {

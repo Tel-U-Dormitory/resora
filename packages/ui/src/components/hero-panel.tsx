@@ -121,9 +121,7 @@ export function HeroPanel({
 								<span className="truncate">{eyebrow}</span>
 							</span>
 						)}
-						<Title className="rs-text-hero max-w-full">
-							{title}
-						</Title>
+						<Title className="rs-text-hero max-w-full">{title}</Title>
 						{note && (
 							<p
 								className="rs-text-support max-w-[44ch] opacity-90"

@@ -301,10 +301,14 @@ const root = resolve(import.meta.dir, "../../../../../../../..");
 			api = await caller();
 			const session = await api.identity.session();
 			expect(session?.mustChangePassword).toBe(false);
-			const profile = await api.identity.profile();
-			expect(profile.actor).toBe("SYSTEM_ADMIN");
-			for (const field of ["nim", "department", "position", "building"])
-				expect(profile).not.toHaveProperty(field);
+			const profile = await api.identity.myProfile();
+			expect(profile.role).toBe("Superadmin");
+			expect(profile).toMatchObject({
+				department: null,
+				position: null,
+				building: null,
+				kodeIdentitas: null,
+			});
 		});
 
 		test("SR fixtures still login; dedicated admin can create/list SR through SA02 and never grants admin implicitly", async () => {

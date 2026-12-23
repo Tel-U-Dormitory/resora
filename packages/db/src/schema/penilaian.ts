@@ -29,7 +29,10 @@ export const publicFormRateLimits = pgTable(
 	(t) => [
 		primaryKey({ columns: [t.kind, t.clientKey] }),
 		index("public_form_rate_limits_expiry_idx").on(t.kind, t.expiresAt),
-		check("public_form_rate_limits_kind", sql`${t.kind} IN ('read', 'submit')`),
+		check(
+			"public_form_rate_limits_kind",
+			sql`${t.kind} IN ('read', 'submit', 'register')`,
+		),
 		check("public_form_rate_limits_count", sql`${t.count} BETWEEN 1 AND 60`),
 	],
 ).enableRLS();

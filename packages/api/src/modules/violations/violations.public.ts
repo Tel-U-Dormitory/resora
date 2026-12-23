@@ -1,5 +1,2 @@
 // Server-only read operations for other modules. Callers enforce their own authorization.
-export {
-	readViolationAggregate,
-	type ViolationAggregateInput,
-} from "./violations-oversight";
+export { readViolationAggregate } from "./violations-oversight";

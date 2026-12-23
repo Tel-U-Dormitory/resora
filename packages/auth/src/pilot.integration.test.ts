@@ -99,7 +99,10 @@ test("auth integration guard rejects remote and ordinary application targets", (
 			expect(Boolean(sessionCookie)).toBe(true);
 			return sessionCookie;
 		};
-		const rpc = async (sessionCookie?: string, path = "privateData") => {
+		const rpc = async (
+			sessionCookie?: string,
+			path = "identity.profilePhotos",
+		) => {
 			const response = await fetch(`${base}/trpc/${path}`, {
 				headers: sessionCookie ? { cookie: sessionCookie } : {},
 			});

@@ -1,6 +1,12 @@
 // Server-only read operations for other modules. Callers enforce their own authorization.
+
+export { enforcePublicFormLimit } from "./forms/public-rate-limit";
 export { assertEvaluationDateUnlocked } from "./penilaian-bonus";
-export { readFinalEvaluationAggregate } from "./penilaian-oversight";
+export {
+	readFinalEvaluationAggregate,
+	readLatestOwnResult,
+	readOwnFeedbackCount,
+} from "./penilaian-oversight";
 export {
 	listScheduledPeriodIds,
 	reconcileActivePeriod,

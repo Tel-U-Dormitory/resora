@@ -34,7 +34,11 @@ export {
 	reviewExcuseRequest,
 	submitExcuseRequest,
 } from "./attendance-excuse.service";
-export { readAttendanceAggregate } from "./attendance-oversight";
+export {
+	countAttendanceByEvent,
+	readAttendanceAggregate,
+	readLatestExcuseDecision,
+} from "./attendance-oversight";
 export { checkIn } from "./check-in/check-in";
 export {
 	codeWindow,

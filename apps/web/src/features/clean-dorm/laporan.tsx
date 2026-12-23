@@ -69,11 +69,11 @@ function IsiLaporan({ k, periode, aksiKamar, onKirim }) {
 	const [simpanan, setSimpanan] = React.useState(
 		k.laporan ? "tersimpan" : "kosong",
 	);
-	const draf = useAksi(trpc.kebersihan.draf, [trpc.kebersihan.lihat]);
-	const kirim = useAksi(trpc.kebersihan.kirim, [
-		trpc.kebersihan.lihat,
-		trpc.kebersihan.periode,
-		trpc.kebersihan.tugas,
+	const draf = useAksi(trpc.cleanDorm.saveDraft, [trpc.cleanDorm.view]);
+	const kirim = useAksi(trpc.cleanDorm.submit, [
+		trpc.cleanDorm.view,
+		trpc.cleanDorm.periods,
+		trpc.cleanDorm.task,
 	]);
 	const tunda = React.useRef({ jam: null, isi: null });
 	const simpanDraf = () => {

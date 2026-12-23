@@ -51,7 +51,7 @@ export function FormulirPelanggaran({
 	const [alasan, setAlasan] = React.useState("");
 	const [salah, setSalah] = React.useState({});
 	const [galat, setGalat] = React.useState(null);
-	const simpan = useAksi(trpc.pelanggaran.simpan, [trpc.pelanggaran.list], {
+	const simpan = useAksi(trpc.pelanggaran.simpan, [trpc.violations.list], {
 		onGalat: setGalat,
 	});
 	React.useEffect(() => {

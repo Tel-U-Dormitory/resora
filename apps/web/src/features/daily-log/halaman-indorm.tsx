@@ -74,7 +74,7 @@ function BeritaAcara() {
 	const panel = React.useRef(null);
 	const gulir = React.useRef(0);
 	const query = useQuery({
-		...trpc.beritaAcara.list.queryOptions(),
+		...trpc.dailyLog.list.queryOptions(),
 		retry: false,
 	});
 	const [tab, setTab] = React.useState("LINIMASA");
@@ -87,9 +87,9 @@ function BeritaAcara() {
 	const [hapus, setHapus] = React.useState({ buka: false });
 	const [teks, setTeks] = React.useState("");
 	const suka = useSuka();
-	const hapusMomen = useAksi(trpc.beritaAcara.hapus, [trpc.beritaAcara.list]);
-	const hapusKomentar = useAksi(trpc.beritaAcara.hapusKomentar, [
-		trpc.beritaAcara.list,
+	const hapusMomen = useAksi(trpc.dailyLog.remove, [trpc.dailyLog.list]);
+	const hapusKomentar = useAksi(trpc.dailyLog.removeComment, [
+		trpc.dailyLog.list,
 	]);
 	const buat = () => setFormulir({ buka: true, lama: null });
 	useAksiAlamat(DASAR, (aksi) => aksi === "baru" && bolehTulis && buat());

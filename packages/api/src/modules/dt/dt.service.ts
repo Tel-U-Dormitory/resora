@@ -1,1286 +1,637 @@
 import type { AuthConfig } from "@resora/auth";
-import { type ActiveIdentity, getDtAccessStatus } from "@resora/auth/sr-access";
+import type { ActiveIdentity } from "@resora/auth/sr-access";
 import type { Database, DatabaseTransaction } from "@resora/db";
 import {
+	type DtAuditAction,
 	dtAssignmentHistories,
 	dtAudits,
 	dtMemberships,
 } from "@resora/db/schema/dt";
-import { TRPCError } from "@trpc/server";
-import { and, desc, eq, gte, inArray, isNull, lte, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, isNull, ne } from "drizzle-orm";
 import type { z } from "zod";
+import { databaseNow } from "../../utils/database";
+import { daysBetween, jakartaDate } from "../../utils/date";
+import { fail } from "../../utils/errors";
 import {
-	findExistingIdentityByNimOrEmail,
-	getActiveBuilding,
-	getActiveBuildings,
-	getDtAccountIdentities,
-	getLiveOperationalIdentity,
+	authorizedTransaction,
+	canManageDt,
+	deactivateDtAccount,
+	findActiveBuildingByCode,
+	getDtAccounts,
 	getUserDisplayNames,
-	hasSuperadminPrivilege,
-	issueDtTemporaryPassword,
-	provisionDtUser,
-	revokeUserSessions,
+	issueTemporaryPassword,
+	readBuildingDirectory,
+	requireAuthConfig,
+	saveDtAccount,
 } from "../identity/identity.public";
 import {
-	type activateDtMembershipSchema,
-	type adminCreateDtAccountSchema,
-	type archiveDtMembershipSchema,
-	computeEffectiveDtStatus,
-	type endDtMembershipSchema,
-	type extendDtPeriodSchema,
-	jakartaTodayDateString,
-	type listDtMembersSchema,
-	type registerDtCandidateSchema,
-	type rejectDtCandidateSchema,
-	type updateDtAssignmentSchema,
+	type assignMemberSchema,
+	type DtState,
+	dtState,
+	type extendMemberSchema,
+	type memberReasonSchema,
+	type saveCandidateSchema,
 } from "./dt.contracts";
-import { authorizeDtManager } from "./dt-policy";
 
-function requireManager(identity: ActiveIdentity | null | undefined) {
-	if (!authorizeDtManager(identity)) {
-		throw new TRPCError({ code: "FORBIDDEN", message: "DT_ACCESS_DENIED" });
-	}
-}
+type Membership = typeof dtMemberships.$inferSelect;
+type Audit = typeof dtAudits.$inferSelect;
+type Buildings = Awaited<ReturnType<typeof readBuildingDirectory>>;
 
-async function lockMembership(
-	tx: DatabaseTransaction,
-	membershipId: string,
-	mode: "share" | "update" = "update",
-) {
-	const [row] = await tx
-		.select()
-		.from(dtMemberships)
-		.where(eq(dtMemberships.id, membershipId))
-		.for(mode);
-	if (!row) {
-		throw new TRPCError({
-			code: "NOT_FOUND",
-			message: "DT_MEMBERSHIP_NOT_FOUND",
-		});
-	}
-	return row;
-}
+// ---------- Membaca ----------
 
-async function validateBuildingReference(
-	tx: DatabaseTransaction,
-	buildingId: string | null | undefined,
-) {
-	if (!buildingId) {
-		throw new TRPCError({
-			code: "BAD_REQUEST",
-			message: "DT_BUILDING_REQUIRED",
-		});
-	}
-	const bldg = await getActiveBuilding(tx, buildingId, true);
-	if (!bldg) {
-		throw new TRPCError({
-			code: "BAD_REQUEST",
-			message: "DT_INVALID_BUILDING",
-		});
-	}
-	return bldg.id;
-}
-
-function assignmentSnapshot(row: {
-	buildingId: string | null;
-	workProgram: string | null;
-}) {
-	return {
-		buildingId: row.buildingId,
-		workProgram: row.workProgram,
+function historyLabel(audit: Audit, buildings: Buildings) {
+	const labels: Record<DtAuditAction, string> = {
+		CANDIDATE_REGISTERED: "Didaftarkan sebagai calon",
+		CANDIDATE_UPDATED: "Data calon diubah",
+		MEMBERSHIP_ACTIVATED: "Diaktifkan",
+		MEMBERSHIP_REJECTED: "Ditolak",
+		PERIOD_EXTENDED: "Masa diperpanjang",
+		MEMBERSHIP_ENDED: "Keanggotaan diakhiri",
+		MEMBERSHIP_ARCHIVED: "Diarsipkan",
+		ASSIGNMENT_UPDATED: "Program kerja diubah",
+		PASSWORD_RESET: "Kata sandi direset",
 	};
+	const building = audit.afterState?.buildingId;
+	if (
+		audit.action === "ASSIGNMENT_UPDATED" &&
+		building !== audit.beforeState?.buildingId
+	)
+		return `Dipindah ke ${buildings.get(String(building))?.name ?? "gedung lain"}`;
+	return labels[audit.action];
 }
 
-async function withManagerWrite<T>(
-	db: Database,
-	identity: ActiveIdentity,
-	membershipId: string | null,
-	action: (
-		tx: DatabaseTransaction,
-		live: ActiveIdentity,
-		existing: typeof dtMemberships.$inferSelect | null,
-	) => Promise<T>,
+/** Kejadian yang alasannya diketik pengelola; sisanya alasan bawaan sistem. */
+const WITH_REASON: ReadonlySet<DtAuditAction> = new Set([
+	"MEMBERSHIP_REJECTED",
+	"PERIOD_EXTENDED",
+	"MEMBERSHIP_ENDED",
+	"MEMBERSHIP_ARCHIVED",
+	"ASSIGNMENT_UPDATED",
+]);
+
+async function presentMembers(
+	tx: DatabaseTransaction,
+	rows: readonly Membership[],
 ) {
-	requireManager(identity);
-	try {
-		return await db.transaction(async (tx) => {
-			const existing = membershipId
-				? await lockMembership(tx, membershipId, "update")
-				: null;
-			const live = await getLiveOperationalIdentity(tx, identity.userId);
-			requireManager(live);
-			if (!live) {
-				throw new TRPCError({ code: "FORBIDDEN", message: "DT_ACCESS_DENIED" });
-			}
-			return await action(tx, live, existing);
-		});
-	} catch (error) {
-		if (error instanceof TRPCError) throw error;
-		const failure = error as { code?: string; cause?: { code?: string } };
-		const code = failure.code ?? failure.cause?.code;
-		if (code === "23505") {
-			throw new TRPCError({ code: "CONFLICT", message: "DT_DUPLICATE_STATE" });
-		}
-		throw new TRPCError({
-			code: "INTERNAL_SERVER_ERROR",
-			message: "DT_REQUEST_FAILED",
-		});
-	}
-}
-
-export async function getDtReferences(db: Database, identity: ActiveIdentity) {
-	requireManager(identity);
-	const buildings = await getActiveBuildings(db);
-	return { buildings };
-}
-
-export type EnrichedDtMembership = {
-	id: string;
-	userId: string;
-	name: string;
-	nim: string;
-	email: string;
-	accountActive: boolean;
-	periodName: string;
-	status: typeof dtMemberships.$inferSelect.status;
-	effectiveStatus: ReturnType<typeof computeEffectiveDtStatus>;
-	startsOn: string | null;
-	endsOn: string | null;
-	buildingId: string | null;
-	buildingCode: string | null;
-	buildingName: string | null;
-	workProgram: string | null;
-	registrationNotes: string;
-	decisionReason: string | null;
-	endedReason: string | null;
-	reviewedAt: Date | null;
-	endedAt: Date | null;
-	archivedAt: Date | null;
-	createdAt: Date;
-	updatedAt: Date;
-};
-
-export async function enrichDtMemberships(
-	db: Database | DatabaseTransaction,
-	rows: (typeof dtMemberships.$inferSelect)[],
-): Promise<EnrichedDtMembership[]> {
 	if (!rows.length) return [];
-	const [accounts, buildings] = await Promise.all([
-		getDtAccountIdentities(
-			db,
-			rows.map((r) => r.userId),
+	const [accounts, buildings, audits] = await Promise.all([
+		getDtAccounts(
+			tx,
+			rows.map((row) => row.userId),
 		),
-		getActiveBuildings(db),
+		readBuildingDirectory(tx),
+		tx
+			.select()
+			.from(dtAudits)
+			.where(
+				inArray(
+					dtAudits.membershipId,
+					rows.map((row) => row.id),
+				),
+			)
+			.orderBy(desc(dtAudits.createdAt)),
 	]);
-	const accountById = new Map(accounts.map((a) => [a.userId, a]));
-	const bldgById = new Map(buildings.map((b) => [b.id, b]));
-	const today = jakartaTodayDateString();
+	const names = await getUserDisplayNames(
+		tx,
+		audits.map((audit) => audit.actorUserId),
+	);
+	const history = Map.groupBy(audits, (audit) => audit.membershipId);
+	const today = jakartaDate();
 	return rows.map((row) => {
-		const account = accountById.get(row.userId);
-		const bldg = row.buildingId ? bldgById.get(row.buildingId) : undefined;
+		const account = accounts.get(row.userId);
+		const building = buildings.get(row.buildingId ?? "");
+		// Calon lama bisa belum punya tanggal.
+		const registeredOn = jakartaDate(row.createdAt);
+		const akhir = row.endsOn ?? registeredOn;
 		return {
 			id: row.id,
 			userId: row.userId,
-			name: account?.name ?? "Pengguna tidak ditemukan",
+			nama: account?.name ?? "",
 			nim: account?.nim ?? "",
 			email: account?.email ?? "",
-			accountActive: account?.isActive ?? false,
-			periodName: row.periodName,
-			status: row.status,
-			effectiveStatus: computeEffectiveDtStatus(row, today),
-			startsOn: row.startsOn,
-			endsOn: row.endsOn,
-			buildingId: row.buildingId,
-			buildingCode: bldg?.code ?? null,
-			buildingName: bldg?.name ?? null,
-			workProgram: row.workProgram,
-			registrationNotes: row.registrationNotes,
-			decisionReason: row.decisionReason,
-			endedReason: row.endedReason,
-			reviewedAt: row.reviewedAt,
-			endedAt: row.endedAt,
-			archivedAt: row.archivedAt,
-			createdAt: row.createdAt,
-			updatedAt: row.updatedAt,
+			gedung: building?.code ?? "",
+			gedungNama: building?.name ?? "",
+			program: row.workProgram ?? "",
+			periode: row.periodName,
+			mulai: row.startsOn ?? registeredOn,
+			akhir,
+			catatan: row.registrationNotes,
+			keadaan: dtState(row, today),
+			arsip: row.status === "ARCHIVED",
+			sisaHari: daysBetween(today, akhir),
+			riwayat: (history.get(row.id) ?? []).map((audit) => ({
+				apa: historyLabel(audit, buildings),
+				oleh: names.get(audit.actorUserId) ?? null,
+				waktu: audit.createdAt.toISOString(),
+				catatan: WITH_REASON.has(audit.action) ? audit.reason : null,
+			})),
 		};
 	});
 }
 
-export async function listDtMembers(
-	db: Database,
-	identity: ActiveIdentity,
-	input: z.infer<typeof listDtMembersSchema>,
-) {
-	requireManager(identity);
-	const rows = await db
-		.select()
-		.from(dtMemberships)
-		.orderBy(desc(dtMemberships.createdAt), desc(dtMemberships.id));
-	const enriched = await enrichDtMemberships(db, rows);
-
-	const periodOptions = [
-		...new Set(enriched.map((item) => item.periodName)),
-	].sort((a, b) => a.localeCompare(b, "id"));
-
-	const searchTerm = input.search.trim().toLowerCase();
-	const filtered = enriched.filter((item) => {
-		if (
-			searchTerm &&
-			!`${item.name} ${item.nim} ${item.email} ${item.workProgram ?? ""}`
-				.toLowerCase()
-				.includes(searchTerm)
-		) {
-			return false;
-		}
-		if (input.periodName && item.periodName !== input.periodName) {
-			return false;
-		}
-		if (input.buildingId && item.buildingId !== input.buildingId) {
-			return false;
-		}
-		if (input.status && item.effectiveStatus !== input.status) {
-			return false;
-		}
-		return true;
+export function listMembers(db: Database, identity: ActiveIdentity) {
+	return authorizedTransaction(db, identity.userId, canManageDt, async (tx) => {
+		const members = await presentMembers(
+			tx,
+			await tx.select().from(dtMemberships),
+		);
+		return members.sort((a, b) => a.nama.localeCompare(b.nama, "id"));
 	});
-
-	const counts = {
-		total: enriched.length,
-		candidate: enriched.filter((i) => i.effectiveStatus === "CANDIDATE").length,
-		active: enriched.filter((i) => i.effectiveStatus === "ACTIVE").length,
-		expired: enriched.filter((i) => i.effectiveStatus === "EXPIRED").length,
-		ended: enriched.filter((i) => i.effectiveStatus === "ENDED").length,
-		rejected: enriched.filter((i) => i.effectiveStatus === "REJECTED").length,
-		archived: enriched.filter((i) => i.effectiveStatus === "ARCHIVED").length,
-	};
-
-	return {
-		items: filtered.slice(input.offset, input.offset + input.limit),
-		total: filtered.length,
-		counts,
-		periodOptions,
-	};
 }
 
-export async function getDtMembershipCore(
-	db: Database | DatabaseTransaction,
-	membershipId: string,
-) {
-	const [row] = await db
-		.select()
-		.from(dtMemberships)
-		.where(eq(dtMemberships.id, membershipId));
-	if (!row) {
-		throw new TRPCError({
-			code: "NOT_FOUND",
-			message: "DT_MEMBERSHIP_NOT_FOUND",
-		});
-	}
-	const [enriched] = await enrichDtMemberships(db, [row]);
-	if (!enriched) {
-		throw new TRPCError({
-			code: "NOT_FOUND",
-			message: "DT_MEMBERSHIP_NOT_FOUND",
-		});
-	}
-	const [assignments, audits, buildings, userPeriods] = await Promise.all([
-		db
-			.select()
-			.from(dtAssignmentHistories)
-			.where(eq(dtAssignmentHistories.membershipId, membershipId))
-			.orderBy(desc(dtAssignmentHistories.effectiveFrom)),
-		db
-			.select()
-			.from(dtAudits)
-			.where(eq(dtAudits.membershipId, membershipId))
-			.orderBy(desc(dtAudits.createdAt)),
-		getActiveBuildings(db),
-		db
-			.select()
-			.from(dtMemberships)
-			.where(eq(dtMemberships.userId, row.userId))
-			.orderBy(desc(dtMemberships.createdAt)),
-	]);
-
-	const actorIds = [
-		row.registeredByUserId,
-		row.reviewedByUserId,
-		row.endedByUserId,
-		row.archivedByUserId,
-		...assignments.map((a) => a.assignedByUserId),
-		...audits.map((a) => a.actorUserId),
-	].filter((id): id is string => Boolean(id));
-	const actorNames = await getUserDisplayNames(db, actorIds);
-	const bldgById = new Map(buildings.map((b) => [b.id, b.name]));
-	const today = jakartaTodayDateString();
-
-	return {
-		membership: {
-			...enriched,
-			registeredByName: actorNames.get(row.registeredByUserId) ?? "Pengelola",
-			reviewedByName: row.reviewedByUserId
-				? (actorNames.get(row.reviewedByUserId) ?? "Pengelola")
-				: null,
-			endedByName: row.endedByUserId
-				? (actorNames.get(row.endedByUserId) ?? "Pengelola")
-				: null,
-			archivedByName: row.archivedByUserId
-				? (actorNames.get(row.archivedByUserId) ?? "Pengelola")
-				: null,
-		},
-		assignmentHistory: assignments.map((a) => ({
-			id: a.id,
-			buildingId: a.buildingId,
-			buildingName: a.buildingId ? (bldgById.get(a.buildingId) ?? null) : null,
-			workProgram: a.workProgram,
-			reason: a.reason,
-			assignedByName: actorNames.get(a.assignedByUserId) ?? "Pengelola",
-			effectiveFrom: a.effectiveFrom,
-			effectiveTo: a.effectiveTo,
-		})),
-		periodHistory: userPeriods.map((p) => ({
-			id: p.id,
-			periodName: p.periodName,
-			status: p.status,
-			effectiveStatus: computeEffectiveDtStatus(p, today),
-			startsOn: p.startsOn,
-			endsOn: p.endsOn,
-			buildingName: p.buildingId ? (bldgById.get(p.buildingId) ?? null) : null,
-			workProgram: p.workProgram,
-			createdAt: p.createdAt,
-		})),
-		audits: audits.map((a) => ({
-			id: a.id,
-			action: a.action,
-			reason: a.reason,
-			actorName: actorNames.get(a.actorUserId) ?? "Pengelola",
-			beforeState: a.beforeState,
-			afterState: a.afterState,
-			createdAt: a.createdAt,
-		})),
-	};
-}
-
-export async function getOwnDtMembershipRecords(db: Database, userId: string) {
-	const memberships = await db
-		.select()
-		.from(dtMemberships)
-		.where(eq(dtMemberships.userId, userId))
-		.orderBy(desc(dtMemberships.createdAt));
-	const enriched = await enrichDtMemberships(db, memberships);
-	const assignments = await db
-		.select()
-		.from(dtAssignmentHistories)
-		.where(eq(dtAssignmentHistories.userId, userId))
-		.orderBy(desc(dtAssignmentHistories.effectiveFrom));
-	const buildings = await getActiveBuildings(db);
-	const bldgById = new Map(buildings.map((b) => [b.id, b.name]));
-	return {
-		memberships: enriched,
-		assignmentHistory: assignments.map((a) => ({
-			id: a.id,
-			membershipId: a.membershipId,
-			buildingId: a.buildingId,
-			buildingName: a.buildingId ? (bldgById.get(a.buildingId) ?? null) : null,
-			workProgram: a.workProgram,
-			reason: a.reason,
-			effectiveFrom: a.effectiveFrom,
-			effectiveTo: a.effectiveTo,
-		})),
-	};
-}
-
-export async function registerDtCandidate(
-	db: Database,
-	identity: ActiveIdentity,
-	authConfig: AuthConfig | undefined,
-	input: z.infer<typeof registerDtCandidateSchema>,
-) {
-	if (!authConfig) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR" });
-	return withManagerWrite(db, identity, null, async (tx, live) => {
-		await tx.execute(
-			sql`SELECT pg_advisory_xact_lock(hashtext('resora:dt-provisioning'))`,
-		);
-		const validBuildingId = await validateBuildingReference(
-			tx,
-			input.buildingId,
-		);
-		const matches = await findExistingIdentityByNimOrEmail(
-			tx,
-			input.nim,
-			input.email,
-		);
-		let targetUserId: string | null = null;
-		const nimMatch = matches.find((row) => row.nim === input.nim);
-		const emailMatch = matches.find(
-			(row) => row.email.toLowerCase() === input.email,
-		);
-		if (nimMatch) {
-			if (nimMatch.actor !== "DT") {
-				throw new TRPCError({
-					code: "CONFLICT",
-					message: "DT_NIM_USED_BY_OTHER_ACTOR",
-				});
-			}
-			if (emailMatch && emailMatch.userId !== nimMatch.userId) {
-				throw new TRPCError({
-					code: "CONFLICT",
-					message: "DT_EMAIL_EXISTS",
-				});
-			}
-			const existingOpen = await tx
-				.select({ id: dtMemberships.id, status: dtMemberships.status })
+/** Keanggotaan terakhir milik sendiri. */
+export function ownMembership(db: Database, identity: ActiveIdentity) {
+	return authorizedTransaction(
+		db,
+		identity.userId,
+		() => true,
+		async (tx, live) => {
+			const rows = await tx
+				.select()
 				.from(dtMemberships)
-				.where(eq(dtMemberships.userId, nimMatch.userId));
-			if (
-				existingOpen.some(
-					(m) => m.status === "CANDIDATE" || m.status === "ACTIVE",
-				)
-			) {
-				throw new TRPCError({
-					code: "CONFLICT",
-					message: "DT_ACTIVE_OR_CANDIDATE_EXISTS",
-				});
-			}
-			targetUserId = nimMatch.userId;
-		} else {
-			if (emailMatch) {
-				throw new TRPCError({
-					code: "CONFLICT",
-					message: "DT_EMAIL_EXISTS",
-				});
-			}
-			targetUserId = await provisionDtUser(tx, authConfig, {
-				name: input.name,
-				nim: input.nim,
-				email: input.email,
-			});
-		}
-
-		const [created] = await tx
-			.insert(dtMemberships)
-			.values({
-				userId: targetUserId,
-				periodName: input.periodName,
-				status: "CANDIDATE",
-				departmentCode: null,
-				buildingId: validBuildingId,
-				workProgram: input.workProgram ?? null,
-				registrationNotes: input.registrationNotes,
-				registeredByUserId: live.userId,
-			})
-			.returning();
-		if (!created) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR" });
-
-		await tx.insert(dtAudits).values({
-			membershipId: created.id,
-			targetUserId,
-			actorUserId: live.userId,
-			action: "CANDIDATE_REGISTERED",
-			reason: "Pendaftaran calon anggota DT",
-			beforeState: null,
-			afterState: {
-				status: created.status,
-				periodName: created.periodName,
-				...assignmentSnapshot(created),
-			},
-		});
-
-		return { membershipId: created.id, userId: targetUserId };
-	});
-}
-
-function requireSuperadmin(identity: ActiveIdentity | null | undefined) {
-	if (!hasSuperadminPrivilege(identity)) {
-		throw new TRPCError({ code: "FORBIDDEN", message: "SUPERADMIN_REQUIRED" });
-	}
-}
-
-/**
- * SUPERADMIN-only: membuat akun DT baru dan keanggotaan ACTIVE secara atomik
- * (tanpa tahap calon). NIM/email yang sudah dipakai ditolak; DT lama yang
- * didaftarkan ulang tetap melalui alur Pengelola DT.
- */
-export async function adminCreateDtAccount(
-	db: Database,
-	identity: ActiveIdentity,
-	authConfig: AuthConfig | undefined,
-	input: z.infer<typeof adminCreateDtAccountSchema>,
-) {
-	requireSuperadmin(identity);
-	if (!authConfig) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR" });
-	try {
-		return await db.transaction(async (tx) => {
-			const live = await getLiveOperationalIdentity(tx, identity.userId);
-			requireSuperadmin(live);
-			if (!live) {
-				throw new TRPCError({
-					code: "FORBIDDEN",
-					message: "SUPERADMIN_REQUIRED",
-				});
-			}
-			await tx.execute(
-				sql`SELECT pg_advisory_xact_lock(hashtext('resora:dt-provisioning'))`,
-			);
-			const validBuildingId = await validateBuildingReference(
-				tx,
-				input.buildingId,
-			);
-			const matches = await findExistingIdentityByNimOrEmail(
-				tx,
-				input.nim,
-				input.email,
-			);
-			if (matches.some((row) => row.nim === input.nim)) {
-				throw new TRPCError({ code: "CONFLICT", message: "DT_NIM_EXISTS" });
-			}
-			if (matches.length) {
-				throw new TRPCError({ code: "CONFLICT", message: "DT_EMAIL_EXISTS" });
-			}
-			const userId = await provisionDtUser(tx, authConfig, {
-				name: input.name,
-				nim: input.nim,
-				email: input.email,
-			});
-			const { temporaryPassword } = await issueDtTemporaryPassword(
-				tx,
-				authConfig,
-				userId,
-				false,
-			);
-			const now = new Date();
-			const reason = "Pembuatan akun DT oleh SUPERADMIN";
-			const [created] = await tx
-				.insert(dtMemberships)
-				.values({
-					userId,
-					periodName: input.periodName,
-					status: "ACTIVE",
-					startsOn: input.startsOn,
-					endsOn: input.endsOn,
-					departmentCode: null,
-					buildingId: validBuildingId,
-					workProgram: input.workProgram ?? null,
-					registrationNotes: "",
-					registeredByUserId: live.userId,
-					reviewedByUserId: live.userId,
-					reviewedAt: now,
-					decisionReason: reason,
-				})
-				.returning();
-			if (!created) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR" });
-			await tx.insert(dtAssignmentHistories).values({
-				membershipId: created.id,
-				userId,
-				departmentCode: null,
-				buildingId: validBuildingId,
-				workProgram: created.workProgram,
-				reason,
-				assignedByUserId: live.userId,
-				effectiveFrom: now,
-			});
-			await tx.insert(dtAudits).values({
-				membershipId: created.id,
-				targetUserId: userId,
-				actorUserId: live.userId,
-				action: "MEMBERSHIP_ACTIVATED",
-				reason,
-				beforeState: null,
-				afterState: {
-					status: created.status,
-					periodName: created.periodName,
-					startsOn: created.startsOn,
-					endsOn: created.endsOn,
-					...assignmentSnapshot(created),
-				},
-			});
-			// Returned once after commit; never stored.
+				.where(eq(dtMemberships.userId, live.userId))
+				.orderBy(desc(dtMemberships.createdAt))
+				.limit(1);
+			const [member] = await presentMembers(tx, rows);
+			if (!member) return null;
+			const { catatan: _catatan, email: _email, riwayat, ...own } = member;
+			// Alasan dan catatan pengelola tidak ikut dibuka.
 			return {
-				membershipId: created.id,
-				userId,
-				name: input.name,
-				nim: input.nim,
-				email: input.email,
-				temporaryPassword,
-			};
-		});
-	} catch (error) {
-		if (error instanceof TRPCError) throw error;
-		const failure = error as { code?: string; cause?: { code?: string } };
-		if ((failure.code ?? failure.cause?.code) === "23505") {
-			throw new TRPCError({
-				code: "CONFLICT",
-				message: "DT_NIM_OR_EMAIL_EXISTS",
-			});
-		}
-		throw new TRPCError({
-			code: "INTERNAL_SERVER_ERROR",
-			message: "ACCOUNT_CREATE_OUTCOME_UNCONFIRMED",
-		});
-	}
-}
-
-export async function activateDtMembership(
-	db: Database,
-	identity: ActiveIdentity,
-	authConfig: AuthConfig | undefined,
-	input: z.infer<typeof activateDtMembershipSchema>,
-) {
-	if (!authConfig) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR" });
-	return withManagerWrite(
-		db,
-		identity,
-		input.membershipId,
-		async (tx, live, existing) => {
-			if (!existing) {
-				throw new TRPCError({
-					code: "NOT_FOUND",
-					message: "DT_MEMBERSHIP_NOT_FOUND",
-				});
-			}
-			if (existing.status !== "CANDIDATE") {
-				throw new TRPCError({
-					code: "CONFLICT",
-					message: "DT_NOT_CANDIDATE",
-				});
-			}
-			const nextBldg =
-				input.buildingId !== undefined ? input.buildingId : existing.buildingId;
-			const nextWorkProgram =
-				input.workProgram !== undefined
-					? input.workProgram
-					: existing.workProgram;
-			const validBuildingId = await validateBuildingReference(tx, nextBldg);
-			const nextPeriodName = input.periodName ?? existing.periodName;
-			const now = new Date();
-
-			const { temporaryPassword } = await issueDtTemporaryPassword(
-				tx,
-				authConfig,
-				existing.userId,
-				false,
-			);
-
-			const [updated] = await tx
-				.update(dtMemberships)
-				.set({
-					status: "ACTIVE",
-					periodName: nextPeriodName,
-					startsOn: input.startsOn,
-					endsOn: input.endsOn,
-					departmentCode: null,
-					buildingId: validBuildingId,
-					workProgram: nextWorkProgram ?? null,
-					reviewedByUserId: live.userId,
-					reviewedAt: now,
-					decisionReason: input.reason,
-				})
-				.where(eq(dtMemberships.id, existing.id))
-				.returning();
-			if (!updated) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR" });
-
-			await tx.insert(dtAssignmentHistories).values({
-				membershipId: updated.id,
-				userId: existing.userId,
-				departmentCode: null,
-				buildingId: validBuildingId,
-				workProgram: nextWorkProgram ?? null,
-				reason: input.reason,
-				assignedByUserId: live.userId,
-				effectiveFrom: now,
-			});
-
-			await tx.insert(dtAudits).values({
-				membershipId: updated.id,
-				targetUserId: existing.userId,
-				actorUserId: live.userId,
-				action: "MEMBERSHIP_ACTIVATED",
-				reason: input.reason,
-				beforeState: {
-					status: existing.status,
-					periodName: existing.periodName,
-				},
-				afterState: {
-					status: updated.status,
-					periodName: updated.periodName,
-					startsOn: updated.startsOn,
-					endsOn: updated.endsOn,
-					...assignmentSnapshot(updated),
-				},
-			});
-
-			const [account] = await getDtAccountIdentities(tx, [existing.userId]);
-			return {
-				membershipId: updated.id,
-				name: account?.name ?? "",
-				nim: account?.nim ?? "",
-				email: account?.email ?? "",
-				temporaryPassword,
+				...own,
+				riwayat: riwayat.map(({ apa, waktu }) => ({ apa, waktu })),
 			};
 		},
 	);
 }
 
-export async function rejectDtCandidate(
-	db: Database,
-	identity: ActiveIdentity,
-	input: z.infer<typeof rejectDtCandidateSchema>,
-) {
-	return withManagerWrite(
-		db,
-		identity,
-		input.membershipId,
-		async (tx, live, existing) => {
-			if (!existing) {
-				throw new TRPCError({
-					code: "NOT_FOUND",
-					message: "DT_MEMBERSHIP_NOT_FOUND",
-				});
-			}
-			if (existing.status !== "CANDIDATE") {
-				throw new TRPCError({
-					code: "CONFLICT",
-					message: "DT_NOT_CANDIDATE",
-				});
-			}
-			const now = new Date();
-			const [updated] = await tx
-				.update(dtMemberships)
-				.set({
-					status: "REJECTED",
-					reviewedByUserId: live.userId,
-					reviewedAt: now,
-					decisionReason: input.reason,
-				})
-				.where(eq(dtMemberships.id, existing.id))
-				.returning();
-			if (!updated) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR" });
-
-			await tx.insert(dtAudits).values({
-				membershipId: updated.id,
-				targetUserId: existing.userId,
-				actorUserId: live.userId,
-				action: "MEMBERSHIP_REJECTED",
-				reason: input.reason,
-				beforeState: { status: existing.status },
-				afterState: { status: updated.status },
-			});
-			return { membershipId: updated.id };
-		},
-	);
-}
-
-export async function extendDtPeriod(
-	db: Database,
-	identity: ActiveIdentity,
-	input: z.infer<typeof extendDtPeriodSchema>,
-) {
-	return withManagerWrite(
-		db,
-		identity,
-		input.membershipId,
-		async (tx, live, existing) => {
-			if (!existing) {
-				throw new TRPCError({
-					code: "NOT_FOUND",
-					message: "DT_MEMBERSHIP_NOT_FOUND",
-				});
-			}
-			if (existing.status !== "ACTIVE" || !existing.endsOn) {
-				throw new TRPCError({
-					code: "CONFLICT",
-					message: "DT_NOT_EXTENDABLE",
-				});
-			}
-			if (input.endsOn <= existing.endsOn) {
-				throw new TRPCError({
-					code: "BAD_REQUEST",
-					message: "DT_PERIOD_MUST_EXTEND",
-				});
-			}
-			const nextPeriodName = input.periodName ?? existing.periodName;
-			const [updated] = await tx
-				.update(dtMemberships)
-				.set({
-					endsOn: input.endsOn,
-					periodName: nextPeriodName,
-				})
-				.where(eq(dtMemberships.id, existing.id))
-				.returning();
-			if (!updated) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR" });
-
-			await tx.insert(dtAudits).values({
-				membershipId: updated.id,
-				targetUserId: existing.userId,
-				actorUserId: live.userId,
-				action: "PERIOD_EXTENDED",
-				reason: input.reason,
-				beforeState: {
-					periodName: existing.periodName,
-					endsOn: existing.endsOn,
-				},
-				afterState: {
-					periodName: updated.periodName,
-					endsOn: updated.endsOn,
-				},
-			});
-			return { membershipId: updated.id, endsOn: updated.endsOn };
-		},
-	);
-}
-
-export async function endDtMembership(
-	db: Database,
-	identity: ActiveIdentity,
-	input: z.infer<typeof endDtMembershipSchema>,
-) {
-	return withManagerWrite(
-		db,
-		identity,
-		input.membershipId,
-		async (tx, live, existing) => {
-			if (!existing) {
-				throw new TRPCError({
-					code: "NOT_FOUND",
-					message: "DT_MEMBERSHIP_NOT_FOUND",
-				});
-			}
-			if (existing.status !== "ACTIVE") {
-				throw new TRPCError({
-					code: "CONFLICT",
-					message: "DT_NOT_ACTIVE",
-				});
-			}
-			const now = new Date();
-			const [updated] = await tx
-				.update(dtMemberships)
-				.set({
-					status: "ENDED",
-					endedByUserId: live.userId,
-					endedAt: now,
-					endedReason: input.reason,
-				})
-				.where(eq(dtMemberships.id, existing.id))
-				.returning();
-			if (!updated) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR" });
-
-			await tx
-				.update(dtAssignmentHistories)
-				.set({ effectiveTo: now })
-				.where(
-					and(
-						eq(dtAssignmentHistories.membershipId, existing.id),
-						isNull(dtAssignmentHistories.effectiveTo),
-					),
-				);
-
-			await revokeUserSessions(tx, existing.userId);
-
-			await tx.insert(dtAudits).values({
-				membershipId: updated.id,
-				targetUserId: existing.userId,
-				actorUserId: live.userId,
-				action: "MEMBERSHIP_ENDED",
-				reason: input.reason,
-				beforeState: {
-					status: existing.status,
-					endsOn: existing.endsOn,
-				},
-				afterState: {
-					status: updated.status,
-					endedAt: now.toISOString(),
-				},
-			});
-			return { membershipId: updated.id };
-		},
-	);
-}
-
-export async function archiveDtMembership(
-	db: Database,
-	identity: ActiveIdentity,
-	input: z.infer<typeof archiveDtMembershipSchema>,
-) {
-	return withManagerWrite(
-		db,
-		identity,
-		input.membershipId,
-		async (tx, live, existing) => {
-			if (!existing) {
-				throw new TRPCError({
-					code: "NOT_FOUND",
-					message: "DT_MEMBERSHIP_NOT_FOUND",
-				});
-			}
-			const effective = computeEffectiveDtStatus(existing);
-			if (
-				effective !== "ENDED" &&
-				effective !== "EXPIRED" &&
-				effective !== "REJECTED"
-			) {
-				throw new TRPCError({
-					code: "CONFLICT",
-					message: "DT_ARCHIVE_REQUIRES_INACTIVE",
-				});
-			}
-			const now = new Date();
-			const [updated] = await tx
-				.update(dtMemberships)
-				.set({
-					status: "ARCHIVED",
-					archivedByUserId: live.userId,
-					archivedAt: now,
-					...(existing.status === "ACTIVE"
-						? {
-								endedByUserId: live.userId,
-								endedAt: now,
-								endedReason: input.reason,
-							}
-						: {}),
-				})
-				.where(eq(dtMemberships.id, existing.id))
-				.returning();
-			if (!updated) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR" });
-
-			await tx
-				.update(dtAssignmentHistories)
-				.set({ effectiveTo: now })
-				.where(
-					and(
-						eq(dtAssignmentHistories.membershipId, existing.id),
-						isNull(dtAssignmentHistories.effectiveTo),
-					),
-				);
-
-			await revokeUserSessions(tx, existing.userId);
-
-			await tx.insert(dtAudits).values({
-				membershipId: updated.id,
-				targetUserId: existing.userId,
-				actorUserId: live.userId,
-				action: "MEMBERSHIP_ARCHIVED",
-				reason: input.reason,
-				beforeState: { status: existing.status, effectiveStatus: effective },
-				afterState: { status: updated.status, archivedAt: now.toISOString() },
-			});
-			return { membershipId: updated.id };
-		},
-	);
-}
-
-export async function updateDtAssignment(
-	db: Database,
-	identity: ActiveIdentity,
-	input: z.infer<typeof updateDtAssignmentSchema>,
-) {
-	return withManagerWrite(
-		db,
-		identity,
-		input.membershipId,
-		async (tx, live, existing) => {
-			if (!existing) {
-				throw new TRPCError({
-					code: "NOT_FOUND",
-					message: "DT_MEMBERSHIP_NOT_FOUND",
-				});
-			}
-			if (existing.status !== "ACTIVE") {
-				throw new TRPCError({
-					code: "CONFLICT",
-					message: "DT_NOT_ACTIVE",
-				});
-			}
-			const nextBldg =
-				input.buildingId !== undefined ? input.buildingId : existing.buildingId;
-			const nextWorkProgram =
-				input.workProgram !== undefined
-					? input.workProgram
-					: existing.workProgram;
-			const validBuildingId = await validateBuildingReference(tx, nextBldg);
-			const now = new Date();
-
-			await tx
-				.update(dtAssignmentHistories)
-				.set({ effectiveTo: now })
-				.where(
-					and(
-						eq(dtAssignmentHistories.membershipId, existing.id),
-						isNull(dtAssignmentHistories.effectiveTo),
-					),
-				);
-
-			await tx.insert(dtAssignmentHistories).values({
-				membershipId: existing.id,
-				userId: existing.userId,
-				departmentCode: null,
-				buildingId: validBuildingId,
-				workProgram: nextWorkProgram ?? null,
-				reason: input.reason,
-				assignedByUserId: live.userId,
-				effectiveFrom: now,
-			});
-
-			const [updated] = await tx
-				.update(dtMemberships)
-				.set({
-					departmentCode: null,
-					buildingId: validBuildingId,
-					workProgram: nextWorkProgram ?? null,
-				})
-				.where(eq(dtMemberships.id, existing.id))
-				.returning();
-			if (!updated) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR" });
-
-			await tx.insert(dtAudits).values({
-				membershipId: updated.id,
-				targetUserId: existing.userId,
-				actorUserId: live.userId,
-				action: "ASSIGNMENT_UPDATED",
-				reason: input.reason,
-				beforeState: assignmentSnapshot(existing),
-				afterState: assignmentSnapshot(updated),
-			});
-			return { membershipId: updated.id };
-		},
-	);
-}
-
-export async function resetDtPassword(
-	db: Database,
-	identity: ActiveIdentity,
-	authConfig: AuthConfig | undefined,
-	membershipId: string,
-) {
-	if (!authConfig) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR" });
-	return withManagerWrite(
-		db,
-		identity,
-		membershipId,
-		async (tx, live, existing) => {
-			if (!existing) {
-				throw new TRPCError({
-					code: "NOT_FOUND",
-					message: "DT_MEMBERSHIP_NOT_FOUND",
-				});
-			}
-			if (existing.status !== "ACTIVE") {
-				throw new TRPCError({
-					code: "CONFLICT",
-					message: "DT_NOT_ACTIVE",
-				});
-			}
-			const { temporaryPassword } = await issueDtTemporaryPassword(
-				tx,
-				authConfig,
-				existing.userId,
-				true,
-			);
-			await tx.insert(dtAudits).values({
-				membershipId: existing.id,
-				targetUserId: existing.userId,
-				actorUserId: live.userId,
-				action: "PASSWORD_RESET",
-				reason: "Reset password akun DT oleh pengelola",
-				beforeState: null,
-				afterState: { reset: true },
-			});
-			const [account] = await getDtAccountIdentities(tx, [existing.userId]);
-			return {
-				membershipId: existing.id,
-				name: account?.name ?? "",
-				nim: account?.nim ?? "",
-				email: account?.email ?? "",
-				temporaryPassword,
-			};
-		},
-	);
-}
-
-export type ActiveDtCandidate = {
-	userId: string;
-	nim: string;
-	name: string;
-	periodName: string;
-	departmentCode: string | null;
-	buildingId: string | null;
-	buildingCode: string | null;
-	buildingName: string | null;
-	workProgram: string | null;
-};
-
-export async function readActiveDtDirectory(
-	db: Database | DatabaseTransaction,
-	lock = false,
-	userId?: string,
-): Promise<ActiveDtCandidate[]> {
-	const today = sql`(statement_timestamp() AT TIME ZONE 'Asia/Jakarta')::date`;
-	const query = db
-		.select({
-			userId: dtMemberships.userId,
-			periodName: dtMemberships.periodName,
-			departmentCode: dtMemberships.departmentCode,
-			buildingId: dtMemberships.buildingId,
-			workProgram: dtMemberships.workProgram,
-		})
-		.from(dtMemberships)
-		.where(
-			and(
-				userId ? eq(dtMemberships.userId, userId) : undefined,
-				eq(dtMemberships.status, "ACTIVE"),
-				lte(dtMemberships.startsOn, today),
-				gte(dtMemberships.endsOn, today),
-			),
-		);
-	const rows = await (lock ? query.for("share") : query);
-	if (!rows.length) return [];
-	const [accounts, buildings] = await Promise.all([
-		getDtAccountIdentities(
-			db,
-			rows.map((r) => r.userId),
-		),
-		getActiveBuildings(db),
-	]);
-	const accountById = new Map(accounts.map((a) => [a.userId, a]));
-	const bldgById = new Map(buildings.map((b) => [b.id, b]));
-	const result: ActiveDtCandidate[] = [];
-	for (const row of rows) {
-		const account = accountById.get(row.userId);
-		const nim = account?.nim?.trim();
-		if (!account?.isActive || account.actor !== "DT" || !nim) {
-			continue;
-		}
-		const bldg = row.buildingId ? bldgById.get(row.buildingId) : undefined;
-		result.push({
-			userId: row.userId,
-			nim,
-			name: account.name,
-			periodName: row.periodName,
-			departmentCode: row.departmentCode,
-			buildingId: row.buildingId,
-			buildingCode: bldg?.code ?? null,
-			buildingName: bldg?.name ?? null,
-			workProgram: row.workProgram,
-		});
-	}
-	return result.sort((a, b) => a.name.localeCompare(b.name, "id"));
-}
-
-export async function getAllDtUserIds(
-	db: Database | DatabaseTransaction,
-): Promise<Set<string>> {
-	const rows = await db
-		.select({ userId: dtMemberships.userId })
-		.from(dtMemberships);
-	return new Set(rows.map((r) => r.userId));
-}
-
-export async function getLatestDtMembershipsByUserIds(
+/** Gedung keanggotaan terakhir tiap akun, untuk daftar akun superadmin. */
+export async function readMemberBuildings(
 	db: Database | DatabaseTransaction,
 	userIds: readonly string[],
 ) {
-	if (!userIds.length) return new Map<string, EnrichedDtMembership>();
-	const rows = await db
-		.select()
-		.from(dtMemberships)
-		.where(inArray(dtMemberships.userId, [...new Set(userIds)]))
-		.orderBy(desc(dtMemberships.createdAt), desc(dtMemberships.id));
-	const enriched = await enrichDtMemberships(db, rows);
-	const map = new Map<string, EnrichedDtMembership>();
-	for (const item of enriched) {
-		const prev = map.get(item.userId);
-		if (!prev || (item.status === "ACTIVE" && prev.status !== "ACTIVE")) {
-			map.set(item.userId, item);
-		}
-	}
-	return map;
+	const rows = userIds.length
+		? await db
+				.selectDistinctOn([dtMemberships.userId], {
+					userId: dtMemberships.userId,
+					buildingId: dtMemberships.buildingId,
+				})
+				.from(dtMemberships)
+				.where(inArray(dtMemberships.userId, [...userIds]))
+				.orderBy(dtMemberships.userId, desc(dtMemberships.createdAt))
+		: [];
+	return new Map(rows.map((row) => [row.userId, row.buildingId]));
 }
 
-/** Membaca keanggotaan ACTIVE yang sedang berjalan milik satu DT untuk kartu identitas. */
-export async function getActiveDtMembershipsForUser(
-	db: Database,
-	userId: string,
-	today: string,
+// ---------- Menulis ----------
+
+const snapshot = (row: Membership) => ({
+	status: row.status,
+	endsOn: row.endsOn,
+	buildingId: row.buildingId,
+	workProgram: row.workProgram,
+});
+
+async function requireBuilding(tx: DatabaseTransaction, code: string) {
+	const building = await findActiveBuildingByCode(tx, code);
+	return building?.id ?? fail("BAD_REQUEST", "GEDUNG_TIDAK_ADA");
+}
+
+async function closeAssignment(
+	tx: DatabaseTransaction,
+	membershipId: string,
+	now: Date,
 ) {
-	if ((await getDtAccessStatus(db, userId)) !== "ACTIVE") return null;
-	const memberships = await db
-		.select({
-			periodName: dtMemberships.periodName,
-			startsOn: dtMemberships.startsOn,
-			endsOn: dtMemberships.endsOn,
-			workProgram: dtMemberships.workProgram,
-			buildingId: dtMemberships.buildingId,
-		})
-		.from(dtMemberships)
+	await tx
+		.update(dtAssignmentHistories)
+		.set({ effectiveTo: now })
 		.where(
-			and(eq(dtMemberships.userId, userId), eq(dtMemberships.status, "ACTIVE")),
-		)
-		.orderBy(desc(dtMemberships.createdAt));
-	return (
-		memberships.find(
-			(row) =>
-				row.startsOn !== null &&
-				row.endsOn !== null &&
-				row.startsOn <= today &&
-				row.endsOn >= today,
-		) ?? null
+			and(
+				eq(dtAssignmentHistories.membershipId, membershipId),
+				isNull(dtAssignmentHistories.effectiveTo),
+			),
+		);
+}
+
+async function openAssignment(
+	tx: DatabaseTransaction,
+	row: Membership,
+	actorUserId: string,
+	reason: string,
+	now: Date,
+) {
+	await tx.insert(dtAssignmentHistories).values({
+		membershipId: row.id,
+		userId: row.userId,
+		buildingId: row.buildingId,
+		workProgram: row.workProgram,
+		reason,
+		assignedByUserId: actorUserId,
+		effectiveFrom: now,
+	});
+}
+
+/** Menyimpan perubahan satu keanggotaan beserta riwayatnya. */
+function applier(
+	tx: DatabaseTransaction,
+	row: Membership,
+	actorUserId: string,
+	now: Date,
+) {
+	return async (
+		action: DtAuditAction,
+		set: Partial<Membership>,
+		reason: string,
+	) => {
+		const [updated] = await tx
+			.update(dtMemberships)
+			.set(set)
+			.where(eq(dtMemberships.id, row.id))
+			.returning();
+		if (!updated) throw Error("Membership update failed");
+		await tx.insert(dtAudits).values({
+			membershipId: row.id,
+			targetUserId: updated.userId,
+			actorUserId,
+			action,
+			reason,
+			beforeState: snapshot(row),
+			afterState: snapshot(updated),
+			createdAt: now,
+		});
+		return updated;
+	};
+}
+
+type MemberContext = {
+	tx: DatabaseTransaction;
+	actorUserId: string;
+	now: Date;
+	row: Membership;
+	state: DtState;
+	apply: ReturnType<typeof applier>;
+};
+
+/** Mengunci satu keanggotaan yang masih dalam salah satu `states`. */
+function changeMember<T>(
+	db: Database,
+	identity: ActiveIdentity,
+	id: string,
+	states: readonly DtState[],
+	run: (context: MemberContext) => Promise<T>,
+) {
+	return authorizedTransaction(
+		db,
+		identity.userId,
+		canManageDt,
+		async (tx, live) => {
+			const [row] = await tx
+				.select()
+				.from(dtMemberships)
+				.where(eq(dtMemberships.id, id))
+				.for("update");
+			if (!row) fail("NOT_FOUND", "LAPORAN_TIDAK_ADA");
+			const state = dtState(row);
+			if (row.status === "ARCHIVED" || !states.includes(state))
+				fail("CONFLICT", "LAPORAN_BERUBAH");
+			const now = await databaseNow(tx);
+			return run({
+				tx,
+				actorUserId: live.userId,
+				now,
+				row,
+				state,
+				apply: applier(tx, row, live.userId, now),
+			});
+		},
+		{ write: true },
 	);
 }
 
-export async function syncAdminDtBuildingAssignment(
+async function credential(
+	tx: DatabaseTransaction,
+	userId: string,
+	password: string,
+) {
+	const account = (await getDtAccounts(tx, [userId])).get(userId);
+	return { name: account?.name ?? "", nim: account?.nim ?? "", password };
+}
+
+export async function saveCandidate(
+	db: Database,
+	identity: ActiveIdentity,
+	authConfig: AuthConfig | undefined,
+	{ id, ...input }: z.infer<typeof saveCandidateSchema>,
+) {
+	const config = requireAuthConfig(authConfig);
+	if (input.akhir < input.mulai) fail("BAD_REQUEST", "INVALID_PERIOD_DATES");
+	const account = { name: input.nama, nim: input.nim, email: input.email };
+
+	async function values(tx: DatabaseTransaction, current?: Membership) {
+		const buildingId = await requireBuilding(tx, input.gedung);
+		const others = current
+			? await tx
+					.select({ id: dtMemberships.id })
+					.from(dtMemberships)
+					.where(
+						and(
+							eq(dtMemberships.userId, current.userId),
+							ne(dtMemberships.id, current.id),
+						),
+					)
+					.limit(1)
+			: [];
+		const userId = await saveDtAccount(
+			tx,
+			config,
+			account,
+			current && !others.length ? current.userId : null,
+		);
+		const open = await tx
+			.select({ id: dtMemberships.id })
+			.from(dtMemberships)
+			.where(
+				and(
+					eq(dtMemberships.userId, userId),
+					inArray(dtMemberships.status, ["CANDIDATE", "ACTIVE"]),
+				),
+			);
+		if (open.some((row) => row.id !== id)) fail("CONFLICT", "DT_SUDAH_ADA");
+		return {
+			userId,
+			buildingId,
+			periodName: input.periode,
+			startsOn: input.mulai,
+			endsOn: input.akhir,
+			workProgram: input.program || null,
+			registrationNotes: input.catatan,
+		};
+	}
+
+	if (id)
+		return changeMember(db, identity, id, ["CALON"], async (context) => {
+			await context.apply(
+				"CANDIDATE_UPDATED",
+				await values(context.tx, context.row),
+				"Data calon diubah",
+			);
+			return { id };
+		});
+	return authorizedTransaction(
+		db,
+		identity.userId,
+		canManageDt,
+		async (tx, live) => {
+			const [row] = await tx
+				.insert(dtMemberships)
+				.values({ ...(await values(tx)), registeredByUserId: live.userId })
+				.returning();
+			if (!row) throw Error("Membership insert failed");
+			await tx.insert(dtAudits).values({
+				membershipId: row.id,
+				targetUserId: row.userId,
+				actorUserId: live.userId,
+				action: "CANDIDATE_REGISTERED",
+				reason: "Pendaftaran calon anggota DT",
+				afterState: snapshot(row),
+			});
+			return { id: row.id };
+		},
+		{ write: true },
+	);
+}
+
+export function activateMember(
+	db: Database,
+	identity: ActiveIdentity,
+	authConfig: AuthConfig | undefined,
+	id: string,
+) {
+	const config = requireAuthConfig(authConfig);
+	return changeMember(
+		db,
+		identity,
+		id,
+		["CALON"],
+		async ({ tx, row, now, actorUserId, apply }) => {
+			if (!row.startsOn || !row.endsOn || row.endsOn < jakartaDate(now))
+				fail("BAD_REQUEST", "DT_MASA_LEWAT");
+			const reason = "Aktivasi anggota DT";
+			const member = await apply(
+				"MEMBERSHIP_ACTIVATED",
+				{
+					status: "ACTIVE",
+					reviewedByUserId: actorUserId,
+					reviewedAt: now,
+					decisionReason: reason,
+				},
+				reason,
+			);
+			await openAssignment(tx, member, actorUserId, reason, now);
+			const password = await issueTemporaryPassword(tx, config, row.userId, {
+				activate: true,
+			});
+			return { id, kredensial: await credential(tx, row.userId, password) };
+		},
+	);
+}
+
+export function rejectCandidate(
+	db: Database,
+	identity: ActiveIdentity,
+	{ id, alasan }: z.infer<typeof memberReasonSchema>,
+) {
+	return changeMember(
+		db,
+		identity,
+		id,
+		["CALON"],
+		async ({ now, actorUserId, apply }) => {
+			await apply(
+				"MEMBERSHIP_REJECTED",
+				{
+					status: "REJECTED",
+					reviewedByUserId: actorUserId,
+					reviewedAt: now,
+					decisionReason: alasan,
+				},
+				alasan,
+			);
+			return { id };
+		},
+	);
+}
+
+async function reassign(
+	{ tx, row, now, actorUserId, apply }: Omit<MemberContext, "state">,
+	assignment: Pick<Membership, "buildingId" | "workProgram">,
+	reason: string,
+) {
+	const member = await apply("ASSIGNMENT_UPDATED", assignment, reason);
+	if (row.status !== "ACTIVE") return;
+	await closeAssignment(tx, row.id, now);
+	await openAssignment(tx, member, actorUserId, reason, now);
+}
+
+export function assignMember(
+	db: Database,
+	identity: ActiveIdentity,
+	{ id, gedung, program, alasan }: z.infer<typeof assignMemberSchema>,
+) {
+	return changeMember(db, identity, id, ["AKTIF"], async (context) => {
+		await reassign(
+			context,
+			{
+				buildingId: await requireBuilding(context.tx, gedung),
+				workProgram: program || null,
+			},
+			alasan,
+		);
+		return { id };
+	});
+}
+
+export function extendMember(
+	db: Database,
+	identity: ActiveIdentity,
+	authConfig: AuthConfig | undefined,
+	{ id, akhir, alasan }: z.infer<typeof extendMemberSchema>,
+) {
+	const config = requireAuthConfig(authConfig);
+	return changeMember(
+		db,
+		identity,
+		id,
+		["AKTIF", "HABIS"],
+		async ({ tx, row, now, apply }) => {
+			if (akhir <= (row.endsOn ?? "") || akhir < jakartaDate(now))
+				fail("BAD_REQUEST", "PERIOD_MUST_EXTEND");
+			await apply("PERIOD_EXTENDED", { endsOn: akhir }, alasan);
+			const account = (await getDtAccounts(tx, [row.userId])).get(row.userId);
+			// Akun yang sempat dinonaktifkan butuh sandi baru; yang masih aktif tetap memakai sandinya.
+			if (!account || account.isActive) return { id, kredensial: null };
+			const password = await issueTemporaryPassword(tx, config, row.userId, {
+				activate: true,
+			});
+			return { id, kredensial: await credential(tx, row.userId, password) };
+		},
+	);
+}
+
+export function resetMemberPassword(
+	db: Database,
+	identity: ActiveIdentity,
+	authConfig: AuthConfig | undefined,
+	id: string,
+) {
+	const config = requireAuthConfig(authConfig);
+	return changeMember(
+		db,
+		identity,
+		id,
+		["AKTIF"],
+		async ({ tx, row, now, apply }) => {
+			await apply(
+				"PASSWORD_RESET",
+				{ updatedAt: now },
+				"Reset kata sandi oleh pengelola",
+			);
+			const password = await issueTemporaryPassword(tx, config, row.userId);
+			return { id, kredensial: await credential(tx, row.userId, password) };
+		},
+	);
+}
+
+export function endMember(
+	db: Database,
+	identity: ActiveIdentity,
+	{ id, alasan }: z.infer<typeof memberReasonSchema>,
+) {
+	return changeMember(
+		db,
+		identity,
+		id,
+		["AKTIF"],
+		async ({ tx, row, now, actorUserId, apply }) => {
+			await apply(
+				"MEMBERSHIP_ENDED",
+				{
+					status: "ENDED",
+					endedByUserId: actorUserId,
+					endedAt: now,
+					endedReason: alasan,
+				},
+				alasan,
+			);
+			await closeAssignment(tx, id, now);
+			await deactivateDtAccount(tx, row.userId);
+			return { id };
+		},
+	);
+}
+
+export function archiveMember(
+	db: Database,
+	identity: ActiveIdentity,
+	{ id, alasan }: z.infer<typeof memberReasonSchema>,
+) {
+	return changeMember(
+		db,
+		identity,
+		id,
+		["HABIS", "BERAKHIR", "DITOLAK"],
+		async ({ tx, row, state, now, actorUserId, apply }) => {
+			const registeredOn = jakartaDate(row.createdAt);
+			await apply(
+				"MEMBERSHIP_ARCHIVED",
+				{
+					status: "ARCHIVED",
+					archivedByUserId: actorUserId,
+					archivedAt: now,
+					// Arsip wajib punya tanggal, sedangkan calon lama bisa belum mengisinya.
+					startsOn: row.startsOn ?? registeredOn,
+					endsOn: row.endsOn ?? registeredOn,
+					...(state === "HABIS" && {
+						endedByUserId: actorUserId,
+						endedAt: now,
+						endedReason: alasan,
+					}),
+				},
+				alasan,
+			);
+			if (state === "HABIS") {
+				await closeAssignment(tx, id, now);
+				await deactivateDtAccount(tx, row.userId);
+			}
+			return { id };
+		},
+	);
+}
+
+/** Superadmin mengubah gedung akun DT; penugasannya ikut pindah dalam transaksi yang sama. */
+export async function moveMemberBuilding(
 	tx: DatabaseTransaction,
 	actorUserId: string,
 	userId: string,
 	buildingId: string,
 ) {
-	const validBuildingId = await validateBuildingReference(tx, buildingId);
-	const [membership] = await tx
+	const [row] = await tx
 		.select()
 		.from(dtMemberships)
-		.where(
-			and(
-				eq(dtMemberships.userId, userId),
-				inArray(dtMemberships.status, ["ACTIVE", "CANDIDATE"]),
-			),
-		)
+		.where(eq(dtMemberships.userId, userId))
 		.orderBy(desc(dtMemberships.createdAt))
 		.limit(1)
 		.for("update");
-	if (!membership || membership.buildingId === validBuildingId) return;
-	const now = new Date();
-	if (membership.status === "ACTIVE") {
-		await tx
-			.update(dtAssignmentHistories)
-			.set({ effectiveTo: now })
-			.where(
-				and(
-					eq(dtAssignmentHistories.membershipId, membership.id),
-					isNull(dtAssignmentHistories.effectiveTo),
-				),
-			);
-		await tx.insert(dtAssignmentHistories).values({
-			membershipId: membership.id,
-			userId,
-			departmentCode: null,
-			buildingId: validBuildingId,
-			workProgram: membership.workProgram,
-			reason: "Pembaruan gedung oleh SUPERADMIN",
-			assignedByUserId: actorUserId,
-			effectiveFrom: now,
-		});
-	}
-	const [updated] = await tx
-		.update(dtMemberships)
-		.set({ departmentCode: null, buildingId: validBuildingId })
-		.where(eq(dtMemberships.id, membership.id))
-		.returning();
-	if (!updated) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR" });
-	await tx.insert(dtAudits).values({
-		membershipId: updated.id,
-		targetUserId: userId,
-		actorUserId,
-		action: "ASSIGNMENT_UPDATED",
-		reason: "Pembaruan gedung oleh SUPERADMIN",
-		beforeState: assignmentSnapshot(membership),
-		afterState: assignmentSnapshot(updated),
-	});
+	if (!row || row.buildingId === buildingId) return;
+	const now = await databaseNow(tx);
+	await reassign(
+		{
+			tx,
+			actorUserId,
+			now,
+			row,
+			apply: applier(tx, row, actorUserId, now),
+		},
+		{ buildingId, workProgram: row.workProgram },
+		"Pembaruan gedung oleh superadmin",
+	);
 }

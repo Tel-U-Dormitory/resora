@@ -33,7 +33,7 @@ const identity: ActiveSrIdentity = {
 	isSuperadmin: false,
 };
 test("typed permission catalog and strict management inputs reject arbitrary privileges/ownership", () => {
-	expect(permissionCatalog).toHaveLength(3);
+	expect(permissionCatalog).toHaveLength(4);
 	expect(permissionCatalog[0]).toMatchObject({
 		code: "ATTENDANCE_MANUAL_MANAGE",
 		category: "HCO",
@@ -81,12 +81,17 @@ test("typed permission catalog and strict management inputs reject arbitrary pri
 		}).success,
 	).toBe(false);
 });
-test("applicable catalog follows structural department; all permissions are HCO-only (A-11)", () => {
-	expect(applicablePermissions("HCO")).toEqual([...permissionCatalog]);
+test("applicable catalog follows structural department; HCO-only (A-11) except ADAPTIF's room inspections", () => {
+	const kebersihan = permissionCatalog.filter(
+		(item) => item.code === "CLEAN_DORM_PERIOD_MANAGE",
+	);
+	expect(applicablePermissions("ADAPTIF")).toEqual(kebersihan);
+	expect(applicablePermissions("HCO")).toEqual(
+		permissionCatalog.filter((item) => item.eligibleDepartment === "HCO"),
+	);
 	for (const department of [
 		"RND",
 		"MEDIA",
-		"ADAPTIF",
 		"SOSIAL",
 		"AKADEMIK",
 		"SPIRITUAL",

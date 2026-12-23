@@ -117,7 +117,7 @@ export function HalamanProfil() {
 		if (aksi === "password") setLembar("password");
 	}, [aksi]);
 	const queryClient = useQueryClient();
-	const gantiFoto = useMutation(trpc.profil.gantiFoto.mutationOptions());
+	const gantiFoto = useMutation(trpc.identity.changePhoto.mutationOptions());
 	const simpanFoto = async (foto) => {
 		try {
 			await gantiFoto.mutateAsync({ foto });

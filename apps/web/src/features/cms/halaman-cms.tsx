@@ -176,12 +176,12 @@ function useSemuaData() {
 	const baca = (prosedur) =>
 		useQuery({ ...prosedur.queryOptions(), retry: false }).data;
 	return {
-		konten: baca(trpc.situs.konten),
-		media: baca(trpc.situs.media),
-		tur: baca(trpc.situs.tur),
-		informasi: baca(trpc.situs.informasi),
-		gedung: baca(trpc.situs.gedung),
-		sr: baca(trpc.situs.sr),
+		konten: baca(trpc.cms.contents),
+		media: baca(trpc.cms.media),
+		tur: baca(trpc.cms.photoTour),
+		informasi: baca(trpc.cms.information),
+		gedung: baca(trpc.cms.buildings),
+		sr: baca(trpc.cms.seniorResidents),
 	};
 }
 
@@ -212,15 +212,15 @@ function Cms() {
 	const kegiatan = bagian === BAGIAN[1];
 	const pilihan = usePilihan(bagian.alamat);
 	const panel = React.useRef(null);
-	const query = useQuery({ ...trpc.situs.konten.queryOptions(), retry: false });
+	const query = useQuery({ ...trpc.cms.contents.queryOptions(), retry: false });
 	const [kata, setKata] = useIngatan("cms-kata", "");
 	const [tab, setTab] = useIngatan("cms-tab", "");
 	const [jenis, setJenis] = useIngatan("cms-jenis", "");
 	const [tanya, setTanya] = React.useState(null);
 	const [ketik, setKetik] = React.useState("");
-	const segar = [trpc.situs.konten, trpc.situs.media];
-	const status = useAksi(trpc.situs.statusKonten, segar);
-	const hapus = useAksi(trpc.situs.hapusKonten, segar);
+	const segar = [trpc.cms.contents, trpc.cms.media];
+	const status = useAksi(trpc.cms.setContentStatus, segar);
+	const hapus = useAksi(trpc.cms.deleteContent, segar);
 	const tulis = () => router.push(bagian.baru);
 	useAksiAlamat(DASAR, (aksi) => aksi === "baru" && tulis());
 	const data = useSemuaData();

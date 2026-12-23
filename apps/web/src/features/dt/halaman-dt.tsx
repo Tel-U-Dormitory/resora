@@ -133,12 +133,12 @@ function KelolaDt() {
 	const [lembar, setLembar] = React.useState(null);
 	const [kredensial, setKredensial] = React.useState(null);
 	const segar = [trpc.dt.list];
-	const aktifkan = useAksi(trpc.dt.aktifkan, segar);
-	const reset = useAksi(trpc.dt.resetSandi, segar);
+	const aktifkan = useAksi(trpc.dt.activate, segar);
+	const reset = useAksi(trpc.dt.resetPassword, segar);
 	const beralasan = {
-		tolak: useAksi(trpc.dt.tolak, segar),
-		akhiri: useAksi(trpc.dt.akhiri, segar),
-		arsipkan: useAksi(trpc.dt.arsipkan, segar),
+		tolak: useAksi(trpc.dt.reject, segar),
+		akhiri: useAksi(trpc.dt.end, segar),
+		arsipkan: useAksi(trpc.dt.archive, segar),
 	};
 	const tambah = () => setFormulir({ buka: true, lama: null });
 	useAksiAlamat(DASAR, (aksi) => aksi === "baru" && tambah());
@@ -612,7 +612,7 @@ function KelolaDt() {
 // ---------- Sisi DT ----------
 function KeanggotaanSaya() {
 	const router = useRouter();
-	const query = useQuery({ ...trpc.dt.saya.queryOptions(), retry: false });
+	const query = useQuery({ ...trpc.dt.mine.queryOptions(), retry: false });
 	const a = query.data;
 	if (query.isLoading) return <Skeleton className="h-28" />;
 	if (query.isError)

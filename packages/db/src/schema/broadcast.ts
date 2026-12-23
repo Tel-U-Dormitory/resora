@@ -13,6 +13,8 @@ export const broadcasts = pgTable(
 	"broadcasts",
 	{
 		id: uuid("id").defaultRandom().primaryKey(),
+		// INBOX: kabar kerja antarpengurus. SISTEM: pengumuman aplikasi dari superadmin.
+		channel: text("channel").notNull().default("INBOX"),
 		title: text("title").notNull(),
 		content: text("content").notNull(),
 		linkUrl: text("link_url"),
@@ -31,6 +33,7 @@ export const broadcasts = pgTable(
 			.notNull(),
 	},
 	(t) => [
+		check("broadcasts_channel_valid", sql`${t.channel} IN ('INBOX', 'SISTEM')`),
 		check(
 			"broadcasts_title_valid",
 			sql`${t.title} = btrim(${t.title}) AND char_length(${t.title}) BETWEEN 1 AND 150`,
@@ -48,6 +51,10 @@ export const broadcasts = pgTable(
 			sql`${t.expiresAt} > ${t.publishedAt} AND ${t.expiresAt} <= ${t.publishedAt} + interval '168 hours'`,
 		),
 		index("broadcasts_published_idx").on(t.publishedAt.desc(), t.id.desc()),
+		index("broadcasts_channel_published_idx").on(
+			t.channel,
+			t.publishedAt.desc(),
+		),
 		index("broadcasts_active_expiry_idx")
 			.on(t.expiresAt)
 			.where(sql`${t.archivedAt} IS NULL`),

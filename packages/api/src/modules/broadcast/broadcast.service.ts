@@ -1,7 +1,6 @@
 import type { ActiveIdentity } from "@resora/auth/sr-access";
 import type { Database, DatabaseTransaction } from "@resora/db";
 import { broadcasts } from "@resora/db/schema/broadcast";
-import { TRPCError } from "@trpc/server";
 import {
 	and,
 	count,
@@ -15,113 +14,94 @@ import {
 } from "drizzle-orm";
 import type { z } from "zod";
 import { databaseNow } from "../../utils/database";
+import { fail } from "../../utils/errors";
 import {
+	canManageAnnouncement,
 	canManageBroadcast,
 	canReadBroadcast,
 	getLiveOperationalIdentity,
-	getUserDisplayNames,
+	getUserRoles,
 	hasSuperadminPrivilege,
 } from "../identity/identity.public";
 import type {
-	broadcastFieldsSchema,
+	BroadcastChannel,
+	createBroadcastSchema,
 	listBroadcastsSchema,
+	updateBroadcastSchema,
 } from "./broadcast.contracts";
 
-const sevenDays = 7 * 24 * 60 * 60 * 1000;
-const fields = {
-	id: broadcasts.id,
-	title: broadcasts.title,
-	content: broadcasts.content,
-	linkUrl: broadcasts.linkUrl,
-	publishedAt: broadcasts.publishedAt,
-	expiresAt: broadcasts.expiresAt,
-	archivedAt: broadcasts.archivedAt,
-};
 type BroadcastRow = typeof broadcasts.$inferSelect;
 
-function fail(
-	message: string,
-	code: "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "BAD_REQUEST",
-): never {
-	throw new TRPCError({ code, message });
-}
-function authorize(identity: ActiveIdentity | null, write = false) {
-	if (!(write ? canManageBroadcast(identity) : canReadBroadcast(identity)))
-		fail("BROADCAST_ACCESS_DENIED", "FORBIDDEN");
-}
+const DAY = 24 * 60 * 60 * 1000;
+const MAX_DAYS = 7;
+const CHANNELS: Record<
+	BroadcastChannel,
+	Record<"read" | "write", (identity: ActiveIdentity) => boolean>
+> = {
+	INBOX: { read: canReadBroadcast, write: canManageBroadcast },
+	SISTEM: { read: () => true, write: canManageAnnouncement },
+};
+
 export function isBroadcastActive(
 	row: Pick<BroadcastRow, "publishedAt" | "expiresAt" | "archivedAt">,
 	now: Date,
 ) {
+	return !row.archivedAt && row.publishedAt <= now && row.expiresAt > now;
+}
+
+function canOwn(identity: ActiveIdentity, row: BroadcastRow) {
 	return (
-		row.archivedAt === null && row.publishedAt <= now && row.expiresAt > now
+		CHANNELS[row.channel as BroadcastChannel].write(identity) &&
+		(identity.userId === row.createdByUserId ||
+			hasSuperadminPrivilege(identity))
 	);
 }
-function canOwn(identity: ActiveIdentity, creatorId: string | null) {
-	return (
-		canManageBroadcast(identity) &&
-		(identity.userId === creatorId || hasSuperadminPrivilege(identity))
-	);
+
+function expiryAfter(publishedAt: Date, days: number) {
+	return new Date(publishedAt.getTime() + days * DAY);
 }
-function dto(
-	row: {
-		id: string;
-		title: string;
-		content: string;
-		linkUrl: string | null;
-		creatorName: string;
-		publishedAt: Date;
-		expiresAt: Date;
-		archivedAt: Date | null;
-		createdByUserId: string | null;
-	},
+
+async function requireLive(
+	tx: DatabaseTransaction,
 	identity: ActiveIdentity,
-	now: Date,
+	channel: BroadcastChannel,
+	access: "read" | "write",
 ) {
-	const permitted =
-		isBroadcastActive(row, now) && canOwn(identity, row.createdByUserId);
-	return {
-		id: row.id,
-		title: row.title,
-		content: row.content,
-		linkUrl: row.linkUrl,
-		creatorName: row.creatorName,
-		publishedAt: row.publishedAt,
-		expiresAt: row.expiresAt,
-		archivedAt: row.archivedAt,
-		status: isBroadcastActive(row, now)
-			? ("ACTIVE" as const)
-			: ("HISTORY" as const),
-		canEdit: permitted,
-		canArchive: permitted,
-	};
+	const live = await getLiveOperationalIdentity(tx, identity.userId);
+	if (!live || !CHANNELS[channel][access](live))
+		fail("FORBIDDEN", "BROADCAST_ACCESS_DENIED");
+	return live;
 }
 
-/** Announcements RESORA publishes itself have no author account. */
-const SYSTEM_AUTHOR = "RESORA";
-
-function authorName(names: Map<string, string>, userId: string | null) {
-	if (userId === null) return SYSTEM_AUTHOR;
-	const name = names.get(userId);
-	if (name === undefined)
-		throw new Error("Broadcast author reference unavailable");
-	return name;
+/** "KADEP HCO", supaya penerima tahu kabar datang dari siapa. */
+function senderRole(
+	sender:
+		| {
+				actor: string;
+				isSuperadmin: boolean;
+				departmentCode: string | null;
+				positionCode: string | null;
+		  }
+		| undefined,
+) {
+	if (!sender) return "Sistem";
+	if (sender.isSuperadmin || sender.actor === "SYSTEM_ADMIN")
+		return "Superadmin";
+	return [sender.positionCode, sender.departmentCode].filter(Boolean).join(" ");
 }
 
-export async function listBroadcasts(
+export function listBroadcasts(
 	db: Database,
 	identity: ActiveIdentity,
-	input: z.infer<typeof listBroadcastsSchema>,
+	{ jenis, view, limit, offset }: z.infer<typeof listBroadcastsSchema>,
 ) {
-	authorize(identity);
 	return db.transaction(
 		async (tx) => {
-			const live = await getLiveOperationalIdentity(tx, identity.userId);
-			authorize(live);
-			if (!live) fail("BROADCAST_ACCESS_DENIED", "FORBIDDEN");
+			const live = await requireLive(tx, identity, jenis, "read");
 			const now = await databaseNow(tx);
-			const filter =
-				input.view === "ACTIVE"
+			const filter = and(
+				eq(broadcasts.channel, jenis),
+				view === "ACTIVE"
 					? and(
 							isNull(broadcasts.archivedAt),
 							lte(broadcasts.publishedAt, now),
@@ -130,161 +110,134 @@ export async function listBroadcasts(
 					: or(
 							isNotNull(broadcasts.archivedAt),
 							lte(broadcasts.expiresAt, now),
-						);
+						),
+			);
 			const rows = await tx
-				.select({ ...fields, createdByUserId: broadcasts.createdByUserId })
+				.select()
 				.from(broadcasts)
 				.where(filter)
 				.orderBy(desc(broadcasts.publishedAt), desc(broadcasts.id))
-				.limit(input.limit)
-				.offset(input.offset);
+				.limit(limit)
+				.offset(offset);
 			const [total] = await tx
 				.select({ count: count() })
 				.from(broadcasts)
 				.where(filter);
-			const names = await getUserDisplayNames(
+			const senders = await getUserRoles(
 				tx,
 				rows.flatMap((row) => row.createdByUserId ?? []),
 			);
 			return {
-				items: rows.map((row) =>
-					dto(
-						{ ...row, creatorName: authorName(names, row.createdByUserId) },
-						live,
-						now,
-					),
-				),
+				items: rows.map((row) => {
+					const sender = senders.get(row.createdByUserId ?? "");
+					const editable = isBroadcastActive(row, now) && canOwn(live, row);
+					return {
+						id: row.id,
+						jenis: row.channel as BroadcastChannel,
+						title: row.title,
+						content: row.content,
+						linkUrl: row.linkUrl,
+						// Kabar yang diterbitkan RESORA sendiri tidak punya akun pengirim.
+						creatorName: sender?.name ?? "RESORA",
+						creatorRole: senderRole(sender),
+						publishedAt: row.publishedAt.toISOString(),
+						expiresAt: row.expiresAt.toISOString(),
+						archivedAt: row.archivedAt?.toISOString() ?? null,
+						status: view,
+						canEdit: editable,
+						canArchive: editable,
+					};
+				}),
 				total: total?.count ?? 0,
 			};
 		},
 		{ isolationLevel: "repeatable read" },
 	);
 }
-export async function latestBroadcasts(db: Database, identity: ActiveIdentity) {
-	return (
-		await listBroadcasts(db, identity, { view: "ACTIVE", limit: 3, offset: 0 })
-	).items;
-}
-export async function broadcastDetail(
-	db: Database,
-	identity: ActiveIdentity,
-	broadcastId: string,
-) {
-	authorize(identity);
-	return db.transaction(
-		async (tx) => {
-			const live = await getLiveOperationalIdentity(tx, identity.userId);
-			authorize(live);
-			if (!live) fail("BROADCAST_ACCESS_DENIED", "FORBIDDEN");
-			const now = await databaseNow(tx);
-			const [row] = await tx
-				.select({ ...fields, createdByUserId: broadcasts.createdByUserId })
-				.from(broadcasts)
-				.where(eq(broadcasts.id, broadcastId));
-			if (!row) fail("BROADCAST_NOT_FOUND", "NOT_FOUND");
-			const names = await getUserDisplayNames(
-				tx,
-				row.createdByUserId ? [row.createdByUserId] : [],
-			);
-			return dto(
-				{ ...row, creatorName: authorName(names, row.createdByUserId) },
-				live,
-				now,
-			);
-		},
-		{ isolationLevel: "repeatable read" },
-	);
-}
-export function resolveBroadcastExpiry(
-	value: string | undefined,
-	publishedAt: Date,
-	now: Date,
-	current?: Date,
-) {
-	const expiry = value
-		? new Date(value)
-		: (current ?? new Date(publishedAt.getTime() + sevenDays));
-	if (
-		!Number.isFinite(expiry.getTime()) ||
-		expiry <= now ||
-		expiry <= publishedAt
-	)
-		fail("BROADCAST_EXPIRATION_INVALID", "BAD_REQUEST");
-	if (expiry.getTime() > publishedAt.getTime() + sevenDays)
-		fail("BROADCAST_EXPIRATION_EXCEEDS_SEVEN_DAYS", "BAD_REQUEST");
-	return expiry;
-}
 
-// Serialize update/archive on this broadcast, then lock and reload live authority.
-async function write<T>(
-	db: Database,
-	identity: ActiveIdentity,
-	broadcastId: string | null,
-	action: (
-		tx: DatabaseTransaction,
-		live: ActiveIdentity,
-		now: Date,
-		row?: BroadcastRow,
-	) => Promise<T>,
-) {
-	authorize(identity, true);
-	try {
-		return await db.transaction(async (tx) => {
-			const [row] = broadcastId
-				? await tx
-						.select()
-						.from(broadcasts)
-						.where(eq(broadcasts.id, broadcastId))
-						.for("update")
-				: [];
-			const live = await getLiveOperationalIdentity(tx, identity.userId);
-			authorize(live, true);
-			if (!live) fail("BROADCAST_ACCESS_DENIED", "FORBIDDEN");
-			if (broadcastId && !row) fail("BROADCAST_NOT_FOUND", "NOT_FOUND");
-			if (row && !canOwn(live, row.createdByUserId))
-				fail("BROADCAST_NOT_OWNER", "FORBIDDEN");
-			const now = await databaseNow(tx);
-			if (row?.archivedAt) fail("BROADCAST_ALREADY_ARCHIVED", "CONFLICT");
-			if (row && !isBroadcastActive(row, now))
-				fail("BROADCAST_EXPIRED", "CONFLICT");
-			return action(tx, live, now, row);
-		});
-	} catch (error) {
-		if (error instanceof TRPCError) throw error;
-		throw new TRPCError({
-			code: "INTERNAL_SERVER_ERROR",
-			message: "BROADCAST_REQUEST_FAILED",
-		});
-	}
-}
-type BroadcastInput = z.infer<typeof broadcastFieldsSchema>;
 export function createBroadcast(
 	db: Database,
 	identity: ActiveIdentity,
-	input: BroadcastInput,
+	input: z.infer<typeof createBroadcastSchema>,
 ) {
-	return write(db, identity, null, async (tx, live, now) => {
+	return db.transaction(async (tx) => {
+		const live = await requireLive(tx, identity, input.jenis, "write");
+		const now = await databaseNow(tx);
 		const [row] = await tx
 			.insert(broadcasts)
 			.values({
+				channel: input.jenis,
 				title: input.title,
 				content: input.content,
-				linkUrl: input.linkUrl ?? null,
+				linkUrl: input.linkUrl,
 				createdByUserId: live.userId,
 				publishedAt: now,
-				expiresAt: resolveBroadcastExpiry(input.expiresAt, now, now),
+				expiresAt: expiryAfter(now, input.hari),
 				createdAt: now,
 				updatedAt: now,
 			})
-			.returning({
-				id: broadcasts.id,
-				publishedAt: broadcasts.publishedAt,
-				expiresAt: broadcasts.expiresAt,
-			});
+			.returning({ id: broadcasts.id });
 		if (!row) throw Error("Missing broadcast");
 		return row;
 	});
 }
+
+/** Kabar yang sudah berakhir tidak bisa diubah lagi. */
+function changeBroadcast(
+	db: Database,
+	identity: ActiveIdentity,
+	id: string,
+	change: (row: BroadcastRow, now: Date) => Partial<BroadcastRow>,
+) {
+	return db.transaction(async (tx) => {
+		const [row] = await tx
+			.select()
+			.from(broadcasts)
+			.where(eq(broadcasts.id, id))
+			.for("update");
+		const now = await databaseNow(tx);
+		if (!row || !isBroadcastActive(row, now))
+			fail("NOT_FOUND", "BROADCAST_NOT_FOUND");
+		const live = await requireLive(
+			tx,
+			identity,
+			row.channel as BroadcastChannel,
+			"write",
+		);
+		if (!canOwn(live, row)) fail("FORBIDDEN", "BROADCAST_ACCESS_DENIED");
+		await tx
+			.update(broadcasts)
+			.set({
+				...change(row, now),
+				updatedByUserId: live.userId,
+				updatedAt: now,
+			})
+			.where(eq(broadcasts.id, id));
+		return { id };
+	});
+}
+
+export function updateBroadcast(
+	db: Database,
+	identity: ActiveIdentity,
+	{ id, hari, ...fields }: z.infer<typeof updateBroadcastSchema>,
+) {
+	return changeBroadcast(db, identity, id, (row) => ({
+		...fields,
+		expiresAt: expiryAfter(row.publishedAt, hari),
+	}));
+}
+
+export function archiveBroadcast(
+	db: Database,
+	identity: ActiveIdentity,
+	id: string,
+) {
+	return changeBroadcast(db, identity, id, (_row, now) => ({
+		archivedAt: now,
+	}));
+}
+
 /**
  * Publishes an announcement from RESORA itself, inside the caller's
  * transaction so it is sent exactly once. Never expose this to transport.
@@ -299,7 +252,7 @@ export async function createSystemBroadcast(
 		now: Date;
 	},
 ) {
-	const latest = new Date(input.now.getTime() + sevenDays);
+	const latest = expiryAfter(input.now, MAX_DAYS);
 	const [row] = await tx
 		.insert(broadcasts)
 		.values({
@@ -315,44 +268,4 @@ export async function createSystemBroadcast(
 		.returning({ id: broadcasts.id });
 	if (!row) throw Error("Missing broadcast");
 	return row.id;
-}
-export function updateBroadcast(
-	db: Database,
-	identity: ActiveIdentity,
-	broadcastId: string,
-	input: BroadcastInput,
-) {
-	return write(db, identity, broadcastId, async (tx, live, now, row) => {
-		if (!row) fail("BROADCAST_NOT_FOUND", "NOT_FOUND");
-		await tx
-			.update(broadcasts)
-			.set({
-				title: input.title,
-				content: input.content,
-				linkUrl: input.linkUrl ?? null,
-				expiresAt: resolveBroadcastExpiry(
-					input.expiresAt,
-					row.publishedAt,
-					now,
-					row.expiresAt,
-				),
-				updatedByUserId: live.userId,
-				updatedAt: now,
-			})
-			.where(eq(broadcasts.id, broadcastId));
-		return { success: true as const };
-	});
-}
-export function archiveBroadcast(
-	db: Database,
-	identity: ActiveIdentity,
-	broadcastId: string,
-) {
-	return write(db, identity, broadcastId, async (tx, live, now) => {
-		await tx
-			.update(broadcasts)
-			.set({ archivedAt: now, updatedAt: now, updatedByUserId: live.userId })
-			.where(eq(broadcasts.id, broadcastId));
-		return { success: true as const };
-	});
 }

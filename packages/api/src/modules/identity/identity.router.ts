@@ -2,15 +2,6 @@ import {
 	getActiveIdentity,
 	requiresPasswordChange,
 } from "@resora/auth/sr-access";
-import { user } from "@resora/db/schema/auth";
-import {
-	buildings,
-	departments,
-	positions,
-	srProfiles,
-} from "@resora/db/schema/identity";
-import { TRPCError } from "@trpc/server";
-import { eq } from "drizzle-orm";
 import { z } from "zod";
 
 import { protectedProcedure, publicProcedure, router } from "../../index";
@@ -23,24 +14,17 @@ import {
 } from "./account-permissions";
 import {
 	accountReferences,
+	archiveAccount,
 	createAccount,
-	listAccounts,
-	maintainAccount,
+	createDitmawaAccount,
 	resetAccountPassword,
 } from "./accounts/account-admin";
 import {
+	accountIdSchema,
 	archiveAccountSchema,
 	createAccountSchema,
-	listAccountsSchema,
-	resetAccountPasswordSchema,
-	updateAccountSchema,
-} from "./accounts/account-admin.schema";
-import {
-	createDitmawaAccount,
 	createDitmawaAccountSchema,
-	resetDitmawaPassword,
-	resetDitmawaPasswordSchema,
-} from "./accounts/account-ditmawa";
+} from "./accounts/account-admin.schema";
 import {
 	assignPeriod,
 	createPeriod,
@@ -54,16 +38,20 @@ import {
 } from "./accounts/account-period.schema";
 import {
 	canAccessPersonalSr,
+	canManageCleanDormPeriods,
 	canManageCms,
 	canManageDt,
 	canManageEvaluationSetup,
 	canManageManualAttendance,
 	canManageManualEvaluation,
 	isValidSrAssignment,
+	readBuildingDirectory,
 } from "./identity.public";
-import { getMyIdentityCard } from "./identity-card";
+import { identityCardTokenSchema } from "./identity-card";
 import {
 	canAccessDailyLog,
+	canAccessDormOperations,
+	canManageAnnouncement,
 	canManageAspiration,
 	canManageBroadcast,
 	canManageCommittee,
@@ -73,9 +61,15 @@ import {
 	canReadAttendancePoints,
 	canSubmitAspiration,
 	canWriteDailyLog,
-	dailyLogOversight,
 	hasSuperadminPrivilege,
 } from "./identity-policy";
+import {
+	changeMyPhoto,
+	changePhotoSchema,
+	readMyProfile,
+	readProfilePhotos,
+	verifyIdentityCard,
+} from "./identity-profile";
 
 export const identityRouter = router({
 	permissionCatalog: protectedProcedure
@@ -89,14 +83,9 @@ export const identityRouter = router({
 		.mutation(({ ctx, input }) =>
 			setAccountPermission(ctx.db, ctx.identity, input),
 		),
-	updateAccount: protectedProcedure
-		.input(updateAccountSchema)
-		.mutation(({ ctx, input }) => maintainAccount(ctx.db, ctx.identity, input)),
 	archiveAccount: protectedProcedure
 		.input(archiveAccountSchema)
-		.mutation(({ ctx, input }) =>
-			maintainAccount(ctx.db, ctx.identity, input, true),
-		),
+		.mutation(({ ctx, input }) => archiveAccount(ctx.db, ctx.identity, input)),
 	listPeriods: protectedProcedure.query(({ ctx }) =>
 		listPeriods(ctx.db, ctx.identity),
 	),
@@ -110,16 +99,10 @@ export const identityRouter = router({
 		.input(assignPeriodSchema)
 		.mutation(({ ctx, input }) => assignPeriod(ctx.db, ctx.identity, input)),
 	resetAccountPassword: protectedProcedure
-		.input(resetAccountPasswordSchema)
+		.input(accountIdSchema)
 		.mutation(({ ctx, input }) =>
 			resetAccountPassword(ctx.db, ctx.identity, ctx.authConfig, input),
 		),
-	accountSnapshot: protectedProcedure.query(({ ctx }) =>
-		listAccounts(ctx.db, ctx.identity, {}, true),
-	),
-	listAccounts: protectedProcedure
-		.input(listAccountsSchema)
-		.query(({ ctx, input }) => listAccounts(ctx.db, ctx.identity, input)),
 	accountReferences: protectedProcedure.query(({ ctx }) =>
 		accountReferences(ctx.db, ctx.identity),
 	),
@@ -133,95 +116,33 @@ export const identityRouter = router({
 		.mutation(({ ctx, input }) =>
 			createDitmawaAccount(ctx.db, ctx.identity, ctx.authConfig, input),
 		),
-	resetDitmawaPassword: protectedProcedure
-		.input(resetDitmawaPasswordSchema)
-		.mutation(({ ctx, input }) =>
-			resetDitmawaPassword(ctx.db, ctx.identity, ctx.authConfig, input),
-		),
-	identityCard: protectedProcedure.query(({ ctx }) =>
-		getMyIdentityCard(ctx.identity, ctx.authConfig),
+	myProfile: protectedProcedure.query(({ ctx }) =>
+		readMyProfile(ctx.db, ctx.storage, ctx.authConfig, ctx.identity),
 	),
-	profile: protectedProcedure.query(async ({ ctx }) => {
-		if (ctx.identity.actor === "DITMAWA") {
-			const [profile] = await ctx.db
-				.select({ name: user.name, email: user.email })
-				.from(user)
-				.where(eq(user.id, ctx.session.user.id));
-			if (!profile)
-				throw new TRPCError({
-					code: "UNAUTHORIZED",
-					message: "Authentication required",
-				});
-			return {
-				...profile,
-				actor: "DITMAWA" as const,
-				username: ctx.identity.nim,
-				isActive: ctx.identity.isActive,
-			};
-		}
-		if (ctx.identity.actor === "SYSTEM_ADMIN") {
-			const [profile] = await ctx.db
-				.select({ name: user.name, email: user.email })
-				.from(user)
-				.where(eq(user.id, ctx.identity.userId));
-			if (!profile) throw new TRPCError({ code: "UNAUTHORIZED" });
-			return {
-				...profile,
-				actor: "SYSTEM_ADMIN" as const,
-				username: ctx.identity.username,
-				isActive: ctx.identity.isActive,
-			};
-		}
-		if (ctx.identity.actor === "DT") {
-			const [profile] = await ctx.db
-				.select({ name: user.name, email: user.email })
-				.from(user)
-				.where(eq(user.id, ctx.identity.userId));
-			if (!profile) throw new TRPCError({ code: "UNAUTHORIZED" });
-			return {
-				...profile,
-				actor: "DT" as const,
-				nim: ctx.identity.nim,
-				isActive: ctx.identity.isActive,
-				periodName: ctx.identity.periodName,
-				startsOn: ctx.identity.startsOn,
-				endsOn: ctx.identity.endsOn,
-				building: ctx.identity.buildingName ?? null,
-				workProgram: ctx.identity.workProgram ?? null,
-			};
-		}
-		const [profile] = await ctx.db
-			.select({
-				name: user.name,
-				email: user.email,
-				department: departments.name,
-				position: positions.name,
-				building: buildings.name,
-			})
-			.from(user)
-			.innerJoin(srProfiles, eq(srProfiles.userId, user.id))
-			.leftJoin(departments, eq(departments.code, srProfiles.departmentCode))
-			.leftJoin(positions, eq(positions.code, srProfiles.positionCode))
-			.leftJoin(buildings, eq(buildings.id, srProfiles.buildingId))
-			.where(eq(user.id, ctx.session.user.id));
-		if (!profile)
-			throw new TRPCError({
-				code: "UNAUTHORIZED",
-				message: "Authentication required",
-			});
-		return {
-			...profile,
-			actor: "SR" as const,
-			nim: ctx.identity.nim,
-			isActive: ctx.identity.isActive,
-		};
-	}),
+	profilePhotos: protectedProcedure.query(({ ctx }) =>
+		readProfilePhotos(ctx.db, ctx.storage),
+	),
+	changePhoto: protectedProcedure
+		.input(changePhotoSchema)
+		.mutation(({ ctx, input }) =>
+			changeMyPhoto(ctx.db, ctx.storage, ctx.identity, input),
+		),
+	verifyCard: publicProcedure
+		.input(identityCardTokenSchema)
+		.query(({ ctx, input }) =>
+			verifyIdentityCard(ctx.db, ctx.storage, ctx.authConfig, input.kode),
+		),
 	session: publicProcedure.query(async ({ ctx }) => {
 		if (!ctx.session) return null;
 		const identity = await (ctx.loadIdentity?.() ??
 			getActiveIdentity(ctx.db, ctx.session.user.id));
 		if (!identity) return null;
-		const canSetupEvaluation = await canManageEvaluationSetup(ctx.db, identity);
+		const [canSetupEvaluation, canManageCleanPeriod, buildingDirectory] =
+			await Promise.all([
+				canManageEvaluationSetup(ctx.db, identity),
+				canManageCleanDormPeriods(ctx.db, identity),
+				readBuildingDirectory(ctx.db),
+			]);
 		return {
 			userId: identity.userId,
 			...(identity.actor === "SR"
@@ -240,6 +161,10 @@ export const identityRouter = router({
 			departmentCode: identity.actor === "SR" ? identity.departmentCode : null,
 			positionCode: identity.actor === "SR" ? identity.positionCode : null,
 			buildingId: identity.actor === "SR" ? identity.buildingId : null,
+			buildingCode:
+				identity.actor === "SR"
+					? (buildingDirectory.get(identity.buildingId)?.code ?? null)
+					: null,
 			dtMembership:
 				identity.actor === "DT"
 					? {
@@ -281,7 +206,9 @@ export const identityRouter = router({
 			canManageAspiration: canManageAspiration(identity),
 			canAccessDailyLog: canAccessDailyLog(identity),
 			canWriteDailyLog: canWriteDailyLog(identity),
-			canOverseeDailyLog: dailyLogOversight(identity) !== null,
+			canManageAnnouncement: canManageAnnouncement(identity),
+			canAccessRooms: canAccessDormOperations(identity),
+			canManageCleanPeriod,
 			isSuperadmin: hasSuperadminPrivilege(identity),
 		};
 	}),
