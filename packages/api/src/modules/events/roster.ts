@@ -1,7 +1,13 @@
-import type { getCommitteeRoster } from "../committee/committee.public";
 import type { ActiveDtCandidate } from "../dt/dt.public";
 import type { SrCandidate } from "../identity/identity.public";
 import type { RosterCriteria } from "./event.types";
+
+/** Committee assignment as the caller read it; events does not import committee. */
+type CommitteeRosterMember = {
+	userId: string;
+	committeeDivision: string;
+	committeePosition: string;
+};
 
 export function dtCandidateToRosterCandidate(
 	dt: ActiveDtCandidate,
@@ -21,7 +27,7 @@ export function dtCandidateToRosterCandidate(
 export function resolveCommitteeRoster(
 	candidates: readonly SrCandidate[],
 	criteria: RosterCriteria,
-	members: Awaited<ReturnType<typeof getCommitteeRoster>>["members"],
+	members: readonly CommitteeRosterMember[],
 	defaultMemberIds = new Set(members.map((row) => row.userId)),
 	dtCandidates: readonly ActiveDtCandidate[] = [],
 ) {

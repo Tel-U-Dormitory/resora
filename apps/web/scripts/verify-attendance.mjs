@@ -233,9 +233,10 @@ async function main() {
 					],
 					nextOffset: null,
 				};
-				const body = url.indexOf("ownHistory") < url.indexOf("listMyExcuseRequests")
-					? trpcStreamPair(historyPayload, [])
-					: trpcStreamPair([], historyPayload);
+				const body =
+					url.indexOf("ownHistory") < url.indexOf("listMyExcuseRequests")
+						? trpcStreamPair(historyPayload, [])
+						: trpcStreamPair([], historyPayload);
 				return route.fulfill({
 					status: 200,
 					contentType: "application/json",
@@ -258,15 +259,19 @@ async function main() {
 							{
 								id: "ev-draft-1",
 								title: "Musyawarah Tengah Tahun Kepengurusan SR 14",
-								description: "Persiapan laporan tengah tahun seluruh departemen SR 14.",
+								description:
+									"Persiapan laporan tengah tahun seluruh departemen SR 14.",
 								status: "DRAFT",
 								startsAt: new Date(Date.now() + 86_400_000 * 14).toISOString(),
-								endsAt: new Date(Date.now() + 86_400_000 * 14 + 7_200_000).toISOString(),
+								endsAt: new Date(
+									Date.now() + 86_400_000 * 14 + 7_200_000,
+								).toISOString(),
 							},
 							{
 								id: "ev-live-1",
 								title: "Rapat Kerja Triwulan II SR 14",
-								description: "Sinkronisasi program kerja asrama dan jadwal absensi QR bulanan.",
+								description:
+									"Sinkronisasi program kerja asrama dan jadwal absensi QR bulanan.",
 								status: "PUBLISHED",
 								startsAt: new Date(Date.now() + 3_600_000).toISOString(),
 								endsAt: new Date(Date.now() + 10_800_000).toISOString(),
@@ -274,15 +279,19 @@ async function main() {
 							{
 								id: "ev-live-2",
 								title: "Apel Siaga & Absensi QR Dorm Team",
-								description: "Pengecekan kesiapan operasional gedung asrama bersama DT.",
+								description:
+									"Pengecekan kesiapan operasional gedung asrama bersama DT.",
 								status: "PUBLISHED",
 								startsAt: new Date(Date.now() + 86_400_000 * 2).toISOString(),
-								endsAt: new Date(Date.now() + 86_400_000 * 2 + 5_400_000).toISOString(),
+								endsAt: new Date(
+									Date.now() + 86_400_000 * 2 + 5_400_000,
+								).toISOString(),
 							},
 							{
 								id: "ev-done-1",
 								title: "Briefing Operasional Gedung Dorm Team",
-								description: "Evaluasi piket malam dan koordinasi lintas gedung.",
+								description:
+									"Evaluasi piket malam dan koordinasi lintas gedung.",
 								status: "CLOSED",
 								startsAt: new Date(Date.now() - 86_400_000).toISOString(),
 								endsAt: new Date(Date.now() - 82_800_000).toISOString(),
@@ -290,10 +299,13 @@ async function main() {
 							{
 								id: "ev-done-2",
 								title: "Evaluasi Mingguan Pembinaan Gedung SR 14",
-								description: "Review laporan pembinaan dan kehadiran pekan lalu.",
+								description:
+									"Review laporan pembinaan dan kehadiran pekan lalu.",
 								status: "CLOSED",
 								startsAt: new Date(Date.now() - 86_400_000 * 5).toISOString(),
-								endsAt: new Date(Date.now() - 86_400_000 * 5 + 5_400_000).toISOString(),
+								endsAt: new Date(
+									Date.now() - 86_400_000 * 5 + 5_400_000,
+								).toISOString(),
 							},
 						],
 					}),
@@ -353,7 +365,10 @@ async function main() {
 		const scanOverflow = await page.evaluate(
 			() => document.documentElement.scrollWidth > window.innerWidth,
 		);
-		assert(!scanOverflow, "Mobile /scan must not overflow horizontally at 375px");
+		assert(
+			!scanOverflow,
+			"Mobile /scan must not overflow horizontally at 375px",
+		);
 		await page.screenshot({
 			path: join(screenshotDir, "fase-5-absensi-scan-hp-375.png"),
 			fullPage: true,
@@ -371,7 +386,9 @@ async function main() {
 		// Verify Menu cepat popup opens + Escape closes & restores focus
 		const quickMenuBtn = page.getByRole("button", { name: "Menu cepat" });
 		await quickMenuBtn.click();
-		await page.getByRole("menu", { name: "Menu cepat" }).waitFor({ state: "visible" });
+		await page
+			.getByRole("menu", { name: "Menu cepat" })
+			.waitFor({ state: "visible" });
 		await page.waitForTimeout(420);
 		await page.screenshot({
 			path: join(screenshotDir, "eisd-parity-quickmenu-hp-light.png"),
@@ -387,23 +404,38 @@ async function main() {
 		await page
 			.locator('[data-testid="quick-menu-customizer-list"]')
 			.waitFor({ state: "hidden" });
-		console.info("✓ Menu cepat 'Atur menu' customizer sheet works & Esc closes");
+		console.info(
+			"✓ Menu cepat 'Atur menu' customizer sheet works & Esc closes",
+		);
 
 		// Re-open Menu cepat and confirm Escape restores focus to trigger
 		await quickMenuBtn.click();
-		await page.getByRole("menu", { name: "Menu cepat" }).waitFor({ state: "visible" });
+		await page
+			.getByRole("menu", { name: "Menu cepat" })
+			.waitFor({ state: "visible" });
 		await page.keyboard.press("Escape");
-		await page.getByRole("menu", { name: "Menu cepat" }).waitFor({ state: "hidden" });
+		await page
+			.getByRole("menu", { name: "Menu cepat" })
+			.waitFor({ state: "hidden" });
 		const focusRestored = await page.evaluate(
 			() => document.activeElement?.getAttribute("aria-label") === "Menu cepat",
 		);
 		assert(focusRestored, "Escape on Menu cepat must restore focus to trigger");
 		console.info("✓ Menu cepat glass card opens & Escape restores focus");
 
-		const navTrack = page.locator('nav[aria-label="Navigasi mobile"] .rs-glass-nav');
-		const berandaBox = await navTrack.getByRole("button", { name: "Beranda" }).boundingBox();
-		const kegiatanBox = await navTrack.getByRole("button", { name: "Kegiatan" }).boundingBox();
-		assert(berandaBox && kegiatanBox, "Bottom nav tabs must have bounding boxes");
+		const navTrack = page.locator(
+			'nav[aria-label="Navigasi mobile"] .rs-glass-nav',
+		);
+		const berandaBox = await navTrack
+			.getByRole("button", { name: "Beranda" })
+			.boundingBox();
+		const kegiatanBox = await navTrack
+			.getByRole("button", { name: "Kegiatan" })
+			.boundingBox();
+		assert(
+			berandaBox && kegiatanBox,
+			"Bottom nav tabs must have bounding boxes",
+		);
 		await page.mouse.move(
 			berandaBox.x + berandaBox.width / 2,
 			berandaBox.y + berandaBox.height / 2,
@@ -416,20 +448,28 @@ async function main() {
 			{ steps: 8 },
 		);
 		const isDragging = await navTrack.getAttribute("data-glass-dragging");
-		assert(isDragging === "true", "Hold + drag on bottom nav must activate glass lens");
+		assert(
+			isDragging === "true",
+			"Hold + drag on bottom nav must activate glass lens",
+		);
 		await page.waitForTimeout(160);
 		await page.screenshot({
 			path: join(screenshotDir, "eisd-parity-liquid-glass-bottomnav.png"),
 		});
 		await page.mouse.up();
 		await page.waitForURL("**/kegiatan", { timeout: 5000 });
-		console.info("✓ BottomNav hold + drag glass lens switches to nearest tab (/kegiatan)");
+		console.info(
+			"✓ BottomNav hold + drag glass lens switches to nearest tab (/kegiatan)",
+		);
 
 		// Segmented hold + drag liquid-glass pill on /kegiatan (Agenda -> Riwayat)
 		const kegSeg = page.locator('[role="tablist"]').first();
 		const agendaTabBox = await kegSeg.getByRole("tab").nth(0).boundingBox();
 		const riwayatTabBox = await kegSeg.getByRole("tab").nth(1).boundingBox();
-		assert(agendaTabBox && riwayatTabBox, "Kegiatan Segmented tabs must have bounding boxes");
+		assert(
+			agendaTabBox && riwayatTabBox,
+			"Kegiatan Segmented tabs must have bounding boxes",
+		);
 		await page.mouse.move(
 			agendaTabBox.x + agendaTabBox.width / 2,
 			agendaTabBox.y + agendaTabBox.height / 2,
@@ -442,13 +482,18 @@ async function main() {
 			{ steps: 8 },
 		);
 		const segDragging = await kegSeg.getAttribute("data-glass-dragging");
-		assert(segDragging === "true", "Hold + drag on Segmented must activate glass lens");
+		assert(
+			segDragging === "true",
+			"Hold + drag on Segmented must activate glass lens",
+		);
 		await page.waitForTimeout(160);
 		await page.screenshot({
 			path: join(screenshotDir, "eisd-parity-liquid-glass-segmented.png"),
 		});
 		await page.mouse.up();
-		console.info("✓ Segmented hold + drag glass lens switches tab on /kegiatan");
+		console.info(
+			"✓ Segmented hold + drag glass lens switches tab on /kegiatan",
+		);
 
 		await page.goto(`${baseUrl}/scan`, { waitUntil: "networkidle" });
 		await page.waitForSelector('[data-testid="screen-ABS-01"]');
@@ -746,7 +791,9 @@ async function main() {
 		await hcoPage.waitForTimeout(300);
 		const topbarBlurCheck = await hcoPage.evaluate(() => {
 			const header = document.querySelector("header[data-scrolled]");
-			const backdrop = document.querySelector('[data-testid="topbar-scroll-blur"]');
+			const backdrop = document.querySelector(
+				'[data-testid="topbar-scroll-blur"]',
+			);
 			if (!header || !backdrop) return null;
 			const cs = getComputedStyle(backdrop);
 			const rect = backdrop.getBoundingClientRect();
@@ -773,7 +820,9 @@ async function main() {
 		});
 		await hcoPage.evaluate(() => window.scrollTo(0, 0));
 		await hcoPage.waitForTimeout(260);
-		console.info("✓ Sticky TopBar progressive backdrop blur activates on scroll");
+		console.info(
+			"✓ Sticky TopBar progressive backdrop blur activates on scroll",
+		);
 
 		// Account compact floating sheet (`Akun saya`) from top-right pill + Apa yang baru + drag-down to dismiss
 		await hcoPage.click('[data-testid="topbar-account-pill"]');
@@ -798,15 +847,24 @@ async function main() {
 		await hcoPage
 			.locator('[data-testid="whats-new-body"]')
 			.waitFor({ state: "hidden", timeout: 4000 });
-		console.info("✓ 'Apa yang baru' sheet opens from Akun saya, axe clean & closes");
+		console.info(
+			"✓ 'Apa yang baru' sheet opens from Akun saya, axe clean & closes",
+		);
 
 		// Verify hold + drag WebGL2 liquid-glass on Terang/Gelap/Sistem inside Akun saya
 		const themeSeg = hcoPage.locator(
 			'[data-testid="account-sheet-body"] [role="tablist"][aria-label="Pilih tema tampilan"]',
 		);
-		const terangBox = await themeSeg.getByRole("tab", { name: "Terang" }).boundingBox();
-		const gelapBox = await themeSeg.getByRole("tab", { name: "Gelap" }).boundingBox();
-		assert(terangBox && gelapBox, "Account sheet theme segmented tabs must have boxes");
+		const terangBox = await themeSeg
+			.getByRole("tab", { name: "Terang" })
+			.boundingBox();
+		const gelapBox = await themeSeg
+			.getByRole("tab", { name: "Gelap" })
+			.boundingBox();
+		assert(
+			terangBox && gelapBox,
+			"Account sheet theme segmented tabs must have boxes",
+		);
 		await hcoPage.mouse.move(
 			terangBox.x + terangBox.width / 2,
 			terangBox.y + terangBox.height / 2,
@@ -838,7 +896,9 @@ async function main() {
 				document.documentElement.dataset.themeTransitioning !== "true",
 			{ timeout: 4000 },
 		);
-		console.info("✓ Akun saya Terang/Gelap/Sistem Segmented hold + drag glass lens works");
+		console.info(
+			"✓ Akun saya Terang/Gelap/Sistem Segmented hold + drag glass lens works",
+		);
 
 		const dragHandleBox = await hcoPage
 			.locator('[data-testid="sheet-drag-handle"]')
@@ -912,7 +972,7 @@ async function main() {
 			.waitFor({ state: "visible", timeout: 3000 });
 		console.info("✓ Kegiatan EISD Agenda grouping & chevron expand strip work");
 		// Desktop Rail category flyout: verify sibling-mounted backdrop-blur over page content + axe
-		const railTrack = hcoPage.locator('aside nav [data-glass-dragging]');
+		const railTrack = hcoPage.locator("aside nav [data-glass-dragging]");
 		await railTrack.getByRole("button", { name: "Penilaian" }).click();
 		await hcoPage.waitForSelector('[data-testid="rail-flyout-menu"]');
 		await hcoPage.waitForTimeout(260);
@@ -991,7 +1051,10 @@ async function main() {
 		await hcoPage.waitForSelector('[data-testid="screen-ABS-06"]');
 		await hcoPage.waitForTimeout(420);
 		await hcoPage.screenshot({
-			path: join(screenshotDir, "eisd-parity-kegiatan-riwayat-desktop-light.png"),
+			path: join(
+				screenshotDir,
+				"eisd-parity-kegiatan-riwayat-desktop-light.png",
+			),
 			fullPage: true,
 		});
 		await hcoPage.goto(`${baseUrl}/saya`, { waitUntil: "networkidle" });
@@ -1059,7 +1122,9 @@ async function main() {
 			`Axe violations on /penilaian/poin: ${JSON.stringify(poinAxe.violations.map((v) => v.id))}`,
 		);
 		await hcoCtx.close();
-		console.info("✓ HCO desktop 1280 /scan screenshot + /penilaian/poin axe clean");
+		console.info(
+			"✓ HCO desktop 1280 /scan screenshot + /penilaian/poin axe clean",
+		);
 
 		// 3. DT on /kegiatan/ev-1/izin (honest unavailable state)
 		const dtCtx = await browser.newContext({

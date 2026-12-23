@@ -334,7 +334,7 @@ export function AddMembersSheet({
 										<span
 											aria-hidden="true"
 											className={cn(
-												"inline-flex size-5 shrink-0 items-center justify-center rounded-[6px] border",
+												"inline-flex size-5 shrink-0 items-center justify-center rounded-rs-xs border",
 												on
 													? "border-transparent bg-[var(--rs-brand)] text-white"
 													: "border-[var(--rs-line-strong)]",

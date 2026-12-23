@@ -1,7 +1,13 @@
 "use client";
 
 import { PillSelect } from "@resora/ui/components/pill-select";
-import type { PeriodOption } from "./period-picker";
+
+export interface PeriodOption {
+	id: string;
+	name: string;
+	isActive: boolean;
+	isLocked: boolean;
+}
 
 export interface PeriodPillProps {
 	periods: readonly PeriodOption[];

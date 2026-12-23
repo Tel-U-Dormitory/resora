@@ -998,7 +998,8 @@ test("Cloudflare API rejects untrusted and duplicate metadata before auth or tRP
 						.end();
 				},
 			);
-			expect(status).toBe(403);
+			// Newer Bun rejects duplicate headers itself (400) before the app does.
+			expect(status === 400 || status === 403).toBe(true);
 		}
 		for (const path of [
 			"/trpc/identity.session",

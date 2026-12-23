@@ -61,6 +61,7 @@ export function QuickMenuSheet({
 					const isDisabled = isLocked || (!isSelected && reachedLimit);
 
 					return (
+						// biome-ignore lint/a11y/useSemanticElements: baris kaya isi; status dibaca lewat aria-checked
 						<button
 							key={item.id}
 							type="button"

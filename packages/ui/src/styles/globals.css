@@ -1,6 +1,6 @@
 @import "tailwindcss";
-@source "..";
 @import "./tokens.css";
+@source "..";
 
 /* ==========================================================================
    Tailwind v4 Theme — reads strictly from CSS token variables

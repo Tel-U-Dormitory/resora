@@ -479,19 +479,6 @@ export type SrCandidate = {
 	buildingName: string;
 };
 
-// Membership management must still identify inactive/expired SR without exposing auth data.
-export async function getSrMemberIdentities(
-	db: Database | DatabaseTransaction,
-	userIds: string[],
-) {
-	if (!userIds.length) return [];
-	return db
-		.select({ userId: user.id, name: user.name, nim: user.username })
-		.from(user)
-		.innerJoin(srProfiles, eq(srProfiles.userId, user.id))
-		.where(inArray(user.id, userIds));
-}
-
 // Trusted server read contract for already-authorized audit/Broadcast consumers.
 // Include inactive/archived accounts: historical author names remain readable.
 export async function getUserDisplayNames(

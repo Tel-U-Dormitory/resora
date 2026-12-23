@@ -1,6 +1,5 @@
 "use client";
 
-import { ToastProvider } from "@resora/ui/components/toast";
 import { runThemeReveal } from "@resora/ui/motion";
 import { QueryClientProvider, useQuery } from "@tanstack/react-query";
 import * as React from "react";
@@ -215,10 +214,8 @@ export function Providers({ children }: { children: React.ReactNode }) {
 	return (
 		<QueryClientProvider client={queryClient}>
 			<ThemeStateProvider>
-				<ToastProvider>
-					<SessionProvider>{children}</SessionProvider>
-					<ResoraToaster />
-				</ToastProvider>
+				<SessionProvider>{children}</SessionProvider>
+				<ResoraToaster />
 			</ThemeStateProvider>
 		</QueryClientProvider>
 	);

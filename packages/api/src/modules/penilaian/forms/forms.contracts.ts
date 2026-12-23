@@ -281,11 +281,3 @@ export function checkAnswers(
 export function normalizeNim(value: string) {
 	return value.trim().toLowerCase().replace(/\s+/g, "");
 }
-
-export const scaleLabels = [
-	"Sangat Kurang",
-	"Kurang",
-	"Cukup",
-	"Baik",
-	"Sangat Baik",
-] as const;

@@ -3,7 +3,7 @@
 > **Revisi 22 Desember 2026 (A-11).** Jika dokumen ini berbeda dari [`pedoman-penilaian-by-hco.md`](./pedoman-penilaian-by-hco.md), pedoman yang berlaku. Dokumen ini menggambarkan kode yang ada sekarang, yang baru mengikuti Tahap 1–4 revisi: indikator Komunikasi memakai kolom fisik `attitude` (field Drizzle/API `communication`), poin maksimal Sidak per periode berlaku di semua rekap kehadiran lewat `readSidakMaximum` yang disuntikkan ke modul Attendance, transaksi poin dihapus (tabel `evaluation_point_transactions` masih ada tetapi tidak dibaca atau ditulis aplikasi), hak konfigurasi hanya untuk anggota HCO, dan revisi hanya dibuka KADEP HCO/Superadmin. Bonus jabatan dihitung di `penilaian-bonus.ts` dari `committees.pic_bonus`, `committee_divisions.kadiv_bonus`, dan event utama (`events.is_committee_main_event`), lalu ditambahkan ke total dan disimpan di `evaluation_result_snapshots.position_bonus` beserta rinciannya. Perubahan bonus tercatat di `committee_bonus_audits` (hanya tambah). Perbaikan setelah audit menambah `penilaian-missing.service.ts`, penolakan `EVENT_CANCELLED` dan `SELF_MODERATION_NOT_ALLOWED`, serta migrasi `20261222063310_external_form_respondents` untuk responden `KKA`/`HELP_DESK`. Status pengerjaan: [`rencana-revisi-pedoman.md`](./rencana-revisi-pedoman.md).
 
 > **Status:** Modul baru terimplementasi penuh pada `resora-v2` (`resora` v1 hanya memiliki 3 file prototipe non-aktif tanpa skema DB atau router).  
-> **Lingkup:** Orkestrasi periode penilaian (`QUARTERLY`/`CUSTOM`, `generateQuarterlyPeriods`), penilaian event & departemen (4 indikator 0–100), impor GForm & sinkronisasi Google Sheets, formulir kuesioner in-app & publik (`/penilaian/isi`, `/f/[token]`), moderasi komentar, rekap triwulanan/tahunan, dan finalisasi berversi.
+> **Lingkup:** Orkestrasi periode penilaian (`QUARTERLY`/`CUSTOM`, triwulan dibuat otomatis oleh `ensureActiveEvaluationPeriod`), penilaian event & departemen (4 indikator 0–100), impor GForm & sinkronisasi Google Sheets, formulir kuesioner in-app & publik (`/penilaian/isi`, `/f/[token]`), moderasi komentar, rekap triwulanan/tahunan, dan finalisasi berversi.
 
 ---
 
@@ -68,7 +68,7 @@ Diambil dari pernyataan `import` pada file di bagian 2; versi dari `package.json
 ## 4. Alur UI/UX & Desain
 
 1. **Workspace Pengelola HCO / SUPERADMIN (`/penilaian`)** — hak tiap aksi berbeda, lihat bagian 6:
-   - **Alur & Pantau (`overview`):** Setup periode (`generateQuarterlyPeriods` membuat Q1–Q4 otomatis), konfigurasi bobot/threshold/5K (`custom5kCategories`), cek kelengkapan 3 langkah, dan finalisasi / buka revisi (`openRevision`).
+   - **Alur & Pantau (`overview`):** Setup periode (Q1–Q4 dibuat otomatis oleh `ensureActiveEvaluationPeriod`), konfigurasi bobot/threshold/5K (`custom5kCategories`), cek kelengkapan 3 langkah, dan finalisasi / buka revisi (`openRevision`).
    - **Event & Formulir (`instruments`):** Pemetaan event tahunan/bulanan/mingguan, impor GForm CSV/XLSX, konfigurasi Google Sheets (`evaluation_sheet_sources`), dan pembuat formulir kuesioner (`penilaian.forms.*`).
    - **Poin (`points`):** Rekap poin kehadiran otomatis dari `attendance.pointsRecap`, dan fallback manual.
    - **Hasil SR (`analytics`):** Rekap triwulanan, rekap tahunan (`annualRecap`), grafik analitik, ekspor CSV, dan panel moderasi komentar (`listCommentsForModeration`, `moderateComment`).
@@ -443,7 +443,6 @@ flowchart LR
 classDiagram
     class PenilaianRouter {
         +listPeriods()
-        +generateQuarterlyPeriods()
         +submitEventScore()
         +submitDepartmentScore()
         +upsertManualScore()
@@ -575,8 +574,8 @@ Cari kode yang muncul di respons/log, lalu buka lokasinya untuk melihat syarat y
 
 **`penilaian.*`** — `packages/api/src/modules/penilaian/penilaian.router.ts`
 
-- query (`protectedProcedure`): `myCapabilities`, `srTenureOptions`, `listPeriods`, `candidateEvents`, `myEventTasks`, `eventEvaluationTask`, `myDepartmentTasks`, `listSheetSources`, `listCommentsForModeration`, `ownAnonymousComments`, `annualRecap`, `listGformImports`, `attendancePointsSummary`, `monitoring`, `completenessStatus`, `listCorrectableScores`, `recapList`, `memberDetail`, `ownRecap`, `analytics`, `exportRecapCsv`, `dashboardSummary`, `auditHistory`
-- mutation (`protectedProcedure`): `createPeriod`, `generateQuarterlyPeriods`, `updatePeriodConfig`, `setActivePeriod`, `configurePeriodEvent`, `submitEventScore`, `submitDepartmentScore`, `upsertManualScore`, `upsertSheetSource`, `deleteSheetSource`, `previewSheetSource`, `syncSheetSource`, `moderateComment`, `previewGformImport`, `confirmGformImport`, `recordAttendanceFallback`, `finalizePeriod`, `openRevision`, `correctScore`
+- query (`protectedProcedure`): `myCapabilities`, `listPeriods`, `candidateEvents`, `myEventTasks`, `eventEvaluationTask`, `myDepartmentTasks`, `listSheetSources`, `listCommentsForModeration`, `ownAnonymousComments`, `annualRecap`, `listGformImports`, `attendancePointsSummary`, `monitoring`, `completenessStatus`, `listCorrectableScores`, `recapList`, `memberDetail`, `ownRecap`, `analytics`, `exportRecapCsv`, `dashboardSummary`, `auditHistory`
+- mutation (`protectedProcedure`): `createPeriod`, `updatePeriodConfig`, `setActivePeriod`, `configurePeriodEvent`, `submitEventScore`, `submitDepartmentScore`, `upsertManualScore`, `upsertSheetSource`, `deleteSheetSource`, `previewSheetSource`, `syncSheetSource`, `moderateComment`, `previewGformImport`, `confirmGformImport`, `recordAttendanceFallback`, `finalizePeriod`, `openRevision`, `correctScore`
 
 **`penilaian.forms.*`** — `packages/api/src/modules/penilaian/forms/forms.router.ts`
 

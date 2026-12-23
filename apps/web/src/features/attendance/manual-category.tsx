@@ -111,6 +111,7 @@ export function ManualCategoryPicker({
 			{MANUAL_CATEGORY_OPTIONS.map((option) => {
 				const selected = option.value === value;
 				return (
+					// biome-ignore lint/a11y/useSemanticElements: baris kaya isi dengan navigasi panah sendiri
 					<button
 						key={option.value}
 						type="button"

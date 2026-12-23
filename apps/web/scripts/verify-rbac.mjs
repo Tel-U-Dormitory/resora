@@ -361,7 +361,9 @@ async function main() {
 		const anonPage = await anonContext.newPage();
 		anonPage.on("pageerror", (err) => console.error("ANON PAGEERROR:", err));
 		await mockSession(anonPage, null);
-		await anonPage.goto(`${baseUrl}/beranda`, { waitUntil: "domcontentloaded" });
+		await anonPage.goto(`${baseUrl}/beranda`, {
+			waitUntil: "domcontentloaded",
+		});
 		await anonPage.waitForSelector('button[type="submit"]', { timeout: 10000 });
 		assert(
 			anonPage.url().includes("/masuk"),
@@ -404,7 +406,10 @@ async function main() {
 				const menuItems = await page
 					.locator('[role="menu"][aria-label="Menu cepat"] [role="menuitem"]')
 					.allInnerTexts();
-				const expectedWithManage = [...roleCase.expectedQuickItems, "Atur menu"];
+				const expectedWithManage = [
+					...roleCase.expectedQuickItems,
+					"Atur menu",
+				];
 				assert(
 					JSON.stringify(menuItems) === JSON.stringify(expectedWithManage),
 					`${roleCase.label}: expected quick items ${JSON.stringify(expectedWithManage)}, got ${JSON.stringify(menuItems)}`,
@@ -436,7 +441,7 @@ async function main() {
 				.locator('[data-testid="saya-id-card"]')
 				.count();
 			assert(
-				(idCardCount > 0) === roleCase.hasIdCardOnSaya,
+				idCardCount > 0 === roleCase.hasIdCardOnSaya,
 				`${roleCase.label}: expected saya-id-card=${roleCase.hasIdCardOnSaya}, got ${idCardCount}`,
 			);
 

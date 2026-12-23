@@ -8,7 +8,7 @@
 ## 1. Perbandingan dengan RESORA v1 & Penambahan Stack
 
 - **RESORA v1:** Tidak ada tabel DB, router API, maupun halaman Next.js untuk pelanggaran (hanya file prototipe `fe modul pelanggaran.html`).
-- **RESORA v2:** Mengimplementasikan backend lengkap (`violations_*`), validasi gambar `sharp@0.35.5` + `@resora/storage` (R2 private), kompresi gambar sisi klien (`createImageBitmap` + canvas JPEG), serta grafik analitik dengan `apexcharts@4.7.0`.
+- **RESORA v2:** Mengimplementasikan backend lengkap (`violations_*`), validasi gambar `sharp@0.35.5` + `@resora/storage` (R2 private), kompresi gambar sisi klien (`createImageBitmap` + canvas JPEG), serta grafik analitik dengan `apexcharts@4.7.0` (hanya frontend lama; paket dihapus 22 Des 2026).
 
 ---
 

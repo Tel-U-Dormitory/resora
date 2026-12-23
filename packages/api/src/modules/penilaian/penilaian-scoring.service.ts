@@ -36,7 +36,6 @@ import {
 	evaluationPeriodIdSchema,
 	eventEvaluationTaskSchema,
 	listDepartmentTasksSchema,
-	manualEvaluatorOptionsSchema,
 	submitDepartmentEvaluationSchema,
 	submitEventEvaluationSchema,
 	upsertManualEvaluationScoreSchema,
@@ -1189,108 +1188,6 @@ async function eventEvaluatorsForTarget(
 		periodEvent,
 		evaluatorUserIds: matrix.evaluatorsByTarget.get(targetUserId) ?? [],
 	};
-}
-
-/**
- * Options for HCO backfill: who the score can be recorded on behalf of, and
- * whether that evaluator already has a score.
- */
-export async function listManualEvaluatorOptions(
-	db: Database,
-	identity: ActiveIdentity,
-	input: z.input<typeof manualEvaluatorOptionsSchema>,
-) {
-	if (!canManageRoutineEvaluation(identity))
-		fail("FORBIDDEN", "EVALUATION_MANUAL_MANAGE_REQUIRED");
-	const data = manualEvaluatorOptionsSchema.parse(input);
-
-	return db.transaction(
-		async (tx) => {
-			const live = await getLiveOperationalIdentity(tx, identity.userId);
-			const allowed =
-				canManagePeriodGovernance(live) ||
-				(await canManageManualEvaluation(tx, live));
-			if (!live || !allowed)
-				fail("FORBIDDEN", "EVALUATION_MANUAL_MANAGE_REQUIRED");
-			const period = await readManualPeriod(tx, data.evaluationPeriodId, false);
-			const periodRoster = await readSrPeriodEvaluationRoster(
-				tx,
-				period.srPeriodId,
-			);
-			const byId = new Map(
-				periodRoster.map((member) => [member.userId, member]),
-			);
-			const describe = (userId: string) => {
-				const member = byId.get(userId);
-				return {
-					userId,
-					name: member?.name ?? userId,
-					nim: member?.nim ?? "",
-					departmentCode: member?.currentDepartmentCode ?? "",
-				};
-			};
-
-			if (data.targetKind === "EVENT") {
-				if (!data.periodEventId)
-					fail("BAD_REQUEST", "MANUAL_EVALUATION_TARGET_INCOMPLETE");
-				const { evaluatorUserIds } = await eventEvaluatorsForTarget(
-					tx,
-					period,
-					data.periodEventId,
-					data.targetUserId,
-					periodRoster,
-				);
-				const filled = new Set(
-					(
-						await tx
-							.select({
-								evaluatorUserId: evaluationEventScores.evaluatorUserId,
-							})
-							.from(evaluationEventScores)
-							.where(
-								and(
-									eq(evaluationEventScores.periodEventId, data.periodEventId),
-									eq(evaluationEventScores.targetUserId, data.targetUserId),
-								),
-							)
-					).map((row) => row.evaluatorUserId),
-				);
-				return {
-					fixedQuarter: null,
-					evaluators: evaluatorUserIds.map((userId) => ({
-						...describe(userId),
-						hasScore: filled.has(userId),
-					})),
-				};
-			}
-
-			const target = byId.get(data.targetUserId);
-			if (!target) fail("NOT_FOUND", "TARGET_SR_NOT_IN_PERIOD_ROSTER");
-			const primary = periodRoster.filter(
-				(member) =>
-					member.userId !== target.userId &&
-					departmentEvaluatorRole(
-						{
-							departmentCode: member.currentDepartmentCode,
-							positionCode: member.currentPositionCode,
-						},
-						{
-							departmentCode: target.currentDepartmentCode,
-							positionCode: target.currentPositionCode,
-						},
-					) === "primary",
-			);
-			return {
-				fixedQuarter: fixedQuarterForPeriod(period),
-				evaluators: primary.map((member) => ({
-					...describe(member.userId),
-					hasScore: false,
-				})),
-			};
-		},
-		// Not "read only": the live-identity check reads with FOR SHARE.
-		{ isolationLevel: "repeatable read" },
-	);
 }
 
 /**

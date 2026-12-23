@@ -108,10 +108,6 @@ export function invalidateAllPeriodRecapCache(): void {
 	stats.invalidations++;
 }
 
-export function clearPeriodRecapCache(): void {
-	cache.clear();
-}
-
 export function getPeriodRecapCacheStats() {
 	return { ...stats, size: cache.size };
 }

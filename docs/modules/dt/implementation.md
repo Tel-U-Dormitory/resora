@@ -8,7 +8,7 @@
 ## 1. Perbandingan dengan RESORA v1 & Penambahan Stack
 
 - **RESORA v1:** Tidak memiliki tabel, API, maupun halaman DT sama sekali.
-- **RESORA v2:** Menambahkan aktor `DT` pada `actor_type`, 3 tabel domain `dt_*`, router transport gabungan `packages/api/src/transport/dt.router.ts` + orkestrator `application/dt/index.ts`, serta chart donut ApexCharts (`apexcharts@4.7.0`, `react-apexcharts@1.7.0`).
+- **RESORA v2:** Menambahkan aktor `DT` pada `actor_type`, 3 tabel domain `dt_*`, router transport gabungan `packages/api/src/transport/dt.router.ts` + orkestrator `application/dt/index.ts`, serta chart donut ApexCharts (`apexcharts@4.7.0`, `react-apexcharts@1.7.0` (hanya frontend lama; paket dihapus 22 Des 2026)).
 
 ---
 

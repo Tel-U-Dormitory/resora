@@ -42,7 +42,6 @@ export const checkInSchema = z
 	.refine((value) => Boolean(value.qrToken) !== Boolean(value.code), {
 		message: "Kirim qrToken atau code, tidak keduanya",
 	});
-export type CheckInRequest = z.infer<typeof checkInSchema>;
 /** Bentuk yang diproses layanan check-in: kode sudah diubah jadi token. */
 export type CheckInInput = {
 	qrToken: string;

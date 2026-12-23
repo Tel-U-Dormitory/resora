@@ -83,10 +83,10 @@ Tiap tahap satu PR, dengan migrasi yang hanya menambah atau melonggarkan sampai 
 ### Perbaikan setelah audit (22 Des 2026, selesai di lokal)
 - **Hak dan identitas:** kehadiran cadangan butuh hak koreksi kehadiran dan tidak bisa untuk diri sendiri. Komentar, respons formulir, impor, dan audit yang menyangkut diri sendiri tidak membuka identitas penilai. Pembaca di luar HCO tidak melihat penilai asli pada audit nilai manual.
 - **Event batal** (ditutup sebelum waktu mulai) tidak dinilai, tidak memberi poin, dan tidak membuat SR "Belum lengkap", walau sudah berkategori.
-- **Periode tanpa tanggal** dianggap sepanjang masa jabatannya. Bila sudah terkunci, periode itu memberi jalan kepada triwulan yang sedang berjalan. Tanggal periode tidak bisa dikosongkan.
+- **Periode tanpa tanggal** dianggap sepanjang masa jabatannya. Bila sudah terkunci, periode itu memberi jalan kepada triwulan yang sedang berjalan. Kuncinya juga tidak menahan koreksi kehadiran dan bonus pada tanggal yang sudah tercakup periode bertanggal; status periode bertanggal itulah yang berlaku. Tanggal periode tidak bisa dikosongkan.
 - **Lengkapi nilai yang kosong** (Kelola › Kunci) dan **Komentar penilaian** (Kelola › Komentar) tersedia. Komentar langsung tampil anonim; HCO menyembunyikan yang melanggar.
 - **Delegasi:** KADEP HCO dapat memberi hak koreksi kehadiran dan pengaturan penilaian. Hak nilai manual tetap diberikan Superadmin.
-- **Responden KKA dan Help Desk** tersedia di formulir, impor CSV, dan Google Sheets, dengan aturan yang sama seperti ASUS/Ditmawa. Butuh migrasi `20261222063310_external_form_respondents`, belum dijalankan di database remote.
+- **Responden KKA dan Help Desk** tersedia di formulir, impor CSV, dan Google Sheets, dengan aturan yang sama seperti ASUS/Ditmawa. Migrasi `20261222063310_external_form_respondents` sudah dijalankan di `resora-dev` (22 Des 2026), belum di produksi.
 
 ### Tahap 6 — Hapus tabel transaksi poin
 - **Butuh izin terpisah.** Cek jumlah baris, ekspor bila ada isinya, baru hapus. Tidak dapat dibatalkan.

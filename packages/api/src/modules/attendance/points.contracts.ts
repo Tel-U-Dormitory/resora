@@ -58,28 +58,6 @@ export function pointsEventHeading(event: PointsEventRef) {
 	return `${pointsEventLabel(event)} [${event.eventId}]`;
 }
 
-/**
- * On-screen headings: title and WIB time only. A short ID is appended only
- * when two events in the same list share title and time, so they stay
- * distinguishable without showing UUIDs everywhere.
- */
-export function pointsEventDisplayHeadings(events: readonly PointsEventRef[]) {
-	const labels = events.map(pointsEventLabel);
-	const counts = new Map<string, number>();
-	for (const label of labels) counts.set(label, (counts.get(label) ?? 0) + 1);
-	return new Map(
-		events.map((event, index) => {
-			const label = labels[index] ?? "";
-			return [
-				event.eventId,
-				(counts.get(label) ?? 0) > 1
-					? `${label} · #${event.eventId.slice(0, 8)}`
-					: label,
-			];
-		}),
-	);
-}
-
 export function pointsCellValue(cell: {
 	scoringStatus: "SCORED" | "UNCLASSIFIED" | "UNSCORABLE" | "NOT_INVITED";
 	points: number | null;

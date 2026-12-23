@@ -109,17 +109,6 @@ export function groupFeedback(
 	return [...map.values()];
 }
 
-/** Jumlah masukan per sumber, urut tetap, hanya sumber yang ada. */
-export function countFeedbackByKind(items: readonly PeerFeedbackItem[]) {
-	return (["EVENT", "DEPARTMENT", "EXTERNAL"] as const)
-		.map((kind) => ({
-			kind,
-			label: KIND_STYLE[kind].short,
-			count: items.filter((i) => i.sourceKind === kind).length,
-		}))
-		.filter((entry) => entry.count > 0);
-}
-
 export function FeedbackGroupSection({ group }: { group: FeedbackGroup }) {
 	const date = formatDate(group.date);
 	return (

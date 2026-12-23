@@ -41,7 +41,7 @@ export function ResoraToaster() {
 					</span>
 				),
 				success: (
-					<span className="inline-flex size-8 items-center justify-center rounded-rs-full bg-[var(--rs-success-bg)] text-[var(--rs-accent)]">
+					<span className="inline-flex size-8 items-center justify-center rounded-rs-full bg-[var(--rs-success-bg)] text-[var(--rs-success-ink)]">
 						<CheckCircle size={18} weight="fill" aria-hidden="true" />
 					</span>
 				),

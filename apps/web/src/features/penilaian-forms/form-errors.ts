@@ -16,8 +16,6 @@ const FORM_ERROR_MESSAGES: Record<string, string> = {
 	FORM_SELF_EVALUATION: "Kamu tidak dapat menilai diri sendiri.",
 	FORM_TARGET_NOT_ELIGIBLE:
 		"Target tidak termasuk daftar SR yang dapat dinilai pada formulir ini.",
-	FORM_DUPLICATE_RESPONSE:
-		"Respons untuk SR ini sudah pernah dikirim dan tidak dapat dikirim ulang.",
 	FORM_RESPONSE_DUPLICATE_COMPONENT:
 		"Respons dari responden ini untuk komponen tertaut sudah tercatat.",
 	FORM_RESPONSE_NOT_FOUND: "Respons formulir tidak ditemukan.",

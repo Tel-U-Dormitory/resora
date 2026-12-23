@@ -3,7 +3,6 @@ import type {
 	EventEvaluationCategory,
 } from "@resora/db/schema/events";
 import type { z } from "zod";
-import type { CommitteePosition } from "../committee/committee.contracts";
 import type { rosterSchema } from "./event.inputs";
 
 export type RosterCriteria = z.output<typeof rosterSchema>;
@@ -43,7 +42,7 @@ export type InvitationFact = {
 	buildingCode: string;
 	buildingName: string;
 	committeeDivision: string | null;
-	committeePosition: CommitteePosition | null;
+	committeePosition: string | null;
 	invitedAt: Date;
 };
 export type EventEditAuditState = {

@@ -13,12 +13,10 @@ import {
 	evaluationPeriodIdSchema,
 	eventEvaluationTaskSchema,
 	finalizeEvaluationPeriodSchema,
-	generateQuarterlyPeriodsSchema,
 	listAttendancePointsSchema,
 	listDepartmentTasksSchema,
 	listGformImportsSchema,
 	listModerationCommentsSchema,
-	manualEvaluatorOptionsSchema,
 	memberDetailSchema,
 	moderateCommentSchema,
 	openEvaluationRevisionSchema,
@@ -58,10 +56,8 @@ import {
 import { listMissingScores } from "./penilaian-missing.service";
 import {
 	createEvaluationPeriod,
-	generateQuarterlyPeriods,
 	getPenilaianCapabilities,
 	listEvaluationPeriods,
-	listSrTenureOptions,
 	setActiveEvaluationPeriod,
 	updateEvaluationPeriodConfig,
 } from "./penilaian-periods.service";
@@ -81,7 +77,6 @@ import {
 	configurePeriodEvent,
 	getEventEvaluationTaskForEvent,
 	listCandidateEventsForPeriod,
-	listManualEvaluatorOptions,
 	listMyDepartmentEvaluationTasks,
 	listMyEventEvaluationTasks,
 	submitDepartmentEvaluation,
@@ -101,9 +96,6 @@ export const penilaianRouter = router({
 	myCapabilities: protectedProcedure
 		.input(z.void())
 		.query(({ ctx }) => getPenilaianCapabilities(ctx.db, ctx.identity)),
-	srTenureOptions: protectedProcedure
-		.input(z.void())
-		.query(({ ctx }) => listSrTenureOptions(ctx.db, ctx.identity)),
 	listPeriods: protectedProcedure
 		.input(z.void())
 		.query(({ ctx }) => listEvaluationPeriods(ctx.db, ctx.identity)),
@@ -111,11 +103,6 @@ export const penilaianRouter = router({
 		.input(createEvaluationPeriodSchema)
 		.mutation(({ ctx, input }) =>
 			createEvaluationPeriod(ctx.db, ctx.identity, input),
-		),
-	generateQuarterlyPeriods: protectedProcedure
-		.input(generateQuarterlyPeriodsSchema)
-		.mutation(({ ctx, input }) =>
-			generateQuarterlyPeriods(ctx.db, ctx.identity, input),
 		),
 	updatePeriodConfig: protectedProcedure
 		.input(updateEvaluationPeriodConfigSchema)
@@ -161,11 +148,6 @@ export const penilaianRouter = router({
 		.input(submitDepartmentEvaluationSchema)
 		.mutation(({ ctx, input }) =>
 			submitDepartmentEvaluation(ctx.db, ctx.identity, input),
-		),
-	manualEvaluatorOptions: protectedProcedure
-		.input(manualEvaluatorOptionsSchema)
-		.query(({ ctx, input }) =>
-			listManualEvaluatorOptions(ctx.db, ctx.identity, input),
 		),
 	missingScores: protectedProcedure
 		.input(evaluationPeriodIdSchema)

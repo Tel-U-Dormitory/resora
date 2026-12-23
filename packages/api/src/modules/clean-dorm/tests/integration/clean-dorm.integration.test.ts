@@ -410,7 +410,17 @@ function createInMemoryStorage(): ObjectStorage {
 			).rejects.toMatchObject({ code: "CONFLICT" });
 			expect(
 				await caller("a").periodTargets({ periodId, buildingId: buildings.A }),
-			).toEqual(coverage);
+			).toEqual({
+				...coverage,
+				draftCount: 1,
+				inspectedCount: 1,
+				remainingCount: coverage.remainingCount - 1,
+				targets: coverage.targets.map((target) =>
+					target.roomId === input.roomId
+						? { ...target, inspectionStatus: "DRAFT" }
+						: target,
+				),
+			});
 			expect(
 				await caller("a").finalizeInspection({ ...input, version: 2 }),
 			).toMatchObject({

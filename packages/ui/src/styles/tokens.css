@@ -135,7 +135,6 @@
 		rgba(251, 242, 242, 0) 100%
 	);
 	--rs-raw-glass-light-thick: rgba(255, 255, 255, 0.94);
-	--rs-raw-glass-light-inner: rgba(255, 255, 255, 0.68);
 	--rs-raw-glass-card-light: rgba(
 		255,
 		255,
@@ -165,7 +164,6 @@
 		transparent 100%
 	);
 	--rs-raw-glass-dark-thick: rgba(22, 16, 19, 0.94);
-	--rs-raw-glass-dark-inner: rgba(255, 255, 255, 0.05);
 	--rs-raw-glass-card-dark: rgba(30, 21, 25, 0.5);
 	--rs-raw-glass-edge-dark: rgba(255, 255, 255, 0.16);
 	--rs-raw-glass-highlight-dark:
@@ -178,9 +176,6 @@
 	--rs-raw-track-dark: rgba(255, 255, 255, 0.06);
 
 	--rs-raw-glass-fab-highlight: rgba(255, 255, 255, 0.35);
-	--rs-raw-glass-menu-dark: rgba(212, 63, 63, 0.94);
-	--rs-raw-glass-menu-border: rgba(255, 255, 255, 0.24);
-	--rs-raw-glass-menu-hover: rgba(255, 255, 255, 0.16);
 
 	--rs-raw-shadow-1-light:
 		0 1px 2px rgba(120, 48, 54, 0.05), 0 18px 40px -18px rgba(120, 48, 54, 0.16);
@@ -196,7 +191,6 @@
 	--rs-raw-shadow-glass-strong-dark: 0 30px 70px -24px rgba(0, 0, 0, 0.95);
 	--rs-raw-shadow-nav-pill-light:
 		0 1px 2px rgba(48, 16, 18, 0.07), 0 4px 12px -4px rgba(120, 48, 54, 0.18);
-	--rs-raw-shadow-seg-pill-light: 0 6px 14px rgba(120, 48, 54, 0.09);
 	--rs-raw-shadow-ctl-light:
 		0 1px 2px rgba(48, 16, 18, 0.12), 0 8px 16px -6px rgba(120, 48, 54, 0.34),
 		inset 0 -1.5px 0 rgba(120, 48, 54, 0.1);
@@ -237,7 +231,6 @@
 		rgba(253, 224, 224, 0.5) 100%
 	);
 	--rs-raw-hero-chip-bg: rgba(120, 20, 26, 0.24);
-	--rs-raw-hero-chip-border: rgba(255, 255, 255, 0.34);
 	--rs-raw-glass-lens-bg-light: radial-gradient(
 		120% 90% at 30% 10%,
 		rgba(255, 255, 255, 0.92),
@@ -301,14 +294,11 @@
 	--rs-brand-tint-2: var(--rs-raw-indigo-100);
 	--rs-on-brand: var(--rs-raw-white);
 	--rs-on-hero: var(--rs-raw-white);
-	--rs-hero-cta-bg: var(--rs-raw-white);
-	--rs-hero-cta-fg: var(--rs-raw-indigo-600);
 	--rs-accent: var(--rs-raw-orange-500);
 	--rs-accent-ink: var(--rs-raw-orange-700);
 	--rs-accent-tint: var(--rs-raw-orange-50);
 	--rs-hero: var(--rs-raw-hero-bloom), var(--rs-raw-hero-gradient-light);
 	--rs-hero-chip-bg: var(--rs-raw-hero-chip-bg);
-	--rs-hero-chip-border: var(--rs-raw-hero-chip-border);
 	--rs-auth-bezel: var(--rs-raw-auth-bezel-light);
 	--rs-auth-stage: var(--rs-raw-auth-stage-light);
 	--rs-account-card-bg: var(--rs-raw-account-card-light);
@@ -383,7 +373,6 @@
 	--rs-glass-flyout-bg: var(--rs-raw-glass-light-flyout);
 	--rs-glass-bg-strong: var(--rs-raw-glass-light-strong);
 	--rs-glass-bg-thick: var(--rs-raw-glass-light-thick);
-	--rs-glass-bg-inner: var(--rs-raw-glass-light-inner);
 	--rs-glass-card-bg: var(--rs-raw-glass-card-light);
 	--rs-glass-nav-bg: var(--rs-glass-bg-strong);
 	--rs-glass-edge: var(--rs-raw-glass-edge-light);
@@ -432,23 +421,12 @@
 	--rs-text-eyebrow: 0.625rem; /* 10 */
 
 	/* Spacing (4px base) */
-	--rs-space-0-5: 0.125rem;
-	--rs-space-1: 0.25rem;
-	--rs-space-2: 0.5rem;
 	--rs-space-3: 0.75rem;
-	--rs-space-4: 1rem;
-	--rs-space-5: 1.25rem;
-	--rs-space-6: 1.5rem;
 	--rs-space-8: 2rem;
-	--rs-space-10: 2.5rem;
-	--rs-space-12: 3rem;
-	--rs-space-16: 4rem;
 
 	/* Sizing (EISD exact shell measurements) */
 	--rs-touch-min: 2.75rem;
 	--rs-btn-h-sm: 2.25rem;
-	--rs-btn-h-md: 2.875rem;
-	--rs-btn-h-lg: 3.125rem;
 	--rs-field-h: 3.125rem;
 	--rs-topbar-h-sm: 5.25rem;
 	--rs-topbar-h-lg: 4.75rem;
@@ -475,7 +453,6 @@
 	--rs-shadow-3: var(--rs-glass-highlight), var(--rs-raw-shadow-3-light);
 	--rs-shadow-nav: var(--rs-glass-shadow-strong);
 	--rs-shadow-nav-pill: var(--rs-raw-shadow-nav-pill-light);
-	--rs-shadow-seg-pill: var(--rs-raw-shadow-seg-pill-light);
 	--rs-shadow-ctl: var(--rs-glass-highlight), var(--rs-raw-shadow-ctl-light);
 	--rs-shadow-logo: var(--rs-raw-shadow-logo-light);
 	--rs-shadow-fab:
@@ -497,7 +474,37 @@
 	--rs-ease-standard: cubic-bezier(0.2, 0.8, 0.2, 1);
 	--rs-ease-spring: cubic-bezier(0.34, 1.32, 0.64, 1);
 	/* Pegas teredam (lewat ~6%, lalu menetap) untuk latar navigasi aktif. */
-	--rs-ease-bounce: linear(0, 0.052, 0.175, 0.331, 0.493, 0.643, 0.772, 0.874, 0.951, 1.003, 1.036, 1.053, 1.059, 1.057, 1.05, 1.041, 1.031, 1.022, 1.015, 1.008, 1.004, 1, 0.998, 0.997, 0.997, 0.997, 0.997, 0.998, 1);
+	--rs-ease-bounce: linear(
+		0,
+		0.052,
+		0.175,
+		0.331,
+		0.493,
+		0.643,
+		0.772,
+		0.874,
+		0.951,
+		1.003,
+		1.036,
+		1.053,
+		1.059,
+		1.057,
+		1.05,
+		1.041,
+		1.031,
+		1.022,
+		1.015,
+		1.008,
+		1.004,
+		1,
+		0.998,
+		0.997,
+		0.997,
+		0.997,
+		0.997,
+		0.998,
+		1
+	);
 	--rs-ease-exit: cubic-bezier(0.4, 0, 1, 1);
 	--rs-ease-theme: cubic-bezier(0.5, 0, 0.25, 1);
 	--rs-dur-press: 90ms;
@@ -508,7 +515,6 @@
 	--rs-dur-scrim: 240ms;
 	--rs-dur-exit: 260ms;
 	--rs-dur-slow: 340ms;
-	--rs-dur-settle: 360ms;
 	--rs-dur-bounce: 640ms;
 	--rs-dur-popup: 380ms;
 	--rs-dur-enter: 480ms;
@@ -531,17 +537,13 @@
 	--rs-btn-primary-hover: var(--rs-brand-strong);
 	--rs-btn-primary-fg: var(--rs-on-brand);
 	--rs-btn-secondary-bg: var(--rs-glass-bg-thick);
-	--rs-btn-secondary-border: transparent;
 	--rs-btn-secondary-fg: var(--rs-ink);
-	--rs-btn-secondary-hover: var(--rs-brand-tint-2);
 	--rs-btn-tonal-bg: var(--rs-brand-tint);
 	--rs-btn-tonal-fg: var(--rs-brand-ink);
 	--rs-btn-tonal-hover: var(--rs-brand-tint-2);
 	--rs-btn-ghost-fg: var(--rs-ink);
 	--rs-btn-ghost-hover: var(--rs-brand-tint-2);
-	--rs-btn-danger-bg: var(--rs-danger-bg);
 	--rs-btn-danger-fg: var(--rs-danger-ink);
-	--rs-btn-danger-border: var(--rs-danger-ink);
 
 	/* Field */
 	--rs-field-bg: var(--rs-surface);
@@ -555,25 +557,20 @@
 
 	/* Card (EISD luminous glass card with subtle highlight & soft edge) */
 	--rs-card-bg: var(--rs-glass-card-bg);
-	--rs-card-border: var(--rs-glass-edge);
 	--rs-card-radius: var(--rs-radius-xl);
 	--rs-card-shadow: var(--rs-shadow-1);
 	--rs-card-shadow-hover: var(--rs-shadow-2);
 
 	/* ListRow */
-	--rs-row-bg: transparent;
 	--rs-row-hover-bg: var(--rs-brand-tint-2);
 	--rs-row-divider: var(--rs-line);
 	--rs-row-tile-bg: var(--rs-brand-tint);
 	--rs-row-tile-fg: var(--rs-brand-ink);
 
 	/* Chip */
-	--rs-chip-bg: var(--rs-surface);
-	--rs-chip-border: var(--rs-line-strong);
 	--rs-chip-fg: var(--rs-ink);
 	--rs-chip-active-bg: var(--rs-brand-tint);
 	--rs-chip-active-fg: var(--rs-brand-ink);
-	--rs-chip-active-border: var(--rs-brand);
 
 	/* Segmented (track kaca + pil kaca tebal, label aktif warna utama) */
 	--rs-seg-track-bg: color-mix(
@@ -588,23 +585,16 @@
 	--rs-seg-active-fg: var(--rs-nav-active-fg);
 
 	/* Sheet & Dialog */
-	--rs-sheet-bg: var(--rs-glass-bg-thick);
-	--rs-sheet-border: var(--rs-glass-edge);
-	--rs-sheet-shadow: var(--rs-glass-shadow-strong);
 	--rs-sheet-handle: var(--rs-line-strong);
 	--rs-dialog-bg: var(--rs-glass-bg-thick);
 	--rs-dialog-border: var(--rs-glass-edge);
 	--rs-dialog-shadow: var(--rs-glass-shadow-strong);
 
 	/* Toast */
-	--rs-toast-bg: var(--rs-ink);
-	--rs-toast-fg: var(--rs-surface);
-	--rs-toast-shadow: var(--rs-shadow-3);
 
 	/* Table (crisp readable surface for dense data) */
 	--rs-table-bg: var(--rs-surface);
 	--rs-table-head-bg: var(--rs-surface-2);
-	--rs-table-row-alt: var(--rs-surface-2);
 	--rs-table-row-hover: var(--rs-brand-tint-2);
 	--rs-table-border: var(--rs-line);
 
@@ -634,17 +624,8 @@
 		var(--rs-brand-strong) 100%
 	);
 	--rs-fab-fg: var(--rs-on-brand);
-	--rs-quick-menu-bg: color-mix(in srgb, var(--rs-brand) 86%, transparent);
-	--rs-quick-menu-border: var(--rs-raw-glass-menu-border);
-	--rs-quick-menu-fg: var(--rs-raw-white);
-	--rs-quick-menu-hover: var(--rs-raw-glass-menu-hover);
-	--rs-rail-bg: var(--rs-glass-bg);
-	--rs-rail-border: var(--rs-glass-edge);
 	--rs-rail-active-bg: var(--rs-raw-hero-red);
 	--rs-rail-active-fg: var(--rs-on-brand);
-	--rs-flyout-bg: var(--rs-glass-bg-strong);
-	--rs-topbar-bg: var(--rs-glass-bg);
-	--rs-topbar-border: var(--rs-glass-edge);
 }
 
 /* ==========================================================================
@@ -712,7 +693,6 @@
 	--rs-glass-flyout-bg: var(--rs-raw-glass-dark-flyout);
 	--rs-glass-bg-strong: var(--rs-raw-glass-dark-strong);
 	--rs-glass-bg-thick: var(--rs-raw-glass-dark-thick);
-	--rs-glass-bg-inner: var(--rs-raw-glass-dark-bg);
 	--rs-glass-card-bg: var(--rs-raw-glass-card-dark);
 	--rs-glass-nav-bg: var(--rs-glass-bg-strong);
 	--rs-glass-edge: var(--rs-raw-glass-edge-dark);
@@ -730,7 +710,6 @@
 	--rs-shadow-3: var(--rs-glass-shadow-strong);
 	--rs-shadow-nav: var(--rs-glass-shadow-strong);
 	--rs-shadow-nav-pill: var(--rs-raw-glass-pill-dark-shadow);
-	--rs-shadow-seg-pill: var(--rs-raw-glass-pill-dark-shadow);
 	--rs-shadow-ctl: var(--rs-glass-highlight), var(--rs-raw-shadow-ctl-dark);
 	--rs-seg-track-shadow:
 		var(--rs-glass-highlight), inset 0 1px 3px rgba(0, 0, 0, 0.5);
@@ -739,18 +718,10 @@
 	--rs-focus-color: var(--rs-brand-ink);
 	--rs-field-bg: var(--rs-raw-field-dark);
 	--rs-card-bg: var(--rs-glass-bg);
-	--rs-card-border: var(--rs-glass-edge);
 	--rs-seg-pill-bg: var(--rs-raw-glass-pill-dark);
 	--rs-nav-pill-bg: var(--rs-raw-glass-pill-dark);
-	--rs-toast-bg: var(--rs-surface-3);
-	--rs-toast-fg: var(--rs-ink);
 	--rs-skeleton-bg: var(--rs-raw-gray-875);
 	--rs-skeleton-sheen: var(--rs-raw-gray-800);
-	--rs-quick-menu-bg: color-mix(
-		in srgb,
-		var(--rs-raw-indigo-500) 88%,
-		var(--rs-raw-gray-925)
-	);
 }
 
 /* ==========================================================================
@@ -762,7 +733,6 @@ html.lite {
 	--rs-glass-flyout-bg: var(--rs-surface);
 	--rs-glass-bg-strong: var(--rs-raw-lite-glass-strong-light);
 	--rs-glass-bg-thick: var(--rs-surface);
-	--rs-glass-bg-inner: var(--rs-surface);
 	--rs-glass-card-bg: var(--rs-surface);
 	--rs-glass-nav-bg: var(--rs-surface);
 	--rs-glass-edge: var(--rs-line);
@@ -774,7 +744,6 @@ html.lite {
 	--rs-glass-shadow: none;
 	--rs-glass-shadow-strong: none;
 	--rs-card-bg: var(--rs-surface);
-	--rs-card-border: var(--rs-line);
 	--rs-dur-press: 0ms;
 	--rs-dur-instant: 0ms;
 	--rs-dur-fast: 0ms;
@@ -783,7 +752,6 @@ html.lite {
 	--rs-dur-scrim: 0ms;
 	--rs-dur-exit: 0ms;
 	--rs-dur-slow: 0ms;
-	--rs-dur-settle: 0ms;
 	--rs-dur-popup: 0ms;
 	--rs-dur-enter: 0ms;
 	--rs-dur-theme: 0ms;
@@ -798,7 +766,6 @@ html.dark.lite {
 	--rs-glass-flyout-bg: var(--rs-surface);
 	--rs-glass-bg-strong: var(--rs-raw-lite-glass-strong-dark);
 	--rs-glass-bg-thick: var(--rs-surface);
-	--rs-glass-bg-inner: var(--rs-surface);
 	--rs-glass-card-bg: var(--rs-surface);
 	--rs-card-bg: var(--rs-surface);
 }
@@ -825,7 +792,6 @@ html.lite *::after {
 		--rs-glass-bg: var(--rs-surface);
 		--rs-glass-bg-strong: var(--rs-surface);
 		--rs-glass-bg-thick: var(--rs-surface);
-		--rs-glass-bg-inner: var(--rs-surface);
 		--rs-glass-card-bg: var(--rs-surface);
 		--rs-glass-nav-bg: var(--rs-surface);
 		--rs-glass-edge: var(--rs-line-strong);
@@ -844,7 +810,6 @@ html.lite *::after {
 		--rs-dur-scrim: 150ms;
 		--rs-dur-exit: 150ms;
 		--rs-dur-slow: 150ms;
-		--rs-dur-settle: 150ms;
 		--rs-dur-popup: 150ms;
 		--rs-dur-enter: 150ms;
 		--rs-dur-theme: 0ms;

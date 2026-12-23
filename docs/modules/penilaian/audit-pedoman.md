@@ -192,7 +192,7 @@ Keputusan PM yang dipakai: **K1** PIC dinilai Inti SR · **K2/K3** Sidak = kegia
 | --- | --- | --- |
 | B1 tanpa penilai → 0 | ✅ | Status `TANPA_PENILAI` memblokir finalisasi; finalisasi menolak nilai kosong (`EVALUATION_INCOMPLETE_CANNOT_FINALIZE`) |
 | B2 kelengkapan via jumlah baris | ✅ | Kelengkapan dicek per himpunan penilai sah; nilai dari non-penilai diabaikan |
-| B3 HCO jadi penilai tambahan | ✅ | Input manual event wajib memilih "atas nama penilai" yang sah (`manualEvaluatorOptions`) |
+| B3 HCO jadi penilai tambahan | ✅ | Input manual event wajib memilih "atas nama penilai" yang sah (dipilih dari daftar `missingScores` sejak 22 Des 2026) |
 | B4 KADEP HCO dirata-rata | ✅ | Satu nilai departemen per target per triwulan; pengisian kedua ditolak |
 | B5 triwulan bebas | ✅ | Periode QUARTERLY mengunci triwulan; UI menyembunyikan pilihan triwulan |
 | B6 klasifikasi kegiatan tak dipakai | ✅ | `activityClassification` bisa diatur di Kelola Event; menentukan poin maks; rapat departemen tidak dihitung |

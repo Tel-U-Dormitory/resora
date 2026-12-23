@@ -150,7 +150,7 @@ Impor per berkas: `@resora/ui/components/<nama-berkas>` (mis. `@resora/ui/compon
 | Tabel desktop | `Table`, `TableHeader`, `TableBody`, `TableRow`, `TableHead`, `TableCell`. | Tabel di HP (lihat §9). |
 | Progres | `ProgressBar` (`value`, `ariaLabel`), `CircularGauge`, `Stepper` (`onStepSelect` untuk klik langkah selesai di desktop). | Batang progres buatan sendiri. |
 | Kosong / muat | `EmptyState` (`art` untuk ilustrasi SVG merek, `illustration` untuk ikon kecil) (hanya bila data memang kosong; bagian tanpa data lebih baik **disembunyikan** daripada kartu "0") (`title`, `description`, `action`), `Skeleton`, `SkeletonRow`. | Teks "Tidak ada data" polos, spinner layar penuh. |
-| Notifikasi | `notify` dari `apps/web/src/components/resora-toaster.tsx`. | `alert()`. |
+| Notifikasi | `notify` dari `apps/web/src/components/resora-toaster.tsx`. Ikon berhasil hijau (`--rs-success-ink` di atas `--rs-success-bg`), bukan aksen oranye. | `alert()`. |
 | Kerangka | `RouteGuard` (`title`, `trail`, `immersive`, `hideBottomNav`) membungkus setiap halaman; ia memasang `AppShell`, `Rail`, `BottomNav`, `TopBar`. Pakai `hideBottomNav` pada layar form/tugas fokus Lapis 3 agar bottom nav HP tidak menghalangi aksi bawah. | Memasang shell manual di halaman. |
 
 Komponen baru: taruh di `packages/ui/src/components/<nama>.tsx` (ikut didaftarkan di `index.ts`), beri story Storybook, pakai token & kelas peran, tambahkan baris di tabel ini.

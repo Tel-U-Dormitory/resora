@@ -84,6 +84,7 @@ export function CodeInput({
 				maxLength={length}
 				value={value}
 				disabled={disabled}
+				// biome-ignore lint/a11y/noAutofocus: opsional, dipakai saat kode satu-satunya isian
 				autoFocus={autoFocus}
 				aria-invalid={invalid || undefined}
 				onFocus={() => setFocused(true)}

@@ -1,20 +1,5 @@
 import { z } from "zod";
 
-export const EVALUATION_WEIGHTS = {
-	ANNUAL: 0.25,
-	MONTHLY: 0.1,
-	WEEKLY: 0.1,
-	DEPARTMENT: 0.25,
-	GFORM: 0.5,
-} as const;
-
-export const EVALUATION_INDICATORS = [
-	"Komitmen",
-	"Teamwork",
-	"Komunikasi",
-	"Kontribusi",
-] as const;
-
 export const EVALUATION_STATUS_LABELS = {
 	BELUM_TERSEDIA: "Belum tersedia",
 	BELUM_LENGKAP: "Belum lengkap",
@@ -174,32 +159,6 @@ export const createEvaluationPeriodSchema = z
 		{ message: "EVALUATION_DATE_RANGE_INVALID" },
 	);
 
-export const generateQuarterlyPeriodsSchema = z
-	.object({
-		srPeriodId: z.uuid(),
-		setFirstActive: z.boolean().default(true),
-		weightsConfig: evaluationWeightsConfigSchema.optional(),
-		evaluatorRulesConfig: evaluationRulesConfigSchema.optional(),
-		quarters: z
-			.array(
-				z
-					.object({
-						name: plainEvaluationText(1, 120),
-						quarterNumber: z.number().int().min(1).max(12),
-						startsOn: isoDate,
-						endsOn: isoDate,
-					})
-					.strict()
-					.refine((q) => q.startsOn <= q.endsOn, {
-						message: "EVALUATION_DATE_RANGE_INVALID",
-					}),
-			)
-			.min(1)
-			.max(12)
-			.optional(),
-	})
-	.strict();
-
 export const updateEvaluationPeriodConfigSchema = z
 	.object({
 		evaluationPeriodId: z.uuid(),
@@ -310,15 +269,6 @@ export const upsertManualEvaluationScoreSchema = z
 			v.targetKind === "DEPARTMENT",
 		{ message: "MANUAL_EVALUATION_TARGET_INCOMPLETE" },
 	);
-
-export const manualEvaluatorOptionsSchema = z
-	.object({
-		evaluationPeriodId: z.uuid(),
-		targetKind: z.enum(["EVENT", "DEPARTMENT"]),
-		periodEventId: z.uuid().optional(),
-		targetUserId: z.string().trim().min(1).max(128),
-	})
-	.strict();
 
 export const submitEventEvaluationSchema = z
 	.object({

@@ -92,7 +92,6 @@ Diambil dari pernyataan `import` pada file di bagian 2; versi dari `package.json
 | `drizzle-orm` | 1.0.0-rc.4 | ORM & skema PostgreSQL | packages/api, packages/auth, packages/db |
 | `lucide-react` | ^1.41.0 | ikon | apps/web |
 | `next` | 16.4.6 | framework web | apps/web |
-| `next-themes` | ^0.4.6 | tema terang/gelap | apps/web |
 | `nodemailer` | 10.1.7 | kirim email SMTP | packages/auth |
 | `react` | ^19.2.8 | UI | apps/web |
 | `sonner` | ^2.0.8 | notifikasi toast | apps/web |

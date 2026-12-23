@@ -16,7 +16,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import * as React from "react";
 import { useAccess } from "@/components/providers";
 import { RouteGuard } from "@/components/route-guard";
-import { PeriodPill } from "@/features/penilaian/period-pill";
+import { PeriodPill } from "@/features/penilaian/public";
 import {
 	CommentsPanel,
 	GovernancePanel,

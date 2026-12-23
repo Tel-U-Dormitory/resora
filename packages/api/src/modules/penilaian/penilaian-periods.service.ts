@@ -22,7 +22,6 @@ import {
 import {
 	createEvaluationPeriodSchema,
 	evaluationSchedulesSchema,
-	generateQuarterlyPeriodsSchema,
 	setActiveEvaluationPeriodSchema,
 	updateEvaluationPeriodConfigSchema,
 } from "./penilaian.contracts";
@@ -251,28 +250,6 @@ export async function ensureActiveEvaluationPeriod(
 	});
 }
 
-export async function listSrTenureOptions(
-	db: Database,
-	identity: ActiveIdentity,
-) {
-	if (
-		!canManageRoutineEvaluation(identity) &&
-		!(await canManageEvaluationSetup(db, identity))
-	)
-		fail("FORBIDDEN", "HCO_REQUIRED");
-	return db.transaction(
-		async (tx) => {
-			const live = await readOperationalIdentity(tx, identity.userId);
-			const allowed =
-				canManageRoutineEvaluation(live) ||
-				(await canManageEvaluationSetup(tx, live));
-			if (!allowed) fail("FORBIDDEN", "HCO_REQUIRED");
-			return readScoringPeriods(tx);
-		},
-		{ isolationLevel: "repeatable read", accessMode: "read only" },
-	);
-}
-
 export async function listEvaluationPeriods(
 	db: Database,
 	identity: ActiveIdentity,
@@ -454,114 +431,6 @@ export async function createEvaluationPeriod(
 	});
 	invalidateAllPeriodRecapCache();
 	return created;
-}
-
-export async function generateQuarterlyPeriods(
-	db: Database,
-	identity: ActiveIdentity,
-	input: z.input<typeof generateQuarterlyPeriodsSchema>,
-) {
-	if (
-		!canManagePeriodGovernance(identity) &&
-		!(await canManageEvaluationSetup(db, identity)) &&
-		!(await canManageManualEvaluation(db, identity))
-	)
-		fail("FORBIDDEN", "HCO_KADEP_OR_SUPERADMIN_REQUIRED");
-	const data = generateQuarterlyPeriodsSchema.parse(input);
-
-	const result = await db.transaction(async (tx) => {
-		await tx.execute(
-			sql`SELECT pg_advisory_xact_lock(hashtext('resora:penilaian-period-admin'))`,
-		);
-		const live = await getLiveOperationalIdentity(tx, identity.userId);
-		const allowed =
-			canManagePeriodGovernance(live) ||
-			(await canManageEvaluationSetup(tx, live, true)) ||
-			(await canManageManualEvaluation(tx, live, true));
-		if (!allowed) fail("FORBIDDEN", "HCO_KADEP_OR_SUPERADMIN_REQUIRED");
-
-		const srPeriod = await readSrPeriod(tx, data.srPeriodId);
-		if (!srPeriod) fail("NOT_FOUND", "SR_PERIOD_NOT_FOUND");
-
-		const plan =
-			data.quarters ??
-			splitSrPeriodIntoQuarters(
-				srPeriod.startsOn,
-				srPeriod.endsOn,
-				srPeriod.name,
-			);
-		const names = plan.map((q) => q.name);
-		const existing = await tx
-			.select({ name: evaluationPeriods.name })
-			.from(evaluationPeriods)
-			.where(inArray(evaluationPeriods.name, names));
-		if (existing.length > 0) {
-			fail("CONFLICT", "EVALUATION_PERIOD_NAME_EXISTS");
-		}
-
-		if (data.setFirstActive) {
-			await tx
-				.update(evaluationPeriods)
-				.set({ isActive: false })
-				.where(eq(evaluationPeriods.isActive, true));
-		}
-
-		const weightsConfig =
-			data.weightsConfig ?? DEFAULT_EVALUATION_WEIGHTS_CONFIG;
-		const evaluatorRulesConfig =
-			data.evaluatorRulesConfig ?? DEFAULT_EVALUATION_RULES_CONFIG;
-		const createdRows = [];
-
-		for (let i = 0; i < plan.length; i++) {
-			const q = plan[i]!;
-			const schedules = buildQuarterSchedules(q.startsOn, q.endsOn);
-			const [created] = await tx
-				.insert(evaluationPeriods)
-				.values({
-					srPeriodId: srPeriod.id,
-					name: q.name,
-					periodKind: "QUARTERLY",
-					quarterNumber: q.quarterNumber,
-					startsOn: q.startsOn,
-					endsOn: q.endsOn,
-					status: "OPEN",
-					version: 1,
-					configVersion: 1,
-					isActive: data.setFirstActive && i === 0,
-					schedules,
-					weightsConfig,
-					evaluatorRulesConfig,
-					sidakMaxPoints: 10,
-					performanceThreshold: null,
-					createdByUserId: identity.userId,
-				})
-				.returning();
-			if (!created) continue;
-			createdRows.push(created);
-			await tx.insert(evaluationAudits).values({
-				evaluationPeriodId: created.id,
-				entityType: "PERIOD",
-				entityId: created.id,
-				actorUserId: identity.userId,
-				action: "PERIOD_GENERATED_QUARTERLY",
-				reason: `Generate otomatis periode triwulan (${q.name})`,
-				beforeState: null,
-				afterState: {
-					srPeriodId: created.srPeriodId,
-					name: created.name,
-					quarterNumber: created.quarterNumber,
-					startsOn: created.startsOn,
-					endsOn: created.endsOn,
-					configVersion: created.configVersion ?? 1,
-					weightsConfig: created.weightsConfig,
-				},
-			});
-		}
-
-		return { createdCount: createdRows.length, periods: createdRows };
-	});
-	invalidateAllPeriodRecapCache();
-	return result;
 }
 
 export async function updateEvaluationPeriodConfig(

@@ -13,20 +13,12 @@ const PENILAIAN_ERROR_MESSAGES: Record<string, string> = {
 		"Periode penilaian sudah dikunci sehingga nilai baru tidak dapat dikirim.",
 	EVALUATION_PERIOD_IN_REVISION:
 		"Periode penilaian sedang dalam tahap revisi. Hubungi HCO bila ada koreksi.",
-	EVALUATION_TARGET_NOT_ALLOWED:
-		"Target tidak termasuk daftar yang dapat kamu nilai pada tugas ini.",
-	DEPARTMENT_EVALUATOR_NOT_ALLOWED:
-		"Peran kamu tidak memiliki wewenang menilai departemen pada periode ini.",
-	DEPARTMENT_QUARTER_LOCKED:
-		"Triwulan departemen yang dipilih sudah dikunci atau tidak sesuai periode aktif.",
 	EVALUATION_ACCESS_DENIED:
 		"Akun ini tidak memiliki akses ke modul penilaian SR.",
 	SR_IDENTITY_REQUIRED:
 		"Rekap pribadi hanya tersedia untuk akun Student Representative (SR) aktif.",
 	SR_EVALUATOR_IDENTITY_REQUIRED:
 		"Tugas penilaian hanya tersedia untuk akun Student Representative (SR) aktif.",
-	PERIOD_EVENT_NOT_FOUND:
-		"Kegiatan penilaian tidak ditemukan pada periode ini.",
 	EVALUATION_PERIOD_NOT_FOUND: "Periode penilaian tidak ditemukan.",
 };
 

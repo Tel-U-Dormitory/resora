@@ -135,7 +135,7 @@ export async function assertEvaluationDateUnlocked(
 	finishedAt: Date,
 ) {
 	const day = jakartaDate.format(finishedAt);
-	const locked = await tx
+	const periods = await tx
 		.select({
 			srPeriodId: evaluationPeriods.srPeriodId,
 			startsOn: evaluationPeriods.startsOn,
@@ -144,8 +144,22 @@ export async function assertEvaluationDateUnlocked(
 		})
 		.from(evaluationPeriods)
 		.for("share");
-	for (const period of locked) {
+	for (const period of periods) {
 		if (period.status !== "FINAL") continue;
+		// A locked period without dates spans its tenure only where no dated
+		// period applies; otherwise it would freeze the quarters after it.
+		if (
+			!(period.startsOn && period.endsOn) &&
+			periods.some(
+				(other) =>
+					other.srPeriodId === period.srPeriodId &&
+					other.startsOn !== null &&
+					other.endsOn !== null &&
+					other.startsOn <= day &&
+					day <= other.endsOn,
+			)
+		)
+			continue;
 		const range = await periodRange(tx, period);
 		if (range.startsOn <= day && day <= range.endsOn)
 			throw new TRPCError({

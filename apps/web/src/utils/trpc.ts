@@ -22,7 +22,7 @@ export const queryClient = new QueryClient({
 				error instanceof TRPCClientError &&
 				error.data?.code === "UNAUTHORIZED"
 			)
-				void clearPersistedQueries();
+				clearPersistedQueries();
 		},
 	}),
 });
@@ -30,7 +30,7 @@ export const queryClient = new QueryClient({
 /** Forget all fetched data, in memory and on the device (sign-in/out). */
 export function clearClientCache() {
 	queryClient.clear();
-	void clearPersistedQueries();
+	clearPersistedQueries();
 }
 
 const trpcUrl = `${getServerUrl(process.env.NEXT_PUBLIC_SERVER_URL)}/trpc`;
@@ -73,12 +73,3 @@ export const trpc = createTRPCOptionsProxy<AppRouter>({
 	client: trpcClient,
 	queryClient,
 });
-
-// Personal responses share the client, but never another account's cache entry.
-export function getPersonalTrpc(userId: string) {
-	return createTRPCOptionsProxy<AppRouter, { keyPrefix: true }>({
-		client: trpcClient,
-		queryClient,
-		keyPrefix: `personal:${userId}:v1`,
-	});
-}

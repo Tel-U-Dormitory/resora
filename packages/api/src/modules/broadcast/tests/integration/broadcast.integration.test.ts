@@ -572,7 +572,7 @@ async function expectFailure(
 			);
 		});
 
-		test("all INTI and structural KADEP manage only their own; committee KADEP/PJ/PIC confer no authority", async () => {
+		test("all INTI and structural KADEP manage only their own; committee positions confer no authority", async () => {
 			for (const { key } of managers) {
 				const created = await caller(key).broadcast.create(input);
 				expect(
@@ -610,7 +610,12 @@ async function expectFailure(
 				name: "Synthetic division",
 			});
 			if (!division) throw Error("Missing fixture division");
-			for (const positionCode of ["KADEP", "PJ", "PIC1", "PIC2"] as const) {
+			for (const positionCode of [
+				"PIC",
+				"KADIV",
+				"SEKRE",
+				"ANGGOTA",
+			] as const) {
 				await caller("admin").committee.addMember({
 					committeeId: committee.id,
 					divisionId: division.id,

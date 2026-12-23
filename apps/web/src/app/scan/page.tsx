@@ -707,6 +707,7 @@ function ScanScreen() {
 						)}
 					>
 						{MODES.map((option) => (
+							// biome-ignore lint/a11y/useSemanticElements: pilihan bergaya chip; status dibaca lewat aria-checked
 							<button
 								key={option.value}
 								type="button"

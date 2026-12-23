@@ -31,7 +31,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import * as React from "react";
 import { useAccess } from "@/components/providers";
 import { RouteGuard } from "@/components/route-guard";
-import { PeriodPill } from "@/features/penilaian/period-pill";
+import { PeriodPill } from "@/features/penilaian/public";
 import {
 	FormEditorPanel,
 	type FormEditorTab,
@@ -334,9 +334,8 @@ export default function PenilaianFormulirPage() {
 										</div>
 									</div>
 									{forms.length > 0 && (
-										<div
-											className="flex flex-wrap items-center gap-2"
-											role="group"
+										<fieldset
+											className="flex min-w-0 flex-wrap items-center gap-2"
 											aria-label="Filter status formulir"
 										>
 											<Chip
@@ -362,7 +361,7 @@ export default function PenilaianFormulirPage() {
 													</Chip>
 												),
 											)}
-										</div>
+										</fieldset>
 									)}
 								</div>
 

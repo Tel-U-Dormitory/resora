@@ -8,7 +8,7 @@
 ## 1. Perbandingan dengan RESORA v1 & Penambahan Stack
 
 - **RESORA v1:** Tidak memiliki `packages/api/src/modules/dashboard/`, `features/dashboard/`, maupun role/halaman Ditmawa.
-- **RESORA v2:** Menambahkan agregator read-only `dashboardRouter` (`dashboard.ditmawa.*`) yang membaca kontrak `.public.ts` modul sumber tanpa memiliki tabel DB sendiri, plus grafik interaktif `apexcharts@4.7.0`.
+- **RESORA v2:** Menambahkan agregator read-only `dashboardRouter` (`dashboard.ditmawa.*`) yang membaca kontrak `.public.ts` modul sumber tanpa memiliki tabel DB sendiri, plus grafik interaktif `apexcharts@4.7.0` (hanya frontend lama; paket dihapus 22 Des 2026).
 
 ---
 

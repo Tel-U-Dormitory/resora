@@ -30,6 +30,7 @@ import { and, eq, isNull, ne, sql } from "drizzle-orm";
 import { migrate } from "drizzle-orm/node-postgres/migrator";
 import { reconcileEvaluationPeriods } from "../../../../application/evaluation-schedule";
 import { appRouter } from "../../../../routers";
+import { assertEvaluationDateUnlocked } from "../../penilaian-bonus";
 import {
 	getPeriodRecapCacheStats,
 	resetPeriodRecapCacheStats,
@@ -1894,6 +1895,25 @@ const target = process.env.RESORA_PENILAIAN_TEST_DB_URL;
 				.where(eq(evaluationPeriods.isActive, true));
 			expect(active?.id).not.toBe(evaluationPeriodId);
 			expect((active?.startsOn ?? "9") <= "2026-09-20").toBe(true);
+
+			// §8.2: that undated lock does not freeze days other quarters cover.
+			const unlocked = (day: string) =>
+				db.transaction((tx) =>
+					assertEvaluationDateUnlocked(tx, new Date(`${day}T09:00:00+07:00`)),
+				);
+			await unlocked("2027-02-10");
+			await db
+				.update(evaluationPeriods)
+				.set({ status: "FINAL", finalizedAt: new Date() })
+				.where(eq(evaluationPeriods.id, active?.id as string));
+			await expect(unlocked("2026-09-20")).rejects.toThrow(
+				"EVALUATION_PERIOD_FINALIZED",
+			);
+			await unlocked("2027-02-10");
+			await db
+				.update(evaluationPeriods)
+				.set({ status: "OPEN", finalizedAt: null })
+				.where(eq(evaluationPeriods.id, active?.id as string));
 
 			// An open period without dates locks after its tenure ends.
 			await db
