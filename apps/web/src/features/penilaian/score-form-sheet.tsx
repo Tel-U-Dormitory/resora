@@ -8,18 +8,17 @@ import { TextAreaField, TextField } from "@resora/ui/components/field";
 import { Sheet } from "@resora/ui/components/sheet";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import * as React from "react";
-import { notify } from "@/lib/notify";
-import { trpc } from "@/utils/trpc";
 import {
 	buildDraftKey,
 	clearScoreDraft,
-	DEFAULT_SCORE,
 	defaultScoreDraft,
 	loadScoreDraft,
-	type ScoreDraft,
 	saveScoreDraft,
-} from "./draft-storage";
-import { penilaianErrorMessage } from "./penilaian-errors";
+} from "@/features/penilaian/draft-storage";
+import { penilaianErrorMessage } from "@/features/penilaian/penilaian-errors";
+import { notify } from "@/lib/notify";
+import { trpc } from "@/utils/trpc";
+import type { ScoreDraft } from "./draft-storage";
 
 export type ScoringTargetContext =
 	| {
@@ -86,14 +85,6 @@ const INDICATORS: readonly IndicatorField[] = [
 	},
 ];
 
-function parseScoreInput(raw: string): number {
-	const cleaned = raw.replace(/[^0-9]/g, "");
-	if (!cleaned) return 0;
-	const num = Number.parseInt(cleaned, 10);
-	if (!Number.isFinite(num)) return 0;
-	return Math.max(0, Math.min(100, num));
-}
-
 export function ScoreFormSheet({
 	target,
 	onClose,
@@ -106,7 +97,9 @@ export function ScoreFormSheet({
 	const [restoredFromDraft, setRestoredFromDraft] = React.useState(false);
 	const [confirmOpen, setConfirmOpen] = React.useState(false);
 	const [submitError, setSubmitError] = React.useState<string | null>(null);
-
+	// Isian di luar 0–100 ditampilkan apa adanya, tidak diubah diam-diam.
+	const [skorSalah, setSkorSalah] = React.useState({});
+	const [sudahCoba, setSudahCoba] = React.useState(false);
 	const draftKey = React.useMemo(() => {
 		if (!target) return null;
 		return buildDraftKey({
@@ -119,10 +112,11 @@ export function ScoreFormSheet({
 			targetUserId: target.targetUserId,
 		});
 	}, [target]);
-
 	React.useEffect(() => {
 		if (!draftKey) return;
 		setSubmitError(null);
+		setSkorSalah({});
+		setSudahCoba(false);
 		setConfirmOpen(false);
 		const saved = loadScoreDraft(draftKey);
 		if (saved) {
@@ -133,7 +127,6 @@ export function ScoreFormSheet({
 			setRestoredFromDraft(false);
 		}
 	}, [draftKey]);
-
 	const updateDraft = React.useCallback(
 		(patch: Partial<ScoreDraft>) => {
 			setSubmitError(null);
@@ -145,7 +138,6 @@ export function ScoreFormSheet({
 		},
 		[draftKey],
 	);
-
 	const eventMutation = useMutation(
 		trpc.penilaian.submitEventScore.mutationOptions(),
 	);
@@ -153,24 +145,20 @@ export function ScoreFormSheet({
 		trpc.penilaian.submitDepartmentScore.mutationOptions(),
 	);
 	const submitting = eventMutation.isPending || deptMutation.isPending;
-
 	const average =
 		(draft.commitment +
 			draft.teamwork +
 			draft.communication +
 			draft.contribution) /
 		4;
-
-	const isValid =
-		draft.commitment >= 0 &&
-		draft.commitment <= 100 &&
-		draft.teamwork >= 0 &&
-		draft.teamwork <= 100 &&
-		draft.communication >= 0 &&
-		draft.communication <= 100 &&
-		draft.contribution >= 0 &&
-		draft.contribution <= 100;
-
+	const belumSah = INDICATORS.filter(
+		({ key }) => key in skorSalah || draft[key] === null,
+	);
+	function mintaKirim() {
+		if (belumSah.length === 0) return setConfirmOpen(true);
+		setSudahCoba(true);
+		document.getElementById(`score-${belumSah[0].key}`)?.focus();
+	}
 	async function handleConfirmSubmit() {
 		if (!target) return;
 		setSubmitError(null);
@@ -199,11 +187,10 @@ export function ScoreFormSheet({
 					comment: trimmedComment || undefined,
 				});
 			}
-
 			if (draftKey) clearScoreDraft(draftKey);
 			setConfirmOpen(false);
 			await queryClient.invalidateQueries({ queryKey: [["penilaian"]] });
-			notify.success(`Nilai untuk ${target.targetName} berhasil dikirim.`);
+			notify.success(`Mantap! Nilai untuk ${target.targetName} terkirim.`);
 			const advanced = onSubmitted?.(target) === true;
 			if (!advanced) onClose();
 		} catch (error) {
@@ -213,7 +200,6 @@ export function ScoreFormSheet({
 			notify.error(message);
 		}
 	}
-
 	const title = target ? `Nilai ${target.targetName}` : "Isi penilaian";
 	const description = target
 		? [
@@ -226,10 +212,10 @@ export function ScoreFormSheet({
 				.filter(Boolean)
 				.join(" · ")
 		: undefined;
-
 	return (
 		<>
 			<Sheet
+				tanpaJaga
 				open={Boolean(target)}
 				onOpenChange={(open) => {
 					if (!open && !submitting) onClose();
@@ -250,9 +236,9 @@ export function ScoreFormSheet({
 						<Button
 							type="button"
 							variant="primary"
-							disabled={!isValid || submitting}
+							disabled={submitting}
 							data-testid="score-form-open-confirm"
-							onClick={() => setConfirmOpen(true)}
+							onClick={mintaKirim}
 						>
 							{hasNext ? "Kirim & lanjut" : "Kirim nilai"}
 						</Button>
@@ -274,13 +260,16 @@ export function ScoreFormSheet({
 									className="rs-text-section rs-tabular text-[var(--rs-ink)]"
 									data-testid="score-form-average"
 								>
-									{average.toFixed(1)}
+									{belumSah.length === 0 ? average.toFixed(1) : "–"}
 								</p>
 							</div>
 							<div className="flex flex-wrap items-center gap-1.5">
 								{target.targetNim && (
 									<Badge tone="neutral">
-										<span className="rs-tabular">NIM {target.targetNim}</span>
+										<span className="rs-tabular">
+											{"NIM "}
+											{target.targetNim}
+										</span>
 									</Badge>
 								)}
 								{restoredFromDraft && (
@@ -289,12 +278,11 @@ export function ScoreFormSheet({
 										data-testid="score-draft-restored-badge"
 										icon={<FloppyDisk size={14} weight="fill" />}
 									>
-										Draf lokal dipulihkan
+										Drafmu selamat, kami pulihkan
 									</Badge>
 								)}
 							</div>
 						</div>
-
 						{submitError && (
 							<div
 								role="alert"
@@ -310,7 +298,6 @@ export function ScoreFormSheet({
 								<p className="rs-text-support">{submitError}</p>
 							</div>
 						)}
-
 						<div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
 							{INDICATORS.map((indicator) => (
 								<TextField
@@ -323,21 +310,34 @@ export function ScoreFormSheet({
 									min={0}
 									max={100}
 									step={1}
-									value={String(draft[indicator.key])}
-									onChange={(e) =>
-										updateDraft({
-											[indicator.key]: parseScoreInput(e.target.value),
-										})
+									required
+									value={
+										skorSalah[indicator.key] ??
+										String(draft[indicator.key] ?? "")
 									}
+									error={
+										(indicator.key in skorSalah ||
+											(sudahCoba && draft[indicator.key] === null)) &&
+										"Isi angka 0–100."
+									}
+									onFocus={(e) => e.target.select()}
+									onChange={(e) => {
+										const teks = e.target.value;
+										const { [indicator.key]: _, ...lain } = skorSalah;
+										if (/^\d{0,3}$/.test(teks) && Number(teks) <= 100) {
+											setSkorSalah(lain);
+											updateDraft({
+												[indicator.key]: teks === "" ? null : Number(teks),
+											});
+										} else setSkorSalah({ ...lain, [indicator.key]: teks });
+									}}
 									data-testid={`score-input-${indicator.key}`}
 								/>
 							))}
 						</div>
-
 						<div className="flex items-center justify-between gap-2">
 							<p className="rs-text-meta text-[var(--rs-ink-muted)]">
-								Nilai bawaan setiap indikator adalah {DEFAULT_SCORE}. Perubahan
-								tersimpan otomatis di perangkat ini.
+								Drafnya tersimpan sendiri. Santai saja.
 							</p>
 							<Button
 								type="button"
@@ -345,6 +345,8 @@ export function ScoreFormSheet({
 								size="sm"
 								onClick={() => {
 									const reset = defaultScoreDraft();
+									setSkorSalah({});
+									setSudahCoba(false);
 									setDraft(reset);
 									setRestoredFromDraft(false);
 									if (draftKey) clearScoreDraft(draftKey);
@@ -353,14 +355,13 @@ export function ScoreFormSheet({
 								Atur ulang
 							</Button>
 						</div>
-
 						<TextAreaField
 							id="score-comment"
 							label="Catatan / masukan (opsional)"
 							helper="Tampil tanpa namamu kepada rekan. HCO dapat menyembunyikan spam, hinaan, atau data pribadi."
 							rows={3}
 							maxLength={1000}
-							placeholder="Tulis apresiasi atau saran perbaikan yang membangun..."
+							placeholder="Tulis apresiasi atau saran. Jujur boleh, jahat jangan."
 							value={draft.comment}
 							onChange={(e) => updateDraft({ comment: e.target.value })}
 							data-testid="score-input-comment"
@@ -368,7 +369,6 @@ export function ScoreFormSheet({
 					</div>
 				)}
 			</Sheet>
-
 			<Dialog
 				open={confirmOpen}
 				onOpenChange={(open) => {
@@ -378,7 +378,7 @@ export function ScoreFormSheet({
 				title="Kirim penilaian ini?"
 				description={
 					target
-						? `Penilaian untuk ${target.targetName} (rata-rata ${average.toFixed(1)}) hanya dapat dikirim sekali dan tidak dapat diubah setelah dikirim.`
+						? `Penilaian untuk ${target.targetName} (rata-rata ${average.toFixed(1)}) hanya bisa dikirim sekali dan tidak bisa diubah setelah dikirim.`
 						: undefined
 				}
 				cancelLabel="Periksa lagi"

@@ -5,9 +5,6 @@ import { Button } from "@resora/ui/components/button";
 import { cn } from "@resora/ui/lib/utils";
 import * as React from "react";
 
-/** Daftar panjang di dalam lembar: tampilkan sebagian dulu. */
-const PREVIEW_COUNT = 5;
-
 export interface SheetSectionProps {
 	icon: React.ReactNode;
 	title: string;
@@ -18,6 +15,9 @@ export interface SheetSectionProps {
 	onToggle: () => void;
 	children: React.ReactNode;
 }
+
+/** Daftar panjang di dalam lembar: tampilkan sebagian dulu. */
+const PREVIEW_COUNT = 5;
 
 /** Bagian lembar yang bisa dilipat: ubin ikon, judul, angka utama. */
 export function SheetSection({

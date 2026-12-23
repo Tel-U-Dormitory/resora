@@ -115,7 +115,6 @@ export function SessionCodePanel({ eventId }: { eventId: string }) {
 	const [now, setNow] = React.useState(() => Date.now());
 	const [presenting, setPresenting] = React.useState(false);
 	const [copied, setCopied] = React.useState(false);
-
 	const qrQuery = useQuery({
 		...trpc.attendance.qr.queryOptions({ eventId }),
 		retry: false,
@@ -131,12 +130,10 @@ export function SessionCodePanel({ eventId }: { eventId: string }) {
 	});
 	const reissue = useMutation(trpc.attendance.reissueQr.mutationOptions());
 	const revoke = useMutation(trpc.attendance.revokeQr.mutationOptions());
-
 	React.useEffect(() => {
 		const timer = setInterval(() => setNow(Date.now()), 1000);
 		return () => clearInterval(timer);
 	}, []);
-
 	// Layar peserta: minta layar penuh browser (proyektor); Esc / keluar
 	// layar penuh menutupnya. Gulir halaman dikunci selama tampil.
 	React.useEffect(() => {
@@ -161,10 +158,8 @@ export function SessionCodePanel({ eventId }: { eventId: string }) {
 				void document.exitFullscreen().catch(() => {});
 		};
 	}, [presenting]);
-
 	const data = qrQuery.data;
 	if (qrQuery.isError) return null;
-
 	const hasSr = Boolean(data?.srCode);
 	const hasDt = Boolean(data?.dtCode);
 	const active: Channel = hasSr && hasDt ? channel : hasSr ? "SR" : "DT";
@@ -176,10 +171,7 @@ export function SessionCodePanel({ eventId }: { eventId: string }) {
 				Math.ceil((new Date(data.codeExpiresAt).getTime() - now) / 1000),
 			)
 		: 0;
-	const state = data
-		? (STATE_LABEL[data.state as keyof typeof STATE_LABEL] ?? null)
-		: null;
-
+	const state = data ? (STATE_LABEL[data.state] ?? null) : null;
 	const copy = () => {
 		if (!code || !navigator.clipboard) return;
 		void navigator.clipboard.writeText(code).then(() => {
@@ -187,17 +179,14 @@ export function SessionCodePanel({ eventId }: { eventId: string }) {
 			setTimeout(() => setCopied(false), 1500);
 		});
 	};
-
 	const control = async (action: "reissue" | "revoke") => {
 		const mutation = action === "reissue" ? reissue : revoke;
 		await mutation.mutateAsync({ eventId }).catch(() => {});
 		void qrQuery.refetch();
 	};
-
 	const isActive = Boolean(code) && data?.state === "ACTIVE";
 	const isStopped = data?.state === "REVOKED" || data?.state === "EXPIRED";
 	const canControl = Boolean(data?.canControlSession);
-
 	// Toolbar ikon di pojok kanan atas kartu, urut dari aksi utama ke berisiko.
 	const toolbar = (
 		<TooltipGroup>
@@ -221,11 +210,9 @@ export function SessionCodePanel({ eventId }: { eventId: string }) {
 			</div>
 		</TooltipGroup>
 	);
-
 	return (
 		<Card as="section" aria-label="Kode kehadiran" className="@container">
-			{/* Kepala ala daftar iOS: ikon · judul + status · aksi ikon. */}
-			<div className="mb-4 flex items-center gap-3">
+			<div className="k-kode-kepala">
 				<span className="grid size-10 shrink-0 place-items-center rounded-rs-md bg-[var(--rs-brand-tint)] text-[var(--rs-brand-ink)]">
 					<QrCode size={20} weight="bold" aria-hidden="true" />
 				</span>
@@ -247,10 +234,7 @@ export function SessionCodePanel({ eventId }: { eventId: string }) {
 						</span>
 					)}
 				</div>
-				{toolbar}
-			</div>
-			{hasSr && hasDt && (
-				<div className="mb-4">
+				{hasSr && hasDt && (
 					<Segmented
 						ariaLabel="Kanal kode"
 						value={channel}
@@ -260,13 +244,13 @@ export function SessionCodePanel({ eventId }: { eventId: string }) {
 							{ value: "DT", label: "Dorm Team" },
 						]}
 					/>
-				</div>
-			)}
-
+				)}
+				{toolbar}
+			</div>
 			{qrQuery.isLoading ? (
 				<p className="rs-text-meta text-[var(--rs-ink-muted)]">Memuat kode…</p>
 			) : isActive && code ? (
-				<div className="grid @min-[560px]:grid-cols-[minmax(0,1fr)_auto] @min-[560px]:items-center gap-4">
+				<div className="k-kode-sesi grid @min-[560px]:grid-cols-[minmax(0,1fr)_auto] @min-[560px]:items-center gap-4">
 					<div
 						className={cn(
 							GLASS_TILE,
@@ -285,7 +269,9 @@ export function SessionCodePanel({ eventId }: { eventId: string }) {
 								{formatCode(code)}
 							</output>
 							<span className="rs-text-meta text-[var(--rs-ink-muted)]">
-								Berganti dalam {secondsLeft} detik
+								{"Berganti dalam "}
+								{secondsLeft}
+								{" detik"}
 							</span>
 						</div>
 						<Tooltip label={copied ? "Tersalin" : "Salin kode"}>
@@ -332,14 +318,14 @@ export function SessionCodePanel({ eventId }: { eventId: string }) {
 						{data?.state === "REVOKED"
 							? "Pemindaian sedang dijeda"
 							: data?.state === "EXPIRED"
-								? "Masa berlaku QR habis"
-								: "Sesi belum dimulai"}
+								? "QR-nya sudah basi"
+								: "Sabar, sesinya belum mulai"}
 					</p>
 					<p className="rs-text-support max-w-xs text-[var(--rs-ink-muted)]">
 						{data?.state === "REVOKED"
 							? "Peserta belum bisa scan atau memakai kode. Lanjutkan untuk menerbitkan QR baru."
 							: data?.state === "EXPIRED"
-								? "Peserta belum bisa absen dengan QR ini. Terbitkan QR baru agar absensi bisa dilanjutkan."
+								? "Peserta nggak bisa absen dengan QR ini. Terbitkan yang baru, ya."
 								: "Sesi dimulai otomatis saat kegiatan dimulai, dan QR tampil di sini. Sesi ditutup otomatis 24 jam setelah kegiatan selesai."}
 					</p>
 					{canControl && isStopped && (
@@ -355,10 +341,6 @@ export function SessionCodePanel({ eventId }: { eventId: string }) {
 					)}
 				</div>
 			)}
-
-			{/* Mode tampil ke peserta (proyektor / layar HP panitia).
-			    Portal ke <body>: kartu kaca memakai backdrop-filter yang
-			    membuat `fixed` terkurung di dalam kartu. */}
 			{presenting &&
 				code &&
 				createPortal(
@@ -398,7 +380,6 @@ export function SessionCodePanel({ eventId }: { eventId: string }) {
 								>
 									<output
 										className="rs-text-stat rs-tabular whitespace-nowrap text-[var(--rs-ink)]"
-										// type-exception: kode untuk proyektor perlu terbaca dari belakang ruangan.
 										style={{ fontSize: "clamp(3rem, 9vw, 8rem)" }}
 									>
 										{formatCode(code)}
@@ -406,7 +387,9 @@ export function SessionCodePanel({ eventId }: { eventId: string }) {
 									<div className="flex items-center gap-3">
 										<CountdownRing seconds={secondsLeft} size={64} />
 										<span className="rs-text-support text-[var(--rs-ink-muted)]">
-											Kode berganti dalam {secondsLeft} detik
+											{"Kode berganti dalam "}
+											{secondsLeft}
+											{" detik"}
 										</span>
 									</div>
 								</div>

@@ -29,16 +29,16 @@ import {
 import { cn } from "@resora/ui/lib/utils";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import * as React from "react";
-import { downloadCsv } from "@/lib/download";
-import { notify } from "@/lib/notify";
-import { positionBonusLabel } from "@/lib/position-bonus";
-import { trpc } from "@/utils/trpc";
 import {
 	FeedbackGroupSection,
 	groupFeedback,
 	PeerFeedbackList,
-} from "./peer-feedback";
-import { penilaianErrorMessage } from "./penilaian-errors";
+} from "@/features/penilaian/peer-feedback";
+import { penilaianErrorMessage } from "@/features/penilaian/penilaian-errors";
+import { downloadCsv } from "@/lib/download";
+import { notify } from "@/lib/notify";
+import { positionBonusLabel } from "@/lib/position-bonus";
+import { trpc } from "@/utils/trpc";
 
 export interface OwnRecapPanelProps {
 	evaluationPeriodId: string;
@@ -141,19 +141,16 @@ export function OwnRecapPanel({
 	>(null);
 	const toggleDetail = (key: "events" | "dept" | "feedback") =>
 		setDetail((current) => (current === key ? null : key));
-
 	const recapQuery = useQuery({
 		...trpc.penilaian.ownRecap.queryOptions({ evaluationPeriodId }),
 		enabled: Boolean(evaluationPeriodId),
 		retry: false,
 	});
-
 	const commentsQuery = useQuery({
 		...trpc.penilaian.ownAnonymousComments.queryOptions({ evaluationPeriodId }),
 		enabled: Boolean(evaluationPeriodId),
 		retry: false,
 	});
-
 	async function handleDownloadCsv() {
 		setExporting(true);
 		try {
@@ -165,19 +162,18 @@ export function OwnRecapPanel({
 				staleTime: 0,
 			});
 			downloadCsv(file.filename, file.content);
-			notify.success("Rekap CSV berhasil diunduh.");
+			notify.success("Rekap CSV sudah mendarat di perangkatmu.");
 		} catch (error) {
 			notify.error(
 				penilaianErrorMessage(
 					error,
-					"Gagal mengunduh CSV rekap. Periksa koneksi lalu coba lagi.",
+					"Rekapnya belum terunduh. Cek koneksimu, lalu coba lagi.",
 				),
 			);
 		} finally {
 			setExporting(false);
 		}
 	}
-
 	if (recapQuery.isLoading) {
 		return (
 			<Card>
@@ -191,7 +187,6 @@ export function OwnRecapPanel({
 			</Card>
 		);
 	}
-
 	const data = recapQuery.data;
 	if (!data?.period || !data.recap) {
 		return (
@@ -199,13 +194,12 @@ export function OwnRecapPanel({
 				{periodControl}
 				<EmptyState
 					illustration={<ChartBar size={40} />}
-					title="Rekap pribadi belum tersedia"
-					description="Rekap nilai akan muncul otomatis begitu periode penilaian aktif memuat data kamu."
+					title="Rekapmu belum ada"
+					description="Begitu datamu masuk periode penilaian, rekapnya muncul sendiri."
 				/>
 			</div>
 		);
 	}
-
 	const { period, recap } = data;
 	const weights = period.weightsConfig;
 	const isProvisional = data.provisional;
@@ -216,12 +210,10 @@ export function OwnRecapPanel({
 		? recap.totalWeightedScore
 		: recap.knownWeightedPartial;
 	const pctOf = (w: number) => Math.round(w * 100);
-
 	const events = recap.detailed.eventHistory;
 	const eventCount = (category: EventCategory) =>
 		events.filter((evt) => evt.category === category).length;
 	const quarterCount = recap.detailed.departmentQuarters.length;
-
 	// Bobot = pengali per kegiatan / triwulan, bukan porsi dari 100 (PRD §5.2–5.4).
 	// Total sengaja tidak dibatasi 100, jadi batang menunjukkan kontribusi
 	// terhadap total, bukan kemajuan menuju batas maksimum.
@@ -288,7 +280,6 @@ export function OwnRecapPanel({
 					(c.weighted ?? 0) > (best.weighted ?? 0) ? c : best,
 				)
 			: null;
-
 	const notes = [
 		...data.warnings,
 		...(data.uncategorizedEvents.length > 0
@@ -297,33 +288,29 @@ export function OwnRecapPanel({
 				]
 			: []),
 	];
-
 	const comments = commentsQuery.data ?? [];
 	const feedbackGroups = groupFeedback(comments);
-
 	const visibleEvents = allEvents
 		? events
 		: events.slice(0, EVENT_PREVIEW_LIMIT);
 	const quarters = recap.detailed.departmentQuarters;
 	const aspects = [
-		{ label: "Komitmen", pick: (q: (typeof quarters)[number]) => q.commitment },
-		{ label: "Teamwork", pick: (q: (typeof quarters)[number]) => q.teamwork },
+		{ label: "Komitmen", pick: (q) => q.commitment },
+		{ label: "Teamwork", pick: (q) => q.teamwork },
 		{
 			label: "Komunikasi",
-			pick: (q: (typeof quarters)[number]) => q.communication,
+			pick: (q) => q.communication,
 		},
 		{
 			label: "Kontribusi",
-			pick: (q: (typeof quarters)[number]) => q.contribution,
+			pick: (q) => q.contribution,
 		},
 	];
-
 	return (
 		<div
 			className="flex flex-col @min-[720px]:gap-5 gap-4"
 			data-testid="penilaian-recap-panel"
 		>
-			{/* 1. Hero: angka → proporsi → asal tiap komponen; nilai terpisah di samping. */}
 			<div className="grid @min-[900px]:grid-cols-[minmax(0,1fr)_20rem] grid-cols-[minmax(0,1fr)] items-start @min-[720px]:gap-5 gap-4">
 				<Card as="section" aria-label="Ringkasan nilai pribadi" wash="amber">
 					<CardBody className="flex flex-col gap-5">
@@ -339,7 +326,8 @@ export function OwnRecapPanel({
 									tone={data.completionPercentage < 100 ? "warning" : "success"}
 									data-testid="recap-completion-text"
 								>
-									Data {Math.round(data.completionPercentage)}% lengkap
+									{"Data "}
+									{Math.round(data.completionPercentage)}% lengkap
 								</Badge>
 								{showStatus && (
 									<Badge
@@ -381,7 +369,6 @@ export function OwnRecapPanel({
 								/>
 							</div>
 						</div>
-
 						<div className="flex flex-col gap-1">
 							<p className="rs-text-caption text-[var(--rs-ink-muted)]">
 								{isFinalTotal || isLockedIncomplete
@@ -408,12 +395,14 @@ export function OwnRecapPanel({
 									<strong className="text-[var(--rs-ink)]">
 										{topComponent.label}
 									</strong>{" "}
-									· {formatScore(topComponent.weighted)} poin (
-									{topComponent.share}%)
+									{"· "}
+									{formatScore(topComponent.weighted)}
+									{" poin ("}
+									{topComponent.share}
+									%)
 								</p>
 							)}
 						</div>
-
 						{knownTotal > 0 && (
 							<div
 								className="flex h-3 w-full gap-0.5 overflow-hidden rounded-rs-full"
@@ -433,7 +422,6 @@ export function OwnRecapPanel({
 									))}
 							</div>
 						)}
-
 						<div className="flex flex-col border-[var(--rs-line)] border-t pt-1">
 							<ul className="flex flex-col">
 								{componentRows.map((item) => (
@@ -524,7 +512,6 @@ export function OwnRecapPanel({
 						</div>
 					</CardBody>
 				</Card>
-
 				<Card as="section" aria-label="Nilai di luar nilai berbobot">
 					<CardHeader title="Di luar nilai berbobot" />
 					<CardBody className="pt-0">
@@ -559,8 +546,6 @@ export function OwnRecapPanel({
 					</CardBody>
 				</Card>
 			</div>
-
-			{/* 2. Catatan kelengkapan: satu baris, rincian dibuka bila perlu. */}
 			{notes.length > 0 && (
 				<Card
 					as="section"
@@ -581,7 +566,8 @@ export function OwnRecapPanel({
 								aria-hidden="true"
 							/>
 							<span className="rs-text-item min-w-0 flex-1 text-[var(--rs-ink)]">
-								{notes.length} catatan kelengkapan
+								{notes.length}
+								{" catatan kelengkapan"}
 							</span>
 							<CaretDown
 								size={16}
@@ -599,7 +585,8 @@ export function OwnRecapPanel({
 										key={note}
 										className="rs-text-support text-[var(--rs-ink-muted)]"
 									>
-										• {note}
+										{"• "}
+										{note}
 									</li>
 								))}
 							</ul>
@@ -607,8 +594,6 @@ export function OwnRecapPanel({
 					</CardBody>
 				</Card>
 			)}
-
-			{/* 3. Rincian: tertutup dulu agar halaman tidak penuh angka. */}
 			<Card as="section" aria-label="Rincian nilai">
 				<CardBody className="flex flex-col py-1">
 					{events.length > 0 && (
@@ -639,7 +624,8 @@ export function OwnRecapPanel({
 													</TableCell>
 													<TableCell>
 														<span className="rs-text-meta text-[var(--rs-ink-muted)]">
-															{CATEGORY_LABEL[evt.category]} · ×
+															{CATEGORY_LABEL[evt.category]}
+															{" · ×"}
 															{pctOf(evt.weight)}%
 														</span>
 													</TableCell>
@@ -684,8 +670,9 @@ export function OwnRecapPanel({
 															: "text-[var(--rs-warning-ink)]",
 													)}
 												>
-													{CATEGORY_LABEL[evt.category]} · penilai{" "}
-													{evt.submittedEvaluators}/{evt.expectedEvaluators}
+													{CATEGORY_LABEL[evt.category]}
+													{" · penilai"} {evt.submittedEvaluators}/
+													{evt.expectedEvaluators}
 													{evt.isComplete ? "" : " · berjalan"}
 												</p>
 											</div>
@@ -694,7 +681,8 @@ export function OwnRecapPanel({
 													{formatScore(evt.weightedScore)}
 												</p>
 												<p className="rs-text-caption rs-tabular text-[var(--rs-ink-muted)]">
-													rata-rata {formatScore(evt.rawAverage)}
+													{"rata-rata "}
+													{formatScore(evt.rawAverage)}
 												</p>
 											</div>
 										</li>
@@ -730,7 +718,8 @@ export function OwnRecapPanel({
 										<TableHead>Aspek</TableHead>
 										{quarters.map((q) => (
 											<TableHead key={q.quarterNumber} className="text-right">
-												TW {q.quarterNumber}
+												{"TW "}
+												{q.quarterNumber}
 											</TableHead>
 										))}
 									</TableRow>
@@ -792,13 +781,12 @@ export function OwnRecapPanel({
 								className="rs-text-support text-[var(--rs-danger-ink)]"
 								role="alert"
 							>
-								Masukan belum bisa dimuat. Muat ulang halaman untuk mencoba
-								lagi.
+								Masukannya belum mau muncul. Muat ulang halaman, ya.
 							</p>
 						) : comments.length === 0 ? (
 							<p className="rs-text-support text-[var(--rs-ink-muted)]">
-								Belum ada masukan tertulis. Masukan anonim dari penilai akan
-								tampil di sini.
+								Belum ada masukan. Kalau ada, muncul di sini tanpa nama
+								penulisnya.
 							</p>
 						) : (
 							<div className="flex flex-col gap-4">
@@ -823,7 +811,6 @@ export function OwnRecapPanel({
 					</Disclosure>
 				</CardBody>
 			</Card>
-
 			<Sheet
 				open={feedbackOpen}
 				onOpenChange={setFeedbackOpen}
@@ -833,7 +820,6 @@ export function OwnRecapPanel({
 			>
 				<PeerFeedbackList items={comments} />
 			</Sheet>
-
 			<Sheet
 				open={historyOpen}
 				onOpenChange={setHistoryOpen}
@@ -864,7 +850,9 @@ export function OwnRecapPanel({
 								)}
 							</div>
 							<p className="rs-text-caption rs-tabular mt-0.5 text-[var(--rs-ink-muted)]">
-								{entry.actorName} · {formatDateTime(entry.createdAt)}
+								{entry.actorName}
+								{" · "}
+								{formatDateTime(entry.createdAt)}
 							</p>
 						</div>
 					))}

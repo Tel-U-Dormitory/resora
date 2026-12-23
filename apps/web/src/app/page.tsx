@@ -2,10 +2,9 @@
 
 import { Card } from "@resora/ui/components/card";
 import { Skeleton, SkeletonRow } from "@resora/ui/components/skeleton";
-import type { Route } from "next";
-import { useRouter } from "next/navigation";
 import * as React from "react";
 import { useAccess } from "@/components/providers";
+import { useRouter } from "@/lib/navigasi";
 
 export default function HomePage() {
 	const router = useRouter();
@@ -13,9 +12,7 @@ export default function HomePage() {
 
 	React.useEffect(() => {
 		if (isLoading) return;
-		router.replace(
-			(access.authenticated ? access.homePath : "/masuk") as Route,
-		);
+		router.replace(access.authenticated ? access.homePath : "/masuk");
 	}, [access.authenticated, access.homePath, isLoading, router]);
 
 	return (

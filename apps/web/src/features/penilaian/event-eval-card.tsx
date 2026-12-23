@@ -5,8 +5,7 @@ import { Badge } from "@resora/ui/components/badge";
 import { Button } from "@resora/ui/components/button";
 import { Card, CardBody, CardHeader } from "@resora/ui/components/card";
 import { useQuery } from "@tanstack/react-query";
-import type { Route } from "next";
-import Link from "next/link";
+import Link from "@/components/tautan";
 import { trpc } from "@/utils/trpc";
 
 export interface EventEvaluationCardProps {
@@ -29,24 +28,20 @@ export function EventEvaluationCard({
 		enabled: enabled && Boolean(eventId),
 		retry: false,
 	});
-
 	const needsAutoSync =
 		enabled &&
 		Boolean(eventId) &&
 		taskQuery.isSuccess &&
 		!taskQuery.data.isEvaluatable;
-
 	const periodsQuery = useQuery({
 		...trpc.penilaian.listPeriods.queryOptions(),
 		enabled: needsAutoSync,
 		retry: false,
 	});
-
 	const activePeriodId =
 		(periodsQuery.data ?? []).find((period) => period.isActive)?.id ??
 		periodsQuery.data?.[0]?.id ??
 		"";
-
 	const myTasksQuery = useQuery({
 		...trpc.penilaian.myEventTasks.queryOptions({
 			evaluationPeriodId: activePeriodId,
@@ -54,24 +49,19 @@ export function EventEvaluationCard({
 		enabled: needsAutoSync && Boolean(activePeriodId),
 		retry: false,
 	});
-
 	const directTask = taskQuery.data?.isEvaluatable ? taskQuery.data : null;
 	const syncedTask =
 		!directTask && myTasksQuery.data
 			? (myTasksQuery.data.find((item) => item.eventId === eventId) ?? null)
 			: null;
-
 	const task = directTask ?? syncedTask;
 	if (!task?.eventEnded || task.targets.length === 0) return null;
-
 	const total = task.targets.length;
 	const done = task.targets.filter((target) =>
 		Boolean(target.submission),
 	).length;
 	const pending = total - done;
-	const href =
-		`/penilaian?tab=tugas&eventId=${encodeURIComponent(eventId)}` as Route;
-
+	const href = `/penilaian?tab=tugas&eventId=${encodeURIComponent(eventId)}`;
 	return (
 		<Card
 			as="section"
@@ -83,12 +73,15 @@ export function EventEvaluationCard({
 				title={
 					pending > 0
 						? `Nilai ${pending} rekan kegiatan`
-						: "Semua rekan sudah dinilai"
+						: "Semua rekan sudah dinilai. Mantap!"
 				}
 				action={
 					<Badge tone={pending > 0 ? "warning" : "success"}>
 						{pending > 0 ? (
-							<span className="rs-tabular">{pending} belum</span>
+							<span className="rs-tabular">
+								{pending}
+								{" belum"}
+							</span>
 						) : (
 							<>
 								<CheckCircle size={14} aria-hidden="true" />
@@ -99,14 +92,17 @@ export function EventEvaluationCard({
 				}
 			>
 				<p className="rs-text-support mt-1 text-[var(--rs-ink-muted)]">
-					{task.evaluatorRoleLabel} · {done}/{total} rekan selesai dinilai.
+					{task.evaluatorRoleLabel}
+					{" · "}
+					{done}/{total}
+					{" rekan selesai dinilai."}
 				</p>
 			</CardHeader>
 			<CardBody className="flex flex-wrap items-center justify-between gap-3 pt-0">
 				<p className="rs-text-support text-[var(--rs-ink-muted)]">
 					{pending > 0
-						? "Kegiatan telah selesai. Berikan penilaian untuk rekan panitia atau peserta."
-						: "Terima kasih, seluruh penilaian rekan untuk kegiatan ini sudah dikirim."}
+						? "Kegiatannya beres. Sekarang giliran menilai rekanmu, yuk."
+						: "Semua penilaian kegiatan ini sudah terkirim. Makasih, ya!"}
 				</p>
 				<Link href={href} data-testid="event-detail-rate-peers-link">
 					<Button

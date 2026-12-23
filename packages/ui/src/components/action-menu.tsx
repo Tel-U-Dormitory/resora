@@ -2,8 +2,8 @@
 
 import { Menu as BaseMenu } from "@base-ui/react/menu";
 import { DotsThree } from "@phosphor-icons/react";
+import { cn } from "@resora/ui/lib/utils";
 import type * as React from "react";
-import { cn } from "../lib/utils";
 
 export interface ActionMenuItem {
 	label: string;

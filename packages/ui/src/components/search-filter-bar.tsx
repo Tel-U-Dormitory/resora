@@ -1,11 +1,11 @@
 "use client";
 
 import { FunnelSimple, MagnifyingGlass, X } from "@phosphor-icons/react";
+import { Button } from "@resora/ui/components/button";
+import { Sheet } from "@resora/ui/components/sheet";
+import { Tooltip } from "@resora/ui/components/tooltip";
 import { cn } from "@resora/ui/lib/utils";
 import * as React from "react";
-import { Button } from "./button";
-import { Sheet } from "./sheet";
-import { Tooltip } from "./tooltip";
 
 export interface SearchFilterConfig {
 	/** Judul sheet filter. Default "Filter". */
@@ -61,14 +61,12 @@ export function SearchFilterBar({
 	const inputId = id ?? autoId;
 	const helperId = helper ? `${inputId}-helper` : undefined;
 	const [filterOpen, setFilterOpen] = React.useState(false);
-
 	const activeCount = filter?.activeCount ?? 0;
 	const filterButtonLabel = filter?.buttonLabel ?? "Filter";
 	const filterAriaLabel =
 		activeCount > 0
 			? `${filterButtonLabel}, ${activeCount} aktif`
 			: filterButtonLabel;
-
 	return (
 		<div className={cn("flex flex-col gap-1.5", className)}>
 			<div className="flex w-full items-center gap-2">
@@ -82,6 +80,22 @@ export function SearchFilterBar({
 					<input
 						id={inputId}
 						type="search"
+						enterKeyHint="search"
+						autoComplete="off"
+						onFocus={({ target }) => {
+							if (innerWidth < 768 && !target.closest("[role=dialog]"))
+								setTimeout(
+									() =>
+										target.scrollIntoView({
+											block: "start",
+											behavior: "smooth",
+										}),
+									250,
+								);
+						}}
+						onKeyDown={(event) =>
+							event.key === "Enter" && event.currentTarget.blur()
+						}
 						aria-label={ariaLabel}
 						aria-describedby={helperId}
 						placeholder={placeholder ?? `${ariaLabel}…`}
@@ -105,7 +119,6 @@ export function SearchFilterBar({
 						</button>
 					)}
 				</div>
-
 				{filter && (
 					<>
 						<Tooltip label={filterButtonLabel}>
@@ -140,7 +153,6 @@ export function SearchFilterBar({
 								)}
 							</button>
 						</Tooltip>
-
 						<Sheet
 							open={filterOpen}
 							onOpenChange={setFilterOpen}

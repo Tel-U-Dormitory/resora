@@ -1,0 +1,14 @@
+<svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 100" fill="none">
+  <defs>
+    <filter id="galeriSh" x="-15%" y="-15%" width="130%" height="140%">
+      <feDropShadow dx="0" dy="6" stdDeviation="7" flood-color="#783036" flood-opacity="0.14"/>
+    </filter>
+  </defs>
+  <g filter="url(#galeriSh)">
+    <rect x="34" y="14" width="66" height="54" rx="12" fill="#FFB900"/>
+    <rect x="18" y="24" width="72" height="60" rx="13" fill="#FFFFFF"/>
+    <rect x="25" y="31" width="58" height="46" rx="8" fill="#FFE6E6"/>
+    <circle cx="68" cy="43" r="6" fill="#F47B20"/>
+    <path d="M25 69 L43 49 L58 65 L66 57 L83 73 A8 8 0 0 1 75 77 H33 A8 8 0 0 1 25 69 Z" fill="#FF6F6F"/>
+  </g>
+</svg>

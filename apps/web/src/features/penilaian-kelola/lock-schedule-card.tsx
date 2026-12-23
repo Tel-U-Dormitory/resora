@@ -7,9 +7,15 @@ import { Chip } from "@resora/ui/components/chip";
 import { TextAreaField, TextField } from "@resora/ui/components/field";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import * as React from "react";
+import { kelolaErrorMessage } from "@/features/penilaian-kelola/kelola-errors";
 import { notify } from "@/lib/notify";
 import { trpc } from "@/utils/trpc";
-import { kelolaErrorMessage } from "./kelola-errors";
+
+export interface LockSchedule {
+	enabled: boolean;
+	daysAfterEnd: number;
+	reminderDays: number[];
+}
 
 const longDate = new Intl.DateTimeFormat("id-ID", {
 	dateStyle: "long",
@@ -25,12 +31,6 @@ function addDays(day: string, days: number) {
 	return new Date(Date.parse(`${day}T00:00:00Z`) + days * 86_400_000)
 		.toISOString()
 		.slice(0, 10);
-}
-
-export interface LockSchedule {
-	enabled: boolean;
-	daysAfterEnd: number;
-	reminderDays: number[];
 }
 
 /** Jadwal kunci otomatis dan pengingat satu periode (Pedoman §10.3). */

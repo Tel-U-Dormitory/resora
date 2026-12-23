@@ -6,22 +6,6 @@ import { cn } from "@resora/ui/lib/utils";
 import { cva, type VariantProps } from "class-variance-authority";
 import * as React from "react";
 
-const segmentedListVariants = cva(
-	"relative inline-flex touch-pan-y select-none items-center overflow-visible rounded-rs-full bg-[var(--rs-seg-track-bg)] p-1 shadow-[var(--rs-seg-track-shadow)]",
-	{
-		variants: {
-			fullWidth: {
-				/* true = selalu penuh; false = penuh di HP, selebar isi di ≥768px */
-				true: "w-full",
-				false: "w-full md:w-auto md:max-w-full",
-			},
-		},
-		defaultVariants: {
-			fullWidth: false,
-		},
-	},
-);
-
 export interface SegmentedOption<T extends string = string> {
 	value: T;
 	label: string;
@@ -42,6 +26,22 @@ export interface SegmentedProps<T extends string = string>
 	className?: string;
 	listClassName?: string;
 }
+
+const segmentedListVariants = cva(
+	"relative inline-flex touch-pan-y select-none items-center overflow-visible rounded-rs-full bg-[var(--rs-seg-track-bg)] p-1 shadow-[var(--rs-seg-track-shadow)]",
+	{
+		variants: {
+			fullWidth: {
+				/* true = selalu penuh; false = penuh di HP, selebar isi di ≥768px */
+				true: "w-full",
+				false: "w-full md:w-auto md:max-w-full",
+			},
+		},
+		defaultVariants: {
+			fullWidth: false,
+		},
+	},
+);
 
 /**
  * EISD-exact reusable Segmented / Tab control with WebGL2 refractive Liquid-Glass droplet:

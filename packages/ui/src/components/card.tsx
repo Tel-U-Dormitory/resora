@@ -1,9 +1,23 @@
+"use client";
+
 import { cn } from "@resora/ui/lib/utils";
 import { cva, type VariantProps } from "class-variance-authority";
 import type * as React from "react";
 
+export interface CardProps
+	extends React.HTMLAttributes<HTMLElement>,
+		VariantProps<typeof cardVariants> {
+	as?: "section" | "article" | "div";
+}
+
+export interface CardHeaderProps extends React.HTMLAttributes<HTMLDivElement> {
+	eyebrow?: string;
+	title?: string;
+	action?: React.ReactNode;
+}
+
 /**
- * EISD-aligned luminous card with directional top-left color wash (02 §6 & live EISD).
+ * EISD-aligned luminous card with directional top-left color wash.
  * Automatically degrades to opaque surface in Mode ringan and reduced transparency.
  */
 export const cardVariants = cva(
@@ -37,12 +51,6 @@ export const cardVariants = cva(
 	},
 );
 
-export interface CardProps
-	extends React.HTMLAttributes<HTMLElement>,
-		VariantProps<typeof cardVariants> {
-	as?: "section" | "article" | "div";
-}
-
 export function Card({
 	as: Comp = "section",
 	wash,
@@ -57,12 +65,6 @@ export function Card({
 			{...props}
 		/>
 	);
-}
-
-export interface CardHeaderProps extends React.HTMLAttributes<HTMLDivElement> {
-	eyebrow?: string;
-	title?: string;
-	action?: React.ReactNode;
 }
 
 export function CardHeader({

@@ -17,6 +17,13 @@ export interface PeerFeedbackItem {
 	createdAt: string;
 }
 
+export interface FeedbackGroup {
+	key: string;
+	label: string;
+	date: string | null;
+	items: PeerFeedbackItem[];
+}
+
 /** Label & tinta per sumber. Makna sumber dibaca dari teks, warna hanya penegas. */
 const KIND_STYLE: Record<
 	PeerFeedbackKind,
@@ -84,13 +91,6 @@ export function FeedbackEntry({ item }: { item: PeerFeedbackItem }) {
 	);
 }
 
-export interface FeedbackGroup {
-	key: string;
-	label: string;
-	date: string | null;
-	items: PeerFeedbackItem[];
-}
-
 export function groupFeedback(
 	items: readonly PeerFeedbackItem[],
 ): FeedbackGroup[] {
@@ -145,7 +145,6 @@ export function PeerFeedbackList({
 	const query = search.trim().toLowerCase();
 	const kindsPresent = new Set(items.map((i) => i.sourceKind));
 	const showTools = items.length > 8 || query !== "" || kind !== "ALL";
-
 	const filtered = items.filter(
 		(item) =>
 			(kind === "ALL" || item.sourceKind === kind) &&
@@ -154,7 +153,6 @@ export function PeerFeedbackList({
 				item.groupLabel.toLowerCase().includes(query)),
 	);
 	const groups = groupFeedback(filtered);
-
 	return (
 		<div className="flex flex-col gap-4" data-testid="peer-feedback-list">
 			{showTools && (
@@ -189,15 +187,15 @@ export function PeerFeedbackList({
 					</div>
 				</div>
 			)}
-
 			<p className="rs-text-meta rs-tabular text-[var(--rs-ink-muted)]">
-				{filtered.length} masukan dari {groups.length} sumber · identitas
-				penilai tidak ditampilkan
+				{filtered.length}
+				{" masukan dari "}
+				{groups.length}
+				{" sumber · identitas penilai tidak ditampilkan"}
 			</p>
-
 			{groups.length === 0 ? (
 				<p className="rs-text-support text-[var(--rs-ink-muted)]">
-					Tidak ada masukan yang cocok.
+					Hmm, nggak ada masukan yang cocok.
 				</p>
 			) : (
 				groups.map((group) => (

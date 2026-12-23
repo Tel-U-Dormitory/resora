@@ -2,26 +2,21 @@
 
 import { CheckCircle, PencilSimple, Prohibit } from "@phosphor-icons/react";
 import { ActionMenu } from "@resora/ui/components/action-menu";
+import { Badge } from "@resora/ui/components/badge";
 import { Button } from "@resora/ui/components/button";
 import { Card } from "@resora/ui/components/card";
-import { EntityCard } from "@resora/ui/components/entity-card";
 import { SelectField, TextField } from "@resora/ui/components/field";
 import { LoadingBar } from "@resora/ui/components/loading-bar";
 import { Sheet } from "@resora/ui/components/sheet";
 import { Skeleton } from "@resora/ui/components/skeleton";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import * as React from "react";
+import { GeserAksi } from "@/components/pola/geser-aksi";
+import { Urutkan } from "@/components/pola/urutkan";
 import { adminErrorMessage } from "@/lib/admin-errors";
 import { trpc } from "@/utils/trpc";
 
 type Scope = "ALL_COMMITTEE" | "OWN_DIVISION" | "PEER_DIVISION" | "NONE";
-
-const SCOPE_LABEL: Record<Scope, string> = {
-	ALL_COMMITTEE: "Menilai seluruh kepanitiaan",
-	OWN_DIVISION: "Menilai divisi sendiri",
-	PEER_DIVISION: "Menilai rekan divisi",
-	NONE: "Tidak menilai",
-};
 
 type Draft = {
 	code: string;
@@ -31,11 +26,24 @@ type Draft = {
 	isNew: boolean;
 };
 
+export interface PositionCatalogProps {
+	/** Hanya pemegang setup penilaian (KADEP HCO dst.) yang boleh mengubah. */
+	canManage: boolean;
+	/** Naik setiap kali header meminta "Tambah jabatan". */
+	createRequest: number;
+}
+
+const SCOPE_LABEL: Record<Scope, string> = {
+	ALL_COMMITTEE: "Menilai seluruh kepanitiaan",
+	OWN_DIVISION: "Menilai divisi sendiri",
+	PEER_DIVISION: "Menilai rekan divisi",
+	NONE: "Tidak menilai",
+};
+
 const EMPTY: Draft = {
 	code: "",
 	label: "",
 	evaluationScope: "PEER_DIVISION",
-	sortOrder: "100",
 	isNew: true,
 };
 
@@ -45,13 +53,6 @@ const SCOPE_SHORT: Record<Scope, string> = {
 	PEER_DIVISION: "Rekan divisi",
 	NONE: "Tidak menilai",
 };
-
-export interface PositionCatalogProps {
-	/** Hanya pemegang setup penilaian (KADEP HCO dst.) yang boleh mengubah. */
-	canManage: boolean;
-	/** Naik setiap kali header meminta "Tambah jabatan". */
-	createRequest: number;
-}
 
 /** Master jabatan kepanitiaan + relasi penilai (lingkup penilaian per jabatan). */
 export function PositionCatalog({
@@ -71,30 +72,28 @@ export function PositionCatalog({
 	);
 	const [draft, setDraft] = React.useState<Draft | null>(null);
 	const [error, setError] = React.useState<string | null>(null);
-
 	React.useEffect(() => {
 		if (createRequest > 0 && canManage) {
 			setError(null);
 			setDraft(EMPTY);
 		}
 	}, [createRequest, canManage]);
-
 	async function save(event: React.FormEvent) {
 		event.preventDefault();
 		if (!draft) return;
 		setError(null);
-		const order = Number(draft.sortOrder);
-		if (!draft.label.trim() || !Number.isInteger(order) || order < 0) {
-			setError("Isi nama jabatan dan urutan (angka ≥ 0).");
-			return;
-		}
+		if (!draft.label.trim()) return setError("Isi nama jabatannya.");
+		// Jabatan baru masuk di urutan terakhir; letaknya diatur dengan menggeser.
+		const sortOrder =
+			draft.sortOrder ??
+			Math.min(1000, Math.max(0, ...rows.map((r) => r.sortOrder)) + 10);
 		try {
 			await upsert.mutateAsync({
 				code: draft.code.trim().toUpperCase(),
 				label: draft.label.trim(),
 				evaluationScope: draft.evaluationScope,
-				sortOrder: order,
-				isActive: true,
+				sortOrder,
+				isActive: draft.isActive ?? true,
 			});
 			await queryClient.invalidateQueries();
 			setDraft(null);
@@ -102,7 +101,6 @@ export function PositionCatalog({
 			setError(adminErrorMessage(err));
 		}
 	}
-
 	async function flip(code: string, isActive: boolean) {
 		try {
 			await toggle.mutateAsync({ code, isActive });
@@ -111,23 +109,64 @@ export function PositionCatalog({
 			setError(adminErrorMessage(err));
 		}
 	}
-
 	const rows = query.data ?? [];
+	async function susun(baru) {
+		setError(null);
+		try {
+			for (const [
+				i,
+				{ code, label, evaluationScope, isActive, sortOrder },
+			] of baru.entries())
+				if (sortOrder !== (i + 1) * 10)
+					await upsert.mutateAsync({
+						code,
+						label,
+						evaluationScope,
+						isActive,
+						sortOrder: (i + 1) * 10,
+					});
+			await queryClient.invalidateQueries();
+		} catch (err) {
+			setError(adminErrorMessage(err));
+			return false;
+		}
+	}
 	const editDraft = (item: (typeof rows)[number]): Draft => ({
 		code: item.code,
 		label: item.label,
-		evaluationScope: item.evaluationScope as Scope,
-		sortOrder: String(item.sortOrder),
+		evaluationScope: item.evaluationScope,
+		sortOrder: item.sortOrder,
+		isActive: item.isActive,
 		isNew: false,
 	});
-
+	const aksiJabatan = (item) => [
+		{
+			label: "Ubah",
+			icon: <PencilSimple size={18} />,
+			onSelect: () => setDraft(editDraft(item)),
+		},
+		item.isActive
+			? {
+					label: "Nonaktifkan",
+					pendek: "Nonaktif",
+					icon: <Prohibit size={18} />,
+					tone: "danger",
+					onSelect: () => void flip(item.code, false),
+				}
+			: {
+					label: "Aktifkan",
+					icon: <CheckCircle size={18} />,
+					onSelect: () => void flip(item.code, true),
+				},
+	];
 	return (
 		<div className="flex flex-col gap-3" data-testid="position-catalog">
-			<p className="rs-text-meta text-[var(--rs-ink-muted)]">
-				{canManage
-					? "Lingkup menilai menentukan siapa dinilai oleh pemegang jabatan. Ketuk jabatan untuk mengubah."
-					: "Lingkup menilai menentukan siapa dinilai oleh pemegang jabatan. Jabatan diatur oleh KADEP HCO."}
-			</p>
+			{canManage && rows.length > 1 && (
+				<p className="rs-text-support text-[var(--rs-ink-muted)]">
+					Geser untuk mengatur urutan. Jabatan teratas tampil lebih dulu di
+					daftar anggota.
+				</p>
+			)}
 			{error && !draft && (
 				<p role="alert" className="rs-text-meta text-[var(--rs-danger-ink)]">
 					{error}
@@ -143,50 +182,47 @@ export function PositionCatalog({
 					</div>
 				</Card>
 			) : (
-				<div
-					className="grid @min-[560px]:grid-cols-2 @min-[900px]:grid-cols-3 grid-cols-1 items-stretch gap-3"
-					data-testid="position-cards"
-				>
-					{rows.map((item) => (
-						<EntityCard
-							key={item.code}
-							title={item.label}
-							meta={`${item.code} · menilai ${SCOPE_SHORT[item.evaluationScope as Scope]?.toLowerCase() ?? item.evaluationScope}`}
-							status={
-								item.isActive
-									? { tone: "success", label: "Aktif" }
-									: { tone: "neutral", label: "Nonaktif" }
-							}
-							onPress={canManage ? () => setDraft(editDraft(item)) : undefined}
-							pressLabel={`Ubah jabatan ${item.label}`}
-							trailing={
-								canManage ? (
-									<ActionMenu
-										label={`Aksi untuk ${item.label}`}
-										items={[
-											{
-												label: "Ubah",
-												icon: <PencilSimple size={18} />,
-												onSelect: () => setDraft(editDraft(item)),
-											},
-											item.isActive
-												? {
-														label: "Nonaktifkan",
-														icon: <Prohibit size={18} />,
-														tone: "danger" as const,
-														onSelect: () => void flip(item.code, false),
-													}
-												: {
-														label: "Aktifkan",
-														icon: <CheckCircle size={18} />,
-														onSelect: () => void flip(item.code, true),
-													},
-										]}
-									/>
-								) : undefined
-							}
-						/>
-					))}
+				<div data-testid="position-cards">
+					<Urutkan
+						items={rows}
+						kunci={(item) => item.code}
+						nama={(item) => item.label}
+						onUbah={susun}
+						label="Jabatan kepanitiaan"
+						className="k-jabatan"
+					>
+						{(item, i, pegangan) => (
+							<GeserAksi items={aksiJabatan(item)} nama={item.label}>
+								<div className="k-situs-baris">
+									{canManage ? pegangan : null}
+									{React.createElement(
+										canManage ? "button" : "div",
+										{
+											...(canManage && {
+												type: "button",
+												onClick: () => setDraft(editDraft(item)),
+												"aria-label": `Ubah jabatan ${item.label}`,
+											}),
+											className: "k-situs-buka",
+										},
+										<span className="min-w-0 flex-1">
+											<span className="rs-text-item block">{item.label}</span>
+											<span className="rs-text-meta block text-[var(--rs-ink-muted)]">
+												{`${item.code} · menilai ${SCOPE_SHORT[item.evaluationScope]?.toLowerCase() ?? item.evaluationScope}`}
+											</span>
+										</span>,
+										!item.isActive && <Badge tone="neutral">Nonaktif</Badge>,
+									)}
+									{canManage && (
+										<ActionMenu
+											label={`Aksi untuk ${item.label}`}
+											items={aksiJabatan(item)}
+										/>
+									)}
+								</div>
+							</GeserAksi>
+						)}
+					</Urutkan>
 				</div>
 			)}
 			<Sheet
@@ -237,21 +273,12 @@ export function PositionCatalog({
 							label="Lingkup penilaian"
 							value={draft.evaluationScope}
 							onChange={(e) =>
-								setDraft({ ...draft, evaluationScope: e.target.value as Scope })
+								setDraft({ ...draft, evaluationScope: e.target.value })
 							}
-							options={(Object.keys(SCOPE_LABEL) as Scope[]).map((value) => ({
+							options={Object.keys(SCOPE_LABEL).map((value) => ({
 								value,
 								label: SCOPE_LABEL[value],
 							}))}
-						/>
-						<TextField
-							id="pos-order"
-							label="Urutan tampil"
-							inputMode="numeric"
-							value={draft.sortOrder}
-							onChange={(e) =>
-								setDraft({ ...draft, sortOrder: e.target.value })
-							}
 						/>
 						{error && (
 							<p

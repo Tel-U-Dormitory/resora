@@ -12,16 +12,17 @@ import { ProgressBar } from "@resora/ui/components/gauge";
 import { IconButton } from "@resora/ui/components/icon-button";
 import { useMutation } from "@tanstack/react-query";
 import * as React from "react";
-import { trpc } from "@/utils/trpc";
 import {
 	EVIDENCE_ACCEPT,
 	EVIDENCE_MAX_COUNT,
-	type PreparedEvidence,
 	prepareEvidence,
 	putWithProgress,
-} from "./evidence-upload";
+} from "@/features/attendance/evidence-upload";
+import { trpc } from "@/utils/trpc";
+import type { PreparedEvidence } from "./evidence-upload";
 
 type Status = "preparing" | "uploading" | "done" | "error";
+
 export type EvidenceItem = {
 	id: string;
 	name: string;
@@ -34,7 +35,9 @@ export type EvidenceItem = {
 };
 
 const messageOf = (error: unknown) =>
-	error instanceof Error ? error.message : "Gagal mengunggah. Coba lagi.";
+	error instanceof Error
+		? error.message
+		: "Unggahannya tersandung. Coba lagi, ya.";
 
 /** Alur: kompres di perangkat → excuseUploadIntent → PUT ke R2 → completeExcuseUpload. */
 export function useEvidenceUploads() {

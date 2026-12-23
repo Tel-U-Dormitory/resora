@@ -3,13 +3,15 @@
 import { Card } from "@resora/ui/components/card";
 import { Skeleton, SkeletonRow } from "@resora/ui/components/skeleton";
 import type { Route } from "next";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
 import * as React from "react";
+import { ForbiddenView } from "@/components/forbidden-view";
+import { useAccess } from "@/components/providers";
+import { ResoraShell } from "@/components/resora-shell";
+import { useShell } from "@/components/shell-host";
+import { useRouter } from "@/lib/navigasi";
 import { canAccessRoute } from "@/lib/rbac";
-import { ForbiddenView } from "./forbidden-view";
-import { useAccess } from "./providers";
-import { ResoraShell, type TrailItem } from "./resora-shell";
-import { useShell } from "./shell-host";
+import type { TrailItem } from "./resora-shell";
 
 export function RouteGuard({
 	title,

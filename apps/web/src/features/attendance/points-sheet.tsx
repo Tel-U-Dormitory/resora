@@ -9,9 +9,9 @@ import { Sheet } from "@resora/ui/components/sheet";
 import { SkeletonRow } from "@resora/ui/components/skeleton";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import * as React from "react";
+import { manualErrorMessage } from "@/features/attendance/manual-category";
 import { notify } from "@/lib/notify";
 import { trpc } from "@/utils/trpc";
-import { manualErrorMessage } from "./manual-category";
 
 export interface PointsActivity {
 	eventId: string;
@@ -39,6 +39,7 @@ const dateTime = new Intl.DateTimeFormat("id-ID", {
 	timeStyle: "short",
 	timeZone: "Asia/Jakarta",
 });
+
 const dateOnly = new Intl.DateTimeFormat("id-ID", {
 	dateStyle: "medium",
 	timeZone: "Asia/Jakarta",

@@ -9,13 +9,8 @@ import { SelectField } from "@resora/ui/components/field";
 import { SearchFilterBar } from "@resora/ui/components/search-filter-bar";
 import { Segmented } from "@resora/ui/components/segmented";
 import * as React from "react";
-import {
-	type AudienceKind,
-	type EventFormState,
-	type EventScope,
-	type Person,
-	resolveRosterPreview,
-} from "./event-form";
+import { resolveRosterPreview } from "@/features/events/event-form";
+import type { EventFormState, EventScope, Person } from "./event-form";
 
 export interface CommitteeOption {
 	id: string;
@@ -61,7 +56,6 @@ export function RosterPicker({
 }: RosterPickerProps) {
 	const [query, setQuery] = React.useState("");
 	const dtOnly = scope === "dt";
-
 	const preview = React.useMemo(
 		() => resolveRosterPreview(people, form, committeeMemberIds),
 		[people, form, committeeMemberIds],
@@ -74,7 +68,6 @@ export function RosterPicker({
 		() => new Map(people.map((p) => [p.userId, p])),
 		[people],
 	);
-
 	const normalized = query.trim().toLowerCase();
 	const matches = React.useMemo(() => {
 		if (normalized.length < 2) return [];
@@ -86,7 +79,6 @@ export function RosterPicker({
 			)
 			.slice(0, 8);
 	}, [people, normalized]);
-
 	function addPerson(userId: string) {
 		onChange({
 			individuals: form.individuals.includes(userId)
@@ -106,11 +98,9 @@ export function RosterPicker({
 	function restorePerson(userId: string) {
 		onChange({ exclude: form.exclude.filter((id) => id !== userId) });
 	}
-
 	const excludedPeople = form.exclude
 		.map((id) => peopleById.get(id))
 		.filter((p): p is Person => Boolean(p));
-
 	return (
 		<div className="flex flex-col gap-5" data-testid="roster-picker">
 			{!dtOnly && (
@@ -118,7 +108,7 @@ export function RosterPicker({
 					<span className="rs-text-label text-[var(--rs-ink-muted)]">
 						Konteks peserta
 					</span>
-					<Segmented<AudienceKind>
+					<Segmented
 						ariaLabel="Konteks peserta"
 						fullWidth
 						value={form.audience}
@@ -134,14 +124,7 @@ export function RosterPicker({
 					/>
 				</div>
 			)}
-
-			{dtOnly && (
-				<p className="rs-text-support text-[var(--rs-ink-muted)]">
-					Kegiatan ADAPTIF hanya untuk Dorm Team. Pilih semua DT aktif atau
-					tambahkan DT satu per satu.
-				</p>
-			)}
-
+			{dtOnly && null}
 			{form.audience === "COMMITTEE" && !dtOnly ? (
 				<div className="flex flex-col gap-2">
 					<SelectField
@@ -226,7 +209,6 @@ export function RosterPicker({
 					)}
 				</div>
 			)}
-
 			{error && (
 				<p
 					role="alert"
@@ -235,7 +217,6 @@ export function RosterPicker({
 					{error}
 				</p>
 			)}
-
 			<div className="flex flex-col gap-2">
 				<span className="rs-text-label text-[var(--rs-ink-muted)]">
 					Tambah atau keluarkan individu
@@ -253,7 +234,7 @@ export function RosterPicker({
 					>
 						{matches.length === 0 && (
 							<li className="rs-text-support py-2 text-[var(--rs-ink-muted)]">
-								Tidak ada yang cocok.
+								Hmm, nggak ada yang cocok.
 							</li>
 						)}
 						{matches.map((person) => {
@@ -269,7 +250,8 @@ export function RosterPicker({
 											{person.name}
 										</span>
 										<span className="rs-text-meta truncate text-[var(--rs-ink-muted)]">
-											{person.nim} ·{" "}
+											{person.nim}
+											{" ·"}{" "}
 											{person.positionCode === "DT"
 												? "Dorm Team"
 												: `${person.departmentCode} · ${person.positionCode}`}
@@ -311,7 +293,6 @@ export function RosterPicker({
 					</ul>
 				)}
 			</div>
-
 			{excludedPeople.length > 0 && (
 				<div className="flex flex-col gap-2">
 					<span className="rs-text-label text-[var(--rs-ink-muted)]">
@@ -331,20 +312,20 @@ export function RosterPicker({
 					</div>
 				</div>
 			)}
-
 			<div className="flex flex-col gap-2" data-testid="roster-preview">
 				<div className="flex items-center gap-2">
 					<span className="rs-text-label text-[var(--rs-ink-muted)]">
 						Pratinjau peserta
 					</span>
 					<Badge tone={preview.length > 0 ? "info" : "neutral"}>
-						{preview.length} orang
+						{preview.length}
+						{" orang"}
 					</Badge>
 				</div>
 				{preview.length === 0 ? (
 					<EmptyState
-						title="Belum ada peserta"
-						description="Pilih kriteria atau tambahkan individu untuk melihat daftar undangan."
+						title="Belum ada peserta, nih"
+						description="Pilih kriteria atau tambah orangnya dulu, nanti daftarnya muncul."
 					/>
 				) : (
 					<ul
@@ -361,7 +342,8 @@ export function RosterPicker({
 										{person.name}
 									</span>
 									<span className="rs-text-meta truncate text-[var(--rs-ink-muted)]">
-										{person.nim} ·{" "}
+										{person.nim}
+										{" ·"}{" "}
 										{person.positionCode === "DT"
 											? "Dorm Team"
 											: `${person.departmentCode} · ${person.positionCode}`}
@@ -380,8 +362,7 @@ export function RosterPicker({
 					</ul>
 				)}
 				<p className="rs-text-meta text-[var(--rs-ink-muted)]">
-					Pratinjau ini hitungan awal. Daftar final dibekukan saat terbit, hanya
-					akun aktif yang masuk.
+					Daftar final dibekukan saat terbit.
 				</p>
 			</div>
 		</div>

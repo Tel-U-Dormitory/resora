@@ -1,3 +1,5 @@
+"use client";
+
 import { cn } from "@resora/ui/lib/utils";
 
 export interface CircularGaugeProps {
@@ -7,6 +9,12 @@ export interface CircularGaugeProps {
 	ariaLabel?: string;
 	/** `tint`: lintasan terang untuk gauge di atas blok `--rs-brand-tint`. */
 	on?: "surface" | "tint";
+	className?: string;
+}
+
+export interface ProgressBarProps {
+	value: number;
+	ariaLabel?: string;
 	className?: string;
 }
 
@@ -90,12 +98,6 @@ export function CircularGauge({
 			</text>
 		</svg>
 	);
-}
-
-export interface ProgressBarProps {
-	value: number;
-	ariaLabel?: string;
-	className?: string;
 }
 
 /**

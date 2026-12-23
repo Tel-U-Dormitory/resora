@@ -6,10 +6,71 @@ import { CaretDown, Check, Warning } from "@phosphor-icons/react";
 import { cn } from "@resora/ui/lib/utils";
 import { cva } from "class-variance-authority";
 import * as React from "react";
+import { useEffect } from "react";
+
+export interface FieldProps {
+	id?: string;
+	name?: string;
+	label: string;
+	helper?: string;
+	error?: string;
+	counter?: string;
+	leadingIcon?: React.ReactNode;
+	trailing?: React.ReactNode;
+	required?: boolean;
+	disabled?: boolean;
+	readOnly?: boolean;
+	className?: string;
+	children?: React.ReactNode;
+}
+
+export interface TextFieldProps
+	extends Omit<React.InputHTMLAttributes<HTMLInputElement>, "className"> {
+	label: string;
+	helper?: string;
+	error?: string;
+	counter?: string;
+	leadingIcon?: React.ReactNode;
+	trailing?: React.ReactNode;
+	className?: string;
+	inputClassName?: string;
+}
+
+export interface TextAreaFieldProps
+	extends Omit<React.TextareaHTMLAttributes<HTMLTextAreaElement>, "className"> {
+	label: string;
+	helper?: string;
+	error?: string;
+	counter?: string;
+	className?: string;
+	textareaClassName?: string;
+}
+
+export interface SelectOption {
+	value: string;
+	label: string;
+	disabled?: boolean;
+}
+
+export interface SelectFieldProps {
+	id?: string;
+	name?: string;
+	label: string;
+	options: readonly SelectOption[];
+	value?: string;
+	/** Bentuk event dipertahankan agar pemakai lama tetap `e.target.value`. */
+	onChange?: (event: { target: { value: string } }) => void;
+	placeholder?: string;
+	helper?: string;
+	error?: string;
+	required?: boolean;
+	disabled?: boolean;
+	className?: string;
+}
 
 const fieldControlShell = cva(
 	[
-		"flex w-full items-center gap-2 rounded-[var(--rs-field-radius)] px-3.5",
+		"k-isian flex w-full items-center gap-2 rounded-[var(--rs-field-radius)] px-3.5",
 		"transition-[border-color,background-color,box-shadow]",
 		"duration-[var(--rs-dur-fast)] ease-[var(--rs-ease-standard)]",
 	],
@@ -36,22 +97,6 @@ const fieldControlShell = cva(
 	},
 );
 
-export interface FieldProps {
-	id?: string;
-	name?: string;
-	label: string;
-	helper?: string;
-	error?: string;
-	counter?: string;
-	leadingIcon?: React.ReactNode;
-	trailing?: React.ReactNode;
-	required?: boolean;
-	disabled?: boolean;
-	readOnly?: boolean;
-	className?: string;
-	children?: React.ReactNode;
-}
-
 export function Field({
 	id,
 	name,
@@ -74,7 +119,7 @@ export function Field({
 			: error
 				? "error"
 				: "default";
-
+	useFokusGalat(error);
 	return (
 		<BaseField.Root
 			name={name}
@@ -116,7 +161,7 @@ export function Field({
 				<div className="flex items-start justify-between gap-2">
 					{error ? (
 						<BaseField.Error
-							match={true}
+							match
 							className="rs-text-meta inline-flex items-center gap-1 text-[var(--rs-danger-ink)]"
 						>
 							<Warning
@@ -145,16 +190,25 @@ export function Field({
 	);
 }
 
-export interface TextFieldProps
-	extends Omit<React.InputHTMLAttributes<HTMLInputElement>, "className"> {
-	label: string;
-	helper?: string;
-	error?: string;
-	counter?: string;
-	leadingIcon?: React.ReactNode;
-	trailing?: React.ReactNode;
-	className?: string;
-	inputClassName?: string;
+/** Setelah tombol ditekan dan ada isian salah, bawa pengguna ke yang pertama. */
+let tundaFokus: ReturnType<typeof setTimeout> | undefined;
+
+function useFokusGalat(error?: string) {
+	const salah = Boolean(error);
+	useEffect(() => {
+		if (!salah) return;
+		clearTimeout(tundaFokus);
+		tundaFokus = setTimeout(() => {
+			if (document.activeElement?.matches("input, textarea")) return;
+			const akar =
+				[...document.querySelectorAll("[role=dialog]")].at(-1) ?? document;
+			const el = akar.querySelector<HTMLElement>(
+				"[aria-invalid=true]:not([aria-hidden=true])",
+			);
+			el?.focus({ preventScroll: true });
+			el?.scrollIntoView({ block: "center", behavior: "smooth" });
+		}, 60);
+	}, [salah]);
 }
 
 export function TextField({
@@ -206,16 +260,6 @@ export function TextField({
 	);
 }
 
-export interface TextAreaFieldProps
-	extends Omit<React.TextareaHTMLAttributes<HTMLTextAreaElement>, "className"> {
-	label: string;
-	helper?: string;
-	error?: string;
-	counter?: string;
-	className?: string;
-	textareaClassName?: string;
-}
-
 export function TextAreaField({
 	id: idProp,
 	name,
@@ -240,7 +284,7 @@ export function TextAreaField({
 			: error
 				? "error"
 				: "default";
-
+	useFokusGalat(error);
 	return (
 		<BaseField.Root
 			name={name}
@@ -284,7 +328,7 @@ export function TextAreaField({
 				<div className="flex items-start justify-between gap-2">
 					{error ? (
 						<BaseField.Error
-							match={true}
+							match
 							className="rs-text-meta inline-flex items-center gap-1 text-[var(--rs-danger-ink)]"
 						>
 							<Warning
@@ -311,28 +355,6 @@ export function TextAreaField({
 			)}
 		</BaseField.Root>
 	);
-}
-
-export interface SelectOption {
-	value: string;
-	label: string;
-	disabled?: boolean;
-}
-
-export interface SelectFieldProps {
-	id?: string;
-	name?: string;
-	label: string;
-	options: readonly SelectOption[];
-	value?: string;
-	/** Bentuk event dipertahankan agar pemakai lama tetap `e.target.value`. */
-	onChange?: (event: { target: { value: string } }) => void;
-	placeholder?: string;
-	helper?: string;
-	error?: string;
-	required?: boolean;
-	disabled?: boolean;
-	className?: string;
 }
 
 /** Pilihan kaca RESORA (Base UI Select), pengganti `<select>` bawaan browser. */

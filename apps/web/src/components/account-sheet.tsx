@@ -2,67 +2,56 @@
 
 import {
 	CaretRight,
-	GearSix,
-	IdentificationCard,
-	Lightning,
-	Megaphone,
 	Monitor,
 	Moon,
+	QrCode,
 	SignOut,
 	Sun,
-	UsersThree,
+	UserCircle,
 } from "@phosphor-icons/react";
-import { Badge } from "@resora/ui/components/badge";
+import { Avatar } from "@resora/ui/components/avatar";
 import { Segmented } from "@resora/ui/components/segmented";
 import { Sheet } from "@resora/ui/components/sheet";
-import type { Route } from "next";
-import { useRouter } from "next/navigation";
 import * as React from "react";
 import { LogoutDialog } from "@/components/logout-dialog";
+import { useAccess, useThemeSettings } from "@/components/providers";
+import { QrIdentitas } from "@/features/profile/public";
+import { useRouter } from "@/lib/navigasi";
 import { hasPermission } from "@/lib/rbac";
-import { CURRENT_APP_VERSION, WHATS_NEW_STORAGE_KEY } from "@/lib/whats-new";
-import { useAccess, useThemeSettings } from "./providers";
-import { WhatsNewSheet } from "./whats-new-sheet";
 
 export interface AccountSheetProps {
 	open: boolean;
 	onOpenChange: (open: boolean) => void;
 }
 
-/**
- * EISD-exact `Akun saya` compact floating sheet (`media_1797483842119_15efd1c5.png`):
- * - Soft blue-lavender `.account-card` with avatar, full name, NIM & role pill
- * - Lavender "Apa yang baru" banner row with white circle icon & indigo version pill
- * - 3-option Terang / Gelap / Sistem segmented with WebGL2 glass-lens & button-origin reveal
- * - Circular-icon action rows + red Keluar row
- */
+/** Jalan pintas dari pil akun: QR, tema, keluar. Selebihnya ada di halaman Profil. */
 export function AccountSheet({ open, onOpenChange }: AccountSheetProps) {
 	const router = useRouter();
 	const { access } = useAccess();
-	const { theme, litePreference, liteMode, setTheme, setLitePreference } =
-		useThemeSettings();
-	const [whatsNewOpen, setWhatsNewOpen] = React.useState(false);
-	const [hasUnreadRelease, setHasUnreadRelease] = React.useState(false);
+	const { theme, setTheme } = useThemeSettings();
+	const [qrOpen, setQrOpen] = React.useState(false);
 	const [logoutOpen, setLogoutOpen] = React.useState(false);
-
-	const canViewIdCard = hasPermission(access, "identity_card.view");
-	const hasDtPortal = hasPermission(access, "dt.portal");
-
-	React.useEffect(() => {
-		if (!open) return;
-		try {
-			const seen = window.localStorage.getItem(WHATS_NEW_STORAGE_KEY);
-			setHasUnreadRelease(seen !== CURRENT_APP_VERSION);
-		} catch {
-			setHasUnreadRelease(false);
-		}
-	}, [open]);
-
-	function goTo(href: Route) {
-		onOpenChange(false);
-		router.push(href);
-	}
-
+	const baris = (Ikon, label, onClick, bahaya) => (
+		<button
+			type="button"
+			onClick={onClick}
+			className={`rs-text-menu flex min-h-13 w-full cursor-pointer items-center gap-3 rounded-rs-md px-3.5 text-left transition-[background-color,transform] duration-[var(--rs-dur-press)] active:scale-[0.98] ${bahaya ? "bg-[var(--rs-danger-bg)] text-[var(--rs-danger-ink)]" : "bg-[var(--rs-account-row-bg)] text-[var(--rs-ink)] hover:bg-[var(--rs-brand-tint)]"}`}
+		>
+			<span
+				className={`inline-flex size-8.5 shrink-0 items-center justify-center rounded-rs-full ${bahaya ? "bg-[var(--rs-surface)]" : "bg-[var(--rs-brand-tint)] text-[var(--rs-brand-ink)]"}`}
+			>
+				<Ikon size={18} weight="bold" aria-hidden="true" />
+			</span>
+			<span className="flex-1">{label}</span>
+			{!bahaya && (
+				<CaretRight
+					size={16}
+					className="text-[var(--rs-ink-subtle)]"
+					aria-hidden="true"
+				/>
+			)}
+		</button>
+	);
 	return (
 		<>
 			<Sheet
@@ -70,58 +59,30 @@ export function AccountSheet({ open, onOpenChange }: AccountSheetProps) {
 				onOpenChange={onOpenChange}
 				side="compact"
 				title="Akun saya"
-				description="RESORA · 2026/2027"
 			>
 				<div className="flex flex-col gap-3" data-testid="account-sheet-body">
-					{/* EISD `.account-card` soft blue-lavender gradient card */}
 					<div className="flex items-center gap-3.5 rounded-rs-xl bg-[image:var(--rs-account-card-bg)] p-3.5">
-						<span className="inline-flex size-13 shrink-0 items-center justify-center overflow-hidden rounded-rs-full border border-[var(--rs-glass-edge)] bg-[var(--rs-surface)] p-1.5 shadow-[var(--rs-shadow-logo)]">
-							<img
-								src="/Logo-Teldorm.png"
-								alt=""
-								className="size-full object-contain"
-							/>
-						</span>
+						<Avatar
+							name={access.displayName}
+							className="size-14 bg-[var(--rs-surface)]"
+						/>
 						<div className="min-w-0 flex-1">
 							<p className="rs-text-title truncate text-[var(--rs-ink)]">
 								{access.displayName || "Pengguna"}
 							</p>
-							<div className="mt-1 flex flex-wrap items-center gap-1.5">
-								<span className="rs-text-label inline-flex items-center rounded-rs-full bg-[var(--rs-surface)] px-2.5 py-0.5 text-[var(--rs-brand-ink)] shadow-[var(--rs-shadow-nav-pill)]">
-									{access.accountBadge}
-								</span>
-							</div>
+							<span className="rs-text-label mt-1 inline-flex items-center rounded-rs-full bg-[var(--rs-surface)] px-2.5 py-0.5 text-[var(--rs-brand-ink)] shadow-[var(--rs-shadow-nav-pill)]">
+								{access.accountBadge}
+							</span>
 						</div>
 					</div>
-
-					{/* EISD "Apa yang baru" lavender banner row with version badge */}
-					<button
-						type="button"
-						data-testid="btn-whats-new"
-						onClick={() => {
-							setHasUnreadRelease(false);
-							setWhatsNewOpen(true);
-						}}
-						className="flex min-h-14 w-full cursor-pointer items-center gap-3 rounded-rs-xl bg-[var(--rs-brand-tint-2)] px-3.5 py-2.5 text-left transition-[background-color,transform] duration-[var(--rs-dur-press)] hover:opacity-95 active:scale-[0.98]"
-					>
-						<span className="relative inline-flex size-9 shrink-0 items-center justify-center rounded-rs-full bg-[var(--rs-surface)] text-[var(--rs-brand-ink)] shadow-[var(--rs-shadow-nav-pill)]">
-							<Megaphone size={18} weight="bold" aria-hidden="true" />
-							{hasUnreadRelease && (
-								<span
-									aria-hidden="true"
-									className="absolute -top-0.5 -right-0.5 size-2.5 rounded-rs-full bg-[var(--rs-accent)] ring-2 ring-[var(--rs-surface)]"
-								/>
-							)}
-						</span>
-						<span className="rs-text-title flex-1 text-[var(--rs-brand-ink)]">
-							Apa yang baru
-						</span>
-						<span className="rs-text-action inline-flex items-center rounded-rs-full bg-[var(--rs-brand)] px-3 py-1 text-[var(--rs-on-brand)]">
-							{CURRENT_APP_VERSION}
-						</span>
-					</button>
-
-					{/* EISD 3-option Terang / Gelap / Sistem segmented with WebGL2 glass lens & button-origin reveal */}
+					<div className="flex flex-col gap-2">
+						{baris(UserCircle, "Profil dan pengaturan", () => {
+							onOpenChange(false);
+							router.push("/saya");
+						})}
+						{hasPermission(access, "identity_card.view") &&
+							baris(QrCode, "QR identitas", () => setQrOpen(true))}
+					</div>
 					<Segmented
 						ariaLabel="Pilih tema tampilan"
 						fullWidth
@@ -145,107 +106,15 @@ export function AccountSheet({ open, onOpenChange }: AccountSheetProps) {
 							},
 						]}
 					/>
-
-					{/* EISD `.account-row` action stack with circular tinted icon badges */}
-					<div className="flex flex-col gap-2">
-						<button
-							type="button"
-							onClick={() =>
-								setLitePreference(
-									litePreference === "auto"
-										? "on"
-										: litePreference === "on"
-											? "off"
-											: "auto",
-								)
-							}
-							className="rs-text-menu flex min-h-13 w-full cursor-pointer items-center gap-3 rounded-rs-md bg-[var(--rs-account-row-bg)] px-3.5 text-left text-[var(--rs-ink)] transition-[background-color,transform] duration-[var(--rs-dur-press)] hover:bg-[var(--rs-brand-tint)] active:scale-[0.98]"
-						>
-							<span className="inline-flex size-8.5 shrink-0 items-center justify-center rounded-rs-full bg-[var(--rs-brand-tint)] text-[var(--rs-brand-ink)]">
-								<Lightning size={16} weight="bold" aria-hidden="true" />
-							</span>
-							<span className="flex-1">Mode ringan</span>
-							<Badge tone={liteMode ? "success" : "neutral"} showDot={false}>
-								{litePreference === "auto"
-									? "Otomatis"
-									: litePreference === "on"
-										? "Nyala"
-										: "Mati"}
-							</Badge>
-						</button>
-
-						{canViewIdCard && (
-							<button
-								type="button"
-								onClick={() => goTo("/saya" as Route)}
-								className="rs-text-menu flex min-h-13 w-full cursor-pointer items-center gap-3 rounded-rs-md bg-[var(--rs-account-row-bg)] px-3.5 text-left text-[var(--rs-ink)] transition-[background-color,transform] duration-[var(--rs-dur-press)] hover:bg-[var(--rs-brand-tint)] active:scale-[0.98]"
-							>
-								<span className="inline-flex size-8.5 shrink-0 items-center justify-center rounded-rs-full bg-[var(--rs-brand-tint)] text-[var(--rs-brand-ink)]">
-									<IdentificationCard
-										size={16}
-										weight="bold"
-										aria-hidden="true"
-									/>
-								</span>
-								<span className="flex-1">Kartu identitas</span>
-								<CaretRight
-									size={16}
-									className="text-[var(--rs-ink-subtle)]"
-									aria-hidden="true"
-								/>
-							</button>
-						)}
-
-						{hasDtPortal && (
-							<button
-								type="button"
-								onClick={() => goTo("/kegiatan" as Route)}
-								className="rs-text-menu flex min-h-13 w-full cursor-pointer items-center gap-3 rounded-rs-md bg-[var(--rs-account-row-bg)] px-3.5 text-left text-[var(--rs-ink)] transition-[background-color,transform] duration-[var(--rs-dur-press)] hover:bg-[var(--rs-brand-tint)] active:scale-[0.98]"
-							>
-								<span className="inline-flex size-8.5 shrink-0 items-center justify-center rounded-rs-full bg-[var(--rs-brand-tint)] text-[var(--rs-brand-ink)]">
-									<UsersThree size={16} weight="bold" aria-hidden="true" />
-								</span>
-								<span className="flex-1">Keanggotaan Dorm Team</span>
-								<CaretRight
-									size={16}
-									className="text-[var(--rs-ink-subtle)]"
-									aria-hidden="true"
-								/>
-							</button>
-						)}
-
-						<button
-							type="button"
-							onClick={() => goTo("/saya" as Route)}
-							className="rs-text-menu flex min-h-13 w-full cursor-pointer items-center gap-3 rounded-rs-md bg-[var(--rs-account-row-bg)] px-3.5 text-left text-[var(--rs-ink)] transition-[background-color,transform] duration-[var(--rs-dur-press)] hover:bg-[var(--rs-brand-tint)] active:scale-[0.98]"
-						>
-							<span className="inline-flex size-8.5 shrink-0 items-center justify-center rounded-rs-full bg-[var(--rs-brand-tint)] text-[var(--rs-brand-ink)]">
-								<GearSix size={16} weight="bold" aria-hidden="true" />
-							</span>
-							<span className="flex-1">Pengaturan akun lengkap</span>
-							<CaretRight
-								size={16}
-								className="text-[var(--rs-ink-subtle)]"
-								aria-hidden="true"
-							/>
-						</button>
-
-						<button
-							type="button"
-							onClick={() => setLogoutOpen(true)}
-							className="rs-text-menu mt-1 flex min-h-13 w-full cursor-pointer items-center gap-3 rounded-rs-md bg-[var(--rs-danger-bg)] px-3.5 text-left text-[var(--rs-danger-ink)] transition-[opacity,transform] duration-[var(--rs-dur-press)] hover:opacity-90 active:scale-[0.98]"
-						>
-							<span className="inline-flex size-8.5 shrink-0 items-center justify-center rounded-rs-full bg-[var(--rs-surface)] text-[var(--rs-danger-ink)]">
-								<SignOut size={16} weight="bold" aria-hidden="true" />
-							</span>
-							<span className="flex-1">Keluar</span>
-						</button>
-					</div>
+					{baris(SignOut, "Keluar", () => setLogoutOpen(true), true)}
 				</div>
+				{/* Di dalam lembar ini, supaya menutup QR kembali ke "Akun saya", bukan menutup keduanya. */}
+				<QrIdentitas
+					open={qrOpen}
+					onOpenChange={setQrOpen}
+					onPindah={() => onOpenChange(false)}
+				/>
 			</Sheet>
-
-			<WhatsNewSheet open={whatsNewOpen} onOpenChange={setWhatsNewOpen} />
-
 			<LogoutDialog
 				open={logoutOpen}
 				onOpenChange={setLogoutOpen}

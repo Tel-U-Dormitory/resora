@@ -7,20 +7,11 @@ import {
 	CaretRight,
 	Clock,
 } from "@phosphor-icons/react";
+import { Field } from "@resora/ui/components/field";
+import { cn } from "@resora/ui/lib/utils";
 import * as React from "react";
 import { DayPicker } from "react-day-picker";
 import { id as idLocale } from "react-day-picker/locale";
-import { cn } from "../lib/utils";
-import { Field } from "./field";
-
-const triggerClass =
-	"rs-text-body flex h-full w-full min-w-0 cursor-pointer items-center justify-between gap-2 bg-transparent text-left text-[var(--rs-field-fg)] focus:outline-none";
-
-const popupClass = cn(
-	"origin-(--transform-origin) rounded-rs-lg bg-[var(--rs-glass-bg-thick)] p-3 text-[var(--rs-ink)] shadow-[var(--rs-shadow-2)] outline-none backdrop-blur-2xl backdrop-saturate-150",
-	"transition-[opacity,transform] duration-150 ease-out motion-reduce:transition-none",
-	"data-[ending-style]:scale-95 data-[starting-style]:scale-95 data-[ending-style]:opacity-0 data-[starting-style]:opacity-0",
-);
 
 interface BasePickerProps {
 	label: string;
@@ -33,12 +24,22 @@ interface BasePickerProps {
 	className?: string;
 }
 
+const triggerClass =
+	"rs-text-body flex h-full w-full min-w-0 cursor-pointer items-center justify-between gap-2 bg-transparent text-left text-[var(--rs-field-fg)] focus:outline-none";
+
+const popupClass = cn(
+	"origin-(--transform-origin) rounded-rs-lg bg-[var(--rs-glass-bg-thick)] p-3 text-[var(--rs-ink)] shadow-[var(--rs-shadow-2)] outline-none backdrop-blur-2xl backdrop-saturate-150",
+	"transition-[opacity,transform] duration-150 ease-out motion-reduce:transition-none",
+	"data-[ending-style]:scale-95 data-[starting-style]:scale-95 data-[ending-style]:opacity-0 data-[starting-style]:opacity-0",
+);
+
 function parseDate(value: string) {
 	const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
 	return match
 		? new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]))
 		: undefined;
 }
+
 function toDateString(date: Date) {
 	const mm = String(date.getMonth() + 1).padStart(2, "0");
 	const dd = String(date.getDate()).padStart(2, "0");
@@ -141,6 +142,7 @@ export function DateField({
 }
 
 const HOURS = Array.from({ length: 24 }, (_, i) => String(i).padStart(2, "0"));
+
 const MINUTES = Array.from({ length: 60 }, (_, i) =>
 	String(i).padStart(2, "0"),
 );

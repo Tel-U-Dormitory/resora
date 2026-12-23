@@ -5,11 +5,6 @@ export type SessionIdentity = NonNullable<
 	inferRouterOutputs<AppRouter>["identity"]["session"]
 >;
 
-/**
- * Single-source permission keys derived strictly from backend `identity.session`.
- * UI components MUST NOT inspect `actor`, `departmentCode`, or `positionCode`
- * directly — they only consume resolved access from this module.
- */
 export type PermissionKey =
 	| "home.workspace"
 	| "home.ditmawa"
@@ -122,6 +117,14 @@ export interface ServiceHubGroupDefinition {
 	items: readonly NavItemDefinition[];
 }
 
+export interface QuickMenuCandidate {
+	id: string;
+	label: string;
+	href: string;
+	icon: NavIconKey;
+	locked?: boolean;
+}
+
 /**
  * Derives the complete permission set purely from the backend session object.
  */
@@ -135,48 +138,40 @@ export function resolveAccess(
 			homePath: "/masuk",
 			displayName: "",
 			accountBadge: "",
-			permissions: new Set<PermissionKey>(),
+			permissions: new Set(),
 		};
 	}
-
-	const perms = new Set<PermissionKey>(["profile.view"]);
-
+	const perms = new Set(["profile.view", "announcement.read"]);
 	const isSr = session.actor === "SR";
 	const isDt = session.actor === "DT";
 	const isDitmawa = session.actor === "DITMAWA";
 	const isSystemAdmin = session.actor === "SYSTEM_ADMIN";
 	const isSuperadmin = session.isSuperadmin;
-
 	if (isDitmawa) {
 		perms.add("home.ditmawa");
 	} else {
 		perms.add("home.workspace");
 	}
-
 	if (isSr || isDt) {
 		perms.add("identity_card.view");
 		perms.add("attendance.scan");
 		perms.add("events.view");
 		perms.add("quick_menu.enabled");
 	}
-
 	if (isDt) {
 		perms.add("dt.portal");
 	}
-
 	if (isSr || isSuperadmin) {
 		perms.add("hub.layanan");
 		perms.add("broadcast.read");
 		perms.add("penilaian.view");
 		perms.add("events.view");
 	}
-
 	if (isSr) {
 		perms.add("penilaian.self");
 		perms.add("violations.report");
 		perms.add("excuse.submit");
 	}
-
 	if (session.canManageInternalEvents) {
 		perms.add("events.manage_internal");
 		perms.add("events.manage");
@@ -184,72 +179,61 @@ export function resolveAccess(
 		perms.add("penilaian.manage");
 		perms.add("penilaian.forms_manage");
 	}
-
 	if (session.canManageInternalAttendanceManually) {
 		perms.add("events.manual_attendance");
 		perms.add("events.manage");
 		perms.add("excuse.review");
 	}
-
 	if (session.canManageEventScoring) {
 		perms.add("events.scoring");
 		perms.add("penilaian.manage");
 	}
-
 	if (session.canReadAttendancePoints) {
 		perms.add("penilaian.points_read");
 	}
-
 	if (session.canAccessPenilaianWorkspace) {
 		perms.add("penilaian.workspace");
 	}
-
 	if (session.canManageEvaluationSetup) {
 		perms.add("penilaian.setup");
 	}
-
+	if (session.canManageAnnouncement) {
+		perms.add("announcement.manage");
+	}
 	if (session.canManageBroadcast) {
 		perms.add("broadcast.manage");
 		perms.add("events.manage");
 	}
-
 	if (session.canManageCommittee) {
 		perms.add("committee.manage");
 	}
-
 	if (session.canManageCommitteePositions) {
 		perms.add("committee.positions_manage");
 	}
-
 	if (session.canAccessDailyLog) {
 		perms.add("daily_log.access");
 	}
-
 	if (session.canWriteDailyLog) {
 		perms.add("daily_log.write");
 	}
-
-	if (session.canOverseeDailyLog) {
-		perms.add("daily_log.oversee");
-	}
-
 	if (session.canSubmitAspiration) {
 		perms.add("aspiration.submit");
 	}
-
 	if (session.canManageAspiration) {
 		perms.add("aspiration.manage");
 	}
-
+	if (session.canAccessRooms) {
+		perms.add("rooms.view");
+		perms.add("guests.view");
+	}
+	if (session.canManageCleanPeriod) perms.add("rooms.manage");
 	if (session.canManageDt) {
 		perms.add("dt.manage");
 		perms.add("events.manage");
 	}
-
 	if (session.canManageCms) {
 		perms.add("cms.manage");
 	}
-
 	if (isSuperadmin || isSystemAdmin) {
 		perms.add("admin.manage");
 		perms.add("events.manage");
@@ -257,7 +241,6 @@ export function resolveAccess(
 		perms.add("penilaian.manage");
 		perms.add("penilaian.forms_manage");
 	}
-
 	const accountBadge = isSr
 		? [session.positionCode, session.departmentCode]
 				.filter(Boolean)
@@ -267,7 +250,6 @@ export function resolveAccess(
 			: isDitmawa
 				? "Ditmawa"
 				: "Superadmin";
-
 	return {
 		session,
 		authenticated: true,
@@ -397,10 +379,17 @@ export const SCREEN_MATRIX: readonly ScreenDefinition[] = [
 		],
 	},
 	{
+		id: "INB-01",
+		path: "/inbox",
+		title: "Inbox",
+		requiredAny: ["broadcast.read"],
+		breadcrumbs: [{ label: "Beranda", href: "/beranda" }, { label: "Inbox" }],
+	},
+	{
 		id: "PNG-01",
 		path: "/pengumuman",
 		title: "Pengumuman",
-		requiredAny: ["broadcast.read"],
+		requiredAny: ["announcement.read"],
 		breadcrumbs: [
 			{ label: "Beranda", href: "/beranda" },
 			{ label: "Pengumuman" },
@@ -409,12 +398,9 @@ export const SCREEN_MATRIX: readonly ScreenDefinition[] = [
 	{
 		id: "BA-01",
 		path: "/berita-acara",
-		title: "Berita acara",
+		title: "inDorm",
 		requiredAny: ["daily_log.access"],
-		breadcrumbs: [
-			{ label: "Beranda", href: "/beranda" },
-			{ label: "Berita acara" },
-		],
+		breadcrumbs: [{ label: "Beranda", href: "/beranda" }, { label: "inDorm" }],
 	},
 	{
 		id: "PLG-01",
@@ -440,18 +426,41 @@ export const SCREEN_MATRIX: readonly ScreenDefinition[] = [
 		id: "DT-01",
 		path: "/dt",
 		title: "Dorm Team",
-		requiredAny: ["dt.manage"],
+		requiredAny: ["dt.manage", "dt.portal"],
 		breadcrumbs: [
 			{ label: "Beranda", href: "/beranda" },
 			{ label: "Dorm Team" },
 		],
 	},
 	{
+		id: "KMR-01",
+		path: "/kebersihan",
+		title: "Kebersihan kamar",
+		requiredAny: ["rooms.view"],
+		breadcrumbs: [
+			{ label: "Beranda", href: "/beranda" },
+			{ label: "Kebersihan kamar" },
+		],
+	},
+	{
+		id: "TMU-01",
+		path: "/peserta-luar",
+		title: "Peserta luar",
+		requiredAny: ["guests.view"],
+		breadcrumbs: [
+			{ label: "Beranda", href: "/beranda" },
+			{ label: "Peserta luar" },
+		],
+	},
+	{
 		id: "CMS-01",
 		path: "/cms",
-		title: "Website",
+		title: "Website asrama",
 		requiredAny: ["cms.manage"],
-		breadcrumbs: [{ label: "Beranda", href: "/beranda" }, { label: "Website" }],
+		breadcrumbs: [
+			{ label: "Beranda", href: "/beranda" },
+			{ label: "Website asrama" },
+		],
 	},
 	{
 		id: "KEL-01",
@@ -476,12 +485,9 @@ export const SCREEN_MATRIX: readonly ScreenDefinition[] = [
 	{
 		id: "AKN-05",
 		path: "/saya",
-		title: "Pengaturan",
+		title: "Profil",
 		requiredAny: ["profile.view"],
-		breadcrumbs: [
-			{ label: "Beranda", href: "/beranda" },
-			{ label: "Pengaturan" },
-		],
+		breadcrumbs: [{ label: "Beranda", href: "/beranda" }, { label: "Profil" }],
 	},
 ];
 
@@ -506,141 +512,82 @@ export function canAccessRoute(
 }
 
 /**
- * Mobile 4-tab bottom navigation per account profile (05 §10.2 & IA §5).
+ * Mobile 4-tab bottom navigation per account profile.
  */
+/** Tab bawah HP: hanya tujuan yang sering dibuka. Profil ada di pil akun, layanan lain di tombol menu. */
+const TAB = {
+	beranda: {
+		id: "/beranda",
+		label: "Beranda",
+		icon: "house",
+		izin: "home.workspace",
+	},
+	kegiatan: {
+		id: "/kegiatan",
+		label: "Kegiatan",
+		icon: "calendar",
+		izin: "events.view",
+	},
+	inbox: {
+		id: "/inbox",
+		label: "Inbox",
+		icon: "inbox",
+		izin: "broadcast.read",
+	},
+	penilaian: {
+		id: "/penilaian",
+		label: "Penilaian",
+		icon: "assessment",
+		izin: "penilaian.view",
+	},
+	aspirasi: {
+		id: "/aspirasi",
+		label: "Aspirasi",
+		icon: "aspiration",
+		izin: "aspiration.submit",
+	},
+	akun: {
+		id: "/admin/akun",
+		label: "Akun",
+		icon: "admin",
+		izin: "admin.manage",
+	},
+	ringkasan: {
+		id: "/ditmawa",
+		label: "Ringkasan",
+		icon: "house",
+		izin: "home.ditmawa",
+	},
+	kegiatanDitmawa: {
+		id: "/ditmawa?bagian=kegiatan",
+		label: "Kegiatan",
+		icon: "calendar",
+		izin: "home.ditmawa",
+	},
+	momen: {
+		id: "/berita-acara",
+		label: "inDorm",
+		icon: "dailyLog",
+		izin: "daily_log.access",
+	},
+	penilaianDitmawa: {
+		id: "/ditmawa?bagian=penilaian",
+		label: "Penilaian",
+		icon: "assessment",
+		izin: "home.ditmawa",
+	},
+};
+
 export function getBottomNavTabs(access: ResolvedAccess): NavItemDefinition[] {
-	if (hasPermission(access, "home.ditmawa")) {
-		return [
-			{
-				id: "/ditmawa",
-				label: "Ringkasan",
-				href: "/ditmawa",
-				icon: "house",
-				requiredAny: ["home.ditmawa"],
-			},
-			{
-				id: "/ditmawa?bagian=kegiatan",
-				label: "Kegiatan",
-				href: "/ditmawa?bagian=kegiatan",
-				icon: "calendar",
-				requiredAny: ["home.ditmawa"],
-			},
-			{
-				id: "/ditmawa?bagian=penilaian",
-				label: "Penilaian",
-				href: "/ditmawa?bagian=penilaian",
-				icon: "assessment",
-				requiredAny: ["home.ditmawa"],
-			},
-			{
-				id: "/saya",
-				label: "Pengaturan",
-				href: "/saya",
-				icon: "user",
-				requiredAny: ["profile.view"],
-			},
-		];
-	}
-
-	if (
-		hasPermission(access, "admin.manage") &&
-		!hasPermission(access, "attendance.scan")
-	) {
-		return [
-			{
-				id: "/beranda",
-				label: "Beranda",
-				href: "/beranda",
-				icon: "house",
-				requiredAny: ["home.workspace"],
-			},
-			{
-				id: "/layanan",
-				label: "Layanan",
-				href: "/layanan",
-				icon: "services",
-				requiredAny: ["hub.layanan"],
-			},
-			{
-				id: "/admin/akun",
-				label: "Admin",
-				href: "/admin/akun",
-				icon: "admin",
-				requiredAny: ["admin.manage"],
-			},
-			{
-				id: "/saya",
-				label: "Pengaturan",
-				href: "/saya",
-				icon: "user",
-				requiredAny: ["profile.view"],
-			},
-		];
-	}
-
-	if (hasPermission(access, "dt.portal")) {
-		return [
-			{
-				id: "/beranda",
-				label: "Beranda",
-				href: "/beranda",
-				icon: "house",
-				requiredAny: ["home.workspace"],
-			},
-			{
-				id: "/kegiatan",
-				label: "Kegiatan",
-				href: "/kegiatan",
-				icon: "calendar",
-				requiredAny: ["events.view"],
-			},
-			{
-				id: "/aspirasi",
-				label: "Aspirasi",
-				href: "/aspirasi",
-				icon: "aspiration",
-				requiredAny: ["aspiration.submit"],
-			},
-			{
-				id: "/saya",
-				label: "Pengaturan",
-				href: "/saya",
-				icon: "user",
-				requiredAny: ["profile.view"],
-			},
-		];
-	}
-
-	return [
-		{
-			id: "/beranda",
-			label: "Beranda",
-			href: "/beranda",
-			icon: "house",
-			requiredAny: ["home.workspace"],
-		},
-		{
-			id: "/kegiatan",
-			label: "Kegiatan",
-			href: "/kegiatan",
-			icon: "calendar",
-			requiredAny: ["events.view"],
-		},
-		{
-			id: "/layanan",
-			label: "Layanan",
-			href: "/layanan",
-			icon: "services",
-			requiredAny: ["hub.layanan"],
-		},
-		{
-			id: "/saya",
-			label: "Pengaturan",
-			href: "/saya",
-			icon: "user",
-			requiredAny: ["profile.view"],
-		},
-	];
+	const susunan = hasPermission(access, "home.ditmawa")
+		? [TAB.ringkasan, TAB.kegiatanDitmawa, TAB.momen, TAB.penilaianDitmawa]
+		: hasPermission(access, "dt.portal")
+			? [TAB.beranda, TAB.kegiatan, TAB.momen, TAB.aspirasi]
+			: hasPermission(access, "admin.manage") &&
+					!hasPermission(access, "attendance.scan")
+				? [TAB.beranda, TAB.kegiatan, TAB.inbox, TAB.akun]
+				: [TAB.beranda, TAB.kegiatan, TAB.inbox, TAB.penilaian];
+	return susunan.filter((tab) => hasPermission(access, tab.izin));
 }
 
 const RAIL_MATRIX: readonly NavItemDefinition[] = [
@@ -689,7 +636,7 @@ const RAIL_MATRIX: readonly NavItemDefinition[] = [
 		],
 	},
 	{
-		// Satu pintu Penilaian (14-IA-Alur-Penilaian.md). Flyout = cermin tab
+		// Satu pintu Penilaian. Flyout = cermin tab
 		// halaman, hanya untuk akun pengelola; SR biasa langsung masuk.
 		id: "/penilaian",
 		label: "Penilaian",
@@ -751,7 +698,7 @@ const RAIL_MATRIX: readonly NavItemDefinition[] = [
 		children: [
 			{
 				id: "/berita-acara",
-				label: "Berita acara",
+				label: "inDorm",
 				href: "/berita-acara",
 				icon: "dailyLog",
 				requiredAny: ["daily_log.access"],
@@ -770,7 +717,51 @@ const RAIL_MATRIX: readonly NavItemDefinition[] = [
 				icon: "aspiration",
 				requiredAny: ["aspiration.submit", "aspiration.manage"],
 			},
+			{
+				id: "/kebersihan",
+				label: "Kebersihan kamar",
+				href: "/kebersihan",
+				icon: "room",
+				requiredAny: ["rooms.view"],
+			},
+			{
+				id: "/peserta-luar",
+				label: "Peserta luar",
+				href: "/peserta-luar",
+				icon: "guest",
+				requiredAny: ["guests.view"],
+			},
 		],
+	},
+	{
+		id: "/inbox",
+		label: "Kabar",
+		href: "/inbox",
+		icon: "inbox",
+		requiredAny: ["announcement.read"],
+		children: [
+			{
+				id: "/inbox",
+				label: "Inbox",
+				href: "/inbox",
+				icon: "inbox",
+				requiredAny: ["broadcast.read"],
+			},
+			{
+				id: "/pengumuman",
+				label: "Pengumuman",
+				href: "/pengumuman",
+				icon: "announcement",
+				requiredAny: ["announcement.read"],
+			},
+		],
+	},
+	{
+		id: "/dt",
+		label: "Keanggotaan",
+		href: "/dt",
+		icon: "dt",
+		requiredAny: ["dt.portal"],
 	},
 	{
 		id: "/kelola",
@@ -780,7 +771,6 @@ const RAIL_MATRIX: readonly NavItemDefinition[] = [
 		requiredAny: [
 			"dt.manage",
 			"cms.manage",
-			"broadcast.manage",
 			"admin.manage",
 			"committee.manage",
 		],
@@ -805,13 +795,6 @@ const RAIL_MATRIX: readonly NavItemDefinition[] = [
 				href: "/cms",
 				icon: "cms",
 				requiredAny: ["cms.manage"],
-			},
-			{
-				id: "/pengumuman",
-				label: "Kelola pengumuman",
-				href: "/pengumuman",
-				icon: "announcement",
-				requiredAny: ["broadcast.manage"],
 			},
 			{
 				id: "/admin/akun",
@@ -864,7 +847,7 @@ export function getRailItems(access: ResolvedAccess): NavItemDefinition[] {
 }
 
 /**
- * Menu cepat items per 05 §10.6.
+ * Menu cepat items.
  * Ditmawa & SYSTEM_ADMIN do not have `quick_menu.enabled` -> returns [] -> no round button.
  */
 const QUICK_MENU_MATRIX: readonly QuickActionDefinition[] = [
@@ -904,17 +887,17 @@ const QUICK_MENU_MATRIX: readonly QuickActionDefinition[] = [
 	},
 	{
 		id: "tulis-ba",
-		label: "Tulis berita acara",
-		href: "/berita-acara?aksi=tulis",
+		label: "Buat postingan",
+		href: "/berita-acara?aksi=baru",
 		icon: "dailyLog",
 		requiredAll: ["quick_menu.enabled", "daily_log.write"],
 		priority: 4,
 	},
 	{
-		id: "buat-pengumuman",
-		label: "Buat pengumuman",
-		href: "/pengumuman?aksi=baru",
-		icon: "announcement",
+		id: "kirim-broadcast",
+		label: "Kirim broadcast",
+		href: "/inbox?aksi=baru",
+		icon: "inbox",
 		requiredAll: ["quick_menu.enabled", "broadcast.manage"],
 		priority: 5,
 	},
@@ -930,10 +913,18 @@ const QUICK_MENU_MATRIX: readonly QuickActionDefinition[] = [
 	{
 		id: "kirim-aspirasi",
 		label: "Kirim aspirasi",
-		href: "/aspirasi",
+		href: "/aspirasi?aksi=baru",
 		icon: "aspiration",
 		requiredAll: ["quick_menu.enabled", "dt.portal", "aspiration.submit"],
 		priority: 7,
+	},
+	{
+		id: "keanggotaan-dt",
+		label: "Keanggotaan",
+		href: "/dt",
+		icon: "dt",
+		requiredAll: ["quick_menu.enabled", "dt.portal"],
+		priority: 8,
 	},
 ];
 
@@ -949,14 +940,6 @@ export function getQuickActions(
 	})
 		.sort((a, b) => a.priority - b.priority)
 		.slice(0, 4);
-}
-
-export interface QuickMenuCandidate {
-	id: string;
-	label: string;
-	href: string;
-	icon: NavIconKey;
-	locked?: boolean;
 }
 
 const EXTRA_QUICK_MENU_POOL: readonly {
@@ -995,15 +978,36 @@ const EXTRA_QUICK_MENU_POOL: readonly {
 		requiredAll: ["quick_menu.enabled", "penilaian.forms_manage"],
 	},
 	{
+		id: "inbox-baca",
+		label: "Inbox",
+		href: "/inbox",
+		icon: "inbox",
+		requiredAll: ["quick_menu.enabled", "broadcast.read"],
+	},
+	{
 		id: "pengumuman-baca",
 		label: "Pengumuman",
 		href: "/pengumuman",
 		icon: "announcement",
-		requiredAll: ["quick_menu.enabled", "broadcast.read"],
+		requiredAll: ["quick_menu.enabled", "announcement.read"],
+	},
+	{
+		id: "buat-pengumuman",
+		label: "Buat pengumuman",
+		href: "/pengumuman?aksi=baru",
+		icon: "announcement",
+		requiredAll: ["quick_menu.enabled", "announcement.manage"],
+	},
+	{
+		id: "kepanitiaan-kelola",
+		label: "Kepanitiaan",
+		href: "/kelola/kepanitiaan",
+		icon: "dt",
+		requiredAll: ["quick_menu.enabled", "committee.manage"],
 	},
 	{
 		id: "berita-acara-baca",
-		label: "Berita acara",
+		label: "inDorm",
 		href: "/berita-acara",
 		icon: "dailyLog",
 		requiredAll: ["quick_menu.enabled", "daily_log.access"],
@@ -1014,6 +1018,20 @@ const EXTRA_QUICK_MENU_POOL: readonly {
 		href: "/aspirasi",
 		icon: "aspiration",
 		requiredAll: ["quick_menu.enabled", "aspiration.submit"],
+	},
+	{
+		id: "kebersihan-cepat",
+		label: "Periksa kamar",
+		href: "/kebersihan",
+		icon: "room",
+		requiredAll: ["quick_menu.enabled", "rooms.view"],
+	},
+	{
+		id: "peserta-luar-cepat",
+		label: "Peserta luar",
+		href: "/peserta-luar",
+		icon: "guest",
+		requiredAll: ["quick_menu.enabled", "guests.view"],
 	},
 	{
 		id: "kelola-dt-cepat",
@@ -1033,15 +1051,15 @@ const EXTRA_QUICK_MENU_POOL: readonly {
 
 /**
  * Full RBAC-permitted candidate pool for the EISD "Atur menu" customizer sheet.
- * Scan stays locked at slot #1 whenever the user holds `attendance.scan` (05 §10.6).
+ * Scan stays locked at slot #1 whenever the user holds `attendance.scan`.
  */
 export function getQuickMenuCandidates(
 	access: ResolvedAccess,
 ): QuickMenuCandidate[] {
 	if (!hasPermission(access, "quick_menu.enabled")) return [];
-	const seen = new Set<string>();
+	const seen = new Set();
+	const tabs = getBottomNavTabs(access).map((tab) => tab.id);
 	const candidates: QuickMenuCandidate[] = [];
-
 	for (const item of QUICK_MENU_MATRIX) {
 		if (!hasAllPermissions(access, item.requiredAll)) continue;
 		if (seen.has(item.id)) continue;
@@ -1054,9 +1072,12 @@ export function getQuickMenuCandidates(
 			locked: item.id === "scan",
 		});
 	}
-
 	for (const extra of EXTRA_QUICK_MENU_POOL) {
-		if (!hasAllPermissions(access, extra.requiredAll)) continue;
+		if (
+			tabs.includes(extra.href) ||
+			!hasAllPermissions(access, extra.requiredAll)
+		)
+			continue;
 		if (seen.has(extra.id)) continue;
 		seen.add(extra.id);
 		candidates.push({
@@ -1066,7 +1087,6 @@ export function getQuickMenuCandidates(
 			icon: extra.icon,
 		});
 	}
-
 	return candidates;
 }
 
@@ -1106,8 +1126,7 @@ const HOME_SECTION_MATRIX: readonly HomeSectionDefinition[] = [
 		id: "perlu-tindakan",
 		eyebrow: "PERLU TINDAKAN",
 		title: "Tugas yang menunggu kamu",
-		description:
-			"Daftar formulir, penilaian, dan tindak lanjut aktif sesuai hak akses akun kamu.",
+		description: "Semua yang lagi nungguin kamu, kumpul di sini.",
 		href: "/kegiatan",
 		actionLabel: "Buka kegiatan",
 		requiredAny: ["home.workspace"],
@@ -1127,7 +1146,7 @@ const HOME_SECTION_MATRIX: readonly HomeSectionDefinition[] = [
 		eyebrow: "RINGKASAN MANAJEMEN",
 		title: "Pengawasan dan persetujuan",
 		description:
-			"Tinjau berita acara, pengumuman, dan analitik kinerja sesuai kewenangan jabatan.",
+			"Kelola broadcast dan analitik kinerja sesuai kewenangan jabatan.",
 		href: "/penilaian?tab=rekap-sr",
 		actionLabel: "Buka rekap SR",
 		requiredAny: ["penilaian.manage", "penilaian.workspace"],
@@ -1135,12 +1154,11 @@ const HOME_SECTION_MATRIX: readonly HomeSectionDefinition[] = [
 	{
 		id: "pengawasan-departemen",
 		eyebrow: "PENGAWASAN",
-		title: "Berita acara dan pengumuman",
-		description:
-			"Pantau laporan harian dan siarkan pengumuman resmi untuk lingkup departemen.",
-		href: "/berita-acara",
-		actionLabel: "Buka berita acara",
-		requiredAny: ["daily_log.oversee", "broadcast.manage"],
+		title: "Broadcast",
+		description: "Kabari seluruh SR sekaligus.",
+		href: "/inbox",
+		actionLabel: "Buka Inbox",
+		requiredAny: ["broadcast.manage"],
 	},
 	{
 		id: "kelola-dt",
@@ -1165,11 +1183,10 @@ const HOME_SECTION_MATRIX: readonly HomeSectionDefinition[] = [
 	{
 		id: "portal-dt",
 		eyebrow: "PORTAL DORM TEAM",
-		title: "Keanggotaan dan kegiatan kamu",
-		description:
-			"Lihat jadwal kegiatan, riwayat kehadiran, dan kirim aspirasi secara anonim.",
-		href: "/kegiatan",
-		actionLabel: "Lihat agenda",
+		title: "Keanggotaan kamu",
+		description: "Lihat masa berlaku, gedung penempatan, dan partisipasimu.",
+		href: "/dt",
+		actionLabel: "Buka keanggotaan",
 		requiredAny: ["dt.portal"],
 	},
 	{
@@ -1205,11 +1222,18 @@ const SERVICE_HUB_GROUPS: readonly ServiceHubGroupDefinition[] = [
 				requiredAny: ["penilaian.view"],
 			},
 			{
+				id: "/inbox",
+				label: "Inbox",
+				href: "/inbox",
+				icon: "inbox",
+				requiredAny: ["broadcast.read"],
+			},
+			{
 				id: "/pengumuman",
 				label: "Pengumuman",
 				href: "/pengumuman",
 				icon: "announcement",
-				requiredAny: ["broadcast.read"],
+				requiredAny: ["announcement.read"],
 			},
 		],
 	},
@@ -1219,7 +1243,7 @@ const SERVICE_HUB_GROUPS: readonly ServiceHubGroupDefinition[] = [
 		items: [
 			{
 				id: "/berita-acara",
-				label: "Berita acara",
+				label: "inDorm",
 				href: "/berita-acara",
 				icon: "dailyLog",
 				requiredAny: ["daily_log.access"],
@@ -1237,6 +1261,20 @@ const SERVICE_HUB_GROUPS: readonly ServiceHubGroupDefinition[] = [
 				href: "/aspirasi",
 				icon: "aspiration",
 				requiredAny: ["aspiration.submit", "aspiration.manage"],
+			},
+			{
+				id: "/kebersihan",
+				label: "Kebersihan kamar",
+				href: "/kebersihan",
+				icon: "room",
+				requiredAny: ["rooms.view"],
+			},
+			{
+				id: "/peserta-luar",
+				label: "Peserta luar",
+				href: "/peserta-luar",
+				icon: "guest",
+				requiredAny: ["guests.view"],
 			},
 		],
 	},
@@ -1261,6 +1299,13 @@ const SERVICE_HUB_GROUPS: readonly ServiceHubGroupDefinition[] = [
 				href: "/penilaian/formulir",
 				icon: "form",
 				requiredAny: ["penilaian.forms_manage"],
+			},
+			{
+				id: "/kelola/kepanitiaan",
+				label: "Kepanitiaan",
+				href: "/kelola/kepanitiaan",
+				icon: "dt",
+				requiredAny: ["committee.manage"],
 			},
 			{
 				id: "/dt",

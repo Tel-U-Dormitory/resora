@@ -1,7 +1,7 @@
 "use client";
 
+import { cn } from "@resora/ui/lib/utils";
 import * as React from "react";
-import { cn } from "../lib/utils";
 
 export interface LoadingBarProps {
 	/** Kalimat singkat apa yang sedang dimuat, mis. "Memuat rekap penilaian". */
@@ -11,6 +11,7 @@ export interface LoadingBarProps {
 
 /** Batas perkiraan: 100% baru tercapai saat konten menggantikan kerangka. */
 const CEILING = 95;
+
 const TICK_MS = 120;
 
 /**

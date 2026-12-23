@@ -12,6 +12,7 @@ import { notify } from "@/lib/notify";
 import { trpc } from "@/utils/trpc";
 
 type ScoringMode = "INCLUDED" | "EXCLUDED";
+
 type Classification =
 	| "REGULAR_EVENT"
 	| "RAPAT_ALL_PANITIA"
@@ -51,14 +52,12 @@ export function ScoringCard({
 	);
 	const [confirm, setConfirm] = React.useState(false);
 	const [error, setError] = React.useState<string | null>(null);
-
 	// Rapat departemen/divisi tidak pernah dihitung (Pedoman §7.1).
 	const effectiveMode: ScoringMode | null =
 		kind === "RAPAT_DEPARTEMEN" ? "EXCLUDED" : mode;
 	const dirty =
 		effectiveMode !== scoringMode ||
 		kind !== (classification ?? "REGULAR_EVENT");
-
 	async function save() {
 		if (!effectiveMode) return;
 		setError(null);
@@ -86,7 +85,6 @@ export function ScoringCard({
 		);
 		await queryClient.invalidateQueries();
 	}
-
 	return (
 		<Card as="section" aria-label="Klasifikasi poin" data-testid="scoring-card">
 			<CardHeader
@@ -103,21 +101,17 @@ export function ScoringCard({
 				}
 			/>
 			<CardBody className="grid gap-4">
-				<p className="rs-text-support text-[var(--rs-ink-muted)]">
-					Kegiatan yang belum diklasifikasi tidak masuk matriks poin. Setiap
-					perubahan tercatat di audit.
-				</p>
 				<SelectField
 					id="scoring-kind"
 					label="Jenis kegiatan"
 					value={kind}
-					onChange={(e) => setKind(e.target.value as Classification)}
+					onChange={(e) => setKind(e.target.value)}
 					options={CLASSIFICATION_OPTIONS.map((o) => ({ ...o }))}
 				/>
 				<Segmented
 					ariaLabel="Perlakuan poin"
 					fullWidth
-					value={effectiveMode ?? ("" as ScoringMode)}
+					value={effectiveMode ?? ""}
 					onValueChange={(next) => setMode(next)}
 					options={[
 						{

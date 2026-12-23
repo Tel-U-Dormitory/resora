@@ -15,10 +15,13 @@ import { Sheet } from "@resora/ui/components/sheet";
 import { SkeletonRow } from "@resora/ui/components/skeleton";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import * as React from "react";
+import { formErrorMessage } from "@/features/penilaian-forms/form-errors";
+import {
+	findMissingRequiredIds,
+	QuestionRenderer,
+} from "@/features/penilaian-forms/question-renderer";
 import { notify } from "@/lib/notify";
 import { trpc } from "@/utils/trpc";
-import { formErrorMessage } from "./form-errors";
-import { findMissingRequiredIds, QuestionRenderer } from "./question-renderer";
 
 function formatDeadline(iso: string): string {
 	const d = new Date(iso);
@@ -36,6 +39,9 @@ function formatDeadline(iso: string): string {
  * Daftar formulir penilaian terbuka untuk responden SR aktif.
  * Menampilkan progres per formulir, daftar target, dan formulir pengisian 1x per target.
  */
+/** Jawaban yang belum dikirim per rekan, supaya menutup lembar tidak menghapusnya. */
+const jawabanTersimpan = new Map();
+
 export function SrFormsSection() {
 	const queryClient = useQueryClient();
 	const [activeFormId, setActiveFormId] = React.useState<string | null>(null);
@@ -48,12 +54,10 @@ export function SrFormsSection() {
 	);
 	const [missingIds, setMissingIds] = React.useState<Set<string>>(new Set());
 	const [submitError, setSubmitError] = React.useState<string | null>(null);
-
 	const openFormsQuery = useQuery({
 		...trpc.penilaian.forms.myOpenForms.queryOptions(),
 		retry: false,
 	});
-
 	const taskQuery = useQuery({
 		...trpc.penilaian.forms.myTask.queryOptions({
 			formId: activeFormId ?? "",
@@ -61,18 +65,15 @@ export function SrFormsSection() {
 		enabled: Boolean(activeFormId),
 		retry: false,
 	});
-
 	const submitMutation = useMutation(
 		trpc.penilaian.forms.submit.mutationOptions(),
 	);
-
 	const openForms = openFormsQuery.data ?? [];
 	// Tidak merender kerangka saat memuat: bagian ini sering kosong, jadi
 	// kerangka lalu hilang membuat tata letak melompat (15-Audit-UI §4.1).
 	if (openFormsQuery.isLoading || openForms.length === 0) return null;
-
 	const task = taskQuery.data;
-
+	const kunciJawaban = (userId) => `${activeFormId}:${userId}`;
 	async function handleSubmit() {
 		if (!activeFormId || !selectedTarget || !task) return;
 		setSubmitError(null);
@@ -81,9 +82,7 @@ export function SrFormsSection() {
 			setMissingIds(new Set(missing));
 			const first = document.getElementById(`question-${missing[0]}`);
 			first?.scrollIntoView({ behavior: "smooth", block: "center" });
-			setSubmitError(
-				`${missing.length} pertanyaan wajib belum diisi. Lengkapi terlebih dahulu.`,
-			);
+			setSubmitError(`Eits, ${missing.length} pertanyaan wajib belum diisi.`);
 			return;
 		}
 		try {
@@ -93,7 +92,8 @@ export function SrFormsSection() {
 				answers,
 			});
 			await queryClient.invalidateQueries({ queryKey: [["penilaian"]] });
-			notify.success(`Respons untuk ${selectedTarget.name} berhasil dikirim.`);
+			jawabanTersimpan.delete(kunciJawaban(selectedTarget.userId));
+			notify.success(`Beres! Respons untuk ${selectedTarget.name} terkirim.`);
 			setSelectedTarget(null);
 			setAnswers({});
 			setMissingIds(new Set());
@@ -103,7 +103,6 @@ export function SrFormsSection() {
 			notify.error(msg);
 		}
 	}
-
 	return (
 		<section
 			aria-label="Formulir penilaian terbuka"
@@ -115,10 +114,10 @@ export function SrFormsSection() {
 					Formulir penilaian
 				</h2>
 				<span className="rs-text-meta rs-tabular text-[var(--rs-ink-muted)]">
-					{openForms.length} terbuka
+					{openForms.length}
+					{" terbuka"}
 				</span>
 			</div>
-
 			<div className="flex flex-col gap-3">
 				{openForms.map((form) => {
 					const pct =
@@ -134,13 +133,17 @@ export function SrFormsSection() {
 								action={
 									<Badge tone={allDone ? "success" : "warning"}>
 										<span className="rs-tabular">
-											{form.doneCount} dari {form.targetCount} SR dinilai
+											{form.doneCount}
+											{" dari "}
+											{form.targetCount}
+											{" SR dinilai"}
 										</span>
 									</Badge>
 								}
 							>
 								<p className="rs-text-meta mt-1 text-[var(--rs-ink-muted)]">
-									Ditutup {formatDeadline(form.closesAt)}
+									{"Ditutup "}
+									{formatDeadline(form.closesAt)}
 								</p>
 							</CardHeader>
 							<CardBody className="flex flex-col gap-3 pt-0">
@@ -171,8 +174,8 @@ export function SrFormsSection() {
 					);
 				})}
 			</div>
-
 			<Sheet
+				tanpaJaga
 				open={Boolean(activeFormId)}
 				onOpenChange={(open) => {
 					if (!open && !submitMutation.isPending) {
@@ -252,7 +255,9 @@ export function SrFormsSection() {
 							answers={answers}
 							missingIds={missingIds}
 							onChange={(qid, val) => {
-								setAnswers((prev) => ({ ...prev, [qid]: val }));
+								const baru = { ...answers, [qid]: val };
+								jawabanTersimpan.set(kunciJawaban(selectedTarget.userId), baru);
+								setAnswers(baru);
 								setMissingIds((prev) => {
 									if (!prev.has(qid)) return prev;
 									const next = new Set(prev);
@@ -296,7 +301,10 @@ export function SrFormsSection() {
 													userId: target.userId,
 													name: target.name,
 												});
-												setAnswers({});
+												setAnswers(
+													jawabanTersimpan.get(kunciJawaban(target.userId)) ??
+														{},
+												);
 												setMissingIds(new Set());
 												setSubmitError(null);
 											}}

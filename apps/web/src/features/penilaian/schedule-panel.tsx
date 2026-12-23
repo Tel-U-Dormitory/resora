@@ -114,7 +114,6 @@ export function SchedulePanel({
 		weightsConfig.weekly +
 		weightsConfig.department +
 		weightsConfig.gform;
-
 	const rows = React.useMemo(() => {
 		return INSTRUMENTS.map((item) => {
 			const schedule = schedules[item.key];
@@ -127,7 +126,6 @@ export function SchedulePanel({
 						: startsOn && endsOn
 							? `${formatDateId(startsOn)} – ${formatDateId(endsOn)}`
 							: "Mengikuti jadwal periode aktif";
-
 			return {
 				key: item.key,
 				label: item.label,
@@ -140,7 +138,6 @@ export function SchedulePanel({
 			};
 		});
 	}, [endsOn, schedules, startsOn, weightsConfig]);
-
 	if (rows.length === 0) {
 		return (
 			<EmptyState
@@ -150,17 +147,15 @@ export function SchedulePanel({
 			/>
 		);
 	}
-
 	const periodRange =
 		startsOn && endsOn
 			? `${formatDateId(startsOn)} – ${formatDateId(endsOn)}`
 			: null;
-
 	return (
 		<SectionCard
 			data-testid="penilaian-schedule-panel"
 			aria-label="Bobot dan jadwal per instrumen"
-			title="Bobot & jadwal"
+			title={"Bobot & jadwal"}
 			meta={[
 				`Total ${formatWeightPercent(totalWeight)}`,
 				isCustomWeights ? "Bobot disesuaikan" : "Bobot bawaan",
@@ -171,7 +166,9 @@ export function SchedulePanel({
 				.join(" · ")}
 		>
 			<span className="sr-only">
-				{periodName} · {isLocked ? "Terkunci" : "Sementara"}
+				{periodName}
+				{" · "}
+				{isLocked ? "Terkunci" : "Sementara"}
 			</span>
 			<ul className="grid @min-[1100px]:grid-cols-3 @min-[720px]:grid-cols-2 gap-3">
 				{rows.map((row) => (
@@ -197,9 +194,6 @@ export function SchedulePanel({
 								ariaLabel={`Bobot ${row.label}`}
 							/>
 						)}
-						<p className="rs-text-support text-[var(--rs-ink-muted)]">
-							{row.description}
-						</p>
 						<p className="rs-text-meta rs-tabular mt-auto text-[var(--rs-ink-subtle)]">
 							{[
 								row.cadenceNote,

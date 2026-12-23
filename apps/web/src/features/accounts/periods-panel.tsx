@@ -1,17 +1,19 @@
 "use client";
 
-import { Plus } from "@phosphor-icons/react";
 import { Button } from "@resora/ui/components/button";
 import { Card } from "@resora/ui/components/card";
 import { DateField } from "@resora/ui/components/date-time-field";
+import { EmptyState } from "@resora/ui/components/empty-state";
 import { TextField } from "@resora/ui/components/field";
-import { ListRow } from "@resora/ui/components/list-row";
+import { ProgressBar } from "@resora/ui/components/gauge";
 import { Sheet } from "@resora/ui/components/sheet";
 import { SkeletonRow } from "@resora/ui/components/skeleton";
+import { StatusDot } from "@resora/ui/components/status-dot";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import * as React from "react";
 import { adminErrorMessage } from "@/lib/admin-errors";
 import { notify } from "@/lib/notify";
+import { tanggalWib } from "@/lib/tanggal";
 import { trpc } from "@/utils/trpc";
 
 function formatPeriodDate(iso: string) {
@@ -25,8 +27,25 @@ function formatPeriodDate(iso: string) {
 	});
 }
 
-/** Periode menjabat: buat, perpanjang. Penetapan ke akun ada di daftar akun. */
-export function PeriodsPanel() {
+/** Letak hari ini di dalam satu periode. */
+function letakHariIni(p) {
+	const hari = tanggalWib();
+	if (hari < p.startsOn)
+		return { tone: "info", label: "Belum mulai", jalan: 0 };
+	if (hari > p.endsOn)
+		return { tone: "neutral", label: "Sudah berakhir", jalan: 100 };
+	const [awal, akhir, kini] = [p.startsOn, p.endsOn, hari].map((h) =>
+		Date.parse(h),
+	);
+	return {
+		tone: "success",
+		label: "Sedang berjalan",
+		jalan: Math.round((100 * (kini - awal)) / (akhir - awal)),
+	};
+}
+
+/** Periode menjabat: buat, perpanjang. Penetapan ke akun ada di isi akun. buat: bertambah saat tombol "Periode baru" ditekan. */
+export function PeriodsPanel({ buat }) {
 	const queryClient = useQueryClient();
 	const query = useQuery({
 		...trpc.identity.listPeriods.queryOptions(),
@@ -41,7 +60,11 @@ export function PeriodsPanel() {
 		endsOn: string;
 	} | null>(null);
 	const [error, setError] = React.useState<string | null>(null);
-
+	React.useEffect(() => {
+		if (!buat) return;
+		setError(null);
+		setDraft({ id: null, name: "", startsOn: "", endsOn: "" });
+	}, [buat]);
 	async function save(event: React.FormEvent) {
 		event.preventDefault();
 		if (!draft) return;
@@ -50,7 +73,7 @@ export function PeriodsPanel() {
 			!draft.endsOn ||
 			(!draft.id && (!draft.name.trim() || !draft.startsOn))
 		) {
-			setError("Lengkapi nama dan tanggal.");
+			setError("Nama dan tanggalnya diisi dulu, ya.");
 			return;
 		}
 		try {
@@ -69,56 +92,60 @@ export function PeriodsPanel() {
 			setError(adminErrorMessage(err));
 		}
 	}
-
+	const daftar = query.data ?? [];
 	return (
-		<div className="flex flex-col gap-3" data-testid="periods-panel">
-			<div className="flex justify-end">
-				<Button
-					variant="secondary"
-					leadingIcon={<Plus size={18} weight="bold" />}
-					onClick={() => {
-						setError(null);
-						setDraft({ id: null, name: "", startsOn: "", endsOn: "" });
-					}}
-				>
-					Periode baru
-				</Button>
-			</div>
+		<div data-testid="periods-panel">
 			{query.isLoading ? (
 				<Card padding="none" className="p-2">
 					<SkeletonRow />
 				</Card>
+			) : daftar.length === 0 ? (
+				<EmptyState
+					art="/assets/tile-jadwal.svg"
+					title="Belum ada periode menjabat"
+					description="Buat periode, lalu tetapkan ke akun SR."
+				/>
 			) : (
-				<Card padding="none" className="p-2">
-					{(query.data ?? []).length === 0 && (
-						<p className="rs-text-support p-4 text-[var(--rs-ink-muted)]">
-							Belum ada periode menjabat.
-						</p>
-					)}
-					{(query.data ?? []).map((p) => (
-						<ListRow
-							key={p.id}
-							title={p.name}
-							meta={`${formatPeriodDate(p.startsOn)} – ${formatPeriodDate(p.endsOn)}`}
-							trailing={
-								<Button
-									variant="secondary"
-									onClick={() => {
-										setError(null);
-										setDraft({
-											id: p.id,
-											name: p.name,
-											startsOn: p.startsOn,
-											endsOn: p.endsOn,
-										});
-									}}
-								>
-									Perpanjang
-								</Button>
-							}
-						/>
-					))}
-				</Card>
+				<div className="k-kisi">
+					{daftar.map((p) => {
+						const { tone, label, jalan } = letakHariIni(p);
+						return (
+							<Card key={p.id} className="k-rekap-kartu">
+								<div className="flex items-center justify-between gap-3">
+									<h2 className="rs-text-card-title">{p.name}</h2>
+									<span className="rs-text-meta">
+										<StatusDot tone={tone} label={label} />
+									</span>
+								</div>
+								<ProgressBar
+									ariaLabel={`Masa ${p.name} yang sudah berjalan`}
+									value={jalan}
+								/>
+								<p className="rs-text-meta text-[var(--rs-ink-muted)]">
+									{`${formatPeriodDate(p.startsOn)} sampai ${formatPeriodDate(p.endsOn)}`}
+								</p>
+								<div>
+									<Button
+										variant="secondary"
+										size="sm"
+										aria-label={`Perpanjang ${p.name}`}
+										onClick={() => {
+											setError(null);
+											setDraft({
+												id: p.id,
+												name: p.name,
+												startsOn: p.startsOn,
+												endsOn: p.endsOn,
+											});
+										}}
+									>
+										Perpanjang
+									</Button>
+								</div>
+							</Card>
+						);
+					})}
+				</div>
 			)}
 			<Sheet
 				open={draft !== null}

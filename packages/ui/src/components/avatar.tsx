@@ -1,9 +1,14 @@
-import type * as React from "react";
-import { cn } from "../lib/utils";
+"use client";
 
-export interface AvatarProps extends React.HTMLAttributes<HTMLSpanElement> {
+import { useFotoOrang } from "@resora/ui/components/foto-orang";
+import { cn } from "@resora/ui/lib/utils";
+import type * as React from "react";
+
+export interface AvatarProps extends React.HTMLAttributes<HTMLElement> {
 	/** Nama lengkap; dua inisial pertama ditampilkan. */
 	name: string;
+	/** Tanpa nilai: dicari menurut nama. `null`: tampilkan inisial. */
+	foto?: string | null;
 	size?: "sm" | "md";
 }
 
@@ -20,13 +25,30 @@ function initials(name: string) {
 		.join("");
 }
 
-/** Lingkaran inisial nama (dekoratif) untuk baris orang. */
+/** Foto profil atau inisial nama (dekoratif) untuk baris orang. Foto dicari menurut nama, kecuali diberi langsung lewat `foto` (null: tanpa foto). */
 export function Avatar({
 	name,
+	foto,
 	size = "md",
 	className,
 	...props
 }: AvatarProps) {
+	const kumpulan = useFotoOrang();
+	const url = foto === undefined ? kumpulan[name] : foto;
+	if (url)
+		return (
+			<img
+				src={url}
+				alt=""
+				aria-hidden="true"
+				className={cn(
+					"k-foto-orang inline-flex shrink-0 select-none rounded-rs-full",
+					size === "md" ? "size-10" : "size-8",
+					className,
+				)}
+				{...props}
+			/>
+		);
 	return (
 		<span
 			aria-hidden="true"

@@ -2,48 +2,183 @@
 
 import {
 	ArrowsClockwise,
+	Buildings,
 	CalendarCheck,
+	EnvelopeSimple,
+	IdentificationCard,
 	KeyReturn,
 	PencilSimpleLine,
 	Plus,
 	ShieldCheck,
 	UploadSimple,
+	UserCircle,
 	UserMinus,
+	UsersThree,
 } from "@phosphor-icons/react";
-import { ActionMenu } from "@resora/ui/components/action-menu";
+import { Avatar } from "@resora/ui/components/avatar";
 import { Badge } from "@resora/ui/components/badge";
 import { Button } from "@resora/ui/components/button";
-import { Card } from "@resora/ui/components/card";
 import { Chip } from "@resora/ui/components/chip";
 import { Dialog } from "@resora/ui/components/dialog";
-import { EmptyState } from "@resora/ui/components/empty-state";
 import { SelectField } from "@resora/ui/components/field";
-import { ListRow } from "@resora/ui/components/list-row";
-import { SearchFilterBar } from "@resora/ui/components/search-filter-bar";
-import { Segmented } from "@resora/ui/components/segmented";
+import { ModuleHeader } from "@resora/ui/components/module-header";
 import { Sheet } from "@resora/ui/components/sheet";
-import { SkeletonRow } from "@resora/ui/components/skeleton";
+import { StatusDot } from "@resora/ui/components/status-dot";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import * as React from "react";
+import { DaftarModul } from "@/components/pola/daftar-modul";
+import { DaftarData, masa } from "@/components/pola/data-profil";
+import { DuaPanel, usePilihan } from "@/components/pola/dua-panel";
+import { IsiModul } from "@/components/pola/isi-modul";
+import { Bagian, IsiCadangan } from "@/components/pola/lapor";
+import { TabIkon, useArah } from "@/components/pola/tab-ikon";
+import { TombolMelayang } from "@/components/pola/tombol-melayang";
+import { AccountFormSheet } from "@/features/accounts/account-form";
+import { CredentialDialog } from "@/features/accounts/credential-dialog";
+import { CsvImportSheet } from "@/features/accounts/csv-import";
+import { DitmawaSheet } from "@/features/accounts/ditmawa-panel";
+import { PeriodsPanel } from "@/features/accounts/periods-panel";
+import { PermissionsSheet } from "@/features/accounts/permissions-sheet";
 import { adminErrorMessage } from "@/lib/admin-errors";
 import { notify } from "@/lib/notify";
 import { trpc } from "@/utils/trpc";
-import { AccountFormSheet, type AccountRow } from "./account-form";
-import { type Credential, CredentialDialog } from "./credential-dialog";
-import { CsvImportSheet } from "./csv-import";
-import { DitmawaSheet } from "./ditmawa-panel";
-import { PeriodsPanel } from "./periods-panel";
-import { PermissionsSheet } from "./permissions-sheet";
+import type { AccountRow } from "./account-form";
+import type { Credential } from "./credential-dialog";
 
-type Tab = "akun" | "periode";
+const DASAR = "/admin/akun";
 
-export function AccountAdminPage() {
+const ART = "/assets/tile-kunci.svg";
+
+const TAB = [
+	{ id: "akun", label: "Akun", Ikon: UserCircle },
+	{ id: "periode", label: "Periode menjabat", Ikon: CalendarCheck },
+];
+
+const ikon = (Ikon) => <Ikon size={18} weight="bold" />;
+
+const JENIS = { SR: "Senior Resident", DT: "Dorm Team", DITMAWA: "Ditmawa" };
+
+const keadaan = (a) =>
+	!a.isActive
+		? { tone: "neutral", label: "Nonaktif" }
+		: a.actor !== "SR"
+			? { tone: "success", label: "Aktif" }
+			: {
+					ACTIVE: { tone: "success", label: "Aktif" },
+					UNASSIGNED: {
+						tone: "warning",
+						label: "Belum punya periode menjabat",
+					},
+					SCHEDULED: { tone: "info", label: "Periodenya belum mulai" },
+					EXPIRED: { tone: "warning", label: "Periodenya sudah berakhir" },
+				}[a.tenureStatus];
+
+/** Data satu akun dan aksi pengelolanya. */
+function IsiAkun({ userId, aksi, onNama, tutup }) {
+	const query = useQuery({
+		...trpc.identity.account.queryOptions({ userId }),
+		retry: false,
+	});
+	const hak = useQuery({
+		...trpc.identity.accountPermissions.queryOptions({ userId }),
+		retry: false,
+	});
+	const a = query.data;
+	React.useEffect(() => {
+		if (a) onNama?.(a.name);
+	}, [a?.name]);
+	if (!a)
+		return (
+			<IsiCadangan query={query} art={ART} tutup={tutup} judul="daftar akun" />
+		);
+	const tambahan = (hak.data?.permissions ?? []).filter((p) => p.explicit);
+	return (
+		<IsiModul
+			testId="akun-isi"
+			status={<StatusDot {...keadaan(a)} />}
+			judul={a.name}
+			gambar={<Avatar name={a.name} foto={a.foto} className="size-16" />}
+			meta={[
+				a.actor === "SR" ? (a.position ?? a.positionCode) : JENIS[a.actor],
+				a.department ?? a.departmentCode,
+				a.isSuperadmin && "Superadmin",
+			]
+				.filter(Boolean)
+				.join(" · ")}
+			aksi={aksi(a)}
+		>
+			<DaftarData
+				className="k-data-rapat"
+				data={[
+					{
+						label: a.actor === "DITMAWA" ? "Username" : "NIM",
+						nilai: a.nim,
+						Ikon: IdentificationCard,
+					},
+					{ label: "Email", nilai: a.email, Ikon: EnvelopeSimple },
+					{
+						label: "Departemen",
+						nilai: a.department ?? a.departmentCode,
+						Ikon: UsersThree,
+					},
+					{
+						label: "Gedung",
+						nilai: a.building || (a.actor !== "DITMAWA" && "Belum ditentukan"),
+						Ikon: Buildings,
+					},
+				]}
+			/>
+			{a.actor === "SR" && (
+				<Bagian judul="Periode menjabat">
+					{a.periods.length ? (
+						<DaftarData
+							data={a.periods.map((p) => ({
+								label: p.name,
+								nilai: masa(p),
+								Ikon: CalendarCheck,
+							}))}
+						/>
+					) : (
+						<p className="rs-text-support text-[var(--rs-ink-muted)]">
+							Belum ditetapkan, jadi akunnya belum bisa dipakai bertugas.
+						</p>
+					)}
+				</Bagian>
+			)}
+			{a.actor === "SR" && hak.data && (
+				<Bagian judul="Hak akses tambahan">
+					{tambahan.length ? (
+						<DaftarData
+							data={tambahan.map((p) => ({
+								label: p.description,
+								nilai: p.label,
+								Ikon: ShieldCheck,
+							}))}
+						/>
+					) : (
+						<p className="rs-text-support text-[var(--rs-ink-muted)]">
+							Tidak ada. Haknya mengikuti jabatan.
+						</p>
+					)}
+				</Bagian>
+			)}
+		</IsiModul>
+	);
+}
+
+export function AccountAdminPage({ onNama }) {
+	const pilihan = usePilihan(DASAR);
+	const panel = React.useRef(null);
+	const [periodeBaru, setPeriodeBaru] = React.useState(0);
 	const queryClient = useQueryClient();
-	const [tab, setTab] = React.useState<Tab>("akun");
+	const [tabPilih, setTab] = React.useState("akun");
+	const tab = pilihan.id ? "akun" : tabPilih;
+	const arah = useArah(TAB, tab);
 	const [search, setSearch] = React.useState("");
 	const [status, setStatus] = React.useState<"all" | "active" | "inactive">(
 		"all",
 	);
+	const [jenis, setJenis] = React.useState("SR");
 	const [page, setPage] = React.useState(1);
 	const [formFor, setFormFor] = React.useState<{
 		account: AccountRow | null;
@@ -56,8 +191,6 @@ export function AccountAdminPage() {
 	const [resetFor, setResetFor] = React.useState<AccountRow | null>(null);
 	const [periodFor, setPeriodFor] = React.useState<AccountRow | null>(null);
 	const [periodId, setPeriodId] = React.useState("");
-	const [error, setError] = React.useState<string | null>(null);
-
 	const references = useQuery({
 		...trpc.identity.accountReferences.queryOptions(),
 		retry: false,
@@ -69,252 +202,295 @@ export function AccountAdminPage() {
 	const list = useQuery({
 		...trpc.identity.listAccounts.queryOptions({
 			search,
+			actor: jenis,
 			isActive: status === "all" ? undefined : status === "active",
 			page,
 			pageSize: 20,
 		}),
 		retry: false,
+		placeholderData: (lama) => lama,
 	});
 	const archive = useMutation(trpc.identity.archiveAccount.mutationOptions());
 	const reset = useMutation(
 		trpc.identity.resetAccountPassword.mutationOptions(),
 	);
 	const assign = useMutation(trpc.identity.assignPeriod.mutationOptions());
-
-	const rows = (list.data?.accounts ?? []) as AccountRow[] &
-		{
-			tenureStatus?: string;
-			department?: string;
-			position?: string;
-			building?: string;
-			isSuperadmin?: boolean;
-		}[];
+	const rows = list.data?.accounts ?? [];
 	const totalPages = Math.max(1, Math.ceil((list.data?.total ?? 0) / 20));
-
 	async function guarded(action: () => Promise<unknown>, done: string) {
-		setError(null);
 		try {
 			await action();
 			await queryClient.invalidateQueries();
 			notify.success(done);
 			return true;
 		} catch (err) {
-			setError(adminErrorMessage(err));
+			notify.error(adminErrorMessage(err));
 			return false;
 		}
 	}
-
-	return (
-		<div className="flex flex-col gap-5" data-testid="screen-AKN-10">
-			<header className="flex flex-wrap items-end justify-between gap-3">
-				<h1 className="rs-text-page-title text-[var(--rs-ink)]">
-					Administrasi akun
-					<span className="rs-heading-dot" aria-hidden="true">
-						.
-					</span>
-				</h1>
-				{tab === "akun" && (
-					<div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto">
-						<Button
-							variant="secondary"
-							leadingIcon={<UploadSimple size={18} />}
-							onClick={() => setCsvOpen(true)}
-						>
-							Impor CSV
-						</Button>
-						<Button variant="secondary" onClick={() => setDitmawaOpen(true)}>
-							Akun Ditmawa
-						</Button>
-						<Button
-							variant="primary"
-							className="order-first col-span-2 sm:order-none sm:col-span-1"
-							leadingIcon={<Plus size={18} weight="bold" />}
-							onClick={() => setFormFor({ account: null })}
-						>
-							Tambah akun
-						</Button>
-					</div>
-				)}
-			</header>
-			<div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-				<Segmented
-					ariaLabel="Bagian administrasi"
-					value={tab}
-					onValueChange={setTab}
-					options={[
-						{ value: "akun", label: "Akun SR" },
-						{ value: "periode", label: "Periode menjabat" },
-					]}
-				/>
-				{tab === "akun" && (
-					<SearchFilterBar
-						id="acc-search"
-						ariaLabel="Cari nama, NIM, atau email"
-						placeholder="Cari nama, NIM, atau email…"
-						value={search}
-						onValueChange={(next) => {
-							setSearch(next);
+	const semuaRow = rows.map((row) => ({ ...row, id: row.userId }));
+	// Di layar lebar, akun pertama langsung terbuka supaya panel kanan tidak kosong.
+	const terpilih =
+		tab === "akun"
+			? (pilihan.id ?? ((pilihan.lebar && semuaRow[0]?.id) || null))
+			: null;
+	const utama =
+		tab === "akun"
+			? {
+					label: "Tambah akun",
+					icon: ikon(Plus),
+					onClick: () => setFormFor({ account: null }),
+				}
+			: {
+					label: "Periode baru",
+					icon: ikon(Plus),
+					onClick: () => setPeriodeBaru((n) => n + 1),
+				};
+	const kepala = (
+		<div ref={panel} className="flex min-w-0 flex-col gap-4">
+			<TabIkon
+				label="Bagian administrasi"
+				pilihan={TAB}
+				nilai={tab}
+				ubah={setTab}
+			/>
+			<ModuleHeader
+				title="Administrasi akun"
+				hero={{
+					art: ART,
+					eyebrow: "Kelola",
+					stats: list.data && [
+						{
+							label: search || status !== "all" ? "Akun cocok" : "Akun",
+							value: list.data.total,
+						},
+						...(periods.data
+							? [{ label: "Periode menjabat", value: periods.data.length }]
+							: []),
+					],
+				}}
+				primaryAction={utama}
+				menuLabel="Aksi akun"
+				menu={
+					tab === "akun"
+						? [
+								{
+									label: "Impor CSV",
+									icon: <UploadSimple size={18} />,
+									onSelect: () => setCsvOpen(true),
+								},
+								{
+									label: "Akun Ditmawa",
+									icon: <ShieldCheck size={18} />,
+									onSelect: () => setDitmawaOpen(true),
+								},
+							]
+						: []
+				}
+			/>
+		</div>
+	);
+	const aksi = (row) =>
+		[
+			{
+				label: "Ubah",
+				icon: ikon(PencilSimpleLine),
+				utama: true,
+				onClick: () => setFormFor({ account: row }),
+			},
+			row.actor === "SR" && {
+				label: "Hak akses",
+				icon: ikon(ShieldCheck),
+				onClick: () => setPermFor(row),
+			},
+			row.actor === "SR" && {
+				label: "Tetapkan periode",
+				icon: ikon(CalendarCheck),
+				diMenu: true,
+				onClick: () => {
+					setPeriodId(periods.data?.[0]?.id ?? "");
+					setPeriodFor(row);
+				},
+			},
+			{
+				label: "Reset kata sandi",
+				icon: ikon(ArrowsClockwise),
+				diMenu: true,
+				onClick: () => setResetFor(row),
+			},
+			row.isActive && {
+				label: "Arsipkan",
+				icon: ikon(UserMinus),
+				tone: "danger",
+				diMenu: true,
+				onClick: () => setArchiveFor(row),
+			},
+		].filter(Boolean);
+	const daftar = (
+		<div className="k-daftar">
+			<DaftarModul
+				label={`Akun ${JENIS[jenis]}`}
+				tab={{
+					label: "Jenis akun",
+					nilai: jenis,
+					ubah: (next) => {
+						setJenis(next);
+						setPage(1);
+						if (pilihan.id) pilihan.tutup();
+					},
+					pilihan: [
+						{ value: "SR", label: "SR" },
+						{ value: "DT", label: "Dorm Team" },
+						{ value: "DITMAWA", label: "Ditmawa" },
+					],
+				}}
+				cari={{
+					label: "Cari nama, NIM, atau email",
+					contoh: "Cari nama, NIM, atau email",
+					nilai: search,
+					ubah: (next) => {
+						setSearch(next);
+						setPage(1);
+					},
+					filter: {
+						title: "Filter akun",
+						activeCount: status === "all" ? 0 : 1,
+						onReset: () => {
+							setStatus("all");
 							setPage(1);
-						}}
-						className="w-full sm:max-w-80"
-						filter={{
-							title: "Filter akun",
-							description: "Saring daftar akun berdasarkan status aktif.",
-							activeCount: status === "all" ? 0 : 1,
-							onReset: () => {
-								setStatus("all");
-								setPage(1);
-							},
-							content: (
-								<div className="flex flex-col gap-2">
-									<span className="rs-text-label text-[var(--rs-ink-muted)]">
-										Status akun
-									</span>
-									<div className="flex flex-wrap gap-2">
-										{(
-											[
-												{ value: "all", label: "Semua" },
-												{ value: "active", label: "Aktif" },
-												{ value: "inactive", label: "Nonaktif" },
-											] as const
-										).map((opt) => (
-											<Chip
-												key={opt.value}
-												selected={status === opt.value}
-												onSelectedChange={() => {
-													setStatus(opt.value);
-													setPage(1);
-												}}
-											>
-												{opt.label}
-											</Chip>
-										))}
-									</div>
+						},
+						content: (
+							<div className="flex flex-col gap-2">
+								<span className="rs-text-label text-[var(--rs-ink-muted)]">
+									Status akun
+								</span>
+								<div className="flex flex-wrap gap-2">
+									{[
+										["all", "Semua"],
+										["active", "Aktif"],
+										["inactive", "Nonaktif"],
+									].map(([value, label]) => (
+										<Chip
+											key={value}
+											selected={status === value}
+											onSelectedChange={() => {
+												setStatus(value);
+												setPage(1);
+											}}
+										>
+											{label}
+										</Chip>
+									))}
 								</div>
-							),
-						}}
-					/>
-				)}
-			</div>
-
-			{tab === "periode" ? (
-				<PeriodsPanel />
-			) : (
-				<>
-					{error && (
-						<p
-							role="alert"
-							className="rs-text-meta rounded-rs-md bg-[var(--rs-danger-bg)] px-3.5 py-2.5 text-[var(--rs-danger-ink)]"
-						>
-							{error}
-						</p>
-					)}
-					{list.isLoading ? (
-						<Card padding="none" className="p-2">
-							<SkeletonRow />
-							<SkeletonRow />
-						</Card>
-					) : rows.length === 0 ? (
-						<EmptyState
-							title="Tidak ada akun"
-							description="Ubah kata kunci atau filter, atau tambah akun baru."
-						/>
+							</div>
+						),
+					},
+				}}
+				query={list}
+				items={semuaRow}
+				art={ART}
+				terpilih={terpilih}
+				onBuka={pilihan.buka}
+				baris={(row) => ({
+					ikon: <Avatar name={row.name} foto={row.foto} />,
+					judul: row.name,
+					meta:
+						row.actor === "SR"
+							? [
+									row.position ?? row.positionCode,
+									row.department ?? row.departmentCode,
+									row.building,
+								]
+									.filter(Boolean)
+									.join(" · ")
+							: [row.nim, row.building].filter(Boolean).join(" · "),
+					aksi: aksi(row).map(({ onClick, utama: _u, ...x }) => ({
+						...x,
+						onSelect: onClick,
+						tone: x.tone ?? (_u ? "utama" : undefined),
+					})),
+					penanda: !row.isActive ? (
+						<Badge tone="neutral" showDot={false}>
+							Nonaktif
+						</Badge>
 					) : (
-						<Card padding="none" className="p-2" data-testid="account-rows">
-							{rows.map((row) => {
-								const extra = row as unknown as {
-									department?: string;
-									position?: string;
-									building?: string;
-									isSuperadmin?: boolean;
-									tenureStatus?: string;
-								};
-								return (
-									<ListRow
-										key={row.userId}
-										title={
-											<span className="flex flex-wrap items-center gap-2">
-												{row.name}
-												{!row.isActive && (
-													<Badge tone="neutral">Nonaktif</Badge>
-												)}
-												{extra.isSuperadmin && (
-													<Badge tone="info">Superadmin</Badge>
-												)}
-											</span>
-										}
-										meta={`${row.nim} · ${extra.department ?? row.departmentCode} · ${extra.position ?? row.positionCode}${extra.building ? ` · ${extra.building}` : ""}`}
-										trailing={
-											<ActionMenu
-												label={`Aksi untuk ${row.name}`}
-												items={[
-													{
-														label: "Ubah",
-														icon: <PencilSimpleLine size={18} />,
-														onSelect: () => setFormFor({ account: row }),
-													},
-													{
-														label: "Hak akses",
-														icon: <ShieldCheck size={18} />,
-														onSelect: () => setPermFor(row),
-													},
-													{
-														label: "Tetapkan periode",
-														icon: <CalendarCheck size={18} />,
-														onSelect: () => {
-															setPeriodId(periods.data?.[0]?.id ?? "");
-															setPeriodFor(row);
-														},
-													},
-													{
-														label: "Reset kata sandi",
-														icon: <ArrowsClockwise size={18} />,
-														onSelect: () => setResetFor(row),
-													},
-													{
-														label: "Arsipkan",
-														icon: <UserMinus size={18} />,
-														tone: "danger",
-														disabled: !row.isActive,
-														onSelect: () => setArchiveFor(row),
-													},
-												]}
-											/>
-										}
-									/>
-								);
-							})}
-						</Card>
-					)}
-					{totalPages > 1 && (
-						<div className="flex items-center justify-between gap-2">
-							<Button
-								variant="secondary"
-								disabled={page <= 1}
-								onClick={() => setPage(page - 1)}
-							>
-								Sebelumnya
-							</Button>
-							<span className="rs-text-meta rs-tabular text-[var(--rs-ink-muted)]">
-								{page} / {totalPages}
-							</span>
-							<Button
-								variant="secondary"
-								disabled={page >= totalPages}
-								onClick={() => setPage(page + 1)}
-							>
-								Berikutnya
-							</Button>
-						</div>
-					)}
-				</>
+						row.isSuperadmin && (
+							<Badge tone="info" showDot={false}>
+								Superadmin
+							</Badge>
+						)
+					),
+				})}
+				kosong={{
+					title: "Belum ada akun, nih",
+					description: "Tambah satu-satu, atau impor CSV biar sat set.",
+				}}
+			/>
+			{totalPages > 1 && (
+				<div className="flex items-center justify-between gap-2">
+					<Button
+						variant="secondary"
+						disabled={page <= 1}
+						onClick={() => setPage(page - 1)}
+					>
+						Sebelumnya
+					</Button>
+					<span className="rs-text-meta rs-tabular text-[var(--rs-ink-muted)]">
+						{`${page} / ${totalPages}`}
+					</span>
+					<Button
+						variant="secondary"
+						disabled={page >= totalPages}
+						onClick={() => setPage(page + 1)}
+					>
+						Berikutnya
+					</Button>
+				</div>
 			)}
-
+		</div>
+	);
+	return (
+		<>
+			<DuaPanel
+				testId="screen-AKN-10"
+				kepala={kepala}
+				daftar={daftar}
+				kunci={tab}
+				arah={arah}
+				terpilih={terpilih}
+				art={ART}
+				isi={
+					terpilih && (
+						<IsiAkun
+							key={terpilih}
+							userId={terpilih}
+							aksi={aksi}
+							onNama={onNama}
+							tutup={pilihan.tutup}
+						/>
+					)
+				}
+				ajakan={{
+					title: "Pilih akun",
+					description:
+						"Pilih akunnya, nanti data dan hak aksesnya muncul di sini.",
+				}}
+				penuh={
+					tab === "periode" && (
+						<div key={tab} className="k-dua-penuh" data-arah={arah}>
+							<PeriodsPanel buat={periodeBaru} />
+						</div>
+					)
+				}
+			/>
+			{!pilihan.lebar && !pilihan.id && (
+				<TombolMelayang panel={panel} {...utama} />
+			)}
 			{references.data && (
 				<AccountFormSheet
 					open={formFor !== null}
 					account={formFor?.account ?? null}
-					references={references.data as never}
+					references={references.data}
 					onClose={() => setFormFor(null)}
 					onCreated={setCredential}
 				/>
@@ -330,7 +506,6 @@ export function AccountAdminPage() {
 				credential={credential}
 				onClose={() => setCredential(null)}
 			/>
-
 			<Dialog
 				open={archiveFor !== null}
 				onOpenChange={(o) => !o && setArchiveFor(null)}
@@ -363,7 +538,6 @@ export function AccountAdminPage() {
 				onConfirm={async () => {
 					if (!resetFor) return;
 					const target = resetFor;
-					setError(null);
 					try {
 						const res = await reset.mutateAsync({ userId: target.userId });
 						setCredential({
@@ -373,7 +547,7 @@ export function AccountAdminPage() {
 						});
 						await queryClient.invalidateQueries();
 					} catch (err) {
-						setError(adminErrorMessage(err));
+						notify.error(adminErrorMessage(err));
 					}
 					setResetFor(null);
 				}}
@@ -425,6 +599,6 @@ export function AccountAdminPage() {
 					}))}
 				/>
 			</Sheet>
-		</div>
+		</>
 	);
 }

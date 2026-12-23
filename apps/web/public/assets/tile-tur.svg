@@ -1,0 +1,14 @@
+<svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 100" fill="none">
+  <defs>
+    <filter id="turSh" x="-15%" y="-15%" width="130%" height="140%">
+      <feDropShadow dx="0" dy="6" stdDeviation="7" flood-color="#783036" flood-opacity="0.14"/>
+    </filter>
+  </defs>
+  <g filter="url(#turSh)">
+    <rect x="14" y="30" width="92" height="54" rx="14" fill="#FFFFFF"/>
+    <path d="M26 70 C38 48 50 78 62 62 S84 50 94 66" stroke="#FFD3D3" stroke-width="7" stroke-linecap="round"/>
+    <circle cx="28" cy="69" r="6" fill="#F47B20"/>
+    <path d="M74 12 C62 12 54 21 54 32 C54 46 74 62 74 62 C74 62 94 46 94 32 C94 21 86 12 74 12 Z" fill="#FF6F6F"/>
+    <circle cx="74" cy="32" r="8" fill="#FFFFFF"/>
+  </g>
+</svg>

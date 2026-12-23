@@ -26,7 +26,6 @@ export function DitmawaSheet({
 	const [username, setUsername] = React.useState("");
 	const [email, setEmail] = React.useState("");
 	const [error, setError] = React.useState<string | null>(null);
-
 	React.useEffect(() => {
 		if (open) {
 			setName("");
@@ -35,17 +34,16 @@ export function DitmawaSheet({
 			setError(null);
 		}
 	}, [open]);
-
 	async function submit(event: React.FormEvent) {
 		event.preventDefault();
 		if (!name.trim() || username.trim().length < 3 || !email.trim())
-			return setError("Lengkapi semua isian.");
+			return setError("Masih ada yang kosong. Lengkapi dulu, ya.");
 		try {
-			const res = (await create.mutateAsync({
+			const res = await create.mutateAsync({
 				name: name.trim(),
 				username: username.trim(),
 				email: email.trim(),
-			})) as { name?: string; temporaryPassword: string };
+			});
 			onCreated({
 				name: res.name ?? name.trim(),
 				nim: username.trim(),
@@ -56,7 +54,6 @@ export function DitmawaSheet({
 			setError(adminErrorMessage(err));
 		}
 	}
-
 	return (
 		<Sheet
 			open={open}

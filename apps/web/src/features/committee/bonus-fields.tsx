@@ -7,20 +7,46 @@ import { Sheet } from "@resora/ui/components/sheet";
 import * as React from "react";
 
 export type CommitteeCategory = "ANNUAL" | "MONTHLY" | "WEEKLY";
+
 type BonusDefaults = Record<CommitteeCategory, { PIC: number; KADIV: number }>;
+
+export type BonusDraft = string | null;
+
+export interface BonusSettings {
+	mainEvent: { id: string; title: string } | null;
+	mainEventOptions: { id: string; title: string }[];
+	/** Kategori berasal dari event utama, bukan dari kepanitiaan. */
+	categoryFromEvent: boolean;
+	category: CommitteeCategory | null;
+	eventCategory: CommitteeCategory | null;
+	bonusDefaults: BonusDefaults;
+	picBonus: number | null;
+	picBonusPoints: number;
+	divisions: {
+		id: string;
+		name: string;
+		kadivBonus: number | null;
+		kadivBonusPoints: number;
+	}[];
+}
+
+export interface BonusUpdate {
+	mainEventId?: string | null;
+	eventCategory?: CommitteeCategory | null;
+	picBonus: number | null;
+	divisions: { divisionId: string; kadivBonus: number | null }[];
+}
 
 export const CATEGORY_OPTIONS: { value: CommitteeCategory; label: string }[] = [
 	{ value: "ANNUAL", label: "Tahunan" },
 	{ value: "MONTHLY", label: "Bulanan" },
 	{ value: "WEEKLY", label: "Mingguan" },
 ];
+
 const categoryLabel = (category: CommitteeCategory | null) =>
 	CATEGORY_OPTIONS.find((o) => o.value === category)?.label ?? null;
 
 const BONUS_ERROR = "Bonus harus angka 0–100.";
-
-/** null = ikut bawaan; teks = angka yang diketik HCO. */
-export type BonusDraft = string | null;
 
 /** Teks → nilai tersimpan. Angka yang sama dengan bawaan tetap "ikut bawaan". */
 export function parseBonus(
@@ -58,31 +84,6 @@ export function BonusField({
 			data-testid={testId}
 		/>
 	);
-}
-
-export interface BonusSettings {
-	mainEvent: { id: string; title: string } | null;
-	mainEventOptions: { id: string; title: string }[];
-	/** Kategori berasal dari event utama, bukan dari kepanitiaan. */
-	categoryFromEvent: boolean;
-	category: CommitteeCategory | null;
-	eventCategory: CommitteeCategory | null;
-	bonusDefaults: BonusDefaults;
-	picBonus: number | null;
-	picBonusPoints: number;
-	divisions: {
-		id: string;
-		name: string;
-		kadivBonus: number | null;
-		kadivBonusPoints: number;
-	}[];
-}
-
-export interface BonusUpdate {
-	mainEventId?: string | null;
-	eventCategory?: CommitteeCategory | null;
-	picBonus: number | null;
-	divisions: { divisionId: string; kadivBonus: number | null }[];
 }
 
 /** Ringkasan bonus: event utama, lalu bonus PIC dan Kadiv tiap divisi. */

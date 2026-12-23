@@ -1,15 +1,9 @@
+"use client";
+
+import { cn } from "@resora/ui/lib/utils";
 import type * as React from "react";
-import { cn } from "../lib/utils";
 
 export type StatusTone = "success" | "warning" | "info" | "neutral" | "danger";
-
-const DOT: Record<StatusTone, string> = {
-	success: "bg-[var(--rs-success-ink)]",
-	warning: "bg-[var(--rs-warning-ink)]",
-	info: "bg-[var(--rs-info-ink)]",
-	neutral: "bg-[var(--rs-ink-subtle)]",
-	danger: "bg-[var(--rs-danger-ink)]",
-};
 
 export interface StatusDotProps {
 	tone: StatusTone;
@@ -18,6 +12,14 @@ export interface StatusDotProps {
 	className?: string;
 	"data-testid"?: string;
 }
+
+const DOT: Record<StatusTone, string> = {
+	success: "bg-[var(--rs-success-ink)]",
+	warning: "bg-[var(--rs-warning-ink)]",
+	info: "bg-[var(--rs-info-ink)]",
+	neutral: "bg-[var(--rs-ink-subtle)]",
+	danger: "bg-[var(--rs-danger-ink)]",
+};
 
 /**
  * Status ringkas: titik berwarna + teks. Dipakai satu kali per baris/kartu

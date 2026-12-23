@@ -7,14 +7,6 @@ import {
 import { isLiteModeActive, prefersReducedMotion } from "@resora/ui/motion";
 import * as React from "react";
 
-const HOLD_DELAY_MS = 100;
-const DRAG_THRESHOLD_PX = 4;
-const PAD_X = 28;
-const PAD_Y = 28;
-const MAX_SPRING_STEP = 1 / 240;
-const useIsomorphicLayoutEffect =
-	typeof window !== "undefined" ? React.useLayoutEffect : React.useEffect;
-
 export interface PillBounds {
 	left: number;
 	top: number;
@@ -34,12 +26,27 @@ export interface UseLiquidGlassOptions {
 	axis?: "x" | "y";
 	onSelect: (id: string, origin?: { x: number; y: number }) => void;
 	trackPadding?: number;
+	/** Dipanggil dengan posisi lensa saat dilepas; lensa lalu langsung diturunkan. */
+	onLepas?: (x: number) => void;
 }
 
 interface SpringScalar {
 	x: number;
 	v: number;
 }
+
+const HOLD_DELAY_MS = 100;
+
+const DRAG_THRESHOLD_PX = 4;
+
+const PAD_X = 28;
+
+const PAD_Y = 28;
+
+const MAX_SPRING_STEP = 1 / 240;
+
+const useIsomorphicLayoutEffect =
+	typeof window !== "undefined" ? React.useLayoutEffect : React.useEffect;
 
 function stepSpring(
 	s: SpringScalar,
@@ -76,6 +83,7 @@ export function useLiquidGlassDrag({
 	axis = "x",
 	onSelect,
 	trackPadding = 4,
+	onLepas,
 }: UseLiquidGlassOptions) {
 	const trackRef = React.useRef<HTMLDivElement>(null);
 	const canvasRef = React.useRef<HTMLCanvasElement>(null);
@@ -92,12 +100,10 @@ export function useLiquidGlassDrag({
 	}, []);
 	const [previewId, setPreviewId] = React.useState<string | null>(null);
 	const [fallbackPos, setFallbackPos] = React.useState<PillBounds | null>(null);
-
 	const suppressClickRef = React.useRef(false);
 	const backdropCanvasRef = React.useRef<HTMLCanvasElement | null>(null);
 	const rafRef = React.useRef<number | null>(null);
 	const lastFrameRef = React.useRef<number>(0);
-
 	const springRef = React.useRef<{
 		cx: SpringScalar;
 		cy: SpringScalar;
@@ -125,7 +131,6 @@ export function useLiquidGlassDrag({
 		dragging: false,
 		active: false,
 	});
-
 	const dragMetaRef = React.useRef<{
 		pointerId: number;
 		startX: number;
@@ -133,14 +138,20 @@ export function useLiquidGlassDrag({
 		lifted: boolean;
 		timer: number | null;
 	} | null>(null);
-
 	const idsSignature = ids.join("|");
-
 	const measureItemBounds = React.useCallback(
 		(id: string): PillBounds | null => {
 			const el = itemRefs.current[id];
 			const track = trackRef.current;
 			if (!el || !track) return null;
+			// Ukuran tata letak, tanpa terpengaruh transform yang sedang berjalan.
+			if (el.offsetParent === track)
+				return {
+					left: el.offsetLeft,
+					top: el.offsetTop,
+					width: el.offsetWidth,
+					height: el.offsetHeight,
+				};
 			const elRect = el.getBoundingClientRect();
 			const trackRect = track.getBoundingClientRect();
 			return {
@@ -152,7 +163,6 @@ export function useLiquidGlassDrag({
 		},
 		[],
 	);
-
 	useIsomorphicLayoutEffect(() => {
 		const update = () => {
 			const b = measureItemBounds(activeId);
@@ -186,14 +196,12 @@ export function useLiquidGlassDrag({
 			observer?.disconnect();
 		};
 	}, [activeId, idsSignature, measureItemBounds]);
-
 	const stopLoop = React.useCallback(() => {
 		if (rafRef.current !== null) {
 			window.cancelAnimationFrame(rafRef.current);
 			rafRef.current = null;
 		}
 	}, []);
-
 	React.useEffect(() => {
 		return () => {
 			stopLoop();
@@ -202,7 +210,6 @@ export function useLiquidGlassDrag({
 			}
 		};
 	}, [stopLoop]);
-
 	const findNearestId = React.useCallback(
 		(localX: number, localY: number): string => {
 			let bestId = activeId;
@@ -229,38 +236,32 @@ export function useLiquidGlassDrag({
 		},
 		[activeId, axis, ids, measureItemBounds],
 	);
-
 	const runAnimationLoop = React.useCallback(() => {
 		stopLoop();
 		lastFrameRef.current = performance.now();
 		// Ukuran track & tema tidak berubah selama satu sesi geser: baca sekali.
 		const frame = { w: -1, h: -1, dark: false };
-
 		const tick = (now: number) => {
 			const dt = Math.min(
 				0.032,
 				Math.max(0.004, (now - lastFrameRef.current) / 1000),
 			);
 			lastFrameRef.current = now;
-
 			const sp = springRef.current;
 			const posOmega = sp.dragging ? 40 : 16;
 			const posZeta = sp.dragging ? 0.99 : 0.78;
 			const liftOmega = sp.targetLift > 0.5 ? 18 : 22;
 			const liftZeta = sp.targetLift > 0.5 ? 0.65 : 0.9;
-
 			stepSpring(sp.cx, sp.targetCx, posOmega, posZeta, dt);
 			stepSpring(sp.cy, sp.targetCy, posOmega, posZeta, dt);
 			stepSpring(sp.hw, sp.targetHw, 18, 0.75, dt);
 			stepSpring(sp.hh, sp.targetHh, 18, 0.75, dt);
 			stepSpring(sp.lift, sp.targetLift, liftOmega, liftZeta, dt);
-
 			const lift = Math.max(0, Math.min(1.15, sp.lift.x));
 			const host = trackRef.current;
 			const canvas = canvasRef.current;
 			const engine = getLiquidGlassEngine();
 			const backdrop = backdropCanvasRef.current;
-
 			if (host && canvas && engine && backdrop) {
 				const dpr = Math.min(2, window.devicePixelRatio || 1);
 				if (frame.w < 0) {
@@ -272,13 +273,11 @@ export function useLiquidGlassDrag({
 						document.documentElement.dataset.theme === "dark";
 				}
 				const { w, h, dark: isDark } = frame;
-
 				// Bulge +12% width and +36% height on horizontal bars (EISD exact)
 				const scaleW = axis === "x" ? 1 + 0.12 * lift : 1 + 0.14 * lift;
 				const scaleH = axis === "x" ? 1 + 0.36 * lift : 1 + 0.18 * lift;
 				const halfW = sp.hw.x * scaleW;
 				const halfH = sp.hh.x * scaleH;
-
 				engine.uploadBackdrop(backdrop);
 				engine.renderTo(canvas, {
 					width: w,
@@ -295,14 +294,12 @@ export function useLiquidGlassDrag({
 				});
 				markLensReady(true);
 			}
-
 			const settled =
 				!sp.dragging &&
 				sp.targetLift === 0 &&
 				Math.abs(sp.lift.x) < 0.015 &&
 				Math.abs(sp.cx.x - sp.targetCx) < 0.5 &&
 				Math.abs(sp.cy.x - sp.targetCy) < 0.5;
-
 			if (settled) {
 				sp.active = false;
 				markLensReady(false);
@@ -316,13 +313,10 @@ export function useLiquidGlassDrag({
 				rafRef.current = null;
 				return;
 			}
-
 			rafRef.current = window.requestAnimationFrame(tick);
 		};
-
 		rafRef.current = window.requestAnimationFrame(tick);
 	}, [axis, markLensReady, stopLoop]);
-
 	const updateTargetFromPointer = React.useCallback(
 		(clientX: number, clientY: number) => {
 			const host = trackRef.current;
@@ -333,11 +327,9 @@ export function useLiquidGlassDrag({
 			const nearestId = findNearestId(localX, localY);
 			const nearestBounds = measureItemBounds(nearestId) ?? pillBounds;
 			if (!nearestBounds) return null;
-
 			const hw = nearestBounds.width / 2;
 			const hh = nearestBounds.height / 2;
 			const sp = springRef.current;
-
 			if (axis === "x") {
 				const minCx = trackPadding + hw;
 				const maxCx = Math.max(minCx, hostRect.width - trackPadding - hw);
@@ -352,7 +344,6 @@ export function useLiquidGlassDrag({
 			sp.targetHw = hw;
 			sp.targetHh = hh;
 			setPreviewId(nearestId);
-
 			if (!getLiquidGlassEngine()) {
 				setFallbackPos({
 					left: sp.targetCx - hw,
@@ -361,19 +352,16 @@ export function useLiquidGlassDrag({
 					height: nearestBounds.height,
 				});
 			}
-
 			return nearestId;
 		},
 		[axis, findNearestId, measureItemBounds, pillBounds, trackPadding],
 	);
-
 	const liftLens = React.useCallback(
 		(clientX: number, clientY: number) => {
 			const host = trackRef.current;
 			if (!host) return;
 			const startBounds = measureItemBounds(activeId) ?? pillBounds;
 			if (!startBounds) return;
-
 			const sp = springRef.current;
 			const hw = startBounds.width / 2;
 			const hh = startBounds.height / 2;
@@ -385,10 +373,8 @@ export function useLiquidGlassDrag({
 			sp.targetLift = 1;
 			sp.dragging = true;
 			sp.active = true;
-
 			setIsLensActive(true);
 			updateTargetFromPointer(clientX, clientY);
-
 			const engine = getLiquidGlassEngine();
 			if (engine) {
 				const dpr = Math.min(2, window.devicePixelRatio || 1);
@@ -421,17 +407,14 @@ export function useLiquidGlassDrag({
 			updateTargetFromPointer,
 		],
 	);
-
 	const onPointerDown = (event: React.PointerEvent<HTMLDivElement>) => {
 		if (event.button !== 0 && event.pointerType === "mouse") return;
 		if (isLiteModeActive() || prefersReducedMotion()) return;
 		const host = trackRef.current;
 		if (!host) return;
-
 		const pointerId = event.pointerId;
 		const startX = event.clientX;
 		const startY = event.clientY;
-
 		const timer = window.setTimeout(() => {
 			const meta = dragMetaRef.current;
 			if (!meta || meta.pointerId !== pointerId || meta.lifted) return;
@@ -443,7 +426,6 @@ export function useLiquidGlassDrag({
 				// ignore
 			}
 		}, HOLD_DELAY_MS);
-
 		dragMetaRef.current = {
 			pointerId,
 			startX,
@@ -452,7 +434,6 @@ export function useLiquidGlassDrag({
 			timer,
 		};
 	};
-
 	const onPointerMove = (event: React.PointerEvent<HTMLDivElement>) => {
 		const meta = dragMetaRef.current;
 		if (!meta || meta.pointerId !== event.pointerId) return;
@@ -460,7 +441,6 @@ export function useLiquidGlassDrag({
 			axis === "x"
 				? Math.abs(event.clientX - meta.startX)
 				: Math.abs(event.clientY - meta.startY);
-
 		if (!meta.lifted && delta >= DRAG_THRESHOLD_PX) {
 			if (meta.timer) {
 				window.clearTimeout(meta.timer);
@@ -474,12 +454,10 @@ export function useLiquidGlassDrag({
 				// ignore
 			}
 		}
-
 		if (meta.lifted) {
 			updateTargetFromPointer(event.clientX, event.clientY);
 		}
 	};
-
 	const finishDrag = (
 		event: React.PointerEvent<HTMLDivElement>,
 		cancelled: boolean,
@@ -498,16 +476,13 @@ export function useLiquidGlassDrag({
 		} catch {
 			// ignore
 		}
-
 		if (!meta.lifted) return;
-
 		const targetId =
 			updateTargetFromPointer(event.clientX, event.clientY) ??
 			previewId ??
 			activeId;
 		const sp = springRef.current;
 		sp.dragging = false;
-
 		if (!cancelled && targetId) {
 			const snapped = measureItemBounds(targetId);
 			if (snapped) {
@@ -518,36 +493,35 @@ export function useLiquidGlassDrag({
 				setPillBounds(snapped);
 			}
 			sp.targetLift = 0;
-
 			suppressClickRef.current = true;
 			window.setTimeout(() => {
 				suppressClickRef.current = false;
 			}, 160);
-
 			const targetEl = itemRefs.current[targetId];
 			const rect = targetEl?.getBoundingClientRect();
 			const origin = rect
 				? { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 }
 				: undefined;
-
 			if (targetId !== (currentId ?? activeId)) {
 				onSelect(targetId, origin);
 			}
 		} else {
 			sp.targetLift = 0;
 		}
-
-		if (!getLiquidGlassEngine()) {
+		// onLepas: pemanggil melanjutkan geraknya sendiri dari titik lensa dilepas.
+		onLepas?.(sp.cx.x);
+		if (onLepas || !getLiquidGlassEngine()) {
+			stopLoop();
+			sp.active = false;
+			markLensReady(false);
 			setIsLensActive(false);
 			setPreviewId(null);
 			setFallbackPos(null);
 		}
 	};
-
 	const setItemRef = (id: string) => (el: HTMLElement | null) => {
 		itemRefs.current[id] = el;
 	};
-
 	const lensCanvas = (
 		<canvas
 			ref={canvasRef}
@@ -565,7 +539,6 @@ export function useLiquidGlassDrag({
 			}}
 		/>
 	);
-
 	return {
 		trackRef,
 		setItemRef,

@@ -1,8 +1,9 @@
 "use client";
 
+import { ActionMenu } from "@resora/ui/components/action-menu";
+import { cn } from "@resora/ui/lib/utils";
 import type * as React from "react";
-import { cn } from "../lib/utils";
-import { ActionMenu, type ActionMenuItem } from "./action-menu";
+import type { ActionMenuItem } from "./action-menu";
 
 export interface PageHeaderProps
 	extends Omit<React.HTMLAttributes<HTMLElement>, "title"> {
@@ -17,8 +18,8 @@ export interface PageHeaderProps
 }
 
 /**
- * Kepala halaman ala judul besar iOS: judul + titik aksen, menu ⋯ sejajar judul,
- * pengantar opsional, lalu satu aksi utama. Aksi lain masuk menu ⋯, bukan deretan tombol.
+ * Kepala halaman turunan (formulir, pengajuan): judul besar, pengantar opsional,
+ * lalu satu aksi utama. Aksi lain masuk menu \u22EF.
  */
 export function PageHeader({
 	title,
@@ -40,11 +41,8 @@ export function PageHeader({
 		>
 			<div className="min-w-0 flex-1">
 				<div className="flex items-start justify-between gap-2">
-					<h1 className="rs-text-page-title min-w-0 text-[var(--rs-ink)]">
+					<h1 className="rs-text-page-title min-w-0 text-balance text-[var(--rs-ink)]">
 						{title}
-						<span className="rs-heading-dot" aria-hidden="true">
-							.
-						</span>
 					</h1>
 					{hasMenu && (
 						<ActionMenu
@@ -61,7 +59,9 @@ export function PageHeader({
 				)}
 			</div>
 			{(action || hasMenu) && (
-				<div className="flex items-center gap-2 max-md:[&>*:first-child]:w-full">
+				<div
+					className={"flex items-center gap-2 max-md:[&>*:first-child]:w-full"}
+				>
 					{action}
 					{hasMenu && (
 						<ActionMenu

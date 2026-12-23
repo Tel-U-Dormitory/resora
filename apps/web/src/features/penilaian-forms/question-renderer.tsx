@@ -65,7 +65,6 @@ export function QuestionRenderer({
 			{questions.map((question, index) => {
 				const value = answers[question.id];
 				const isMissing = Boolean(missingIds?.has(question.id));
-
 				return (
 					<div
 						key={question.id}
@@ -98,7 +97,6 @@ export function QuestionRenderer({
 								</Badge>
 							)}
 						</div>
-
 						{question.kind === "SCALE_5" && (
 							<div className="mt-3 flex flex-col gap-2">
 								<fieldset
@@ -139,7 +137,6 @@ export function QuestionRenderer({
 								</div>
 							</div>
 						)}
-
 						{question.kind === "CHOICE" && (
 							<fieldset
 								aria-label={question.title}
@@ -178,7 +175,6 @@ export function QuestionRenderer({
 								})}
 							</fieldset>
 						)}
-
 						{question.kind === "SHORT_TEXT" && (
 							<div className="mt-2">
 								<TextField
@@ -193,7 +189,6 @@ export function QuestionRenderer({
 								/>
 							</div>
 						)}
-
 						{question.kind === "PARAGRAPH" && (
 							<div className="mt-2">
 								<TextAreaField
@@ -209,10 +204,9 @@ export function QuestionRenderer({
 								/>
 							</div>
 						)}
-
 						{isMissing && (
 							<p className="rs-text-caption mt-2 text-[var(--rs-danger-ink)]">
-								Pertanyaan ini wajib diisi.
+								Yang ini wajib diisi, ya.
 							</p>
 						)}
 					</div>

@@ -10,7 +10,6 @@ import {
 import { cn } from "@resora/ui/lib/utils";
 import type * as React from "react";
 
-/** Kategori input manual = status kehadiran Pedoman HCO §7.4. */
 export type ManualCategory =
 	| "PRESENT"
 	| "LATE"
@@ -73,6 +72,7 @@ export const CATEGORY_5K_OPTIONS = [
 
 export const needsTime = (category: ManualCategory) =>
 	category === "LATE" || category === "LATE_EXCUSED";
+
 export const isAbsence = (category: ManualCategory) =>
 	category === "ABSENT_5K" || category === "ABSENT_NON_5K";
 
@@ -209,6 +209,6 @@ export function manualErrorMessage(message: string | undefined) {
 		case "NOT_INVITED":
 			return "Peserta tidak terdaftar di kegiatan ini.";
 		default:
-			return "Gagal menyimpan. Periksa isian lalu coba lagi.";
+			return "Belum tersimpan. Cek isiannya, lalu coba lagi.";
 	}
 }

@@ -15,9 +15,9 @@ import { Segmented } from "@resora/ui/components/segmented";
 import { SkeletonRow } from "@resora/ui/components/skeleton";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import * as React from "react";
+import { kelolaErrorMessage } from "@/features/penilaian-kelola/kelola-errors";
 import { notify } from "@/lib/notify";
 import { trpc } from "@/utils/trpc";
-import { kelolaErrorMessage } from "./kelola-errors";
 
 type Status = "VISIBLE" | "HIDDEN";
 
@@ -38,7 +38,6 @@ export function CommentsPanel({
 	const [search, setSearch] = React.useState("");
 	const [selected, setSelected] = React.useState<CommentRow | null>(null);
 	const [reason, setReason] = React.useState("");
-
 	const commentsQuery = useQuery({
 		...trpc.penilaian.listCommentsForModeration.queryOptions({
 			evaluationPeriodId,
@@ -48,7 +47,6 @@ export function CommentsPanel({
 	const moderateMutation = useMutation(
 		trpc.penilaian.moderateComment.mutationOptions(),
 	);
-
 	const all = commentsQuery.data ?? [];
 	const query = search.trim().toLowerCase();
 	const rows = all.filter(
@@ -60,7 +58,6 @@ export function CommentsPanel({
 					.includes(query)),
 	);
 	const hiding = status === "VISIBLE";
-
 	async function handleModerate() {
 		if (!selected) return;
 		try {
@@ -80,7 +77,6 @@ export function CommentsPanel({
 			notify.error(kelolaErrorMessage(error));
 		}
 	}
-
 	if (commentsQuery.isError)
 		return (
 			<ErrorState
@@ -89,10 +85,9 @@ export function CommentsPanel({
 				onRetry={() => void commentsQuery.refetch()}
 			/>
 		);
-
 	return (
 		<div className="flex flex-col gap-4" data-testid="kelola-comments-panel">
-			<Segmented<Status>
+			<Segmented
 				ariaLabel="Status komentar"
 				value={status}
 				onValueChange={(value) => setStatus(value)}
@@ -133,7 +128,7 @@ export function CommentsPanel({
 						query
 							? "Ubah kata kunci pencarian."
 							: hiding
-								? "Komentar dari penilaian kegiatan, departemen, dan formulir akan muncul di sini."
+								? "Komentar dari penilaian kegiatan, departemen, dan formulir muncul di sini."
 								: "Komentar yang kamu sembunyikan bisa ditampilkan lagi dari sini."
 					}
 				/>
@@ -141,8 +136,7 @@ export function CommentsPanel({
 				<Card as="section" aria-label="Daftar komentar">
 					<CardHeader title="Komentar penilaian">
 						<p className="rs-text-support mt-1 text-[var(--rs-ink-muted)]">
-							Sembunyikan spam, hinaan, atau data pribadi. Kritik yang wajar
-							tetap ditampilkan. Komentar tentang dirimu tidak tampil di sini.
+							Sembunyikan hanya spam, hinaan, atau data pribadi.
 						</p>
 					</CardHeader>
 					<CardBody className="pt-0">
@@ -159,7 +153,8 @@ export function CommentsPanel({
 									<div className="min-w-0">
 										<div className="flex flex-wrap items-center gap-2">
 											<p className="rs-text-item text-[var(--rs-ink)]">
-												Untuk {row.targetName}
+												{"Untuk "}
+												{row.targetName}
 											</p>
 											<Badge tone="neutral">{row.sourceLabel}</Badge>
 										</div>
@@ -167,7 +162,8 @@ export function CommentsPanel({
 											{row.comment}
 										</p>
 										<p className="rs-text-caption mt-1 text-[var(--rs-ink-muted)]">
-											Dari {row.authorLabel}
+											{"Dari "}
+											{row.authorLabel}
 											{row.status === "HIDDEN" && row.moderationReason
 												? ` · Alasan: ${row.moderationReason}`
 												: ""}
@@ -195,7 +191,6 @@ export function CommentsPanel({
 					</CardBody>
 				</Card>
 			)}
-
 			<Dialog
 				open={Boolean(selected)}
 				onOpenChange={(open) => {

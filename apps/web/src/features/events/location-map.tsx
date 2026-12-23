@@ -1,8 +1,8 @@
 "use client";
 
-import "leaflet/dist/leaflet.css";
 import L from "leaflet";
 import * as React from "react";
+import "leaflet/dist/leaflet.css";
 
 interface LocationMapProps {
 	lat: number;
@@ -13,12 +13,7 @@ interface LocationMapProps {
 }
 
 /** Peta OpenStreetMap: pin geofence + lingkaran radius. Dimuat terpisah (`next/dynamic`, tanpa SSR). */
-export default function LocationMap({
-	lat,
-	lng,
-	radius,
-	onPick,
-}: LocationMapProps) {
+export function LocationMap({ lat, lng, radius, onPick }: LocationMapProps) {
 	const hostRef = React.useRef<HTMLDivElement>(null);
 	const mapRef = React.useRef<L.Map | null>(null);
 	const markerRef = React.useRef<L.Marker | null>(null);

@@ -1,14 +1,7 @@
-import type * as React from "react";
-import { cn } from "../lib/utils";
+"use client";
 
-/** Latar kartu bagian; sama dengan kartu Beranda. */
-const TONE = {
-	glass: "",
-	pink: "bg-[image:var(--rs-tile-pink)]",
-	peach: "bg-[image:var(--rs-tile-mint)]",
-	amber: "bg-[image:var(--rs-tile-blue)]",
-	rose: "bg-[image:var(--rs-spot-section-bg)]",
-} as const;
+import { cn } from "@resora/ui/lib/utils";
+import type * as React from "react";
 
 export type SectionCardTone = keyof typeof TONE;
 
@@ -23,6 +16,26 @@ export interface SectionHeadingProps {
 	as?: "h2" | "h3";
 	className?: string;
 }
+
+export interface SectionCardProps
+	extends Omit<React.HTMLAttributes<HTMLElement>, "title"> {
+	/** Judul bagian; kosongkan bila kartu tidak berjudul. */
+	title?: React.ReactNode;
+	count?: number;
+	meta?: React.ReactNode;
+	trailing?: React.ReactNode;
+	tone?: SectionCardTone;
+	as?: "section" | "div" | "article";
+}
+
+/** Latar kartu bagian; sama dengan kartu Beranda. */
+const TONE = {
+	glass: "",
+	pink: "bg-[image:var(--rs-tile-pink)]",
+	peach: "bg-[image:var(--rs-tile-mint)]",
+	amber: "bg-[image:var(--rs-tile-blue)]",
+	rose: "bg-[image:var(--rs-spot-section-bg)]",
+} as const;
 
 /** Judul kartu bagian ala Beranda: judul, hitungan, aksi kanan. */
 export function SectionHeading({
@@ -57,17 +70,6 @@ export function SectionHeading({
 			)}
 		</div>
 	);
-}
-
-export interface SectionCardProps
-	extends Omit<React.HTMLAttributes<HTMLElement>, "title"> {
-	/** Judul bagian; kosongkan bila kartu tidak berjudul. */
-	title?: React.ReactNode;
-	count?: number;
-	meta?: React.ReactNode;
-	trailing?: React.ReactNode;
-	tone?: SectionCardTone;
-	as?: "section" | "div" | "article";
 }
 
 /**

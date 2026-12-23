@@ -14,8 +14,6 @@ import { useQuery } from "@tanstack/react-query";
 import * as React from "react";
 import { trpc } from "@/utils/trpc";
 
-export const MAX_BULK = 30;
-
 export type Option = { value: string; label: string };
 
 export type CommitteeMember = {
@@ -28,6 +26,16 @@ export type CommitteeMember = {
 	buildingName: string | null;
 	eligible: boolean;
 };
+
+type Candidate = {
+	userId: string;
+	name: string;
+	nim: string;
+	actorType: "SR" | "DT";
+	buildingName: string | null;
+};
+
+export const MAX_BULK = 30;
 
 function ErrorText({ error }: { error: string | null }) {
 	if (!error) return null;
@@ -156,14 +164,6 @@ export function MemberSheet({
 	);
 }
 
-type Candidate = {
-	userId: string;
-	name: string;
-	nim: string;
-	actorType: "SR" | "DT";
-	buildingName: string | null;
-};
-
 /**
  * Tambah anggota massal: cari → centang (daftar dengan NIM & gedung) →
  * tray terpilih → divisi & jabatan → simpan (16-IA-UI-Kepanitiaan §5.3).
@@ -197,7 +197,6 @@ export function AddMembersSheet({
 	const [picked, setPicked] = React.useState<Candidate[]>([]);
 	const [divisionId, setDivisionId] = React.useState(defaultDivisionId);
 	const [positionCode, setPositionCode] = React.useState("ANGGOTA");
-
 	React.useEffect(() => {
 		if (open) {
 			setSearch("");
@@ -210,7 +209,6 @@ export function AddMembersSheet({
 			);
 		}
 	}, [open, defaultDivisionId, positions]);
-
 	const term = search.trim();
 	const candidates = useQuery({
 		...trpc.committee.candidates.queryOptions({ committeeId, search: term }),
@@ -219,7 +217,6 @@ export function AddMembersSheet({
 	});
 	const pickedIds = new Set(picked.map((p) => p.userId));
 	const full = picked.length >= MAX_BULK;
-
 	function toggle(person: Candidate) {
 		setPicked((cur) =>
 			cur.some((p) => p.userId === person.userId)
@@ -229,7 +226,6 @@ export function AddMembersSheet({
 					: [...cur, person],
 		);
 	}
-
 	return (
 		<Sheet
 			open={open}
@@ -242,7 +238,8 @@ export function AddMembersSheet({
 					{picked.length > 0 && (
 						<div className="flex flex-col gap-2" data-testid="member-picked">
 							<p className="rs-text-caption rs-tabular text-[var(--rs-ink-muted)]">
-								Terpilih {picked.length}/{MAX_BULK}
+								{"Terpilih "}
+								{picked.length}/{MAX_BULK}
 							</p>
 							<div className="flex max-h-20 flex-wrap gap-1.5 overflow-y-auto">
 								{picked.map((person) => (
@@ -314,7 +311,7 @@ export function AddMembersSheet({
 					<LoadingBar label="Mencari kandidat" />
 				) : term.length >= 2 && (candidates.data ?? []).length === 0 ? (
 					<p className="rs-text-support py-2 text-[var(--rs-ink-muted)]">
-						Tidak ada kandidat yang cocok atau semuanya sudah jadi anggota.
+						Nggak ada yang cocok, atau semuanya sudah jadi anggota.
 					</p>
 				) : (
 					<ul className="-mx-2 flex flex-col" data-testid="member-candidates">

@@ -4,11 +4,12 @@ import { Buildings, CalendarBlank } from "@phosphor-icons/react";
 import { Avatar } from "@resora/ui/components/avatar";
 import { SearchFilterBar } from "@resora/ui/components/search-filter-bar";
 import * as React from "react";
+import {
+	PreviewList,
+	SheetSection,
+	useOpenSections,
+} from "@/features/penilaian-kelola/sheet-section";
 import { matchesSearch } from "@/lib/text-search";
-import { PreviewList, SheetSection, useOpenSections } from "./sheet-section";
-
-/** Daftar pendek cukup dibaca; pencarian baru tampil di atas jumlah ini. */
-const SEARCH_THRESHOLD = 3;
 
 interface EvaluatorScore {
 	id: string;
@@ -42,6 +43,17 @@ interface Entry {
 	comment?: string | null;
 }
 
+interface Group {
+	context: string;
+	department: boolean;
+	entries: Entry[];
+	average: number | null;
+	commentCount: number;
+}
+
+/** Daftar pendek cukup dibaca; pencarian baru tampil di atas jumlah ini. */
+const SEARCH_THRESHOLD = 3;
+
 function toEntries(data: EvaluatorDetailsData): Entry[] {
 	return [
 		...data.departmentScores.map((item) => ({
@@ -66,14 +78,6 @@ function toEntries(data: EvaluatorDetailsData): Entry[] {
 			comment: item.comment,
 		})),
 	];
-}
-
-interface Group {
-	context: string;
-	department: boolean;
-	entries: Entry[];
-	average: number | null;
-	commentCount: number;
 }
 
 /** Kelompok per triwulan/kegiatan; penilai yang menulis komentar didahulukan. */

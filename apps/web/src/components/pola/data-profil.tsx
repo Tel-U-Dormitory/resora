@@ -1,0 +1,55 @@
+"use client";
+
+import { cn } from "@resora/ui/lib/utils";
+import { useQuery } from "@tanstack/react-query";
+import { useAccess } from "@/components/providers";
+import { trpc } from "@/utils/trpc";
+
+export function useProfil(enabled = true) {
+	const { access } = useAccess();
+	return useQuery({
+		...trpc.profil.saya.queryOptions(),
+		enabled: enabled && access.authenticated,
+	});
+}
+
+const tanggal = (hari) =>
+	new Date(`${hari}T00:00:00`).toLocaleDateString("id-ID", {
+		day: "numeric",
+		month: "short",
+		year: "numeric",
+	});
+
+export const masa = (period) =>
+	period && `${tanggal(period.startsOn)} – ${tanggal(period.endsOn)}`;
+
+/** Daftar data: label kecil di atas, nilai di bawah. Baris tanpa nilai tidak ditampilkan. */
+export function DaftarData({ data, className }) {
+	return (
+		<dl className={cn("k-data", className)}>
+			{data
+				.filter((d) => d.nilai)
+				.map(({ label, nilai, catatan, Ikon }) => (
+					<div key={label}>
+						<span
+							aria-hidden="true"
+							className="k-baris-ikon inline-flex size-10 shrink-0 items-center justify-center rounded-rs-md bg-[var(--rs-row-tile-bg)] text-[var(--rs-row-tile-fg)]"
+						>
+							<Ikon size={20} />
+						</span>
+						<div className="min-w-0 flex-1">
+							<dt className="rs-text-meta text-[var(--rs-ink-muted)]">
+								{label}
+							</dt>
+							<dd className="rs-text-item text-[var(--rs-ink)]">{nilai}</dd>
+							{catatan && (
+								<dd className="rs-text-meta text-[var(--rs-ink-muted)]">
+									{catatan}
+								</dd>
+							)}
+						</div>
+					</div>
+				))}
+		</dl>
+	);
+}

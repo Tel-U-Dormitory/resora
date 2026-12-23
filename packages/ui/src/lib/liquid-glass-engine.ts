@@ -1,5 +1,18 @@
 "use client";
 
+export interface LiquidGlassUniforms {
+	width: number;
+	height: number;
+	dpr: number;
+	centerX: number;
+	centerY: number;
+	halfW: number;
+	halfH: number;
+	radius: number;
+	lift: number;
+	isDark: boolean;
+}
+
 /**
  * Self-contained WebGL2 Liquid-Glass Optical Refraction & Chromatic Dispersion Engine
  * aligned 1:1 with EISD's GlassLens shader math (SDF rounded-rect, bevel height field,
@@ -9,7 +22,6 @@
  * Zero raw color literals — all backdrop & foreground colors are sampled directly from
  * live computed DOM styles so Light & Dark themes stay 100% token-driven.
  */
-
 const VERTEX_SHADER = `#version 300 es
 precision highp float;
 const vec2 POS[3] = vec2[3](vec2(-1.0, -1.0), vec2(3.0, -1.0), vec2(-1.0, 3.0));
@@ -140,19 +152,6 @@ void main() {
   outColor = vec4(finalRgb, finalAlpha);
 }
 `;
-
-export interface LiquidGlassUniforms {
-	width: number;
-	height: number;
-	dpr: number;
-	centerX: number;
-	centerY: number;
-	halfW: number;
-	halfH: number;
-	radius: number;
-	lift: number;
-	isDark: boolean;
-}
 
 class LiquidGlassEngine {
 	private canvas: HTMLCanvasElement;
@@ -319,6 +318,7 @@ class LiquidGlassEngine {
 }
 
 let sharedEngine: LiquidGlassEngine | null = null;
+
 let engineFailed = false;
 
 export function getLiquidGlassEngine(): LiquidGlassEngine | null {

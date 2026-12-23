@@ -1,8 +1,8 @@
 "use client";
 
-import { ArrowClockwise, WarningCircle } from "@phosphor-icons/react";
-import { Button } from "./button";
-import { EmptyState } from "./empty-state";
+import { ArrowClockwise } from "@phosphor-icons/react";
+import { Button } from "@resora/ui/components/button";
+import { EmptyState } from "@resora/ui/components/empty-state";
 
 export interface ErrorStateProps {
 	title?: string;
@@ -17,8 +17,8 @@ export interface ErrorStateProps {
  * keadaan kosong ("Belum ada data"): pengguna perlu tahu bahwa sistem gagal.
  */
 export function ErrorState({
-	title = "Data gagal dimuat",
-	description = "Periksa koneksi lalu coba lagi. Bila tetap gagal, hubungi pengelola sistem.",
+	title = "Datanya belum mau muncul",
+	description = "Cek koneksimu, lalu coba lagi. Masih bandel? Colek pengelola sistem.",
 	onRetry,
 	retrying,
 	className,
@@ -27,7 +27,7 @@ export function ErrorState({
 		<EmptyState
 			role="alert"
 			className={className}
-			illustration={<WarningCircle size={40} />}
+			art="/assets/galih-kikuk.webp"
 			title={title}
 			description={description}
 			action={

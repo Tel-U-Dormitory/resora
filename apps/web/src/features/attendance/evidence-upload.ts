@@ -6,16 +6,8 @@ import {
 	excuseVideoTypes,
 } from "@resora/api/modules/attendance/attendance.contracts";
 
-export const EVIDENCE_MAX_COUNT = excuseMaxMediaCount;
-export const EVIDENCE_ACCEPT = [...excuseImageTypes, ...excuseVideoTypes].join(
-	",",
-);
-const IMAGE_MAX_EDGE = 1600;
-const IMAGE_QUALITY = 0.8;
-/** Foto di bawah ini tidak perlu dikompres ulang. */
-const SKIP_COMPRESS_BYTES = 400 * 1024;
-
 export type EvidenceKind = "image" | "video";
+
 export type PreparedEvidence = {
 	blob: Blob;
 	contentType: string;
@@ -23,8 +15,22 @@ export type PreparedEvidence = {
 	sizeBytes: number;
 };
 
+export const EVIDENCE_MAX_COUNT = excuseMaxMediaCount;
+
+export const EVIDENCE_ACCEPT = [...excuseImageTypes, ...excuseVideoTypes].join(
+	",",
+);
+
+const IMAGE_MAX_EDGE = 1600;
+
+const IMAGE_QUALITY = 0.8;
+
+/** Foto di bawah ini tidak perlu dikompres ulang. */
+const SKIP_COMPRESS_BYTES = 400 * 1024;
+
 const isImage = (type: string) =>
 	(excuseImageTypes as readonly string[]).includes(type);
+
 const isVideo = (type: string) =>
 	(excuseVideoTypes as readonly string[]).includes(type);
 
@@ -52,10 +58,10 @@ async function compressImage(file: File): Promise<Blob> {
 	ctx.fillRect(0, 0, canvas.width, canvas.height);
 	ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
 	bitmap.close();
-	const blob = await new Promise<Blob | null>((resolve) =>
+	const blob = await new Promise((resolve) =>
 		canvas.toBlob(resolve, "image/jpeg", IMAGE_QUALITY),
 	);
-	if (!blob) throw new Error("Foto gagal dikompres. Coba foto lain.");
+	if (!blob) throw new Error("Fotonya bandel. Coba foto lain, ya.");
 	// Kompresi tak boleh memperbesar berkas.
 	return blob.size < file.size || file.type !== "image/jpeg" ? blob : file;
 }

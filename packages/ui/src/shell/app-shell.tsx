@@ -1,10 +1,14 @@
 "use client";
 
+import { usePindahMenu } from "@resora/ui/hooks/use-pindah-menu";
 import { cn } from "@resora/ui/lib/utils";
-import type * as React from "react";
-import { BottomNav, type BottomNavProps } from "./bottom-nav";
-import { Rail, type RailProps } from "./rail";
-import { TopBar, type TopBarProps } from "./top-bar";
+import { BottomNav } from "@resora/ui/shell/bottom-nav";
+import { Rail } from "@resora/ui/shell/rail";
+import { TopBar } from "@resora/ui/shell/top-bar";
+import * as React from "react";
+import type { BottomNavProps } from "./bottom-nav";
+import type { RailProps } from "./rail";
+import type { TopBarProps } from "./top-bar";
 
 export interface AppShellProps {
 	topBar: TopBarProps;
@@ -36,6 +40,17 @@ export function AppShell({
 	children,
 	className,
 }: AppShellProps) {
+	const utama = React.useRef(null);
+	const halaman = React.useRef(null);
+	usePindahMenu({
+		utama,
+		halaman,
+		tabs: bottomNav.tabs,
+		aktif: bottomNav.activeTabId,
+		kini: bottomNav.currentTabId,
+		pilih: bottomNav.onTabSelect,
+		mati: hideBottomNav,
+	});
 	return (
 		<div
 			className={cn(
@@ -46,10 +61,10 @@ export function AppShell({
 			<div className="hidden md:block">
 				<Rail {...rail} />
 			</div>
-
 			<div className="flex min-h-dvh flex-col md:pl-[calc(var(--rs-rail-w)+var(--rs-space-8))]">
 				<TopBar {...topBar} />
 				<main
+					ref={utama}
 					className={cn(
 						"mx-auto w-full flex-1 px-4 pt-2 md:px-6 md:pb-8",
 						// Semua halaman (berpanel maupun Beranda) mengisi seluruh lebar yang
@@ -59,6 +74,7 @@ export function AppShell({
 				>
 					<div
 						key={pageKey}
+						ref={halaman}
 						className={cn(
 							"rs-page-enter",
 							framed && "rs-page-panel md:p-5 lg:p-8 xl:p-10",
@@ -68,7 +84,6 @@ export function AppShell({
 					</div>
 				</main>
 			</div>
-
 			{!hideBottomNav && (
 				<div className="md:hidden">
 					<BottomNav {...bottomNav} />

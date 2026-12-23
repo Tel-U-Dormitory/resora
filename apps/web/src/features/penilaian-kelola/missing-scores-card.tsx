@@ -18,9 +18,21 @@ import { Sheet } from "@resora/ui/components/sheet";
 import { SkeletonRow } from "@resora/ui/components/skeleton";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import * as React from "react";
+import { GeserAksi } from "@/components/pola/geser-aksi";
+import { kelolaErrorMessage } from "@/features/penilaian-kelola/kelola-errors";
 import { notify } from "@/lib/notify";
 import { trpc } from "@/utils/trpc";
-import { kelolaErrorMessage } from "./kelola-errors";
+
+interface MissingItem {
+	kind: "EVENT" | "DEPARTMENT";
+	periodEventId: string | null;
+	label: string;
+	isRequired: boolean;
+	targetUserId: string;
+	targetName: string;
+	targetNim: string;
+	evaluators: { userId: string; name: string }[];
+}
 
 const INDICATORS = [
 	{ key: "commitment", label: "Komitmen" },
@@ -40,17 +52,6 @@ const EMPTY = {
 	reason: "",
 };
 
-interface MissingItem {
-	kind: "EVENT" | "DEPARTMENT";
-	periodEventId: string | null;
-	label: string;
-	isRequired: boolean;
-	targetUserId: string;
-	targetName: string;
-	targetNim: string;
-	evaluators: { userId: string; name: string }[];
-}
-
 function parseScore(raw: string) {
 	if (!/^\d{1,3}$/.test(raw.trim())) return null;
 	const value = Number(raw);
@@ -68,7 +69,6 @@ export function MissingScoresCard({
 	const [item, setItem] = React.useState<MissingItem | null>(null);
 	const [form, setForm] = React.useState(EMPTY);
 	const [showErrors, setShowErrors] = React.useState(false);
-
 	const missingQuery = useQuery({
 		...trpc.penilaian.missingScores.queryOptions({ evaluationPeriodId }),
 		retry: false,
@@ -76,7 +76,6 @@ export function MissingScoresCard({
 	const saveMutation = useMutation(
 		trpc.penilaian.upsertManualScore.mutationOptions(),
 	);
-
 	const data = missingQuery.data;
 	const query = search.trim().toLowerCase();
 	const items = (data?.items ?? []).filter(
@@ -88,13 +87,11 @@ export function MissingScoresCard({
 	);
 	const patch = (next: Partial<typeof EMPTY>) =>
 		setForm((prev) => ({ ...prev, ...next }));
-
 	function open(row: MissingItem) {
 		setForm({ ...EMPTY, evaluatorUserId: row.evaluators[0]?.userId ?? "" });
 		setShowErrors(false);
 		setItem(row);
 	}
-
 	async function handleSave() {
 		if (!item) return;
 		const commitment = parseScore(form.commitment);
@@ -137,7 +134,14 @@ export function MissingScoresCard({
 			notify.error(kelolaErrorMessage(error));
 		}
 	}
-
+	const aksiKosong = (row) => [
+		{
+			label: "Isi nilai",
+			icon: <NotePencil size={18} />,
+			testId: `fill-score-${row.kind}-${row.targetUserId}`,
+			onSelect: () => open(row),
+		},
+	];
 	return (
 		<Card
 			as="section"
@@ -146,8 +150,7 @@ export function MissingScoresCard({
 		>
 			<CardHeader title="Lengkapi nilai yang kosong">
 				<p className="rs-text-support mt-1 text-[var(--rs-ink-muted)]">
-					Isi nilai yang belum masuk dari data cadangan HCO, atas nama penilai
-					aslinya. Penilaian untuk dirimu sendiri tidak ditampilkan.
+					Diisi atas nama penilai aslinya.
 				</p>
 			</CardHeader>
 			<CardBody className="flex flex-col gap-3 pt-0">
@@ -165,7 +168,7 @@ export function MissingScoresCard({
 					</p>
 				) : !data?.canFill ? (
 					<p className="rs-text-support text-[var(--rs-ink-muted)]">
-						Periode sudah dikunci. Nilai dapat dilengkapi setelah revisi dibuka.
+						Periode sudah dikunci. Nilai bisa dilengkapi setelah revisi dibuka.
 					</p>
 				) : data.items.length === 0 ? (
 					<p
@@ -194,40 +197,34 @@ export function MissingScoresCard({
 									`${row.kind}-${row.periodEventId}-${row.targetUserId}`
 								}
 								renderItem={(row) => (
-									<ListRow
-										title={row.targetName}
-										meta={`${row.label} · ${
-											row.evaluators.length
-												? `${row.evaluators.length} penilai belum mengisi`
-												: "belum ada penilai"
-										}`}
-										data-testid={`missing-score-${row.kind}-${row.targetUserId}`}
-										trailing={
-											<div className="flex items-center gap-2">
-												{!row.isRequired && (
-													<Badge tone="neutral">Opsional</Badge>
-												)}
-												<ActionMenu
-													label={`Aksi nilai ${row.targetName}`}
-													items={[
-														{
-															label: "Isi nilai",
-															icon: <NotePencil size={18} />,
-															testId: `fill-score-${row.kind}-${row.targetUserId}`,
-															onSelect: () => open(row),
-														},
-													]}
-												/>
-											</div>
-										}
-									/>
+									<GeserAksi items={aksiKosong(row)} nama={row.targetName}>
+										<ListRow
+											title={row.targetName}
+											meta={`${row.label} · ${
+												row.evaluators.length
+													? `${row.evaluators.length} penilai belum mengisi`
+													: "belum ada penilai"
+											}`}
+											data-testid={`missing-score-${row.kind}-${row.targetUserId}`}
+											trailing={
+												<div className="flex items-center gap-2">
+													{!row.isRequired && (
+														<Badge tone="neutral">Opsional</Badge>
+													)}
+													<ActionMenu
+														label={`Aksi nilai ${row.targetName}`}
+														items={aksiKosong(row)}
+													/>
+												</div>
+											}
+										/>
+									</GeserAksi>
 								)}
 							/>
 						)}
 					</>
 				)}
 			</CardBody>
-
 			<Sheet
 				open={Boolean(item)}
 				onOpenChange={(next) => {

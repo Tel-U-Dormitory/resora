@@ -4,35 +4,7 @@ import { CaretDown, CaretRight } from "@phosphor-icons/react";
 import { cn } from "@resora/ui/lib/utils";
 import * as React from "react";
 
-/* ------------------------------------------------------------------ */
-/* DayTile: ubin kalender ringkas — bulan (pita merah) · tanggal · hari. */
-/* ------------------------------------------------------------------ */
-
-function calendarParts(date: Date, timeZone: string) {
-	const part = (opts: Intl.DateTimeFormatOptions) =>
-		new Intl.DateTimeFormat("id-ID", { timeZone, ...opts }).format(date);
-	return {
-		month: part({ month: "short" }).replace(".", "").slice(0, 3),
-		day: part({ day: "numeric" }),
-		weekday: part({ weekday: "short" }).replace(".", "").slice(0, 3),
-		full: part({ weekday: "long", day: "numeric", month: "long" }),
-	};
-}
-
-/** Warna pita bulan = status: merah aktif, kuning draf, abu selesai. */
 export type DayTileTone = "active" | "draft" | "done";
-
-const TONE_STRIP: Record<DayTileTone, string> = {
-	active: "bg-[var(--rs-nav-active-fg)] text-[var(--rs-on-brand)]",
-	draft: "bg-[var(--rs-wash-amber)] text-[var(--rs-ink)]",
-	done: "bg-[var(--rs-neutral-bg)] text-[var(--rs-neutral-ink)]",
-};
-
-const TONE_LABEL: Record<DayTileTone, string> = {
-	active: "Aktif",
-	draft: "Draf",
-	done: "Selesai",
-};
 
 export interface DayTileProps {
 	/** Tanggal yang ditampilkan (bulan, tanggal, hari). */
@@ -46,6 +18,58 @@ export interface DayTileProps {
 	timeZone?: string;
 	className?: string;
 }
+
+export interface ScheduleRowProps {
+	/** Tanggal mulai; tampil sebagai ubin kalender. Jam masuk ke `meta`. */
+	date: Date | string;
+	title: React.ReactNode;
+	/** Badge status, tampil di baris kedua sebelum meta. */
+	status?: React.ReactNode;
+	/** Keterangan satu baris: jam (19.00–21.00) atau waktu relatif. Jangan ulangi tanggal. */
+	meta?: React.ReactNode;
+	/** Redupkan baris (mis. kegiatan selesai). */
+	muted?: boolean;
+	size?: "sm" | "md";
+	/** Status lewat warna ubin kalender. Default: `done` bila `muted`, selain itu `active`. */
+	tone?: DayTileTone;
+	/** Aksi utama: seluruh baris bisa diklik. */
+	onOpen?: () => void;
+	/** Label pil aksi saat baris cukup lebar (≥480px). Default "Buka". */
+	openLabel?: string;
+	/** Isi rincian yang bisa dibuka-tutup lewat tombol ⌄. */
+	details?: React.ReactNode;
+	expanded?: boolean;
+	defaultExpanded?: boolean;
+	onExpandedChange?: (expanded: boolean) => void;
+	className?: string;
+	"data-testid"?: string;
+}
+
+/* ------------------------------------------------------------------ */
+/* DayTile: ubin kalender ringkas — bulan (pita merah) · tanggal · hari. */
+/* ------------------------------------------------------------------ */
+function calendarParts(date: Date, timeZone: string) {
+	const part = (opts: Intl.DateTimeFormatOptions) =>
+		new Intl.DateTimeFormat("id-ID", { timeZone, ...opts }).format(date);
+	return {
+		month: part({ month: "short" }).replace(".", "").slice(0, 3),
+		day: part({ day: "numeric" }),
+		weekday: part({ weekday: "short" }).replace(".", "").slice(0, 3),
+		full: part({ weekday: "long", day: "numeric", month: "long" }),
+	};
+}
+
+const TONE_STRIP: Record<DayTileTone, string> = {
+	active: "k-tanggal-aktif text-white",
+	draft: "bg-[var(--rs-wash-amber)] text-[var(--rs-ink)]",
+	done: "bg-[var(--rs-neutral-bg)] text-[var(--rs-neutral-ink)]",
+};
+
+const TONE_LABEL: Record<DayTileTone, string> = {
+	active: "Aktif",
+	draft: "Draf",
+	done: "Selesai",
+};
 
 export function DayTile({
 	date,
@@ -92,36 +116,6 @@ export function DayTile({
 			</span>
 		</span>
 	);
-}
-
-/* ------------------------------------------------------------------ */
-/* ScheduleRow: satu baris jadwal di dalam kartu.                      */
-/* ------------------------------------------------------------------ */
-
-export interface ScheduleRowProps {
-	/** Tanggal mulai; tampil sebagai ubin kalender. Jam masuk ke `meta`. */
-	date: Date | string;
-	title: React.ReactNode;
-	/** Badge status, tampil di baris kedua sebelum meta. */
-	status?: React.ReactNode;
-	/** Keterangan satu baris: jam (19.00–21.00) atau waktu relatif. Jangan ulangi tanggal. */
-	meta?: React.ReactNode;
-	/** Redupkan baris (mis. kegiatan selesai). */
-	muted?: boolean;
-	size?: "sm" | "md";
-	/** Status lewat warna ubin kalender. Default: `done` bila `muted`, selain itu `active`. */
-	tone?: DayTileTone;
-	/** Aksi utama: seluruh baris bisa diklik. */
-	onOpen?: () => void;
-	/** Label pil aksi saat baris cukup lebar (≥480px). Default "Buka". */
-	openLabel?: string;
-	/** Isi rincian yang bisa dibuka-tutup lewat tombol ⌄. */
-	details?: React.ReactNode;
-	expanded?: boolean;
-	defaultExpanded?: boolean;
-	onExpandedChange?: (expanded: boolean) => void;
-	className?: string;
-	"data-testid"?: string;
 }
 
 /**

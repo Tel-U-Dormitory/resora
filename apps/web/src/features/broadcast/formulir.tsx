@@ -1,0 +1,243 @@
+"use client";
+
+import { Button } from "@resora/ui/components/button";
+import { TextAreaField, TextField } from "@resora/ui/components/field";
+import { Sheet } from "@resora/ui/components/sheet";
+import { useKembali } from "@resora/ui/hooks/use-kembali";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import * as React from "react";
+import { TautanKabar, waktuPenuh } from "@/components/pola/kabar-teks";
+import { adminErrorMessage } from "@/lib/admin-errors";
+import { trpc } from "@/utils/trpc";
+
+const HARI = 86_400_000;
+
+const PILIHAN = [1, 2, 3, 4, 5, 6, 7];
+
+const MAKS = { judul: 150, isi: 5000 };
+
+const hariBerlaku = (p) =>
+	Math.min(
+		7,
+		Math.max(
+			1,
+			Math.round((Date.parse(p.expiresAt) - Date.parse(p.publishedAt)) / HARI),
+		),
+	);
+
+function periksa({ judul, isi, tautan }) {
+	const salah = {};
+	if (!judul.trim()) salah.judul = "Judulnya belum ada, nih.";
+	if (!isi.trim()) salah.isi = "Isinya masih kosong, nih.";
+	if (tautan.trim() && !/^(https?:\/\/\S+|\/\S*)$/.test(tautan.trim()))
+		salah.tautan = "Awali dengan https:// atau / untuk halaman RESORA.";
+	return salah;
+}
+
+/** Dua langkah: isi, lalu pratinjau seperti yang dilihat pembaca. `lama` diisi saat mengubah. */
+export function FormulirKabar({ kanal, open, onOpenChange, lama, onSelesai }) {
+	const awal = () => ({
+		judul: lama?.title ?? "",
+		isi: lama?.content ?? "",
+		tautan: lama?.linkUrl ?? "",
+		hari: lama ? hariBerlaku(lama) : 3,
+	});
+	const [nilai, setNilai] = React.useState(awal);
+	const [salah, setSalah] = React.useState({});
+	const [pratinjau, setPratinjau] = React.useState(false);
+	const [galat, setGalat] = React.useState(null);
+	const formulir = React.useRef(null);
+	const queryClient = useQueryClient();
+	const kirim = useMutation(
+		trpc.broadcast[lama ? "update" : "create"].mutationOptions(),
+	);
+	React.useEffect(() => {
+		if (!open) return;
+		setNilai(awal());
+		setSalah({});
+		setPratinjau(false);
+		setGalat(null);
+	}, [open]);
+	useKembali(open && pratinjau, () => setPratinjau(false));
+	const ubah = (kunci) => (event) => {
+		setNilai({ ...nilai, [kunci]: event.target.value });
+		setSalah({ ...salah, [kunci]: undefined });
+	};
+	const terbit = lama ? Date.parse(lama.publishedAt) : Date.now();
+	const berakhir = new Date(terbit + nilai.hari * HARI);
+	function lihat(event) {
+		event.preventDefault();
+		const temuan = periksa(nilai);
+		setSalah(temuan);
+		const pertama = Object.keys(temuan)[0];
+		if (pertama) formulir.current.querySelector(`#kabar-${pertama}`)?.focus();
+		else setPratinjau(true);
+	}
+	async function terbitkan() {
+		setGalat(null);
+		try {
+			const hasil = await kirim.mutateAsync({
+				...(lama ? { id: lama.id } : { jenis: kanal.jenis }),
+				title: nilai.judul.trim(),
+				content: nilai.isi.trim(),
+				linkUrl: nilai.tautan.trim() || null,
+				hari: nilai.hari,
+			});
+			await queryClient.invalidateQueries({
+				queryKey: trpc.broadcast.list.queryKey(),
+			});
+			onOpenChange(false);
+			onSelesai(hasil.id);
+		} catch (err) {
+			setGalat(adminErrorMessage(err));
+		}
+	}
+	return (
+		<Sheet
+			open={open}
+			onOpenChange={onOpenChange}
+			side="right"
+			title={
+				pratinjau ? "Pratinjau" : lama ? `Ubah ${kanal.sebut}` : kanal.buat
+			}
+			description={
+				pratinjau ? `Begini tampilannya bagi ${kanal.penerima}.` : undefined
+			}
+			footer={
+				pratinjau ? (
+					<>
+						<Button
+							key="ubah"
+							variant="secondary"
+							disabled={kirim.isPending}
+							onClick={() => setPratinjau(false)}
+						>
+							Ubah lagi
+						</Button>
+						<Button
+							key="kirim"
+							variant="primary"
+							loading={kirim.isPending}
+							loadingLabel="Menyimpan…"
+							onClick={terbitkan}
+						>
+							{lama ? "Simpan" : kanal.kirim}
+						</Button>
+					</>
+				) : (
+					<>
+						<Button
+							key="batal"
+							variant="secondary"
+							onClick={() => onOpenChange(false)}
+						>
+							Batal
+						</Button>
+						<Button
+							key="lihat"
+							type="submit"
+							form="formulir-kabar"
+							variant="primary"
+						>
+							Pratinjau
+						</Button>
+					</>
+				)
+			}
+		>
+			{pratinjau ? (
+				<div className="flex flex-col gap-4">
+					<article className="k-kaca k-pratinjau">
+						<h3 className="rs-text-card-title k-isi-judul">
+							{nilai.judul.trim()}
+						</h3>
+						<p className="rs-text-body k-isi-teks">{nilai.isi.trim()}</p>
+						{nilai.tautan.trim() && (
+							<TautanKabar tautan={nilai.tautan.trim()} mati />
+						)}
+					</article>
+					<p className="rs-text-meta text-[var(--rs-ink-muted)]">
+						{`Tampil sampai ${waktuPenuh(berakhir)}. Setelah itu pindah ke Riwayat.`}
+					</p>
+					{galat && (
+						<p
+							role="alert"
+							className="rs-text-support text-[var(--rs-danger-ink)]"
+						>
+							{galat}
+						</p>
+					)}
+				</div>
+			) : (
+				<form
+					id="formulir-kabar"
+					ref={formulir}
+					noValidate
+					onSubmit={lihat}
+					className="flex flex-col gap-4"
+				>
+					<TextField
+						id="kabar-judul"
+						label="Judul"
+						maxLength={MAKS.judul}
+						value={nilai.judul}
+						onChange={ubah("judul")}
+						error={salah.judul}
+					/>
+					<TextAreaField
+						id="kabar-isi"
+						label="Isi"
+						rows={7}
+						maxLength={MAKS.isi}
+						value={nilai.isi}
+						onChange={ubah("isi")}
+						error={salah.isi}
+						counter={
+							nilai.isi.length > MAKS.isi * 0.8
+								? `${nilai.isi.length}/${MAKS.isi}`
+								: undefined
+						}
+					/>
+					<TextField
+						id="kabar-tautan"
+						label="Tautan (opsional)"
+						inputMode="url"
+						autoCapitalize="none"
+						placeholder="https://…"
+						value={nilai.tautan}
+						onChange={ubah("tautan")}
+						error={salah.tautan}
+					/>
+					<fieldset className="k-hari">
+						<legend className="rs-text-label">
+							{lama
+								? "Berlaku berapa hari sejak terbit"
+								: "Berlaku berapa hari"}
+						</legend>
+						<div>
+							{PILIHAN.map((n) => (
+								<label key={n}>
+									<input
+										type="radio"
+										name="hari"
+										value={n}
+										checked={nilai.hari === n}
+										disabled={terbit + n * HARI <= Date.now()}
+										onChange={() => setNilai({ ...nilai, hari: n })}
+									/>
+									<span>{n}</span>
+								</label>
+							))}
+						</div>
+						<p
+							className="rs-text-meta text-[var(--rs-ink-muted)]"
+							aria-live="polite"
+						>
+							{`Sampai ${waktuPenuh(berakhir)}`}
+						</p>
+					</fieldset>
+				</form>
+			)}
+		</Sheet>
+	);
+}

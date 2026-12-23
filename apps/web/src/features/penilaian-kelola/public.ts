@@ -1,20 +1,7 @@
-export { CommentsPanel } from "./comments-panel";
-export {
-	GovernancePanel,
-	type GovernancePanelProps,
-} from "./governance-panel";
-export { kelolaErrorMessage } from "./kelola-errors";
-export {
-	KelolaToolsPanel,
-	type KelolaToolsPanelProps,
-} from "./kelola-tools";
-export {
-	MonitoringPanel,
-	type MonitoringPanelProps,
-} from "./monitoring-panel";
-export { RecapAllPanel, type RecapAllPanelProps } from "./recap-all-panel";
-export {
-	SettingsPanel,
-	type SettingsPanelProps,
-	type SettingsSection,
-} from "./settings-panel";
+export { CommentsPanel } from "@/features/penilaian-kelola/comments-panel";
+export { GovernancePanel } from "@/features/penilaian-kelola/governance-panel";
+export { kelolaErrorMessage } from "@/features/penilaian-kelola/kelola-errors";
+export { KelolaToolsPanel } from "@/features/penilaian-kelola/kelola-tools";
+export { MonitoringPanel } from "@/features/penilaian-kelola/monitoring-panel";
+export { RecapAllPanel } from "@/features/penilaian-kelola/recap-all-panel";
+export { SettingsPanel } from "@/features/penilaian-kelola/settings-panel";

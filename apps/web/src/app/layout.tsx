@@ -1,7 +1,10 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
+import { Suspense } from "react";
+import { JudulHalaman } from "@/components/judul-halaman";
 import { Providers } from "@/components/providers";
 import { ShellHost } from "@/components/shell-host";
+import { PenghubungNavigasi } from "@/lib/navigasi";
 import "../index.css";
 
 const plusJakartaSans = localFont({
@@ -14,6 +17,15 @@ const plusJakartaSans = localFont({
 
 export const metadata: Metadata = {
 	title: "RESORA",
+	description:
+		"Kegiatan, kehadiran, dan penilaian Senior Resident Telkom University.",
+};
+
+export const viewport: Viewport = {
+	width: "device-width",
+	initialScale: 1,
+	viewportFit: "cover",
+	themeColor: "#fdf1ef",
 };
 
 export default function RootLayout({
@@ -28,9 +40,17 @@ export default function RootLayout({
 			suppressHydrationWarning
 		>
 			<body>
-				<Providers>
-					<ShellHost>{children}</ShellHost>
-				</Providers>
+				<div id="aplikasi">
+					<Providers>
+						<PenghubungNavigasi />
+						<Suspense>
+							<ShellHost>
+								{children}
+								<JudulHalaman />
+							</ShellHost>
+						</Suspense>
+					</Providers>
+				</div>
 			</body>
 		</html>
 	);

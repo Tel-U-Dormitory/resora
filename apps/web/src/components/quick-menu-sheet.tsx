@@ -4,8 +4,8 @@ import { Check, Lock } from "@phosphor-icons/react";
 import { Button } from "@resora/ui/components/button";
 import { Sheet } from "@resora/ui/components/sheet";
 import { cn } from "@resora/ui/lib/utils";
+import { NavIcon } from "@/components/nav-icon";
 import type { QuickMenuCandidate } from "@/lib/rbac";
-import { NavIcon } from "./nav-icon";
 
 export interface QuickMenuSheetProps {
 	open: boolean;
@@ -19,7 +19,7 @@ export interface QuickMenuSheetProps {
 const MAX_QUICK_ITEMS = 4;
 
 /**
- * EISD-exact "Atur menu" bottom/compact sheet (step_129_shot_3.png & 05 §10.5):
+ * Lembar "Atur menu":
  * lets each user customize up to 4 RBAC-permitted pages in Menu cepat.
  */
 export function QuickMenuSheet({
@@ -32,18 +32,20 @@ export function QuickMenuSheet({
 }: QuickMenuSheetProps) {
 	const selectedSet = new Set(selectedIds);
 	const reachedLimit = selectedIds.length >= MAX_QUICK_ITEMS;
-
 	return (
 		<Sheet
 			open={open}
 			onOpenChange={onOpenChange}
 			side="compact"
 			title="Menu cepat"
-			description="Pilih sampai 4 halaman yang muncul saat tombol bulat ditekan."
+			description="Pilih sampai 4 halaman andalanmu."
 			footer={
 				<div className="flex w-full items-center justify-between gap-3">
 					<span className="rs-text-meta rs-tabular text-[var(--rs-ink-muted)]">
-						{selectedIds.length} dari {MAX_QUICK_ITEMS} dipilih
+						{selectedIds.length}
+						{" dari "}
+						{MAX_QUICK_ITEMS}
+						{" dipilih"}
 					</span>
 					<Button variant="secondary" size="sm" onClick={onReset}>
 						Kembalikan bawaan
@@ -59,9 +61,7 @@ export function QuickMenuSheet({
 					const isSelected = selectedSet.has(item.id);
 					const isLocked = Boolean(item.locked);
 					const isDisabled = isLocked || (!isSelected && reachedLimit);
-
 					return (
-						// biome-ignore lint/a11y/useSemanticElements: baris kaya isi; status dibaca lewat aria-checked
 						<button
 							key={item.id}
 							type="button"
@@ -93,7 +93,6 @@ export function QuickMenuSheet({
 							>
 								<NavIcon name={item.icon} size={18} active={isSelected} />
 							</span>
-
 							<span className="min-w-0 flex-1">
 								<span className="rs-text-title block truncate text-[var(--rs-ink)]">
 									{item.label}
@@ -104,7 +103,6 @@ export function QuickMenuSheet({
 									</span>
 								)}
 							</span>
-
 							<span
 								aria-hidden="true"
 								className={cn(

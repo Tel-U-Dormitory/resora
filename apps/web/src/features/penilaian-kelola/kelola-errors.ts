@@ -3,7 +3,7 @@ const KELOLA_ERROR_MESSAGES: Record<string, string> = {
 		"Akun ini tidak berhak melakukan aksi ini. Membuka revisi hanya untuk KADEP HCO dan Superadmin; pengaturan lain juga untuk anggota HCO yang diberi hak setup.",
 	EVALUATION_SETUP_ADMIN_REQUIRED:
 		"Hanya KADEP HCO atau Superadmin yang dapat memberi atau mencabut hak setup penilaian.",
-	SUPERADMIN_REQUIRED: "Hak ini hanya dapat diatur oleh Superadmin.",
+	SUPERADMIN_REQUIRED: "Hak ini hanya bisa diatur oleh Superadmin.",
 	PERMISSION_TARGET_INELIGIBLE:
 		"Akun ini belum memenuhi syarat menerima hak tersebut.",
 	HCO_REQUIRED: "Hanya anggota HCO aktif yang dapat melakukan aksi ini.",
@@ -12,10 +12,10 @@ const KELOLA_ERROR_MESSAGES: Record<string, string> = {
 	MANUAL_ACCESS_REQUIRED:
 		"Akun ini tidak berhak mencatat kehadiran manual. Minta hak koreksi kehadiran kepada Kadep HCO.",
 	SELF_ATTENDANCE_EDIT_NOT_ALLOWED:
-		"Kamu tidak dapat mencatat kehadiranmu sendiri.",
+		"Kamu tidak bisa mencatat kehadiranmu sendiri.",
 	SELF_MODERATION_NOT_ALLOWED:
 		"Komentar tentang dirimu dimoderasi oleh anggota HCO lain.",
-	COMMENT_RECORD_NOT_FOUND: "Komentar tidak ditemukan. Muat ulang halaman.",
+	COMMENT_RECORD_NOT_FOUND: "Komentar tidak ditemukan. Muat ulang halaman, ya.",
 	MANUAL_EVALUATION_TARGET_INCOMPLETE:
 		"Data nilai belum lengkap. Pilih penilai atau triwulan lebih dulu.",
 	MANUAL_EVALUATOR_NOT_VALID_FOR_TARGET:
@@ -27,18 +27,17 @@ const KELOLA_ERROR_MESSAGES: Record<string, string> = {
 	EVALUATION_TARGET_ACCESS_DENIED:
 		"Kamu tidak berhak melihat detail penilaian SR tersebut.",
 	EVALUATION_PERIOD_FINALIZED:
-		"Periode sudah dikunci. Buka revisi terlebih dahulu untuk mengubah data.",
+		"Periode sudah dikunci. Buka revisi dulu untuk mengubah data.",
 	EVALUATION_PERIOD_ALREADY_FINAL: "Periode penilaian ini sudah dikunci.",
 	EVALUATION_PERIOD_NOT_FINAL:
-		"Revisi hanya dapat dibuka pada periode yang sudah dikunci.",
+		"Revisi hanya bisa dibuka pada periode yang sudah dikunci.",
 	EVALUATION_INCOMPLETE_CANNOT_FINALIZE:
 		"Masih ada nilai yang belum lengkap. Periode yang sudah berakhir bisa tetap dikunci lewat pilihan “Kunci walau belum lengkap”.",
 	EVALUATION_FINALIZED_OPEN_REVISION_REQUIRED:
 		"Periode sudah dikunci. Buka revisi dulu sebelum mengoreksi skor.",
 	EVALUATION_REMINDER_AFTER_LOCK:
 		"Hari pengingat tidak boleh setelah hari kunci.",
-	SELF_CORRECTION_NOT_ALLOWED:
-		"Kamu tidak dapat mengoreksi skor milik sendiri.",
+	SELF_CORRECTION_NOT_ALLOWED: "Kamu tidak bisa mengoreksi skor milik sendiri.",
 	EVALUATION_SCORE_NOT_FOUND: "Data skor yang dipilih tidak ditemukan.",
 	EVALUATION_PERIOD_NOT_FOUND: "Periode penilaian tidak ditemukan.",
 	EVALUATION_PERIOD_UPDATE_EMPTY:

@@ -4,9 +4,8 @@ import { Button } from "@resora/ui/components/button";
 import { Card } from "@resora/ui/components/card";
 import { TextAreaField, TextField } from "@resora/ui/components/field";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import type { Route } from "next";
-import { useRouter } from "next/navigation";
 import * as React from "react";
+import { perute, useRouter } from "@/lib/navigasi";
 import { notify } from "@/lib/notify";
 import { trpc } from "@/utils/trpc";
 
@@ -27,12 +26,11 @@ export function MetadataForm({
 	const [titleError, setTitleError] = React.useState<string | undefined>();
 	const [general, setGeneral] = React.useState<string | null>(null);
 	const mutation = useMutation(trpc.attendance.editMetadata.mutationOptions());
-
 	async function submit(e: React.FormEvent) {
 		e.preventDefault();
 		setGeneral(null);
 		if (!title.trim()) {
-			setTitleError("Judul kegiatan wajib diisi.");
+			setTitleError("Kegiatannya belum punya judul, nih.");
 			return;
 		}
 		try {
@@ -42,13 +40,12 @@ export function MetadataForm({
 				description: description.trim(),
 			});
 			void queryClient.invalidateQueries();
-			notify.success("Judul dan deskripsi diperbarui.");
-			router.push(`/kegiatan/${eventId}` as Route);
+			notify.success("Sip, judul dan deskripsinya baru.");
+			perute.kembaliKe(`/kegiatan/${eventId}`);
 		} catch {
-			setGeneral("Gagal menyimpan. Periksa isian lalu coba lagi.");
+			setGeneral("Belum tersimpan. Cek isiannya, lalu coba lagi.");
 		}
 	}
-
 	return (
 		<Card
 			as="section"
@@ -88,7 +85,7 @@ export function MetadataForm({
 					<Button
 						type="button"
 						variant="secondary"
-						onClick={() => router.push(`/kegiatan/${eventId}` as Route)}
+						onClick={() => perute.kembaliKe(`/kegiatan/${eventId}`)}
 					>
 						Batal
 					</Button>

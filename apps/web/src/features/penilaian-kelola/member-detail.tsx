@@ -3,11 +3,9 @@
 import { Badge } from "@resora/ui/components/badge";
 import { Segmented } from "@resora/ui/components/segmented";
 import * as React from "react";
+import { EvaluatorDetails } from "@/features/penilaian-kelola/evaluator-details";
 import { positionBonusLabel } from "@/lib/position-bonus";
-import {
-	EvaluatorDetails,
-	type EvaluatorDetailsData,
-} from "./evaluator-details";
+import type { EvaluatorDetailsData } from "./evaluator-details";
 
 export interface MemberDetailProps {
 	/** Periode terkunci: SR tanpa total tampil "Belum lengkap". */

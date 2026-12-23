@@ -1,11 +1,18 @@
 "use client";
 
 import { CalendarBlank } from "@phosphor-icons/react";
+import { Avatar } from "@resora/ui/components/avatar";
 import { AppShell } from "@resora/ui/shell/app-shell";
 import { useQuery } from "@tanstack/react-query";
-import type { Route } from "next";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import * as React from "react";
+import { AccountSheet } from "@/components/account-sheet";
+import { AnnouncementsSheet } from "@/components/announcements-sheet";
+import { NavIcon } from "@/components/nav-icon";
+import { useAccess } from "@/components/providers";
+import { QuickMenuSheet } from "@/components/quick-menu-sheet";
+import { Tur } from "@/components/tur";
+import { kunciHalaman, perute, useRouter } from "@/lib/navigasi";
 import {
 	findScreenByPath,
 	getBottomNavTabs,
@@ -14,17 +21,18 @@ import {
 	hasPermission,
 	resolveCustomQuickActions,
 } from "@/lib/rbac";
+import { useTandaBaca } from "@/lib/tanda-baca";
 import { trpc } from "@/utils/trpc";
-import { AccountSheet } from "./account-sheet";
-import { AnnouncementsSheet } from "./announcements-sheet";
-import { NavIcon } from "./nav-icon";
-import { useAccess } from "./providers";
-import { QuickMenuSheet } from "./quick-menu-sheet";
+
+export type TrailItem = { label: string; href?: string };
 
 export const OPEN_ANNOUNCEMENTS_EVENT = "resora:open-announcements";
 
-export function openAnnouncementsSheet() {
-	window.dispatchEvent(new Event(OPEN_ANNOUNCEMENTS_EVENT));
+/** jenis: "INBOX" atau "SISTEM" (Pengumuman). */
+export function openAnnouncementsSheet(jenis = "INBOX") {
+	window.dispatchEvent(
+		new CustomEvent(OPEN_ANNOUNCEMENTS_EVENT, { detail: jenis }),
+	);
 }
 
 function useIndonesianClock() {
@@ -49,8 +57,6 @@ function useIndonesianClock() {
 		.replace(":", ".")} WIB`;
 	return { dateLabel, timeLabel };
 }
-
-export type TrailItem = { label: string; href?: string };
 
 /**
  * Breadcrumb = jalur manual menuju halaman ini.
@@ -94,53 +100,19 @@ export function ResoraShell({
 	const { access } = useAccess();
 	const clock = useIndonesianClock();
 	const [accountSheetOpen, setAccountSheetOpen] = React.useState(false);
-	const [announcementsOpen, setAnnouncementsOpen] = React.useState(false);
-	const [dismissedBroadcastIds, setDismissedBroadcastIds] = React.useState<
-		Set<string>
-	>(() => new Set());
+	const [kabar, setKabar] = React.useState({ jenis: "INBOX", buka: false });
 	const [quickMenuSheetOpen, setQuickMenuSheetOpen] = React.useState(false);
 	const [customQuickIds, setCustomQuickIds] = React.useState<string[] | null>(
 		null,
 	);
-
 	// Lets pages (e.g. Beranda) open the announcements sheet without prop drilling.
 	React.useEffect(() => {
-		const open = () => setAnnouncementsOpen(true);
+		const open = (event) => setKabar({ jenis: event.detail, buka: true });
 		window.addEventListener(OPEN_ANNOUNCEMENTS_EVENT, open);
 		return () => window.removeEventListener(OPEN_ANNOUNCEMENTS_EVENT, open);
 	}, []);
-
 	const storageKey = `resora-quick-menu:${access.session?.userId ?? "anon"}`;
-	const dismissedBroadcastKey = `resora-broadcast-dismissed:${access.session?.userId ?? "anon"}`;
-
-	React.useEffect(() => {
-		try {
-			const raw = window.localStorage.getItem(dismissedBroadcastKey);
-			if (!raw) {
-				setDismissedBroadcastIds(new Set());
-				return;
-			}
-			const parsed = JSON.parse(raw);
-			if (Array.isArray(parsed) && parsed.every((v) => typeof v === "string")) {
-				setDismissedBroadcastIds(new Set(parsed));
-			}
-		} catch {
-			setDismissedBroadcastIds(new Set());
-		}
-	}, [dismissedBroadcastKey]);
-
-	function persistDismissedBroadcasts(next: Set<string>) {
-		setDismissedBroadcastIds(next);
-		try {
-			window.localStorage.setItem(
-				dismissedBroadcastKey,
-				JSON.stringify(Array.from(next)),
-			);
-		} catch {
-			// ignore storage quota errors
-		}
-	}
-
+	const tandaBaca = useTandaBaca(access.session?.userId);
 	React.useEffect(() => {
 		try {
 			const raw = window.localStorage.getItem(storageKey);
@@ -156,7 +128,6 @@ export function ResoraShell({
 			setCustomQuickIds(null);
 		}
 	}, [storageKey]);
-
 	const screen = findScreenByPath(pathname);
 	const pageTitle = title ?? screen?.title ?? "RESORA";
 	const breadcrumbs = resolveBreadcrumbs(
@@ -175,14 +146,31 @@ export function ResoraShell({
 		breadcrumbs.length > 2
 			? [...breadcrumbs.slice(0, -1)].reverse().find((crumb) => crumb.href)
 			: undefined;
-
+	const canReadBroadcast = hasPermission(access, "broadcast.read");
+	const isHome = pathname === "/beranda" || pathname === "/ditmawa";
+	const pilihKabar = (jenis, enabled) => ({
+		...trpc.broadcast.list.queryOptions({
+			jenis,
+			view: "ACTIVE",
+			limit: 20,
+			offset: 0,
+		}),
+		enabled: access.authenticated && enabled,
+		staleTime: 60_000,
+		retry: false,
+	});
+	const inboxQuery = useQuery(pilihKabar("INBOX", canReadBroadcast));
+	const pengumumanQuery = useQuery(pilihKabar("SISTEM", true));
+	const belumDibaca = (query) =>
+		(query.data?.items ?? []).filter((item) => !tandaBaca.dibaca.has(item.id))
+			.length;
 	const bottomTabs = getBottomNavTabs(access).map((tab) => ({
 		id: tab.id,
 		label: tab.label,
-		icon: <NavIcon name={tab.icon} size={20} />,
-		activeIcon: <NavIcon name={tab.icon} size={20} active />,
+		icon: <NavIcon name={tab.icon} size={22} />,
+		activeIcon: <NavIcon name={tab.icon} size={22} active />,
+		badge: tab.id === "/inbox" ? belumDibaca(inboxQuery) : 0,
 	}));
-
 	const quickCandidates = React.useMemo(
 		() => getQuickMenuCandidates(access),
 		[access],
@@ -195,7 +183,6 @@ export function ResoraShell({
 		() => activeQuickList.map((item) => item.id),
 		[activeQuickList],
 	);
-
 	function persistQuickIds(nextIds: string[] | null) {
 		setCustomQuickIds(nextIds);
 		try {
@@ -208,7 +195,6 @@ export function ResoraShell({
 			// ignore storage quota errors
 		}
 	}
-
 	function handleToggleQuickId(id: string) {
 		const candidate = quickCandidates.find((c) => c.id === id);
 		if (!candidate || candidate.locked) return;
@@ -220,15 +206,13 @@ export function ResoraShell({
 			persistQuickIds([...selectedQuickIds, id]);
 		}
 	}
-
 	const quickActions = activeQuickList.map((action) => ({
 		id: action.id,
 		label: action.label,
 		icon: <NavIcon name={action.icon} size={20} />,
 		isCurrent: pathname === action.href,
-		onSelect: () => router.push(action.href as Route),
+		onSelect: () => router.push(action.href),
 	}));
-
 	const railItems = getRailItems(access).map((item) => ({
 		id: item.id,
 		label: item.label,
@@ -242,19 +226,17 @@ export function ResoraShell({
 			icon: <NavIcon name={child.icon} size={18} />,
 		})),
 	}));
-
-	// Halaman tanpa tab sendiri (Penilaian, Asrama, Kelola, …) dibuka dari Layanan,
-	// jadi tab Layanan yang aktif; bukan Beranda.
-	const currentTabId =
-		bottomTabs.find(
-			(tab) => pathname === tab.id || pathname.startsWith(`${tab.id}/`),
-		)?.id ?? "";
+	// Halaman tanpa tab sendiri (Pengumuman, Kelola, …) tidak menandai tab mana pun;
+	// tombol menu yang ditandai karena dari sanalah halaman itu dibuka.
+	const bagian = useSearchParams().get("bagian");
+	const alamatTab =
+		pathname === "/ditmawa" && bagian
+			? `${pathname}?bagian=${bagian}`
+			: pathname;
 	const activeTabId =
-		(currentTabId || undefined) ??
-		bottomTabs.find((tab) => tab.id === "/layanan")?.id ??
-		bottomTabs[0]?.id ??
-		"/beranda";
-
+		bottomTabs.find(
+			(tab) => alamatTab === tab.id || pathname.startsWith(`${tab.id}/`),
+		)?.id ?? (pathname === "/ditmawa" ? pathname : "");
 	// Siapkan rute navigasi utama lebih awal agar pindah tab terasa instan
 	// (di dev juga memicu kompilasi rute sebelum diketuk).
 	const prefetchKey = [
@@ -265,64 +247,44 @@ export function ResoraShell({
 	React.useEffect(() => {
 		const id = window.setTimeout(() => {
 			for (const href of new Set(prefetchKey.split("|"))) {
-				if (href.startsWith("/")) router.prefetch(href as Route);
+				if (href.startsWith("/")) router.prefetch(href);
 			}
 		}, 600);
 		return () => window.clearTimeout(id);
 	}, [prefetchKey, router]);
-
-	const canReadBroadcast = hasPermission(access, "broadcast.read");
-	const isHome = pathname === "/beranda" || pathname === "/ditmawa";
-
-	const activeBroadcastsQuery = useQuery({
-		...trpc.broadcast.list.queryOptions({
-			view: "ACTIVE",
-			limit: 20,
-			offset: 0,
-		}),
-		enabled: access.authenticated && canReadBroadcast,
-		staleTime: 60_000,
-		retry: false,
-	});
-
-	const unreadBroadcastCount = React.useMemo(() => {
-		const items = activeBroadcastsQuery.data?.items ?? [];
-		return items.filter((item) => !dismissedBroadcastIds.has(item.id)).length;
-	}, [activeBroadcastsQuery.data?.items, dismissedBroadcastIds]);
-
 	return (
 		<>
 			<AppShell
-				framed={!isHome}
+				framed={false}
 				hideBottomNav={hideBottomNav}
-				pageKey={pathname}
+				pageKey={kunciHalaman(pathname)}
 				topBar={{
 					title: pageTitle,
+					compact: !isHome,
+
 					logoSlot: (
 						<button
 							type="button"
 							aria-label="Ke Beranda"
-							onClick={() => router.push(access.homePath as Route)}
+							onClick={() => router.push(access.homePath)}
 							className="inline-flex size-11 min-h-11 min-w-11 cursor-pointer items-center justify-center overflow-hidden rounded-rs-md border border-[var(--rs-glass-edge)] bg-[var(--rs-surface)] p-1.5 shadow-[var(--rs-shadow-logo)] transition-transform duration-[var(--rs-dur-press)] active:scale-[0.95]"
 						>
 							<img
-								src="/Logo-Teldorm.png"
+								src="/assets/Logo-Teldorm.webp"
 								alt="RESORA"
 								className="size-full object-contain"
 							/>
 						</button>
 					),
 					onBack: parentCrumb?.href
-						? () => router.push(parentCrumb.href as Route)
+						? () => perute.kembaliKe(parentCrumb.href)
 						: undefined,
 					backLabel: parentCrumb
 						? `Kembali ke ${parentCrumb.label}`
 						: undefined,
 					breadcrumbs: breadcrumbs.map((crumb) => ({
 						label: crumb.label,
-						onClick: crumb.href
-							? () => router.push(crumb.href as Route)
-							: undefined,
+						onClick: crumb.href ? () => router.push(crumb.href) : undefined,
 					})),
 					breadcrumbSuffix:
 						isHome && clock ? (
@@ -341,12 +303,23 @@ export function ResoraShell({
 							</span>
 						</div>
 					),
-					announcementCount: canReadBroadcast
-						? unreadBroadcastCount
-						: undefined,
-					onAnnouncementClick: canReadBroadcast
-						? () => setAnnouncementsOpen(true)
-						: undefined,
+					kabar: [
+						canReadBroadcast && {
+							jenis: "INBOX",
+							label: "Inbox",
+							testId: "topbar-inbox-btn",
+							icon: <NavIcon name="inbox" size={20} />,
+							jumlah: belumDibaca(inboxQuery),
+						},
+						{
+							jenis: "SISTEM",
+							label: "Pengumuman",
+							testId: "topbar-announcement-btn",
+							icon: <NavIcon name="announcement" size={20} />,
+							jumlah: belumDibaca(pengumumanQuery),
+						},
+					].filter(Boolean),
+					onKabar: openAnnouncementsSheet,
 					accountSlot: (
 						<button
 							type="button"
@@ -354,17 +327,11 @@ export function ResoraShell({
 							aria-haspopup="dialog"
 							aria-expanded={accountSheetOpen}
 							onClick={() => setAccountSheetOpen(true)}
-							className="rs-glass inline-flex h-11 min-h-11 cursor-pointer items-center gap-2.5 rounded-rs-full pr-3.5 pl-1.5 text-left text-[var(--rs-ink)] transition-[background-color,transform] duration-[var(--rs-dur-press)] hover:bg-[var(--rs-brand-tint-2)] active:scale-[0.96]"
+							className="k-pil-akun rs-glass inline-flex h-11 min-h-11 cursor-pointer items-center gap-2.5 rounded-rs-full pr-3.5 pl-1.5 text-left text-[var(--rs-ink)] transition-[background-color,transform] duration-[var(--rs-dur-press)] hover:bg-[var(--rs-brand-tint-2)] active:scale-[0.96]"
 						>
-							<span className="sr-only">Akun saya </span>
-							<span className="inline-flex size-8 shrink-0 items-center justify-center overflow-hidden rounded-rs-full border border-[var(--rs-glass-edge)] bg-[var(--rs-surface)] p-1">
-								<img
-									src="/Logo-Teldorm.png"
-									alt=""
-									className="size-full object-contain"
-								/>
-							</span>
-							<span className="flex min-w-0 flex-col">
+							<span className="sr-only">{"Akun saya "}</span>
+							<Avatar name={access.displayName} size="sm" />
+							<span className="k-pil-akun-nama flex min-w-0 flex-col">
 								<span className="rs-text-action max-w-28 truncate text-[var(--rs-ink)] sm:hidden">
 									{firstName}
 								</span>
@@ -383,11 +350,11 @@ export function ResoraShell({
 						<button
 							type="button"
 							aria-label="Ke Beranda"
-							onClick={() => router.push(access.homePath as Route)}
+							onClick={() => router.push(access.homePath)}
 							className="inline-flex size-12 cursor-pointer items-center justify-center overflow-hidden rounded-rs-md border border-[var(--rs-line)] bg-[var(--rs-surface)] p-1.5 shadow-[var(--rs-shadow-logo)] transition-transform duration-[var(--rs-dur-press)] active:scale-[0.96]"
 						>
 							<img
-								src="/Logo-Teldorm.png"
+								src="/assets/Logo-Teldorm.webp"
 								alt="RESORA"
 								className="size-full object-contain"
 							/>
@@ -396,19 +363,31 @@ export function ResoraShell({
 					items: railItems,
 					bottomItem: {
 						id: "/saya",
-						label: "Pengaturan",
-						icon: <NavIcon name="settings" size={22} />,
-						activeIcon: <NavIcon name="settings" size={22} active />,
+						label: "Profil",
+						icon: <NavIcon name="user" size={22} />,
+						activeIcon: <NavIcon name="user" size={22} active />,
 					},
 					activeId: pathname,
-					onSelect: (id) => router.push(id as Route),
+					onSelect: (id) => router.push(id),
 				}}
 				bottomNav={{
 					tabs: bottomTabs,
 					activeTabId,
-					currentTabId,
-					onTabSelect: (id) => router.push(id as Route),
+					// Tab aktif diketuk dari halaman turunannya: kembali ke halaman induk.
+					currentTabId: alamatTab,
+					onTabSelect: (id) => router.push(id),
 					quickActions,
+					menuAktif:
+						!activeTabId &&
+						pathname !== "/saya" &&
+						hasPermission(access, "hub.layanan"),
+					semuaLayanan: hasPermission(access, "hub.layanan")
+						? {
+								icon: <NavIcon name="services" size={20} />,
+								isCurrent: pathname === "/layanan",
+								onSelect: () => router.push("/layanan"),
+							}
+						: undefined,
 					onManageQuickMenu:
 						quickCandidates.length > 0
 							? () => setQuickMenuSheetOpen(true)
@@ -417,31 +396,23 @@ export function ResoraShell({
 			>
 				{children}
 			</AppShell>
-
+			<Tur access={access} jalur={pathname} />
 			<AccountSheet
 				open={accountSheetOpen}
 				onOpenChange={setAccountSheetOpen}
 			/>
-
-			{canReadBroadcast && (
+			{
 				<AnnouncementsSheet
-					open={announcementsOpen}
-					onOpenChange={setAnnouncementsOpen}
-					dismissedIds={dismissedBroadcastIds}
-					onDismiss={(id) => {
-						const next = new Set(dismissedBroadcastIds);
-						next.add(id);
-						persistDismissedBroadcasts(next);
-					}}
-					onDismissAll={(ids) => {
-						const next = new Set(dismissedBroadcastIds);
-						for (const id of ids) next.add(id);
-						persistDismissedBroadcasts(next);
-					}}
-					onRestoreAll={() => persistDismissedBroadcasts(new Set())}
+					key={kabar.jenis}
+					jenis={kabar.jenis}
+					open={kabar.buka}
+					onOpenChange={(buka) => setKabar((lama) => ({ ...lama, buka }))}
+					dismissedIds={tandaBaca.dibaca}
+					onDismiss={(id) => tandaBaca.tandai([id])}
+					onDismissAll={tandaBaca.tandai}
+					onRestoreAll={tandaBaca.ulang}
 				/>
-			)}
-
+			}
 			{quickCandidates.length > 0 && (
 				<QuickMenuSheet
 					open={quickMenuSheetOpen}

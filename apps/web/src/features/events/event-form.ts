@@ -1,48 +1,12 @@
-/**
- * Logika murni formulir kegiatan (fase 5B): nilai awal, konversi WIB,
- * validasi sisi klien, pratinjau roster, draf lokal, dan pemetaan galat server
- * ke field yang tepat. Aturan roster meniru `resolveRoster` di server; server
- * tetap otoritatif saat terbit.
- */
-
-export const DORM_HALL = { lat: -6.9712891, lng: 107.628339 } as const;
-export const DEFAULT_RADIUS_M = 20;
-export const DEFAULT_GRACE_MIN = 15;
-export const DEFAULT_QR_TTL_MIN = 360;
-const WIB_OFFSET = "+07:00";
-
 export type EventScope = "internal" | "dt";
+
 export type AudienceKind = "SR" | "COMMITTEE";
+
 export type PlaceKind = "DORM_HALL" | "CUSTOM";
 
-export const STEP_IDS = [
-	"info",
-	"jadwal",
-	"lokasi",
-	"peserta",
-	"tinjau",
-] as const;
 export type StepId = (typeof STEP_IDS)[number];
 
-export const STEP_LABELS: Record<StepId, string> = {
-	info: "Info",
-	jadwal: "Jadwal",
-	lokasi: "Lokasi",
-	peserta: "Peserta",
-	tinjau: "Tinjau",
-};
-
-/** Pedoman §10.3.6; "" = belum dipilih, NONE = rapat/briefing (tidak dinilai). */
 export type EventCategoryChoice = "" | "ANNUAL" | "MONTHLY" | "WEEKLY" | "NONE";
-export const EVENT_CATEGORY_LABELS: Record<
-	Exclude<EventCategoryChoice, "">,
-	string
-> = {
-	ANNUAL: "Tahunan",
-	MONTHLY: "Bulanan",
-	WEEKLY: "Mingguan",
-	NONE: "Rapat atau briefing (tidak dinilai)",
-};
 
 export interface EventFormState {
 	title: string;
@@ -84,6 +48,100 @@ export type FieldKey =
 	| "committee";
 
 export type FormErrors = Partial<Record<FieldKey, string>>;
+
+export type DepartmentCode =
+	| "INTI"
+	| "HCO"
+	| "ADAPTIF"
+	| "SOSIAL"
+	| "RND"
+	| "MEDIA"
+	| "AKADEMIK"
+	| "SPIRITUAL";
+
+export interface DraftPayload {
+	title: string;
+	description: string;
+	startsAt: string;
+	endsAt: string;
+	organizationContext: AudienceKind;
+	evaluationCategory: Exclude<EventCategoryChoice, ""> | null;
+	committeeId: string | null;
+	rosterCriteria: {
+		allSr: boolean;
+		departments: DepartmentCode[];
+		inti: boolean;
+		kadep: boolean;
+		individuals: string[];
+		include: string[];
+		exclude: string[];
+		allDt: boolean;
+	};
+	session: {
+		centerLat: number;
+		centerLng: number;
+		geofenceRadiusM: number;
+		lateGraceMinutes: number;
+		qrTtlMinutes: number;
+	};
+}
+
+export interface Person {
+	userId: string;
+	nim: string;
+	name: string;
+	departmentCode: string;
+	positionCode: string;
+	buildingName?: string | null;
+}
+
+export interface LocalDraft {
+	form: EventFormState;
+	step: StepId;
+	savedAt: string;
+}
+
+/**
+ * Logika murni formulir kegiatan (fase 5B): nilai awal, konversi WIB,
+ * validasi sisi klien, pratinjau roster, draf lokal, dan pemetaan galat server
+ * ke field yang tepat. Aturan roster meniru `resolveRoster` di server; server
+ * tetap otoritatif saat terbit.
+ */
+export const DORM_HALL = { lat: -6.9712891, lng: 107.628339 } as const;
+
+export const DEFAULT_RADIUS_M = 20;
+
+export const DEFAULT_GRACE_MIN = 15;
+
+export const DEFAULT_QR_TTL_MIN = 360;
+
+const WIB_OFFSET = "+07:00";
+
+export const STEP_IDS = [
+	"info",
+	"jadwal",
+	"lokasi",
+	"peserta",
+	"tinjau",
+] as const;
+
+export const STEP_LABELS: Record<StepId, string> = {
+	info: "Info",
+	jadwal: "Jadwal",
+	lokasi: "Lokasi",
+	peserta: "Peserta",
+	tinjau: "Tinjau",
+};
+
+export const EVENT_CATEGORY_LABELS: Record<
+	Exclude<EventCategoryChoice, "">,
+	string
+> = {
+	ANNUAL: "Tahunan",
+	MONTHLY: "Bulanan",
+	WEEKLY: "Mingguan",
+	NONE: "Rapat atau briefing (tidak dinilai)",
+};
 
 export const STEP_OF_FIELD: Record<FieldKey, StepId> = {
 	title: "info",
@@ -235,60 +293,21 @@ function parseInteger(raw: string) {
 	return raw.trim() !== "" && Number.isInteger(value) ? value : null;
 }
 
-export type DepartmentCode =
-	| "INTI"
-	| "HCO"
-	| "ADAPTIF"
-	| "SOSIAL"
-	| "RND"
-	| "MEDIA"
-	| "AKADEMIK"
-	| "SPIRITUAL";
-
-export interface DraftPayload {
-	title: string;
-	description: string;
-	startsAt: string;
-	endsAt: string;
-	organizationContext: AudienceKind;
-	evaluationCategory: Exclude<EventCategoryChoice, ""> | null;
-	committeeId: string | null;
-	rosterCriteria: {
-		allSr: boolean;
-		departments: DepartmentCode[];
-		inti: boolean;
-		kadep: boolean;
-		individuals: string[];
-		include: string[];
-		exclude: string[];
-		allDt: boolean;
-	};
-	session: {
-		centerLat: number;
-		centerLng: number;
-		geofenceRadiusM: number;
-		lateGraceMinutes: number;
-		qrTtlMinutes: number;
-	};
-}
-
 /** Validasi sisi klien per field; server tetap memvalidasi ulang. */
 export function validateForm(form: EventFormState): FormErrors {
 	const errors: FormErrors = {};
-	if (!form.title.trim()) errors.title = "Judul kegiatan wajib diisi.";
+	if (!form.title.trim()) errors.title = "Kegiatannya belum punya judul, nih.";
 	else if (form.title.trim().length > 200)
 		errors.title = "Judul maksimal 200 karakter.";
 	if (!form.category) errors.category = "Pilih kategori kegiatan.";
 	if (form.description.length > 5000)
 		errors.description = "Deskripsi maksimal 5.000 karakter.";
-
 	const start = wibInstant(form.startDate, form.startTime);
 	const end = wibInstant(form.endDate, form.endTime);
 	if (!start) errors.startsAt = "Isi tanggal dan jam mulai.";
 	if (!end) errors.endsAt = "Isi tanggal dan jam selesai.";
 	if (start && end && end <= start)
-		errors.endsAt = "Waktu selesai harus setelah waktu mulai.";
-
+		errors.endsAt = "Masa selesai sebelum mulai? Cek lagi waktunya.";
 	if (form.place === "CUSTOM") {
 		const lat = Number(form.lat);
 		const lng = Number(form.lng);
@@ -306,9 +325,8 @@ export function validateForm(form: EventFormState): FormErrors {
 	const ttl = parseInteger(form.qrTtl);
 	if (ttl === null || ttl <= 0)
 		errors.qrTtl = "Masa berlaku QR harus bilangan bulat lebih dari 0 menit.";
-
 	if (form.audience === "COMMITTEE" && !form.committeeId)
-		errors.committee = "Pilih kepanitiaan terlebih dahulu.";
+		errors.committee = "Pilih kepanitiaan dulu.";
 	return errors;
 }
 
@@ -345,15 +363,6 @@ export function buildPayload(form: EventFormState): DraftPayload {
 			qrTtlMinutes: Number(form.qrTtl),
 		},
 	};
-}
-
-export interface Person {
-	userId: string;
-	nim: string;
-	name: string;
-	departmentCode: string;
-	positionCode: string;
-	buildingName?: string | null;
 }
 
 /** Pencocokan kriteria sama dengan `resolveRoster`/`resolveCommitteeRoster` server. */
@@ -404,7 +413,7 @@ export function mapServerError(error: unknown): {
 } {
 	const message =
 		error && typeof error === "object" && "message" in error
-			? String((error as { message: unknown }).message)
+			? String(error.message)
 			: "";
 	const fields: FormErrors = {};
 	const place = (key: FieldKey, text: string) => {
@@ -420,7 +429,6 @@ export function mapServerError(error: unknown): {
 	const codeText = issues
 		? issues.map((issue) => issue.message ?? "").join(" ")
 		: message;
-
 	if (issues) {
 		for (const issue of issues) {
 			const [head, tail] = issue.path ?? [];
@@ -448,11 +456,11 @@ export function mapServerError(error: unknown): {
 			} else if (head === "rosterCriteria" || head === "committeeId")
 				place("participants", "Kriteria peserta tidak valid.");
 			else if (text === "Event end must follow start")
-				place("endsAt", "Waktu selesai harus setelah waktu mulai.");
+				place("endsAt", "Masa selesai sebelum mulai? Cek lagi waktunya.");
 		}
 	}
 	if (codeText.includes("Event end must follow start"))
-		place("endsAt", "Waktu selesai harus setelah waktu mulai.");
+		place("endsAt", "Masa selesai sebelum mulai? Cek lagi waktunya.");
 	if (codeText.includes("EVENT_ORGANIZATION_CRITERIA_INVALID"))
 		place(
 			"participants",
@@ -474,18 +482,18 @@ export function mapServerError(error: unknown): {
 		place("committee", "Kepanitiaan tidak ditemukan.");
 	if (codeText.includes("COMMITTEE_ACCESS_DENIED"))
 		place("committee", "Kamu tidak berhak memakai kepanitiaan ini.");
-
 	if (Object.keys(fields).length > 0) return { fields, general: null };
 	if (/FORBIDDEN|HCO access required/.test(message))
 		return { fields, general: "Kamu tidak berhak menyimpan kegiatan ini." };
 	if (/Event\/session state/.test(message))
 		return {
 			fields,
-			general: "Kegiatan ini sudah terbit atau berubah. Muat ulang halaman.",
+			general:
+				"Kegiatan ini sudah terbit atau berubah. Muat ulang halaman, ya.",
 		};
 	return {
 		fields,
-		general: "Gagal menyimpan. Periksa isian lalu coba lagi.",
+		general: "Belum tersimpan. Cek isiannya, lalu coba lagi.",
 	};
 }
 
@@ -502,14 +510,6 @@ export function stepHasError(errors: FormErrors, step: StepId) {
 	return (Object.keys(errors) as FieldKey[]).some(
 		(key) => STEP_OF_FIELD[key] === step,
 	);
-}
-
-/* ------------------------------ Draf lokal ------------------------------ */
-
-export interface LocalDraft {
-	form: EventFormState;
-	step: StepId;
-	savedAt: string;
 }
 
 export function localDraftKey(

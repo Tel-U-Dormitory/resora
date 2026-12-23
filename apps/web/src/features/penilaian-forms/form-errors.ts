@@ -7,26 +7,25 @@ const FORM_ERROR_MESSAGES: Record<string, string> = {
 	FORM_NOT_FOUND: "Formulir tidak ditemukan.",
 	FORM_NOT_DRAFT: "Aksi ini hanya berlaku untuk formulir berstatus draf.",
 	FORM_NOT_PUBLISHED: "Formulir belum diterbitkan atau sudah ditutup.",
-	FORM_CLOSED: "Formulir sudah ditutup dan tidak dapat diubah lagi.",
+	FORM_CLOSED: "Formulir sudah ditutup dan tidak bisa diubah lagi.",
 	FORM_LOCKED: "Pertanyaan dan cakupan terkunci setelah formulir diterbitkan.",
 	FORM_CLOSE_IN_PAST: "Waktu tutup harus lebih lambat dari waktu sekarang.",
 	FORM_HAS_RESPONSES:
-		"Formulir yang sudah menerima respons tidak dapat dihapus.",
+		"Formulir yang sudah menerima respons tidak bisa dihapus.",
 	FORM_NOT_OPEN: "Formulir sedang tidak dibuka untuk pengisian.",
-	FORM_SELF_EVALUATION: "Kamu tidak dapat menilai diri sendiri.",
+	FORM_SELF_EVALUATION: "Menilai diri sendiri? Nice try. Pilih orang lain, ya.",
 	FORM_TARGET_NOT_ELIGIBLE:
-		"Target tidak termasuk daftar SR yang dapat dinilai pada formulir ini.",
+		"Target tidak termasuk daftar SR yang bisa dinilai pada formulir ini.",
 	FORM_RESPONSE_DUPLICATE_COMPONENT:
 		"Respons dari responden ini untuk komponen tertaut sudah tercatat.",
 	FORM_RESPONSE_NOT_FOUND: "Respons formulir tidak ditemukan.",
 	FORM_RESPONSE_EXCLUDED: "Respons ini sudah dikecualikan.",
 	FORM_RESPONSE_ACTIVE: "Respons ini sudah dalam status aktif.",
-	FORM_RATE_LIMITED:
-		"Terlalu banyak permintaan dari perangkat ini. Tunggu sebentar lalu coba lagi.",
+	FORM_RATE_LIMITED: "Pelan-pelan, dong. Tunggu sebentar, lalu coba lagi.",
 	FORM_RATE_LIMIT_UNAVAILABLE:
 		"Layanan pembatas laju sedang sibuk. Coba beberapa saat lagi.",
 	SELF_CORRECTION_NOT_ALLOWED:
-		"Respons tentang dirimu hanya dapat diubah oleh anggota HCO lain.",
+		"Respons tentang dirimu hanya bisa diubah oleh anggota HCO lain.",
 	EVALUATION_PERIOD_FINALIZED:
 		"Periode penilaian sudah dikunci sehingga perubahan formulir tidak diizinkan.",
 	EVALUATION_PERIOD_NOT_FOUND: "Periode penilaian tidak ditemukan.",
@@ -34,7 +33,7 @@ const FORM_ERROR_MESSAGES: Record<string, string> = {
 
 export function formErrorMessage(
 	error: unknown,
-	fallback = "Gagal memproses formulir. Periksa koneksi lalu coba lagi.",
+	fallback = "Formulirnya tersandung. Cek koneksimu, lalu coba lagi.",
 ): string {
 	if (!error || typeof error !== "object") return fallback;
 	const raw =

@@ -37,6 +37,7 @@ export interface RailProps {
  *   so `backdrop-filter: blur(...)` genuinely blurs page elements behind the submenu
  */
 const BOTTOM_KEY = "__rail-bottom__";
+
 const useIsomorphicLayoutEffect =
 	typeof window === "undefined" ? React.useEffect : React.useLayoutEffect;
 

@@ -9,7 +9,7 @@ export interface ScanErrorPresentation {
 }
 
 /**
- * Maps backend `attendance.checkIn` error codes to glossary-compliant (06 §4)
+ * Maps backend `attendance.checkIn` error codes to glossary-compliant
  * Indonesian messages without forbidden words ("Gagal", "Error 500").
  */
 export function describeScanError(rawCode: string): ScanErrorPresentation {
@@ -17,27 +17,26 @@ export function describeScanError(rawCode: string): ScanErrorPresentation {
 		case "GPS_INACCURATE":
 			return {
 				code: "GPS_INACCURATE",
-				title: "Lokasi belum cukup akurat",
+				title: "GPS-mu masih ngira-ngira",
 				detail:
-					"Akurasi GPS saat ini di atas batas 40 meter. Geser sedikit ke area terbuka lalu segarkan lokasi tanpa memindai ulang.",
+					"Akurasinya di atas 40 meter. Geser sedikit ke tempat terbuka, lalu segarkan lokasi. Nggak perlu scan ulang.",
 				recovery: "refresh_gps",
 				recoveryLabel: "Segarkan lokasi",
 			};
 		case "OUTSIDE_GEOFENCE":
 			return {
 				code: "OUTSIDE_GEOFENCE",
-				title: "Posisi kamu masih di luar area kegiatan",
+				title: "Kamu kejauhan, nih",
 				detail:
-					"Dekati lokasi kegiatan lalu segarkan lokasi untuk mengirim ulang kehadiran kamu.",
+					"Mendekat dulu ke lokasi kegiatan, lalu segarkan lokasi buat kirim ulang kehadiranmu.",
 				recovery: "refresh_gps",
 				recoveryLabel: "Segarkan lokasi",
 			};
 		case "GPS_DENIED":
 			return {
 				code: "GPS_DENIED",
-				title: "Izin lokasi belum aktif",
-				detail:
-					"Aktifkan izin Lokasi Tepat pada browser lalu tekan Segarkan lokasi.",
+				title: "Izin lokasinya belum nyala",
+				detail: "Nyalakan Lokasi Tepat di browser, lalu tekan Segarkan lokasi.",
 				recovery: "refresh_gps",
 				recoveryLabel: "Segarkan lokasi",
 			};
@@ -45,9 +44,8 @@ export function describeScanError(rawCode: string): ScanErrorPresentation {
 		case "QR_REVOKED":
 			return {
 				code: rawCode,
-				title: "QR sesi sudah berganti",
-				detail:
-					"Panitia telah memperbarui QR kegiatan ini. Pindai ulang QR terbaru di layar.",
+				title: "Telat dikit, QR-nya sudah ganti",
+				detail: "Scan QR terbaru yang ada di layar panitia, ya.",
 				recovery: "rescan",
 				recoveryLabel: "Pindai ulang",
 			};
@@ -55,18 +53,17 @@ export function describeScanError(rawCode: string): ScanErrorPresentation {
 		case "SESSION_INACTIVE":
 			return {
 				code: rawCode,
-				title: "Sesi kehadiran belum dibuka atau sudah ditutup",
-				detail:
-					"Periksa jadwal sesi bersama panitia, atau lihat riwayat kehadiran kamu.",
+				title: "Sesinya belum buka atau sudah tutup",
+				detail: "Tanya jadwalnya ke panitia, atau cek riwayat kehadiranmu.",
 				recovery: "open_history",
 				recoveryLabel: "Buka riwayat",
 			};
 		case "NOT_INVITED":
 			return {
 				code: "NOT_INVITED",
-				title: "Akun kamu tidak terdaftar pada kegiatan ini",
+				title: "Namamu nggak ada di daftar undangan",
 				detail:
-					"Pastikan kamu memindai QR kegiatan yang tepat, atau hubungi panitia HCO.",
+					"Pastikan QR-nya untuk kegiatan yang benar, atau colek panitia HCO.",
 				recovery: "rescan",
 				recoveryLabel: "Pindai ulang",
 			};
@@ -74,35 +71,34 @@ export function describeScanError(rawCode: string): ScanErrorPresentation {
 		case "SR_ONLY_QR":
 			return {
 				code: rawCode,
-				title: "QR ini ditujukan untuk kelompok peserta lain",
-				detail: "Pindai QR yang sesuai dengan kategori akun kamu.",
+				title: "QR ini buat kelompok lain",
+				detail: "Scan QR yang sesuai dengan jenis akunmu, ya.",
 				recovery: "rescan",
 				recoveryLabel: "Pindai ulang",
 			};
 		case "INVALID_CODE":
 			return {
 				code: "INVALID_CODE",
-				title: "Kode tidak cocok",
+				title: "Kodenya belum pas",
 				detail:
-					"Kode berganti setiap 1 menit. Ketik kode yang sedang tampil di layar panitia.",
+					"Kodenya ganti tiap 1 menit. Ketik yang sedang tampil di layar panitia, ya.",
 				recovery: "rescan",
 				recoveryLabel: "Ketik ulang",
 			};
 		case "INVALID_QR":
 			return {
 				code: "INVALID_QR",
-				title: "Kode QR belum dikenali",
+				title: "QR-nya belum kebaca",
 				detail:
-					"Pastikan seluruh kotak QR terlihat jelas di kamera atau tempel kode lengkap dari panitia.",
+					"Pastikan seluruh kotaknya kelihatan jelas, atau tempel kode lengkap dari panitia.",
 				recovery: "rescan",
 				recoveryLabel: "Coba lagi",
 			};
 		default:
 			return {
 				code: rawCode || "UNKNOWN_ERROR",
-				title: "Kehadiran belum dapat dicatat",
-				detail:
-					"Periksa koneksi jaringan kamu lalu coba pindai ulang sebentar lagi.",
+				title: "Kehadiranmu belum tercatat",
+				detail: "Cek koneksimu, lalu scan lagi sebentar lagi.",
 				recovery: "rescan",
 				recoveryLabel: "Coba lagi",
 			};

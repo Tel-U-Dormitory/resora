@@ -5,10 +5,21 @@ import { cn } from "@resora/ui/lib/utils";
 import { cva, type VariantProps } from "class-variance-authority";
 import type * as React from "react";
 
+export interface ListRowProps
+	extends VariantProps<typeof listRowVariants>,
+		Omit<React.HTMLAttributes<HTMLElement>, "title"> {
+	leading?: React.ReactNode;
+	title: React.ReactNode;
+	meta?: React.ReactNode;
+	trailing?: React.ReactNode;
+	showChevron?: boolean;
+	onPress?: () => void;
+	href?: string;
+}
+
 export const listRowVariants = cva(
 	[
-		"flex w-full items-center gap-3 px-3 py-3 text-left",
-		"min-h-16 md:min-h-13.5",
+		"k-baris flex w-full items-center gap-3 px-3 py-3 text-left",
 		"border-[var(--rs-row-divider)] border-b last:border-b-0",
 		"transition-[background-color,transform] duration-[var(--rs-dur-instant)] ease-[var(--rs-ease-standard)]",
 	],
@@ -25,18 +36,6 @@ export const listRowVariants = cva(
 	},
 );
 
-export interface ListRowProps
-	extends VariantProps<typeof listRowVariants>,
-		Omit<React.HTMLAttributes<HTMLElement>, "title"> {
-	leading?: React.ReactNode;
-	title: React.ReactNode;
-	meta?: React.ReactNode;
-	trailing?: React.ReactNode;
-	showChevron?: boolean;
-	onPress?: () => void;
-	href?: string;
-}
-
 export function ListRow({
 	leading,
 	title,
@@ -50,12 +49,11 @@ export function ListRow({
 	...props
 }: ListRowProps) {
 	const isInteractive = Boolean(interactive || onPress || href);
-
 	const content = (
 		<>
 			{leading && (
 				<span
-					className="inline-flex size-10 shrink-0 items-center justify-center rounded-rs-full bg-[var(--rs-row-tile-bg)] text-[var(--rs-row-tile-fg)]"
+					className="k-baris-ikon inline-flex size-10 shrink-0 items-center justify-center rounded-rs-md bg-[var(--rs-row-tile-bg)] text-[var(--rs-row-tile-fg)]"
 					aria-hidden="true"
 				>
 					{leading}
@@ -86,32 +84,29 @@ export function ListRow({
 			)}
 		</>
 	);
-
 	if (href) {
 		return (
 			<a
 				href={href}
 				className={cn(listRowVariants({ interactive: true }), className)}
-				{...(props as React.AnchorHTMLAttributes<HTMLAnchorElement>)}
+				{...props}
 			>
 				{content}
 			</a>
 		);
 	}
-
 	if (onPress) {
 		return (
 			<button
 				type="button"
 				onClick={onPress}
 				className={cn(listRowVariants({ interactive: true }), className)}
-				{...(props as React.ButtonHTMLAttributes<HTMLButtonElement>)}
+				{...props}
 			>
 				{content}
 			</button>
 		);
 	}
-
 	return (
 		<div
 			className={cn(listRowVariants({ interactive: isInteractive }), className)}

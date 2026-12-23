@@ -1,12 +1,13 @@
 "use client";
 
 import {
-	ArrowDown,
-	ArrowUp,
 	CaretLeft,
+	ChartBar,
 	CheckCircle,
 	Copy,
+	Eye,
 	LockSimple,
+	NotePencil,
 	Plus,
 	ShareNetwork,
 	Sparkle,
@@ -24,19 +25,26 @@ import {
 	TextField,
 } from "@resora/ui/components/field";
 import { PageHeader } from "@resora/ui/components/page-header";
-import { Segmented } from "@resora/ui/components/segmented";
 import { SkeletonRow } from "@resora/ui/components/skeleton";
+import { useKembali } from "@resora/ui/hooks/use-kembali";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import * as React from "react";
+import { TabIkon, useArah } from "@/components/pola/tab-ikon";
+import { Urutkan } from "@/components/pola/urutkan";
+import { formErrorMessage } from "@/features/penilaian-forms/form-errors";
+import { FormResultsPanel } from "@/features/penilaian-forms/form-results-panel";
+import { QuestionRenderer } from "@/features/penilaian-forms/question-renderer";
+import { perute } from "@/lib/navigasi";
 import { notify } from "@/lib/notify";
 import { trpc } from "@/utils/trpc";
-import { formErrorMessage } from "./form-errors";
-import { FormResultsPanel } from "./form-results-panel";
-import { type FormQuestionKind, QuestionRenderer } from "./question-renderer";
+import type { FormQuestionKind } from "./question-renderer";
 
 type Audience = "SR" | "EXTERNAL";
+
 type RespondentRole = "SR" | "MABA" | "ASUS" | "DITMAWA" | "KKA" | "HELP_DESK";
+
 type TargetScope = "BUILDING" | "DEPARTMENT" | "ALL";
+
 type LinkedComponent = "NONE" | "SR_MABA" | "EXTERNAL_ASUS_DITMAWA";
 
 interface EditableQuestion {
@@ -56,7 +64,30 @@ export interface FormEditorPanelProps {
 	onDeleted: () => void;
 }
 
+export type FormEditorTab = "editor" | "preview" | "results";
+
 const MAX_QUESTIONS = 40;
+
+const TAB = [
+	{
+		id: "editor",
+		label: "Susun",
+		Ikon: NotePencil,
+		testId: "form-subtab-editor",
+	},
+	{
+		id: "preview",
+		label: "Pratinjau",
+		Ikon: Eye,
+		testId: "form-subtab-preview",
+	},
+	{
+		id: "results",
+		label: "Hasil",
+		Ikon: ChartBar,
+		testId: "form-subtab-results",
+	},
+];
 
 function toLocalInputValue(iso: string): string {
 	const d = new Date(iso);
@@ -93,8 +124,6 @@ function buildScaleTemplate(count: number, prefix: string): EditableQuestion[] {
 	return items;
 }
 
-export type FormEditorTab = "editor" | "preview" | "results";
-
 export function FormEditorPanel({
 	formId,
 	initialTab = "editor",
@@ -103,13 +132,12 @@ export function FormEditorPanel({
 }: FormEditorPanelProps) {
 	const queryClient = useQueryClient();
 	const [subTab, setSubTab] = React.useState<FormEditorTab>(initialTab);
-
+	const arah = useArah(TAB, subTab);
 	const formQuery = useQuery({
 		...trpc.penilaian.forms.get.queryOptions({ formId }),
 		enabled: Boolean(formId),
 		retry: false,
 	});
-
 	const [title, setTitle] = React.useState("");
 	const [description, setDescription] = React.useState("");
 	const [audience, setAudience] = React.useState<Audience>("SR");
@@ -131,31 +159,83 @@ export function FormEditorPanel({
 	const [confirmAction, setConfirmAction] = React.useState<
 		"publish" | "close" | "delete" | null
 	>(null);
-
+	// Perubahan yang belum disimpan tidak ditimpa saat data dimuat ulang.
+	const asal = React.useRef({});
+	const isiAtur = JSON.stringify([
+		title,
+		description,
+		audience,
+		respondentRole,
+		targetScope,
+		linkedComponent,
+		cycleNumber,
+		opensAtLocal,
+		closesAtLocal,
+	]);
+	const isiSoal = JSON.stringify(questions.map(({ localId, ...q }) => q));
+	const kotorAtur =
+		asal.current.atur !== undefined && asal.current.atur !== isiAtur;
+	const kotorSoal =
+		asal.current.soal !== undefined && asal.current.soal !== isiSoal;
+	const kotor = kotorAtur || kotorSoal;
+	const [keluar, setKeluar] = React.useState(null);
+	const kotorRef = React.useRef(false);
+	const lepas = React.useRef(false);
+	kotorRef.current = kotor && !lepas.current;
+	React.useEffect(() => {
+		perute.penjaga = (lanjut) => {
+			if (kotorRef.current && lanjut) setKeluar(() => lanjut);
+			return kotorRef.current;
+		};
+		return () => {
+			perute.penjaga = null;
+		};
+	}, []);
+	const mintaKembali = () => (kotor ? setKeluar(() => onBack) : onBack());
+	useKembali(true, mintaKembali);
 	React.useEffect(() => {
 		const data = formQuery.data;
 		if (!data) return;
-		setTitle(data.title);
-		setDescription(data.description ?? "");
-		setAudience(data.audience);
-		setRespondentRole(data.respondentRole);
-		setTargetScope(data.targetScope);
-		setLinkedComponent(data.linkedComponent);
-		setCycleNumber(String(data.cycleNumber));
-		setOpensAtLocal(toLocalInputValue(data.opensAt));
-		setClosesAtLocal(toLocalInputValue(data.closesAt));
-		setQuestions(
-			data.questions.map((q) => ({
-				localId: q.id,
-				kind: q.kind,
-				title: q.title,
-				description: q.description ?? "",
-				required: q.required,
-				options: q.options ?? [],
-			})),
-		);
+		const soal = data.questions.map((q) => ({
+			localId: q.id,
+			kind: q.kind,
+			title: q.title,
+			description: q.description ?? "",
+			required: q.required,
+			options: q.options ?? [],
+		}));
+		if (!kotorAtur || asal.current.simpanAtur) {
+			const nilai = [
+				data.title,
+				data.description ?? "",
+				data.audience,
+				data.respondentRole,
+				data.targetScope,
+				data.linkedComponent,
+				String(data.cycleNumber),
+				toLocalInputValue(data.opensAt),
+				toLocalInputValue(data.closesAt),
+			];
+			[
+				setTitle,
+				setDescription,
+				setAudience,
+				setRespondentRole,
+				setTargetScope,
+				setLinkedComponent,
+				setCycleNumber,
+				setOpensAtLocal,
+				setClosesAtLocal,
+			].forEach((atur, i) => atur(nilai[i]));
+			asal.current.atur = JSON.stringify(nilai);
+			asal.current.simpanAtur = false;
+		}
+		if (!kotorSoal || asal.current.simpanSoal) {
+			setQuestions(soal);
+			asal.current.soal = JSON.stringify(soal.map(({ localId, ...q }) => q));
+			asal.current.simpanSoal = false;
+		}
 	}, [formQuery.data]);
-
 	const updateMutation = useMutation(
 		trpc.penilaian.forms.update.mutationOptions(),
 	);
@@ -171,14 +251,12 @@ export function FormEditorPanel({
 	const deleteMutation = useMutation(
 		trpc.penilaian.forms.remove.mutationOptions(),
 	);
-
 	const busy =
 		updateMutation.isPending ||
 		saveQuestionsMutation.isPending ||
 		publishMutation.isPending ||
 		closeMutation.isPending ||
 		deleteMutation.isPending;
-
 	if (formQuery.isLoading) {
 		return (
 			<Card>
@@ -189,7 +267,6 @@ export function FormEditorPanel({
 			</Card>
 		);
 	}
-
 	const form = formQuery.data;
 	if (!form) {
 		return (
@@ -207,21 +284,18 @@ export function FormEditorPanel({
 			</Card>
 		);
 	}
-
 	const isDraft = form.status === "DRAFT";
 	const isPublished = form.status === "PUBLISHED";
 	const isClosed = form.status === "CLOSED";
 	const periodFinal = form.periodStatus === "FINAL";
 	const canEditSettings = !isClosed && !periodFinal;
 	const canEditQuestions = isDraft && !periodFinal;
-
 	const publicUrl =
 		form.publicToken && typeof window !== "undefined"
 			? `${window.location.origin}/f/${form.publicToken}`
 			: form.publicToken
 				? `/f/${form.publicToken}`
 				: null;
-
 	async function handleSaveSettings() {
 		try {
 			await updateMutation.mutateAsync({
@@ -239,15 +313,17 @@ export function FormEditorPanel({
 				opensAt: fromLocalInputValue(opensAtLocal),
 				closesAt: fromLocalInputValue(closesAtLocal),
 			});
+			asal.current.simpanAtur = true;
 			await queryClient.invalidateQueries({
 				queryKey: [["penilaian", "forms"]],
 			});
-			notify.success("Pengaturan formulir disimpan.");
+			notify.success("Sip, pengaturan formulir tersimpan.");
+			return true;
 		} catch (error) {
 			notify.error(formErrorMessage(error));
+			return false;
 		}
 	}
-
 	async function handleSaveQuestions() {
 		try {
 			await saveQuestionsMutation.mutateAsync({
@@ -263,28 +339,38 @@ export function FormEditorPanel({
 							: null,
 				})),
 			});
+			asal.current.simpanSoal = true;
 			await queryClient.invalidateQueries({
 				queryKey: [["penilaian", "forms"]],
 			});
-			notify.success(`${questions.length} pertanyaan berhasil disimpan.`);
+			notify.success(`Sip, ${questions.length} pertanyaan tersimpan.`);
+			return true;
 		} catch (error) {
 			notify.error(formErrorMessage(error));
+			return false;
 		}
 	}
-
 	async function handleLifecycleConfirm() {
 		if (!confirmAction) return;
 		try {
 			if (confirmAction === "publish") {
+				// Yang terbit harus sama dengan yang terlihat di layar.
+				if (
+					(kotorAtur && !(await handleSaveSettings())) ||
+					(kotorSoal && !(await handleSaveQuestions()))
+				)
+					return;
 				await publishMutation.mutateAsync({ formId });
-				notify.success("Formulir berhasil diterbitkan.");
+				notify.success("Formulirnya sudah tayang!");
 			} else if (confirmAction === "close") {
 				await closeMutation.mutateAsync({ formId });
-				notify.success("Formulir berhasil ditutup.");
+				notify.success("Formulir ditutup. Sampai jumpa di edisi berikutnya.");
 			} else if (confirmAction === "delete") {
 				await deleteMutation.mutateAsync({ formId });
 				notify.success("Draf formulir dihapus.");
 				setConfirmAction(null);
+				lepas.current = true;
+				kotorRef.current = false;
 				await queryClient.invalidateQueries({
 					queryKey: [["penilaian", "forms"]],
 				});
@@ -300,17 +386,15 @@ export function FormEditorPanel({
 			notify.error(formErrorMessage(error));
 		}
 	}
-
 	async function handleCopyLink() {
 		if (!publicUrl) return;
 		try {
 			await navigator.clipboard.writeText(publicUrl);
-			notify.success("Tautan publik disalin ke papan klip.");
+			notify.success("Tautan tersalin. Tinggal tempel!");
 		} catch {
-			notify.error("Gagal menyalin tautan.");
+			notify.error("Tautannya belum tersalin. Coba lagi, ya.");
 		}
 	}
-
 	async function handleShareLink() {
 		if (!publicUrl) return;
 		if (typeof navigator !== "undefined" && "share" in navigator) {
@@ -326,7 +410,6 @@ export function FormEditorPanel({
 		}
 		await handleCopyLink();
 	}
-
 	function addQuestion(kind: FormQuestionKind = "SCALE_5") {
 		if (questions.length >= MAX_QUESTIONS) {
 			notify.error(`Maksimal ${MAX_QUESTIONS} pertanyaan per formulir.`);
@@ -344,26 +427,10 @@ export function FormEditorPanel({
 			},
 		]);
 	}
-
-	function moveQuestion(index: number, delta: -1 | 1) {
-		setQuestions((prev) => {
-			const nextIdx = index + delta;
-			if (nextIdx < 0 || nextIdx >= prev.length) return prev;
-			const copy = [...prev];
-			const current = copy[index];
-			const swap = copy[nextIdx];
-			if (!current || !swap) return prev;
-			copy[index] = swap;
-			copy[nextIdx] = current;
-			return copy;
-		});
-	}
-
 	const scaleCount = questions.filter((q) => q.kind === "SCALE_5").length;
 	const isExternalComponent = linkedComponent === "EXTERNAL_ASUS_DITMAWA";
 	const templateCount =
 		templateCountInput ?? (isExternalComponent ? "10" : "20");
-
 	function loadScaleTemplate() {
 		const count = Number(templateCount);
 		if (!Number.isInteger(count) || count < 1 || count > MAX_QUESTIONS) {
@@ -378,9 +445,23 @@ export function FormEditorPanel({
 		);
 		notify.success(`Kerangka ${count} pertanyaan skala dimuat.`);
 	}
-
 	return (
 		<div className="flex flex-col gap-5" data-testid="form-editor-panel">
+			<Dialog
+				open={keluar !== null}
+				onOpenChange={(o) => !o && setKeluar(null)}
+				title="Yakin pergi tanpa menyimpan?"
+				description="Perubahan yang belum disimpan bakal hilang."
+				cancelLabel="Lanjut mengedit"
+				confirmLabel="Keluar"
+				confirmTone="danger"
+				onConfirm={() => {
+					lepas.current = true;
+					kotorRef.current = false;
+					setKeluar(null);
+					setTimeout(keluar, 150);
+				}}
+			/>
 			<div className="flex flex-col gap-2">
 				<Button
 					type="button"
@@ -388,7 +469,7 @@ export function FormEditorPanel({
 					size="sm"
 					className="self-start"
 					leadingIcon={<CaretLeft size={16} />}
-					onClick={onBack}
+					onClick={mintaKembali}
 				>
 					Daftar formulir
 				</Button>
@@ -439,7 +520,7 @@ export function FormEditorPanel({
 									{
 										label: "Hapus draf",
 										icon: <Trash size={18} />,
-										tone: "danger" as const,
+										tone: "danger",
 										testId: "form-delete-draft-btn",
 										onSelect: () => setConfirmAction("delete"),
 									},
@@ -454,6 +535,7 @@ export function FormEditorPanel({
 					>
 						{isPublished ? "Terbit" : isDraft ? "Draf" : "Tutup"}
 					</Badge>
+					{kotor && <Badge tone="warning">Belum disimpan</Badge>}
 					<span className="rs-text-meta text-[var(--rs-ink-muted)]">
 						{form.audience === "EXTERNAL"
 							? "Publik, tanpa login"
@@ -461,7 +543,6 @@ export function FormEditorPanel({
 					</span>
 				</div>
 			</div>
-
 			{publicUrl && (
 				<Card padding="default">
 					<p className="rs-text-caption text-[var(--rs-ink-muted)]">
@@ -475,368 +556,375 @@ export function FormEditorPanel({
 					</p>
 				</Card>
 			)}
-
-			<Segmented
-				ariaLabel="Mode pengelolaan formulir"
-				value={subTab}
-				onValueChange={(next) =>
-					setSubTab(next as "editor" | "preview" | "results")
-				}
-				options={[
-					{
-						value: "editor",
-						label: "Susun",
-						testId: "form-subtab-editor",
-					},
-					{
-						value: "preview",
-						label: "Pratinjau",
-						testId: "form-subtab-preview",
-					},
-					{
-						value: "results",
-						label: "Hasil",
-						testId: "form-subtab-results",
-					},
-				]}
+			<TabIkon
+				label="Mode pengelolaan formulir"
+				pilihan={TAB}
+				nilai={subTab}
+				ubah={setSubTab}
 			/>
-
-			{subTab === "editor" && (
-				<div className="flex flex-col gap-5">
-					<Card as="section" aria-label="Pengaturan formulir">
-						<CardHeader title="Identitas & jadwal formulir">
-							<p className="rs-text-support mt-1 text-[var(--rs-ink-muted)]">
-								{isPublished
-									? "Setelah terbit, hanya judul, deskripsi, dan waktu tutup yang dapat diubah."
-									: "Tentukan audiens, cakupan target, komponen tertaut, dan rentang buka–tutup."}
-							</p>
-						</CardHeader>
-						<CardBody className="flex flex-col gap-4 pt-0">
-							<TextField
-								id="edit-form-title"
-								label="Judul formulir"
-								value={title}
-								disabled={!canEditSettings}
-								onChange={(e) => setTitle(e.target.value)}
-								data-testid="edit-form-title"
-							/>
-							<TextAreaField
-								id="edit-form-desc"
-								label="Deskripsi (opsional)"
-								rows={2}
-								value={description}
-								disabled={!canEditSettings}
-								onChange={(e) => setDescription(e.target.value)}
-							/>
-
-							<div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-								<SelectField
-									id="edit-form-audience"
-									label="Audiens"
-									value={audience}
-									disabled={!isDraft}
-									onChange={(e) => {
-										const next = e.target.value as Audience;
-										setAudience(next);
-										if (next === "SR") setRespondentRole("SR");
-										else if (respondentRole === "SR") setRespondentRole("MABA");
-									}}
-									options={[
-										{ value: "SR", label: "Internal SR (wajib login)" },
-										{
-											value: "EXTERNAL",
-											label: "Eksternal (tautan publik tanpa login)",
-										},
-									]}
-								/>
-								<SelectField
-									id="edit-form-role"
-									label="Peran responden"
-									value={respondentRole}
-									disabled={!isDraft}
-									onChange={(e) =>
-										setRespondentRole(e.target.value as RespondentRole)
-									}
-									options={
-										audience === "SR"
-											? [{ value: "SR", label: "Sesama SR" }]
-											: [
-													{ value: "MABA", label: "Mahasiswa Baru (Maba)" },
-													{ value: "ASUS", label: "Asrama / ASUS" },
-													{ value: "DITMAWA", label: "Ditmawa" },
-													{ value: "KKA", label: "KKA" },
-													{ value: "HELP_DESK", label: "Help Desk" },
-												]
-									}
-								/>
-								<SelectField
-									id="edit-form-scope"
-									label="Cakupan target SR"
-									value={targetScope}
-									disabled={!isDraft}
-									onChange={(e) =>
-										setTargetScope(e.target.value as TargetScope)
-									}
-									options={[
-										{ value: "BUILDING", label: "SR segedung" },
-										...(audience === "SR"
-											? [{ value: "DEPARTMENT", label: "SR sedepartemen" }]
-											: []),
-										{ value: "ALL", label: "Semua SR aktif" },
-									]}
-								/>
-								<SelectField
-									id="edit-form-component"
-									label="Komponen tertaut ke rekap"
-									value={linkedComponent}
-									disabled={!isDraft}
-									onChange={(e) =>
-										setLinkedComponent(e.target.value as LinkedComponent)
-									}
-									options={[
-										{ value: "NONE", label: "Tidak ditautkan (survei lepas)" },
-										{
-											value: "SR_MABA",
-											label: "GForm SR/Maba (50%)",
-										},
-										{
-											value: "EXTERNAL_ASUS_DITMAWA",
-											label: "Evaluasi eksternal (di luar nilai total)",
-										},
-									]}
-								/>
-								<TextField
-									id="edit-form-opens"
-									label="Waktu buka (WIB)"
-									type="datetime-local"
-									value={opensAtLocal}
-									disabled={!isDraft}
-									onChange={(e) => setOpensAtLocal(e.target.value)}
-								/>
-								<TextField
-									id="edit-form-closes"
-									label="Waktu tutup (WIB)"
-									type="datetime-local"
-									value={closesAtLocal}
-									disabled={!canEditSettings}
-									onChange={(e) => setClosesAtLocal(e.target.value)}
-								/>
-							</div>
-
-							<div className="flex items-center justify-between gap-3">
-								<div className="w-32">
+			<div key={subTab} className="k-dua-penuh" data-arah={arah}>
+				{subTab === "editor" && (
+					<div className="k-situs-meja">
+						<aside className="k-situs-samping k-samping-dulu @container">
+							<Card as="section" aria-label="Pengaturan formulir">
+								<CardHeader title={"Identitas & jadwal formulir"}>
+									{isPublished && (
+										<p className="rs-text-support mt-1 text-[var(--rs-ink-muted)]">
+											Setelah terbit, hanya judul, deskripsi, dan waktu tutup
+											yang bisa diubah.
+										</p>
+									)}
+								</CardHeader>
+								<CardBody className="flex flex-col gap-4 pt-0">
 									<TextField
-										id="edit-form-cycle"
-										label="Siklus ke-"
-										type="number"
-										min={1}
-										max={12}
-										value={cycleNumber}
-										disabled={!isDraft}
-										onChange={(e) => setCycleNumber(e.target.value)}
+										id="edit-form-title"
+										label="Judul formulir"
+										value={title}
+										disabled={!canEditSettings}
+										onChange={(e) => setTitle(e.target.value)}
+										data-testid="edit-form-title"
 									/>
-								</div>
-								{canEditSettings && (
-									<Button
-										type="button"
-										variant="secondary"
-										loading={updateMutation.isPending}
-										data-testid="save-form-settings-btn"
-										onClick={() => void handleSaveSettings()}
-									>
-										Simpan pengaturan
-									</Button>
-								)}
-							</div>
-						</CardBody>
-					</Card>
-
-					<Card as="section" aria-label="Daftar pertanyaan formulir">
-						<CardHeader
-							title={`Pertanyaan (${questions.length}/${MAX_QUESTIONS})`}
-							action={
-								<Badge tone="neutral">
-									<span className="rs-tabular">{scaleCount} skala</span>
-								</Badge>
-							}
-						>
-							<p className="rs-text-support mt-1 text-[var(--rs-ink-muted)]">
-								Jumlah soal bebas, hingga {MAX_QUESTIONS}. Nilai setiap respons
-								dihitung ke skala 100. Membuat kerangka mengganti daftar soal di
-								bawah.
-							</p>
-						</CardHeader>
-						<CardBody className="flex flex-col gap-4 pt-0">
-							{canEditQuestions && (
-								<div className="flex flex-wrap items-end gap-2">
-									<div className="w-36">
+									<TextAreaField
+										id="edit-form-desc"
+										label="Deskripsi (opsional)"
+										rows={2}
+										value={description}
+										disabled={!canEditSettings}
+										onChange={(e) => setDescription(e.target.value)}
+									/>
+									<div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+										<SelectField
+											id="edit-form-audience"
+											label="Audiens"
+											value={audience}
+											disabled={!isDraft}
+											onChange={(e) => {
+												const next = e.target.value;
+												setAudience(next);
+												if (next === "SR") setRespondentRole("SR");
+												else if (respondentRole === "SR")
+													setRespondentRole("MABA");
+											}}
+											options={[
+												{ value: "SR", label: "Internal SR (wajib login)" },
+												{
+													value: "EXTERNAL",
+													label: "Eksternal (tautan publik tanpa login)",
+												},
+											]}
+										/>
+										<SelectField
+											id="edit-form-role"
+											label="Peran responden"
+											value={respondentRole}
+											disabled={!isDraft}
+											onChange={(e) => setRespondentRole(e.target.value)}
+											options={
+												audience === "SR"
+													? [{ value: "SR", label: "Sesama SR" }]
+													: [
+															{ value: "MABA", label: "Mahasiswa Baru (Maba)" },
+															{ value: "ASUS", label: "Asrama / ASUS" },
+															{ value: "DITMAWA", label: "Ditmawa" },
+															{ value: "KKA", label: "KKA" },
+															{ value: "HELP_DESK", label: "Help Desk" },
+														]
+											}
+										/>
+										<SelectField
+											id="edit-form-scope"
+											label="Cakupan target SR"
+											value={targetScope}
+											disabled={!isDraft}
+											onChange={(e) => setTargetScope(e.target.value)}
+											options={[
+												{ value: "BUILDING", label: "SR segedung" },
+												...(audience === "SR"
+													? [{ value: "DEPARTMENT", label: "SR sedepartemen" }]
+													: []),
+												{ value: "ALL", label: "Semua SR aktif" },
+											]}
+										/>
+										<SelectField
+											id="edit-form-component"
+											label="Komponen tertaut ke rekap"
+											value={linkedComponent}
+											disabled={!isDraft}
+											onChange={(e) => setLinkedComponent(e.target.value)}
+											options={[
+												{
+													value: "NONE",
+													label: "Tidak ditautkan (survei lepas)",
+												},
+												{
+													value: "SR_MABA",
+													label: "GForm SR/Maba (50%)",
+												},
+												{
+													value: "EXTERNAL_ASUS_DITMAWA",
+													label: "Evaluasi eksternal (di luar nilai total)",
+												},
+											]}
+										/>
 										<TextField
-											id="template-scale-count"
-											label="Jumlah soal skala"
-											type="number"
-											min={1}
-											max={MAX_QUESTIONS}
-											value={templateCount}
-											data-testid="template-scale-count-input"
-											onChange={(e) => setTemplateCountInput(e.target.value)}
+											id="edit-form-opens"
+											label="Waktu buka (WIB)"
+											type="datetime-local"
+											value={opensAtLocal}
+											disabled={!isDraft}
+											onChange={(e) => setOpensAtLocal(e.target.value)}
+										/>
+										<TextField
+											id="edit-form-closes"
+											label="Waktu tutup (WIB)"
+											type="datetime-local"
+											value={closesAtLocal}
+											disabled={!canEditSettings}
+											onChange={(e) => setClosesAtLocal(e.target.value)}
 										/>
 									</div>
-									<Button
-										type="button"
-										size="sm"
-										variant="secondary"
-										leadingIcon={<Sparkle size={16} />}
-										data-testid="template-scale-btn"
-										onClick={loadScaleTemplate}
-									>
-										Buat kerangka
-									</Button>
-									<Button
-										type="button"
-										size="sm"
-										variant="ghost"
-										leadingIcon={<Plus size={16} />}
-										data-testid="add-question-btn"
-										onClick={() => addQuestion("SCALE_5")}
-									>
-										Tambah pertanyaan
-									</Button>
-								</div>
-							)}
-
-							{questions.length === 0 ? (
-								<p className="rs-text-support text-[var(--rs-ink-muted)]">
-									Belum ada pertanyaan. Klik "Tambah pertanyaan" atau "Buat
-									kerangka".
+									<div className="flex items-center justify-between gap-3">
+										<div className="w-32">
+											<TextField
+												id="edit-form-cycle"
+												label="Siklus ke-"
+												type="number"
+												min={1}
+												max={12}
+												value={cycleNumber}
+												disabled={!isDraft}
+												onChange={(e) => setCycleNumber(e.target.value)}
+											/>
+										</div>
+										{canEditSettings && (
+											<Button
+												type="button"
+												variant="secondary"
+												loading={updateMutation.isPending}
+												data-testid="save-form-settings-btn"
+												onClick={() => void handleSaveSettings()}
+											>
+												Simpan pengaturan
+											</Button>
+										)}
+									</div>
+								</CardBody>
+							</Card>
+						</aside>
+						<Card as="section" aria-label="Daftar pertanyaan formulir">
+							<CardHeader
+								title={`Pertanyaan (${questions.length}/${MAX_QUESTIONS})`}
+								action={
+									<Badge tone="neutral">
+										<span className="rs-tabular">
+											{scaleCount}
+											{" skala"}
+										</span>
+									</Badge>
+								}
+							>
+								<p className="rs-text-support mt-1 text-[var(--rs-ink-muted)]">
+									{"Jumlah soal bebas, hingga "}
+									{MAX_QUESTIONS}. Nilai setiap respons dihitung ke skala 100.
+									Membuat kerangka mengganti daftar soal di bawah.
 								</p>
-							) : (
-								<div className="flex flex-col gap-3">
-									{questions.map((q, index) => (
-										<div
-											key={q.localId}
-											data-testid={`builder-question-${index}`}
-											className="rounded-rs-md bg-[var(--rs-glass-bg-thick)] p-3.5 shadow-[var(--rs-glass-highlight),var(--rs-shadow-1)]"
+							</CardHeader>
+							<CardBody className="flex flex-col gap-4 pt-0">
+								{canEditQuestions && (
+									<div className="flex flex-wrap items-end gap-2">
+										<div className="w-36">
+											<TextField
+												id="template-scale-count"
+												label="Jumlah soal skala"
+												type="number"
+												min={1}
+												max={MAX_QUESTIONS}
+												value={templateCount}
+												data-testid="template-scale-count-input"
+												onChange={(e) => setTemplateCountInput(e.target.value)}
+											/>
+										</div>
+										<Button
+											type="button"
+											size="sm"
+											variant="secondary"
+											leadingIcon={<Sparkle size={16} />}
+											data-testid="template-scale-btn"
+											onClick={loadScaleTemplate}
 										>
-											<div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-												<p className="rs-text-title rs-tabular text-[var(--rs-ink)]">
-													Pertanyaan {index + 1}
-												</p>
-												{canEditQuestions && (
-													<ActionMenu
-														label={`Aksi pertanyaan ${index + 1}`}
-														items={[
-															{
-																label: "Naikkan",
-																icon: <ArrowUp size={18} />,
-																disabled: index === 0,
-																onSelect: () => moveQuestion(index, -1),
-															},
-															{
-																label: "Turunkan",
-																icon: <ArrowDown size={18} />,
-																disabled: index === questions.length - 1,
-																onSelect: () => moveQuestion(index, 1),
-															},
-															{
-																label: "Hapus pertanyaan",
-																icon: <Trash size={18} />,
-																tone: "danger",
-																onSelect: () =>
-																	setQuestions((prev) =>
-																		prev.filter((_, i) => i !== index),
+											Buat kerangka
+										</Button>
+										<Button
+											type="button"
+											size="sm"
+											variant="ghost"
+											leadingIcon={<Plus size={16} />}
+											data-testid="add-question-btn"
+											onClick={() => addQuestion("SCALE_5")}
+										>
+											Tambah pertanyaan
+										</Button>
+									</div>
+								)}
+								{questions.length === 0 ? (
+									<p className="rs-text-support text-[var(--rs-ink-muted)]">
+										{
+											'Belum ada pertanyaan. Klik "Tambah pertanyaan" atau "Buat kerangka".'
+										}
+									</p>
+								) : (
+									<Urutkan
+										items={questions}
+										kunci={(q) => q.localId}
+										nama={(q, i) => q.title || `Pertanyaan ${i + 1}`}
+										onUbah={setQuestions}
+										label="Urutan pertanyaan"
+										className="k-soal"
+									>
+										{(q, index, pegangan) => (
+											<div
+												data-testid={`builder-question-${index}`}
+												onPointerDown={
+													canEditQuestions
+														? undefined
+														: (e) => e.stopPropagation()
+												}
+												className="rounded-rs-md bg-[var(--rs-glass-bg-thick)] p-3.5 shadow-[var(--rs-glass-highlight),var(--rs-shadow-1)]"
+											>
+												<div className="mb-3 flex items-center gap-2">
+													{canEditQuestions && pegangan}
+													<p className="rs-text-title rs-tabular text-[var(--rs-ink)]">
+														{"Pertanyaan "}
+														{index + 1}
+													</p>
+													{canEditQuestions && (
+														<ActionMenu
+															label={`Aksi pertanyaan ${index + 1}`}
+															items={[
+																{
+																	label: "Hapus pertanyaan",
+																	icon: <Trash size={18} />,
+																	tone: "danger",
+																	onSelect: () =>
+																		setQuestions((prev) =>
+																			prev.filter((_, i) => i !== index),
+																		),
+																},
+															]}
+														/>
+													)}
+												</div>
+												<div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+													<div className="sm:col-span-2">
+														<TextField
+															id={`q-title-${index}`}
+															label="Teks pertanyaan"
+															value={q.title}
+															disabled={!canEditQuestions}
+															onChange={(e) =>
+																setQuestions((prev) =>
+																	prev.map((item, i) =>
+																		i === index
+																			? { ...item, title: e.target.value }
+																			: item,
 																	),
-															},
-														]}
-													/>
-												)}
-											</div>
-
-											<div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-												<div className="sm:col-span-2">
-													<TextField
-														id={`q-title-${index}`}
-														label="Teks pertanyaan"
-														value={q.title}
+																)
+															}
+														/>
+													</div>
+													<SelectField
+														id={`q-kind-${index}`}
+														label="Jenis"
+														value={q.kind}
 														disabled={!canEditQuestions}
-														onChange={(e) =>
+														onChange={(e) => {
+															const nextKind = e.target.value;
 															setQuestions((prev) =>
 																prev.map((item, i) =>
 																	i === index
-																		? { ...item, title: e.target.value }
+																		? {
+																				...item,
+																				kind: nextKind,
+																				options:
+																					nextKind === "CHOICE" &&
+																					item.options.length < 2
+																						? ["Opsi 1", "Opsi 2"]
+																						: item.options,
+																			}
 																		: item,
 																),
-															)
-														}
+															);
+														}}
+														options={[
+															{ value: "SCALE_5", label: "Skala 1–5" },
+															{ value: "CHOICE", label: "Pilihan tunggal" },
+															{ value: "SHORT_TEXT", label: "Teks pendek" },
+															{ value: "PARAGRAPH", label: "Paragraf" },
+														]}
 													/>
 												</div>
-												<SelectField
-													id={`q-kind-${index}`}
-													label="Jenis"
-													value={q.kind}
-													disabled={!canEditQuestions}
-													onChange={(e) => {
-														const nextKind = e.target.value as FormQuestionKind;
-														setQuestions((prev) =>
-															prev.map((item, i) =>
-																i === index
-																	? {
-																			...item,
-																			kind: nextKind,
-																			options:
-																				nextKind === "CHOICE" &&
-																				item.options.length < 2
-																					? ["Opsi 1", "Opsi 2"]
-																					: item.options,
+												{q.kind === "CHOICE" && (
+													<div className="mt-3 flex flex-col gap-2">
+														<p className="rs-text-caption text-[var(--rs-ink-muted)]">
+															Opsi pilihan (minimal 2, maks. 10)
+														</p>
+														{q.options.map((opt, optIdx) => (
+															<div
+																key={`${q.localId}-opt-${optIdx}`}
+																className="flex items-center gap-2"
+															>
+																<div className="flex-1">
+																	<TextField
+																		id={`q-${index}-opt-${optIdx}`}
+																		label={`Opsi ${optIdx + 1}`}
+																		value={opt}
+																		disabled={!canEditQuestions}
+																		onChange={(e) =>
+																			setQuestions((prev) =>
+																				prev.map((item, i) =>
+																					i === index
+																						? {
+																								...item,
+																								options: item.options.map(
+																									(o, oi) =>
+																										oi === optIdx
+																											? e.target.value
+																											: o,
+																								),
+																							}
+																						: item,
+																				),
+																			)
 																		}
-																	: item,
-															),
-														);
-													}}
-													options={[
-														{ value: "SCALE_5", label: "Skala 1–5" },
-														{ value: "CHOICE", label: "Pilihan tunggal" },
-														{ value: "SHORT_TEXT", label: "Teks pendek" },
-														{ value: "PARAGRAPH", label: "Paragraf" },
-													]}
-												/>
-											</div>
-
-											{q.kind === "CHOICE" && (
-												<div className="mt-3 flex flex-col gap-2">
-													<p className="rs-text-caption text-[var(--rs-ink-muted)]">
-														Opsi pilihan (minimal 2, maks. 10)
-													</p>
-													{q.options.map((opt, optIdx) => (
-														<div
-															key={`${q.localId}-opt-${optIdx}`}
-															className="flex items-center gap-2"
-														>
-															<div className="flex-1">
-																<TextField
-																	id={`q-${index}-opt-${optIdx}`}
-																	label={`Opsi ${optIdx + 1}`}
-																	value={opt}
-																	disabled={!canEditQuestions}
-																	onChange={(e) =>
-																		setQuestions((prev) =>
-																			prev.map((item, i) =>
-																				i === index
-																					? {
-																							...item,
-																							options: item.options.map(
-																								(o, oi) =>
-																									oi === optIdx
-																										? e.target.value
-																										: o,
-																							),
-																						}
-																					: item,
-																			),
-																		)
-																	}
-																/>
+																	/>
+																</div>
+																{canEditQuestions && q.options.length > 2 && (
+																	<Button
+																		type="button"
+																		size="sm"
+																		variant="ghost"
+																		onClick={() =>
+																			setQuestions((prev) =>
+																				prev.map((item, i) =>
+																					i === index
+																						? {
+																								...item,
+																								options: item.options.filter(
+																									(_, oi) => oi !== optIdx,
+																								),
+																							}
+																						: item,
+																				),
+																			)
+																		}
+																	>
+																		<Trash size={15} />
+																	</Button>
+																)}
 															</div>
-															{canEditQuestions && q.options.length > 2 && (
+														))}
+														{canEditQuestions && q.options.length < 10 && (
+															<div>
 																<Button
 																	type="button"
 																	size="sm"
@@ -847,127 +935,101 @@ export function FormEditorPanel({
 																				i === index
 																					? {
 																							...item,
-																							options: item.options.filter(
-																								(_, oi) => oi !== optIdx,
-																							),
+																							options: [
+																								...item.options,
+																								`Opsi ${item.options.length + 1}`,
+																							],
 																						}
 																					: item,
 																			),
 																		)
 																	}
 																>
-																	<Trash size={15} />
+																	Tambah opsi
 																</Button>
-															)}
-														</div>
-													))}
-													{canEditQuestions && q.options.length < 10 && (
-														<div>
-															<Button
-																type="button"
-																size="sm"
-																variant="ghost"
-																onClick={() =>
-																	setQuestions((prev) =>
-																		prev.map((item, i) =>
-																			i === index
-																				? {
-																						...item,
-																						options: [
-																							...item.options,
-																							`Opsi ${item.options.length + 1}`,
-																						],
-																					}
-																				: item,
-																		),
-																	)
-																}
-															>
-																Tambah opsi
-															</Button>
-														</div>
-													)}
+															</div>
+														)}
+													</div>
+												)}
+												<div className="mt-3 flex items-center gap-2">
+													<Chip
+														selected={q.required}
+														disabled={!canEditQuestions}
+														onClick={() =>
+															setQuestions((prev) =>
+																prev.map((item, i) =>
+																	i === index
+																		? { ...item, required: !item.required }
+																		: item,
+																),
+															)
+														}
+													>
+														{q.required ? "Wajib diisi" : "Opsional"}
+													</Chip>
 												</div>
-											)}
-
-											<div className="mt-3 flex items-center gap-2">
-												<Chip
-													selected={q.required}
-													disabled={!canEditQuestions}
-													onClick={() =>
-														setQuestions((prev) =>
-															prev.map((item, i) =>
-																i === index
-																	? { ...item, required: !item.required }
-																	: item,
-															),
-														)
-													}
-												>
-													{q.required ? "Wajib diisi" : "Opsional"}
-												</Chip>
 											</div>
-										</div>
-									))}
-								</div>
+										)}
+									</Urutkan>
+								)}
+								{canEditQuestions && (
+									<div className="flex justify-end">
+										<Button
+											type="button"
+											variant="primary"
+											loading={saveQuestionsMutation.isPending}
+											data-testid="save-form-questions-btn"
+											onClick={() => void handleSaveQuestions()}
+										>
+											Simpan pertanyaan
+										</Button>
+									</div>
+								)}
+							</CardBody>
+						</Card>
+					</div>
+				)}
+				{subTab === "preview" && (
+					<Card
+						className="mx-auto w-full max-w-3xl"
+						as="section"
+						aria-label="Pratinjau formulir"
+					>
+						<CardHeader title={title || form.title}>
+							{description && (
+								<p className="rs-text-support mt-1 text-[var(--rs-ink-muted)]">
+									{description}
+								</p>
 							)}
-
-							{canEditQuestions && (
-								<div className="flex justify-end">
-									<Button
-										type="button"
-										variant="primary"
-										loading={saveQuestionsMutation.isPending}
-										data-testid="save-form-questions-btn"
-										onClick={() => void handleSaveQuestions()}
-									>
-										Simpan pertanyaan
-									</Button>
-								</div>
+						</CardHeader>
+						<CardBody className="pt-0">
+							{questions.length === 0 ? (
+								<p className="rs-text-support text-[var(--rs-ink-muted)]">
+									Belum ada pertanyaan untuk ditampilkan pada pratinjau.
+								</p>
+							) : (
+								<QuestionRenderer
+									questions={questions.map((q) => ({
+										id: q.localId,
+										kind: q.kind,
+										title: q.title || "Pertanyaan tanpa judul",
+										description: q.description || null,
+										required: q.required,
+										options: q.kind === "CHOICE" ? q.options : null,
+									}))}
+									answers={previewAnswers}
+									onChange={(qid, val) =>
+										setPreviewAnswers((prev) => ({ ...prev, [qid]: val }))
+									}
+								/>
 							)}
 						</CardBody>
 					</Card>
-				</div>
-			)}
-
-			{subTab === "preview" && (
-				<Card as="section" aria-label="Pratinjau formulir">
-					<CardHeader title={title || form.title}>
-						{description && (
-							<p className="rs-text-support mt-1 text-[var(--rs-ink-muted)]">
-								{description}
-							</p>
-						)}
-					</CardHeader>
-					<CardBody className="pt-0">
-						{questions.length === 0 ? (
-							<p className="rs-text-support text-[var(--rs-ink-muted)]">
-								Belum ada pertanyaan untuk ditampilkan pada pratinjau.
-							</p>
-						) : (
-							<QuestionRenderer
-								questions={questions.map((q) => ({
-									id: q.localId,
-									kind: q.kind,
-									title: q.title || "Pertanyaan tanpa judul",
-									description: q.description || null,
-									required: q.required,
-									options: q.kind === "CHOICE" ? q.options : null,
-								}))}
-								answers={previewAnswers}
-								onChange={(qid, val) =>
-									setPreviewAnswers((prev) => ({ ...prev, [qid]: val }))
-								}
-							/>
-						)}
-					</CardBody>
-				</Card>
-			)}
-
-			{subTab === "results" && (
-				<FormResultsPanel formId={formId} periodFinal={periodFinal} />
-			)}
-
+				)}
+				{subTab === "results" && (
+					<FormResultsPanel formId={formId} periodFinal={periodFinal} />
+				)}
+			</div>
 			<Dialog
 				open={Boolean(confirmAction)}
 				onOpenChange={(open) => {

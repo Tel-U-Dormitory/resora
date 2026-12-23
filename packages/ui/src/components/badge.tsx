@@ -1,9 +1,18 @@
+"use client";
+
 import { cn } from "@resora/ui/lib/utils";
 import { cva, type VariantProps } from "class-variance-authority";
 import type * as React from "react";
 
+export interface BadgeProps
+	extends React.HTMLAttributes<HTMLSpanElement>,
+		VariantProps<typeof badgeVariants> {
+	showDot?: boolean;
+	icon?: React.ReactNode;
+}
+
 /**
- * Unified cross-module status badge (05 §1.3 & §6).
+ * Unified cross-module status badge.
  * Height 24px, radius full, 6px status dot + footnote label.
  */
 export const badgeVariants = cva(
@@ -38,13 +47,6 @@ const dotVariants = cva("size-1.5 shrink-0 rounded-rs-full", {
 		tone: "neutral",
 	},
 });
-
-export interface BadgeProps
-	extends React.HTMLAttributes<HTMLSpanElement>,
-		VariantProps<typeof badgeVariants> {
-	showDot?: boolean;
-	icon?: React.ReactNode;
-}
 
 export function Badge({
 	tone,

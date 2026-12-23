@@ -18,45 +18,47 @@ import { EmptyState } from "@resora/ui/components/empty-state";
 import { TextAreaField, TextField } from "@resora/ui/components/field";
 import { ListPreview } from "@resora/ui/components/list-preview";
 import { ListRow } from "@resora/ui/components/list-row";
-import { LoadingBar } from "@resora/ui/components/loading-bar";
-import { ModuleHeader } from "@resora/ui/components/module-header";
 import { SearchFilterBar } from "@resora/ui/components/search-filter-bar";
 import { SectionCard } from "@resora/ui/components/section-card";
+import { Segmented } from "@resora/ui/components/segmented";
 import { Sheet } from "@resora/ui/components/sheet";
-import { Skeleton } from "@resora/ui/components/skeleton";
 import { StatusDot } from "@resora/ui/components/status-dot";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import type { Route } from "next";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import * as React from "react";
+import { IsiModul } from "@/components/pola/isi-modul";
+import { IsiCadangan } from "@/components/pola/lapor";
 import { useAccess } from "@/components/providers";
-import { adminErrorMessage } from "@/lib/admin-errors";
-import { notify } from "@/lib/notify";
-import { hasPermission } from "@/lib/rbac";
-import { trpc } from "@/utils/trpc";
 import {
 	BonusCard,
-	type BonusDraft,
 	BonusField,
 	BonusSheet,
 	parseBonus,
-} from "./bonus-fields";
+} from "@/features/committee/bonus-fields";
 import {
 	AddMembersSheet,
-	type CommitteeMember,
 	MemberSheet,
-} from "./member-sheets";
+} from "@/features/committee/member-sheets";
+import { adminErrorMessage } from "@/lib/admin-errors";
+import { useRouter } from "@/lib/navigasi";
+import { notify } from "@/lib/notify";
+import { hasPermission } from "@/lib/rbac";
+import { trpc } from "@/utils/trpc";
+import type { BonusDraft } from "./bonus-fields";
+import type { CommitteeMember } from "./member-sheets";
 
 type View = "divisi" | "anggota";
 
 /** Anggota yang tampil per kartu divisi sebelum "Lihat n lainnya". */
 const MEMBER_PREVIEW = 3;
+
 /** Kolom cari anggota muncul bila anggota lebih dari ini. */
 const SEARCH_THRESHOLD = 8;
 
 export function CommitteeDetail({
 	committeeId,
 	onLoadedName,
+	tutup,
 }: {
 	committeeId: string;
 	onLoadedName?: (name: string) => void;
@@ -78,7 +80,6 @@ export function CommitteeDetail({
 		if (data?.name) onLoadedName?.(data.name);
 	}, [data?.name, onLoadedName]);
 	const refresh = () => queryClient.invalidateQueries();
-
 	const update = useMutation(trpc.committee.update.mutationOptions());
 	const updateBonus = useMutation(trpc.committee.updateBonus.mutationOptions());
 	const remove = useMutation(trpc.committee.delete.mutationOptions());
@@ -98,7 +99,6 @@ export function CommitteeDetail({
 	const removeMember = useMutation(
 		trpc.committee.removeMember.mutationOptions(),
 	);
-
 	const [editOpen, setEditOpen] = React.useState(false);
 	const [name, setName] = React.useState("");
 	const [description, setDescription] = React.useState("");
@@ -125,7 +125,6 @@ export function CommitteeDetail({
 		null,
 	);
 	const [error, setError] = React.useState<string | null>(null);
-
 	/** Menjalankan aksi; galat tampil di lembar yang terbuka, atau sebagai toast. */
 	async function run(
 		action: () => Promise<unknown>,
@@ -145,43 +144,24 @@ export function CommitteeDetail({
 			return false;
 		}
 	}
-
 	function setView(next: View) {
 		const params = new URLSearchParams(searchParams.toString());
 		if (next === "divisi") params.delete("tampil");
 		else params.set("tampil", next);
 		const qs = params.toString();
-		router.replace((qs ? `${pathname}?${qs}` : pathname) as Route, {
+		router.replace(qs ? `${pathname}?${qs}` : pathname, {
 			scroll: false,
 		});
 	}
-
-	if (detail.isLoading)
-		return (
-			<Card className="flex flex-col gap-4" data-testid="screen-KEL-02">
-				<LoadingBar label="Memuat anggota kepanitiaan" />
-				<div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-					<Skeleton className="h-40" />
-					<Skeleton className="h-40" />
-				</div>
-			</Card>
-		);
 	if (!data)
 		return (
-			<EmptyState
-				title="Kepanitiaan tidak ditemukan"
-				description="Mungkin sudah dihapus. Kembali ke daftar kepanitiaan."
-				action={
-					<Button
-						variant="secondary"
-						onClick={() => router.push("/kelola/kepanitiaan" as Route)}
-					>
-						Ke daftar
-					</Button>
-				}
+			<IsiCadangan
+				query={detail}
+				art="/assets/tile-jabatan.svg"
+				tutup={tutup}
+				judul="Kepanitiaan"
 			/>
 		);
-
 	const positionRank = new Map(
 		data.positionCatalog.map((p, index) => [p.code, index]),
 	);
@@ -206,7 +186,6 @@ export function CommitteeDetail({
 	const usedPositions = data.positionCatalog.filter((p) =>
 		members.some((m) => m.positionCode === p.code),
 	);
-
 	const term = search.trim().toLowerCase();
 	const showSearch = members.length > SEARCH_THRESHOLD || term.length > 0;
 	const filtered = members.filter(
@@ -222,7 +201,6 @@ export function CommitteeDetail({
 				m.positionCode === positionFilter),
 	);
 	const flatList = view === "anggota" || term.length > 0;
-
 	function openAdd(divisionId?: string) {
 		setError(null);
 		setAddDivision(divisionId ?? data?.divisions[0]?.id ?? "");
@@ -232,7 +210,6 @@ export function CommitteeDetail({
 		setError(null);
 		setDivisionDraft(draft);
 	}
-
 	const memberRow = (member: CommitteeMember, showDivision: boolean) => (
 		<ListRow
 			leading={<Avatar name={member.name} />}
@@ -257,7 +234,6 @@ export function CommitteeDetail({
 			data-testid="committee-member-row"
 		/>
 	);
-
 	const hasDivisions = data.divisions.length > 0;
 	const defaultKadiv = data.category
 		? data.bonusDefaults[data.category].KADIV
@@ -274,67 +250,46 @@ export function CommitteeDetail({
 			? { kadivBonus: kadivBonus.value }
 			: {}),
 	});
-
+	const tambahDivisi = {
+		label: "Tambah divisi",
+		icon: React.createElement(hasDivisions ? SquaresFour : Plus, {
+			size: 18,
+			weight: "bold",
+		}),
+		utama: !hasDivisions,
+		diMenu: hasDivisions,
+		onClick: () => openDivision({ id: null, name: "" }),
+	};
 	return (
-		<div
-			className="@container flex flex-col @min-[720px]:gap-6 gap-4"
-			data-testid="screen-KEL-02"
-		>
-			<ModuleHeader
-				title={data.name}
-				meta={[
-					`${data.divisions.length} divisi`,
-					`${members.length} anggota`,
-					inactive > 0 ? `${inactive} tidak aktif` : null,
-				]
-					.filter(Boolean)
-					.join(" · ")}
-				onBack={() => router.push("/kelola/kepanitiaan" as Route)}
-				backLabel="Kembali ke daftar kepanitiaan"
-				tabs={
-					hasDivisions
-						? [
-								{ value: "divisi", label: "Per divisi", shortLabel: "Divisi" },
-								{
-									value: "anggota",
-									label: "Semua anggota",
-									shortLabel: "Anggota",
-								},
-							]
-						: undefined
+		<div className="@container flex flex-col gap-4" data-testid="screen-KEL-02">
+			<IsiModul
+				testId="committee-header"
+				status={
+					<StatusDot
+						{...(!hasDivisions
+							? { tone: "warning", label: "Belum ada divisi" }
+							: members.length === 0
+								? { tone: "warning", label: "Belum ada anggota" }
+								: inactive > 0
+									? { tone: "warning", label: `${inactive} tidak aktif` }
+									: { tone: "success", label: "Siap dipakai" })}
+					/>
 				}
-				activeTab={view}
-				onTabChange={setView}
-				tabsLabel="Tampilan anggota"
-				primaryAction={
-					hasDivisions
-						? {
-								label: "Tambah anggota",
-								icon: <UserPlus size={18} weight="bold" />,
-								onClick: () => openAdd(),
-								testId: "committee-member-add",
-							}
-						: {
-								label: "Tambah divisi",
-								icon: <Plus size={18} weight="bold" />,
-								onClick: () => openDivision({ id: null, name: "" }),
-								testId: "committee-division-add",
-							}
-				}
-				menu={[
-					...(hasDivisions
-						? [
-								{
-									label: "Tambah divisi",
-									icon: <SquaresFour size={18} />,
-									onSelect: () => openDivision({ id: null, name: "" }),
-								},
-							]
-						: []),
+				judul={data.name}
+				meta={`${data.divisions.length} divisi · ${members.length} anggota`}
+				aksi={[
+					hasDivisions && {
+						label: "Tambah anggota",
+						icon: <UserPlus size={18} weight="bold" />,
+						utama: true,
+						onClick: () => openAdd(),
+					},
+					tambahDivisi,
 					{
 						label: "Ubah kepanitiaan",
 						icon: <PencilSimpleLine size={18} />,
-						onSelect: () => {
+						diMenu: true,
+						onClick: () => {
 							setName(data.name);
 							setDescription(data.description ?? "");
 							setError(null);
@@ -344,33 +299,33 @@ export function CommitteeDetail({
 					{
 						label: "Hapus kepanitiaan",
 						icon: <Trash size={18} />,
-						tone: "danger" as const,
-						onSelect: () => setConfirmDelete(true),
+						tone: "danger",
+						diMenu: true,
+						onClick: () => setConfirmDelete(true),
 					},
-				]}
-				menuLabel="Aksi kepanitiaan"
-				testId="committee-header"
-			/>
-
-			{hasDivisions && view === "divisi" && !term && (
-				<BonusCard
-					data={data}
-					onEdit={
-						canSetBonus
-							? () => {
-									setError(null);
-									setBonusOpen(true);
-								}
-							: undefined
-					}
-				/>
-			)}
-
+				].filter(Boolean)}
+			>
+				{data.description && (
+					<p className="rs-text-support k-isi-teks">{data.description}</p>
+				)}
+				{hasDivisions && (
+					<Segmented
+						ariaLabel="Tampilan anggota"
+						value={view}
+						onValueChange={setView}
+						fullWidth
+						options={[
+							{ value: "divisi", label: "Per divisi" },
+							{ value: "anggota", label: "Semua anggota" },
+						]}
+					/>
+				)}
+			</IsiModul>
 			{!hasDivisions ? (
 				<Card>
 					<EmptyState
 						art="/assets/tile-jabatan.svg"
-						title="Belum ada divisi"
+						title="Belum ada divisi, nih"
 						description="Tambahkan divisi dulu, lalu masukkan anggota ke divisinya."
 						action={
 							<Button
@@ -398,7 +353,7 @@ export function CommitteeDetail({
 							)}
 							{view === "anggota" && (
 								<div
-									className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1"
+									className="k-geser-datar -mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1"
 									data-testid="committee-member-filters"
 								>
 									<Chip
@@ -436,7 +391,6 @@ export function CommitteeDetail({
 							)}
 						</div>
 					)}
-
 					{flatList ? (
 						<SectionCard
 							as="div"
@@ -446,14 +400,14 @@ export function CommitteeDetail({
 						>
 							{filtered.length === 0 ? (
 								<p className="rs-text-support py-2 text-[var(--rs-ink-muted)]">
-									Tidak ada anggota yang cocok.
+									Hmm, nggak ada anggota yang cocok.
 								</p>
 							) : (
 								<ul className="-mx-2 flex flex-col">
 									{filtered.map((member) => (
 										<li
 											key={member.userId}
-											className="[&+&]:border-[var(--rs-line)] [&+&]:border-t"
+											className={"[&+&]:border-[var(--rs-line)] [&+&]:border-t"}
 										>
 											{memberRow(member, true)}
 										</li>
@@ -462,7 +416,7 @@ export function CommitteeDetail({
 							)}
 						</SectionCard>
 					) : (
-						<div className="grid @min-[900px]:grid-cols-2 grid-cols-1 items-start gap-4 [&>*]:min-w-0">
+						<div className="k-divisi">
 							{data.divisions.map((division) => {
 								const inDivision = members.filter(
 									(m) => m.divisionId === division.id,
@@ -495,7 +449,7 @@ export function CommitteeDetail({
 													{
 														label: "Hapus divisi",
 														icon: <Trash size={18} />,
-														tone: "danger" as const,
+														tone: "danger",
 														onSelect: () =>
 															setDivisionDelete({
 																id: division.id,
@@ -509,7 +463,7 @@ export function CommitteeDetail({
 										{inDivision.length === 0 ? (
 											<div className="flex flex-col items-start gap-2 py-1">
 												<p className="rs-text-support text-[var(--rs-ink-muted)]">
-													Belum ada anggota di divisi ini.
+													Divisi ini masih sepi. Ajak orang, yuk.
 												</p>
 												<Button
 													variant="secondary"
@@ -525,7 +479,9 @@ export function CommitteeDetail({
 												items={inDivision}
 												limit={MEMBER_PREVIEW}
 												getKey={(m) => m.userId}
-												listClassName="-mx-2 [&>li+li]:border-[var(--rs-line)] [&>li+li]:border-t"
+												listClassName={
+													"-mx-2 [&>li+li]:border-[var(--rs-line)] [&>li+li]:border-t"
+												}
 												renderItem={(m) => memberRow(m, false)}
 												moreTestId={`division-more-${division.name}`}
 											/>
@@ -537,7 +493,19 @@ export function CommitteeDetail({
 					)}
 				</>
 			)}
-
+			{hasDivisions && view === "divisi" && !term && (
+				<BonusCard
+					data={data}
+					onEdit={
+						canSetBonus
+							? () => {
+									setError(null);
+									setBonusOpen(true);
+								}
+							: undefined
+					}
+				/>
+			)}
 			<MemberSheet
 				member={selected}
 				divisions={divisionOptions}
@@ -564,7 +532,6 @@ export function CommitteeDetail({
 					setSelected(null);
 				}}
 			/>
-
 			<AddMembersSheet
 				open={addOpen}
 				committeeId={committeeId}
@@ -582,7 +549,6 @@ export function CommitteeDetail({
 					if (ok) setAddOpen(false);
 				}}
 			/>
-
 			{bonusOpen && (
 				<BonusSheet
 					data={data}
@@ -598,8 +564,6 @@ export function CommitteeDetail({
 					}}
 				/>
 			)}
-
-			{/* Ubah kepanitiaan */}
 			<Sheet
 				open={editOpen}
 				onOpenChange={setEditOpen}
@@ -657,8 +621,6 @@ export function CommitteeDetail({
 					)}
 				</div>
 			</Sheet>
-
-			{/* Divisi: tambah (bisa beruntun) / ubah nama */}
 			<Sheet
 				open={divisionDraft !== null}
 				onOpenChange={(open) => !open && setDivisionDraft(null)}
@@ -690,7 +652,7 @@ export function CommitteeDetail({
 									if (ok) setDivisionDraft({ id: null, name: "" });
 								}}
 							>
-								Simpan & tambah lagi
+								{"Simpan & tambah lagi"}
 							</Button>
 						)}
 						<Button
@@ -758,7 +720,6 @@ export function CommitteeDetail({
 					)}
 				</div>
 			</Sheet>
-
 			<Dialog
 				open={removing !== null}
 				onOpenChange={(open) => !open && setRemoving(null)}
@@ -796,7 +757,7 @@ export function CommitteeDetail({
 						false,
 					);
 					setConfirmDelete(false);
-					if (ok) router.push("/kelola/kepanitiaan" as Route);
+					if (ok) tutup();
 				}}
 			/>
 			<Dialog

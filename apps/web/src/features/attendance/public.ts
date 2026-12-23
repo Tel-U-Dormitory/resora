@@ -1,19 +1,23 @@
-export { EvidenceUploader, useEvidenceUploads } from "./evidence-uploader";
+export {
+	EvidenceUploader,
+	useEvidenceUploads,
+} from "@/features/attendance/evidence-uploader";
 export {
 	CATEGORY_5K_OPTIONS,
 	isAbsence,
-	type ManualCategory,
 	ManualCategoryPicker,
 	manualErrorMessage,
 	needsTime,
-} from "./manual-category";
-export { type PointsActivity, PointsSheet } from "./points-sheet";
+} from "@/features/attendance/manual-category";
+export {
+	type PointsActivity,
+	PointsSheet,
+} from "@/features/attendance/points-sheet";
 export {
 	describeScanError,
 	formatExcuseKindLabel,
 	formatTimingLabel,
 	type ScanErrorPresentation,
-	type ScanRecoveryAction,
-} from "./scan-errors";
-export { ScoringCard } from "./scoring-card";
-export { SessionCodePanel } from "./session-code-panel";
+} from "@/features/attendance/scan-errors";
+export { ScoringCard } from "@/features/attendance/scoring-card";
+export { SessionCodePanel } from "@/features/attendance/session-code-panel";

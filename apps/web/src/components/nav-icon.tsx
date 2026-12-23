@@ -1,3 +1,5 @@
+"use client";
+
 import {
 	Browsers,
 	Buildings,
@@ -5,6 +7,7 @@ import {
 	ChartBar,
 	ChatCircleDots,
 	ClipboardText,
+	EnvelopeSimple,
 	GearSix,
 	House,
 	IdentificationCard,
@@ -12,8 +15,10 @@ import {
 	Notebook,
 	QrCode,
 	ShieldWarning,
+	Sparkle,
 	SquaresFour,
 	UserCircle,
+	UserPlus,
 	UsersThree,
 } from "@phosphor-icons/react";
 import type { NavIconKey } from "@/lib/rbac";
@@ -39,6 +44,8 @@ export function NavIcon({
 			return <SquaresFour size={size} weight={weight} />;
 		case "user":
 			return <UserCircle size={size} weight={weight} />;
+		case "inbox":
+			return <EnvelopeSimple size={size} weight={weight} />;
 		case "announcement":
 			return <Megaphone size={size} weight={weight} />;
 		case "assessment":
@@ -59,6 +66,10 @@ export function NavIcon({
 			return <IdentificationCard size={size} weight={weight} />;
 		case "settings":
 			return <GearSix size={size} weight={weight} />;
+		case "room":
+			return <Sparkle size={size} weight={weight} />;
+		case "guest":
+			return <UserPlus size={size} weight={weight} />;
 		case "dorm":
 			return <Buildings size={size} weight={weight} />;
 	}

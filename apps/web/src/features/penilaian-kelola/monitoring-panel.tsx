@@ -19,14 +19,22 @@ import { SearchFilterBar } from "@resora/ui/components/search-filter-bar";
 import { SkeletonRow } from "@resora/ui/components/skeleton";
 import { useQuery } from "@tanstack/react-query";
 import * as React from "react";
+import {
+	PreviewList,
+	SheetSection,
+	useOpenSections,
+} from "@/features/penilaian-kelola/sheet-section";
 import { matchesSearch } from "@/lib/text-search";
 import { trpc } from "@/utils/trpc";
-import { PreviewList, SheetSection, useOpenSections } from "./sheet-section";
+
+export interface MonitoringPanelProps {
+	evaluationPeriodId: string;
+}
 
 /** Daftar pendek cukup dibaca; pencarian baru tampil di atas jumlah ini. */
 const SEARCH_THRESHOLD = 3;
 
-const READINESS: Record<
+export const READINESS: Record<
 	string,
 	{ label: string; tone: "success" | "warning" | "neutral" }
 > = {
@@ -35,10 +43,6 @@ const READINESS: Record<
 	BELUM_LENGKAP: { label: "Belum siap dikunci", tone: "warning" },
 	BELUM_TERSEDIA: { label: "Data belum tersedia", tone: "neutral" },
 };
-
-export interface MonitoringPanelProps {
-	evaluationPeriodId: string;
-}
 
 /** "Impor GForm SR & Maba (50%)" → "GForm SR & Maba": bobot tak perlu diulang per baris. */
 function shortComponent(name: string): string {

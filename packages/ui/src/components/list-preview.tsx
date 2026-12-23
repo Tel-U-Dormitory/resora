@@ -1,8 +1,8 @@
 "use client";
 
+import { Button } from "@resora/ui/components/button";
+import { cn } from "@resora/ui/lib/utils";
 import * as React from "react";
-import { cn } from "../lib/utils";
-import { Button } from "./button";
 
 export interface ListPreviewProps<T> {
 	items: readonly T[];

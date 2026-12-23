@@ -13,51 +13,44 @@ import {
 import { Segmented } from "@resora/ui/components/segmented";
 import { type StepItem, Stepper } from "@resora/ui/components/stepper";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import type { Route } from "next";
 import dynamic from "next/dynamic";
-import { useRouter } from "next/navigation";
 import * as React from "react";
 import { useAccess } from "@/components/providers";
-import { notify } from "@/lib/notify";
-import { trpc } from "@/utils/trpc";
 import {
 	buildPayload,
 	clearLocalDraft,
 	createInitialForm,
 	DORM_HALL,
 	EVENT_CATEGORY_LABELS,
-	type EventCategoryChoice,
-	type EventFormState,
-	type EventScope,
-	type FieldKey,
-	type FormErrors,
 	firstStepWithError,
 	hasAudienceCriteria,
 	isFormPristine,
-	type LocalDraft,
 	localDraftKey,
 	mapServerError,
-	type Person,
-	type PlaceKind,
 	readLocalDraft,
 	resolveRosterPreview,
 	STEP_IDS,
 	STEP_LABELS,
 	STEP_OF_FIELD,
-	type StepId,
 	stepHasError,
 	validateForm,
 	wibToIso,
 	writeLocalDraft,
+} from "@/features/events/event-form";
+import { RosterPicker } from "@/features/events/roster-picker";
+import { perute, useRouter } from "@/lib/navigasi";
+import { notify } from "@/lib/notify";
+import { trpc } from "@/utils/trpc";
+import type {
+	EventFormState,
+	EventScope,
+	FieldKey,
+	FormErrors,
+	LocalDraft,
+	Person,
+	StepId,
 } from "./event-form";
-import { type CommitteeOption, RosterPicker } from "./roster-picker";
-
-const LocationMap = dynamic(() => import("./location-map"), {
-	ssr: false,
-	loading: () => (
-		<div className="h-64 w-full animate-pulse rounded-rs-lg bg-[var(--rs-surface-2)]" />
-	),
-});
+import type { CommitteeOption } from "./roster-picker";
 
 interface EventWizardProps {
 	scope: EventScope;
@@ -68,6 +61,13 @@ interface EventWizardProps {
 	/** Superadmin boleh menghapus draf di server. */
 	canDeleteServerDraft?: boolean;
 }
+
+const LocationMap = dynamic(() => import("@/features/events/location-map"), {
+	ssr: false,
+	loading: () => (
+		<div className="h-64 w-full animate-pulse rounded-rs-lg bg-[var(--rs-surface-2)]" />
+	),
+});
 
 function formatWibRange(form: EventFormState) {
 	const start = new Date(wibToIso(form.startDate, form.startTime));
@@ -116,7 +116,6 @@ export function EventWizard({
 	const { access } = useAccess();
 	const userId = access.session?.userId ?? "anon";
 	const draftKey = localDraftKey(userId, scope, initialEventId ?? null);
-
 	const baseForm = React.useMemo(
 		() => initialForm ?? createInitialForm(scope),
 		[initialForm, scope],
@@ -137,13 +136,11 @@ export function EventWizard({
 	const [deleteReason, setDeleteReason] = React.useState("");
 	const [locating, setLocating] = React.useState(false);
 	const [dirty, setDirty] = React.useState(false);
-
 	/* Draf lokal: tawarkan pemulihan sekali saat halaman dibuka. */
 	React.useEffect(() => {
 		const found = readLocalDraft(draftKey);
 		if (found && !isFormPristine(found.form, scope)) setPendingLocal(found);
 	}, [draftKey, scope]);
-
 	/* Simpan otomatis ke perangkat setelah pengguna mengubah isian. */
 	React.useEffect(() => {
 		if (!dirty || pendingLocal) return;
@@ -158,7 +155,6 @@ export function EventWizard({
 		}, 400);
 		return () => window.clearTimeout(handle);
 	}, [form, step, dirty, pendingLocal, draftKey, scope]);
-
 	const patch = React.useCallback((next: Partial<EventFormState>) => {
 		setDirty(true);
 		setForm((prev) => ({ ...prev, ...next }));
@@ -205,7 +201,6 @@ export function EventWizard({
 			return cleared;
 		});
 	}, []);
-
 	/* Data rujukan peserta. */
 	const directoryQuery = useQuery({
 		...trpc.attendance.directory.queryOptions(),
@@ -223,7 +218,6 @@ export function EventWizard({
 		enabled: form.audience === "COMMITTEE" && Boolean(form.committeeId),
 		retry: false,
 	});
-
 	const people = React.useMemo<Person[]>(() => {
 		const data = directoryQuery.data;
 		if (!data) return [];
@@ -237,7 +231,6 @@ export function EventWizard({
 			buildingName: c.buildingName,
 		}));
 	}, [directoryQuery.data]);
-
 	const departments = React.useMemo(
 		() =>
 			[
@@ -249,7 +242,6 @@ export function EventWizard({
 				.sort(),
 		[directoryQuery.data],
 	);
-
 	const committees = React.useMemo<CommitteeOption[]>(
 		() =>
 			(committeesQuery.data?.committees ?? []).map((c) => ({
@@ -259,7 +251,6 @@ export function EventWizard({
 			})),
 		[committeesQuery.data],
 	);
-
 	const committeeMemberIds = React.useMemo(
 		() =>
 			committeeDetailQuery.data
@@ -271,19 +262,16 @@ export function EventWizard({
 				: null,
 		[committeeDetailQuery.data],
 	);
-
 	const preview = React.useMemo(
 		() => resolveRosterPreview(people, form, committeeMemberIds),
 		[people, form, committeeMemberIds],
 	);
-
 	/* Pratinjau server: hanya bila draf tersimpan dan isian belum berubah. */
 	const serverPreviewQuery = useQuery({
 		...trpc.attendance.preview.queryOptions({ eventId: savedEventId ?? "" }),
 		enabled: step === "tinjau" && Boolean(savedEventId) && !dirty,
 		retry: false,
 	});
-
 	const createMutation = useMutation(trpc.attendance.create.mutationOptions());
 	const editDraftMutation = useMutation(
 		trpc.attendance.editDraft.mutationOptions(),
@@ -298,19 +286,17 @@ export function EventWizard({
 		createMutation.isPending ||
 		editDraftMutation.isPending ||
 		publishMutation.isPending;
-
 	function validateStep(target: StepId): FormErrors {
 		const all = validateForm(form);
 		const own: FormErrors = {};
-		for (const key of Object.keys(all) as FieldKey[]) {
+		for (const key of Object.keys(all)) {
 			if (STEP_OF_FIELD[key] === target) own[key] = all[key];
 		}
 		if (target === "peserta" && !own.committee && !hasAudienceCriteria(form))
 			own.participants =
-				"Pilih minimal satu kriteria peserta atau tambahkan individu.";
+				"Belum ada yang diundang. Pilih kriteria atau tambah orangnya dulu.";
 		return own;
 	}
-
 	function goPrev() {
 		const index = STEP_IDS.indexOf(step);
 		const prev = STEP_IDS[index - 1];
@@ -327,22 +313,28 @@ export function EventWizard({
 	/** Tiap langkah punya entri riwayat: tombol back (HP/browser) mundur satu langkah. */
 	function changeStep(next: StepId) {
 		if (next === step) return;
-		window.history.pushState({ ...window.history.state, wizStep: next }, "");
+		window.history.pushState(
+			{
+				...window.history.state,
+				wizStep: next,
+				dalam: (window.history.state?.dalam ?? 0) + 1,
+			},
+			"",
+		);
 		setStep(next);
 	}
 	React.useEffect(() => {
 		const onPop = (event: PopStateEvent) =>
-			setStep((event.state?.wizStep as StepId | undefined) ?? "info");
+			setStep(event.state?.wizStep ?? "info");
 		window.addEventListener("popstate", onPop);
 		return () => window.removeEventListener("popstate", onPop);
 	}, []);
-
 	/** Simpan draf ke server; mengembalikan id atau null bila gagal. */
 	async function persistDraft(): Promise<string | null> {
 		const all = validateForm(form);
 		if (!all.committee && !hasAudienceCriteria(form))
 			all.participants =
-				"Pilih minimal satu kriteria peserta atau tambahkan individu.";
+				"Belum ada yang diundang. Pilih kriteria atau tambah orangnya dulu.";
 		if (Object.keys(all).length > 0) {
 			setErrors(all);
 			const target = firstStepWithError(all);
@@ -370,22 +362,19 @@ export function EventWizard({
 			return null;
 		}
 	}
-
 	function afterSave(id: string) {
 		clearLocalDraft(draftKey);
 		setDirty(false);
 		void queryClient.invalidateQueries();
-		router.push(`/kegiatan/${id}` as Route);
+		perute.gantiHalaman(`/kegiatan/${id}`);
 	}
-
 	async function handleSaveDraft() {
 		setGeneral(null);
 		const id = await persistDraft();
 		if (!id) return;
-		notify.success("Draf kegiatan tersimpan.");
+		notify.success("Draf aman. Bisa dilanjut kapan saja.");
 		afterSave(id);
 	}
-
 	async function handlePublish() {
 		setGeneral(null);
 		const id = await persistDraft();
@@ -397,7 +386,7 @@ export function EventWizard({
 			const result = await publishMutation.mutateAsync({ eventId: id });
 			setConfirmPublish(false);
 			notify.success(
-				`Kegiatan terbit. ${result.participantCount} peserta diundang.`,
+				`Kegiatan tayang! ${result.participantCount} peserta diundang.`,
 			);
 			afterSave(id);
 		} catch (error) {
@@ -406,13 +395,12 @@ export function EventWizard({
 			setErrors(mapped.fields);
 			setGeneral(
 				mapped.general ??
-					"Draf tersimpan, tetapi belum bisa diterbitkan. Periksa isian.",
+					"Drafnya aman, tapi belum bisa terbit. Cek isiannya dulu, ya.",
 			);
 			const target = firstStepWithError(mapped.fields);
 			if (target) changeStep(target);
 		}
 	}
-
 	async function handleServerDelete() {
 		if (!savedEventId || deleteReason.trim().length < 3) return;
 		try {
@@ -424,13 +412,12 @@ export function EventWizard({
 			setConfirmServerDelete(false);
 			void queryClient.invalidateQueries();
 			notify.success("Draf dihapus.");
-			router.push("/kegiatan" as Route);
+			perute.kembaliKe("/kegiatan");
 		} catch {
 			setConfirmServerDelete(false);
 			setGeneral("Draf tidak bisa dihapus. Mungkin sudah ada data terkait.");
 		}
 	}
-
 	function restoreLocal() {
 		if (!pendingLocal) return;
 		setForm(pendingLocal.form);
@@ -444,7 +431,6 @@ export function EventWizard({
 		setConfirmLocalDelete(false);
 		notify.info("Draf di perangkat ini dihapus.");
 	}
-
 	function useMyLocation() {
 		if (!("geolocation" in navigator)) {
 			setErrors((prev) => ({
@@ -466,13 +452,12 @@ export function EventWizard({
 				setLocating(false);
 				setErrors((prev) => ({
 					...prev,
-					lat: "Lokasi tidak bisa dibaca. Isi koordinat manual.",
+					lat: "Lokasinya nggak terbaca. Isi koordinatnya manual, ya.",
 				}));
 			},
 			{ enableHighAccuracy: true, timeout: 10_000 },
 		);
 	}
-
 	const stepIndex = STEP_IDS.indexOf(step);
 	const steps: StepItem[] = STEP_IDS.map((id, index) => ({
 		id,
@@ -493,12 +478,10 @@ export function EventWizard({
 	const mapLng =
 		form.place === "CUSTOM" && mapValid ? parsedLng : DORM_HALL.lng;
 	const serverCount = serverPreviewQuery.data?.participants.length;
-
 	const placeLabel =
 		form.place === "DORM_HALL"
 			? "Dorm Hall"
 			: `Titik khusus (${form.lat}, ${form.lng})`;
-
 	return (
 		<div
 			className="mx-auto flex w-full max-w-3xl flex-col gap-5"
@@ -507,26 +490,21 @@ export function EventWizard({
 			<header className="flex flex-col gap-1">
 				<h1 className="rs-text-page-title text-[var(--rs-ink)]">
 					{initialEventId ? "Ubah kegiatan" : "Buat kegiatan"}
-					<span className="rs-heading-dot" aria-hidden="true">
-						.
-					</span>
 				</h1>
 				<p className="rs-text-support text-[var(--rs-ink-muted)]">
-					{scope === "dt"
-						? "Kegiatan ADAPTIF untuk Dorm Team."
-						: "Isi per langkah. Draf otomatis tersimpan di perangkat ini."}
+					{scope === "dt" ? "Kegiatan ADAPTIF untuk Dorm Team." : null}
 				</p>
 			</header>
-
 			{pendingLocal && (
 				<Card data-testid="local-draft-banner">
 					<div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
 						<div className="grid gap-0.5">
 							<span className="rs-text-item text-[var(--rs-ink)]">
-								Ada draf tersimpan di perangkat ini
+								Eh, ada draf yang belum selesai
 							</span>
 							<span className="rs-text-meta text-[var(--rs-ink-muted)]">
-								{pendingLocal.form.title.trim() || "Tanpa judul"} · disimpan{" "}
+								{pendingLocal.form.title.trim() || "Tanpa judul"}
+								{" · disimpan"}{" "}
 								{new Date(pendingLocal.savedAt).toLocaleString("id-ID", {
 									timeZone: "Asia/Jakarta",
 									day: "numeric",
@@ -553,7 +531,6 @@ export function EventWizard({
 					</div>
 				</Card>
 			)}
-
 			<section
 				className="flex flex-col gap-2 sm:hidden"
 				aria-label="Langkah membuat kegiatan"
@@ -563,7 +540,10 @@ export function EventWizard({
 						{STEP_LABELS[step]}
 					</span>
 					<span className="rs-text-meta rs-tabular text-[var(--rs-ink-muted)]">
-						Langkah {STEP_IDS.indexOf(step) + 1} dari {STEP_IDS.length}
+						{"Langkah "}
+						{STEP_IDS.indexOf(step) + 1}
+						{" dari "}
+						{STEP_IDS.length}
 					</span>
 				</div>
 				<div className="flex gap-1.5" aria-hidden="true">
@@ -582,13 +562,11 @@ export function EventWizard({
 			<Stepper
 				ariaLabel="Langkah membuat kegiatan"
 				steps={steps}
-				onStepSelect={(id) => changeStep(id as StepId)}
-				className="max-sm:hidden [&_li]:min-w-0"
+				onStepSelect={(id) => changeStep(id)}
+				className={"max-sm:hidden [&_li]:min-w-0"}
 			/>
-
 			<Card className="flex flex-col gap-4">
 				{general && <ErrorBox>{general}</ErrorBox>}
-
 				{step === "info" && (
 					<div className="flex flex-col gap-4">
 						<TextField
@@ -606,10 +584,8 @@ export function EventWizard({
 								required
 								value={form.category}
 								error={errors.category}
-								helper="Menentukan bobot nilai. Untuk kepanitiaan, HCO memilih event utamanya di halaman kepanitiaan."
-								onChange={(e) =>
-									patch({ category: e.target.value as EventCategoryChoice })
-								}
+								helper="Menentukan bobot nilai."
+								onChange={(e) => patch({ category: e.target.value })}
 								options={Object.entries(EVENT_CATEGORY_LABELS).map(
 									([value, label]) => ({ value, label }),
 								)}
@@ -619,12 +595,11 @@ export function EventWizard({
 							label="Deskripsi"
 							value={form.description}
 							error={errors.description}
-							helper="Opsional. Tampil di detail kegiatan."
+							helper="Opsional"
 							onChange={(e) => patch({ description: e.target.value })}
 						/>
 					</div>
 				)}
-
 				{step === "jadwal" && (
 					<div className="flex flex-col gap-4">
 						<p className="rs-text-support text-[var(--rs-ink-muted)]">
@@ -656,10 +631,9 @@ export function EventWizard({
 						</div>
 					</div>
 				)}
-
 				{step === "lokasi" && (
 					<div className="flex flex-col gap-4">
-						<Segmented<PlaceKind>
+						<Segmented
 							ariaLabel="Lokasi kegiatan"
 							fullWidth
 							value={form.place}
@@ -719,11 +693,11 @@ export function EventWizard({
 									: undefined
 							}
 						/>
-						<p className="rs-text-meta text-[var(--rs-ink-muted)]">
-							{form.place === "CUSTOM"
-								? "Ketuk peta atau geser pin untuk memilih titik. Lingkaran menunjukkan radius."
-								: "Dorm Hall dipakai sebagai titik pusat. Pilih Lokasi lain untuk memindahkan pin."}
-						</p>
+						{form.place === "CUSTOM" && (
+							<p className="rs-text-meta text-[var(--rs-ink-muted)]">
+								Ketuk peta atau geser pin.
+							</p>
+						)}
 						<div className="grid gap-4 sm:grid-cols-3">
 							<TextField
 								label="Radius (meter)"
@@ -753,13 +727,8 @@ export function EventWizard({
 								onChange={(e) => patch({ qrTtl: e.target.value })}
 							/>
 						</div>
-						<p className="rs-text-meta text-[var(--rs-ink-muted)]">
-							Radius, toleransi, dan masa berlaku QR terkunci setelah kegiatan
-							terbit.
-						</p>
 					</div>
 				)}
-
 				{step === "peserta" && (
 					<RosterPicker
 						form={form}
@@ -774,43 +743,35 @@ export function EventWizard({
 						committeeError={errors.committee}
 					/>
 				)}
-
 				{step === "tinjau" && (
 					<div className="flex flex-col gap-4" data-testid="review-step">
 						<dl className="grid gap-0">
-							{(
+							{[
+								["Judul", form.title.trim()],
+								...(scope === "internal" && form.category
+									? [["Kategori", EVENT_CATEGORY_LABELS[form.category]]]
+									: []),
+								["Deskripsi", form.description.trim() || "—"],
+								["Jadwal", formatWibRange(form)],
+								["Lokasi", placeLabel],
 								[
-									["Judul", form.title.trim()],
-									...(scope === "internal" && form.category
-										? [
-												[
-													"Kategori",
-													EVENT_CATEGORY_LABELS[form.category],
-												] as const,
-											]
-										: []),
-									["Deskripsi", form.description.trim() || "—"],
-									["Jadwal", formatWibRange(form)],
-									["Lokasi", placeLabel],
-									[
-										"Geofence & QR",
-										`Radius ${form.radius} m · toleransi ${form.grace} menit · QR ${form.qrTtl} menit`,
-									],
-									[
-										"Peserta",
-										`${preview.length} orang · ${
-											form.audience === "COMMITTEE"
-												? `Kepanitiaan ${
-														committees.find((c) => c.id === form.committeeId)
-															?.name ?? ""
-													}`
-												: scope === "dt"
-													? "Dorm Team"
-													: "Struktural SR"
-										}`,
-									],
-								] as const
-							).map(([label, value]) => (
+									"Geofence & QR",
+									`Radius ${form.radius} m · toleransi ${form.grace} menit · QR ${form.qrTtl} menit`,
+								],
+								[
+									"Peserta",
+									`${preview.length} orang · ${
+										form.audience === "COMMITTEE"
+											? `Kepanitiaan ${
+													committees.find((c) => c.id === form.committeeId)
+														?.name ?? ""
+												}`
+											: scope === "dt"
+												? "Dorm Team"
+												: "Struktural SR"
+									}`,
+								],
+							].map(([label, value]) => (
 								<div
 									key={label}
 									className="grid gap-0.5 border-[var(--rs-line)] border-b py-2.5 first:pt-0 last:border-b-0"
@@ -826,17 +787,14 @@ export function EventWizard({
 						</dl>
 						{serverCount !== undefined && (
 							<p className="rs-text-meta text-[var(--rs-ink-muted)]">
-								Pratinjau server: {serverCount} peserta.
+								{"Pratinjau server: "}
+								{serverCount}
+								{" peserta."}
 							</p>
 						)}
 						{errors.participants && <ErrorBox>{errors.participants}</ErrorBox>}
-						<p className="rs-text-meta text-[var(--rs-ink-muted)]">
-							Setelah terbit, daftar peserta dibekukan dan hanya judul serta
-							deskripsi yang bisa diubah.
-						</p>
 					</div>
 				)}
-
 				<div className="flex flex-col gap-2 border-[var(--rs-line)] border-t pt-4 sm:flex-row sm:items-center sm:justify-between">
 					<div className="hidden items-center gap-2 sm:flex">
 						{!isFirst && (
@@ -905,12 +863,11 @@ export function EventWizard({
 				{Object.keys(errors).length > 0 &&
 					STEP_IDS.some((id) => id !== step && stepHasError(errors, id)) && (
 						<ErrorBox>
-							Ada isian di langkah lain yang perlu diperbaiki. Kembali ke
-							langkah sebelumnya untuk melihatnya.
+							Ada isian di langkah sebelumnya yang perlu dibenahi. Mundur
+							sebentar, ya.
 						</ErrorBox>
 					)}
 			</Card>
-
 			<Dialog
 				open={confirmPublish}
 				onOpenChange={setConfirmPublish}
@@ -944,7 +901,7 @@ export function EventWizard({
 					label="Alasan penghapusan"
 					required
 					value={deleteReason}
-					helper="Minimal 3 karakter."
+					helper="Kependekan. Minimal 3 karakter, ya."
 					onChange={(e) => setDeleteReason(e.target.value)}
 				/>
 			</Dialog>

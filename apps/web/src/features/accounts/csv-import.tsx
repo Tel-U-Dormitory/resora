@@ -10,10 +10,8 @@ import { adminErrorMessage } from "@/lib/admin-errors";
 import { downloadCsv } from "@/lib/download";
 import { trpc } from "@/utils/trpc";
 
-const COLUMNS = ["nim", "name", "email", "department", "position", "building"];
-const MAX_ROWS = 300;
-
 type Parsed = Record<string, string>;
+
 type Result = {
 	nim: string;
 	name: string;
@@ -21,6 +19,10 @@ type Result = {
 	password?: string;
 	error?: string;
 };
+
+const COLUMNS = ["nim", "name", "email", "department", "position", "building"];
+
+const MAX_ROWS = 300;
 
 /** Parser CSV RFC 4180 sederhana (kutip ganda, koma, baris baru dalam kutip). */
 export function parseCsv(text: string): string[][] {
@@ -70,7 +72,6 @@ export function CsvImportSheet({
 	const [problem, setProblem] = React.useState<string | null>(null);
 	const [results, setResults] = React.useState<Result[] | null>(null);
 	const [running, setRunning] = React.useState(false);
-
 	React.useEffect(() => {
 		if (open) {
 			setRows([]);
@@ -78,21 +79,21 @@ export function CsvImportSheet({
 			setResults(null);
 		}
 	}, [open]);
-
 	async function onFile(file: File | undefined) {
 		setResults(null);
 		setProblem(null);
 		setRows([]);
 		if (!file) return;
 		if (file.size > 5 * 1024 * 1024)
-			return setProblem("Berkas terlalu besar (maks 5 MB).");
+			return setProblem("Berkasnya kegedean. Maksimal 5 MB, ya.");
 		const table = parseCsv(await file.text());
 		const header = (table[0] ?? []).map((h) => h.trim().toLowerCase());
 		const missing = COLUMNS.filter((c) => !header.includes(c));
 		if (missing.length)
 			return setProblem(`Kolom wajib belum ada: ${missing.join(", ")}.`);
 		const body = table.slice(1);
-		if (body.length === 0) return setProblem("Berkas tidak berisi baris data.");
+		if (body.length === 0)
+			return setProblem("Berkasnya kosong, belum ada baris data.");
 		if (body.length > MAX_ROWS)
 			return setProblem(`Maksimal ${MAX_ROWS} baris per berkas.`);
 		setRows(
@@ -101,7 +102,6 @@ export function CsvImportSheet({
 			),
 		);
 	}
-
 	async function run() {
 		setRunning(true);
 		const out: Result[] = [];
@@ -135,7 +135,6 @@ export function CsvImportSheet({
 		setRunning(false);
 		await queryClient.invalidateQueries();
 	}
-
 	const okCount = results?.filter((r) => r.ok).length ?? 0;
 	return (
 		<Sheet
@@ -219,7 +218,8 @@ export function CsvImportSheet({
 								className="rs-text-support text-[var(--rs-ink-muted)]"
 								data-testid="csv-count"
 							>
-								{rows.length} baris siap dibuat.
+								{rows.length}
+								{" baris siap dibuat."}
 							</p>
 						)}
 					</>
@@ -227,8 +227,12 @@ export function CsvImportSheet({
 				{results && (
 					<div className="grid gap-2" data-testid="csv-results">
 						<p className="rs-text-support text-[var(--rs-ink)]">
-							{okCount} berhasil, {results.length - okCount} gagal. Unduh kata
-							sandi sementara sekarang; tidak akan tampil lagi.
+							{okCount}
+							{" berhasil, "}
+							{results.length - okCount}
+							{
+								" gagal. Unduh kata sandi sementara sekarang; tidak akan tampil lagi."
+							}
 						</p>
 						{results.map((r) => (
 							<div
@@ -236,7 +240,9 @@ export function CsvImportSheet({
 								className="flex items-center justify-between gap-2 border-[var(--rs-line)] border-b py-2"
 							>
 								<span className="rs-text-item min-w-0 truncate">
-									{r.name} · {r.nim}
+									{r.name}
+									{" · "}
+									{r.nim}
 								</span>
 								{r.ok ? (
 									<Badge tone="success">Dibuat</Badge>

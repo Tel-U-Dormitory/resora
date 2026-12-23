@@ -36,13 +36,13 @@ import {
 import { cn } from "@resora/ui/lib/utils";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import * as React from "react";
+import { kelolaErrorMessage } from "@/features/penilaian-kelola/kelola-errors";
+import { MemberDetail } from "@/features/penilaian-kelola/member-detail";
+import { MonitoringPanel } from "@/features/penilaian-kelola/monitoring-panel";
 import { downloadCsv } from "@/lib/download";
 import { notify } from "@/lib/notify";
 import { positionBonusLabel } from "@/lib/position-bonus";
 import { trpc } from "@/utils/trpc";
-import { kelolaErrorMessage } from "./kelola-errors";
-import { MemberDetail } from "./member-detail";
-import { MonitoringPanel } from "./monitoring-panel";
 
 export interface RecapAllPanelProps {
 	evaluationPeriodId: string;
@@ -55,6 +55,7 @@ export interface RecapAllPanelProps {
 }
 
 type SortKey = "name" | "completion" | "score" | "points";
+
 type SortDir = "asc" | "desc";
 
 interface PersistedState {

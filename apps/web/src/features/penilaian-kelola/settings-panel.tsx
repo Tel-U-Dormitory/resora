@@ -23,10 +23,12 @@ import { SearchFilterBar } from "@resora/ui/components/search-filter-bar";
 import { SkeletonRow } from "@resora/ui/components/skeleton";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import * as React from "react";
+import { useLebar } from "@/components/pola/dua-panel";
+import { kelolaErrorMessage } from "@/features/penilaian-kelola/kelola-errors";
+import { LockScheduleCard } from "@/features/penilaian-kelola/lock-schedule-card";
 import { notify } from "@/lib/notify";
 import { trpc } from "@/utils/trpc";
-import { kelolaErrorMessage } from "./kelola-errors";
-import { type LockSchedule, LockScheduleCard } from "./lock-schedule-card";
+import type { LockSchedule } from "./lock-schedule-card";
 
 interface PeriodSummary {
 	id: string;
@@ -68,6 +70,10 @@ type ManagedPermission =
 	| "ATTENDANCE_MANUAL_MANAGE"
 	| "EVALUATION_MANUAL_MANAGE";
 
+type EventCategory = "ANNUAL" | "MONTHLY" | "WEEKLY";
+
+const KATEGORI = { ANNUAL: "Tahunan", MONTHLY: "Bulanan", WEEKLY: "Mingguan" };
+
 const PERMISSION_COPY: Record<
 	ManagedPermission,
 	{ title: string; note: string; testId: string }
@@ -89,12 +95,9 @@ const PERMISSION_COPY: Record<
 	},
 };
 
-type EventCategory = "ANNUAL" | "MONTHLY" | "WEEKLY";
-
 export function SettingsPanel({ period, section }: SettingsPanelProps) {
 	const show = (part: SettingsSection) => !section || section === part;
 	const queryClient = useQueryClient();
-
 	// Bobot, ambang, & aturan penilai
 	const [annualPct, setAnnualPct] = React.useState(
 		String(Math.round(period.weightsConfig.annual * 100)),
@@ -127,7 +130,6 @@ export function SettingsPanel({ period, section }: SettingsPanelProps) {
 		period.evaluatorRulesConfig.kadivEvaluatesPeers,
 	);
 	const [configReason, setConfigReason] = React.useState("");
-
 	React.useEffect(() => {
 		setAnnualPct(String(Math.round(period.weightsConfig.annual * 100)));
 		setMonthlyPct(String(Math.round(period.weightsConfig.monthly * 100)));
@@ -144,7 +146,6 @@ export function SettingsPanel({ period, section }: SettingsPanelProps) {
 		setPeerSameDiv(period.evaluatorRulesConfig.committeePeerSameDivision);
 		setKadivPeers(period.evaluatorRulesConfig.kadivEvaluatesPeers);
 	}, [period]);
-
 	// Kategori event
 	const [eventReason, setEventReason] = React.useState(
 		"Penetapan kategori event evaluasi",
@@ -152,13 +153,10 @@ export function SettingsPanel({ period, section }: SettingsPanelProps) {
 	const [selectedCategories, setSelectedCategories] = React.useState<
 		Record<string, EventCategory>
 	>({});
-
 	// Delegasi hak kepada anggota HCO (KADEP HCO & Superadmin)
 	const [accountSearch, setAccountSearch] = React.useState("");
-	const [selectedAccountId, setSelectedAccountId] = React.useState<
-		string | null
-	>(null);
-
+	const [dipilih, setSelectedAccountId] = React.useState(null);
+	const lebar = useLebar();
 	const candidatesQuery = useQuery({
 		...trpc.penilaian.candidateEvents.queryOptions({
 			evaluationPeriodId: period.id,
@@ -166,7 +164,6 @@ export function SettingsPanel({ period, section }: SettingsPanelProps) {
 		enabled: show("kategori") && Boolean(period.id),
 		retry: false,
 	});
-
 	const catalogQuery = useQuery({
 		...trpc.identity.permissionCatalog.queryOptions(),
 		retry: false,
@@ -174,7 +171,6 @@ export function SettingsPanel({ period, section }: SettingsPanelProps) {
 	const canAdminSetupPermission = Boolean(
 		catalogQuery.data?.some((item) => item.code === "EVALUATION_SETUP_MANAGE"),
 	);
-
 	const rosterQuery = useQuery({
 		...trpc.penilaian.recapList.queryOptions({
 			evaluationPeriodId: period.id,
@@ -183,7 +179,6 @@ export function SettingsPanel({ period, section }: SettingsPanelProps) {
 		enabled: canAdminSetupPermission && show("delegasi") && Boolean(period.id),
 		retry: false,
 	});
-
 	const filteredRoster = React.useMemo(() => {
 		// A-11: hak konfigurasi hanya untuk anggota HCO.
 		const rows = (rosterQuery.data?.rows ?? []).filter(
@@ -199,7 +194,10 @@ export function SettingsPanel({ period, section }: SettingsPanelProps) {
 			: rows;
 		return matched.slice(0, 12);
 	}, [accountSearch, rosterQuery.data]);
-
+	// Di layar lebar orang pertama langsung terbuka, supaya kolom kanan tidak kosong.
+	const selectedAccountId =
+		dipilih ?? ((lebar && filteredRoster[0]?.userId) || null);
+	const kotakHak = React.useRef(null);
 	const accountPermsQuery = useQuery({
 		...trpc.identity.accountPermissions.queryOptions({
 			userId: selectedAccountId ?? "",
@@ -207,7 +205,6 @@ export function SettingsPanel({ period, section }: SettingsPanelProps) {
 		enabled: canAdminSetupPermission && Boolean(selectedAccountId),
 		retry: false,
 	});
-
 	const updateConfigMutation = useMutation(
 		trpc.penilaian.updatePeriodConfig.mutationOptions(),
 	);
@@ -220,7 +217,19 @@ export function SettingsPanel({ period, section }: SettingsPanelProps) {
 	const setPermissionMutation = useMutation(
 		trpc.identity.setAccountPermission.mutationOptions(),
 	);
-
+	// Di HP kotak haknya ada di bawah daftar, jadi layarnya ikut turun.
+	function pilihOrang(id) {
+		setSelectedAccountId(id);
+		if (!lebar)
+			setTimeout(
+				() =>
+					kotakHak.current?.scrollIntoView({
+						block: "center",
+						behavior: "smooth",
+					}),
+				150,
+			);
+	}
 	async function handleSaveConfig(e: React.FormEvent) {
 		e.preventDefault();
 		const reason = configReason.trim();
@@ -270,7 +279,6 @@ export function SettingsPanel({ period, section }: SettingsPanelProps) {
 			notify.error(kelolaErrorMessage(error));
 		}
 	}
-
 	async function handleConfigureEvent(eventId: string) {
 		const category = selectedCategories[eventId] ?? "MONTHLY";
 		const reason = eventReason.trim() || "Penetapan kategori event evaluasi";
@@ -288,7 +296,6 @@ export function SettingsPanel({ period, section }: SettingsPanelProps) {
 			notify.error(kelolaErrorMessage(error));
 		}
 	}
-
 	async function handleToggleGrant(
 		permissionCode: ManagedPermission,
 		enabled: boolean,
@@ -310,59 +317,15 @@ export function SettingsPanel({ period, section }: SettingsPanelProps) {
 			notify.error(kelolaErrorMessage(error));
 		}
 	}
-
 	return (
-		<div className="flex flex-col gap-5" data-testid="kelola-settings-panel">
-			{show("periode") && (
-				<Card as="section" aria-label="Status parameter default periode">
-					<CardHeader
-						title={period.name}
-						action={
-							<Badge
-								tone={period.isCustomWeights ? "info" : "neutral"}
-								data-testid="kelola-default-status-badge"
-							>
-								{period.isCustomWeights ? "Disesuaikan" : "Memakai default"}
-							</Badge>
-						}
-					>
-						<p className="rs-text-support rs-tabular mt-1 text-[var(--rs-ink-muted)]">
-							Konfigurasi v{period.configVersion} · Semua perubahan pengaturan
-							wajib disertai alasan dan langsung memperbarui rekap.
-						</p>
-					</CardHeader>
-					{!period.isActive && !period.isLocked && (
-						<CardBody className="pt-0">
-							<Button
-								type="button"
-								size="sm"
-								variant="secondary"
-								loading={setActiveMutation.isPending}
-								onClick={async () => {
-									try {
-										await setActiveMutation.mutateAsync({
-											evaluationPeriodId: period.id,
-										});
-										await queryClient.invalidateQueries({
-											queryKey: [["penilaian"]],
-										});
-										notify.success("Periode diaktifkan.");
-									} catch (error) {
-										notify.error(kelolaErrorMessage(error));
-									}
-								}}
-							>
-								Jadikan periode aktif
-							</Button>
-						</CardBody>
-					)}
-				</Card>
-			)}
-
+		<div
+			className={show("kategori") ? "k-daftar" : "k-situs-meja"}
+			data-testid="kelola-settings-panel"
+		>
 			{show("periode") && (
 				<Card as="section" aria-label="Bobot, ambang, dan aturan penilai">
 					<CardHeader
-						title="Bobot, ambang kinerja, poin Sidak, & aturan penilai"
+						title={"Bobot, ambang kinerja, poin Sidak, & aturan penilai"}
 						action={
 							<Scales
 								size={20}
@@ -457,7 +420,6 @@ export function SettingsPanel({ period, section }: SettingsPanelProps) {
 									data-testid="sidak-max-input"
 								/>
 							</div>
-
 							<div className="flex flex-wrap gap-2">
 								<Chip
 									selected={allowPartial}
@@ -481,7 +443,6 @@ export function SettingsPanel({ period, section }: SettingsPanelProps) {
 									Kadiv menilai sesama Kadiv
 								</Chip>
 							</div>
-
 							<TextAreaField
 								id="config-reason"
 								label="Alasan perubahan (wajib)"
@@ -492,7 +453,6 @@ export function SettingsPanel({ period, section }: SettingsPanelProps) {
 								placeholder="Contoh: Penyesuaian bobot departemen untuk evaluasi triwulan ini."
 								data-testid="config-reason-input"
 							/>
-
 							<div className="flex justify-end">
 								<Button
 									type="submit"
@@ -509,9 +469,57 @@ export function SettingsPanel({ period, section }: SettingsPanelProps) {
 					</CardBody>
 				</Card>
 			)}
-
-			{show("periode") && <LockScheduleCard key={period.id} period={period} />}
-
+			{show("periode") && (
+				<aside className="k-situs-samping k-samping-dulu @container">
+					{
+						<Card as="section" aria-label="Status parameter default periode">
+							<CardHeader
+								title={period.name}
+								action={
+									<Badge
+										tone={period.isCustomWeights ? "info" : "neutral"}
+										data-testid="kelola-default-status-badge"
+									>
+										{period.isCustomWeights ? "Disesuaikan" : "Memakai default"}
+									</Badge>
+								}
+							/>
+							<CardBody className="flex flex-col items-start gap-3 pt-0">
+								<p className="rs-text-support rs-tabular text-[var(--rs-ink-muted)]">
+									Konfigurasi v{period.configVersion}
+									{
+										" · Semua perubahan pengaturan wajib disertai alasan dan langsung memperbarui rekap."
+									}
+								</p>
+								{!period.isActive && !period.isLocked && (
+									<Button
+										type="button"
+										size="sm"
+										variant="secondary"
+										loading={setActiveMutation.isPending}
+										onClick={async () => {
+											try {
+												await setActiveMutation.mutateAsync({
+													evaluationPeriodId: period.id,
+												});
+												await queryClient.invalidateQueries({
+													queryKey: [["penilaian"]],
+												});
+												notify.success("Periode diaktifkan.");
+											} catch (error) {
+												notify.error(kelolaErrorMessage(error));
+											}
+										}}
+									>
+										Jadikan periode aktif
+									</Button>
+								)}
+							</CardBody>
+						</Card>
+					}
+					<LockScheduleCard key={period.id} period={period} />
+				</aside>
+			)}
 			{show("kategori") && (
 				<Card as="section" aria-label="Kategori event evaluasi">
 					<CardHeader
@@ -523,12 +531,7 @@ export function SettingsPanel({ period, section }: SettingsPanelProps) {
 								aria-hidden="true"
 							/>
 						}
-					>
-						<p className="rs-text-support mt-1 text-[var(--rs-ink-muted)]">
-							Kegiatan yang belum terkategori otomatis dapat ditetapkan secara
-							manual di sini.
-						</p>
-					</CardHeader>
+					/>
 					<CardBody className="flex flex-col gap-3 pt-0">
 						<TextField
 							id="event-cat-reason"
@@ -564,7 +567,7 @@ export function SettingsPanel({ period, section }: SettingsPanelProps) {
 												</p>
 												<p className="rs-text-caption text-[var(--rs-ink-muted)]">
 													{ev.configured
-														? `Terkategori: ${ev.configured.category}`
+														? `Terkategori: ${KATEGORI[ev.configured.category]}`
 														: ev.otherPeriodName
 															? `Sudah masuk periode ${ev.otherPeriodName}`
 															: "Belum dikategorikan"}
@@ -580,7 +583,7 @@ export function SettingsPanel({ period, section }: SettingsPanelProps) {
 															onChange={(e) =>
 																setSelectedCategories((prev) => ({
 																	...prev,
-																	[ev.eventId]: e.target.value as EventCategory,
+																	[ev.eventId]: e.target.value,
 																}))
 															}
 															options={[
@@ -611,7 +614,6 @@ export function SettingsPanel({ period, section }: SettingsPanelProps) {
 					</CardBody>
 				</Card>
 			)}
-
 			{show("delegasi") && canAdminSetupPermission && (
 				<Card
 					as="section"
@@ -627,12 +629,7 @@ export function SettingsPanel({ period, section }: SettingsPanelProps) {
 								aria-hidden="true"
 							/>
 						}
-					>
-						<p className="rs-text-support mt-1 text-[var(--rs-ink-muted)]">
-							Pilih anggota HCO, lalu beri atau cabut haknya. Setiap perubahan
-							tercatat di audit akun.
-						</p>
-					</CardHeader>
+					/>
 					<CardBody className="flex flex-col gap-4 pt-0">
 						<SearchFilterBar
 							value={accountSearch}
@@ -669,7 +666,7 @@ export function SettingsPanel({ period, section }: SettingsPanelProps) {
 											key={acc.userId}
 											title={acc.name}
 											meta={`${acc.nim} · ${acc.departmentCode} · ${acc.positionCode}`}
-											onPress={() => setSelectedAccountId(acc.userId)}
+											onPress={() => pilihOrang(acc.userId)}
 											data-testid={`setup-perm-account-${acc.userId}`}
 											aria-current={isSelected ? "true" : undefined}
 											trailing={
@@ -687,70 +684,76 @@ export function SettingsPanel({ period, section }: SettingsPanelProps) {
 								})}
 							</div>
 						)}
-
-						{selectedAccountId && accountPermsQuery.data && (
-							<div
-								className="rounded-rs-md bg-[var(--rs-glass-bg-thick)] p-4 shadow-[var(--rs-glass-highlight),var(--rs-shadow-1)]"
-								data-testid="setup-perm-selected-box"
-							>
-								<p className="rs-text-item text-[var(--rs-ink)]">
-									{accountPermsQuery.data.target.name}
-								</p>
-								<div className="mt-2 flex flex-col divide-y divide-[var(--rs-line)]">
-									{accountPermsQuery.data.permissions.map((entry) => {
-										const copy = PERMISSION_COPY[entry.code];
-										return (
-											<div
-												key={entry.code}
-												className="flex flex-wrap items-center justify-between gap-3 py-3"
-											>
-												<div className="min-w-0 flex-1 basis-60">
-													<p className="rs-text-item text-[var(--rs-ink)] first-letter:uppercase">
-														{copy.title}
-													</p>
-													<p className="rs-text-caption text-[var(--rs-ink-muted)]">
-														{copy.note}
-													</p>
-												</div>
-												<div className="flex items-center gap-2">
-													<Badge
-														tone={entry.effective ? "success" : "neutral"}
-														data-testid={`${copy.testId}-status-badge`}
-													>
-														{entry.effective ? "Diberikan" : "Belum diberi"}
-													</Badge>
-													{entry.eligibleForGrant && (
-														<Button
-															type="button"
-															size="sm"
-															variant={entry.explicit ? "secondary" : "primary"}
-															aria-label={`${entry.explicit ? "Cabut" : "Beri"} hak ${copy.title}`}
-															loading={
-																setPermissionMutation.isPending &&
-																setPermissionMutation.variables
-																	?.permissionCode === entry.code
-															}
-															disabled={setPermissionMutation.isPending}
-															data-testid={`${copy.testId}-toggle-btn`}
-															onClick={() =>
-																void handleToggleGrant(
-																	entry.code,
-																	!entry.explicit,
-																)
-															}
-														>
-															{entry.explicit ? "Cabut hak" : "Beri hak"}
-														</Button>
-													)}
-												</div>
-											</div>
-										);
-									})}
-								</div>
-							</div>
-						)}
 					</CardBody>
 				</Card>
+			)}
+			{show("delegasi") && canAdminSetupPermission && (
+				<aside ref={kotakHak} className="k-situs-samping">
+					{selectedAccountId && accountPermsQuery.data && (
+						<Card
+							key={selectedAccountId}
+							as="section"
+							aria-label="Hak anggota terpilih"
+							className="k-muncul"
+							data-testid="setup-perm-selected-box"
+						>
+							<p className="rs-text-item text-[var(--rs-ink)]">
+								{accountPermsQuery.data.target.name}
+							</p>
+							<div className="mt-2 flex flex-col divide-y divide-[var(--rs-line)]">
+								{accountPermsQuery.data.permissions.map((entry) => {
+									const copy = PERMISSION_COPY[entry.code];
+									return (
+										<div
+											key={entry.code}
+											className="flex flex-wrap items-center justify-between gap-3 py-3"
+										>
+											<div className="min-w-0 flex-1 basis-60">
+												<p className="rs-text-item text-[var(--rs-ink)] first-letter:uppercase">
+													{copy.title}
+												</p>
+												<p className="rs-text-caption text-[var(--rs-ink-muted)]">
+													{copy.note}
+												</p>
+											</div>
+											<div className="flex items-center gap-2">
+												<Badge
+													tone={entry.effective ? "success" : "neutral"}
+													data-testid={`${copy.testId}-status-badge`}
+												>
+													{entry.effective ? "Diberikan" : "Belum diberi"}
+												</Badge>
+												{entry.eligibleForGrant && (
+													<Button
+														type="button"
+														size="sm"
+														variant={entry.explicit ? "secondary" : "primary"}
+														aria-label={`${entry.explicit ? "Cabut" : "Beri"} hak ${copy.title}`}
+														loading={
+															setPermissionMutation.isPending &&
+															setPermissionMutation.variables
+																?.permissionCode === entry.code
+														}
+														disabled={setPermissionMutation.isPending}
+														data-testid={`${copy.testId}-toggle-btn`}
+														onClick={() =>
+															void handleToggleGrant(
+																entry.code,
+																!entry.explicit,
+															)
+														}
+													>
+														{entry.explicit ? "Cabut hak" : "Beri hak"}
+													</Button>
+												)}
+											</div>
+										</div>
+									);
+								})}
+							</div>
+						</Card>
+					)}
+				</aside>
 			)}
 		</div>
 	);

@@ -1,0 +1,76 @@
+"use client";
+
+import { ActionMenu } from "@resora/ui/components/action-menu";
+import { Button } from "@resora/ui/components/button";
+import { Card } from "@resora/ui/components/card";
+import * as React from "react";
+import { createPortal } from "react-dom";
+import { useLebar } from "@/components/pola/dua-panel";
+
+/**
+ * Isi satu data. aksi: [{ label, icon, onClick, utama, tone }], yang terpenting lebih dulu.
+ * Di HP aksi menempel di bawah layar; dua yang pertama jadi tombol, sisanya masuk menu.
+ * diMenu: selalu di menu, untuk aksi jarang atau berlabel panjang.
+ */
+export function IsiModul({
+	status,
+	judul,
+	gambar,
+	meta,
+	aksi = [],
+	children,
+	testId,
+}) {
+	const lebar = useLebar();
+	const tombol = aksi.filter((a) => !a.diMenu).slice(0, 2);
+	const sisa = aksi.filter((a) => !tombol.includes(a));
+	const deret = aksi.length > 0 && (
+		<>
+			{tombol.map((a) => (
+				<Button
+					key={a.label}
+					variant={a.utama ? "primary" : "secondary"}
+					size={lebar ? "sm" : "md"}
+					leadingIcon={a.icon}
+					onClick={a.onClick}
+				>
+					{a.label}
+				</Button>
+			))}
+			{sisa.length > 0 && (
+				<ActionMenu
+					label="Aksi lain"
+					items={sisa.map((a) => ({ ...a, onSelect: a.onClick }))}
+				/>
+			)}
+		</>
+	);
+	return (
+		<Card as="article" className="k-isi" data-testid={testId}>
+			<header className="k-isi-kepala">
+				<div className="k-isi-atas">
+					<div className="rs-text-meta min-w-0">{status}</div>
+					{lebar && deret && <div className="k-isi-aksi">{deret}</div>}
+				</div>
+				{gambar}
+				{React.createElement(
+					lebar ? "h2" : "h1",
+					{ tabIndex: -1, className: "k-isi-judul k-isi-judul-utama" },
+					judul,
+				)}
+				{meta && (
+					<p className="rs-text-meta text-[var(--rs-ink-muted)]">{meta}</p>
+				)}
+			</header>
+			{children}
+			{!lebar &&
+				deret &&
+				createPortal(
+					<div className="k-bilah-aksi k-lapis" role="group" aria-label="Aksi">
+						{deret}
+					</div>,
+					document.body,
+				)}
+		</Card>
+	);
+}

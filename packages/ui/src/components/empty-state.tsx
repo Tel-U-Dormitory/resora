@@ -1,3 +1,5 @@
+"use client";
+
 import { cn } from "@resora/ui/lib/utils";
 import type * as React from "react";
 

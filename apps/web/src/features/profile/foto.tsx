@@ -1,0 +1,212 @@
+"use client";
+
+import { ImageSquare, Trash } from "@phosphor-icons/react";
+import { Avatar } from "@resora/ui/components/avatar";
+import { Button } from "@resora/ui/components/button";
+import { Sheet } from "@resora/ui/components/sheet";
+import * as React from "react";
+import { notify } from "@/lib/notify";
+
+const SISI = 320;
+
+const jepit = (n, a, b) => Math.max(a, Math.min(b, n));
+
+function AturFoto({ gambar, nama, onTutup, onPakai, tunggu }) {
+	const bingkai = React.useRef(null);
+	const seret = React.useRef(null);
+	const [sisi, setSisi] = React.useState(288);
+	const [zoom, setZoom] = React.useState(1);
+	const [pusat, setPusat] = React.useState({ x: 0.5, y: 0.5 });
+	React.useEffect(() => {
+		setZoom(1);
+		setPusat({ x: 0.5, y: 0.5 });
+	}, [gambar]);
+	React.useLayoutEffect(() => {
+		if (bingkai.current) setSisi(bingkai.current.clientWidth);
+	});
+	const skala = gambar
+		? (sisi / Math.min(gambar.width, gambar.height)) * zoom
+		: 1;
+	const [w, t] = gambar
+		? [gambar.width * skala, gambar.height * skala]
+		: [0, 0];
+	// Pusat dijaga supaya bingkai selalu terisi.
+	const batasi = (p, sk = skala) => {
+		if (!gambar) return p;
+		const [sx, sy] = [
+			sisi / 2 / (gambar.width * sk),
+			sisi / 2 / (gambar.height * sk),
+		];
+		return { x: jepit(p.x, sx, 1 - sx), y: jepit(p.y, sy, 1 - sy) };
+	};
+	const kini = gambar ? batasi(pusat) : pusat;
+	const kiri = sisi / 2 - kini.x * w;
+	const atas = sisi / 2 - kini.y * t;
+	const geser = (dx, dy) =>
+		setPusat(batasi({ x: kini.x - dx / w, y: kini.y - dy / t }));
+	const pakai = () => {
+		const kanvas = document.createElement("canvas");
+		kanvas.width = kanvas.height = SISI;
+		const c = kanvas.getContext("2d");
+		if (!c || !gambar) return;
+		c.fillStyle = "#fff";
+		c.fillRect(0, 0, SISI, SISI);
+		c.imageSmoothingQuality = "high";
+		const k = SISI / sisi;
+		c.drawImage(gambar, kiri * k, atas * k, w * k, t * k);
+		onPakai(kanvas.toDataURL("image/jpeg", 0.82));
+	};
+	return (
+		<Sheet
+			open={Boolean(gambar)}
+			onOpenChange={(buka) => !buka && onTutup()}
+			side="compact"
+			tanpaJaga
+			title="Atur foto"
+			footer={
+				<>
+					<Button variant="secondary" onClick={onTutup}>
+						Batal
+					</Button>
+					<Button variant="primary" loading={tunggu} onClick={pakai}>
+						Pakai foto
+					</Button>
+				</>
+			}
+		>
+			{gambar && (
+				<div className="flex flex-col gap-4">
+					<div
+						ref={bingkai}
+						className="k-pp-bingkai"
+						role="group"
+						tabIndex={0}
+						aria-label={`Letak foto ${nama}. Geser dengan tombol panah.`}
+						onPointerDown={(e) => {
+							seret.current = [e.clientX, e.clientY];
+							e.currentTarget.setPointerCapture(e.pointerId);
+						}}
+						onPointerMove={(e) => {
+							if (!seret.current) return;
+							geser(e.clientX - seret.current[0], e.clientY - seret.current[1]);
+							seret.current = [e.clientX, e.clientY];
+						}}
+						onPointerUp={() => (seret.current = null)}
+						onPointerCancel={() => (seret.current = null)}
+						onKeyDown={(e) => {
+							const arah = {
+								ArrowLeft: [12, 0],
+								ArrowRight: [-12, 0],
+								ArrowUp: [0, 12],
+								ArrowDown: [0, -12],
+							}[e.key];
+							if (!arah) return;
+							e.preventDefault();
+							geser(...arah);
+						}}
+					>
+						<img
+							src={gambar.src}
+							alt=""
+							draggable={false}
+							style={{
+								width: w,
+								height: t,
+								transform: `translate(${kiri}px, ${atas}px)`,
+							}}
+						/>
+					</div>
+					<label className="grid gap-1.5">
+						<span className="rs-text-label text-[var(--rs-ink-muted)]">
+							Perbesar
+						</span>
+						<input
+							type="range"
+							className="k-pp-zoom"
+							min={1}
+							max={3}
+							step={0.01}
+							value={zoom}
+							onChange={(e) => setZoom(Number(e.target.value))}
+						/>
+					</label>
+				</div>
+			)}
+		</Sheet>
+	);
+}
+
+/** onSimpan(foto): data URL, atau null untuk menghapus. Mengembalikan false bila gagal supaya lembarnya tetap terbuka. */
+export function FotoProfil({ nama, foto, tunggu, onSimpan }) {
+	const masukan = React.useRef(null);
+	const [gambar, setGambar] = React.useState(null);
+	const pilih = async (e) => {
+		const berkas = e.target.files[0];
+		e.target.value = "";
+		if (!berkas) return;
+		const img = new Image();
+		img.src = URL.createObjectURL(berkas);
+		try {
+			await img.decode();
+			setGambar(img);
+		} catch {
+			URL.revokeObjectURL(img.src);
+			notify.error("Ini kayaknya bukan gambar. Coba berkas lain, ya.");
+		}
+	};
+	const tutup = () => {
+		if (gambar) URL.revokeObjectURL(gambar.src);
+		setGambar(null);
+	};
+	return (
+		<div className="k-pp p-3">
+			<Avatar name={nama} foto={foto} />
+			<div className="min-w-0 flex-1">
+				<p className="rs-text-meta text-[var(--rs-ink-muted)]">
+					{foto
+						? "Tampil di QR identitas, inDorm, dan daftar anggota."
+						: "Belum ada foto, jadi inisialmu dulu yang mejeng."}
+				</p>
+				<div className="k-pp-tombol">
+					<Button
+						type="button"
+						variant="secondary"
+						size="sm"
+						leadingIcon={<ImageSquare size={16} weight="bold" />}
+						data-testid="foto-pilih"
+						onClick={() => masukan.current.click()}
+					>
+						{foto ? "Ganti foto" : "Unggah foto"}
+					</Button>
+					{foto && (
+						<Button
+							type="button"
+							variant="ghost"
+							size="sm"
+							leadingIcon={<Trash size={16} weight="bold" />}
+							loading={tunggu && !gambar}
+							onClick={() => onSimpan(null)}
+						>
+							Hapus
+						</Button>
+					)}
+				</div>
+				<input
+					ref={masukan}
+					type="file"
+					accept="image/*"
+					hidden
+					data-testid="foto-berkas"
+					onChange={pilih}
+				/>
+			</div>
+			<AturFoto
+				gambar={gambar}
+				nama={nama}
+				tunggu={tunggu}
+				onTutup={tutup}
+				onPakai={async (url) => (await onSimpan(url)) !== false && tutup()}
+			/>
+		</div>
+	);
+}

@@ -1,8 +1,7 @@
 /**
  * Single-source motion library for RESORA UI.
- * Values aligned 1:1 with live EISD Practicum CSS & 05-Visual-Design-Specification.md §9.
+ * Nilai gerak bersama.
  */
-
 export const RS_DURATION_MS = {
 	press: 90,
 	instant: 120,

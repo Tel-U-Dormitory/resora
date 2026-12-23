@@ -188,6 +188,9 @@ importers:
       qr-scanner:
         specifier: 1.4.2
         version: 1.4.2
+      qrcode:
+        specifier: 1.5.4
+        version: 1.5.4
       react:
         specifier: 'catalog:'
         version: 19.3.0
@@ -219,6 +222,9 @@ importers:
       '@types/node':
         specifier: ^26.4.1
         version: 26.6.5
+      '@types/qrcode':
+        specifier: 1.5.6
+        version: 1.5.6
       '@types/react':
         specifier: 'catalog:'
         version: 19.3.0
@@ -312,7 +318,7 @@ importers:
     dependencies:
       drizzle-orm:
         specifier: 'catalog:'
-        version: 1.0.0-rc.4(@cloudflare/workers-types@5.20261217.1)(@types/pg@8.23.1)(bun-types@1.4.2)(pg@8.23.1)(zod@4.6.5)
+        version: 1.0.0-rc.4(@cloudflare/workers-types@5.20261217.1)(@types/pg@8.23.1)(bun-types@1.4.2)(pg@8.23.1)(zod@4.6.6)
       pg:
         specifier: ^8.23.0
         version: 8.23.1
@@ -7369,6 +7375,14 @@ snapshots:
       bun-types: 1.4.2
       pg: 8.23.1
       zod: 4.6.5
+
+  drizzle-orm@1.0.0-rc.4(@cloudflare/workers-types@5.20261217.1)(@types/pg@8.23.1)(bun-types@1.4.2)(pg@8.23.1)(zod@4.6.6):
+    optionalDependencies:
+      '@cloudflare/workers-types': 5.20261217.1
+      '@types/pg': 8.23.1
+      bun-types: 1.4.2
+      pg: 8.23.1
+      zod: 4.6.6
 
   dts-resolver@3.0.0(oxc-resolver@11.21.2):
     optionalDependencies:

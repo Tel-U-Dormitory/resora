@@ -6,6 +6,18 @@ import { cn } from "@resora/ui/lib/utils";
 import { cva, type VariantProps } from "class-variance-authority";
 import type * as React from "react";
 
+export interface ButtonProps
+	extends Omit<React.ComponentPropsWithoutRef<typeof BaseButton>, "className">,
+		VariantProps<typeof buttonVariants> {
+	className?: string;
+	leadingIcon?: React.ReactNode;
+	trailingIcon?: React.ReactNode;
+	loading?: boolean;
+	loadingLabel?: string;
+	success?: boolean;
+	successLabel?: string;
+}
+
 export const buttonVariants = cva(
 	[
 		"relative inline-flex select-none items-center justify-center gap-2",
@@ -19,11 +31,11 @@ export const buttonVariants = cva(
 		variants: {
 			variant: {
 				primary: [
-					"bg-[var(--rs-btn-primary-bg)] text-[var(--rs-btn-primary-fg)] shadow-[var(--rs-glass-highlight),var(--rs-shadow-logo)]",
+					"k-tombol-utama bg-[var(--rs-btn-primary-bg)] text-[var(--rs-btn-primary-fg)]",
 					"hover:-translate-y-px hover:bg-[var(--rs-btn-primary-hover)]",
 				],
 				secondary: [
-					"bg-[var(--rs-btn-secondary-bg)] text-[var(--rs-btn-secondary-fg)] shadow-[var(--rs-shadow-ctl)] backdrop-blur-xl backdrop-saturate-150",
+					"k-tombol-kaca bg-[var(--rs-btn-secondary-bg)] text-[var(--rs-btn-secondary-fg)] shadow-[var(--rs-shadow-ctl)] backdrop-blur-xl backdrop-saturate-150",
 					"hover:bg-[var(--rs-surface)]",
 				],
 				tonal: [
@@ -47,7 +59,7 @@ export const buttonVariants = cva(
 			size: {
 				sm: [
 					"rs-text-action h-9 px-3.5",
-					/* 44x44px accessible hit area for sm buttons (05 §3 & 11 F-2) */
+					/* 44x44px accessible hit area for sm buttons */
 					"before:absolute before:inset-x-0 before:-inset-y-1 before:content-['']",
 				],
 				md: "rs-text-button h-11.5 min-h-11 px-5.5",
@@ -65,18 +77,6 @@ export const buttonVariants = cva(
 		},
 	},
 );
-
-export interface ButtonProps
-	extends Omit<React.ComponentPropsWithoutRef<typeof BaseButton>, "className">,
-		VariantProps<typeof buttonVariants> {
-	className?: string;
-	leadingIcon?: React.ReactNode;
-	trailingIcon?: React.ReactNode;
-	loading?: boolean;
-	loadingLabel?: string;
-	success?: boolean;
-	successLabel?: string;
-}
 
 export function Button({
 	className,

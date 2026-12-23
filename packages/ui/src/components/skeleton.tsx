@@ -1,6 +1,12 @@
+"use client";
+
 import { cn } from "@resora/ui/lib/utils";
 import { cva, type VariantProps } from "class-variance-authority";
 import type * as React from "react";
+
+export interface SkeletonProps
+	extends React.HTMLAttributes<HTMLSpanElement>,
+		VariantProps<typeof skeletonVariants> {}
 
 export const skeletonVariants = cva("rs-skeleton block", {
 	variants: {
@@ -15,10 +21,6 @@ export const skeletonVariants = cva("rs-skeleton block", {
 		shape: "line",
 	},
 });
-
-export interface SkeletonProps
-	extends React.HTMLAttributes<HTMLSpanElement>,
-		VariantProps<typeof skeletonVariants> {}
 
 export function Skeleton({ shape, className, ...props }: SkeletonProps) {
 	return (

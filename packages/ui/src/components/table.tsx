@@ -1,3 +1,5 @@
+"use client";
+
 import { ArrowDown, ArrowUp } from "@phosphor-icons/react";
 import { cn } from "@resora/ui/lib/utils";
 import type * as React from "react";
@@ -16,6 +18,17 @@ export interface TableProps extends React.HTMLAttributes<HTMLDivElement> {
 	 * agar kepala tabel lengket (`sticky`) saat baris digulir.
 	 */
 	scrollClassName?: string;
+}
+
+export interface TableHeadProps
+	extends React.ThHTMLAttributes<HTMLTableCellElement> {
+	sortDirection?: "asc" | "desc" | "none";
+	onSort?: () => void;
+}
+
+export interface TableCellProps
+	extends React.TdHTMLAttributes<HTMLTableCellElement> {
+	numeric?: boolean;
 }
 
 export function Table({
@@ -99,12 +112,6 @@ export function TableRow({
 	);
 }
 
-export interface TableHeadProps
-	extends React.ThHTMLAttributes<HTMLTableCellElement> {
-	sortDirection?: "asc" | "desc" | "none";
-	onSort?: () => void;
-}
-
 export function TableHead({
 	sortDirection,
 	onSort,
@@ -150,11 +157,6 @@ export function TableHead({
 			)}
 		</th>
 	);
-}
-
-export interface TableCellProps
-	extends React.TdHTMLAttributes<HTMLTableCellElement> {
-	numeric?: boolean;
 }
 
 export function TableCell({

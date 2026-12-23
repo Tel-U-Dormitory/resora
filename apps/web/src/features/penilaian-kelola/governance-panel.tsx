@@ -18,11 +18,13 @@ import { Sheet } from "@resora/ui/components/sheet";
 import { SkeletonRow } from "@resora/ui/components/skeleton";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import * as React from "react";
+import { GeserAksi } from "@/components/pola/geser-aksi";
+import { kelolaErrorMessage } from "@/features/penilaian-kelola/kelola-errors";
+import { formatDay } from "@/features/penilaian-kelola/lock-schedule-card";
+import { MissingScoresCard } from "@/features/penilaian-kelola/missing-scores-card";
+import { READINESS } from "@/features/penilaian-kelola/monitoring-panel";
 import { notify } from "@/lib/notify";
 import { trpc } from "@/utils/trpc";
-import { kelolaErrorMessage } from "./kelola-errors";
-import { formatDay } from "./lock-schedule-card";
-import { MissingScoresCard } from "./missing-scores-card";
 
 export interface GovernancePanelProps {
 	evaluationPeriodId: string;
@@ -52,6 +54,8 @@ interface CorrectableTarget {
 	contribution: number;
 }
 
+const skorTidakSah = (teks) => !/^\d{1,3}$/.test(teks) || Number(teks) > 100;
+
 export function GovernancePanel({
 	evaluationPeriodId,
 	periodName,
@@ -69,21 +73,18 @@ export function GovernancePanel({
 	);
 	const [lifecycleReason, setLifecycleReason] = React.useState("");
 	const [allowIncomplete, setAllowIncomplete] = React.useState(false);
-
 	const [editingScore, setEditingScore] =
 		React.useState<CorrectableTarget | null>(null);
-	const [commitment, setCommitment] = React.useState("85");
-	const [teamwork, setTeamwork] = React.useState("85");
-	const [communication, setCommunication] = React.useState("85");
-	const [contribution, setContribution] = React.useState("85");
+	const [commitment, setCommitment] = React.useState("");
+	const [teamwork, setTeamwork] = React.useState("");
+	const [communication, setCommunication] = React.useState("");
+	const [contribution, setContribution] = React.useState("");
 	const [correctReason, setCorrectReason] = React.useState("");
-
 	const completenessQuery = useQuery({
 		...trpc.penilaian.completenessStatus.queryOptions({ evaluationPeriodId }),
 		enabled: Boolean(evaluationPeriodId),
 		retry: false,
 	});
-
 	const correctableQuery = useQuery({
 		...trpc.penilaian.listCorrectableScores.queryOptions({
 			evaluationPeriodId,
@@ -91,7 +92,6 @@ export function GovernancePanel({
 		enabled: Boolean(evaluationPeriodId),
 		retry: false,
 	});
-
 	const finalizeMutation = useMutation(
 		trpc.penilaian.finalizePeriod.mutationOptions(),
 	);
@@ -101,15 +101,12 @@ export function GovernancePanel({
 	const correctMutation = useMutation(
 		trpc.penilaian.correctScore.mutationOptions(),
 	);
-
 	const comp = completenessQuery.data;
 	const incomplete = comp ? comp.totalRosterCount - comp.assessedCount : 0;
 	// Data kurang hanya boleh dibekukan setelah periode berakhir atau saat revisi.
 	const mayLockIncomplete = hasEnded || isRevising;
-
 	const lifecycleBusy =
 		finalizeMutation.isPending || revisionMutation.isPending;
-
 	async function handleLifecycleConfirm() {
 		if (!lockDialog) return;
 		try {
@@ -140,7 +137,6 @@ export function GovernancePanel({
 			notify.error(kelolaErrorMessage(error));
 		}
 	}
-
 	async function handleSaveCorrection() {
 		if (!editingScore) return;
 		const reason = correctReason.trim();
@@ -148,17 +144,21 @@ export function GovernancePanel({
 			notify.error("Isi alasan koreksi minimal 3 karakter.");
 			return;
 		}
-		const clamp = (raw: string) =>
-			Math.max(0, Math.min(100, Number.parseInt(raw, 10) || 0));
+		if (
+			[commitment, teamwork, communication, contribution].some(skorTidakSah)
+		) {
+			notify.error("Isi setiap skor dengan angka 0–100.");
+			return;
+		}
 		try {
 			await correctMutation.mutateAsync({
 				evaluationPeriodId,
 				scoreType: editingScore.scoreType,
 				scoreId: editingScore.id,
-				commitment: clamp(commitment),
-				teamwork: clamp(teamwork),
-				communication: clamp(communication),
-				contribution: clamp(contribution),
+				commitment: Number(commitment),
+				teamwork: Number(teamwork),
+				communication: Number(communication),
+				contribution: Number(contribution),
 				reason,
 			});
 			setEditingScore(null);
@@ -169,140 +169,141 @@ export function GovernancePanel({
 			notify.error(kelolaErrorMessage(error));
 		}
 	}
-
 	const correctable = correctableQuery.data;
-
+	const aksiSkor = (item) => [
+		{
+			label: "Koreksi skor",
+			pendek: "Koreksi",
+			icon: <PencilSimpleLine size={18} />,
+			testId: `correct-score-btn-${item.id}`,
+			onSelect: () => {
+				setEditingScore(item);
+				setCommitment(String(item.commitment));
+				setTeamwork(String(item.teamwork));
+				setCommunication(String(item.communication));
+				setContribution(String(item.contribution));
+				setCorrectReason("");
+			},
+		},
+	];
 	return (
-		<div className="flex flex-col gap-5" data-testid="kelola-governance-panel">
-			<Card as="section" aria-label="Kunci periode dan revisi">
-				<CardHeader
-					title={`Status kunci · ${periodName}`}
-					action={
-						<Badge tone={isLocked ? "success" : "warning"}>
-							{isLocked ? "Terkunci (FINAL)" : "Terbuka (Sementara)"}
-						</Badge>
-					}
-				>
-					<p className="rs-text-support mt-1 text-[var(--rs-ink-muted)]">
-						{isLocked
-							? lockedBySystem
-								? "Dikunci otomatis oleh sistem sesuai jadwal. Nilai sudah dibekukan."
-								: "Nilai sudah dibekukan."
-							: isRevising
-								? "Sedang direvisi. Kunci lagi secara manual setelah koreksi selesai."
-								: autoLockLastDay
-									? `Dikunci otomatis setelah ${formatDay(autoLockLastDay)} pukul 23.59 WIB. Kamu juga bisa menguncinya sekarang.`
-									: "Periode ini tidak dikunci otomatis. Kunci secara manual setelah penilaian selesai."}
-					</p>
-				</CardHeader>
-				<CardBody className="flex flex-wrap items-center justify-between gap-3 pt-0">
-					<div className="rs-text-meta text-[var(--rs-ink-muted)]">
-						{comp
-							? `Kesiapan: ${comp.readinessStatus} (${comp.assessedCount}/${comp.totalRosterCount} SR lengkap)`
-							: "Memuat kesiapan periode..."}
-					</div>
-					<div className="flex items-center gap-2">
-						{!isLocked ? (
-							<Button
-								type="button"
-								variant="primary"
-								leadingIcon={<LockSimple size={16} />}
-								data-testid="kelola-lock-period-btn"
-								onClick={() => {
-									setLifecycleReason("");
-									setAllowIncomplete(false);
-									setLockDialog("lock");
-								}}
-							>
-								Kunci periode
-							</Button>
-						) : canOpenRevision ? (
-							<Button
-								type="button"
-								variant="secondary"
-								leadingIcon={<ArrowCounterClockwise size={16} />}
-								data-testid="kelola-open-revision-btn"
-								onClick={() => {
-									setLifecycleReason("");
-									setLockDialog("revise");
-								}}
-							>
-								Buka revisi
-							</Button>
-						) : (
-							<p
-								className="rs-text-support text-[var(--rs-ink-muted)]"
-								data-testid="kelola-revision-restricted"
-							>
-								Revisi hanya dapat dibuka oleh Kadep HCO atau Superadmin.
+		<div className="k-situs-meja" data-testid="kelola-governance-panel">
+			<aside className="k-situs-samping k-samping-dulu @container">
+				<Card as="section" aria-label="Kunci periode dan revisi">
+					<CardHeader
+						title="Status kunci"
+						action={
+							<Badge tone={isLocked ? "success" : "warning"}>
+								{isLocked ? "Terkunci (FINAL)" : "Terbuka (Sementara)"}
+							</Badge>
+						}
+					/>
+					<CardBody className="flex flex-col gap-3 pt-0">
+						<p className="rs-text-support text-[var(--rs-ink-muted)]">
+							{isLocked
+								? lockedBySystem
+									? "Dikunci otomatis oleh sistem sesuai jadwal. Nilai sudah dibekukan."
+									: "Nilai sudah dibekukan."
+								: isRevising
+									? "Sedang direvisi. Kunci lagi secara manual setelah koreksi selesai."
+									: autoLockLastDay
+										? `Dikunci otomatis setelah ${formatDay(autoLockLastDay)} pukul 23.59 WIB. Kamu juga bisa menguncinya sekarang.`
+										: "Periode ini tidak dikunci otomatis. Kunci secara manual setelah penilaian selesai."}
+						</p>
+						<div className="rs-text-meta text-[var(--rs-ink-muted)]">
+							{comp
+								? `${READINESS[comp.readinessStatus]?.label ?? "Kesiapan"} · ${comp.assessedCount} dari ${comp.totalRosterCount} SR lengkap`
+								: "Memuat kesiapan periode..."}
+						</div>
+						<div className="flex items-center gap-2">
+							{!isLocked ? (
+								<Button
+									type="button"
+									variant="primary"
+									leadingIcon={<LockSimple size={16} />}
+									data-testid="kelola-lock-period-btn"
+									onClick={() => {
+										setLifecycleReason("");
+										setAllowIncomplete(false);
+										setLockDialog("lock");
+									}}
+								>
+									Kunci periode
+								</Button>
+							) : canOpenRevision ? (
+								<Button
+									type="button"
+									variant="secondary"
+									leadingIcon={<ArrowCounterClockwise size={16} />}
+									data-testid="kelola-open-revision-btn"
+									onClick={() => {
+										setLifecycleReason("");
+										setLockDialog("revise");
+									}}
+								>
+									Buka revisi
+								</Button>
+							) : (
+								<p
+									className="rs-text-support text-[var(--rs-ink-muted)]"
+									data-testid="kelola-revision-restricted"
+								>
+									Revisi hanya bisa dibuka oleh Kadep HCO atau Superadmin.
+								</p>
+							)}
+						</div>
+					</CardBody>
+				</Card>
+			</aside>
+			<div className="k-daftar">
+				{canFillScores && (
+					<MissingScoresCard evaluationPeriodId={evaluationPeriodId} />
+				)}
+				<Card as="section" aria-label="Koreksi skor ber-audit">
+					<CardHeader title="Daftar skor yang bisa dikoreksi" />
+					<CardBody className="p-0">
+						{correctableQuery.isLoading ? (
+							<div className="flex flex-col gap-3 p-5">
+								<LoadingBar label="Memuat skor yang bisa dikoreksi" />
+								<SkeletonRow />
+							</div>
+						) : !correctable?.canCorrect ? (
+							<p className="rs-text-support px-5 py-4 text-[var(--rs-ink-muted)]">
+								{canOpenRevision
+									? "Periode sudah dikunci. Buka revisi dulu untuk mengoreksi skor."
+									: "Periode sudah dikunci. Skor bisa dikoreksi setelah revisi dibuka."}
 							</p>
-						)}
-					</div>
-				</CardBody>
-			</Card>
-
-			{canFillScores && (
-				<MissingScoresCard evaluationPeriodId={evaluationPeriodId} />
-			)}
-
-			<Card as="section" aria-label="Koreksi skor ber-audit">
-				<CardHeader title="Daftar skor yang dapat dikoreksi">
-					<p className="rs-text-support mt-1 text-[var(--rs-ink-muted)]">
-						Setiap koreksi skor wajib beralasan dan tercatat pada log audit
-						periode.
-					</p>
-				</CardHeader>
-				<CardBody className="p-0">
-					{correctableQuery.isLoading ? (
-						<div className="flex flex-col gap-3 p-5">
-							<LoadingBar label="Memuat skor yang bisa dikoreksi" />
-							<SkeletonRow />
-						</div>
-					) : !correctable?.canCorrect ? (
-						<p className="rs-text-support px-5 py-4 text-[var(--rs-ink-muted)]">
-							{canOpenRevision
-								? "Periode sudah dikunci. Buka revisi terlebih dahulu untuk mengoreksi skor."
-								: "Periode sudah dikunci. Skor dapat dikoreksi setelah revisi dibuka."}
-						</p>
-					) : correctable.items.length === 0 ? (
-						<p className="rs-text-support px-5 py-4 text-[var(--rs-ink-muted)]">
-							Belum ada skor event atau departemen yang masuk pada periode ini.
-						</p>
-					) : (
-						<div className="flex flex-col divide-y divide-[var(--rs-line)]">
-							{correctable.items.map((item) => (
-								<ListRow
-									key={`${item.scoreType}-${item.id}`}
-									title={item.targetName}
-									meta={`${item.label} · oleh ${item.evaluatorName}`}
-									data-testid={`correctable-score-${item.id}`}
-									trailing={
-										<ActionMenu
-											label={`Aksi skor ${item.targetName}`}
-											items={[
-												{
-													label: "Koreksi skor",
-													icon: <PencilSimpleLine size={18} />,
-													testId: `correct-score-btn-${item.id}`,
-													onSelect: () => {
-														setEditingScore(item);
-														setCommitment(String(item.commitment));
-														setTeamwork(String(item.teamwork));
-														setCommunication(String(item.communication));
-														setContribution(String(item.contribution));
-														setCorrectReason("");
-													},
-												},
-											]}
+						) : correctable.items.length === 0 ? (
+							<p className="rs-text-support px-5 py-4 text-[var(--rs-ink-muted)]">
+								Belum ada skor event atau departemen yang masuk pada periode
+								ini.
+							</p>
+						) : (
+							<div className="flex flex-col divide-y divide-[var(--rs-line)]">
+								{correctable.items.map((item) => (
+									<GeserAksi
+										key={`${item.scoreType}-${item.id}`}
+										items={aksiSkor(item)}
+										nama={item.targetName}
+									>
+										<ListRow
+											title={item.targetName}
+											meta={`${item.label} · oleh ${item.evaluatorName}`}
+											data-testid={`correctable-score-${item.id}`}
+											trailing={
+												<ActionMenu
+													label={`Aksi skor ${item.targetName}`}
+													items={aksiSkor(item)}
+												/>
+											}
 										/>
-									}
-								/>
-							))}
-						</div>
-					)}
-				</CardBody>
-			</Card>
-
+									</GeserAksi>
+								))}
+							</div>
+						)}
+					</CardBody>
+				</Card>
+			</div>
 			<Dialog
 				open={Boolean(lockDialog)}
 				onOpenChange={(open) => {
@@ -356,7 +357,6 @@ export function GovernancePanel({
 					placeholder="Tulis alasan perubahan status periode..."
 				/>
 			</Dialog>
-
 			<Sheet
 				open={Boolean(editingScore)}
 				onOpenChange={(open) => {
@@ -395,36 +395,44 @@ export function GovernancePanel({
 							id="corr-commitment"
 							label="Komitmen"
 							type="number"
+							inputMode="numeric"
 							min={0}
 							max={100}
 							value={commitment}
+							error={skorTidakSah(commitment) && "Isi 0–100."}
 							onChange={(e) => setCommitment(e.target.value)}
 						/>
 						<TextField
 							id="corr-teamwork"
 							label="Teamwork"
 							type="number"
+							inputMode="numeric"
 							min={0}
 							max={100}
 							value={teamwork}
+							error={skorTidakSah(teamwork) && "Isi 0–100."}
 							onChange={(e) => setTeamwork(e.target.value)}
 						/>
 						<TextField
 							id="corr-communication"
 							label="Komunikasi"
 							type="number"
+							inputMode="numeric"
 							min={0}
 							max={100}
 							value={communication}
+							error={skorTidakSah(communication) && "Isi 0–100."}
 							onChange={(e) => setCommunication(e.target.value)}
 						/>
 						<TextField
 							id="corr-contribution"
 							label="Kontribusi"
 							type="number"
+							inputMode="numeric"
 							min={0}
 							max={100}
 							value={contribution}
+							error={skorTidakSah(contribution) && "Isi 0–100."}
 							onChange={(e) => setContribution(e.target.value)}
 						/>
 					</div>

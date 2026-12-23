@@ -1,13 +1,19 @@
 "use client";
 
 import { ArrowLeft, Info } from "@phosphor-icons/react";
+import { ActionMenu } from "@resora/ui/components/action-menu";
+import { Button } from "@resora/ui/components/button";
+import {
+	HeroPanel,
+	type HeroPanelProps,
+} from "@resora/ui/components/hero-panel";
+import { IconButton } from "@resora/ui/components/icon-button";
+import { Segmented } from "@resora/ui/components/segmented";
+import { useNarrowScreen } from "@resora/ui/hooks/use-narrow-screen";
+import { cn } from "@resora/ui/lib/utils";
 import type * as React from "react";
-import { useNarrowScreen } from "../hooks/use-narrow-screen";
-import { cn } from "../lib/utils";
-import { ActionMenu, type ActionMenuItem } from "./action-menu";
-import { Button } from "./button";
-import { IconButton } from "./icon-button";
-import { Segmented, type SegmentedOption } from "./segmented";
+import type { ActionMenuItem } from "./action-menu";
+import type { SegmentedOption } from "./segmented";
 
 export interface ModuleTab<T extends string> extends SegmentedOption<T> {
 	/** Label di HP < 480 px agar semua tab muat tanpa digeser. */
@@ -24,6 +30,8 @@ export interface ModulePrimaryAction {
 
 export interface ModuleHeaderProps<T extends string> {
 	title: string;
+	/** Tampilkan judul di panel utama; isinya diteruskan ke `HeroPanel`. */
+	hero?: Partial<HeroPanelProps>;
 	/** Satu baris ringkas di bawah judul, mis. "4 divisi · 26 anggota". */
 	meta?: React.ReactNode;
 	/** Penjelasan modul: ikon ⓘ tenang tepat di samping judul (HP & desktop). */
@@ -47,12 +55,13 @@ export interface ModuleHeaderProps<T extends string> {
 }
 
 /**
- * Kepala modul ringkas yang lengket di bawah top bar (15-Audit-UI §4.0,
- * 16-IA-UI-Kepanitiaan §6). Baris 1: kembali · judul · konteks · aksi · ⋯.
- * Baris 2: segmen tab. Pengganti hero besar di layar kerja.
+ * Kepala modul. Dengan "hero", judul dan ringkasannya tampil di panel utama dan
+ * hanya baris kendali (tab, konteks) yang lengket. Tanpa "hero" (halaman detail),
+ * judul ikut di bilah kaca yang lengket.
  */
 export function ModuleHeader<T extends string>({
 	title,
+	hero,
 	meta,
 	info,
 	onBack,
@@ -75,7 +84,64 @@ export function ModuleHeader<T extends string>({
 		...option,
 		label: narrow && shortLabel ? shortLabel : option.label,
 	}));
-
+	const segmen = hasTabs && activeTab && onTabChange && (
+		<Segmented
+			ariaLabel={tabsLabel}
+			value={activeTab}
+			onValueChange={(next) => onTabChange(next as T)}
+			options={segmentOptions}
+			className="min-w-0 flex-1 md:flex-none"
+		/>
+	);
+	const tombolInfo = info && (
+		<IconButton
+			label={info.label}
+			icon={<Info size={20} aria-hidden="true" />}
+			onClick={info.onClick}
+			testId={info.testId}
+			tone="quiet"
+		/>
+	);
+	if (hero) {
+		const aksiPanel = primaryAction && (
+			<Button
+				type="button"
+				variant="secondary"
+				block={narrow}
+				leadingIcon={primaryAction.icon}
+				disabled={primaryAction.disabled}
+				onClick={primaryAction.onClick}
+				data-testid={primaryAction.testId}
+			>
+				{primaryAction.label}
+			</Button>
+		);
+		return (
+			<>
+				<HeroPanel
+					title={title}
+					actions={aksiPanel}
+					menu={menu}
+					menuLabel={menuLabel}
+					{...hero}
+					data-testid={testId}
+				/>
+				{(hasTabs || context || info) && (
+					<div className={cn("k-bilah-modul print:hidden", className)}>
+						{(context || info) && (
+							<div className="flex min-w-0 items-center justify-between gap-1">
+								{context}
+								{tombolInfo}
+							</div>
+						)}
+						{segmen && (
+							<div className="k-lapis k-lengket min-w-0 p-1.5">{segmen}</div>
+						)}
+					</div>
+				)}
+			</>
+		);
+	}
 	const primaryDesktop = primaryAction && (
 		<Button
 			type="button"
@@ -100,24 +166,23 @@ export function ModuleHeader<T extends string>({
 			className="md:hidden"
 		/>
 	);
-
 	return (
 		<header
 			className={cn(
-				"flex flex-col gap-2.5 max-md:sticky max-md:top-[var(--rs-topbar-h-sm)] max-md:z-10 max-md:rounded-rs-lg max-md:bg-[var(--rs-glass-bg-thick)] max-md:p-2.5 max-md:shadow-[var(--rs-glass-highlight),var(--rs-shadow-1)] max-md:backdrop-blur-xl print:hidden",
+				"k-lapis k-lengket flex flex-col gap-2 p-2 md:p-3 print:hidden",
 				hasTabs &&
-					"md:flex-row md:flex-wrap md:items-center md:justify-between md:gap-x-4 md:gap-y-2",
+					"md:flex-row md:flex-wrap md:items-center md:justify-between md:gap-x-4",
 				className,
 			)}
 			data-testid={testId}
 		>
 			<div
 				className={cn(
-					"flex min-w-0 items-center justify-between gap-2 md:gap-3",
+					"flex min-w-0 items-center justify-between gap-2 pl-2 md:gap-3",
 					hasTabs && "md:flex-wrap md:justify-start",
 				)}
 			>
-				<div className="flex shrink-0 items-center gap-2">
+				<div className="flex min-w-0 items-center gap-2">
 					{onBack && (
 						<IconButton
 							label={backLabel}
@@ -126,20 +191,9 @@ export function ModuleHeader<T extends string>({
 							className="hidden md:inline-flex"
 						/>
 					)}
-					<div className="min-w-0">
-						<h1 className="min-w-0 text-[var(--rs-ink)] [overflow-wrap:normal]">
-							<span className="rs-text-section line-clamp-2 md:hidden">
-								{title}
-								<span className="rs-heading-dot" aria-hidden="true">
-									.
-								</span>
-							</span>
-							<span className="rs-text-page-title hidden whitespace-nowrap md:inline">
-								{title}
-								<span className="rs-heading-dot" aria-hidden="true">
-									.
-								</span>
-							</span>
+					<div className="min-w-0 py-1">
+						<h1 className="rs-text-section line-clamp-2 min-w-0 text-[var(--rs-ink)]">
+							{title}
 						</h1>
 						{meta && (
 							<p className="rs-text-meta rs-tabular text-[var(--rs-ink-muted)]">
@@ -147,16 +201,7 @@ export function ModuleHeader<T extends string>({
 							</p>
 						)}
 					</div>
-					{info && (
-						<IconButton
-							label={info.label}
-							icon={<Info size={20} aria-hidden="true" />}
-							onClick={info.onClick}
-							testId={info.testId}
-							tone="quiet"
-							className="-ml-1.5"
-						/>
-					)}
+					{tombolInfo}
 				</div>
 				<div className="flex min-w-0 shrink items-center justify-end gap-1 md:max-w-none md:gap-1.5">
 					{context}
@@ -167,29 +212,21 @@ export function ModuleHeader<T extends string>({
 							items={menu ?? []}
 							label={menuLabel}
 							className={hasTabs ? "md:hidden" : undefined}
-							testId={`${testId}-menu-mobile`}
+							testId={testId + "-menu-mobile"}
 						/>
 					)}
 				</div>
 			</div>
 			{hasTabs && (
 				<div className="flex min-w-0 items-center gap-2">
-					{activeTab && onTabChange && (
-						<Segmented
-							ariaLabel={tabsLabel}
-							value={activeTab}
-							onValueChange={(next) => onTabChange(next as T)}
-							options={segmentOptions}
-							className="min-w-0 flex-1 md:flex-none"
-						/>
-					)}
+					{segmen}
 					{primaryDesktop}
 					{hasMenu && (
 						<ActionMenu
 							items={menu ?? []}
 							label={menuLabel}
 							className="hidden md:inline-flex"
-							testId={`${testId}-menu`}
+							testId={testId + "-menu"}
 						/>
 					)}
 				</div>

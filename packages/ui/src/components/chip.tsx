@@ -6,8 +6,20 @@ import { cn } from "@resora/ui/lib/utils";
 import { cva, type VariantProps } from "class-variance-authority";
 import type * as React from "react";
 
+export interface ChipProps
+	extends Omit<
+			React.ComponentPropsWithoutRef<typeof BaseToggle>,
+			"className" | "pressed" | "onPressedChange"
+		>,
+		VariantProps<typeof chipVariants> {
+	count?: number;
+	onSelectedChange?: (selected: boolean) => void;
+	className?: string;
+	children: React.ReactNode;
+}
+
 /**
- * Filter chip (05 §3 & §6): 36px visual height with 44px touch target hit area.
+ * Filter chip: 36px visual height with 44px touch target hit area.
  */
 export const chipVariants = cva(
 	[
@@ -31,18 +43,6 @@ export const chipVariants = cva(
 		},
 	},
 );
-
-export interface ChipProps
-	extends Omit<
-			React.ComponentPropsWithoutRef<typeof BaseToggle>,
-			"className" | "pressed" | "onPressedChange"
-		>,
-		VariantProps<typeof chipVariants> {
-	count?: number;
-	onSelectedChange?: (selected: boolean) => void;
-	className?: string;
-	children: React.ReactNode;
-}
 
 export function Chip({
 	selected = false,

@@ -1,9 +1,10 @@
 "use client";
 
+import { Card } from "@resora/ui/components/card";
+import { StatusDot } from "@resora/ui/components/status-dot";
+import { cn } from "@resora/ui/lib/utils";
 import type * as React from "react";
-import { cn } from "../lib/utils";
-import { Card } from "./card";
-import { StatusDot, type StatusTone } from "./status-dot";
+import type { StatusTone } from "./status-dot";
 
 export interface EntityCardProps {
 	title: React.ReactNode;
@@ -57,9 +58,12 @@ export function EntityCard({
 						{metric}
 					</span>
 				)}
+				{!status && trailing && (
+					<div className="relative z-10 shrink-0">{trailing}</div>
+				)}
 			</div>
 			{children}
-			{(status || trailing) && (
+			{status && (
 				<div className="mt-auto flex min-h-6 items-center justify-between gap-2">
 					{status ? (
 						<StatusDot
@@ -75,7 +79,6 @@ export function EntityCard({
 			)}
 		</>
 	);
-
 	return (
 		<Card
 			as="article"

@@ -1,8 +1,8 @@
 "use client";
 
 import { Tooltip as BaseTooltip } from "@base-ui/react/tooltip";
+import { cn } from "@resora/ui/lib/utils";
 import type * as React from "react";
-import { cn } from "../lib/utils";
 
 export interface TooltipProps {
 	/** Teks tooltip. Untuk tombol ikon, beri juga `aria-label` yang sama. */

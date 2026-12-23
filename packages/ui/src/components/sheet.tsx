@@ -2,6 +2,7 @@
 
 import { Dialog as BaseDialog } from "@base-ui/react/dialog";
 import { X } from "@phosphor-icons/react";
+import { useKembali } from "@resora/ui/hooks/use-kembali";
 import { cn } from "@resora/ui/lib/utils";
 import {
 	isLiteModeActive,
@@ -10,6 +11,19 @@ import {
 } from "@resora/ui/motion";
 import { cva, type VariantProps } from "class-variance-authority";
 import * as React from "react";
+
+export interface SheetProps extends VariantProps<typeof sheetPopupVariants> {
+	open: boolean;
+	onOpenChange: (open: boolean) => void;
+	title: string;
+	description?: string;
+	closeLabel?: string;
+	footer?: React.ReactNode;
+	children: React.ReactNode;
+	className?: string;
+	/** Lewati pertanyaan "buang isian?" saat ditutup. */
+	tanpaJaga?: boolean;
+}
 
 const sheetPopupVariants = cva(
 	"rs-glass-thick fixed z-50 flex flex-col overflow-hidden text-[var(--rs-ink)] outline-none",
@@ -47,18 +61,8 @@ const sheetPopupVariants = cva(
 	},
 );
 
-export interface SheetProps extends VariantProps<typeof sheetPopupVariants> {
-	open: boolean;
-	onOpenChange: (open: boolean) => void;
-	title: string;
-	description?: string;
-	closeLabel?: string;
-	footer?: React.ReactNode;
-	children: React.ReactNode;
-	className?: string;
-}
-
 const DISMISS_DISTANCE_PX = 84;
+
 const DISMISS_VELOCITY_PX_MS = 0.45;
 
 /**
@@ -77,7 +81,22 @@ export function Sheet({
 	footer,
 	children,
 	className,
+	tanpaJaga = false,
 }: SheetProps) {
+	// Isian yang diketik tidak boleh hilang karena lembar tergeser atau tombol kembali.
+	const kotor = React.useRef(false);
+	const [tanya, setTanya] = React.useState(false);
+	React.useEffect(() => {
+		kotor.current = false;
+		setTanya(false);
+	}, [open]);
+	const mintaTutup = () => {
+		if (kotor.current && !tanpaJaga) {
+			setTanya(true);
+			setDragY(0);
+		} else onOpenChange(false);
+	};
+	useKembali(open, mintaTutup);
 	const [mounted, setMounted] = React.useState(open);
 	const [exiting, setExiting] = React.useState(false);
 	const [dragY, setDragY] = React.useState(0);
@@ -89,7 +108,6 @@ export function Sheet({
 		startTime: number;
 	} | null>(null);
 	const exitTimerRef = React.useRef<number | null>(null);
-
 	const [isDesktop, setIsDesktop] = React.useState(false);
 	React.useEffect(() => {
 		const query = window.matchMedia("(min-width: 768px)");
@@ -98,10 +116,8 @@ export function Sheet({
 		query.addEventListener("change", sync);
 		return () => query.removeEventListener("change", sync);
 	}, []);
-
 	const isVertical =
 		side === "bottom" || side === "compact" || (side === "right" && !isDesktop);
-
 	React.useEffect(() => {
 		if (exitTimerRef.current) {
 			window.clearTimeout(exitTimerRef.current);
@@ -134,13 +150,11 @@ export function Sheet({
 			}
 		};
 	}, [open, mounted]);
-
 	const handleDragStart = (event: React.PointerEvent<HTMLDivElement>) => {
 		if (!isVertical || exiting) return;
 		if (event.button !== 0 && event.pointerType === "mouse") return;
 		// Do not hijack clicks on the close button
-		if ((event.target as HTMLElement).closest("button")) return;
-
+		if ((event.target as Element).closest("button")) return;
 		dragStartRef.current = {
 			pointerId: event.pointerId,
 			startY: event.clientY,
@@ -154,7 +168,6 @@ export function Sheet({
 			// ignore
 		}
 	};
-
 	const handleDragMove = (event: React.PointerEvent<HTMLDivElement>) => {
 		const meta = dragStartRef.current;
 		if (!meta || meta.pointerId !== event.pointerId) return;
@@ -167,7 +180,6 @@ export function Sheet({
 			setDragY(resisted);
 		}
 	};
-
 	const handleDragEnd = (
 		event: React.PointerEvent<HTMLDivElement>,
 		cancelled: boolean,
@@ -183,24 +195,20 @@ export function Sheet({
 		} catch {
 			// ignore
 		}
-
 		const rawDy = event.clientY - meta.startY;
 		const dt = Math.max(1, performance.now() - meta.startTime);
 		const velocity = rawDy / dt;
-
 		if (
 			!cancelled &&
 			(rawDy >= DISMISS_DISTANCE_PX ||
 				(rawDy > 24 && velocity >= DISMISS_VELOCITY_PX_MS))
 		) {
-			onOpenChange(false);
+			mintaTutup();
 		} else {
 			setDragY(0);
 		}
 	};
-
 	if (!mounted) return null;
-
 	const animClass = isVertical
 		? exiting
 			? "rs-sheet-exit-y"
@@ -210,19 +218,18 @@ export function Sheet({
 		: exiting
 			? "rs-sheet-exit-x"
 			: "rs-sheet-enter-x";
-
 	const scrimOpacity =
 		dragging && dragY > 0 ? Math.max(0.18, 1 - dragY / 380) : undefined;
-
 	return (
 		<BaseDialog.Root
 			open={mounted}
 			onOpenChange={(nextOpen) => {
-				if (!nextOpen) onOpenChange(false);
+				if (!nextOpen) mintaTutup();
 			}}
 		>
 			<BaseDialog.Portal>
 				<BaseDialog.Backdrop
+					forceRender
 					style={
 						scrimOpacity !== undefined ? { opacity: scrimOpacity } : undefined
 					}
@@ -232,6 +239,14 @@ export function Sheet({
 					)}
 				/>
 				<BaseDialog.Popup
+					onInput={(event) => {
+						if (
+							(event.target as Element).matches(
+								"textarea, input:not([type=search], [type=checkbox], [type=radio])",
+							)
+						)
+							kotor.current = true;
+					}}
 					data-sheet-state={
 						exiting ? "exiting" : dragging ? "dragging" : "open"
 					}
@@ -259,7 +274,6 @@ export function Sheet({
 						className,
 					)}
 				>
-					{/* Interactive drag zone (handle + header) for smooth up/down drag & dismiss */}
 					<div
 						data-testid="sheet-drag-handle"
 						onPointerDown={handleDragStart}
@@ -295,7 +309,6 @@ export function Sheet({
 									</BaseDialog.Description>
 								)}
 							</div>
-							{/* Tombol tutup ala iOS: lingkaran abu kecil, area sentuh 44px. */}
 							<BaseDialog.Close
 								aria-label={closeLabel}
 								className={cn(
@@ -309,18 +322,48 @@ export function Sheet({
 							</BaseDialog.Close>
 						</div>
 					</div>
-
 					<div
-						// biome-ignore lint/a11y/noNoninteractiveTabindex: scrollable sheet body must be keyboard-scrollable (WCAG scrollable-region-focusable)
 						tabIndex={0}
 						className="flex-1 overflow-y-auto overflow-x-hidden overscroll-contain px-5 pt-1 pb-5 outline-none md:px-6"
 					>
 						{children}
 					</div>
-					{footer && (
-						<div className="sticky bottom-0 grid auto-cols-fr grid-flow-col gap-2 px-5 pt-2 pb-4 md:px-6 md:pb-5">
-							{footer}
+					{tanya ? (
+						<div
+							role="alertdialog"
+							aria-label="Eits, belum disimpan"
+							className="k-lembar-tanya"
+						>
+							<p className="rs-text-item">
+								Yakin mau dibuang? Belum disimpan, lho.
+							</p>
+							<div className="grid grid-cols-2 gap-2">
+								<button
+									type="button"
+									className="k-tombol-kaca"
+									onClick={() => {
+										kotor.current = false;
+										onOpenChange(false);
+									}}
+								>
+									Buang
+								</button>
+								<button
+									type="button"
+									autoFocus
+									className="k-tombol-kaca k-utama"
+									onClick={() => setTanya(false)}
+								>
+									Lanjut mengisi
+								</button>
+							</div>
 						</div>
+					) : (
+						footer && (
+							<div className="sticky bottom-0 grid auto-cols-fr grid-flow-col gap-2 px-5 pt-2 pb-4 md:px-6 md:pb-5">
+								{footer}
+							</div>
+						)
 					)}
 				</BaseDialog.Popup>
 			</BaseDialog.Portal>

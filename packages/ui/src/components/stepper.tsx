@@ -1,23 +1,8 @@
+"use client";
+
 import { Check } from "@phosphor-icons/react";
 import { cn } from "@resora/ui/lib/utils";
 import { cva, type VariantProps } from "class-variance-authority";
-
-const stepCircleVariants = cva(
-	"rs-text-action rs-tabular inline-flex size-8 shrink-0 items-center justify-center rounded-rs-full transition-colors duration-[var(--rs-dur-fast)] ease-[var(--rs-ease-standard)]",
-	{
-		variants: {
-			status: {
-				idle: "bg-[var(--rs-stepper-idle-bg)] text-[var(--rs-stepper-idle-fg)]",
-				active:
-					"bg-[var(--rs-stepper-active-bg)] text-[var(--rs-stepper-active-fg)]",
-				done: "bg-[var(--rs-stepper-done-bg)] text-[var(--rs-stepper-done-fg)]",
-			},
-		},
-		defaultVariants: {
-			status: "idle",
-		},
-	},
-);
 
 export type StepStatus = NonNullable<
 	VariantProps<typeof stepCircleVariants>["status"]
@@ -38,6 +23,23 @@ export interface StepperProps {
 	ariaLabel?: string;
 	className?: string;
 }
+
+const stepCircleVariants = cva(
+	"rs-text-action rs-tabular inline-flex size-8 shrink-0 items-center justify-center rounded-rs-full transition-colors duration-[var(--rs-dur-fast)] ease-[var(--rs-ease-standard)]",
+	{
+		variants: {
+			status: {
+				idle: "bg-[var(--rs-stepper-idle-bg)] text-[var(--rs-stepper-idle-fg)]",
+				active:
+					"bg-[var(--rs-stepper-active-bg)] text-[var(--rs-stepper-active-fg)]",
+				done: "bg-[var(--rs-stepper-done-bg)] text-[var(--rs-stepper-done-fg)]",
+			},
+		},
+		defaultVariants: {
+			status: "idle",
+		},
+	},
+);
 
 export function Stepper({
 	steps,

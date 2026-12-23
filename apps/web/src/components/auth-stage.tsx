@@ -10,6 +10,21 @@ export interface AuthStageProps {
 	children: React.ReactNode;
 }
 
+export interface AuthPillInputProps {
+	id: string;
+	name: string;
+	label: string;
+	type?: "text" | "email" | "password";
+	autoComplete?: string;
+	placeholder: string;
+	value: string;
+	onChange: (value: string) => void;
+	icon: React.ReactNode;
+	required?: boolean;
+	minLength?: number;
+	showToggle?: boolean;
+}
+
 /**
  * Shared framed authentication stage for login, forgot-password, and reset-password routes.
  * Renders the RESORA mascot illustration, theme switcher, desktop-only Tel-U Dormitory badge,
@@ -17,14 +32,12 @@ export interface AuthStageProps {
  */
 export function AuthStage({ ariaLabel, children }: AuthStageProps) {
 	const { theme, resolvedTheme, setTheme } = useThemeSettings();
-
 	return (
 		<main className="rs-ambient-shell flex min-h-dvh w-full flex-col lg:grid lg:place-items-center lg:p-7">
 			<div className="relative flex min-h-dvh w-full flex-col lg:grid lg:h-[min(47.5rem,calc(100dvh-3.5rem))] lg:min-h-0 lg:w-[min(73.75rem,100%)]">
-				{/* Illustration canvas stage */}
 				<div className="relative h-[34dvh] min-h-48 w-full overflow-hidden bg-[var(--rs-auth-stage)] lg:col-start-1 lg:row-start-1 lg:h-full lg:rounded-[var(--rs-radius-stage)] lg:border-[12px] lg:border-[var(--rs-auth-bezel)] lg:shadow-[var(--rs-shadow-3)]">
 					<img
-						src="/assets/login-asset.jpeg"
+						src="/assets/login-asset.webp"
 						alt="Ilustrasi ruang kerja asrama RESORA"
 						className={
 							resolvedTheme === "dark"
@@ -32,8 +45,6 @@ export function AuthStage({ ariaLabel, children }: AuthStageProps) {
 								: "absolute inset-0 size-full object-cover object-left lg:object-[10%_58%]"
 						}
 					/>
-
-					{/* Theme selector */}
 					<div className="absolute top-3.5 right-3.5 z-20 lg:top-8 lg:right-auto lg:left-8">
 						<Segmented
 							ariaLabel="Pilih tema tampilan"
@@ -63,24 +74,19 @@ export function AuthStage({ ariaLabel, children }: AuthStageProps) {
 							]}
 						/>
 					</div>
-
-					{/* Desktop-only scene badge (hidden on mobile per layout spec) */}
 					<div className="rs-glass-strong rs-text-action absolute bottom-6 left-6 z-10 hidden items-center gap-2 rounded-rs-full px-3.5 py-2 text-[var(--rs-ink)] lg:inline-flex">
 						<span>Tel-U Dormitory</span>
 					</div>
 				</div>
-
-				{/* Frosted overlay card on desktop / bottom sheet on mobile */}
 				<div className="relative z-10 -mt-6 flex flex-1 flex-col lg:pointer-events-none lg:col-start-1 lg:row-start-1 lg:mt-0 lg:block">
 					<section
 						aria-label={ariaLabel}
-						className="rs-page-enter lg:rs-glass-strong flex flex-1 flex-col items-center rounded-t-[var(--rs-radius-compact)] border-[var(--rs-line)] border-t bg-[var(--rs-surface)] px-6 pt-7 pb-6 text-center shadow-[var(--rs-shadow-3)] lg:pointer-events-auto lg:absolute lg:inset-y-8 lg:right-8 lg:w-[min(27.5rem,44%)] lg:overflow-y-auto lg:rounded-rs-panel lg:border lg:px-10 lg:pt-8 lg:pb-6"
+						className="k-masuk rs-page-enter lg:rs-glass-strong flex flex-1 flex-col items-center rounded-t-[var(--rs-radius-compact)] border-[var(--rs-line)] border-t bg-[var(--rs-surface)] px-6 pt-7 pb-6 text-center shadow-[var(--rs-shadow-3)] lg:pointer-events-auto lg:absolute lg:inset-y-8 lg:right-8 lg:w-[min(27.5rem,44%)] lg:overflow-y-auto lg:rounded-rs-panel lg:border lg:px-10 lg:pt-8 lg:pb-6"
 					>
-						{/* Brand wordmark */}
 						<div className="inline-flex items-center gap-2.5">
 							<span className="inline-flex size-9 items-center justify-center overflow-hidden rounded-rs-sm bg-[var(--rs-surface)] p-1 shadow-[var(--rs-shadow-logo)]">
 								<img
-									src="/Logo-Teldorm.png"
+									src="/assets/Logo-Teldorm.webp"
 									alt=""
 									className="size-full object-contain"
 								/>
@@ -92,9 +98,7 @@ export function AuthStage({ ariaLabel, children }: AuthStageProps) {
 								</span>
 							</span>
 						</div>
-
 						{children}
-
 						<footer className="rs-text-meta mt-auto pt-6 text-[var(--rs-ink-muted)]">
 							© 2026 Research and Development | Senior Resident XIV
 						</footer>
@@ -103,21 +107,6 @@ export function AuthStage({ ariaLabel, children }: AuthStageProps) {
 			</div>
 		</main>
 	);
-}
-
-export interface AuthPillInputProps {
-	id: string;
-	name: string;
-	label: string;
-	type?: "text" | "email" | "password";
-	autoComplete?: string;
-	placeholder: string;
-	value: string;
-	onChange: (value: string) => void;
-	icon: React.ReactNode;
-	required?: boolean;
-	minLength?: number;
-	showToggle?: boolean;
 }
 
 /**
@@ -139,13 +128,12 @@ export function AuthPillInput({
 }: AuthPillInputProps) {
 	const [revealed, setRevealed] = React.useState(false);
 	const resolvedType = showToggle ? (revealed ? "text" : "password") : type;
-
 	return (
 		<div>
 			<label htmlFor={id} className="sr-only">
 				{label}
 			</label>
-			<div className="flex h-12.5 items-center gap-2.5 rounded-rs-full border border-[var(--rs-line-strong)] bg-[var(--rs-field-bg)] pr-2 pl-4.5 text-[var(--rs-ink-muted)] transition-[border-color,box-shadow] duration-[var(--rs-dur-fast)] focus-within:border-[var(--rs-brand)] focus-within:ring-2 focus-within:ring-[var(--rs-brand-tint-2)]">
+			<div className="k-isian flex h-12.5 items-center gap-2.5 rounded-rs-full border border-[var(--rs-line-strong)] bg-[var(--rs-field-bg)] pr-2 pl-4.5 text-[var(--rs-ink-muted)] transition-[border-color,box-shadow] duration-[var(--rs-dur-fast)] focus-within:border-[var(--rs-brand)] focus-within:ring-2 focus-within:ring-[var(--rs-brand-tint-2)]">
 				<span aria-hidden="true" className="inline-flex shrink-0">
 					{icon}
 				</span>

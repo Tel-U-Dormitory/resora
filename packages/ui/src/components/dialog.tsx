@@ -1,6 +1,8 @@
 "use client";
 
 import { AlertDialog as BaseAlertDialog } from "@base-ui/react/alert-dialog";
+import { Button } from "@resora/ui/components/button";
+import { useKembali } from "@resora/ui/hooks/use-kembali";
 import { cn } from "@resora/ui/lib/utils";
 import {
 	isLiteModeActive,
@@ -8,7 +10,6 @@ import {
 	RS_DURATION_MS,
 } from "@resora/ui/motion";
 import * as React from "react";
-import { Button } from "./button";
 
 export type DialogPhase = "confirm" | "loading" | "done";
 
@@ -61,10 +62,13 @@ export function Dialog({
 	children,
 	className,
 }: DialogProps) {
+	useKembali(
+		open,
+		() => !closeDisabled && !confirmLoading && onOpenChange(false),
+	);
 	const [mounted, setMounted] = React.useState(open);
 	const [exiting, setExiting] = React.useState(false);
 	const exitTimerRef = React.useRef<number | null>(null);
-
 	React.useEffect(() => {
 		if (exitTimerRef.current) {
 			window.clearTimeout(exitTimerRef.current);
@@ -92,12 +96,9 @@ export function Dialog({
 			}
 		};
 	}, [open, mounted]);
-
 	if (!mounted) return null;
-
 	const isMascot = Boolean(mascotSrc);
 	const blockClose = closeDisabled || phase === "loading" || phase === "done";
-
 	return (
 		<BaseAlertDialog.Root
 			open={mounted}
@@ -145,7 +146,6 @@ export function Dialog({
 								/>
 							</div>
 						)}
-
 						<div
 							className={cn(
 								isMascot &&
@@ -160,7 +160,6 @@ export function Dialog({
 									{icon}
 								</div>
 							)}
-
 							{phase === "loading" ? (
 								<div
 									key="loading"

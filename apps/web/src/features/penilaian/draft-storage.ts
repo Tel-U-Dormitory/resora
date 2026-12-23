@@ -7,14 +7,13 @@ export interface ScoreDraft {
 	updatedAt: string;
 }
 
-export const DEFAULT_SCORE = 85;
-
+/** Skor dimulai kosong (null) supaya setiap nilai diisi sadar oleh penilai. */
 export function defaultScoreDraft(): ScoreDraft {
 	return {
-		commitment: DEFAULT_SCORE,
-		teamwork: DEFAULT_SCORE,
-		communication: DEFAULT_SCORE,
-		contribution: DEFAULT_SCORE,
+		commitment: null,
+		teamwork: null,
+		communication: null,
+		contribution: null,
 		comment: "",
 		updatedAt: "",
 	};
@@ -26,12 +25,12 @@ export function buildDraftKey(params: {
 	scopeId: string;
 	targetUserId: string;
 }): string {
-	return `resora:penilaian:draft:${params.kind}:${params.periodId}:${params.scopeId}:${params.targetUserId}`;
+	return `resora:penilaian:draft2:${params.kind}:${params.periodId}:${params.scopeId}:${params.targetUserId}`;
 }
 
 function clampScore(value: unknown): number {
 	if (typeof value !== "number" || !Number.isFinite(value)) {
-		return DEFAULT_SCORE;
+		return null;
 	}
 	return Math.max(0, Math.min(100, Math.round(value)));
 }

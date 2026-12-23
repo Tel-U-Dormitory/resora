@@ -19,9 +19,9 @@ import { Sheet } from "@resora/ui/components/sheet";
 import { SkeletonRow } from "@resora/ui/components/skeleton";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import * as React from "react";
+import { formErrorMessage } from "@/features/penilaian-forms/form-errors";
 import { notify } from "@/lib/notify";
 import { trpc } from "@/utils/trpc";
-import { formErrorMessage } from "./form-errors";
 
 export interface FormResultsPanelProps {
 	formId: string;
@@ -60,13 +60,11 @@ export function FormResultsPanel({
 		respondentName: string;
 	} | null>(null);
 	const [reason, setReason] = React.useState("");
-
 	const resultsQuery = useQuery({
 		...trpc.penilaian.forms.results.queryOptions({ formId }),
 		enabled: Boolean(formId),
 		retry: false,
 	});
-
 	const targetResultQuery = useQuery({
 		...trpc.penilaian.forms.targetResult.queryOptions({
 			formId,
@@ -75,7 +73,6 @@ export function FormResultsPanel({
 		enabled: Boolean(formId && selectedTarget?.userId),
 		retry: false,
 	});
-
 	const excludeMutation = useMutation(
 		trpc.penilaian.forms.excludeResponse.mutationOptions(),
 	);
@@ -83,7 +80,6 @@ export function FormResultsPanel({
 		trpc.penilaian.forms.restoreResponse.mutationOptions(),
 	);
 	const moderating = excludeMutation.isPending || restoreMutation.isPending;
-
 	async function handleConfirmModeration() {
 		if (!moderationAction) return;
 		const trimmed = reason.trim();
@@ -112,7 +108,6 @@ export function FormResultsPanel({
 			notify.error(formErrorMessage(error));
 		}
 	}
-
 	if (resultsQuery.isLoading) {
 		return (
 			<Card>
@@ -124,18 +119,16 @@ export function FormResultsPanel({
 			</Card>
 		);
 	}
-
 	const results = resultsQuery.data;
 	if (!results) {
 		return (
 			<EmptyState
 				illustration={<ChartBar size={40} />}
-				title="Hasil belum tersedia"
-				description="Data progres dan respons akan muncul di sini setelah formulir diterbitkan."
+				title="Hasilnya belum ada"
+				description="Terbitkan formulirnya dulu, nanti hasilnya kumpul di sini."
 			/>
 		);
 	}
-
 	const q = search.trim().toLowerCase();
 	const filteredTargets = results.targets.filter((target) => {
 		if (!q) return true;
@@ -144,7 +137,6 @@ export function FormResultsPanel({
 			.toLowerCase()
 			.includes(q);
 	});
-
 	return (
 		<div className="flex flex-col gap-5" data-testid="form-results-panel">
 			<div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
@@ -184,28 +176,21 @@ export function FormResultsPanel({
 					</p>
 				</Card>
 			</div>
-
 			<SearchFilterBar
 				value={search}
 				onValueChange={setSearch}
 				ariaLabel="Cari target hasil formulir"
 				placeholder="Cari nama SR, gedung, atau departemen..."
 			/>
-
 			<Card>
-				<CardHeader title="Ringkasan respons SR">
-					<p className="rs-text-support mt-1 text-[var(--rs-ink-muted)]">
-						Pilih target untuk melihat rincian per pertanyaan dan respons
-						individual.
-					</p>
-				</CardHeader>
+				<CardHeader title="Ringkasan respons SR" />
 				<CardBody className="p-0">
 					{filteredTargets.length === 0 ? (
 						<div className="p-5">
 							<EmptyState
 								illustration={<Users size={36} />}
-								title="Tidak ada target yang cocok"
-								description="Ubah kata kunci pencarian untuk melihat daftar target SR."
+								title="Hmm, nggak ada yang cocok"
+								description="Coba kata kunci lain, ya."
 							/>
 						</div>
 					) : (
@@ -229,7 +214,9 @@ export function FormResultsPanel({
 											{target.averageScore !== null && (
 												<Badge tone="info">
 													<span className="rs-tabular">
-														Rata-rata {formatScore(target.averageScore)}/100
+														{"Rata-rata "}
+														{formatScore(target.averageScore)}
+														/100
 													</span>
 												</Badge>
 											)}
@@ -237,7 +224,8 @@ export function FormResultsPanel({
 												tone={target.responseCount > 0 ? "success" : "neutral"}
 											>
 												<span className="rs-tabular">
-													{target.responseCount} respons
+													{target.responseCount}
+													{" respons"}
 												</span>
 											</Badge>
 										</div>
@@ -248,7 +236,6 @@ export function FormResultsPanel({
 					)}
 				</CardBody>
 			</Card>
-
 			<Sheet
 				open={Boolean(selectedTarget)}
 				onOpenChange={(open) => {
@@ -256,7 +243,6 @@ export function FormResultsPanel({
 				}}
 				side="right"
 				title={selectedTarget ? `Hasil · ${selectedTarget.name}` : "Hasil"}
-				description="Agregat per pertanyaan dan daftar respons individual."
 			>
 				{targetResultQuery.isLoading ? (
 					<div className="flex flex-col gap-3">
@@ -283,10 +269,14 @@ export function FormResultsPanel({
 									className="rounded-rs-md bg-[var(--rs-glass-bg-thick)] p-3 shadow-[var(--rs-glass-highlight),var(--rs-shadow-1)]"
 								>
 									<p className="rs-text-item text-[var(--rs-ink)]">
-										{idx + 1}. {q.title}
+										{idx + 1}
+										{". "}
+										{q.title}
 									</p>
 									<p className="rs-text-meta rs-tabular mt-1 text-[var(--rs-ink-muted)]">
-										Terjawab {q.answered} kali
+										{"Terjawab "}
+										{q.answered}
+										{" kali"}
 										{q.average !== null
 											? ` · Rata-rata ${q.average.toFixed(2)}/5`
 											: ""}
@@ -294,7 +284,6 @@ export function FormResultsPanel({
 								</div>
 							))}
 						</div>
-
 						<div className="flex flex-col gap-3">
 							<h3 className="rs-text-title text-[var(--rs-ink)]">
 								Respons individual ({targetResultQuery.data.responses.length})
@@ -365,10 +354,10 @@ export function FormResultsPanel({
 												)}
 											</div>
 										</div>
-
 										{resp.excluded && (
 											<p className="rs-text-meta mt-2 text-[var(--rs-danger-ink)]">
-												Alasan: {resp.excluded.reason}
+												{"Alasan: "}
+												{resp.excluded.reason}
 											</p>
 										)}
 									</div>
@@ -378,7 +367,6 @@ export function FormResultsPanel({
 					</div>
 				)}
 			</Sheet>
-
 			<Dialog
 				open={Boolean(moderationAction)}
 				onOpenChange={(open) => {

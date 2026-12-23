@@ -1,15 +1,15 @@
 "use client";
 
-import { ArrowSquareOut, Info, Megaphone, Trash } from "@phosphor-icons/react";
+import { ArrowSquareOut, Info, Trash } from "@phosphor-icons/react";
 import { Sheet } from "@resora/ui/components/sheet";
 import { SkeletonRow } from "@resora/ui/components/skeleton";
 import { useQuery } from "@tanstack/react-query";
-import type { Route } from "next";
-import { useRouter } from "next/navigation";
 import * as React from "react";
+import { useAccess } from "@/components/providers";
+import { KANAL } from "@/features/broadcast/public";
+import { useRouter } from "@/lib/navigasi";
 import { hasPermission } from "@/lib/rbac";
 import { trpc } from "@/utils/trpc";
-import { useAccess } from "./providers";
 
 export interface AnnouncementsSheetProps {
 	open: boolean;
@@ -20,7 +20,7 @@ export interface AnnouncementsSheetProps {
 	onRestoreAll: () => void;
 }
 
-function formatRelativeTime(dateInput: string | Date): string {
+export function formatRelativeTime(dateInput: string | Date): string {
 	const d = new Date(dateInput);
 	const diffSec = Math.max(0, Math.floor((Date.now() - d.getTime()) / 1000));
 	if (diffSec < 60) return "Baru saja";
@@ -38,6 +38,7 @@ function formatRelativeTime(dateInput: string | Date): string {
  * - Per-row circular info icon, scope chip + bold title, 2-line preview (tap to expand), relative time, and dismiss icon
  */
 export function AnnouncementsSheet({
+	jenis,
 	open,
 	onOpenChange,
 	dismissedIds,
@@ -48,12 +49,11 @@ export function AnnouncementsSheet({
 	const router = useRouter();
 	const { access } = useAccess();
 	const [expandedId, setExpandedId] = React.useState<string | null>(null);
-
-	const canReadBroadcast = hasPermission(access, "broadcast.read");
-	const canManageBroadcast = hasPermission(access, "broadcast.manage");
-
+	const kanal = KANAL[jenis];
+	const canReadBroadcast = hasPermission(access, kanal.baca);
 	const broadcastsQuery = useQuery({
 		...trpc.broadcast.list.queryOptions({
+			jenis,
 			view: "ACTIVE",
 			limit: 20,
 			offset: 0,
@@ -61,37 +61,34 @@ export function AnnouncementsSheet({
 		enabled: access.authenticated && canReadBroadcast && open,
 		retry: false,
 	});
-
 	const allItems = broadcastsQuery.data?.items ?? [];
 	const visibleItems = allItems.filter((item) => !dismissedIds.has(item.id));
 	const hiddenCount = allItems.length - visibleItems.length;
-
 	return (
 		<Sheet
 			open={open}
 			onOpenChange={onOpenChange}
 			side="compact"
-			title="Pengumuman"
+			title={kanal.judul}
 		>
 			<div
 				className="flex flex-col gap-2"
 				data-testid="announcements-sheet-body"
 			>
-				{/* EISD top utility strip: optional Kelola on left, Hapus semua on right */}
 				<div className="flex items-center justify-between gap-2 pb-1">
 					<div>
-						{canManageBroadcast && (
+						{
 							<button
 								type="button"
 								onClick={() => {
 									onOpenChange(false);
-									router.push("/pengumuman" as Route);
+									router.push(kanal.dasar);
 								}}
 								className="rs-text-action inline-flex cursor-pointer items-center gap-1 text-[var(--rs-brand-ink)] hover:underline"
 							>
-								<span>Kelola pengumuman</span>
+								<span>Buka semua</span>
 							</button>
-						)}
+						}
 					</div>
 					{visibleItems.length > 0 ? (
 						<button
@@ -106,14 +103,13 @@ export function AnnouncementsSheet({
 					) : hiddenCount > 0 ? (
 						<button
 							type="button"
-							onClick={onRestoreAll}
+							onClick={() => onRestoreAll(allItems.map((i) => i.id))}
 							className="rs-text-action inline-flex cursor-pointer items-center gap-1 text-[var(--rs-brand-ink)] hover:underline"
 						>
 							<span>Tampilkan semua ({hiddenCount})</span>
 						</button>
 					) : null}
 				</div>
-
 				{broadcastsQuery.isLoading ? (
 					<div className="flex flex-col gap-2 py-2">
 						<SkeletonRow />
@@ -123,22 +119,22 @@ export function AnnouncementsSheet({
 				) : visibleItems.length === 0 ? (
 					<div className="flex flex-col items-center justify-center gap-2 py-10 text-center">
 						<span className="inline-flex size-12 items-center justify-center rounded-rs-full bg-[var(--rs-brand-tint)] text-[var(--rs-brand-ink)]">
-							<Megaphone size={22} weight="duotone" aria-hidden="true" />
+							<kanal.Ikon size={22} weight="duotone" aria-hidden="true" />
 						</span>
 						<p className="rs-text-title text-[var(--rs-ink)]">
 							{hiddenCount > 0
-								? "Semua pengumuman sudah dibaca"
-								: "Belum ada pengumuman aktif"}
+								? "Semua sudah dibaca. Rajin!"
+								: `${kanal.judul} kosong`}
 						</p>
 						<p className="rs-text-meta max-w-64 text-[var(--rs-ink-muted)]">
 							{hiddenCount > 0
-								? "Pengumuman aktif yang sudah ditandai dibaca masih bisa ditampilkan lagi."
-								: "Informasi resmi asrama yang aktif akan tampil di panel ini."}
+								? "Mau baca ulang? Masih bisa ditampilkan, kok."
+								: kanal.kosong}
 						</p>
 						{hiddenCount > 0 && (
 							<button
 								type="button"
-								onClick={onRestoreAll}
+								onClick={() => onRestoreAll(allItems.map((i) => i.id))}
 								className="rs-text-action mt-1 inline-flex min-h-9 cursor-pointer items-center rounded-rs-full border border-[var(--rs-line)] bg-[var(--rs-surface-2)] px-4 text-[var(--rs-brand-ink)] transition-[background-color,transform] duration-[var(--rs-dur-press)] hover:bg-[var(--rs-brand-tint)] active:scale-[0.96]"
 							>
 								Tampilkan lagi
@@ -155,12 +151,9 @@ export function AnnouncementsSheet({
 									data-testid={`announcement-row-${item.id}`}
 									className="flex items-start gap-3 py-3 first:pt-1 last:pb-1"
 								>
-									{/* EISD circular info icon */}
 									<span className="mt-0.5 inline-flex size-7 shrink-0 items-center justify-center rounded-rs-full border border-[var(--rs-brand-tint-2)] bg-[var(--rs-brand-tint)] text-[var(--rs-brand-ink)]">
 										<Info size={15} weight="bold" aria-hidden="true" />
 									</span>
-
-									{/* Content area — tap to expand full message */}
 									<button
 										type="button"
 										onClick={() => setExpandedId(isExpanded ? null : item.id)}
@@ -168,7 +161,7 @@ export function AnnouncementsSheet({
 									>
 										<div className="flex flex-wrap items-center gap-1.5">
 											<span className="rs-text-label inline-flex items-center rounded-rs-xs bg-[var(--rs-brand-tint)] px-1.5 py-0.5 text-[var(--rs-brand-ink)]">
-												ASRAMA
+												{item.creatorRole}
 											</span>
 											<h3 className="rs-text-item text-[var(--rs-ink)]">
 												{item.title}
@@ -185,9 +178,13 @@ export function AnnouncementsSheet({
 										</p>
 										{isExpanded && item.linkUrl && (
 											<a
-												href={item.linkUrl}
-												target="_blank"
-												rel="noopener noreferrer"
+												{...(item.linkUrl.startsWith("/")
+													? { href: item.linkUrl }
+													: {
+															href: item.linkUrl,
+															target: "_blank",
+															rel: "noopener noreferrer",
+														})}
 												onClick={(e) => e.stopPropagation()}
 												className="rs-text-action mt-2 inline-flex items-center gap-1 text-[var(--rs-brand-ink)] hover:underline"
 											>
@@ -200,12 +197,10 @@ export function AnnouncementsSheet({
 											</a>
 										)}
 										<p className="rs-text-caption mt-1.5 text-[var(--rs-ink-subtle)]">
-											{formatRelativeTime(item.publishedAt)} ·{" "}
-											{item.creatorName}
+											{formatRelativeTime(item.publishedAt)}
+											{" ·"} {item.creatorName}
 										</p>
 									</button>
-
-									{/* EISD per-row dismiss icon */}
 									<button
 										type="button"
 										aria-label={`Tandai dibaca: ${item.title}`}

@@ -1,1 +1,3 @@
 @import "@resora/ui/globals.css";
+@import "leaflet/dist/leaflet.css";
+@import "./styles/kaca.css";

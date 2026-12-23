@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeft, CaretRight, Megaphone } from "@phosphor-icons/react";
+import { ArrowLeft, CaretRight } from "@phosphor-icons/react";
 import { cn } from "@resora/ui/lib/utils";
 import * as React from "react";
 
@@ -10,8 +10,17 @@ export interface BreadcrumbItem {
 	onClick?: () => void;
 }
 
+export interface TopBarKabar {
+	jenis: string;
+	label: string;
+	testId: string;
+	icon: React.ReactNode;
+	jumlah?: number;
+}
+
 export interface TopBarProps {
 	title: string;
+	compact?: boolean;
 	logoSlot?: React.ReactNode;
 	breadcrumbs?: readonly BreadcrumbItem[];
 	breadcrumbSuffix?: React.ReactNode;
@@ -19,9 +28,9 @@ export interface TopBarProps {
 	backLabel?: string;
 	contextSlot?: React.ReactNode;
 	searchSlot?: React.ReactNode;
-	announcementCount?: number;
-	onAnnouncementClick?: () => void;
-	announcementLabel?: string;
+	/** Pintu kabar (Inbox, Pengumuman) dengan jumlah yang belum dibaca. */
+	kabar?: readonly TopBarKabar[];
+	onKabar?: (jenis: string) => void;
 	accountSlot?: React.ReactNode;
 	className?: string;
 }
@@ -33,6 +42,7 @@ export interface TopBarProps {
  */
 export function TopBar({
 	title,
+	compact,
 	logoSlot,
 	breadcrumbs,
 	breadcrumbSuffix,
@@ -40,26 +50,24 @@ export function TopBar({
 	backLabel = "Kembali",
 	contextSlot,
 	searchSlot,
-	announcementCount,
-	onAnnouncementClick,
-	announcementLabel = "Pengumuman",
+	kabar = [],
+	onKabar,
 	accountSlot,
 	className,
 }: TopBarProps) {
 	const [scrolled, setScrolled] = React.useState(false);
-
+	const [showTitle, setShowTitle] = React.useState(false);
 	React.useEffect(() => {
 		const update = () => {
 			setScrolled(window.scrollY > 8);
+			setShowTitle(window.scrollY > 84);
 		};
 		update();
 		window.addEventListener("scroll", update, { passive: true });
 		return () => window.removeEventListener("scroll", update);
 	}, []);
-
 	return (
 		<>
-			{/* Full-bleed progressive frosted blur behind scrolled header (z-20: sits seamlessly under z-40 Rail & z-30 TopBar pills with zero vertical seam) */}
 			<div
 				aria-hidden="true"
 				data-testid="topbar-scroll-blur"
@@ -70,12 +78,12 @@ export function TopBar({
 			/>
 			<header
 				data-scrolled={scrolled ? "true" : "false"}
+				data-ringkas={compact ? "true" : "false"}
 				className={cn(
-					"sticky top-0 z-30 flex h-[var(--rs-topbar-h-sm)] w-full items-center justify-between gap-3 px-4 md:h-[var(--rs-topbar-h-lg)] md:px-6",
+					"k-bilah-atas sticky top-0 z-30 flex h-[var(--rs-topbar-h-sm)] w-full items-center justify-between gap-3 px-4 md:h-[var(--rs-topbar-h-lg)] md:px-6",
 					className,
 				)}
 			>
-				{/* Left: Mobile logo squircle (or back button), Desktop glass breadcrumb pill */}
 				<div className="relative z-10 flex min-w-0 items-center gap-2.5">
 					{onBack && (
 						<button
@@ -94,7 +102,15 @@ export function TopBar({
 							{title}
 						</span>
 					)}
-
+					{(logoSlot || onBack) && (
+						<span
+							aria-hidden="true"
+							data-tampil={showTitle ? "true" : "false"}
+							className="k-judul-gulir rs-text-card-title"
+						>
+							{title}
+						</span>
+					)}
 					<nav
 						aria-label="Lokasi"
 						className="rs-glass hidden h-11 items-center gap-1.5 rounded-rs-full px-4.5 md:inline-flex"
@@ -158,8 +174,6 @@ export function TopBar({
 						)}
 					</nav>
 				</div>
-
-				{/* Right: Context pill, Search, Pengumuman bell, Account pill */}
 				<div className="relative z-10 flex shrink-0 items-center gap-2">
 					{contextSlot && (
 						<div className="hidden lg:inline-flex">{contextSlot}</div>
@@ -167,30 +181,39 @@ export function TopBar({
 					{searchSlot && (
 						<div className="hidden md:inline-flex">{searchSlot}</div>
 					)}
-					{onAnnouncementClick && (
-						<button
-							type="button"
-							data-testid="topbar-announcement-btn"
-							aria-haspopup="dialog"
-							onClick={onAnnouncementClick}
-							aria-label={
-								typeof announcementCount === "number" && announcementCount > 0
-									? `${announcementLabel}, ${announcementCount > 99 ? "99+" : announcementCount} baru`
-									: announcementLabel
-							}
-							className="rs-glass relative inline-flex size-11 min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-rs-full text-[var(--rs-ink)] transition-[background-color,transform] duration-[var(--rs-dur-press)] hover:bg-[var(--rs-brand-tint-2)] active:scale-[0.96]"
-						>
-							<Megaphone size={20} weight="regular" aria-hidden="true" />
-							{typeof announcementCount === "number" &&
-								announcementCount > 0 && (
-									<span
-										aria-hidden="true"
-										className="rs-tabular rs-text-label absolute -top-0.5 -right-0.5 inline-flex min-w-5 items-center justify-center rounded-rs-full bg-[var(--rs-danger-ink)] px-1 text-[var(--rs-on-brand)]"
-									>
-										{announcementCount > 99 ? "99+" : announcementCount}
-									</span>
-								)}
-						</button>
+					{kabar.map(
+						({
+							jenis,
+							label: announcementLabel,
+							icon,
+							testId,
+							jumlah: announcementCount,
+						}) => (
+							<button
+								key={jenis}
+								type="button"
+								data-testid={testId}
+								aria-haspopup="dialog"
+								onClick={() => onKabar?.(jenis)}
+								aria-label={
+									typeof announcementCount === "number" && announcementCount > 0
+										? `${announcementLabel}, ${announcementCount > 99 ? "99+" : announcementCount} baru`
+										: announcementLabel
+								}
+								className="rs-glass relative inline-flex size-11 min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-rs-full text-[var(--rs-ink)] transition-[background-color,transform] duration-[var(--rs-dur-press)] hover:bg-[var(--rs-brand-tint-2)] active:scale-[0.96]"
+							>
+								{icon}
+								{typeof announcementCount === "number" &&
+									announcementCount > 0 && (
+										<span
+											aria-hidden="true"
+											className="rs-tabular rs-text-label absolute -top-0.5 -right-0.5 inline-flex min-w-5 items-center justify-center rounded-rs-full bg-[var(--rs-danger-ink)] px-1 text-[var(--rs-on-brand)]"
+										>
+											{announcementCount > 99 ? "99+" : announcementCount}
+										</span>
+									)}
+							</button>
+						),
 					)}
 					{accountSlot}
 				</div>

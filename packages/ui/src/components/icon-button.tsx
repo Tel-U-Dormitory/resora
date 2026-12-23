@@ -1,9 +1,9 @@
 "use client";
 
 import { ArrowClockwise } from "@phosphor-icons/react";
+import { Tooltip } from "@resora/ui/components/tooltip";
+import { cn } from "@resora/ui/lib/utils";
 import type * as React from "react";
-import { cn } from "../lib/utils";
-import { Tooltip } from "./tooltip";
 
 export interface IconButtonProps {
 	/** Label: tooltip kaca + aria-label. Wajib, tombol ini tanpa teks. */
@@ -45,11 +45,11 @@ export function IconButton({
 				onClick={onClick}
 				data-testid={testId}
 				className={cn(
-					"inline-flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-rs-full transition-[transform,background-color] duration-[var(--rs-dur-press)] active:scale-[0.94] disabled:cursor-not-allowed disabled:opacity-60 aria-busy:cursor-wait",
+					"inline-flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-rs-full transition-[transform,background-color] duration-[var(--rs-dur-press)] active:scale-[0.94] disabled:cursor-not-allowed disabled:opacity-60 aria-busy:cursor-wait",
 					tone === "quiet" &&
 						"text-[var(--rs-ink-muted)] hover:bg-[var(--rs-surface-2)]",
 					tone === "brand" &&
-						"bg-[var(--rs-btn-primary-bg)] text-[var(--rs-btn-primary-fg)] shadow-[var(--rs-glass-highlight),var(--rs-shadow-logo)] backdrop-blur-xl hover:brightness-105",
+						"k-tombol-utama bg-[var(--rs-btn-primary-bg)] text-[var(--rs-btn-primary-fg)] hover:brightness-105",
 					(tone === "neutral" || tone === "danger") &&
 						"bg-[var(--rs-glass-bg-thick)] shadow-[var(--rs-shadow-ctl)] backdrop-blur-xl hover:bg-[var(--rs-surface)]",
 					tone === "danger"

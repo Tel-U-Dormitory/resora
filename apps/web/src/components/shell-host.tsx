@@ -1,7 +1,8 @@
 "use client";
 
 import * as React from "react";
-import { ResoraShell, type TrailItem } from "./resora-shell";
+import { ResoraShell } from "@/components/resora-shell";
+import type { TrailItem } from "./resora-shell";
 
 export type ShellConfig = {
 	title?: string;

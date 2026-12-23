@@ -24,17 +24,15 @@ import { SkeletonRow } from "@resora/ui/components/skeleton";
 import { cn } from "@resora/ui/lib/utils";
 import { useQuery } from "@tanstack/react-query";
 import * as React from "react";
+import {
+	buildDraftKey,
+	loadScoreDraft,
+} from "@/features/penilaian/draft-storage";
+import { ScoreFormSheet } from "@/features/penilaian/score-form-sheet";
 import { trpc } from "@/utils/trpc";
-import { buildDraftKey, loadScoreDraft } from "./draft-storage";
-import { ScoreFormSheet, type ScoringTargetContext } from "./score-form-sheet";
+import type { ScoringTargetContext } from "./score-form-sheet";
 
 type StatusFilter = "ALL" | "PENDING" | "DONE";
-
-const CATEGORY_LABEL: Record<string, string> = {
-	EVENT_ANNUAL: "Tahunan",
-	EVENT_MONTHLY: "Bulanan",
-	EVENT_WEEKLY: "Mingguan",
-};
 
 export interface TasksPanelProps {
 	evaluationPeriodId: string;
@@ -48,6 +46,40 @@ export interface TasksPanelProps {
 	/** Tugas lain (mis. formulir) yang ditampilkan tepat di bawah ringkasan. */
 	extra?: React.ReactNode;
 }
+
+interface TargetVM {
+	userId: string;
+	name: string;
+	subtitle: string;
+	average: number | null;
+	filledByOther: boolean;
+	hasDraft: boolean;
+	canScore: boolean;
+	lockedLabel: string;
+	ctx: ScoringTargetContext;
+}
+
+interface TaskVM {
+	id: string;
+	kind: "event" | "department";
+	testKey: string;
+	title: string;
+	meta: string;
+	deadline: Date | null;
+	canSubmit: boolean;
+	waitingNote: string | null;
+	done: number;
+	total: number;
+	targets: TargetVM[];
+}
+
+type Group = "action" | "waiting" | "done";
+
+const CATEGORY_LABEL: Record<string, string> = {
+	EVENT_ANNUAL: "Tahunan",
+	EVENT_MONTHLY: "Bulanan",
+	EVENT_WEEKLY: "Mingguan",
+};
 
 function toDate(value?: string | Date | null): Date | null {
 	if (!value) return null;
@@ -102,36 +134,6 @@ function submittedAverage(submission: {
 	);
 }
 
-/** Satu target penilaian, seragam untuk tugas kegiatan dan departemen. */
-interface TargetVM {
-	userId: string;
-	name: string;
-	subtitle: string;
-	average: number | null;
-	filledByOther: boolean;
-	hasDraft: boolean;
-	canScore: boolean;
-	lockedLabel: string;
-	ctx: ScoringTargetContext;
-}
-
-/** Satu tugas = satu kegiatan atau satu triwulan departemen. */
-interface TaskVM {
-	id: string;
-	kind: "event" | "department";
-	testKey: string;
-	title: string;
-	meta: string;
-	deadline: Date | null;
-	canSubmit: boolean;
-	waitingNote: string | null;
-	done: number;
-	total: number;
-	targets: TargetVM[];
-}
-
-type Group = "action" | "waiting" | "done";
-
 function GroupHeading({ group, count }: { group: Group; count: number }) {
 	const config = {
 		action: {
@@ -179,22 +181,18 @@ export function TasksPanel({
 	const [draftTick, setDraftTick] = React.useState(0);
 	const [toggled, setToggled] = React.useState<Set<string>>(() => new Set());
 	const [historyOpen, setHistoryOpen] = React.useState(false);
-
 	const eventTasksQuery = useQuery({
 		...trpc.penilaian.myEventTasks.queryOptions({ evaluationPeriodId }),
 		enabled: Boolean(evaluationPeriodId),
 		retry: false,
 	});
-
 	const deptTasksQuery = useQuery({
 		...trpc.penilaian.myDepartmentTasks.queryOptions({ evaluationPeriodId }),
 		enabled: Boolean(evaluationPeriodId) && canEvaluateDepartment,
 		retry: false,
 	});
-
 	const normalizedSearch = search.trim().toLowerCase();
 	const isFiltering = Boolean(normalizedSearch) || statusFilter !== "ALL";
-
 	const hasLocalDraft = React.useCallback(
 		(params: {
 			kind: "event" | "department";
@@ -215,16 +213,14 @@ export function TasksPanel({
 		},
 		[draftTick, evaluationPeriodId],
 	);
-
 	const rawEventTasks = eventTasksQuery.data ?? [];
 	const deptData = deptTasksQuery.data;
-
 	// --- Normalisasi ke view-model tunggal ------------------------------------
 	/** Semua target (tanpa filter) agar antrean "Kirim & lanjut" tetap utuh. */
 	const allTasks = React.useMemo<TaskVM[]>(() => {
 		const eventVMs = rawEventTasks
 			.filter((task) => !focusedEventId || task.eventId === focusedEventId)
-			.map<TaskVM>((task) => {
+			.map((task) => {
 				const targets = task.targets.map<TargetVM>((target) => {
 					const subtitle = [
 						target.nim,
@@ -282,9 +278,7 @@ export function TasksPanel({
 					targets,
 				};
 			});
-
 		if (!canEvaluateDepartment || !deptData || focusedEventId) return eventVMs;
-
 		const deptTargets = deptData.targets.map<TargetVM>((target) => {
 			const subtitle = [
 				target.nim,
@@ -345,13 +339,11 @@ export function TasksPanel({
 		hasLocalDraft,
 		rawEventTasks,
 	]);
-
 	const pendingOf = (task: TaskVM) => task.total - task.done;
 	const totalAll = allTasks.reduce((sum, t) => sum + t.total, 0);
 	const doneAll = allTasks.reduce((sum, t) => sum + t.done, 0);
 	const pendingAll = totalAll - doneAll;
 	const pct = totalAll > 0 ? Math.round((doneAll / totalAll) * 100) : 0;
-
 	/** Urutan kerja: batas terdekat dulu, tanpa batas terakhir, departemen paling akhir. */
 	const byUrgency = (a: TaskVM, b: TaskVM) => {
 		if (a.kind !== b.kind) return a.kind === "event" ? -1 : 1;
@@ -359,7 +351,6 @@ export function TasksPanel({
 		const bd = b.deadline?.getTime() ?? Number.POSITIVE_INFINITY;
 		return ad - bd;
 	};
-
 	const visibleTasks = React.useMemo(() => {
 		return allTasks
 			.map((task) => {
@@ -377,7 +368,6 @@ export function TasksPanel({
 			.filter((task) => task.targets.length > 0 || !isFiltering)
 			.sort(byUrgency);
 	}, [allTasks, isFiltering, normalizedSearch, statusFilter]);
-
 	const groupOf = (task: TaskVM): Group => {
 		if (task.total > 0 && pendingOf(task) === 0) return "done";
 		return task.canSubmit ? "action" : "waiting";
@@ -387,8 +377,7 @@ export function TasksPanel({
 		waiting: visibleTasks.filter((t) => groupOf(t) === "waiting"),
 		done: visibleTasks.filter((t) => groupOf(t) === "done"),
 	};
-
-	// --- Antrean "Kirim & lanjut" (14-IA §5.1) --------------------------------
+	// --- Antrean "Kirim & lanjut" --------------------------------
 	const taskOfContext = React.useCallback(
 		(current: ScoringTargetContext) =>
 			allTasks.find((task) =>
@@ -413,7 +402,6 @@ export function TasksPanel({
 		},
 		[taskOfContext],
 	);
-
 	const activeQueue = activeTarget ? queueFor(activeTarget) : null;
 	const nextTarget =
 		activeTarget && activeQueue
@@ -423,12 +411,8 @@ export function TasksPanel({
 			: null;
 	const queueLabel =
 		activeTarget && activeQueue && activeQueue.total > 1
-			? `${activeTarget.kind === "event" ? "Rekan" : "Anggota"} ${Math.min(
-					activeQueue.done + 1,
-					activeQueue.total,
-				)} dari ${activeQueue.total}`
+			? `${activeTarget.kind === "event" ? "Rekan" : "Anggota"} ${Math.min(activeQueue.done + 1, activeQueue.total)} dari ${activeQueue.total}`
 			: undefined;
-
 	// Tautan dari Beranda / Detail kegiatan langsung membuka lembar target
 	// pertama yang belum dinilai, bukan hanya daftar.
 	const autoOpenedRef = React.useRef<string | null>(null);
@@ -463,7 +447,6 @@ export function TasksPanel({
 		focusDepartment,
 		focusedEventId,
 	]);
-
 	/** Target pertama yang bisa dinilai menurut urutan urgensi. */
 	const nextAction = React.useMemo(() => {
 		for (const task of [...allTasks].sort(byUrgency)) {
@@ -473,15 +456,13 @@ export function TasksPanel({
 		}
 		return null;
 	}, [allTasks]);
-
 	const nearestDeadline = React.useMemo(() => {
 		const dates = allTasks
 			.filter((t) => t.canSubmit && pendingOf(t) > 0 && t.deadline)
-			.map((t) => t.deadline as Date)
+			.map((t) => t.deadline)
 			.sort((a, b) => a.getTime() - b.getTime());
 		return dates[0] ?? null;
 	}, [allTasks]);
-
 	const isLoading =
 		eventTasksQuery.isLoading ||
 		(canEvaluateDepartment && deptTasksQuery.isLoading);
@@ -492,7 +473,6 @@ export function TasksPanel({
 	// Cari & filter hanya berguna bila daftar tertunda panjang (15-Audit-UI §4.1).
 	const showSearch = !isLoading && (pendingAll > 8 || isFiltering);
 	const activeFilterCount = statusFilter === "ALL" ? 0 : 1;
-
 	/**
 	 * Baris tugas terbuka bila: sedang mencari/memfilter, atau masih ada yang
 	 * perlu dinilai dan jumlah tugas aktif sedikit. Pengguna bisa membalik.
@@ -509,7 +489,6 @@ export function TasksPanel({
 			else next.add(id);
 			return next;
 		});
-
 	function renderTarget(task: TaskVM, target: TargetVM) {
 		const prefix = task.kind === "event" ? "event" : "dept";
 		return (
@@ -532,7 +511,8 @@ export function TasksPanel({
 								icon={<CheckCircle size={14} weight="fill" />}
 							>
 								<span className="rs-tabular">
-									Dinilai · {target.average.toFixed(1)}
+									{"Dinilai · "}
+									{target.average.toFixed(1)}
 								</span>
 							</Badge>
 						) : target.filledByOther ? (
@@ -565,7 +545,6 @@ export function TasksPanel({
 			/>
 		);
 	}
-
 	function renderTask(task: TaskVM, group: Group) {
 		const open = isOpen(task);
 		const pending = pendingOf(task);
@@ -583,7 +562,6 @@ export function TasksPanel({
 					? `event-task-expand-${task.testKey}`
 					: "dept-task-expand"
 				: undefined;
-
 		return (
 			<li
 				key={task.id}
@@ -602,9 +580,15 @@ export function TasksPanel({
 										className={cn(urgent && "text-[var(--rs-warning-ink)]")}
 									>
 										{urgent ? (
-											<strong>Batas {deadlineText(task.deadline)}</strong>
+											<strong>
+												{"Batas "}
+												{deadlineText(task.deadline)}
+											</strong>
 										) : (
-											<>Batas {deadlineText(task.deadline)}</>
+											<>
+												{"Batas "}
+												{deadlineText(task.deadline)}
+											</>
 										)}
 									</span>
 								</>
@@ -664,7 +648,7 @@ export function TasksPanel({
 					<div className="mt-1 flex flex-col">
 						{task.targets.length === 0 ? (
 							<p className="rs-text-support py-2 text-[var(--rs-ink-muted)]">
-								Tidak ada target pada filter ini.
+								Nggak ada siapa-siapa di filter ini.
 							</p>
 						) : (
 							task.targets.map((target) => renderTarget(task, target))
@@ -674,7 +658,6 @@ export function TasksPanel({
 			</li>
 		);
 	}
-
 	function renderGroup(group: Group) {
 		const tasks = groups[group];
 		if (tasks.length === 0) return null;
@@ -691,7 +674,8 @@ export function TasksPanel({
 						data-testid="penilaian-history-open"
 						onClick={() => setHistoryOpen(true)}
 					>
-						Lihat riwayat penilaian ({tasks.length} tugas selesai)
+						Lihat riwayat penilaian ({tasks.length}
+						{" tugas selesai)"}
 					</Button>
 				</div>
 			);
@@ -718,187 +702,179 @@ export function TasksPanel({
 			</section>
 		);
 	}
-
 	return (
-		<div
-			className="flex flex-col @min-[720px]:gap-5 gap-4"
-			data-testid="penilaian-tasks-panel"
-		>
-			{/* Ringkasan ringkas: satu angka, satu batang, satu aksi. */}
-			{!isLoading && !isError && totalAll > 0 && (
-				<Card
-					as="section"
-					aria-label="Progres penilaian rekan"
-					wash={allDone ? undefined : "amber"}
-					data-testid={allDone ? "penilaian-all-done" : undefined}
-				>
-					<CardBody className="flex flex-col gap-3">
-						<div className="flex @min-[560px]:flex-row flex-col @min-[560px]:items-center @min-[560px]:gap-5 gap-3">
-							<div className="flex min-w-0 flex-1 items-start gap-3">
-								{allDone && (
-									<CheckCircle
-										size={28}
-										weight="fill"
-										className="shrink-0 text-[var(--rs-success-ink)]"
-										aria-hidden="true"
-									/>
-								)}
-								<div className="min-w-0 flex-1">
-									<p className="rs-text-card-title rs-tabular text-[var(--rs-ink)]">
-										{allDone
-											? "Semua penilaian sudah kamu isi"
-											: `${doneAll} dari ${totalAll} penilaian selesai`}
-									</p>
-									{!allDone && (
-										<p
-											className="rs-text-support rs-tabular mt-0.5 text-[var(--rs-ink-muted)]"
-											data-testid="penilaian-pending-summary"
-										>
-											{`${pendingLabel(pendingAll)} belum diisi${
-												nearestDeadline
-													? ` · batas terdekat ${deadlineText(nearestDeadline)}`
-													: ""
-											}`}
+		<div className="k-situs-meja" data-testid="penilaian-tasks-panel">
+			<aside className="k-situs-samping k-samping-dulu @container">
+				{!isLoading && !isError && totalAll > 0 && (
+					<Card
+						as="section"
+						aria-label="Progres penilaian rekan"
+						wash={allDone ? undefined : "amber"}
+						data-testid={allDone ? "penilaian-all-done" : undefined}
+					>
+						<CardBody className="flex flex-col gap-3">
+							<div className="flex @min-[560px]:flex-row flex-col @min-[560px]:items-center @min-[560px]:gap-5 gap-3">
+								<div className="flex min-w-0 flex-1 items-start gap-3">
+									{allDone && (
+										<CheckCircle
+											size={28}
+											weight="fill"
+											className="shrink-0 text-[var(--rs-success-ink)]"
+											aria-hidden="true"
+										/>
+									)}
+									<div className="min-w-0 flex-1">
+										<p className="rs-text-card-title rs-tabular text-[var(--rs-ink)]">
+											{allDone
+												? "Semua sudah dinilai. Juara!"
+												: `${doneAll} dari ${totalAll} penilaian selesai`}
 										</p>
-									)}
+										{!allDone && (
+											<p
+												className="rs-text-support rs-tabular mt-0.5 text-[var(--rs-ink-muted)]"
+												data-testid="penilaian-pending-summary"
+											>
+												{`${pendingLabel(pendingAll)} belum diisi${
+													nearestDeadline
+														? ` · batas terdekat ${deadlineText(nearestDeadline)}`
+														: ""
+												}`}
+											</p>
+										)}
+									</div>
 								</div>
+								{allDone
+									? onAllDone && (
+											<Button
+												type="button"
+												variant="secondary"
+												size="sm"
+												onClick={onAllDone}
+											>
+												Lihat nilai saya
+											</Button>
+										)
+									: nextAction && (
+											<Button
+												type="button"
+												variant="primary"
+												size="sm"
+												data-testid="task-start-next"
+												onClick={() => setActiveTarget(nextAction.target.ctx)}
+											>
+												{doneAll === 0 ? "Mulai menilai" : "Lanjut menilai"}
+											</Button>
+										)}
 							</div>
-							{allDone
-								? onAllDone && (
-										<Button
-											type="button"
-											variant="secondary"
-											size="sm"
-											onClick={onAllDone}
-										>
-											Lihat nilai saya
-										</Button>
-									)
-								: nextAction && (
-										<Button
-											type="button"
-											variant="primary"
-											size="sm"
-											data-testid="task-start-next"
-											onClick={() => setActiveTarget(nextAction.target.ctx)}
-										>
-											{doneAll === 0 ? "Mulai menilai" : "Lanjut menilai"}
-										</Button>
-									)}
-						</div>
-						<div className="flex items-center gap-3">
-							<ProgressBar
-								value={pct}
-								ariaLabel="Persentase penilaian rekan yang sudah diisi"
-								className="flex-1"
-							/>
-							<span className="rs-text-meta rs-tabular shrink-0 text-[var(--rs-ink-muted)]">
-								{pct}%
-							</span>
-						</div>
-					</CardBody>
-				</Card>
-			)}
-
-			{focusedEventId && onClearFocusedEvent && (
-				<Button
-					type="button"
-					variant="ghost"
-					size="sm"
-					className="self-start"
-					onClick={onClearFocusedEvent}
-				>
-					Tampilkan semua kegiatan
-				</Button>
-			)}
-
-			{extra}
-
-			{showSearch && (
-				<SearchFilterBar
-					value={search}
-					onValueChange={setSearch}
-					placeholder="Cari nama rekan, NIM, atau kegiatan..."
-					ariaLabel="Cari target penilaian"
-					filter={{
-						title: "Filter status penilaian",
-						activeCount: activeFilterCount,
-						onReset: () => setStatusFilter("ALL"),
-						content: (
-							<div className="flex flex-col gap-3">
-								<p className="rs-text-label text-[var(--rs-ink)]">
-									Status pengisian
-								</p>
-								<div className="flex flex-wrap gap-2">
-									{(
-										[
+							<div className="flex items-center gap-3">
+								<ProgressBar
+									value={pct}
+									ariaLabel="Persentase penilaian rekan yang sudah diisi"
+									className="flex-1"
+								/>
+								<span className="rs-text-meta rs-tabular shrink-0 text-[var(--rs-ink-muted)]">
+									{pct}%
+								</span>
+							</div>
+						</CardBody>
+					</Card>
+				)}
+				{extra}
+			</aside>
+			<div className="k-daftar">
+				{focusedEventId && onClearFocusedEvent && (
+					<Button
+						type="button"
+						variant="ghost"
+						size="sm"
+						className="self-start"
+						onClick={onClearFocusedEvent}
+					>
+						Tampilkan semua kegiatan
+					</Button>
+				)}
+				{showSearch && (
+					<SearchFilterBar
+						value={search}
+						onValueChange={setSearch}
+						placeholder="Cari nama rekan, NIM, atau kegiatan..."
+						ariaLabel="Cari target penilaian"
+						filter={{
+							title: "Filter status penilaian",
+							activeCount: activeFilterCount,
+							onReset: () => setStatusFilter("ALL"),
+							content: (
+								<div className="flex flex-col gap-3">
+									<p className="rs-text-label text-[var(--rs-ink)]">
+										Status pengisian
+									</p>
+									<div className="flex flex-wrap gap-2">
+										{[
 											{ value: "ALL", label: "Semua" },
 											{ value: "PENDING", label: "Belum" },
 											{ value: "DONE", label: "Sudah" },
-										] as const
-									).map((option) => (
-										<Chip
-											key={option.value}
-											selected={statusFilter === option.value}
-											onClick={() => setStatusFilter(option.value)}
-											data-testid={`penilaian-filter-${option.value.toLowerCase()}`}
-										>
-											{option.label}
-										</Chip>
-									))}
+										].map((option) => (
+											<Chip
+												key={option.value}
+												selected={statusFilter === option.value}
+												onClick={() => setStatusFilter(option.value)}
+												data-testid={`penilaian-filter-${option.value.toLowerCase()}`}
+											>
+												{option.label}
+											</Chip>
+										))}
+									</div>
 								</div>
-							</div>
-						),
-					}}
-				/>
-			)}
-
-			{isLoading ? (
-				<Card>
-					<CardBody className="flex flex-col gap-3">
-						<LoadingBar label="Memuat tugas penilaian" />
-						<SkeletonRow />
-						<SkeletonRow />
-						<SkeletonRow />
-					</CardBody>
-				</Card>
-			) : isError ? (
-				<ErrorState
-					title="Tugas penilaian gagal dimuat"
-					retrying={eventTasksQuery.isFetching || deptTasksQuery.isFetching}
-					onRetry={() => {
-						void eventTasksQuery.refetch();
-						if (canEvaluateDepartment) void deptTasksQuery.refetch();
-					}}
-				/>
-			) : visibleTasks.length === 0 ? (
-				<EmptyState
-					illustration={
-						canEvaluateDepartment && isFiltering ? (
-							<Buildings size={40} />
-						) : (
-							<CalendarCheck size={40} />
-						)
-					}
-					title={
-						isFiltering
-							? "Tidak ada target yang cocok"
-							: "Belum ada tugas penilaian"
-					}
-					description={
-						isFiltering
-							? "Coba ubah kata kunci pencarian atau pilih status Semua."
-							: "Tugas penilaian rekan muncul otomatis setelah kegiatan berkategori selesai."
-					}
-				/>
-			) : (
-				<>
-					{renderGroup("action")}
-					{renderGroup("waiting")}
-					{renderGroup("done")}
-				</>
-			)}
-
+							),
+						}}
+					/>
+				)}
+				{isLoading ? (
+					<Card>
+						<CardBody className="flex flex-col gap-3">
+							<LoadingBar label="Memuat tugas penilaian" />
+							<SkeletonRow />
+							<SkeletonRow />
+							<SkeletonRow />
+						</CardBody>
+					</Card>
+				) : isError ? (
+					<ErrorState
+						title="Tugas penilaiannya belum mau muncul"
+						retrying={eventTasksQuery.isFetching || deptTasksQuery.isFetching}
+						onRetry={() => {
+							void eventTasksQuery.refetch();
+							if (canEvaluateDepartment) void deptTasksQuery.refetch();
+						}}
+					/>
+				) : visibleTasks.length === 0 ? (
+					<EmptyState
+						illustration={
+							canEvaluateDepartment && isFiltering ? (
+								<Buildings size={40} />
+							) : (
+								<CalendarCheck size={40} />
+							)
+						}
+						title={
+							isFiltering
+								? "Hmm, nggak ada yang cocok"
+								: "Belum ada yang perlu dinilai"
+						}
+						description={
+							isFiltering
+								? "Coba kata kunci lain, atau pilih status Semua."
+								: "Tugasnya muncul sendiri setelah kegiatan selesai. Nikmati dulu waktu luangmu."
+						}
+					/>
+				) : (
+					<>
+						{renderGroup("action")}
+						{renderGroup("waiting")}
+						{renderGroup("done")}
+					</>
+				)}
+			</div>
 			<ScoreFormSheet
 				target={activeTarget}
 				queueLabel={queueLabel}
