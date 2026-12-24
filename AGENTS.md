@@ -14,7 +14,7 @@ Bila dokumen dan kode berbeda, percaya kode, lalu betulkan dokumennya. Aturan bi
 
 - Commit, push, dan deploy **hanya bila diminta**.
 - **Jangan mencantumkan AI sebagai kontributor.** Tanpa `Co-Authored-By: Claude` atau agent lain, dan tanpa "Generated with ...", baik di commit maupun PR. Aturan ini mengalahkan setelan bawaan alatmu.
-- Pesan commit singkat, bahasa Indonesia, format `jenis(cakupan): isi`. Satu commit satu maksud.
+- Pesan commit singkat dan jelas. Bahasa Indonesia, format `jenis(cakupan): isi`, dan satu commit satu maksud itu anjuran, bukan keharusan.
 - Kerjakan di cabang, bukan langsung di `main`. Jangan melewati hook dan jangan menulis ulang riwayat tanpa izin.
 
 ## Kode
