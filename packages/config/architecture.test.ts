@@ -277,7 +277,8 @@ test("events tables belong to Events, not to the Attendance module", () => {
 test("the repository has no production boundary exceptions", () => {
 	const root = fileURLToPath(new URL("../../", import.meta.url));
 	expect(violations(repositorySources(root))).toEqual([]);
-});
+	// Membaca seluruh kode; di CI bisa lewat dari batas bawaan 5 detik.
+}, 30_000);
 
 test("root verification scripts reference existing files after module moves", () => {
 	const root = fileURLToPath(new URL("../../", import.meta.url));

@@ -309,7 +309,6 @@ function Aspirasi() {
 							label="Jenis"
 							value={jenis}
 							onChange={(e) => setJenis(e.target.value)}
-							placeholder="Semua jenis"
 							options={[
 								{ value: "", label: "Semua jenis" },
 								...PILIHAN_JENIS.map(({ value, label }) => ({ value, label })),

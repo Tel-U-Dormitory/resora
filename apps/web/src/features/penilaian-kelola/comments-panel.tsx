@@ -212,7 +212,8 @@ export function CommentsPanel({
 			>
 				<TextAreaField
 					id="moderation-reason"
-					label="Alasan (wajib, min. 3 karakter)"
+					label="Alasan (wajib)"
+					helper="Minimal 3 karakter."
 					rows={2}
 					value={reason}
 					onChange={(e) => setReason(e.target.value)}

@@ -62,12 +62,11 @@ export function DateField({
 	const selected = parseDate(value);
 	const display = selected
 		? selected.toLocaleDateString("id-ID", {
-				weekday: "short",
 				day: "numeric",
 				month: "short",
 				year: "numeric",
 			})
-		: "Pilih tanggal";
+		: "";
 
 	return (
 		<Field
@@ -78,15 +77,23 @@ export function DateField({
 			required={required}
 			disabled={disabled}
 			className={className}
+			terisi={Boolean(selected)}
 			leadingIcon={<CalendarBlank size={18} weight="bold" />}
 		>
 			<Popover.Root open={open} onOpenChange={setOpen}>
 				<Popover.Trigger
 					id={fieldId}
 					disabled={disabled}
-					className={triggerClass}
+					className={cn(triggerClass, "@container")}
 				>
-					<span className="truncate">{display}</span>
+					<span className="truncate">
+						{/* Di kolom sempit nama harinya mengalah, supaya tahunnya terbaca. */}
+						<span className="@max-[8.5rem]:hidden">
+							{selected?.toLocaleDateString("id-ID", { weekday: "short" })}
+							{selected && ", "}
+						</span>
+						{display}
+					</span>
 				</Popover.Trigger>
 				<Popover.Portal>
 					<Popover.Positioner align="start" sideOffset={6} className="z-[90]">
@@ -217,6 +224,7 @@ export function TimeField({
 			required={required}
 			disabled={disabled}
 			className={className}
+			terisi={Boolean(value)}
 			leadingIcon={<Clock size={18} weight="bold" />}
 		>
 			<Popover.Root open={open} onOpenChange={setOpen}>
@@ -226,9 +234,7 @@ export function TimeField({
 					className={triggerClass}
 				>
 					<span className="rs-tabular truncate">
-						{/^\d{2}:\d{2}$/.test(value)
-							? value.replace(":", ".")
-							: "Pilih jam"}
+						{/^\d{2}:\d{2}$/.test(value) ? value.replace(":", ".") : ""}
 					</span>
 				</Popover.Trigger>
 				<Popover.Portal>

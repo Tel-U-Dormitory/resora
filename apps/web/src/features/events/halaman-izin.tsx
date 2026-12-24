@@ -194,7 +194,7 @@ export function HalamanIzin() {
 								</div>
 								<TextField
 									id="excuse-url"
-									label="Tautan bukti tambahan (opsional)"
+									label="Tautan bukti (opsional)"
 									placeholder="https://..."
 									value={evidenceUrl}
 									onChange={(e) => setEvidenceUrl(e.target.value)}

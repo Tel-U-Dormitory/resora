@@ -277,7 +277,6 @@ export function PublicFormView({ token }: PublicFormViewProps) {
 										setTargetUserId("");
 									}}
 									options={[
-										{ value: "", label: "Pilih gedung..." },
 										...openData.buildings.map((b) => ({
 											value: b.code,
 											label: b.name,
@@ -291,14 +290,11 @@ export function PublicFormView({ token }: PublicFormViewProps) {
 										label="SR yang dinilai"
 										value={targetUserId}
 										disabled={targetsQuery.isLoading}
+										helper={
+											targetsQuery.isLoading ? "Memuat daftar SR…" : undefined
+										}
 										onChange={(e) => setTargetUserId(e.target.value)}
 										options={[
-											{
-												value: "",
-												label: targetsQuery.isLoading
-													? "Memuat daftar SR..."
-													: "Pilih nama SR...",
-											},
 											...targets.map((t) => ({
 												value: t.userId,
 												label: submittedTargets.includes(t.userId)

@@ -858,6 +858,289 @@ html.lite .k-tab-teks {
 	}
 }
 
+/* ---------- Layar pembuka ---------- */
+.k-pembuka {
+	position: fixed;
+	inset: 0;
+	z-index: 200;
+	display: flex;
+	flex-direction: column;
+	gap: 1.25rem;
+	align-items: center;
+	justify-content: center;
+	padding: 1.5rem;
+	background: var(--k-latar);
+	background-color: var(--rs-page);
+	transition:
+		opacity 380ms var(--rs-ease-standard),
+		transform 380ms var(--rs-ease-standard);
+	/* Jaring pengaman: lepas sendiri bila JavaScript gagal dimuat. */
+	animation: k-pembuka-lepas 300ms 8s forwards;
+}
+.k-pembuka[data-hidup] {
+	animation: none;
+}
+.k-pembuka[data-keluar] {
+	pointer-events: none;
+	opacity: 0;
+	transform: scale(1.04);
+}
+/* Layar pembuka memuat dua kalimat; hanya satu yang tampil. */
+div.k-pembuka > .k-pembuka-ringkas,
+html[data-pembuka="lewat"] :is(.k-pembuka-galih, .k-pembuka-awal) {
+	display: none;
+}
+html[data-pembuka="lewat"] div.k-pembuka > .k-pembuka-ringkas {
+	display: block;
+}
+.k-pembuka-galih {
+	width: auto;
+	height: min(21rem, 48dvh);
+	transform-origin: bottom;
+}
+.k-pembuka-kalimat {
+	word-spacing: 0.12em;
+	color: var(--rs-ink);
+	white-space: pre;
+}
+.k-pembuka-kalimat > span > span {
+	display: inline-block;
+}
+.k-pembuka-rel {
+	position: relative;
+	width: 11rem;
+	height: 0.375rem;
+	overflow: hidden;
+	background: var(--rs-brand-tint-2);
+	border-radius: 999px;
+}
+.k-pembuka-rel::before,
+.k-pembuka-rel::after {
+	position: absolute;
+	inset: 0;
+	content: "";
+	background: var(--rs-brand);
+	border-radius: inherit;
+	transform: translateX(-60%);
+}
+.k-pembuka-rel::after {
+	background: var(--rs-accent);
+	transform: translateX(-101%);
+}
+@media (prefers-reduced-motion: no-preference) {
+	html:not(.lite) .k-pembuka-galih {
+		animation: k-pembuka-galih 620ms var(--rs-ease-spring) backwards;
+	}
+	html:not(.lite) .k-pembuka-kalimat > span > span {
+		animation: k-pembuka-huruf 520ms calc(180ms + var(--i) * 32ms)
+			var(--rs-ease-spring) backwards;
+	}
+	/* Hanya transform, supaya tetap mulus saat JavaScript sedang sibuk memuat. */
+	html:not(.lite) .k-pembuka-rel::before {
+		animation: k-pembuka-jalan 1500ms cubic-bezier(0.6, 0.1, 0.35, 0.9) infinite;
+	}
+	html:not(.lite) .k-pembuka-rel::after {
+		animation: k-pembuka-jalan 1500ms 420ms cubic-bezier(0.3, 0.5, 0.3, 1)
+			infinite;
+	}
+}
+@media (prefers-reduced-motion: reduce) {
+	.k-pembuka[data-keluar] {
+		transform: none;
+	}
+	.k-pembuka-rel::before {
+		transform: none;
+		animation: k-pembuka-redup 1200ms ease-in-out infinite alternate;
+	}
+}
+@keyframes k-pembuka-lepas {
+	to {
+		opacity: 0;
+		visibility: hidden;
+	}
+}
+@keyframes k-pembuka-galih {
+	from {
+		opacity: 0;
+		transform: scale(0.6) rotate(-10deg);
+	}
+}
+@keyframes k-pembuka-huruf {
+	from {
+		opacity: 0;
+		transform: translateY(0.75em);
+	}
+}
+@keyframes k-pembuka-jalan {
+	from {
+		transform: translateX(-60%) scaleX(0.2);
+	}
+	50% {
+		transform: translateX(0) scaleX(0.55);
+	}
+	to {
+		transform: translateX(65%) scaleX(0.25);
+	}
+}
+@keyframes k-pembuka-redup {
+	from {
+		opacity: 0.35;
+	}
+}
+
+/* ---------- Isian berlabel apung ---------- */
+.k-apung {
+	position: relative;
+	display: block;
+	flex: 1;
+	align-self: stretch;
+	min-width: 0;
+}
+.k-apung > :is(input, button) {
+	padding-top: 1.125rem;
+}
+/* Jarak di luar textarea, supaya tulisan yang digulir tidak lewat di belakang label. */
+.k-apung > textarea {
+	display: block;
+	margin-top: 0.875rem;
+}
+.k-apung > :is(input, textarea)::placeholder {
+	color: transparent;
+}
+.k-apung > :is(input, textarea):focus::placeholder {
+	color: var(--rs-field-placeholder);
+}
+.k-apung > label {
+	position: absolute;
+	top: 50%;
+	left: 0;
+	max-width: 100%;
+	overflow: hidden;
+	color: var(--rs-ink-muted);
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	pointer-events: none;
+	transform: translateY(-50%);
+	transform-origin: left center;
+	transition:
+		transform var(--rs-dur-fast) var(--rs-ease-standard),
+		color var(--rs-dur-fast) var(--rs-ease-standard);
+}
+.k-apung > textarea ~ label {
+	top: 0.75rem;
+	pointer-events: auto;
+	cursor: text;
+}
+/* Hanya isian ber-placeholder: Base UI menyelipkan input tersembunyi di samping tombolnya. */
+.k-apung[data-terisi] > label,
+.k-apung
+	> :is(input, textarea)[placeholder]:is(
+		:focus,
+		:not(:placeholder-shown),
+		:autofill
+	)
+	~ label {
+	max-width: calc(100% / 0.78);
+	transform: translateY(calc(-50% - 0.6875rem)) scale(0.78);
+}
+.k-apung:focus-within > label {
+	color: var(--rs-brand-ink);
+}
+.k-apung > label[data-invalid] {
+	color: var(--rs-danger-ink);
+}
+
+/* ---------- Tombol masuk: melebar, lingkaran, centang ---------- */
+.k-morf {
+	align-self: center;
+	padding-inline: 0;
+	transition:
+		width var(--rs-dur-enter) var(--rs-ease-standard),
+		background-color var(--rs-dur-slow) var(--rs-ease-standard),
+		box-shadow var(--rs-dur-slow) var(--rs-ease-standard),
+		transform var(--rs-dur-press) var(--rs-ease-standard);
+}
+.k-morf:disabled {
+	opacity: 1;
+}
+.k-morf:not([data-status="siap"]) {
+	width: 3.25rem;
+}
+.k-morf[data-status="sukses"] {
+	color: var(--rs-success-bg);
+	background: var(--rs-success-ink);
+	box-shadow: none;
+}
+.k-morf-teks {
+	transition: opacity var(--rs-dur-fast) var(--rs-ease-standard);
+}
+.k-morf:not([data-status="siap"]) .k-morf-teks {
+	opacity: 0;
+}
+.k-morf svg {
+	position: absolute;
+	top: 0;
+	left: calc(50% - 1.625rem);
+	width: 3.25rem;
+	height: 3.25rem;
+	stroke: currentcolor;
+	stroke-linecap: round;
+	stroke-linejoin: round;
+	stroke-width: 3.5;
+}
+.k-morf-putar {
+	opacity: 0;
+	stroke-dasharray: 62 33;
+	transform-origin: center;
+	transition: opacity var(--rs-dur-fast) var(--rs-ease-standard);
+}
+.k-morf[data-status="memuat"] .k-morf-putar {
+	opacity: 1;
+	transition-delay: var(--rs-dur-fast);
+	/* Tetap berputar saat gerak dikurangi: tanda bahwa prosesnya berjalan. */
+	animation: k-putar 800ms linear infinite;
+}
+.k-morf-centang {
+	visibility: hidden;
+	stroke-width: 4;
+	stroke-dasharray: 1;
+	stroke-dashoffset: 1;
+}
+.k-morf[data-status="sukses"] .k-morf-centang {
+	visibility: visible;
+	stroke-dashoffset: 0;
+	transition: stroke-dashoffset var(--rs-dur-popup) var(--rs-dur-instant)
+		var(--rs-ease-standard);
+}
+@media (prefers-reduced-motion: no-preference) {
+	html:not(.lite) .k-morf[data-status="sukses"] {
+		animation: k-morf-letup 460ms var(--rs-ease-standard);
+	}
+	html:not(.lite) .k-morf[data-status="sukses"]::after {
+		position: absolute;
+		inset: 0;
+		content: "";
+		border: 2px solid var(--rs-success-ink);
+		border-radius: inherit;
+		opacity: 0;
+		animation: k-morf-riak 640ms var(--rs-ease-out);
+	}
+}
+@keyframes k-morf-letup {
+	40% {
+		transform: scale(1.14);
+	}
+}
+@keyframes k-morf-riak {
+	from {
+		opacity: 0.7;
+	}
+	to {
+		opacity: 0;
+		transform: scale(1.9);
+	}
+}
+
 /* ---------- Mode ringan dan aksesibilitas ---------- */
 html.lite {
 	--k-latar: var(--rs-page);

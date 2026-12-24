@@ -46,7 +46,7 @@ const segmentedListVariants = cva(
 /**
  * EISD-exact reusable Segmented / Tab control with WebGL2 refractive Liquid-Glass droplet:
  * - Tap switches immediately with smooth sliding pill
- * - Hold (>=100ms) or drag (>=4px) lifts the real refractive + chromatic-dispersion
+ * - Hold (>=200ms) or drag (>=10px) lifts the real refractive + chromatic-dispersion
  *   droplet bulging above & below the bar, follows finger smoothly, and snaps to nearest tab.
  */
 export function Segmented<T extends string = string>({
@@ -127,7 +127,7 @@ export function Segmented<T extends string = string>({
 							"pointer-events-none absolute top-1 bottom-1 left-0 z-0 rounded-rs-full",
 							fallbackPos
 								? "rs-glass-lens-active transition-[transform,width] duration-[var(--rs-dur-press)] ease-[var(--rs-ease-out)]"
-								: "bg-[var(--rs-seg-pill-bg)] shadow-[var(--rs-seg-pill-shadow)] transition-[transform,width,opacity] duration-[var(--rs-dur-base)] ease-[var(--rs-ease-out)]",
+								: "bg-[var(--rs-seg-pill-bg)] shadow-[var(--rs-seg-pill-shadow)] transition-[transform,width,opacity] duration-[var(--rs-dur-slow)] ease-[var(--rs-ease-standard)]",
 						)}
 					/>
 				)}

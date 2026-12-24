@@ -5,6 +5,7 @@ Status: selesai dan dipakai layar 3.1.0. Kebutuhannya ada di [PRD](prd.md).
 ## Cara kerja
 
 - **Masuk.** Better Auth (`packages/auth/src/index.ts`) mengurus sandi, sesi, dan pembatasan percobaan. Web meneruskan `/api/auth` ke server supaya cookie berada di satu alamat.
+- **Tombol masuk.** `TombolMasuk` menyusut jadi lingkaran memuat, lalu jadi centang. Centang baru tampil setelah sandi diterima **dan** sesinya terbaca, kemudian halaman berpindah. Bila gagal, tombol kembali seperti semula dan galatnya muncul di atas isian.
 - **Identitas aktif.** Setiap permintaan tRPC memanggil `getActiveIdentity` di `packages/auth/src/sr-access.ts`. Fungsi ini membaca aktor, penugasan, periode menjabat, dan masa tugas DT dari database, bukan dari isi sesi.
 - **Hak.** `packages/api/src/modules/identity/identity-policy.ts` berisi satu fungsi per hak, misalnya `canManageCms`. Modul lain memakainya lewat `identity.public.ts`. Izin tambahan per orang ada di `packages/api/src/modules/identity/permission-catalog.ts`.
 - **Hak di layar.** `apps/web/src/lib/rbac.ts` memetakan hak ke menu dan rute. Ini hanya untuk tampilan; server tetap memutuskan.
@@ -104,6 +105,7 @@ Diisi `pnpm run context`. Jangan disunting tangan.
 | `halaman-masuk.tsx` | `HalamanMasuk` |
 | `halaman-reset-password.tsx` | `HalamanResetPassword` |
 | `public.ts` | meneruskan ekspor atau tipe saja |
+| `tombol-masuk.tsx` | `TombolMasuk` |
 
 **`apps/web/src/features/profile`**
 

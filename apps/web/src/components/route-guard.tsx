@@ -1,11 +1,10 @@
 "use client";
 
-import { Card } from "@resora/ui/components/card";
-import { Skeleton, SkeletonRow } from "@resora/ui/components/skeleton";
 import type { Route } from "next";
 import { usePathname } from "next/navigation";
 import * as React from "react";
 import { ForbiddenView } from "@/components/forbidden-view";
+import { LayarMuat } from "@/components/layar-pembuka";
 import { useAccess } from "@/components/providers";
 import { ResoraShell } from "@/components/resora-shell";
 import { useShell } from "@/components/shell-host";
@@ -53,17 +52,7 @@ export function RouteGuard({
 	);
 
 	if (terputus) return <Terputus onRetry={() => refetch()} />;
-	if (!ready) {
-		return (
-			<main className="mx-auto flex min-h-dvh max-w-3xl flex-col gap-4 px-4 py-8">
-				<Skeleton shape="line" className="h-8 w-40" />
-				<Card padding="none" className="p-2">
-					<SkeletonRow />
-					<SkeletonRow />
-				</Card>
-			</main>
-		);
-	}
+	if (!ready) return <LayarMuat />;
 
 	if (immersive && allowed) return <>{children}</>;
 

@@ -662,7 +662,6 @@ export function FormulirMomen({
 					value={nilai.gedung}
 					onChange={(e) => ubah("gedung", e.target.value)}
 					options={[{ value: "", label: "Tanpa lokasi" }, ...PILIHAN_GEDUNG]}
-					placeholder="Tanpa lokasi"
 				/>
 			</form>
 		</Sheet>

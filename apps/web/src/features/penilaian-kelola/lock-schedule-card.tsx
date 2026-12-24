@@ -152,7 +152,7 @@ export function LockScheduleCard({
 						</Chip>
 					</div>
 					{enabled && (
-						<div className="grid gap-3 sm:grid-cols-2">
+						<div className="grid gap-3">
 							<TextField
 								id="lock-days"
 								label="Dikunci setelah berakhir (hari)"

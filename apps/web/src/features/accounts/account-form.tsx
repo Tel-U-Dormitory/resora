@@ -199,7 +199,6 @@ export function AccountFormSheet({
 					<SelectField
 						id="acc-dept"
 						label="Departemen"
-						placeholder="Pilih departemen"
 						value={form.departmentCode}
 						onChange={(e) =>
 							patch({ departmentCode: e.target.value, positionCode: "" })
@@ -214,7 +213,6 @@ export function AccountFormSheet({
 					<SelectField
 						id="acc-pos"
 						label="Jabatan"
-						placeholder="Pilih jabatan"
 						value={form.positionCode}
 						onChange={(e) => patch({ positionCode: e.target.value })}
 						options={positions.map((p) => ({ value: p.code, label: p.name }))}
@@ -224,7 +222,6 @@ export function AccountFormSheet({
 					<SelectField
 						id="acc-building"
 						label="Gedung"
-						placeholder="Pilih gedung"
 						value={form.buildingCode}
 						onChange={(e) => patch({ buildingCode: e.target.value })}
 						options={references.buildings.map((b) => ({

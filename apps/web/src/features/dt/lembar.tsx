@@ -178,7 +178,6 @@ export function FormulirCalon({
 					label="Gedung"
 					value={nilai.gedung}
 					onChange={(e) => ubah("gedung", e.target.value)}
-					placeholder="Pilih gedung"
 					options={PILIHAN_GEDUNG}
 					error={salah.gedung}
 				/>

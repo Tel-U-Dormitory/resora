@@ -58,6 +58,7 @@ Plus Jakarta Sans. Ukuran selalu lewat kelas `rs-text-*`, jangan `text-sm` atau 
 - Target sentuh minimal 44px.
 - Gerak menjelaskan asal dan tujuan, bukan hiasan. Hormati `prefers-reduced-motion`.
 - Ikon dari Phosphor, biasanya 18px `bold`.
+- Layar pembuka (`apps/web/src/components/layar-pembuka.tsx`) selalu tampil di `/`, dan sekali per tab di halaman lain. Setelah itu, memuat ulang halaman menampilkan versi ringkasnya: kalimat dan bar tanpa gambar. Halaman yang belum punya apa pun untuk ditampilkan memakai `LayarMuat`; `Skeleton` hanya untuk bagian di dalam halaman.
 
 ## Komponen
 
@@ -72,6 +73,8 @@ Plus Jakarta Sans. Ukuran selalu lewat kelas `rs-text-*`, jangan `text-sm` atau 
 | Status | `Badge`, `StatusDot`, `Stepper` |
 | Keadaan | `Skeleton`, `EmptyState`, `ErrorState`, `LoadingBar` |
 | Orang | `Avatar`, dengan foto dari `useFotoOrang` |
+
+Label isian selalu mengapung: di dalam isian saat kosong, naik saat difokus atau terisi. Jadi labelnya harus pendek dan jelas sendiri; syarat seperti "Minimal 3 karakter" ditulis di `helper`. `placeholder` hanya untuk contoh isi, dan baru terlihat saat isian difokus. `SelectField`, `DateField`, dan `TimeField` tidak memakai placeholder. Halaman akun memakai `AuthPillInput` dengan perilaku yang sama.
 
 Notifikasi singkat lewat `notify` dari `apps/web/src/lib/notify.ts`.
 
@@ -113,7 +116,7 @@ Istilah resmi ada di [product.md](product.md#istilah).
 
 ## Gambar
 
-- **Galih**, maskot, di `apps/web/public/assets/galih-*.webp`. Satu pose satu suasana, satu Galih per tampilan: ajak (sapaan), keren (rilis), setuju (beres), stop (ditolak), kikuk (galat), makasih (terkirim), tawa (inDorm kosong).
+- **Galih**, maskot, di `apps/web/public/assets/galih-*.webp`. Satu pose satu suasana, satu Galih per tampilan: ajak (sapaan), keren (rilis, layar pembuka), setuju (beres), stop (ditolak), kikuk (galat), makasih (terkirim), tawa (inDorm kosong).
 - **Ubin SVG** di `apps/web/public/assets/tile-*.svg` untuk keadaan kosong dan ikon modul. Yang baru: viewBox 120×100, koral dengan satu aksen, di bawah 2 KB.
 - Jangan pakai emoji atau foto stok sebagai pengganti ilustrasi.
 

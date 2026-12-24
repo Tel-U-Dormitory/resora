@@ -129,7 +129,6 @@ export function RosterPicker({
 				<div className="flex flex-col gap-2">
 					<SelectField
 						label="Kepanitiaan"
-						placeholder="Pilih kepanitiaan"
 						value={form.committeeId ?? ""}
 						error={committeeError}
 						helper={

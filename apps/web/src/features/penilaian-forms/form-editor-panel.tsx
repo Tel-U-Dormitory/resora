@@ -594,7 +594,7 @@ export function FormEditorPanel({
 										disabled={!canEditSettings}
 										onChange={(e) => setDescription(e.target.value)}
 									/>
-									<div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+									<div className="grid grid-cols-1 gap-3">
 										<SelectField
 											id="edit-form-audience"
 											label="Audiens"
@@ -740,7 +740,7 @@ export function FormEditorPanel({
 							<CardBody className="flex flex-col gap-4 pt-0">
 								{canEditQuestions && (
 									<div className="flex flex-wrap items-end gap-2">
-										<div className="w-36">
+										<div className="w-44">
 											<TextField
 												id="template-scale-count"
 												label="Jumlah soal skala"

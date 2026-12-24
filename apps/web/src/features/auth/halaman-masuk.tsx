@@ -1,15 +1,17 @@
 "use client";
 
 import { IdentificationCard, Key } from "@phosphor-icons/react";
-import { Button } from "@resora/ui/components/button";
 import { Segmented } from "@resora/ui/components/segmented";
+import { isLiteModeActive } from "@resora/ui/motion";
 import * as React from "react";
 import { AuthPillInput, AuthStage } from "@/components/auth-stage";
 import { useAccess } from "@/components/providers";
 import Link from "@/components/tautan";
 import { authClient } from "@/lib/auth-client";
 import { useRouter } from "@/lib/navigasi";
+import { resolveAccess } from "@/lib/rbac";
 import { clearClientCache } from "@/utils/trpc";
+import { type StatusMasuk, TombolMasuk } from "./tombol-masuk";
 
 type LoginCategory = "sr" | "dt" | "ditkka";
 
@@ -18,7 +20,6 @@ const LOGIN_CATEGORY_META: Record<
 	{
 		label: string;
 		identifierLabel: string;
-		identifierPlaceholder: string;
 		missingMessage: string;
 		invalidMessage: string;
 	}
@@ -26,25 +27,29 @@ const LOGIN_CATEGORY_META: Record<
 	sr: {
 		label: "SR",
 		identifierLabel: "NIM",
-		identifierPlaceholder: "NIM",
 		missingMessage: "NIM dan password-nya diisi dulu, ya.",
 		invalidMessage: "NIM atau password-nya belum pas. Cek lagi, ya.",
 	},
 	dt: {
 		label: "DT",
 		identifierLabel: "NIM",
-		identifierPlaceholder: "NIM",
 		missingMessage: "NIM dan password-nya diisi dulu, ya.",
 		invalidMessage: "NIM atau password-nya belum pas. Cek lagi, ya.",
 	},
 	ditkka: {
 		label: "Dit. KKA",
 		identifierLabel: "Username",
-		identifierPlaceholder: "Username",
 		missingMessage: "Username dan password-nya diisi dulu, ya.",
 		invalidMessage: "Username atau password-nya belum pas. Cek lagi, ya.",
 	},
 };
+
+/** Waktu paling singkat tiap tahap tombol, supaya perubahan bentuknya tidak terpotong. */
+const MEMUAT_MIN_MS = 700;
+const SUKSES_MS = 1100;
+
+const tunda = (ms: number) =>
+	new Promise((selesai) => setTimeout(selesai, isLiteModeActive() ? 0 : ms));
 
 export function HalamanMasuk() {
 	const router = useRouter();
@@ -52,7 +57,7 @@ export function HalamanMasuk() {
 	const [category, setCategory] = React.useState<LoginCategory>("sr");
 	const [username, setUsername] = React.useState("");
 	const [password, setPassword] = React.useState("");
-	const [submitting, setSubmitting] = React.useState(false);
+	const [status, setStatus] = React.useState<StatusMasuk>("siap");
 	const activeMeta = LOGIN_CATEGORY_META[category];
 	const [galat, setGalat] = React.useState<string | null>(null);
 	React.useEffect(() => setGalat(null), [username, password, category]);
@@ -65,12 +70,17 @@ export function HalamanMasuk() {
 		}, 50);
 	}
 	React.useEffect(() => {
-		if (!isLoading && access.authenticated) {
-			router.replace(access.homePath);
-		}
-	}, [access.authenticated, access.homePath, isLoading, router]);
+		if (isLoading || !access.authenticated || status === "memuat") return;
+		// Yang baru masuk melihat centangnya dulu; yang sesinya masih ada langsung lewat.
+		const pewaktu = setTimeout(
+			() => router.replace(access.homePath),
+			status === "sukses" ? SUKSES_MS : 0,
+		);
+		return () => clearTimeout(pewaktu);
+	}, [access.authenticated, access.homePath, isLoading, router, status]);
 	async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
 		event.preventDefault();
+		if (status !== "siap") return;
 		const trimmed = username.trim();
 		if (!trimmed || !password) {
 			tampilkanGalat(
@@ -79,24 +89,27 @@ export function HalamanMasuk() {
 			);
 			return;
 		}
-		setSubmitting(true);
+		setStatus("memuat");
+		let berhasil = false;
 		try {
 			clearClientCache();
-			const result = await authClient.signIn.username({
-				username: trimmed,
-				password,
-			});
+			const [result] = await Promise.all([
+				authClient.signIn.username({ username: trimmed, password }),
+				tunda(MEMUAT_MIN_MS),
+			]);
 			if (result.error) {
 				tampilkanGalat(activeMeta.invalidMessage, "login-password");
 				return;
 			}
-			await refetch();
+			const { data } = await refetch();
+			berhasil = resolveAccess(data).authenticated;
+			if (!berhasil) setGalat("Akunmu belum berhasil dibuka. Coba lagi, ya.");
 		} catch {
 			setGalat(
 				"Servernya belum bisa dihubungi. Cek koneksimu, lalu coba lagi.",
 			);
 		} finally {
-			setSubmitting(false);
+			setStatus(berhasil ? "sukses" : "siap");
 		}
 	}
 	return (
@@ -151,7 +164,6 @@ export function HalamanMasuk() {
 						name="username"
 						label={activeMeta.identifierLabel}
 						autoComplete="username"
-						placeholder={activeMeta.identifierPlaceholder}
 						value={username}
 						onChange={setUsername}
 						icon={<IdentificationCard size={18} weight="bold" />}
@@ -162,7 +174,6 @@ export function HalamanMasuk() {
 						label="Password"
 						type="password"
 						autoComplete="current-password"
-						placeholder="Password"
 						value={password}
 						onChange={setPassword}
 						icon={<Key size={18} weight="bold" />}
@@ -177,16 +188,7 @@ export function HalamanMasuk() {
 						Lupa password?
 					</Link>
 				</div>
-				<Button
-					type="submit"
-					variant="primary"
-					size="lg"
-					block
-					loading={submitting}
-					loadingLabel="Memeriksa…"
-				>
-					Masuk
-				</Button>
+				<TombolMasuk status={status} />
 			</form>
 		</AuthStage>
 	);
