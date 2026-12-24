@@ -69,9 +69,9 @@ Diambil dari pernyataan `import` pada file di bagian 2; versi dari `package.json
 
 1. **Workspace Pengelola HCO / SUPERADMIN (`/penilaian`)** — hak tiap aksi berbeda, lihat bagian 6:
    - **Alur & Pantau (`overview`):** Setup periode (Q1–Q4 dibuat otomatis oleh `ensureActiveEvaluationPeriod`), konfigurasi bobot/threshold/5K (`custom5kCategories`), cek kelengkapan 3 langkah, dan finalisasi / buka revisi (`openRevision`).
-   - **Event & Formulir (`instruments`):** Pemetaan event tahunan/bulanan/mingguan, impor GForm CSV/XLSX, konfigurasi Google Sheets (`evaluation_sheet_sources`), dan pembuat formulir kuesioner (`penilaian.forms.*`).
-   - **Poin (`points`):** Rekap poin kehadiran otomatis dari `attendance.pointsRecap`, dan fallback manual.
-   - **Hasil SR (`analytics`):** Rekap triwulanan, rekap tahunan (`annualRecap`), grafik analitik, ekspor CSV, dan panel moderasi komentar (`listCommentsForModeration`, `moderateComment`).
+   - **Event & Formulir (`instruments`):** Pemetaan event tahunan/bulanan/mingguan, dan pembuat formulir kuesioner (`penilaian.forms.*`).
+   - **Poin (`points`):** Rekap poin kehadiran otomatis dari `attendance.pointsRecap` (data fallback lama tetap dihitung, tetapi tidak bisa ditambah lagi sejak 3.1.0).
+   - **Hasil SR (`analytics`):** Rekap triwulanan, ekspor CSV, dan panel moderasi komentar (`listCommentsForModeration`, `moderateComment`).
 2. **Workspace SR Penilai & Subjek (`/penilaian`, `/penilaian/isi`):**
    - Mengisi penilaian event & departemen (`Tugas Menilai`), mengisi kuesioner sesama SR di `/penilaian/isi`, melihat komentar anonim yang dikirim sendiri, serta melihat nilai pribadi setelah periode berstatus `FINAL`.
 3. **Formulir Publik Eksternal (`/f/[token]`):**
@@ -446,9 +446,7 @@ classDiagram
         +submitEventScore()
         +submitDepartmentScore()
         +upsertManualScore()
-        +syncSheetSource()
         +finalizePeriod()
-        +annualRecap()
         +moderateComment()
     }
     class PenilaianCalculator {
@@ -574,18 +572,18 @@ Cari kode yang muncul di respons/log, lalu buka lokasinya untuk melihat syarat y
 
 **`penilaian.*`** — `packages/api/src/modules/penilaian/penilaian.router.ts`
 
-- query (`protectedProcedure`): `myCapabilities`, `listPeriods`, `candidateEvents`, `myEventTasks`, `eventEvaluationTask`, `myDepartmentTasks`, `listSheetSources`, `listCommentsForModeration`, `ownAnonymousComments`, `annualRecap`, `listGformImports`, `attendancePointsSummary`, `monitoring`, `completenessStatus`, `listCorrectableScores`, `recapList`, `memberDetail`, `ownRecap`, `analytics`, `exportRecapCsv`, `dashboardSummary`, `auditHistory`
-- mutation (`protectedProcedure`): `createPeriod`, `updatePeriodConfig`, `setActivePeriod`, `configurePeriodEvent`, `submitEventScore`, `submitDepartmentScore`, `upsertManualScore`, `upsertSheetSource`, `deleteSheetSource`, `previewSheetSource`, `syncSheetSource`, `moderateComment`, `previewGformImport`, `confirmGformImport`, `recordAttendanceFallback`, `finalizePeriod`, `openRevision`, `correctScore`
+- query: `myCapabilities`, `listPeriods`, `candidateEvents`, `myEventTasks`, `eventEvaluationTask`, `myDepartmentTasks`, `missingScores`, `listCommentsForModeration`, `ownAnonymousComments`, `monitoring`, `completenessStatus`, `listCorrectableScores`, `recapList`, `memberDetail`, `ownRecap`, `exportRecapCsv`, `auditHistory`
+- mutation: `createPeriod`, `updatePeriodConfig`, `setActivePeriod`, `configurePeriodEvent`, `submitEventScore`, `submitDepartmentScore`, `upsertManualScore`, `moderateComment`, `finalizePeriod`, `openRevision`, `correctScore`
 
 **`penilaian.forms.*`** — `packages/api/src/modules/penilaian/forms/forms.router.ts`
 
-- query (`protectedProcedure`): `list`, `get`, `results`, `targetResult`, `myOpenForms`, `myTask`
-- mutation (`protectedProcedure`): `create`, `update`, `saveQuestions`, `publish`, `close`, `remove`, `excludeResponse`, `restoreResponse`, `submit`
+- query: `list`, `get`, `results`, `targetResult`, `myOpenForms`, `myTask`
+- mutation: `create`, `update`, `saveQuestions`, `publish`, `close`, `remove`, `excludeResponse`, `restoreResponse`, `submit`
 
 **`penilaianPublicForm.*`** — `packages/api/src/modules/penilaian/forms/forms.router.ts`
 
-- query (`publicProcedure`): `get`, `targets`
-- mutation (`publicProcedure`): `submit`
+- query: `get`, `targets`
+- mutation: `submit`
 
 ---
 

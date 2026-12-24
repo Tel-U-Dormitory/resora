@@ -262,8 +262,8 @@ Cari kode yang muncul di respons/log, lalu buka lokasinya untuk melihat syarat y
 
 **`dt.*`** — `packages/api/src/transport/dt.router.ts`
 
-- query (`protectedProcedure`): `myCapabilities`, `references`, `list`, `detail`, `participationRecap`, `myPortal`, `adminListAccounts`
-- mutation (`protectedProcedure`): `registerCandidate`, `activate`, `reject`, `extendPeriod`, `endMembership`, `archive`, `updateAssignment`, `resetPassword`, `adminCreateAccount`, `adminUpdateAccount`, `adminArchiveAccount`, `adminResetPassword`
+- query: `list`, `mine`
+- mutation: `save`, `activate`, `reject`, `assign`, `extend`, `resetPassword`, `end`, `archive`
 
 ---
 

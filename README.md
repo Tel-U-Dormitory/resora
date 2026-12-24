@@ -70,7 +70,7 @@ The API is running at [http://localhost:3000](http://localhost:3000).
 
 ## UI Customization
 
-For authenticated UI/UX and frontend work, first follow the [canonical RESORA design system](docs/design-system.md), its linked component/interaction catalog and [agent workflow](docs/design-frontend-guidelines.md). The current shared shadcn/Base UI components are an implementation source that may be adapted or replaced by a suitable free library; they do not override the canonical design system. Public `/` and `/login` are outside its refactor scope.
+For authenticated UI/UX and frontend work, first follow the [canonical RESORA design system](docs/design-system.md). The current shared shadcn/Base UI components are an implementation source that may be adapted or replaced by a suitable free library; they do not override the canonical design system. Public `/` and `/login` are outside its refactor scope.
 
 When reusing the current UI package:
 

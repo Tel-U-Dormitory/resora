@@ -177,7 +177,7 @@ Cari kode yang muncul di respons/log, lalu buka lokasinya untuk melihat syarat y
 
 **`dashboard.*`** — `packages/api/src/modules/dashboard/dashboard.router.ts`
 
-- query (`ditmawaProcedure`): `ditmawa.overview`, `ditmawa.periods`, `ditmawa.organization`, `ditmawa.activities`, `ditmawa.attendance`, `ditmawa.points`, `ditmawa.performance`, `ditmawa.violations`, `ditmawa.cleanliness`, `ditmawa.dailyMinutes`, `ditmawa.socialIssues`, `ditmawa.timeline`, `ditmawa.externalEvaluation`
+- query: `highlights`, `ditmawaSummary`
 
 ---
 

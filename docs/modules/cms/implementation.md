@@ -262,8 +262,8 @@ Cari kode yang muncul di respons/log, lalu buka lokasinya untuk melihat syarat y
 
 **`cms.*`** — `packages/api/src/modules/cms/cms.router.ts`
 
-- query (`protectedProcedure`): `list`, `detail`
-- mutation (`protectedProcedure`): `create`, `update`, `publish`, `unpublish`, `createUploadIntent`, `completeUpload`, `retryMediaSync`
+- query: `contents`, `media`, `photoTour`, `information`, `buildings`, `seniorResidents`
+- mutation: `saveContent`, `setContentStatus`, `deleteContent`, `createUpload`, `completeUpload`, `deleteMedia`, `savePage`, `saveBuildings`
 
 ---
 

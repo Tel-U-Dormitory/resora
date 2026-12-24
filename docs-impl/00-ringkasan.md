@@ -1,5 +1,7 @@
 # Ringkasan Konteks — Modul Pertama (RBAC, Absensi/Scan QR, Penilaian SR & Formulir)
 
+> **Arsip.** Pemetaan layar di dokumen ini menggambarkan versi sebelum 3.1.0. Kondisi sekarang: [rilis 3.1.0](../docs/rilis-3.1.0.md).
+
 > **Pembaruan 20 Des 2026:** Design system kini diselaraskan dengan implementasi yang disetujui PM (`packages/ui/src/styles/tokens.css`, skala `.rs-text-*` + `pnpm check:type`, kaca 50% tanpa `border`, palet Soft Coral, komponen reusable — semuanya dirangkum di `docs/design-system.md`, acuan UI satu-satunya; rujukan "05 §…" di bawah menunjuk versi arsip). Di backend absensi, kode kehadiran 6 digit berputar tiap 60 detik (`qr.ts`) dan kategori absen manual (`manualExcuse`) sudah ditambahkan (belum ada rate-limit percobaan kode).
 
 ---

@@ -222,8 +222,8 @@ Cari kode yang muncul di respons/log, lalu buka lokasinya untuk melihat syarat y
 
 **`aspiration.*`** — `packages/api/src/modules/aspiration/aspiration.router.ts`
 
-- query (`protectedProcedure`): `submissionContext`, `list`, `summary`, `detail`
-- mutation (`protectedProcedure`): `submit`, `updateStatus`, `setSensitivity`, `addNote`, `savePublicDraft`, `discardPublicDraft`, `publish`, `withdraw`
+- query: `quota`, `published`, `managed`
+- mutation: `submit`, `changeStatus`, `note`, `toggleSensitivity`, `draft`, `publish`, `withdraw`
 
 ---
 

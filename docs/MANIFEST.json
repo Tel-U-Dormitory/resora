@@ -39,7 +39,6 @@
 		"docs/modules/dashboard/prd.md",
 		"docs/modules/dashboard/ditmawa-prd.md",
 		"docs/modules/dashboard/implementation.md",
-		"docs/frontend-user-flows.md",
 		"docs/modules/need-001/acceptance-tests.md",
 		"docs/modules/need-001/prd.md",
 		"docs/modules/need-001/resora-need-001-data-model.md",
@@ -48,11 +47,6 @@
 		"docs/setup.md",
 		"docs/superadmin-bootstrap.md",
 		"docs/design-system.md",
-		"docs/design-frontend-guidelines.md",
-		"docs/design/design-system-v2.md",
-		"docs/design/mobile-native-spec.md",
-		"docs/design/interaction-spec.md",
-		"docs/design/component-catalog.md",
-		"docs/design/verification.md"
+		"docs/rilis-3.1.0.md"
 	]
 }

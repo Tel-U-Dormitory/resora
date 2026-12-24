@@ -2,7 +2,8 @@
 
 > **Satu-satunya acuan UI frontend RESORA-NEW.** Ikuti dokumen ini dan hasilnya akan sama dengan yang sudah disetujui PM, tanpa perlu membuka EISD, tangkapan layar, atau dokumen rencana.
 > Nilai angka ada di kode: `packages/ui/src/styles/tokens.css` (token) dan `globals.css` (kelas `.rs-*`). Dokumen ini menjelaskan **token mana yang dipakai untuk apa**, bukan menyalin angkanya.
-> Diperbarui: 20 Des 2026. Bila kode yang sudah disetujui berbeda dari dokumen ini, perbarui dokumen ini **di perubahan yang sama**.
+> **Sejak 3.1.0**, tampilan dan perilaku mengikuti `prototipe-resora`. Bila aturan di bawah berbeda dari kode `apps/web` atau `packages/ui`, kodelah yang benar (termasuk gaya bahasa: santai, bukan baku).
+> Diperbarui: 24 Des 2026. Bila kode yang sudah disetujui berbeda dari dokumen ini, perbarui dokumen ini **di perubahan yang sama**.
 
 ## 0. Cara membaca
 

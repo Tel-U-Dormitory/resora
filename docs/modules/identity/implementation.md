@@ -464,9 +464,8 @@ Cari kode yang muncul di respons/log, lalu buka lokasinya untuk melihat syarat y
 
 **`identity.*`** — `packages/api/src/modules/identity/identity.router.ts`
 
-- query (`protectedProcedure`): `permissionCatalog`, `accountPermissions`, `listPeriods`, `accountSnapshot`, `listAccounts`, `accountReferences`, `profile`
-- mutation (`protectedProcedure`): `setAccountPermission`, `updateAccount`, `archiveAccount`, `createPeriod`, `extendPeriod`, `assignPeriod`, `resetAccountPassword`, `createAccount`, `createDitmawaAccount`, `resetDitmawaPassword`
-- query (`publicProcedure`): `session`
+- query: `permissionCatalog`, `accountPermissions`, `listPeriods`, `accountReferences`, `myProfile`, `profilePhotos`, `verifyCard`, `session`, `listAccounts`, `account`
+- mutation: `setAccountPermission`, `archiveAccount`, `createPeriod`, `extendPeriod`, `assignPeriod`, `resetAccountPassword`, `createAccount`, `createDitmawaAccount`, `changePhoto`, `updateAccount`
 
 ---
 

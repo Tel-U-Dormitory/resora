@@ -253,8 +253,8 @@ Cari kode yang muncul di respons/log, lalu buka lokasinya untuk melihat syarat y
 
 **`violations.*`** — `packages/api/src/modules/violations/violations.router.ts`
 
-- query (`protectedProcedure`): `activeBuildings`, `list`, `detail`, `history`, `statistics`
-- mutation (`protectedProcedure`): `createUploadIntent`, `create`, `remove`, `update`
+- query: `list`, `detail`
+- mutation: `create`, `update`, `remove`
 
 ---
 

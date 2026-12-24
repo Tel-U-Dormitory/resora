@@ -1,5 +1,7 @@
 # ADR-0003: Session-bound reusable QR challenge with location and audited manual entry
 
+> **3.1.0 (24 Des 2026):** `attendance.advancedEdit` dan `attendance.setVisibility` di bawah sudah dihapus karena tidak punya layar. Kolom dan catatan auditnya tetap ada. Lihat [rilis 3.1.0](../rilis-3.1.0.md).
+
 **Date:** 2026-10-10 | **Status:** Accepted roster/session behavior; Phase 4 internal-event ownership/session binding and signing implemented; future Activity binding deferred
 
 ## Decision

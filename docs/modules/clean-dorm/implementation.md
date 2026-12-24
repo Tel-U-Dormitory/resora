@@ -299,8 +299,8 @@ Cari kode yang muncul di respons/log, lalu buka lokasinya untuk melihat syarat y
 
 **`cleanDorm.*`** — `packages/api/src/modules/clean-dorm/clean-dorm.router.ts`
 
-- query (`protectedProcedure`): `inspectionDraft`, `workspace`, `periodTargets`, `management`
-- mutation (`protectedProcedure`): `uploadIntent`, `completeUpload`, `saveInspectionDraft`, `finalizeInspection`, `createPeriod`, `updatePeriod`, `initDefaultRooms`, `createRoom`, `updateRoom`
+- query: `view`, `periods`, `task`
+- mutation: `saveDraft`, `submit`, `saveRoom`, `setRoomActive`, `savePeriod`
 
 ---
 

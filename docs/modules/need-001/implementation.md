@@ -415,7 +415,6 @@ classDiagram
         +publishEvent()
         +activateSession()
         +closeEvent()
-        +advancedEditEvent()
     }
     class CheckInService {
         +checkIn()
@@ -543,23 +542,22 @@ Cari kode yang muncul di respons/log, lalu buka lokasinya untuk melihat syarat y
 
 **`attendance.*`** — `packages/api/src/transport/attendance.router.ts`
 
-- query (`protectedProcedure`): `ownDashboardSummary`, `pointsPeriods`, `exportPointsCsv`, `pointsRecap`, `eventAuditHistory`, `deletedDraftHistory`, `auditHistory`, `recap`, `exportCsv`, `ownHistory`, `listMyExcuseRequests`, `listEventExcuseRequests`, `excuseDetail`, `list`, `detail`, `directory`, `preview`, `qr`
-- mutation (`protectedProcedure`): `setScoringMode`, `setVisibility`, `deleteDraft`, `advancedEdit`, `manualInsert`, `manualCorrect`, `submitExcuseRequest`, `excuseUploadIntent`, `completeExcuseUpload`, `reviewExcuseRequest`, `checkIn`, `create`, `editDraft`, `editMetadata`, `publish`, `activate`, `revokeQr`, `reissueQr`, `close`
+- query: `ownDashboardSummary`, `pointsPeriods`, `exportPointsCsv`, `pointsRecap`, `adjustmentHistory`, `auditHistory`, `recap`, `exportCsv`, `ownHistory`, `excuseDetail`, `listMyExcuseRequests`, `listEventExcuseRequests`, `list`, `detail`, `directory`, `preview`, `qr`
+- mutation: `correctPoints`, `setScoringMode`, `deleteDraft`, `manualInsert`, `manualExcuse`, `manualCorrect`, `submitExcuseRequest`, `excuseUploadIntent`, `completeExcuseUpload`, `reviewExcuseRequest`, `checkIn`, `create`, `editDraft`, `editMetadata`, `publish`, `activate`, `revokeQr`, `reissueQr`, `close`
 
 **`activity.*`** — `packages/api/src/transport/activity.router.ts`
 
-- query (`protectedProcedure`): `getRegistrationReport`, `exportRegistrationReport`, `listRegistrationSessions`, `myRegistrationHistory`, `getMyRegistrationDetail`, `getMyRegistration`, `getParticipantRegistrationState`, `listManagedEvents`, `getConfiguration`
-- mutation (`protectedProcedure`): `saveRegistrationSession`, `register`, `cancelRegistration`, `create`, `configure`
+- mutation: `register`, `create`, `configure`
 
 **`committee.*`** — `packages/api/src/modules/committee/committee.router.ts`
 
-- query (`protectedProcedure`): `ownMemberships`, `list`, `detail`, `candidates`, `listPositionCatalog`
-- mutation (`protectedProcedure`): `create`, `update`, `delete`, `createDivision`, `updateDivision`, `deleteDivision`, `addMember`, `addMembers`, `updateMember`, `removeMember`, `upsertPositionCatalog`, `togglePositionCatalog`
+- query: `bonusDefaults`, `list`, `detail`, `candidates`, `listPositionCatalog`
+- mutation: `create`, `update`, `delete`, `createDivision`, `updateDivision`, `deleteDivision`, `addMember`, `addMembers`, `updateMember`, `removeMember`, `upsertPositionCatalog`, `togglePositionCatalog`, `updateBonus`
 
 **`broadcast.*`** — `packages/api/src/modules/broadcast/broadcast.router.ts`
 
-- query (`protectedProcedure`): `list`, `latest`, `detail`
-- mutation (`protectedProcedure`): `create`, `update`, `archive`
+- query: `list`
+- mutation: `create`, `update`, `archive`
 
 ## 9a. Perizinan Kehadiran dengan Bukti Foto/Video (11 Des 2026)
 
@@ -664,3 +662,8 @@ bun --no-env-file test apps/web/src/features/attendance/check-in-ui.test.ts apps
 - `packages/db/src/schema/committee.integration.test.ts`
 
 **Dokumen terkait:** `docs/setup.md`, `docs/architecture.md`, `docs/module-data-ownership.md`, dan PRD di folder ini (PRD = rencana; dokumen ini = yang terimplementasi).
+
+**`guestEvent.*`** (peserta luar)
+
+- query: `list`, `access`, `publicEvent`, `ticket`
+- mutation: `save`, `setRegistration`, `cancelEvent`, `addGuest`, `scan`, `correctAttendance`, `removeGuest`, `register`, `cancelTicket`

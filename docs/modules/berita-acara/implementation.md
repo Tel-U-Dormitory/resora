@@ -270,8 +270,8 @@ Cari kode yang muncul di respons/log, lalu buka lokasinya untuk melihat syarat y
 
 **`dailyLog.*`** — `packages/api/src/modules/daily-log/daily-log.router.ts`
 
-- query (`protectedProcedure`): `composeOptions`, `filterOptions`, `feed`, `detail`, `buildingProfile`, `summary`, `export`
-- mutation (`protectedProcedure`): `create`, `update`, `deleteDraft`, `review`, `addNote`, `setCandidate`, `uploadIntent`, `completeUpload`
+- query: `list`
+- mutation: `save`, `remove`, `like`, `comment`, `removeComment`
 
 ---
 
