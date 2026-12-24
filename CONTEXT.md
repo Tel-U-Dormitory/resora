@@ -10,11 +10,13 @@ Diperbarui: 24 Desember 2026
 
 - RESORA 3.1.0 selesai dibangun di cabang `migrasi/ui-3.1.0`: antarmuka baru, backend yang disesuaikan, dan PWA. Cabangnya sudah di GitHub, **belum digabung dan belum dirilis.**
 - Migrasi `20261224000610_ui_3_1_0` sudah di database dev, belum di produksi. Produksi berisi data pengguna asli dan diurus pemilik proyek.
+- Keenam migrasi 3.1.0 sudah dicoba pada salinan lokal data produksi (24 Desember 2026): berhasil, isi 86 tabel lama tidak berubah. Sebelum HCO mengunci periode, kategori penilaian kegiatan lama harus diisi.
+- Diuji 24 Desember 2026 dengan data rekaan: unggah gambar dan video ke R2 dev, tes lupa sandi (tanpa kirim email asli), dan akses API CMS. Semuanya lolos.
 - Dokumentasi baru ditata ulang: satu folder per modul berisi PRD dan implementasi, ditambah [struktur folder](docs/struktur-folder.md) dan [daftar perintah](docs/perintah.md).
 
 ## Langkah berikut
 
-1. Coba masuk dengan akun asli di dev, dan isi `R2_*` dev untuk mencoba unggah berkas. Keduanya belum pernah diuji.
+1. Coba masuk dengan akun asli di dev, dan coba unggah berkas dari layar. Masuk dengan akun asli belum pernah diuji; unggah berkas sudah diuji lewat API, belum lewat layar.
 2. Rilis lewat dev, staging, lalu main, dengan [migrasi produksi](docs/deployment.md#migrasi-produksi) lebih dulu.
 
 ## Hal terbuka
@@ -24,6 +26,7 @@ Diperbarui: 24 Desember 2026
 - Kegiatan yang sudah terbit belum bisa dibatalkan dari layar, dan yang dulu disembunyikan atau diarsipkan tidak bisa dipulihkan.
 - Beberapa kemampuan API belum punya layar, misalnya pendaftaran mandiri kegiatan internal. Daftarnya ada di `implementasi.md` modulnya, pada baris "Belum dipakai layar".
 - [Uji beban](tests/resora-loadtest/README.md) sudah disesuaikan dengan 3.1.0, tetapi baru diuji tanpa jaringan. Belum pernah dijalankan ke server.
+- Email hanya bisa untuk lupa sandi (`password-reset-mail.ts`). Kebutuhan email lain perlu pengirim umum lebih dulu.
 - Berita acara lama tetap di tabel `daily_logs` dan tidak muncul di inDorm.
 - Judul "Administrasi akun" tertimpa kotak angka di lebar 1280 sampai 1440.
 - `check:type` dan `check:tokens` gagal karena `kaca.css` dan beberapa berkas lama, jadi belum masuk `verify:pr`.
@@ -33,7 +36,7 @@ Diperbarui: 24 Desember 2026
 
 - Tampilan 3.1.0 adalah acuan. Perubahan desain besar perlu persetujuan pemilik proyek.
 - Commit dan PR tidak mencantumkan AI sebagai kontributor.
-- Tabel lama tanpa kode dibiarkan supaya datanya aman.
+- Tabel lama tanpa kode dibiarkan supaya datanya aman. Daftar [kandidat hapus](docs/architecture.md#kandidat-tabel-untuk-dihapus) ditinjau setelah 3.1.0 stabil.
 
 <!-- OTOMATIS:MULAI -->
 ## Isi kode

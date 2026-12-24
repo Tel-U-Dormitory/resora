@@ -94,6 +94,29 @@ Data yang paling peka: foto KTM dan laporan [pelanggaran](modules/pelanggaran/pr
 - Beberapa tabel lama sudah tidak punya kode (misalnya `daily_logs`). Isinya sengaja dibiarkan.
 - Tabel tiap modul didaftar di bagian "Isi kode" pada `implementasi.md`-nya.
 
+### Kandidat tabel untuk dihapus
+
+Belum dihapus. Per 24 Desember 2026, sepuluh tabel ini kosong di salinan data produksi dan tidak dipakai kode aplikasi 3.1.0 di luar skema dan data uji:
+
+| Tabel | Dulu untuk |
+| --- | --- |
+| `daily_logs`, `daily_log_media`, `daily_log_notes`, `daily_log_audits`, `daily_log_upload_intents` | Berita acara lama, diganti `daily_log_posts` |
+| `evaluation_point_transactions` | Transaksi poin penilaian |
+| `evaluation_sheet_sources` | Sumber nilai dari Sheets |
+| `violations_upload_intents` | Unggah berkas pelanggaran |
+| `clean_dorm_upload_intents` | Unggah berkas kebersihan |
+| `activity_registration_sessions` | Sesi pendaftaran kegiatan |
+
+Sebelum menghapus:
+
+- Tunggu 3.1.0 stabil. Versi lama masih merujuk tabel-tabel ini, jadi rollback bisa rusak.
+- Putuskan dulu apakah fiturnya (misalnya unggah berkas) akan diberi layar lagi.
+- Cek ulang pemakaian dan isinya, lalu buat migrasi tersendiri dan perbarui `tableOwners`.
+
+Kolom `aspirations.sensitive_note` juga tidak disebut di kode (tabelnya masih dipakai). Pencocokan dilakukan berdasarkan nama, jadi kolom bernama umum bisa terlewat.
+
+Jangan dihapus walau terlihat tidak dipakai: kolom token di `account` dan `rate_limit.last_request` (milik better-auth). `password_reset_audit` masih dipakai alur lupa sandi.
+
 ## Galat
 
 Server melempar kode, misalnya `fail("FORBIDDEN", "ASPIRASI_PENYUSUN_SAMA")`. Web menerjemahkannya jadi kalimat di `apps/web/src/lib/admin-errors.ts`. Kode baru wajib punya kalimatnya. Galat tak terduga sampai ke pengguna tanpa rinciannya.
