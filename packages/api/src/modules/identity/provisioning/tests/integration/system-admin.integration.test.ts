@@ -245,10 +245,7 @@ const root = resolve(import.meta.dir, "../../../../../../../..");
 			adminInitialPassword = password;
 			expect(password.length).toBeGreaterThanOrEqual(24);
 			const status = JSON.parse(
-				await readFile(
-					resolve(credentialPath, "../status.json"),
-					"utf8",
-				),
+				await readFile(resolve(credentialPath, "../status.json"), "utf8"),
 			);
 			expect(status.state).toBe("COMMITTED");
 			expect(

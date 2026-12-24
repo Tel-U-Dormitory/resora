@@ -19,14 +19,22 @@ export const metadata: Metadata = {
 	title: "RESORA",
 	description:
 		"Kegiatan, kehadiran, dan penilaian Senior Resident Telkom University.",
+	applicationName: "RESORA",
+	appleWebApp: { capable: true, title: "RESORA" },
+	formatDetection: { telephone: false },
+	icons: { icon: "/ikon/ikon-192.png", apple: "/ikon/ikon-apple-180.png" },
 };
 
 export const viewport: Viewport = {
 	width: "device-width",
 	initialScale: 1,
 	viewportFit: "cover",
+	interactiveWidget: "resizes-content",
 	themeColor: "#fdf1ef",
 };
+
+/** Dijalankan sebelum layar digambar supaya tema gelap tidak berkedip putih dulu. */
+const TEMA_AWAL = `try{var t=localStorage.getItem("resora-theme");if(t==="dark"||(t==="system"&&matchMedia("(prefers-color-scheme: dark)").matches)){var r=document.documentElement;r.classList.add("dark");r.dataset.theme="dark"}}catch(e){}`;
 
 export default function RootLayout({
 	children,
@@ -40,6 +48,8 @@ export default function RootLayout({
 			suppressHydrationWarning
 		>
 			<body>
+				{/* biome-ignore lint/security/noDangerouslySetInnerHtml: skrip tetap, tanpa masukan pengguna */}
+				<script dangerouslySetInnerHTML={{ __html: TEMA_AWAL }} />
 				<div id="aplikasi">
 					<Providers>
 						<PenghubungNavigasi />

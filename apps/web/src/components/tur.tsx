@@ -34,6 +34,9 @@ const lebihBaru = (a: string, b: string | null | undefined) => {
 	return false;
 };
 
+/** Rilis pertama antarmuka ini: langkah tur tanpa `sejak` dianggap ada sejak sini. */
+const VERSI_AWAL = "3.1.0";
+
 const kunciRilis = (userId: string) => `resora-rilis:${userId}`;
 
 const kunciTur = (userId: string) => `resora-tur:${userId}`;
@@ -85,7 +88,7 @@ function langkahBaru(access: ResolvedAccess, jalur: string): LangkahTampil[] {
 			.filter(
 				(l): l is LangkahTur =>
 					Boolean(l) &&
-					lebihBaru((l as LangkahTur).sejak ?? "2.2.1", terakhir) &&
+					lebihBaru((l as LangkahTur).sejak ?? VERSI_AWAL, terakhir) &&
 					Boolean(cariSasaran((l as LangkahTur).sasaran)),
 			)
 			.map((l) => ({ ...l, tur: t.id, pembaruan: Boolean(terakhir) }));

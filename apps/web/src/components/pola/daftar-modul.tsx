@@ -101,6 +101,7 @@ export function DaftarModul<T extends { id: string }, V extends string>({
 }: PropsDaftarModul<T, V>) {
 	const mencari =
 		Boolean(cari?.nilai.trim()) || Boolean(cari?.filter?.activeCount);
+	const kepala = (item?: T) => (kelompok && item ? kelompok(item) : null);
 	let isi: React.ReactNode;
 	if (query.isLoading)
 		isi = (
@@ -151,16 +152,15 @@ export function DaftarModul<T extends { id: string }, V extends string>({
 			<Card as="div" padding="none" role="list" aria-label={label}>
 				{items.map((item, i) => {
 					const sebelumnya = items[i - 1];
-					const judulKelompok = kelompok?.(item);
+					const judulKelompok = kepala(item);
 					const { ikon, judul, meta, penanda, baru, aksi } = baris(item);
 
 					return (
 						// biome-ignore lint/a11y/useSemanticElements: elemen bawaan membawa gaya dan perilaku lain; tampilan harus sama dengan desain
 						<div key={item.id} role="listitem">
-							{judulKelompok &&
-								judulKelompok !== (sebelumnya && kelompok(sebelumnya)) && (
-									<p className="k-kelompok rs-text-label">{judulKelompok}</p>
-								)}
+							{judulKelompok && judulKelompok !== kepala(sebelumnya) && (
+								<p className="k-kelompok rs-text-label">{judulKelompok}</p>
+							)}
 							<GeserAksi
 								items={aksi}
 								nama={typeof judul === "string" ? judul : undefined}
