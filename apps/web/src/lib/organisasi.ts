@@ -36,6 +36,12 @@ const JABATAN_DEPARTEMEN: Record<string, string> = {
 	ANGGOTA: "Anggota",
 };
 
+/** "RND" → "Research & Development". Kode yang tidak dikenal dikembalikan apa adanya. */
+export const namaDepartemen = (kode?: string | null) =>
+	DEPARTEMEN_PANJANG[kode ?? ""] ??
+	officialDepartments.find((d) => d.code === kode)?.name ??
+	kode;
+
 /** "KADEP" + "RND" → "Kepala Departemen Research & Development". */
 export function jabatanSr(
 	jabatan?: string | null,
@@ -44,9 +50,7 @@ export function jabatanSr(
 	if (!jabatan) return null;
 	if (JABATAN_INTI[jabatan]) return JABATAN_INTI[jabatan];
 	const sebutan = JABATAN_DEPARTEMEN[jabatan];
-	const nama =
-		DEPARTEMEN_PANJANG[departemen ?? ""] ??
-		officialDepartments.find((d) => d.code === departemen)?.name;
+	const nama = namaDepartemen(departemen);
 	if (!sebutan || !nama) return null;
 	return departemen === "INTI"
 		? `${sebutan} Inti`

@@ -17,7 +17,7 @@ export interface AccountSheetProps {
 	onOpenChange: (open: boolean) => void;
 }
 
-/** Jalan pintas dari pil akun: QR, tema, keluar. Selebihnya ada di halaman Profil. */
+/** Jalan pintas dari pil akun: kartu identitas, tema, keluar. Selebihnya ada di halaman Profil. */
 export function AccountSheet({ open, onOpenChange }: AccountSheetProps) {
 	const router = useRouter();
 	const { access } = useAccess();
@@ -81,7 +81,7 @@ export function AccountSheet({ open, onOpenChange }: AccountSheetProps) {
 							},
 						)}
 						{hasPermission(access, "identity_card.view") &&
-							baris(<NavIcon name="scan" size={22} />, "QR identitas", () =>
+							baris(<NavIcon name="admin" size={22} />, "Kartu identitas", () =>
 								setQrOpen(true),
 							)}
 					</div>

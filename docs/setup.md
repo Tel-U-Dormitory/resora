@@ -53,6 +53,7 @@ Semuanya boleh dibiarkan sesuai contoh untuk pengembangan lokal.
 | --- | --- |
 | `API_UPSTREAM_URL` | Alamat server untuk penerusan `/trpc` dan `/api` |
 | `SERVER_URL` | Alamat server saat halaman dirender di server |
+| `MAINTENANCE` | `true` mengganti semua halaman dengan [layar pemeliharaan](deployment.md#mode-pemeliharaan) |
 | `RESORA_RELEASE_*` | Identitas rilis untuk pemeriksaan kesiapan |
 | `RESORA_EVALUATOR_MODE`, `RESORA_EVALUATOR_ACCOUNTS` | Pengganti akun cepat saat dev. Diabaikan di produksi |
 

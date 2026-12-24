@@ -151,7 +151,7 @@ export const RILIS: { versi: string; tanggal: string; kartu: KartuRilis[] } = {
 			warna: "mint",
 			gambar: GAMBAR.foto,
 			judul: "Pasang foto terbaikmu",
-			isi: "Unggah dari Profil. Bakal tampil di QR identitas dan daftar anggota, jadi pilih yang kece.",
+			isi: "Unggah dari Profil. Bakal tampil di kartu identitas dan daftar anggota, jadi pilih yang kece.",
 		},
 	],
 };
@@ -235,7 +235,7 @@ export const TUR: readonly TurHalaman[] = [
 					sasaran: '[data-testid="topbar-account-pill"]',
 					judul: "Profil pindah ke sini",
 					isi: boleh("identity_card.view")
-						? "Foto, QR identitas, tema, dan password ada di sini."
+						? "Foto, kartu identitas, tema, dan password ada di sini."
 						: "Foto, tema, dan password ada di sini.",
 				},
 			];
@@ -498,9 +498,9 @@ export const TUR: readonly TurHalaman[] = [
 		halaman: /^\/saya$/,
 		langkah: () => [
 			{
-				sasaran: '[data-testid="foto-pilih"]',
+				sasaran: '[data-testid="foto-ubah"]',
 				judul: "Pasang foto profil",
-				isi: "Pilih dari galeri, lalu atur letaknya.",
+				isi: "Pencet fotomu, pilih dari galeri, lalu atur letaknya.",
 			},
 			{
 				sasaran: '[data-testid="mode-ringan"]',

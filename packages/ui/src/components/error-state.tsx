@@ -27,7 +27,7 @@ export function ErrorState({
 		<EmptyState
 			role="alert"
 			className={className}
-			art="/assets/galih-kikuk.webp"
+			art="/assets/galih-lelah.webp"
 			title={title}
 			description={description}
 			action={

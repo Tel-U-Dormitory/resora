@@ -1,6 +1,10 @@
 "use client";
 
-import { ArrowSquareOut, Copy, DownloadSimple } from "@phosphor-icons/react";
+import {
+	Copy,
+	DownloadSimple,
+	IdentificationCard,
+} from "@phosphor-icons/react";
 import { Button } from "@resora/ui/components/button";
 import { ErrorState } from "@resora/ui/components/error-state";
 import { Sheet } from "@resora/ui/components/sheet";
@@ -75,7 +79,7 @@ export function QrIdentitas({
 			notify.success("Tautan disalin.");
 		} catch {
 			notify.error(
-				"Tautan belum tersalin. Buka hasil scan, lalu salin alamatnya.",
+				"Tautan belum tersalin. Tekan Lihat kartu, lalu salin alamatnya.",
 			);
 		}
 	};
@@ -93,7 +97,7 @@ export function QrIdentitas({
 			open={open}
 			onOpenChange={onOpenChange}
 			side="compact"
-			title="QR identitas"
+			title="Kartu identitas"
 		>
 			{profilQuery.isError ? (
 				<ErrorState
@@ -113,12 +117,13 @@ export function QrIdentitas({
 						)}
 					</div>
 					<div>
-						<p className="rs-text-card-title text-[var(--rs-ink)]">
+						<p className="k-nama rs-text-card-title text-[var(--rs-ink)]">
 							{profil?.name}
 						</p>
 						<p className="rs-text-support mt-1 text-[var(--rs-ink-muted)]">
-							Pemindai melihat nama, jabatan, gedung, masa jabatan, dan status
-							aktifmu. NIM dan email tidak ditampilkan.
+							Tunjukkan QR ini untuk dipindai. Yang tampil: nama, jabatan,
+							gedung, masa jabatan, dan status aktifmu. NIM dan email tidak
+							ditampilkan.
 						</p>
 					</div>
 					<div className="grid w-full gap-2">
@@ -145,14 +150,14 @@ export function QrIdentitas({
 								variant="secondary"
 								block
 								disabled={!tautan}
-								leadingIcon={<ArrowSquareOut size={18} />}
+								leadingIcon={<IdentificationCard size={18} />}
 								onClick={() => {
 									onOpenChange(false);
 									onPindah?.();
 									if (jalur) router.push(jalur);
 								}}
 							>
-								Hasil scan
+								Lihat kartu
 							</Button>
 						</div>
 					</div>

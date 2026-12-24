@@ -33,6 +33,17 @@ export const masa = (
 	period: { startsOn: string; endsOn: string } | null | undefined,
 ) => period && `${tanggal(period.startsOn)} – ${tanggal(period.endsOn)}`;
 
+/** Nama lengkap sebagai judul. Tidak pernah dipotong; makin panjang, hurufnya makin kecil. */
+export function JudulNama({ nama }: { nama: string }) {
+	const ukuran =
+		nama.length > 40
+			? "rs-text-title"
+			: nama.length > 24
+				? "rs-text-section"
+				: "rs-text-hero";
+	return <h1 className={`k-nama ${ukuran}`}>{nama}</h1>;
+}
+
 /** Daftar data: label kecil di atas, nilai di bawah. Baris tanpa nilai tidak ditampilkan. */
 export function DaftarData({
 	data,

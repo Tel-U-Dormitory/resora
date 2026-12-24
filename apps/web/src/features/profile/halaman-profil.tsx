@@ -2,12 +2,12 @@
 
 import type { Icon } from "@phosphor-icons/react";
 import {
+	IdentificationCard,
 	Key,
 	Lightning,
 	Megaphone,
 	Monitor,
 	Moon,
-	QrCode,
 	SignOut,
 	Sparkle,
 	Sun,
@@ -15,7 +15,6 @@ import {
 import { Button } from "@resora/ui/components/button";
 import { Card } from "@resora/ui/components/card";
 import { ErrorState } from "@resora/ui/components/error-state";
-import { HeroPanel } from "@resora/ui/components/hero-panel";
 import { ListRow } from "@resora/ui/components/list-row";
 import type { SegmentedOption } from "@resora/ui/components/segmented";
 import { Segmented } from "@resora/ui/components/segmented";
@@ -25,7 +24,12 @@ import { useSearchParams } from "next/navigation";
 import * as React from "react";
 import { LogoutDialog } from "@/components/logout-dialog";
 import { KartuNotifikasi } from "@/components/notifikasi";
-import { DaftarData, masa, useProfil } from "@/components/pola/data-profil";
+import {
+	DaftarData,
+	JudulNama,
+	masa,
+	useProfil,
+} from "@/components/pola/data-profil";
 import type {
 	LiteModePreference,
 	ThemePreference,
@@ -38,11 +42,12 @@ import {
 import { KartuPasang } from "@/components/pwa";
 import { RouteGuard } from "@/components/route-guard";
 import { mintaTur, PesanRilis } from "@/components/tur";
-import { FotoProfil } from "@/features/profile/foto";
+import { TombolFoto } from "@/features/profile/foto";
 import { GantiPassword } from "@/features/profile/ganti-password";
 import { QrIdentitas } from "@/features/profile/qr-identitas";
 import { useRouter } from "@/lib/navigasi";
 import { notify } from "@/lib/notify";
+import { namaDepartemen } from "@/lib/organisasi";
 import { hasPermission } from "@/lib/rbac";
 import { VERSI_APP } from "@/lib/whats-new";
 import { trpc } from "@/utils/trpc";
@@ -161,36 +166,31 @@ export function HalamanProfil() {
 	return (
 		<RouteGuard title="Profil">
 			<div className="flex flex-col gap-6">
-				<HeroPanel
-					eyebrow={
-						<span className="rs-text-caption normal-case">
-							{access.accountBadge}
-						</span>
-					}
-					title={access.displayName}
-					art={p?.foto ?? "/assets/Logo-Teldorm.webp"}
-					actions={
-						hasPermission(access, "identity_card.view") && (
-							<Button
-								variant="secondary"
-								leadingIcon={<QrCode size={18} weight="bold" />}
-								onClick={() => setLembar("qr")}
-							>
-								QR identitas
-							</Button>
-						)
-					}
-				/>
+				<section className="k-panel k-profil-kepala bg-[image:var(--rs-hero)] text-[var(--rs-on-hero)]">
+					<TombolFoto
+						nama={access.displayName}
+						foto={p?.foto ?? null}
+						tunggu={gantiFoto.isPending}
+						onSimpan={simpanFoto}
+					/>
+					<div className="min-w-0">
+						<JudulNama nama={access.displayName} />
+						<p className="rs-text-support mt-1 opacity-90">
+							{access.roleDetail}
+						</p>
+					</div>
+					{hasPermission(access, "identity_card.view") && (
+						<Button
+							variant="secondary"
+							leadingIcon={<IdentificationCard size={20} weight="bold" />}
+							onClick={() => setLembar("qr")}
+						>
+							Kartu identitas
+						</Button>
+					)}
+				</section>
 				<div className="k-profil">
 					<div className="flex min-w-0 flex-col gap-6">
-						<Bagian judul="Foto profil">
-							<FotoProfil
-								nama={access.displayName}
-								foto={p?.foto ?? null}
-								tunggu={gantiFoto.isPending}
-								onSimpan={simpanFoto}
-							/>
-						</Bagian>
 						<Bagian judul="Data diri">
 							{profilQuery.isError ? (
 								<ErrorState
@@ -215,7 +215,7 @@ export function HalamanProfil() {
 											{ label: "Email", nilai: p.email, ikon: "inbox" },
 											{
 												label: "Departemen",
-												nilai: p.department,
+												nilai: namaDepartemen(p.department),
 												ikon: "dt",
 											},
 											{ label: "Jabatan", nilai: p.position, ikon: "medal" },

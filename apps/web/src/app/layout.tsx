@@ -1,20 +1,12 @@
 import type { Metadata, Viewport } from "next";
-import localFont from "next/font/local";
 import { Suspense } from "react";
 import { JudulHalaman } from "@/components/judul-halaman";
 import { LayarPembuka } from "@/components/layar-pembuka";
 import { Providers } from "@/components/providers";
 import { ShellHost } from "@/components/shell-host";
+import { plusJakartaSans } from "@/lib/huruf";
 import { PenghubungNavigasi } from "@/lib/navigasi";
 import "../index.css";
-
-const plusJakartaSans = localFont({
-	src: "../styles/fonts/PlusJakartaSans.ttf",
-	variable: "--font-plus-jakarta-sans",
-	weight: "200 800",
-	display: "swap",
-	preload: true,
-});
 
 export const metadata: Metadata = {
 	title: "RESORA",

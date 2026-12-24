@@ -117,7 +117,8 @@ Istilah resmi ada di [product.md](product.md#istilah).
 
 ## Gambar
 
-- **Galih**, maskot, di `apps/web/public/assets/galih-*.webp`. Satu pose satu suasana, satu Galih per tampilan: ajak (sapaan), keren (rilis, layar pembuka), setuju (beres), stop (ditolak), kikuk (galat), makasih (terkirim), tawa (inDorm kosong).
+- **Galih**, maskot, di `apps/web/public/assets/galih-*.webp`. Satu pose satu suasana, satu Galih per tampilan: ajak (sapaan), keren (rilis, layar pembuka), setuju (beres), stop (ditolak), kikuk (salah alamat atau offline), lelah (data gagal dimuat), nyasar (404), putus (layanan bermasalah), proyek (pemeliharaan), makasih (terkirim), tawa (inDorm kosong).
+- Keadaan satu layar penuh (404, gangguan, offline, pemeliharaan) memakai `LayarKondisi` di `apps/web/src/components/layar-kondisi.tsx`. Gagal memuat satu bagian tetap memakai `ErrorState`.
 - **Ubin SVG** di `apps/web/public/assets/tile-*.svg` untuk keadaan kosong dan ikon modul. Yang baru: viewBox 120×100, koral dengan satu aksen, di bawah 2 KB.
 - Jangan pakai emoji atau foto stok sebagai pengganti ilustrasi.
 

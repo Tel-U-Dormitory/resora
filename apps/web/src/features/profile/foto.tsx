@@ -1,6 +1,6 @@
 "use client";
 
-import { ImageSquare, Trash } from "@phosphor-icons/react";
+import { Camera, ImageSquare, Trash } from "@phosphor-icons/react";
 import { Avatar } from "@resora/ui/components/avatar";
 import { Button } from "@resora/ui/components/button";
 import { Sheet } from "@resora/ui/components/sheet";
@@ -169,11 +169,14 @@ export function FotoProfil({
 	nama,
 	foto,
 	tunggu,
+	tegak,
 	onSimpan,
 }: {
 	nama: string;
 	foto: string | null;
 	tunggu?: boolean;
+	/** Foto besar di atas, tombol berjajar di bawah. */
+	tegak?: boolean;
 	onSimpan: (foto: string | null) => unknown;
 }) {
 	const masukan = React.useRef<HTMLInputElement>(null);
@@ -197,19 +200,19 @@ export function FotoProfil({
 		setGambar(null);
 	};
 	return (
-		<div className="k-pp p-3">
+		<div className={tegak ? "k-pp-tegak" : "k-pp p-3"}>
 			<Avatar name={nama} foto={foto} />
 			<div className="min-w-0 flex-1">
 				<p className="rs-text-meta text-[var(--rs-ink-muted)]">
 					{foto
-						? "Tampil di QR identitas, inDorm, dan daftar anggota."
+						? "Tampil di kartu identitas, inDorm, dan daftar anggota."
 						: "Belum ada foto, jadi inisialmu dulu yang mejeng."}
 				</p>
 				<div className="k-pp-tombol">
 					<Button
 						type="button"
-						variant="secondary"
-						size="sm"
+						variant={tegak ? "primary" : "secondary"}
+						size={tegak ? "md" : "sm"}
 						leadingIcon={<ImageSquare size={16} weight="bold" />}
 						data-testid="foto-pilih"
 						onClick={() => masukan.current?.click()}
@@ -220,7 +223,7 @@ export function FotoProfil({
 						<Button
 							type="button"
 							variant="ghost"
-							size="sm"
+							size={tegak ? "md" : "sm"}
 							leadingIcon={<Trash size={16} weight="bold" />}
 							loading={tunggu && !gambar}
 							onClick={() => onSimpan(null)}
@@ -248,5 +251,54 @@ export function FotoProfil({
 				}}
 			/>
 		</div>
+	);
+}
+
+/** Foto yang bisa ditekan untuk membuka lembar ganti dan hapus foto. */
+export function TombolFoto({
+	nama,
+	foto,
+	tunggu,
+	onSimpan,
+}: {
+	nama: string;
+	foto: string | null;
+	tunggu?: boolean;
+	onSimpan: (foto: string | null) => Promise<boolean>;
+}) {
+	const [buka, setBuka] = React.useState(false);
+	return (
+		<>
+			<button
+				type="button"
+				className="k-foto-tombol"
+				aria-label={foto ? "Ubah foto profil" : "Pasang foto profil"}
+				data-testid="foto-ubah"
+				onClick={() => setBuka(true)}
+			>
+				<Avatar name={nama} foto={foto} />
+				<span aria-hidden="true">
+					<Camera size={16} weight="fill" />
+				</span>
+			</button>
+			<Sheet
+				open={buka}
+				onOpenChange={setBuka}
+				side="compact"
+				title="Foto profil"
+			>
+				<FotoProfil
+					tegak
+					nama={nama}
+					foto={foto}
+					tunggu={tunggu}
+					onSimpan={async (baru) => {
+						const beres = await onSimpan(baru);
+						if (beres) setBuka(false);
+						return beres;
+					}}
+				/>
+			</Sheet>
+		</>
 	);
 }

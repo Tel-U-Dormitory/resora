@@ -1,7 +1,7 @@
 "use client";
 
-import { ErrorState } from "@resora/ui/components/error-state";
 import * as React from "react";
+import { LayarGangguan, LayarLuring } from "@/components/layar-kondisi";
 import { usePwa } from "@/lib/pwa";
 
 /** Layar penuh saat RESORA belum bisa dihubungi. Sesi tidak dianggap berakhir. */
@@ -14,16 +14,6 @@ export function Terputus({ onRetry }: { onRetry: () => void }) {
 		window.addEventListener("online", ulang);
 		return () => window.removeEventListener("online", ulang);
 	}, []);
-	return (
-		<main className="mx-auto flex min-h-dvh max-w-md flex-col justify-center px-4 py-8">
-			<ErrorState
-				{...(luring && {
-					title: "Kamu lagi offline",
-					description:
-						"Halaman ini butuh internet. Sambungkan dulu, lalu coba lagi, ya.",
-				})}
-				onRetry={onRetry}
-			/>
-		</main>
-	);
+	const Layar = luring ? LayarLuring : LayarGangguan;
+	return <Layar onRetry={onRetry} />;
 }

@@ -166,7 +166,7 @@ export const docModules: Record<string, DocModule> = {
 		code: [`${api}/modules/dashboard`, `${web}/dashboard`],
 		tables: [],
 		routers: ["dashboard"],
-		routes: ["/", "/beranda", "/layanan", "/ditmawa"],
+		routes: ["/", "/beranda", "/layanan", "/ditmawa", "/pemeliharaan"],
 	},
 };
 

@@ -37,6 +37,7 @@ Diisi `pnpm run context`. Jangan disunting tangan.
 - `/beranda`
 - `/ditmawa`
 - `/layanan`
+- `/pemeliharaan`
 
 ### Prosedur tRPC
 
