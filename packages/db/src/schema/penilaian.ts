@@ -732,7 +732,7 @@ export const evaluationAudits = pgTable(
 	],
 ).enableRLS();
 
-// P3-01/P3-02 custom evaluation forms (docs/modules/penilaian/forms-prd.md).
+// P3-01/P3-02 custom evaluation forms (docs/modules/penilaian/prd.md).
 export const evaluationForms = pgTable(
 	"evaluation_forms",
 	{

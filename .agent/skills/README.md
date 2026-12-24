@@ -15,12 +15,12 @@ panduan, bukan sertifikasi keamanan seluruh skrip atau pengukuran efektivitas sk
 
 ## Cara memilih panduan
 
-- UI operasional: `ui-ux-pro-max` + `design-taste-frontend`; tambahkan `uxui-principles` untuk flow/usability, `ux-copy` untuk copy, `review-ux-ui` untuk review aksesibilitas sesuai [routing pusat](../../docs/design-frontend-guidelines.md).
+- UI operasional: baca [design system](../../docs/design-system.md) dulu, lalu `ui-ux-pro-max`, `mobile-native`, dan skill Next/React/shadcn/CSS yang relevan.
 - Backend: `nodejs-backend-patterns`; sesuaikan contoh dengan kontrak dan policy yang aktual.
 - Implementasi dan review: `ponytail`, `ponytail-review`, `ponytail-audit`, `ponytail-debt` sesuai tugas.
 - Keamanan: `security-audit`; audit lengkap hanya pada permintaan yang sesuai.
 - Konsistensi visual dari source: `extract-design-system`; tidak perlu browser/Stitch untuk tahap dokumen.
-- QA browser UI lokal: `playwright` sesuai [otorisasi tetap dan gate RESORA](../../docs/design/verification.md). Ini CLI interaksi browser, bukan runner suite E2E persisten.
+- QA browser UI lokal: `playwright` sesuai [aturan kerja](../../AGENTS.md). Ini CLI interaksi browser, bukan runner suite E2E persisten.
 - Landing publik kreatif: `awwwards` bila brief meminta; QA visual/skor: `jury` bila diminta.
 
 Muat hanya skill yang relevan. Memasang skill tidak menjalankan workflow atau memberi otorisasi untuk perubahan eksternal, database, atau deployment. PM memberi otorisasi tetap untuk browser/screenshot UI lokal dengan data sintetis; gate pusat mewajibkan verifikasi setiap perubahan visual.

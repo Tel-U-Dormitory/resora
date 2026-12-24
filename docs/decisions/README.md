@@ -1,12 +1,14 @@
-# Architecture / Product Decision Records
+# Keputusan arsitektur
 
-Records include `Accepted`, `Proposed`, and `Deferred` decisions. `Accepted` means the user/PM explicitly chose it, not that implementation has been shipped. Normally a future decision that changes a record adds a new ADR. This explicitly requested 2026-10-10 synchronization updates existing ADRs in place with dated supersession notes; Git history retains the prior text. Record review date, consequences, and open verification.
+Catatan singkat: apa yang dipilih dan kenapa. Yang tertulis di sini masih berlaku. Bila keputusan berubah, tulis ADR baru dan tandai yang lama "diganti".
 
-| ADR | Topic | Status |
-|---|---|---|
-| [0001](0001-stack-and-monorepo.md) | Stack, pnpm/Bun, Supabase, monorepo | Accepted direction |
-| [0002](0002-identity-and-auth.md) | SR-only initial login, NIM/password, role model | Accepted; Phase 2A.5 locally validated; Phase 2A.6 applied/verified on Supabase Development |
-| [0003](0003-event-qr-attendance.md) | Composable SR roster, session-bound QR and geofencing | Accepted behavior; event/context binding TBD, schema/protocol Proposed |
-| [0004](0004-pilot-scope-and-governance.md) | MVP NEED-001 and deadline | Accepted target with UAT requirements |
-| [0005](0005-deployment-and-integrations.md) | VPS/Docker and deferred institutional integrations | Planned / Deferred |
-| [0006](0006-modular-monolith.md) | Enforced modular monolith; unchanged business behavior | Accepted direction |
+| ADR | Keputusan |
+| --- | --- |
+| [0001](0001-stack-and-monorepo.md) | Stack TypeScript dalam satu monorepo |
+| [0002](0002-identity-and-auth.md) | Identitas, masuk dengan NIM, dan superadmin |
+| [0003](0003-event-qr-attendance.md) | Absensi QR terikat sesi dan lokasi |
+| [0005](0005-deployment-and-integrations.md) | Docker, Coolify, dan migrasi terpisah |
+| [0006](0006-modular-monolith.md) | Modular monolit yang diperiksa mesin |
+| [0007](0007-interface-and-pwa.md) | Antarmuka 3.1.0 dan PWA tanpa menyimpan data |
+
+Nomor 0004 berisi cakupan pilot Oktober 2026 yang sudah selesai. Versi panjang semua ADR ada di commit `7703ef7`.

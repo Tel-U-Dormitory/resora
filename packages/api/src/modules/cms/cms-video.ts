@@ -157,7 +157,7 @@ export function inspectMp4HeaderBytes(
 		pos += boxSize;
 	}
 
-	// The approved format is faststart MP4 (docs/modules/cms/implementation.md).
+	// The approved format is faststart MP4 (docs/modules/website-asrama/prd.md).
 	// Without a readable `moov` the 5-minute limit cannot be checked, so reject
 	// instead of letting an over-long video through.
 	if (durationSeconds === null) {

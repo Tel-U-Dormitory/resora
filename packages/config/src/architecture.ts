@@ -119,7 +119,7 @@ const crossOwnerReads = new Set(["packages/auth/src/sr-access.ts#dt"]);
 function toServerEntry(specifier: string) {
 	return /(?:^|\/)server(?:\.ts)?$/.test(specifier);
 }
-const tableOwners: Record<string, string> = {
+export const tableOwners: Record<string, string> = {
 	activity_registration_configs: "activity",
 	activity_registrations: "activity",
 	activity_registration_sessions: "activity",

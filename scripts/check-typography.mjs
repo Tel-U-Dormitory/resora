@@ -40,7 +40,7 @@ const RULES = [
 	],
 	[
 		/\brs-text-(?:display|title-[123]|headline|callout|subhead|footnote)\b/,
-		"kelas lama; lihat tabel peran di 05-Visual-Design-Specification.md",
+		"kelas lama; lihat tabel peran di docs/design-system.md",
 	],
 ];
 const CSS_RULES = [

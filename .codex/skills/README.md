@@ -15,7 +15,7 @@ panduan, bukan sertifikasi keamanan seluruh skrip atau pengukuran efektivitas sk
 
 ## Cara memilih panduan
 
-- UI operasional: `ui-ux-pro-max`, `mobile-native`, lalu skill Next/React/shadcn/CSS yang relevan.
+- UI operasional: baca [design system](../../docs/design-system.md) dulu, lalu `ui-ux-pro-max`, `mobile-native`, dan skill Next/React/shadcn/CSS yang relevan.
 - Backend: `nodejs-backend-patterns`; sesuaikan contoh dengan kontrak dan policy yang aktual.
 - Implementasi dan review: `ponytail`, `ponytail-review`, `ponytail-audit`, `ponytail-debt` sesuai tugas.
 - Keamanan: `security-audit`; audit lengkap hanya pada permintaan yang sesuai.

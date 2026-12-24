@@ -270,7 +270,7 @@
    ukuran, tinggi baris, bobot, dan tracking. Halaman hanya menambah WARNA
    (text-[var(--rs-ink)] / --rs-ink-muted / --rs-brand-ink) dan tata letak.
    Jangan menambah font-bold, text-sm, text-[13px], tracking-*, leading-*.
-   Lihat rencana-redesain-resora/05-Visual-Design-Specification.md §Tipografi.
+   Lihat docs/design-system.md §Tipografi.
    ========================================================================== */
 
 .rs-text-page-title {

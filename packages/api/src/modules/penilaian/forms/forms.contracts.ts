@@ -8,7 +8,7 @@ import {
 } from "../penilaian.contracts";
 
 // Browser-safe contracts and pure rules for P3 custom evaluation forms
-// (docs/modules/penilaian/forms-prd.md). The server re-validates everything.
+// (docs/modules/penilaian/prd.md). The server re-validates everything.
 
 export const FORM_MAX_QUESTIONS = GFORM_MAX_QUESTIONS;
 /** Marks server validation messages that are safe to show to users verbatim. */

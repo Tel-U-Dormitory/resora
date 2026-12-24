@@ -1,0 +1,98 @@
+# Implementasi: Dorm Team
+
+Status: selesai dan dipakai layar 3.1.0. Kebutuhannya ada di [PRD](prd.md).
+
+## Cara kerja
+
+- `packages/api/src/modules/dt/dt.service.ts` mengurus keanggotaan. Semua perubahan status lewat satu fungsi yang mengunci baris, memeriksa status awal, dan menulis riwayat.
+- `packages/api/src/application/dt/` menambahkan partisipasi kegiatan, karena datanya milik modul absensi. Router-nya di `packages/api/src/transport/dt.router.ts`.
+- Akun dan sandi sementara dibuat lewat pintu publik modul [identitas](../identitas/implementasi.md).
+- Saat DT masuk, `packages/auth/src/sr-access.ts` membaca keanggotaan untuk memastikan masa tugasnya masih berlaku.
+
+## Keputusan teknis
+
+- "Habis" dihitung oleh `dtState`, tidak disimpan, sehingga tidak ada tugas berkala yang bisa terlambat.
+- Pembacaan `dt_memberships` oleh `packages/auth` adalah satu-satunya pengecualian batas modul, dicatat di [ADR 0006](../../decisions/0006-modular-monolith.md).
+- Penugasan gedung disimpan sebagai riwayat tersendiri: yang lama ditutup, yang baru dibuka.
+
+## Keterbatasan
+
+- Email sandi sementara tidak dikirim otomatis. Pengelola menyampaikannya sendiri.
+- Kegiatan khusus DT dikelola di modul [kegiatan](../kegiatan-absensi/prd.md), bukan di sini.
+
+## Mengubah dan menguji
+
+- Jalankan tesnya langsung:
+
+  ```bash
+  bun --no-env-file test packages/api/src/modules/dt
+  ```
+
+<!-- OTOMATIS:MULAI -->
+## Isi kode
+
+Diisi `pnpm run context`. Jangan disunting tangan.
+
+### Halaman
+
+- `/dt`
+- `/dt/[id]`
+
+### Prosedur tRPC
+
+| Router | Membaca | Mengubah |
+| --- | --- | --- |
+| `dt` | `list`, `mine` | `save`, `activate`, `reject`, `assign`, `extend`, `resetPassword`, `end`, `archive` |
+
+### Tabel database
+
+`dt_memberships`, `dt_assignment_histories`, `dt_audits`
+
+### Kode galat
+
+| Kode dari server | Kalimat di layar |
+| --- | --- |
+| `DT_MASA_LEWAT` | Tanggal akhirnya sudah lewat. Ubah datanya dulu. |
+| `DT_SUDAH_ADA` | NIM ini sudah terdaftar di Dorm Team dan belum berakhir. |
+| `GEDUNG_TIDAK_ADA` | Gedungnya nggak ketemu. Muat ulang halaman, ya. |
+| `INVALID_PERIOD_DATES` | Tanggal selesai tidak boleh sebelum tanggal mulai. |
+| `LAPORAN_BERUBAH` | Ada yang baru mengubah datanya. Muat ulang, lalu coba lagi, ya. |
+| `LAPORAN_TIDAK_ADA` | Datanya nggak ketemu atau sudah dihapus. Muat ulang halaman, ya. |
+| `PERIOD_MUST_EXTEND` | Pilih tanggal setelah masa sekarang berakhir. |
+
+### Berkas dan isinya
+
+**`apps/web/src/features/dt`**
+
+| Berkas | Yang diekspor |
+| --- | --- |
+| `halaman-dt.tsx` | `HalamanDt` |
+| `lembar.tsx` | `FormulirCalon`, `LembarTugas`, `LembarPerpanjang` |
+| `public.ts` | meneruskan ekspor atau tipe saja |
+
+**`packages/api/src/application/dt`**
+
+| Berkas | Yang diekspor |
+| --- | --- |
+| `index.ts` | `listMembersWithParticipation`, `ownMembershipWithParticipation` |
+
+**`packages/api/src/modules/dt`**
+
+| Berkas | Yang diekspor |
+| --- | --- |
+| `dt-directory.ts` | `readActiveDtDirectory`, `getAllDtUserIds` |
+| `dt.contracts.ts` | `dtState`, `memberIdSchema`, `memberReasonSchema`, `saveCandidateSchema`, `assignMemberSchema`, `extendMemberSchema` |
+| `dt.public.ts` | `getActiveDtDirectory`, `getActiveDtCandidate` |
+| `dt.service.ts` | `listMembers`, `ownMembership`, `readMemberBuildings`, `saveCandidate`, `activateMember`, `rejectCandidate`, `assignMember`, `extendMember`, dan 4 lagi |
+
+**`packages/api/src/transport`**
+
+| Berkas | Yang diekspor |
+| --- | --- |
+| `dt.router.ts` | `dtRouter` |
+
+### Tes
+
+- `packages/api/src/modules/dt/dt.test.ts`
+- `packages/api/src/modules/dt/tests/integration/dt.integration.test.ts`
+<!-- OTOMATIS:SELESAI -->

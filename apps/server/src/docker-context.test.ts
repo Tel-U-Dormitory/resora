@@ -335,6 +335,7 @@ test("CI gates both publications; only main publications reach Coolify deploymen
 	expect(scripts["verify:pr"]?.split(" && ")).toEqual([
 		"pnpm --filter web exec next typegen",
 		"pnpm run check:architecture",
+		"pnpm run check:docs",
 		"pnpm run lint",
 		"pnpm run check-types",
 		"pnpm run test:offline",

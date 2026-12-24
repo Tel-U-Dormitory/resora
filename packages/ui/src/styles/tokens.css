@@ -3,8 +3,7 @@
    Layer 1: Primitive / Raw (--rs-raw-*)
    Layer 2: Semantic (--rs-*) — Light (primary), Dark, Lite, A11y overrides
    Layer 3: Component (--rs-<comp>-*)
-   Sources: live EISD inspection (index-B2GsbYmC.css), 05-Visual-Design-Specification.md,
-            docs-impl/eisd/tokens.md & docs-impl/eisd/motion.md
+   Panduan pemakaian: docs/design-system.md
    ========================================================================== */
 
 :root {

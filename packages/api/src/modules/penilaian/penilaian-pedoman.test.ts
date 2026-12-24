@@ -1,7 +1,6 @@
 /**
- * Golden tests: every worked example in `docs/modules/penilaian/pedoman-penilaian-by-hco.md`
- * (single source of truth) plus regression cases from the December 2026 audit
- * (`docs/modules/penilaian/audit-pedoman.md`).
+ * Golden tests: every worked example in `docs/reference/pedoman-penilaian-hco.md`
+ * (single source of truth) plus regression cases from the December 2026 audit.
  */
 import { describe, expect, test } from "bun:test";
 import { resolvePositionBonus } from "../committee/committee.bonus";
