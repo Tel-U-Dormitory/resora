@@ -99,27 +99,3 @@ export function filterRecapParticipants<
 		);
 	});
 }
-
-export function recapFilterOptions(
-	event: ReportingContext,
-	rows: readonly OrganizationSnapshot[],
-) {
-	const divisions = new Map<string, string>();
-	const positions = new Map<string, string>();
-	for (const row of rows) {
-		const assignment = eventAssignment(event, row);
-		if (assignment.division)
-			divisions.set(assignment.division, assignment.divisionLabel);
-		if (assignment.position)
-			positions.set(assignment.position, assignment.positionLabel);
-	}
-	const ordered = (values: Map<string, string>) =>
-		[...values]
-			.map(([value, label]) => ({ value, label }))
-			.sort(
-				(a, b) =>
-					a.label.localeCompare(b.label, "id") ||
-					a.value.localeCompare(b.value),
-			);
-	return { divisions: ordered(divisions), positions: ordered(positions) };
-}

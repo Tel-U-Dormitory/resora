@@ -4,7 +4,12 @@ import { TRPCError } from "@trpc/server";
 import QRCode from "qrcode";
 
 import * as attendanceOperations from "../../modules/attendance/attendance.public";
-import { signChallenge } from "../../modules/attendance/attendance.public";
+import {
+	codeWindow,
+	codeWindowEndsAt,
+	sessionCode,
+	signChallenge,
+} from "../../modules/attendance/attendance.public";
 import { canManageInternalEvent } from "../../modules/identity/identity.public";
 import { lockedEvent, operator, requireState } from "./context";
 import { getEvent } from "./queries";
@@ -96,6 +101,9 @@ export async function getQr(
 			image: null,
 			srImage: null,
 			dtImage: null,
+			srCode: null,
+			dtCode: null,
+			codeExpiresAt: null,
 			canControlSession,
 		};
 	const state = challenge.revokedAt
@@ -122,12 +130,30 @@ export async function getQr(
 			? QRCode.toDataURL(dtToken, { width: 320, errorCorrectionLevel: "M" })
 			: Promise.resolve(null),
 	]);
+	// Kode kehadiran 6 digit (B-8): hanya untuk kanal yang QR-nya boleh dilihat.
+	const now = new Date();
+	const window = codeWindow(now);
+	const srCode = srToken
+		? sessionCode(secret, row.session.id, challenge.id, "SR", window)
+		: null;
+	const dtCode = dtToken
+		? sessionCode(secret, row.session.id, challenge.id, "DT", window)
+		: null;
+	const windowEnd = codeWindowEndsAt(now);
 	return {
 		state,
 		expiresAt: challenge.expiresAt,
 		image: srImage ?? dtImage,
 		srImage,
 		dtImage,
+		srCode,
+		dtCode,
+		codeExpiresAt:
+			srCode || dtCode
+				? windowEnd < challenge.expiresAt
+					? windowEnd
+					: challenge.expiresAt
+				: null,
 		canControlSession,
 	};
 }

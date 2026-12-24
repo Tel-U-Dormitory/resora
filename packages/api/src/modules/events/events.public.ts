@@ -1,7 +1,6 @@
 // Server-only domain operations; writes share the caller transaction and resource authorization.
 
 export {
-	administrativeHistorySchema,
 	attendanceScoringModeSchema,
 	type DeleteDraftInput,
 	deleteDraftSchema,
@@ -9,41 +8,30 @@ export {
 	EVENT_SCHEDULE_RULE_MESSAGE,
 	type EventDetails,
 	type EventListInput,
-	type EventVisibilityInput,
-	eventAuditHistorySchema,
 	eventDetailsShape,
 	eventIdSchema,
 	eventListSchema,
 	eventMetadataSchema,
 	eventOrganizationRule,
 	eventScheduleRule,
-	eventVisibilitySchema,
 	reasonSchema,
 	rosterSchema,
 	type SetScoringModeInput,
 	setScoringModeSchema,
-	type VisibilityAction,
 	visibilitySchema,
 } from "./event.inputs";
 
-export {
-	isDtScopedCriteria,
-	sameRoster,
-	visibilityActions,
-} from "./event.policy";
+export { isCancelledEvent, isDtScopedCriteria } from "./event.policy";
 export type {
 	EventEditAuditState,
 	EventFact,
 	InvitationFact,
 	RosterCriteria,
 } from "./event.types";
-export { deletedDraftHistory, eventAuditHistory } from "./event-audit";
 export {
-	amendPublishedConfiguration,
-	amendPublishedDetails,
 	appendEventAudit,
+	assignCommitteeMainEvent,
 	changeAttendanceScoringMode,
-	changeVisibility,
 	closePublishedEvent,
 	createInternalDraft,
 	deleteUnusedDraft,
@@ -51,16 +39,18 @@ export {
 	publishInternalDraft,
 	recordDraftDeletion,
 	replaceDraftDetails,
+	setEventEvaluationCategory,
 } from "./event-commands";
-export {
-	type OversightEventInput,
-	readEventOversight,
-} from "./event-oversight";
+export { readEventOversight } from "./event-oversight";
 export {
 	closedEventsForScoring,
+	countEventsByCommittee,
 	eventHasDeletionReferences,
 	eventHasDtParticipants,
 	eventOrganizationHint,
+	finishedCommitteeEvents,
+	listCommitteeEvents,
+	listDuePublishedEvents,
 	listEvaluatableEvents,
 	listEventIdsWithDtParticipants,
 	listInvitedEvents,
@@ -75,11 +65,9 @@ export {
 export {
 	addInvitationSnapshots,
 	invitationForUser,
-	invitationIds,
 	invitationSnapshots,
 	invitationSnapshotsForEvents,
 	ownInvitedEventHistory,
-	removeInvitationsBeforeAttendance,
 	reportInvitationSnapshots,
 	scoringInvitationSnapshots,
 } from "./invitation-operations";

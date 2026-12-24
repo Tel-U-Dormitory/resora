@@ -49,9 +49,22 @@ export function isStructuralKadep(identity: Identity) {
 	return hasValidSr(identity) && identity.positionCode === "KADEP";
 }
 
-// D01: Period governance, threshold, correction, finalization, and revision opening.
-export function canManagePeriodGovernance(identity: Identity) {
-	return hasSuperadminPrivilege(identity) || isKadepHco(identity);
+// A-9: Period governance = Superadmin ∨ KADEP HCO ∨ pemegang hak EVALUATION_SETUP_MANAGE.
+export function canManagePeriodGovernance(
+	identity: Identity,
+	hasSetupGrant = false,
+) {
+	return (
+		hasSuperadminPrivilege(identity) ||
+		isKadepHco(identity) ||
+		(hasSetupGrant && hasValidSr(identity))
+	);
+}
+
+// A-11 (22 Des 2026): membuka revisi dan mendelegasikan hak konfigurasi hanya untuk
+// KADEP HCO dan Superadmin; pemegang EVALUATION_SETUP_MANAGE tidak termasuk.
+export function canOpenEvaluationRevision(identity: Identity) {
+	return canManagePeriodGovernance(identity);
 }
 
 // D01: Routine HCO operations (view pre-final, GForm imports, attendance fallback).
@@ -59,12 +72,14 @@ export function canManageRoutineEvaluation(identity: Identity) {
 	return hasSuperadminPrivilege(identity) || isActiveHcoMember(identity);
 }
 
-// FR-EVAL-002/011/037: Pre-final results are visible only to HCO, Inti, and SUPERADMIN.
+// A-9 (20 Des 2026): Pre-final all-SR recap is visible to HCO, INTI, KADEP, and SUPERADMIN.
+// Evaluator identity and raw comments remain restricted to HCO & SUPERADMIN (canViewCommentsAndEvaluatorIdentity).
 export function canViewPreFinalResults(identity: Identity) {
 	return (
 		hasSuperadminPrivilege(identity) ||
 		isActiveHcoMember(identity) ||
-		isIntiMember(identity)
+		isIntiMember(identity) ||
+		isStructuralKadep(identity)
 	);
 }
 
@@ -77,20 +92,6 @@ export function canViewFinalAllMembers(identity: Identity) {
 // restricted to active HCO members and SUPERADMIN (PM decision 2026-11-27).
 export function canViewCommentsAndEvaluatorIdentity(identity: Identity) {
 	return hasSuperadminPrivilege(identity) || isActiveHcoMember(identity);
-}
-
-// FR-EVAL-035: KADEP (including KADEP HCO) and SUPERADMIN propose point transactions.
-export function canProposePointTransaction(identity: Identity) {
-	return hasSuperadminPrivilege(identity) || isStructuralKadep(identity);
-}
-
-// FR-EVAL-035: HCO and Inti verify/approve point transactions (+ SUPERADMIN).
-export function canApprovePointTransaction(identity: Identity) {
-	return (
-		hasSuperadminPrivilege(identity) ||
-		isActiveHcoMember(identity) ||
-		isIntiMember(identity)
-	);
 }
 
 // FR-EVAL-021/027: Any active SR or authorized viewer can read/export within their scope.
@@ -388,6 +389,48 @@ export function buildEventEvaluationMatrix(
 	}
 
 	return { targetsByEvaluator, evaluatorsByTarget };
+}
+
+const ANNUAL_CATEGORY_PATTERN = /\b(tahunan|annual)\b/i;
+const MONTHLY_CATEGORY_PATTERN = /\b(bulanan|monthly)\b/i;
+const WEEKLY_CATEGORY_PATTERN = /\b(mingguan|weekly)\b/i;
+
+/**
+ * A-9 automatic event category derivation:
+ * Only REGULAR_EVENT activities can be mapped to KPI event categories.
+ * Rapat/Sidak are attendance-only activities. Regular events matching explicit
+ * cadence keywords derive ANNUAL/MONTHLY/WEEKLY automatically; all others stay
+ * uncategorized (excluded from scoring and reported).
+ */
+export function deriveEventEvaluationCategory(event: {
+	title: string;
+	committeeName?: string | null;
+	activityClassification?: string | null;
+	/** Chosen when the event was made; keywords are only the fallback. */
+	evaluationCategory?: EvaluationEventCategory | "NONE" | null;
+}): EvaluationEventCategory | null {
+	if (
+		event.activityClassification &&
+		event.activityClassification !== "REGULAR_EVENT"
+	) {
+		return null;
+	}
+	if (event.evaluationCategory === "NONE") return null;
+	if (event.evaluationCategory) return event.evaluationCategory;
+	const haystack = `${event.title} ${event.committeeName ?? ""}`;
+	if (ANNUAL_CATEGORY_PATTERN.test(haystack)) return "ANNUAL";
+	if (MONTHLY_CATEGORY_PATTERN.test(haystack)) return "MONTHLY";
+	if (WEEKLY_CATEGORY_PATTERN.test(haystack)) return "WEEKLY";
+	return null;
+}
+
+export function jakartaTodayIso(now = new Date()): string {
+	return new Intl.DateTimeFormat("en-CA", {
+		timeZone: "Asia/Jakarta",
+		year: "numeric",
+		month: "2-digit",
+		day: "2-digit",
+	}).format(now);
 }
 
 export function isCustomEvaluationWeights(

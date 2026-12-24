@@ -1,1 +1,1 @@
-export { DtWorkspace } from "./workspace";
+export { HalamanDt } from "./halaman-dt";

@@ -1,6 +1,7 @@
 // Events owns these tables (ADR 0006). Attendance sessions reference events.id.
 import { sql } from "drizzle-orm";
 import {
+	boolean,
 	check,
 	index,
 	jsonb,
@@ -8,6 +9,7 @@ import {
 	primaryKey,
 	text,
 	timestamp,
+	uniqueIndex,
 	uuid,
 } from "drizzle-orm/pg-core";
 import type { officialDepartments } from "../organization";
@@ -20,6 +22,9 @@ export type EventActivityClassification =
 	| "RAPAT_ALL_PANITIA"
 	| "RAPAT_DEPARTEMEN"
 	| "SIDAK";
+
+/** Pedoman §10.3.6. NONE = a meeting or briefing, never scored as an event. */
+export type EventEvaluationCategory = "ANNUAL" | "MONTHLY" | "WEEKLY" | "NONE";
 
 export type RosterCriteria = {
 	allSr: boolean;
@@ -66,6 +71,14 @@ export const events = pgTable(
 			.default("SR"),
 		committeeId: uuid("committee_id").references(() => committees.id),
 		snapshotCommitteeName: text("snapshot_committee_name"),
+		/** Null = not chosen yet; Evaluation then falls back to title keywords. */
+		evaluationCategory: text(
+			"evaluation_category",
+		).$type<EventEvaluationCategory>(),
+		/** The one event that decides a committee's position bonus (Pedoman §8.2). */
+		isCommitteeMainEvent: boolean("is_committee_main_event")
+			.notNull()
+			.default(false),
 		publishedAt: timestamp("published_at", { withTimezone: true }),
 		closedAt: timestamp("closed_at", { withTimezone: true }),
 		createdAt: timestamp("created_at", { withTimezone: true })
@@ -86,6 +99,17 @@ export const events = pgTable(
 			sql`(${t.snapshotCommitteeName} IS NULL OR length(btrim(${t.snapshotCommitteeName})) > 0) AND (${t.organizationContext} <> 'COMMITTEE' OR ${t.status} = 'DRAFT' OR ${t.snapshotCommitteeName} IS NOT NULL)`,
 		),
 		index("events_committee_idx").on(t.committeeId),
+		check(
+			"events_evaluation_category",
+			sql`${t.evaluationCategory} IN ('ANNUAL', 'MONTHLY', 'WEEKLY', 'NONE')`,
+		),
+		check(
+			"events_committee_main_event",
+			sql`NOT ${t.isCommitteeMainEvent} OR ${t.committeeId} IS NOT NULL`,
+		),
+		uniqueIndex("events_committee_main_event_idx")
+			.on(t.committeeId)
+			.where(sql`${t.isCommitteeMainEvent}`),
 		check("events_title_nonblank", sql`length(btrim(${t.title})) > 0`),
 		check(
 			"events_attendance_scoring_mode",
@@ -147,6 +171,7 @@ export type EventEditAuditState = {
 	startsAt: string;
 	endsAt: string;
 	rosterCriteria?: RosterCriteria;
+	evaluationCategory?: EventEvaluationCategory | null;
 	session?: Pick<
 		typeof attendanceSessions.$inferSelect,
 		| "centerLat"

@@ -4,6 +4,8 @@
 	"exports": {
 		".": "./src/index.ts",
 		"./context": "./src/context.ts",
+		"./application/auto-session": "./src/application/internal-events/auto-session.ts",
+		"./application/evaluation-schedule": "./src/application/evaluation-schedule.ts",
 		"./routers/index": "./src/routers/index.ts",
 		"./modules/identity/identity.public": "./src/modules/identity/identity.public.ts",
 		"./modules/identity/identity-provisioning.public": "./src/modules/identity/identity-provisioning.public.ts",
@@ -34,7 +36,6 @@
 		"@resora/auth": "workspace:*",
 		"@resora/db": "workspace:*",
 		"@resora/storage": "workspace:*",
-		"@trpc/client": "catalog:",
 		"@trpc/server": "catalog:",
 		"drizzle-orm": "catalog:",
 		"qrcode": "1.5.4",

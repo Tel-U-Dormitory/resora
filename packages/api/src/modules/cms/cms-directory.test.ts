@@ -2,15 +2,12 @@ import { expect, test } from "bun:test";
 import {
 	deriveStablePublicSrSlug,
 	selectAuthoritativeCurrentSrPeriod,
-	toPublicBuildingSlug,
 } from "../identity/identity.public";
 import {
 	cmsPublicSeniorResidentQuerySchema,
-	cmsUpsertBuildingMetadataSchema,
+	saveBuildingsSchema,
 } from "./cms.contracts";
 import {
-	DEFAULT_BUILDING_CATALOG_BOOTSTRAP,
-	mapBuildingGroup,
 	projectPublicBuildings,
 	projectPublicSeniorResidents,
 } from "./cms-directory";
@@ -53,19 +50,6 @@ test("building projection includes all active buildings, handles missing metadat
 			sortOrder: 1002,
 		},
 	]);
-});
-
-test("18-building bootstrap catalog matches all canonical dormitory codes and classifications", () => {
-	expect(DEFAULT_BUILDING_CATALOG_BOOTSTRAP).toHaveLength(18);
-	const slugs = DEFAULT_BUILDING_CATALOG_BOOTSTRAP.map((item) =>
-		toPublicBuildingSlug(item.code),
-	);
-	expect(new Set(slugs).size).toBe(18);
-	expect(mapBuildingGroup("A")).toBe("Putri");
-	expect(mapBuildingGroup("1")).toBe("Putra");
-	expect(mapBuildingGroup("11")).toBe("Putri");
-	expect(mapBuildingGroup("12")).toBe("Putri");
-	expect(mapBuildingGroup("UNKNOWN")).toBeNull();
 });
 
 test("authoritative SR period selector handles 0, 1, and overlapping active periods deterministically", () => {
@@ -115,6 +99,8 @@ test("SR projection enforces exact 6-field allowlist, catalog building sort, and
 			slug: "sr-000000000002",
 			name: "Zaki",
 			role: "Senior Resident",
+			departmentCode: "HCO",
+			positionCode: "ANGGOTA",
 			buildingCode: "1",
 			buildingSlug: "gedung-1",
 			buildingName: "Gedung 1",
@@ -124,6 +110,8 @@ test("SR projection enforces exact 6-field allowlist, catalog building sort, and
 			slug: "sr-000000000001",
 			name: "Alya",
 			role: "Koordinator Gedung",
+			departmentCode: "HCO",
+			positionCode: "KADEP",
 			buildingCode: "A",
 			buildingSlug: "gedung-a",
 			buildingName: "Gedung A",
@@ -164,22 +152,14 @@ test("directory contracts reject invalid query and invalid metadata inputs", () 
 	expect(
 		cmsPublicSeniorResidentQuerySchema.safeParse({ unknown: "1" }).success,
 	).toBe(false);
+	const gedung = { kode: "A", kampus: "B01", resmi: "Dana", kelompok: null };
+	expect(saveBuildingsSchema.safeParse({ gedung: [gedung] }).success).toBe(
+		true,
+	);
+	// Kode kampus menunjuk satu gedung saja.
 	expect(
-		cmsUpsertBuildingMetadataSchema.safeParse({
-			buildingId: "00000000-0000-4000-8000-000000000001",
-			expectedVersion: 0,
-			campusCode: "B01",
-			officialName: "Dana",
-			sortOrder: 0,
-		}).success,
-	).toBe(true);
-	expect(
-		cmsUpsertBuildingMetadataSchema.safeParse({
-			buildingId: "00000000-0000-4000-8000-000000000001",
-			expectedVersion: -1,
-			campusCode: null,
-			officialName: null,
-			sortOrder: 0,
+		saveBuildingsSchema.safeParse({
+			gedung: [gedung, { ...gedung, kode: "B" }],
 		}).success,
 	).toBe(false);
 });

@@ -5,10 +5,12 @@ import {
 	evaluationDepartmentScores,
 	evaluationEventScores,
 	evaluationGformResponses,
+	evaluationPeriodEvents,
 } from "@resora/db/schema/penilaian";
 import { TRPCError } from "@trpc/server";
-import { and, desc, eq, isNotNull } from "drizzle-orm";
+import { and, desc, eq, isNotNull, ne } from "drizzle-orm";
 import type { z } from "zod";
+import { readEvents } from "../events/events.public";
 import {
 	canManageManualEvaluation,
 	getLiveOperationalIdentity,
@@ -45,7 +47,8 @@ export async function listCommentsForModeration(
 	return db.transaction(
 		async (tx) => {
 			const live = await readOperationalIdentity(tx, identity.userId);
-			if (!canManageRoutineEvaluation(live)) fail("FORBIDDEN", "HCO_REQUIRED");
+			if (!live || !canManageRoutineEvaluation(live))
+				fail("FORBIDDEN", "HCO_REQUIRED");
 			const canSeeIdentity = canViewCommentsAndEvaluatorIdentity(live);
 
 			const [eventRows, deptRows, gformRows] = await Promise.all([
@@ -68,6 +71,8 @@ export async function listCommentsForModeration(
 								data.evaluationPeriodId,
 							),
 							isNotNull(evaluationEventScores.comment),
+							// Pedoman §9.1: comments about the viewer stay anonymous to them.
+							ne(evaluationEventScores.targetUserId, live.userId),
 						),
 					)
 					.orderBy(desc(evaluationEventScores.submittedAt)),
@@ -91,6 +96,7 @@ export async function listCommentsForModeration(
 								data.evaluationPeriodId,
 							),
 							isNotNull(evaluationDepartmentScores.comment),
+							ne(evaluationDepartmentScores.targetUserId, live.userId),
 						),
 					)
 					.orderBy(desc(evaluationDepartmentScores.submittedAt)),
@@ -113,6 +119,7 @@ export async function listCommentsForModeration(
 								data.evaluationPeriodId,
 							),
 							isNotNull(evaluationGformResponses.comment),
+							ne(evaluationGformResponses.targetUserId, live.userId),
 						),
 					)
 					.orderBy(desc(evaluationGformResponses.importedAt)),
@@ -217,6 +224,8 @@ export async function moderateComment(
 			)
 			.for("update");
 		if (!existing) fail("NOT_FOUND", "COMMENT_RECORD_NOT_FOUND");
+		if (existing.targetUserId === live.userId)
+			fail("FORBIDDEN", "SELF_MODERATION_NOT_ALLOWED");
 
 		await tx
 			.update(table)
@@ -269,8 +278,13 @@ export async function listOwnAnonymousComments(
 						id: evaluationEventScores.id,
 						comment: evaluationEventScores.comment,
 						createdAt: evaluationEventScores.submittedAt,
+						eventId: evaluationPeriodEvents.eventId,
 					})
 					.from(evaluationEventScores)
+					.innerJoin(
+						evaluationPeriodEvents,
+						eq(evaluationPeriodEvents.id, evaluationEventScores.periodEventId),
+					)
 					.where(
 						and(
 							eq(evaluationEventScores.evaluationPeriodId, evaluationPeriodId),
@@ -284,6 +298,7 @@ export async function listOwnAnonymousComments(
 						id: evaluationDepartmentScores.id,
 						comment: evaluationDepartmentScores.comment,
 						createdAt: evaluationDepartmentScores.submittedAt,
+						quarterNumber: evaluationDepartmentScores.quarterNumber,
 					})
 					.from(evaluationDepartmentScores)
 					.where(
@@ -317,22 +332,44 @@ export async function listOwnAnonymousComments(
 					),
 			]);
 
+			// Konteks kelompok untuk tampilan masukan (judul kegiatan / triwulan).
+			// Penilai tidak pernah ikut dikirim; waktu persis juga tidak dipakai UI.
+			const eventFacts = await readEvents(tx, [
+				...new Set(eventRows.map((r) => r.eventId)),
+			]);
+			const eventById = new Map(eventFacts.map((e) => [e.id, e]));
+
 			return [
-				...eventRows.map((r) => ({
-					id: r.id,
-					sourceLabel: "Penilaian Event",
-					comment: r.comment ?? "",
-					createdAt: r.createdAt.toISOString(),
-				})),
+				...eventRows.map((r) => {
+					const event = eventById.get(r.eventId);
+					return {
+						id: r.id,
+						sourceKind: "EVENT" as const,
+						sourceLabel: "Penilaian Event",
+						groupKey: `event:${r.eventId}`,
+						groupLabel: event?.title ?? "Kegiatan",
+						groupDate: event?.startsAt.toISOString() ?? null,
+						comment: r.comment ?? "",
+						createdAt: r.createdAt.toISOString(),
+					};
+				}),
 				...deptRows.map((r) => ({
 					id: r.id,
+					sourceKind: "DEPARTMENT" as const,
 					sourceLabel: "Penilaian Departemen",
+					groupKey: `dept:${r.quarterNumber}`,
+					groupLabel: `Departemen · Triwulan ${r.quarterNumber}`,
+					groupDate: null,
 					comment: r.comment ?? "",
 					createdAt: r.createdAt.toISOString(),
 				})),
 				...gformRows.map((r) => ({
 					id: r.id,
+					sourceKind: "EXTERNAL" as const,
 					sourceLabel: "Masukan Sesama SR / Eksternal",
+					groupKey: "external",
+					groupLabel: "Masukan sesama SR & eksternal",
+					groupDate: null,
 					comment: r.comment ?? "",
 					createdAt: r.createdAt.toISOString(),
 				})),

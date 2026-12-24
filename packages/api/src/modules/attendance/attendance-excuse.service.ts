@@ -13,6 +13,7 @@ import type { ObjectStorage } from "@resora/storage";
 import { TRPCError } from "@trpc/server";
 import { and, asc, desc, eq, inArray, isNull, or } from "drizzle-orm";
 import type { z } from "zod";
+import { notifyAttendanceDataChanged } from "../../utils/cache-invalidation";
 import { databaseNow } from "../../utils/database";
 import {
 	requireStorage,
@@ -49,6 +50,11 @@ import {
 	reviewExcuseRequestSchema,
 	submitExcuseRequestSchema,
 } from "./attendance.inputs";
+import {
+	type AssertDateUnlocked,
+	excuseState,
+	recordExcuseAdjustment,
+} from "./attendance-adjustments";
 
 const storageUnavailableMessage = "EXCUSE_STORAGE_UNAVAILABLE";
 /** Signed media URLs must outlive a whole video playback (ranged GETs reuse it). */
@@ -428,10 +434,11 @@ export async function reviewExcuseRequest(
 	db: Database,
 	identity: ActiveIdentity,
 	input: z.input<typeof reviewExcuseRequestSchema>,
+	assertUnlocked?: AssertDateUnlocked,
 ) {
 	const data = reviewExcuseRequestSchema.parse(input);
 
-	return db.transaction(async (tx) => {
+	const result = await db.transaction(async (tx) => {
 		const live = await getLiveOperationalIdentity(tx, identity.userId);
 		if (!live || !(await canReviewExcuses(tx, live, true))) {
 			throw new TRPCError({ code: "FORBIDDEN", message: "HCO_REQUIRED" });
@@ -454,20 +461,38 @@ export async function reviewExcuseRequest(
 				message: "SELF_EXCUSE_REVIEW_NOT_ALLOWED",
 			});
 		}
+		if (assertUnlocked) {
+			const [event] = await readEvent(tx, existing.eventId);
+			if (event) await assertUnlocked(tx, event.startsAt);
+		}
+		const now = new Date();
 
 		const [updated] = await tx
 			.update(attendanceExcuseRequests)
 			.set({
 				status: data.decision,
 				reviewedByUserId: live.userId,
-				reviewedAt: new Date(),
+				reviewedAt: now,
 				reviewNote: data.reviewNote ?? null,
 			})
 			.where(eq(attendanceExcuseRequests.id, existing.id))
 			.returning();
+		await recordExcuseAdjustment(tx, {
+			eventId: existing.eventId,
+			userId: existing.userId,
+			actorUserId: live.userId,
+			before: excuseState(existing),
+			after: excuseState(updated),
+			reason:
+				data.reviewNote?.trim() ||
+				(data.decision === "APPROVED" ? "Izin disetujui" : "Izin ditolak"),
+			now,
+		});
 
 		return updated!;
 	});
+	notifyAttendanceDataChanged();
+	return result;
 }
 
 export type ApprovedExcuseRow = {

@@ -1,27 +1,15 @@
 import type { Database, DatabaseTransaction } from "@resora/db";
 import { activityRegistrationConfigs } from "@resora/db/schema/activity";
 import { TRPCError } from "@trpc/server";
-import { asc, eq } from "drizzle-orm";
-import type {
-	ManagedRegistrationEventsInput,
-	RegistrationConfig,
-} from "./activity.contracts";
+import { eq } from "drizzle-orm";
+import type { RegistrationConfig } from "./activity.contracts";
 
 export {
-	cancelOwnParticipantRegistration,
 	insertParticipantRegistration,
-	listEventRegistrations,
-	listOwnRegistrations,
 	readOwnRegistration,
-	readOwnRegistrationAttempt,
 	registrationCapacity,
-	registrationReportTotals,
 } from "./participant-registrations";
 export { evaluateRegistrationFacts } from "./registration-facts";
-export {
-	listRegistrationSessions,
-	saveRegistrationSession,
-} from "./registration-sessions";
 
 // The application caller owns the transaction and verifies the operator's department.
 function configValues(config: RegistrationConfig) {
@@ -45,26 +33,6 @@ const configFields = {
 	closesAt: activityRegistrationConfigs.closesAt,
 	capacity: activityRegistrationConfigs.capacity,
 };
-
-export function listDepartmentRegistrationConfigs(
-	tx: DatabaseTransaction,
-	departmentCode: string,
-	{ offset, limit }: ManagedRegistrationEventsInput,
-) {
-	return tx
-		.select({
-			eventId: configFields.eventId,
-			enabled: configFields.enabled,
-			opensAt: configFields.opensAt,
-			closesAt: configFields.closesAt,
-			capacity: configFields.capacity,
-		})
-		.from(activityRegistrationConfigs)
-		.where(eq(activityRegistrationConfigs.departmentCode, departmentCode))
-		.orderBy(asc(activityRegistrationConfigs.eventId))
-		.limit(limit + 1)
-		.offset(offset);
-}
 
 export async function createRegistrationConfig(
 	tx: DatabaseTransaction,

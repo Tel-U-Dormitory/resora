@@ -248,6 +248,64 @@ export const attendanceExcuseRequests = pgTable(
 	],
 ).enableRLS();
 
+export type AttendanceAdjustmentKind = "POINTS" | "EXCUSE";
+
+/**
+ * Append-only history of HCO edits (Pedoman §7.5). For POINTS the newest row
+ * per event and member is the effective value; null points restores the rule.
+ */
+export const attendanceAdjustments = pgTable(
+	"attendance_adjustments",
+	{
+		id: uuid("id").defaultRandom().primaryKey(),
+		sequence: bigint("sequence", { mode: "number" })
+			.generatedAlwaysAsIdentity()
+			.notNull(),
+		eventId: uuid("event_id")
+			.notNull()
+			.references(() => events.id),
+		userId: text("user_id")
+			.notNull()
+			.references(() => user.id),
+		kind: text("kind").$type<AttendanceAdjustmentKind>().notNull(),
+		points: doublePrecision("points"),
+		beforeState: jsonb("before_state")
+			.$type<Record<string, unknown>>()
+			.notNull(),
+		afterState: jsonb("after_state").$type<Record<string, unknown>>().notNull(),
+		reason: text("reason").notNull(),
+		actorUserId: text("actor_user_id")
+			.notNull()
+			.references(() => user.id),
+		createdAt: timestamp("created_at", { withTimezone: true })
+			.notNull()
+			.defaultNow(),
+	},
+	(t) => [
+		uniqueIndex("attendance_adjustments_event_user_sequence_idx").on(
+			t.eventId,
+			t.userId,
+			t.sequence.desc(),
+		),
+		check(
+			"attendance_adjustments_kind_valid",
+			sql`${t.kind} IN ('POINTS', 'EXCUSE')`,
+		),
+		check(
+			"attendance_adjustments_points_valid",
+			sql`${t.points} IS NULL OR (${t.kind} = 'POINTS' AND ${t.points} BETWEEN 0 AND 100)`,
+		),
+		check(
+			"attendance_adjustments_reason_nonblank",
+			sql`length(btrim(${t.reason})) > 0`,
+		),
+		check(
+			"attendance_adjustments_not_self",
+			sql`${t.actorUserId} <> ${t.userId}`,
+		),
+	],
+).enableRLS();
+
 export type AttendanceExcuseMediaKind = "IMAGE" | "VIDEO";
 
 /**

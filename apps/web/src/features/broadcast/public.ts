@@ -1,2 +1,2 @@
-"use client";
-export { default as BroadcastFeed } from "./broadcast-feed";
+export { HalamanKabar } from "./halaman";
+export { KANAL } from "./kanal";

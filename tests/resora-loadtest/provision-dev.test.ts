@@ -580,6 +580,11 @@ test("existing converter accepts only a COMMITTED checksum-matched full export (
 	expect(convert().exitCode).toBe(1); // Existing credential fixtures are never overwritten.
 });
 
+const k6Check = (
+	response: unknown,
+	assertions: Record<string, (value: unknown) => boolean>,
+) => Object.values(assertions).every((assert) => assert(response));
+
 test("k6 maps 2/5/10/25/50 VUs to distinct accounts without network execution", async () => {
 	const source = (await readFile(join(import.meta.dir, "loadtest.js"), "utf8"))
 		.replace(/^import .*;\r?$/gm, "")
@@ -606,21 +611,17 @@ test("k6 maps 2/5/10/25/50 VUs to distinct accounts without network execution", 
 				selected.add((JSON.parse(body) as { username: string }).username);
 				return { status: 200, timings: { duration: 1 } };
 			},
-			get: () => ({
+			get: (url: string) => ({
 				status: 200,
 				headers: { "Content-Type": "text/html" },
 				timings: { duration: 1 },
-				html: () => ({
-					find: (selector: string) => ({
-						text: () =>
-							selector === "h1"
-								? "Dashboard SR"
-								: selector === "h2"
-									? "Selamat datang, synthetic."
-									: `NIM: ${rows[vu.idInTest - 1]?.nim}`,
-						size: () => 0,
-					}),
-				}),
+				body: url.endsWith("/beranda")
+					? '<div id="aplikasi"></div>'
+					: JSON.stringify(
+							Array(5).fill({
+								result: { data: { nim: rows[vu.idInTest - 1]?.nim } },
+							}),
+						),
 			}),
 		};
 		const metric = class {
@@ -633,7 +634,7 @@ test("k6 maps 2/5/10/25/50 VUs to distinct accounts without network execution", 
 		};
 		const script = create(
 			http,
-			() => {},
+			k6Check,
 			sharedArray,
 			vu,
 			metric,
@@ -697,9 +698,9 @@ test("k6 failure diagnostics log only fixed phase/status/classification and pres
 		[500, "SERVER_ERROR"],
 		[503, "SERVER_ERROR"],
 		[0, "NETWORK_ERROR"],
-		[200, "UNAUTHENTICATED_DASHBOARD"],
+		[200, "UNEXPECTED_CONTENT"],
 	] as const) {
-		for (const phase of ["LOGIN", "DASHBOARD"] as const) {
+		for (const phase of ["LOGIN", "PAGE"] as const) {
 			if (status === 200 && phase === "LOGIN") continue;
 			const logs: unknown[][] = [];
 			let posts = 0;
@@ -712,9 +713,6 @@ test("k6 failure diagnostics log only fixed phase/status/classification and pres
 					"Content-Type": "text/html",
 					"set-cookie": "sensitive-cookie",
 				},
-				html: () => ({
-					find: () => ({ text: () => "sensitive-login-page", size: () => 1 }),
-				}),
 			});
 			const http = {
 				post: () => {
@@ -736,7 +734,7 @@ test("k6 failure diagnostics log only fixed phase/status/classification and pres
 			};
 			const script = create(
 				http,
-				() => {},
+				k6Check,
 				sharedArray,
 				{ idInTest: 1 },
 				metric,

@@ -1,5 +1,6 @@
 {
 	"name": "server",
+	"version": "3.1.0",
 	"type": "module",
 	"engines": {
 		"node": "24.x"
@@ -19,10 +20,11 @@
 		"org:seed": "bun run --no-env-file src/scripts/seed-organization.ts",
 		"system-admin:bootstrap": "bun run --no-env-file src/scripts/bootstrap-system-admin.ts",
 		"auth:reset-link": "bun run --no-env-file src/scripts/reset-password-link.ts",
-		"auth:generate": "varlock run -- pnpm dlx auth@1.7.7 generate --config src/services.ts --output ../../packages/db/src/schema/auth.ts --yes"
+		"auth:generate": "varlock run -- pnpm dlx auth@1.7.7 generate --config src/services.ts --output ../../packages/db/src/schema/auth.ts --yes",
+		"e2e:seed": "bun run --no-env-file src/scripts/seed-e2e.ts",
+		"e2e:server": "bun run --no-env-file src/e2e-server.ts"
 	},
 	"dependencies": {
-		"@hono/trpc-server": "^0.4.2",
 		"@resora/api": "workspace:*",
 		"@resora/auth": "workspace:*",
 		"@resora/db": "workspace:*",

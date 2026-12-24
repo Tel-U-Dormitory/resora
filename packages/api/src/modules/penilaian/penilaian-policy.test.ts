@@ -3,14 +3,14 @@ import type { ActiveIdentity } from "@resora/auth/sr-access";
 import { calculatePeriodEvaluations } from "./penilaian-calculator";
 import {
 	buildEventEvaluationMatrix,
-	canApprovePointTransaction,
 	canEvaluateDepartmentTarget,
 	canManagePeriodGovernance,
 	canManageRoutineEvaluation,
-	canProposePointTransaction,
+	canOpenEvaluationRevision,
 	canViewCommentsAndEvaluatorIdentity,
 	canViewFinalAllMembers,
 	canViewPreFinalResults,
+	deriveEventEvaluationCategory,
 	isCustomEvaluationWeights,
 	resolveEventEvaluatorTargets,
 	splitSrPeriodIntoQuarters,
@@ -72,12 +72,14 @@ const systemAdmin: ActiveIdentity = {
 	isSuperadmin: true,
 };
 
-test("governance vs routine HCO capabilities follow D01", () => {
+test("governance vs routine HCO capabilities follow D01 & A-9 EVALUATION_SETUP_MANAGE", () => {
 	expect(canManagePeriodGovernance(hcoKadep)).toBe(true);
 	expect(canManagePeriodGovernance(systemAdmin)).toBe(true);
 	expect(canManagePeriodGovernance(hcoMember)).toBe(false);
 	expect(canManagePeriodGovernance(intiKetum)).toBe(false);
 	expect(canManagePeriodGovernance(rndKadep)).toBe(false);
+	expect(canManagePeriodGovernance(rndMember, true)).toBe(true);
+	expect(canManagePeriodGovernance(rndMember, false)).toBe(false);
 
 	expect(canManageRoutineEvaluation(hcoMember)).toBe(true);
 	expect(canManageRoutineEvaluation(hcoKadep)).toBe(true);
@@ -86,11 +88,12 @@ test("governance vs routine HCO capabilities follow D01", () => {
 	expect(canManageRoutineEvaluation(rndKadep)).toBe(false);
 });
 
-test("pre-final, final, and comment visibility enforce privacy & D07", () => {
+test("pre-final, final, and comment visibility enforce privacy, D07 & A-9 KADEP pre-final access", () => {
 	expect(canViewPreFinalResults(hcoMember)).toBe(true);
 	expect(canViewPreFinalResults(intiKetum)).toBe(true);
 	expect(canViewPreFinalResults(systemAdmin)).toBe(true);
-	expect(canViewPreFinalResults(rndKadep)).toBe(false);
+	// A-9 (20 Des 2026): KADEP can see pre-final all-SR recap without evaluator identity/comments.
+	expect(canViewPreFinalResults(rndKadep)).toBe(true);
 	expect(canViewPreFinalResults(rndMember)).toBe(false);
 
 	expect(canViewFinalAllMembers(rndKadep)).toBe(true);
@@ -105,17 +108,50 @@ test("pre-final, final, and comment visibility enforce privacy & D07", () => {
 	expect(canViewCommentsAndEvaluatorIdentity(rndKadep)).toBe(false);
 });
 
-test("point transactions follow FR-EVAL-035 proposer and approver roles", () => {
-	expect(canProposePointTransaction(rndKadep)).toBe(true);
-	expect(canProposePointTransaction(hcoKadep)).toBe(true);
-	expect(canProposePointTransaction(systemAdmin)).toBe(true);
-	expect(canProposePointTransaction(rndSekdep)).toBe(false);
-	expect(canProposePointTransaction(rndMember)).toBe(false);
+test("deriveEventEvaluationCategory maps cadence rules and leaves non-matching or non-event activities uncategorized", () => {
+	expect(
+		deriveEventEvaluationCategory({
+			title: "Dies Natalis Tahunan Asrama",
+			activityClassification: "REGULAR_EVENT",
+		}),
+	).toBe("ANNUAL");
+	expect(
+		deriveEventEvaluationCategory({
+			title: "Kajian Bulanan Gedung",
+			activityClassification: "REGULAR_EVENT",
+		}),
+	).toBe("MONTHLY");
+	expect(
+		deriveEventEvaluationCategory({
+			title: "Senam Mingguan Bersama",
+			activityClassification: "REGULAR_EVENT",
+		}),
+	).toBe("WEEKLY");
+	expect(
+		deriveEventEvaluationCategory({
+			title: "Bakti Sosial Asrama",
+			activityClassification: "REGULAR_EVENT",
+		}),
+	).toBeNull();
+	expect(
+		deriveEventEvaluationCategory({
+			title: "Rapat Mingguan Departemen",
+			activityClassification: "RAPAT_DEPARTEMEN",
+		}),
+	).toBeNull();
+	expect(
+		deriveEventEvaluationCategory({
+			title: "Sidak Bulanan",
+			activityClassification: "SIDAK",
+		}),
+	).toBeNull();
+});
 
-	expect(canApprovePointTransaction(hcoMember)).toBe(true);
-	expect(canApprovePointTransaction(intiKetum)).toBe(true);
-	expect(canApprovePointTransaction(systemAdmin)).toBe(true);
-	expect(canApprovePointTransaction(rndKadep)).toBe(false);
+test("A-11: only KADEP HCO and Superadmin may open a revision", () => {
+	expect(canOpenEvaluationRevision(hcoKadep)).toBe(true);
+	expect(canOpenEvaluationRevision(systemAdmin)).toBe(true);
+	for (const identity of [hcoMember, intiKetum, rndKadep, rndMember])
+		expect(canOpenEvaluationRevision(identity)).toBe(false);
 });
 
 test("department evaluation matrix enforces D03 and FR-EVAL-032", () => {
@@ -315,7 +351,7 @@ test("post-deadline completeness computes average from valid evaluators (>=1) wi
 				targetUserId: "staff",
 				commitment: 80,
 				teamwork: 80,
-				attitude: 80,
+				communication: 80,
 				contribution: 80,
 			},
 		],
@@ -327,7 +363,7 @@ test("post-deadline completeness computes average from valid evaluators (>=1) wi
 				targetUserId: "staff",
 				commitment: 90,
 				teamwork: 90,
-				attitude: 90,
+				communication: 90,
 				contribution: 90,
 			},
 		],
@@ -336,11 +372,10 @@ test("post-deadline completeness computes average from valid evaluators (>=1) wi
 				sourceType: "SR_MABA",
 				cycleNumber: 1,
 				targetUserId: "staff",
-				totalScore: 80,
+				normalizedScore: 80,
 			},
 		],
 		attendanceByUserId: new Map(),
-		adjustmentsByUserId: new Map(),
 	});
 
 	const staffCalc = result.members[0]!;
@@ -374,7 +409,6 @@ test("post-deadline completeness computes average from valid evaluators (>=1) wi
 		departmentScores: [],
 		gformResponses: [],
 		attendanceByUserId: new Map(),
-		adjustmentsByUserId: new Map(),
 	});
 	expect(zeroResult.members[0]?.isComplete).toBe(false);
 	expect(zeroResult.members[0]?.annualWeighted).toBeNull();

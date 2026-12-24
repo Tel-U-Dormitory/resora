@@ -271,7 +271,7 @@ async function expectFailure(
 				await api.updateMember({
 					...input,
 					divisionId: division.id,
-					positionCode: "PIC1",
+					positionCode: "PIC",
 				});
 				const detail = await api.detail({ committeeId: input.committeeId });
 				expect(detail.name).toBe(`Managed by ${key}`);
@@ -282,7 +282,7 @@ async function expectFailure(
 					{
 						userId: input.userId,
 						divisionId: division.id,
-						positionCode: "PIC1",
+						positionCode: "PIC",
 					},
 				]);
 				await expectFailure(
@@ -313,7 +313,7 @@ async function expectFailure(
 				});
 			}
 			const input = await fixture();
-			await caller().committee.addMember({ ...input, positionCode: "KADEP" });
+			await caller().committee.addMember({ ...input, positionCode: "KADIV" });
 			for (const key of ["rnd", "sr"]) {
 				await expectFailure(
 					caller(key).committee.detail({ committeeId: input.committeeId }),
@@ -500,14 +500,14 @@ async function expectFailure(
 			await caller().committee.updateMember({
 				...input,
 				divisionId: division?.id ?? "",
-				positionCode: "PIC1",
+				positionCode: "PIC",
 			});
 			expect(
 				(await caller().committee.detail({ committeeId: input.committeeId }))
 					.members[0],
 			).toMatchObject({
 				name: "Synthetic sr",
-				positionCode: "PIC1",
+				positionCode: "PIC",
 				divisionId: division?.id,
 				eligible: true,
 			});
@@ -605,7 +605,13 @@ async function expectFailure(
 				),
 			).toBe(false);
 			for (const row of candidates)
-				expect(Object.keys(row).sort()).toEqual(["name", "nim", "userId"]);
+				expect(Object.keys(row).sort()).toEqual([
+					"actorType",
+					"buildingName",
+					"name",
+					"nim",
+					"userId",
+				]);
 		});
 		test("failed later write rolls back division creation and committee timestamp", async () => {
 			const input = await fixture();
@@ -786,9 +792,9 @@ async function expectFailure(
 				);
 			}
 		});
-		test("published committee snapshots survive rename/reassignment/removal and FULL edit only applies explicit deltas", async () => {
+		test("published committee snapshots survive rename/reassignment/removal", async () => {
 			const f = await fixture();
-			await caller().committee.addMember({ ...f, positionCode: "PIC1" });
+			await caller().committee.addMember({ ...f, positionCode: "PIC" });
 			const first = await caller("hco").attendance.create(
 				eventInput(f.committeeId),
 			);
@@ -802,7 +808,7 @@ async function expectFailure(
 			await caller().committee.updateMember({
 				...f,
 				divisionId: nextDivision.id,
-				positionCode: "PJ",
+				positionCode: "KADIV",
 			});
 			await caller().committee.updateDivision({
 				committeeId: f.committeeId,
@@ -821,7 +827,7 @@ async function expectFailure(
 			expect(
 				(await caller().attendance.detail(second)).participants[0],
 			).toMatchObject({
-				committeePosition: "PJ",
+				committeePosition: "KADIV",
 				committeeDivision: "Divisi terbaru",
 			});
 			expect((await caller().attendance.detail(second)).committeeName).toBe(
@@ -836,56 +842,9 @@ async function expectFailure(
 				userId: ids.kadep ?? "",
 				positionCode: "SEKRE",
 			});
-			const full = {
-				...first,
-				mode: "FULL" as const,
-				reason: "Synthetic explicit correction",
-				draft: eventInput(f.committeeId),
-			};
-			await caller().attendance.advancedEdit(full);
-			expect((await caller().attendance.detail(first)).participants).toEqual(
-				original.participants,
-			);
-			full.draft.rosterCriteria.include = [ids.kadep ?? "", ids.hco ?? ""];
-			await caller().attendance.advancedEdit(full);
-			const changed = await caller().attendance.detail(first);
-			expect(
-				changed.participants.find((row) => row.userId === f.userId),
-			).toEqual(original.participants[0]);
-			expect(
-				changed.participants.find((row) => row.userId === ids.kadep),
-			).toMatchObject({
-				committeeDivision: "Divisi terbaru",
-				committeePosition: "SEKRE",
-			});
-			expect(
-				changed.participants.find((row) => row.userId === ids.hco),
-			).toMatchObject({ committeeDivision: null, committeePosition: null });
-			expect(changed.committeeName).toBe(original.committeeName);
-			full.draft.rosterCriteria.exclude = [f.userId];
-			await caller().attendance.advancedEdit(full);
-			expect(
-				(await caller().attendance.detail(first)).participants,
-			).toHaveLength(2);
-			await expectFailure(
-				caller().attendance.advancedEdit({ ...full, draft: eventInput() }),
-				{ code: "BAD_REQUEST" },
-			);
-			const other = await fixture();
-			await expectFailure(
-				caller().attendance.advancedEdit({
-					...full,
-					draft: eventInput(other.committeeId),
-				}),
-				{ code: "BAD_REQUEST" },
-			);
-			await expectFailure(caller("hco").attendance.advancedEdit(full), {
-				code: "FORBIDDEN",
-			});
-			const history = await caller().attendance.eventAuditHistory(first);
-			expect(
-				history.items.some((row) => row.participants?.addedCount === 2),
-			).toBe(true);
+			const unchanged = await caller().attendance.detail(first);
+			expect(unchanged.participants).toEqual(original.participants);
+			expect(unchanged.committeeName).toBe(original.committeeName);
 			const third = await caller("hco").attendance.create(
 				eventInput(f.committeeId),
 			);
@@ -896,7 +855,7 @@ async function expectFailure(
 				),
 			).toEqual([ids.kadep ?? ""]);
 		});
-		test("snapshot or audit write failures roll back publication and explicit invitation changes", async () => {
+		test("snapshot write failures roll back publication", async () => {
 			const f = await fixture();
 			await caller().committee.addMember(f);
 			const event = await caller().attendance.create(eventInput(f.committeeId));
@@ -917,32 +876,9 @@ async function expectFailure(
 			expect(draft.event.snapshotCommitteeName).toBeNull();
 			expect(draft.participants).toEqual([]);
 			await caller().attendance.publish(event);
-			const before = await caller().attendance.detail(event);
-			await db.$client.query(
-				`CREATE FUNCTION committee_event_test_fail() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'synthetic failure'; END $$; CREATE TRIGGER committee_event_test_fail BEFORE INSERT ON event_audit_logs FOR EACH ROW EXECUTE FUNCTION committee_event_test_fail()`,
+			expect((await caller().attendance.detail(event)).event.status).toBe(
+				"PUBLISHED",
 			);
-			try {
-				await expectFailure(
-					caller().attendance.advancedEdit({
-						...event,
-						mode: "FULL",
-						reason: "Synthetic rollback",
-						draft: {
-							...eventInput(f.committeeId),
-							rosterCriteria: { include: [ids.hco ?? ""] },
-						},
-					}),
-					{ code: "INTERNAL_SERVER_ERROR" },
-				);
-			} finally {
-				await db.$client.query(
-					"DROP TRIGGER committee_event_test_fail ON event_audit_logs; DROP FUNCTION committee_event_test_fail()",
-				);
-			}
-			const after = await caller().attendance.detail(event);
-			expect(after.participants).toEqual(before.participants);
-			expect(after.event).toEqual(before.event);
-			expect(after.session).toEqual(before.session);
 		});
 		test("publication waits for committee mutation and snapshots its committed assignment without deadlock", async () => {
 			const f = await fixture();
@@ -968,7 +904,7 @@ async function expectFailure(
 						db: tx as unknown as Database,
 						session: { user: { id: ids.sekdep } } as never,
 					})
-					.committee.updateMember({ ...f, positionCode: "PJ" });
+					.committee.updateMember({ ...f, positionCode: "KADIV" });
 				ready();
 				await releasePromise;
 			});
@@ -989,7 +925,7 @@ async function expectFailure(
 			expect(
 				(await caller().attendance.detail(event)).participants[0]
 					?.committeePosition,
-			).toBe("PJ");
+			).toBe("KADIV");
 		});
 		test("committee invitations preserve manual attendance, QR duplicate/lifecycle gates and historical reporting", async () => {
 			const f = await fixture();
@@ -997,7 +933,7 @@ async function expectFailure(
 			await caller().committee.addMember({
 				...f,
 				userId: ids.rnd ?? "",
-				positionCode: "PIC2",
+				positionCode: "PIC",
 			});
 			const event = await caller("hco").attendance.create(
 				eventInput(f.committeeId),
@@ -1008,18 +944,6 @@ async function expectFailure(
 				userId: f.userId,
 				reason: "Synthetic manual attendance",
 			});
-			expect((await caller().attendance.detail(event)).advancedEditMode).toBe(
-				"LIMITED",
-			);
-			await expectFailure(
-				caller().attendance.advancedEdit({
-					...event,
-					mode: "FULL",
-					reason: "Disallowed full edit",
-					draft: eventInput(f.committeeId),
-				}),
-				{ code: "CONFLICT" },
-			);
 			await caller("hco").attendance.activate(event);
 			const challenge = (
 				await db.$client.query(
@@ -1057,7 +981,7 @@ async function expectFailure(
 		});
 		test("Phase 4 recap retains committee history across later membership changes and independent events", async () => {
 			const f = await fixture("Synthetic original committee");
-			await caller().committee.addMember({ ...f, positionCode: "PIC1" });
+			await caller().committee.addMember({ ...f, positionCode: "PIC" });
 			const first = await caller("hco").attendance.create({
 				...eventInput(f.committeeId),
 				rosterCriteria: { include: [ids.hco ?? ""] },
@@ -1077,7 +1001,7 @@ async function expectFailure(
 				divisionId: f.divisionId,
 				name: "Divisi terbaru",
 			});
-			await caller().committee.updateMember({ ...f, positionCode: "PJ" });
+			await caller().committee.updateMember({ ...f, positionCode: "KADIV" });
 			const second = await caller("hco").attendance.create(
 				eventInput(f.committeeId),
 			);
@@ -1093,7 +1017,7 @@ async function expectFailure(
 			if (!oldMember) throw Error("Missing snapshot participant");
 			expect(oldMember).toMatchObject({
 				committeeDivision: "Acara",
-				committeePosition: "PIC1",
+				committeePosition: "PIC",
 				presence: "PRESENT",
 				source: "MANUAL",
 			});
@@ -1109,7 +1033,7 @@ async function expectFailure(
 			expect(
 				filterRecapParticipants(historical.event, historical.participants, {
 					division: "Acara",
-					position: "PIC1",
+					position: "PIC",
 				}),
 			).toEqual([oldMember]);
 			expect(historical.counts).toEqual({
@@ -1123,7 +1047,7 @@ async function expectFailure(
 			expect(latest.event.committeeName).toBe("Synthetic renamed committee");
 			expect(latest.participants[0]).toMatchObject({
 				committeeDivision: "Divisi terbaru",
-				committeePosition: "PJ",
+				committeePosition: "KADIV",
 			});
 			await caller("hco").attendance.close(first);
 			expect((await caller("hco").attendance.recap(first)).counts).toEqual({
@@ -1172,7 +1096,7 @@ async function expectFailure(
 			return {
 				committeeId: f.committeeId,
 				divisionId: f.divisionId,
-				positionCode: "PIC1" as const,
+				positionCode: "PIC" as const,
 				userIds: [...bulkUserIds],
 			};
 		}
@@ -1197,7 +1121,7 @@ async function expectFailure(
 				committeeId: other.committeeId,
 				divisionId: other.divisionId,
 				userId: other.userIds[0] ?? "",
-				positionCode: "PJ",
+				positionCode: "KADIV",
 			});
 			const untouched = await bulkDetail(other);
 			for (const [operator, count] of [

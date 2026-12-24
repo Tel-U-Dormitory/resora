@@ -3,7 +3,7 @@ name: CD — Deploy to Coolify
 # Deploys the image pair published by "CD — Publish Images" to Coolify.
 # Never runs database migrations: a release that changes
 # packages/db/src/migrations stops here; after `pnpm db:migrate prod --apply`
-# re-run it manually with migrations_applied=true (see docs/setup.md#11-main-server-cicd).
+# re-run it manually with migrations_applied=true (see docs/deployment.md#migrasi-produksi).
 
 on:
   workflow_run:

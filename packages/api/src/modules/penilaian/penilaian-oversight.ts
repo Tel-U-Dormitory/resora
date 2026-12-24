@@ -1,73 +1,159 @@
 import type { Database } from "@resora/db";
-import { evaluationPeriods } from "@resora/db/schema/penilaian";
-import { eq } from "drizzle-orm";
+import {
+	evaluationDepartmentScores,
+	evaluationEventScores,
+	evaluationGformResponses,
+	evaluationPeriods,
+	evaluationResultSnapshots,
+} from "@resora/db/schema/penilaian";
+import { and, desc, eq, gte, ne, sql } from "drizzle-orm";
 import { loadPeriodDataset } from "./penilaian-analytics.service";
 
-const round = (value: number) => Math.round(value * 100) / 100;
+const average = (scores: readonly number[]) =>
+	scores.length
+		? scores.reduce((sum, score) => sum + score, 0) / scores.length
+		: null;
 
-// Only FINAL results are exposed (FR-06): drafts, OPEN/REVISING periods, confidential
-// comments and raw GForm answers never leave Penilaian. Aggregate only.
-export async function readFinalEvaluationAggregate(db: Database) {
+/**
+ * Hasil tiap periode penilaian pada satu masa jabatan, terbaru dulu. Hanya yang
+ * sudah final yang membawa angka; nilai sementara dan komentar tidak ikut (FR-06).
+ */
+export function readFinalEvaluationAggregate(db: Database, srPeriodId: string) {
 	return db.transaction(
 		async (tx) => {
-			const [period] = await tx
+			const periods = await tx
 				.select()
 				.from(evaluationPeriods)
-				.where(eq(evaluationPeriods.isActive, true))
-				.limit(1);
-			if (!period)
-				return { state: "missing_period" as const, periodName: null };
-			if (period.status !== "FINAL")
-				return {
-					state: "not_final" as const,
-					periodId: period.id,
-					periodName: period.name,
-				};
-			const dataset = await loadPeriodDataset(tx, period);
-			const scored = dataset.members.filter(
-				(m): m is typeof m & { totalWeightedScore: number } =>
-					m.isComplete && m.totalWeightedScore !== null,
-			);
-			const total = dataset.members.length;
-			const byDepartment = new Map<string, { n: number; sum: number }>();
-			for (const m of scored) {
-				const row = byDepartment.get(m.departmentCode) ?? { n: 0, sum: 0 };
-				row.n += 1;
-				row.sum += m.totalWeightedScore;
-				byDepartment.set(m.departmentCode, row);
+				.where(eq(evaluationPeriods.srPeriodId, srPeriodId))
+				.orderBy(desc(evaluationPeriods.startsOn), desc(evaluationPeriods.id));
+			const results = [];
+			for (const period of periods) {
+				const { id, name } = period;
+				if (period.status !== "FINAL") {
+					results.push({ id, name, final: false as const });
+					continue;
+				}
+				const { members } = await loadPeriodDataset(tx, period);
+				const scored = members.flatMap((member) =>
+					member.totalWeightedScore === null
+						? []
+						: [{ ...member, score: member.totalWeightedScore }],
+				);
+				results.push({
+					id,
+					name,
+					final: true as const,
+					average: average(scored.map((member) => member.score)),
+					assessed: scored.length,
+					// Tanpa ambang, tidak ada yang bisa disebut memenuhi standar.
+					meetsThreshold:
+						period.performanceThreshold === null
+							? null
+							: scored.filter(
+									(member) => member.thresholdStatus === "MEMENUHI_STANDAR",
+								).length,
+					byDepartment: new Map(
+						[...Map.groupBy(scored, (member) => member.departmentCode)].map(
+							([code, rows]) => [
+								code,
+								{
+									average: average(rows.map((member) => member.score)),
+									assessed: rows.length,
+								},
+							],
+						),
+					),
+				});
 			}
-			return {
-				state: "ready" as const,
-				periodId: period.id,
-				periodName: period.name,
-				finalizedAt: period.finalizedAt,
-				memberCount: total,
-				assessedCount: scored.length,
-				unassessedCount: total - scored.length,
-				averageScore: scored.length
-					? round(
-							scored.reduce((s, m) => s + m.totalWeightedScore, 0) /
-								scored.length,
-						)
-					: null,
-				meetsThresholdCount: dataset.members.filter(
-					(m) => m.thresholdStatus === "MEMENUHI_STANDAR",
-				).length,
-				needsImprovementCount: dataset.members.filter(
-					(m) => m.thresholdStatus === "PERLU_PENINGKATAN",
-				).length,
-				netAdjustmentPoints: round(
-					dataset.members.reduce((s, m) => s + m.netAdjustmentPoints, 0),
-				),
-				byDepartment: [...byDepartment.entries()]
-					.map(([departmentCode, row]) => ({
-						departmentCode,
-						assessedCount: row.n,
-						averageScore: round(row.sum / row.n),
-					}))
-					.sort((a, b) => a.departmentCode.localeCompare(b.departmentCode)),
-			};
+			return results;
 		},
 		{ isolationLevel: "repeatable read", accessMode: "read only" },
 	);
+}
+
+/** Periode terbaru yang nilai akhirnya sudah memuat pengguna. */
+export async function readLatestOwnResult(
+	db: Database,
+	userId: string,
+	since: Date,
+) {
+	const [row] = await db
+		.select({
+			id: evaluationPeriods.id,
+			name: evaluationPeriods.name,
+			finalizedAt: evaluationPeriods.finalizedAt,
+		})
+		.from(evaluationPeriods)
+		.innerJoin(
+			evaluationResultSnapshots,
+			and(
+				eq(evaluationResultSnapshots.evaluationPeriodId, evaluationPeriods.id),
+				eq(evaluationResultSnapshots.version, evaluationPeriods.version),
+				eq(evaluationResultSnapshots.targetUserId, userId),
+			),
+		)
+		.where(
+			and(
+				eq(evaluationPeriods.status, "FINAL"),
+				gte(evaluationPeriods.finalizedAt, since),
+			),
+		)
+		.orderBy(desc(evaluationPeriods.finalizedAt))
+		.limit(1);
+	return row?.finalizedAt ? { ...row, finalizedAt: row.finalizedAt } : null;
+}
+
+/** Banyaknya komentar anonim untuk pengguna pada periode yang sedang berjalan. */
+export async function readOwnFeedbackCount(
+	db: Database,
+	userId: string,
+	since: Date,
+) {
+	const [period] = await db
+		.select({ id: evaluationPeriods.id, name: evaluationPeriods.name })
+		.from(evaluationPeriods)
+		.where(
+			and(
+				eq(evaluationPeriods.isActive, true),
+				ne(evaluationPeriods.status, "FINAL"),
+			),
+		)
+		.limit(1);
+	if (!period) return null;
+	const sources = [
+		{
+			table: evaluationEventScores,
+			time: evaluationEventScores.submittedAt,
+		},
+		{
+			table: evaluationDepartmentScores,
+			time: evaluationDepartmentScores.submittedAt,
+		},
+		{
+			table: evaluationGformResponses,
+			time: evaluationGformResponses.importedAt,
+		},
+	];
+	const counts = await Promise.all(
+		sources.map(async ({ table, time }) => {
+			const [row] = await db
+				.select({
+					total: sql<number>`count(*)::int`,
+					recent: sql<number>`count(*) FILTER (WHERE ${gte(time, since)})::int`,
+				})
+				.from(table)
+				.where(
+					and(
+						eq(table.evaluationPeriodId, period.id),
+						eq(table.targetUserId, userId),
+						eq(table.commentModerationStatus, "VISIBLE"),
+						sql`length(btrim(${table.comment})) > 0`,
+					),
+				);
+			return row ?? { total: 0, recent: 0 };
+		}),
+	);
+	return counts.some((row) => row.recent > 0)
+		? { ...period, total: counts.reduce((sum, row) => sum + row.total, 0) }
+		: null;
 }

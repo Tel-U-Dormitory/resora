@@ -10,15 +10,11 @@ import {
 	cmsPublicRenditions,
 } from "@resora/db/schema/cms";
 import type { ObjectStorage } from "@resora/storage";
-import { and, count, eq, inArray, isNotNull, isNull, sql } from "drizzle-orm";
+import { and, eq, inArray, isNotNull, isNull, sql } from "drizzle-orm";
 
 // Fresh rendition keys prevent replacement collisions. Bound caching for new
 // public images; older immutable copies still need separate expiry/purge.
 const publicCacheControl = "public, max-age=300, must-revalidate";
-
-// Editor previews of private originals: one stable signed URL per 30-minute
-// window, so the browser reuses its cached copy instead of re-downloading.
-export const CMS_PREVIEW_URL = { cacheWindowSeconds: 1800 } as const;
 
 export type MediaSyncResult = {
 	pendingPublish: number;
@@ -96,26 +92,6 @@ export async function collectDesiredMediaIds(
 	// Independent reads: on a pool they overlap; inside a transaction pg queues them.
 	const lists = await Promise.all(collectors.map((collect) => collect(tx)));
 	return [...new Set(lists.flat())];
-}
-
-export async function pendingMediaSyncCount(
-	tx: DatabaseTransaction | Database,
-) {
-	const [[row], desired, active] = await Promise.all([
-		tx
-			.select({ value: count() })
-			.from(cmsPublicRenditions)
-			.where(
-				and(
-					isNotNull(cmsPublicRenditions.retiredAt),
-					isNull(cmsPublicRenditions.deletedAt),
-				),
-			),
-		collectDesiredMediaIds(tx),
-		activeRenditions(tx),
-	]);
-	const { missing } = planPublicMediaReconciliation(desired, active);
-	return (row?.value ?? 0) + missing.length;
 }
 
 async function activeRenditions(tx: DatabaseTransaction | Database) {

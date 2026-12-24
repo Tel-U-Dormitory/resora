@@ -1,6 +1,6 @@
 // RESORA controlled authentication load test (Grafana k6).
 // Use ONLY against an isolated, approved HTTPS VPS/Preview environment.
-// One synthetic account: Web login, then authenticated dashboard SSR per VU.
+// One synthetic account per VU: Web login, the static Beranda page, then its first data batch.
 
 import { check } from "k6";
 import { SharedArray } from "k6/data";
@@ -26,9 +26,6 @@ const loginOk = new Counter("resora_login_200");
 const loginLimited = new Counter("resora_login_429");
 const login5xx = new Counter("resora_login_5xx");
 const loginOther = new Counter("resora_login_other");
-const dashboardOk = new Counter("resora_dashboard_valid");
-const dashboard5xx = new Counter("resora_dashboard_5xx");
-const dashboardOther = new Counter("resora_dashboard_other");
 const journeyOk = new Counter("resora_journey_success");
 const journeyFailed = new Counter("resora_journey_failed");
 const http429 = new Counter("resora_http_429");
@@ -36,8 +33,21 @@ const http4xx = new Counter("resora_http_4xx"); // Excludes 429 (reported separa
 const http5xx = new Counter("resora_http_5xx");
 const networkFailures = new Counter("resora_network_failures");
 const loginMs = new Trend("resora_login_ms", true);
-const dashboardMs = new Trend("resora_dashboard_ms", true);
+const pageMs = new Trend("resora_page_ms", true);
+const dataMs = new Trend("resora_data_ms", true);
 const journeyMs = new Trend("resora_journey_ms", true);
+
+// What Beranda requests first. The first entry proves whose session answered.
+const homeQueries = {
+	"identity.session": undefined,
+	"attendance.list": {},
+	"attendance.ownHistory": { limit: 10, offset: 0 },
+	"attendance.ownDashboardSummary": undefined,
+	"dashboard.highlights": undefined,
+};
+const homeDataPath = `/trpc/${Object.keys(homeQueries).join(",")}?batch=1&input=${encodeURIComponent(
+	JSON.stringify(Object.assign({}, Object.values(homeQueries))),
+)}`;
 
 export const options = {
 	summaryTrendStats: ["min", "p(50)", "p(95)", "max"],
@@ -82,7 +92,7 @@ export function setup() {
 	}
 	if (target !== web || !target.startsWith("https://"))
 		throw new Error(
-			"STOP: this journey must use the same verified isolated HTTPS Web origin for both requests",
+			"STOP: this journey must use the same verified isolated HTTPS Web origin for every request",
 		);
 	const hostname = target
 		.slice("https://".length)
@@ -150,8 +160,8 @@ function reportFailure(phase, status) {
 							? "SERVER_ERROR"
 							: httpStatus === 0
 								? "NETWORK_ERROR"
-								: phase === "DASHBOARD" && httpStatus === 200
-									? "UNAUTHENTICATED_DASHBOARD"
+								: httpStatus < 300
+									? "UNEXPECTED_CONTENT"
 									: "OTHER";
 	console.warn(
 		`RESORA_REQUEST_FAILURE phase=${phase} status=${httpStatus} classification=${classification}`,
@@ -165,24 +175,30 @@ function countHttpFailure(status) {
 	else if (status >= 500) http5xx.add(1);
 }
 
-function authenticatedDashboard(response, username) {
-	if (
-		response.status !== 200 ||
-		!String(response.headers["Content-Type"] || "").includes("text/html")
-	)
-		return false;
+/** The page is the same static shell for everyone; the login page has a password field. */
+function isHomePage(response) {
+	const body = String(response.body || "");
+	return (
+		response.status === 200 &&
+		String(response.headers["Content-Type"] || "").includes("text/html") &&
+		body.includes('id="aplikasi"') &&
+		!body.includes('type="password"')
+	);
+}
+
+/** Every query succeeded and the session belongs to this VU. Never print the body. */
+function isOwnHomeData(response, username) {
+	if (response.status !== 200) return false;
 	try {
-		const html = response.html();
+		const results = JSON.parse(response.body);
 		return (
-			html.find("h1").text().trim() === "Dashboard SR" &&
-			html.find("h2").text().includes("Selamat datang,") &&
-			html.find("p").text().includes(`NIM: ${username}`) &&
-			html.find('input[name="password"]').size() === 0 &&
-			html.find('meta[http-equiv="refresh"]').size() === 0
+			results.length === Object.keys(homeQueries).length &&
+			results.every((entry) => entry.result) &&
+			results[0].result.data.nim === username
 		);
 	} catch (_) {
 		return false;
-	} // Never print HTML, RSC payloads or identity data.
+	}
 }
 
 export default function (cfg) {
@@ -193,15 +209,18 @@ export default function (cfg) {
 		: undefined;
 	const headers = { "Content-Type": "application/json", Origin: cfg.web };
 	if (webBypassSecret) headers["x-vercel-protection-bypass"] = webBypassSecret;
+	const params = (name) => ({
+		headers,
+		redirects: 0,
+		timeout: "15s",
+		tags: { name },
+	});
 	// Explicit zero samples make failure counts/thresholds available on successful runs.
 	for (const metric of [
 		loginOk,
 		loginLimited,
 		login5xx,
 		loginOther,
-		dashboardOk,
-		dashboard5xx,
-		dashboardOther,
 		journeyOk,
 		journeyFailed,
 		http429,
@@ -211,56 +230,37 @@ export default function (cfg) {
 	])
 		metric.add(0);
 	const started = Date.now();
+	const fail = (phase, status) => {
+		countHttpFailure(status);
+		reportFailure(phase, status);
+		journeyFailed.add(1);
+		journeyMs.add(Date.now() - started);
+	};
+
 	const login = http.post(
 		`${cfg.web}/api/auth/sign-in/username`,
 		JSON.stringify({ username: account.username, password: account.password }),
-		{
-			headers,
-			redirects: 0,
-			timeout: "15s",
-			tags: { name: "RESORA_LOGIN" },
-		},
+		params("RESORA_LOGIN"),
 	);
 	loginMs.add(login.timings.duration);
 	if (login.status === 200) loginOk.add(1);
 	else if (login.status === 429) loginLimited.add(1);
 	else if (login.status >= 500) login5xx.add(1);
 	else loginOther.add(1);
-	check(login, { "login HTTP 200": (r) => r.status === 200 });
-	if (login.status !== 200) {
-		countHttpFailure(login.status);
-		reportFailure("LOGIN", login.status);
-		journeyFailed.add(1);
-		journeyMs.add(Date.now() - started);
-		return;
-	}
-	// k6 keeps a separate cookie jar for each VU; same-origin dashboard uses its login cookie.
-	const dashboard = http.get(`${cfg.web}/dashboard`, {
-		headers: {
-			Origin: cfg.web,
-			...(webBypassSecret
-				? { "x-vercel-protection-bypass": webBypassSecret }
-				: {}),
-		},
-		redirects: 0,
-		timeout: "15s",
-		tags: { name: "RESORA_DASHBOARD" },
-	});
-	const elapsed = Date.now() - started; // HTTP journey only; excludes HTML assertion/rendering time.
-	dashboardMs.add(dashboard.timings.duration);
-	const valid = authenticatedDashboard(dashboard, account.username);
-	check(dashboard, {
-		"dashboard HTTP 200 + authenticated SSR identity": () => valid,
-	});
-	if (valid) {
-		dashboardOk.add(1);
-		journeyOk.add(1);
-	} else {
-		if (dashboard.status >= 500) dashboard5xx.add(1);
-		else dashboardOther.add(1);
-		countHttpFailure(dashboard.status);
-		reportFailure("DASHBOARD", dashboard.status);
-		journeyFailed.add(1);
-	}
-	journeyMs.add(elapsed);
+	if (!check(login, { "login HTTP 200": (r) => r.status === 200 }))
+		return fail("LOGIN", login.status);
+
+	// k6 keeps a separate cookie jar for each VU; both reads use its login cookie.
+	const page = http.get(`${cfg.web}/beranda`, params("RESORA_PAGE"));
+	pageMs.add(page.timings.duration);
+	if (!check(page, { "Beranda page": isHomePage }))
+		return fail("PAGE", page.status);
+
+	const data = http.get(`${cfg.web}${homeDataPath}`, params("RESORA_DATA"));
+	dataMs.add(data.timings.duration);
+	const own = { "own Beranda data": (r) => isOwnHomeData(r, account.username) };
+	if (!check(data, own)) return fail("DATA", data.status);
+
+	journeyOk.add(1);
+	journeyMs.add(Date.now() - started);
 }

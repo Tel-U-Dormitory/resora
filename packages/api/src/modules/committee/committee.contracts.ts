@@ -11,5 +11,3 @@ export const committeePositionLabels: Record<string, string> = {
 	PIC2: "PIC / Ketua Pelaksana",
 	PJ: "PIC / Ketua Pelaksana",
 };
-
-export type CommitteePosition = string;

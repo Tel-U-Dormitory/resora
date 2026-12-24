@@ -10,15 +10,21 @@ import {
 import { TRPCError } from "@trpc/server";
 import { and, asc, desc, eq, inArray, ne } from "drizzle-orm";
 import type { z } from "zod";
-import { readCommitteePositionCatalog } from "../committee/committee.public";
+import {
+	committeeBonusHolder,
+	readCommitteePositionCatalog,
+} from "../committee/committee.public";
 import {
 	invitationSnapshots,
 	invitationSnapshotsForEvents,
+	isCancelledEvent,
 	listEvaluatableEvents,
 	readEvent,
 	readEvents,
+	setEventEvaluationCategory,
 } from "../events/events.public";
 import {
+	canManageEvaluationSetup,
 	canManageManualEvaluation,
 	getLiveOperationalIdentity,
 	readOperationalIdentity,
@@ -30,17 +36,18 @@ import {
 	evaluationPeriodIdSchema,
 	eventEvaluationTaskSchema,
 	listDepartmentTasksSchema,
-	manualEvaluatorOptionsSchema,
 	submitDepartmentEvaluationSchema,
 	submitEventEvaluationSchema,
 	upsertManualEvaluationScoreSchema,
 } from "./penilaian.contracts";
+import { invalidatePeriodRecapCache } from "./penilaian-cache";
 import {
 	buildEventEvaluationMatrix,
 	canEvaluateDepartmentTarget,
 	canManagePeriodGovernance,
 	canManageRoutineEvaluation,
 	departmentEvaluatorRole,
+	deriveEventEvaluationCategory,
 	fixedQuarterForPeriod,
 	isIntiMember,
 	resolveEventEvaluatorTargets,
@@ -161,15 +168,96 @@ export async function loadCandidateEvents(
 		).length;
 		const configured = configuredByEventId.get(event.eventId) ?? null;
 		if (srParticipantCount === 0 && !configured) continue;
+		const derivedCategory = deriveEventEvaluationCategory(event);
 		result.push({
 			...event,
 			srParticipantCount,
 			eventEnded: hasEventEnded(event.endsAt, undefined, event.status),
 			otherPeriodName: otherPeriodByEventId.get(event.eventId) ?? null,
+			derivedCategory,
 			configured,
 		});
 	}
 	return result;
+}
+
+/**
+ * A-9: Automatically registers evaluatable REGULAR_EVENT activities whose
+ * metadata matches an auto-category rule (ANNUAL/MONTHLY/WEEKLY) into an OPEN
+ * evaluation period without requiring manual setup. Uncategorized events are
+ * never inserted and are reported instead. Idempotent and audited as SYSTEM.
+ */
+export async function syncAutoDerivedPeriodEvents(
+	db: Database,
+	evaluationPeriodId: string,
+) {
+	let insertedAny = false;
+	const inserted = await db.transaction(async (tx) => {
+		const [period] = await tx
+			.select({
+				id: evaluationPeriods.id,
+				srPeriodId: evaluationPeriods.srPeriodId,
+				startsOn: evaluationPeriods.startsOn,
+				endsOn: evaluationPeriods.endsOn,
+				status: evaluationPeriods.status,
+				configVersion: evaluationPeriods.configVersion,
+			})
+			.from(evaluationPeriods)
+			.where(eq(evaluationPeriods.id, evaluationPeriodId))
+			.for("update");
+		if (!period || period.status !== "OPEN") return [];
+
+		const candidates = await loadCandidateEvents(tx, period);
+		const toAutoRegister = candidates.filter(
+			(candidate) =>
+				!candidate.configured &&
+				!candidate.otherPeriodName &&
+				candidate.derivedCategory !== null,
+		);
+		if (toAutoRegister.length === 0) return [];
+
+		const created: Array<typeof evaluationPeriodEvents.$inferSelect> = [];
+		for (const candidate of toAutoRegister) {
+			const category = candidate.derivedCategory!;
+			const [saved] = await tx
+				.insert(evaluationPeriodEvents)
+				.values({
+					evaluationPeriodId: period.id,
+					eventId: candidate.eventId,
+					category,
+					isMandatory: true,
+					evaluationClosesAt: null,
+					configuredByUserId: null,
+				})
+				.onConflictDoNothing()
+				.returning();
+			if (!saved) continue;
+			await setEventEvaluationCategory(tx, candidate.eventId, category, true);
+			created.push(saved);
+			await tx.insert(evaluationAudits).values({
+				evaluationPeriodId: period.id,
+				entityType: "PERIOD_EVENT",
+				entityId: saved.id,
+				actorUserId: null,
+				action: "PERIOD_EVENT_AUTO_CATEGORIZED",
+				reason: `Kategorisasi otomatis event oleh SYSTEM (${candidate.title} → ${category})`,
+				beforeState: null,
+				afterState: {
+					actor: "SYSTEM",
+					eventId: saved.eventId,
+					category: saved.category,
+					isMandatory: saved.isMandatory,
+					configVersion: period.configVersion ?? 1,
+				},
+			});
+		}
+		return created;
+	});
+	insertedAny = inserted.length > 0;
+	if (insertedAny) {
+		invalidatePeriodRecapCache(evaluationPeriodId);
+	}
+	return inserted;
 }
 
 export async function listCandidateEventsForPeriod(
@@ -177,13 +265,20 @@ export async function listCandidateEventsForPeriod(
 	identity: ActiveIdentity,
 	input: z.input<typeof evaluationPeriodIdSchema>,
 ) {
-	if (!canManageRoutineEvaluation(identity)) fail("FORBIDDEN", "HCO_REQUIRED");
+	if (
+		!canManageRoutineEvaluation(identity) &&
+		!(await canManageEvaluationSetup(db, identity))
+	)
+		fail("FORBIDDEN", "HCO_REQUIRED");
 	const { evaluationPeriodId } = evaluationPeriodIdSchema.parse(input);
 
 	return db.transaction(
 		async (tx) => {
 			const live = await readOperationalIdentity(tx, identity.userId);
-			if (!canManageRoutineEvaluation(live)) fail("FORBIDDEN", "HCO_REQUIRED");
+			const allowed =
+				canManageRoutineEvaluation(live) ||
+				(await canManageEvaluationSetup(tx, live));
+			if (!allowed) fail("FORBIDDEN", "HCO_REQUIRED");
 
 			const [period] = await tx
 				.select({
@@ -208,14 +303,18 @@ export async function configurePeriodEvent(
 	identity: ActiveIdentity,
 	input: z.input<typeof configurePeriodEventSchema>,
 ) {
-	if (!canManageRoutineEvaluation(identity))
+	if (
+		!canManageRoutineEvaluation(identity) &&
+		!(await canManageEvaluationSetup(db, identity))
+	)
 		fail("FORBIDDEN", "HCO_KADEP_OR_SUPERADMIN_REQUIRED");
 	const data = configurePeriodEventSchema.parse(input);
 
-	return db.transaction(async (tx) => {
+	const saved = await db.transaction(async (tx) => {
 		const live = await getLiveOperationalIdentity(tx, identity.userId);
 		const allowed =
 			canManagePeriodGovernance(live) ||
+			(await canManageEvaluationSetup(tx, live, true)) ||
 			(await canManageManualEvaluation(tx, live, true));
 		if (!allowed) fail("FORBIDDEN", "HCO_KADEP_OR_SUPERADMIN_REQUIRED");
 
@@ -223,6 +322,7 @@ export async function configurePeriodEvent(
 			.select({
 				id: evaluationPeriods.id,
 				status: evaluationPeriods.status,
+				configVersion: evaluationPeriods.configVersion,
 			})
 			.from(evaluationPeriods)
 			.where(eq(evaluationPeriods.id, data.evaluationPeriodId))
@@ -266,6 +366,17 @@ export async function configurePeriodEvent(
 			if (elsewhere) fail("CONFLICT", "EVENT_IN_OTHER_PERIOD");
 		}
 
+		if (event.evaluationCategory !== data.category) {
+			// The main event's category decides the bonus (Pedoman §8.2).
+			if (
+				event.isCommitteeMainEvent &&
+				event.committeeId &&
+				(await committeeBonusHolder(tx, event.committeeId, identity.userId))
+			)
+				fail("FORBIDDEN", "COMMITTEE_BONUS_SELF_EDIT_DENIED");
+			await setEventEvaluationCategory(tx, event.id, data.category);
+		}
+
 		const closesAt =
 			data.evaluationClosesAt !== undefined
 				? data.evaluationClosesAt
@@ -302,6 +413,13 @@ export async function configurePeriodEvent(
 				message: "EVALUATION_PERIOD_EVENT_SAVE_FAILED",
 			});
 
+		const prevConfigVersion = period.configVersion ?? 1;
+		const nextConfigVersion = prevConfigVersion + 1;
+		await tx
+			.update(evaluationPeriods)
+			.set({ configVersion: nextConfigVersion })
+			.where(eq(evaluationPeriods.id, period.id));
+
 		await tx.insert(evaluationAudits).values({
 			evaluationPeriodId: data.evaluationPeriodId,
 			entityType: "PERIOD_EVENT",
@@ -311,11 +429,13 @@ export async function configurePeriodEvent(
 			reason: data.reason,
 			beforeState: existing
 				? {
+						configVersion: prevConfigVersion,
 						category: existing.category,
 						isMandatory: existing.isMandatory,
 					}
-				: null,
+				: { configVersion: prevConfigVersion },
 			afterState: {
+				configVersion: nextConfigVersion,
 				eventId: saved.eventId,
 				category: saved.category,
 				isMandatory: saved.isMandatory,
@@ -324,6 +444,8 @@ export async function configurePeriodEvent(
 
 		return saved;
 	});
+	invalidatePeriodRecapCache(data.evaluationPeriodId);
+	return saved;
 }
 
 export async function listMyEventEvaluationTasks(
@@ -334,6 +456,7 @@ export async function listMyEventEvaluationTasks(
 	if (identity.actor !== "SR")
 		fail("FORBIDDEN", "SR_EVALUATOR_IDENTITY_REQUIRED");
 	const { evaluationPeriodId } = evaluationPeriodIdSchema.parse(input);
+	await syncAutoDerivedPeriodEvents(db, evaluationPeriodId);
 
 	return db.transaction(
 		async (tx) => {
@@ -380,7 +503,7 @@ export async function listMyEventEvaluationTasks(
 					targetUserId: evaluationEventScores.targetUserId,
 					commitment: evaluationEventScores.commitment,
 					teamwork: evaluationEventScores.teamwork,
-					attitude: evaluationEventScores.attitude,
+					communication: evaluationEventScores.communication,
 					contribution: evaluationEventScores.contribution,
 					submittedAt: evaluationEventScores.submittedAt,
 				})
@@ -412,6 +535,7 @@ export async function listMyEventEvaluationTasks(
 				const event = eventsById.get(pe.eventId);
 				if (
 					!event ||
+					isCancelledEvent(event) ||
 					(event.status !== "PUBLISHED" && event.status !== "CLOSED")
 				)
 					continue;
@@ -482,6 +606,7 @@ export async function getEventEvaluationTaskForEvent(
 			const [event] = await readEvent(tx, eventId);
 			if (
 				!event ||
+				isCancelledEvent(event) ||
 				(event.status !== "PUBLISHED" && event.status !== "CLOSED")
 			) {
 				return { isEvaluatable: false as const };
@@ -540,7 +665,7 @@ export async function getEventEvaluationTaskForEvent(
 					targetUserId: evaluationEventScores.targetUserId,
 					commitment: evaluationEventScores.commitment,
 					teamwork: evaluationEventScores.teamwork,
-					attitude: evaluationEventScores.attitude,
+					communication: evaluationEventScores.communication,
 					contribution: evaluationEventScores.contribution,
 					submittedAt: evaluationEventScores.submittedAt,
 				})
@@ -601,7 +726,7 @@ export async function submitEventEvaluation(
 	if (data.targetUserId === identity.userId)
 		fail("BAD_REQUEST", "SELF_EVALUATION_NOT_ALLOWED");
 
-	return db.transaction(async (tx) => {
+	const saved = await db.transaction(async (tx) => {
 		const live = await getLiveOperationalIdentity(tx, identity.userId);
 		if (live?.actor !== "SR")
 			fail("FORBIDDEN", "SR_EVALUATOR_IDENTITY_REQUIRED");
@@ -642,6 +767,7 @@ export async function submitEventEvaluation(
 		const [event] = await readEvent(tx, periodEvent.eventId);
 		if (!event || (event.status !== "PUBLISHED" && event.status !== "CLOSED"))
 			fail("CONFLICT", "EVENT_NOT_PUBLISHED");
+		if (isCancelledEvent(event)) fail("CONFLICT", "EVENT_CANCELLED");
 		if (!hasEventEnded(event.endsAt, undefined, event.status))
 			fail("CONFLICT", "EVENT_NOT_FINISHED");
 
@@ -695,7 +821,7 @@ export async function submitEventEvaluation(
 				targetUserId: data.targetUserId,
 				commitment: data.commitment,
 				teamwork: data.teamwork,
-				attitude: data.attitude,
+				communication: data.communication,
 				contribution: data.contribution,
 				comment: data.comment ?? null,
 			})
@@ -705,7 +831,7 @@ export async function submitEventEvaluation(
 				targetUserId: evaluationEventScores.targetUserId,
 				commitment: evaluationEventScores.commitment,
 				teamwork: evaluationEventScores.teamwork,
-				attitude: evaluationEventScores.attitude,
+				communication: evaluationEventScores.communication,
 				contribution: evaluationEventScores.contribution,
 				submittedAt: evaluationEventScores.submittedAt,
 			});
@@ -729,13 +855,15 @@ export async function submitEventEvaluation(
 				periodEventId: data.periodEventId,
 				commitment: data.commitment,
 				teamwork: data.teamwork,
-				attitude: data.attitude,
+				communication: data.communication,
 				contribution: data.contribution,
 			},
 		});
 
 		return inserted;
 	});
+	invalidatePeriodRecapCache(data.evaluationPeriodId);
+	return saved;
 }
 
 export async function listMyDepartmentEvaluationTasks(
@@ -776,7 +904,7 @@ export async function listMyDepartmentEvaluationTasks(
 					evaluatorUserId: evaluationDepartmentScores.evaluatorUserId,
 					commitment: evaluationDepartmentScores.commitment,
 					teamwork: evaluationDepartmentScores.teamwork,
-					attitude: evaluationDepartmentScores.attitude,
+					communication: evaluationDepartmentScores.communication,
 					contribution: evaluationDepartmentScores.contribution,
 					submittedAt: evaluationDepartmentScores.submittedAt,
 				})
@@ -817,7 +945,7 @@ export async function listMyDepartmentEvaluationTasks(
 								? {
 										commitment: row.commitment,
 										teamwork: row.teamwork,
-										attitude: row.attitude,
+										communication: row.communication,
 										contribution: row.contribution,
 										submittedAt: row.submittedAt,
 									}
@@ -848,7 +976,7 @@ export async function submitDepartmentEvaluation(
 	if (data.targetUserId === identity.userId)
 		fail("BAD_REQUEST", "SELF_EVALUATION_NOT_ALLOWED");
 
-	return db.transaction(async (tx) => {
+	const saved = await db.transaction(async (tx) => {
 		const live = await getLiveOperationalIdentity(tx, identity.userId);
 		if (live?.actor !== "SR")
 			fail("FORBIDDEN", "SR_EVALUATOR_IDENTITY_REQUIRED");
@@ -911,7 +1039,7 @@ export async function submitDepartmentEvaluation(
 				targetPositionCode: target.currentPositionCode,
 				commitment: data.commitment,
 				teamwork: data.teamwork,
-				attitude: data.attitude,
+				communication: data.communication,
 				contribution: data.contribution,
 				comment: data.comment ?? null,
 			})
@@ -921,7 +1049,7 @@ export async function submitDepartmentEvaluation(
 				targetUserId: evaluationDepartmentScores.targetUserId,
 				commitment: evaluationDepartmentScores.commitment,
 				teamwork: evaluationDepartmentScores.teamwork,
-				attitude: evaluationDepartmentScores.attitude,
+				communication: evaluationDepartmentScores.communication,
 				contribution: evaluationDepartmentScores.contribution,
 				submittedAt: evaluationDepartmentScores.submittedAt,
 			});
@@ -947,13 +1075,15 @@ export async function submitDepartmentEvaluation(
 				targetPositionCode: target.currentPositionCode,
 				commitment: data.commitment,
 				teamwork: data.teamwork,
-				attitude: data.attitude,
+				communication: data.communication,
 				contribution: data.contribution,
 			},
 		});
 
 		return inserted;
 	});
+	invalidatePeriodRecapCache(data.evaluationPeriodId);
+	return saved;
 }
 
 /** Quarter `null` = any quarter (quarterly periods hold a single evaluation). */
@@ -1032,10 +1162,12 @@ async function eventEvaluatorsForTarget(
 			),
 		);
 	if (!periodEvent) fail("NOT_FOUND", "EVALUATION_PERIOD_EVENT_NOT_FOUND");
-	const [roster, positionCatalog] = await Promise.all([
+	const [[event], roster, positionCatalog] = await Promise.all([
+		readEvent(tx, periodEvent.eventId),
 		invitationSnapshots(tx, periodEvent.eventId),
 		readCommitteePositionCatalog(tx, false),
 	]);
+	if (event && isCancelledEvent(event)) fail("CONFLICT", "EVENT_CANCELLED");
 	const eventRoster = roster.filter((member) => member.positionCode !== "DT");
 	if (!eventRoster.some((member) => member.userId === targetUserId))
 		fail("BAD_REQUEST", "TARGET_NOT_IN_EVENT_ROSTER");
@@ -1059,108 +1191,6 @@ async function eventEvaluatorsForTarget(
 }
 
 /**
- * Options for HCO backfill: who the score can be recorded on behalf of, and
- * whether that evaluator already has a score.
- */
-export async function listManualEvaluatorOptions(
-	db: Database,
-	identity: ActiveIdentity,
-	input: z.input<typeof manualEvaluatorOptionsSchema>,
-) {
-	if (!canManageRoutineEvaluation(identity))
-		fail("FORBIDDEN", "EVALUATION_MANUAL_MANAGE_REQUIRED");
-	const data = manualEvaluatorOptionsSchema.parse(input);
-
-	return db.transaction(
-		async (tx) => {
-			const live = await getLiveOperationalIdentity(tx, identity.userId);
-			const allowed =
-				canManagePeriodGovernance(live) ||
-				(await canManageManualEvaluation(tx, live));
-			if (!live || !allowed)
-				fail("FORBIDDEN", "EVALUATION_MANUAL_MANAGE_REQUIRED");
-			const period = await readManualPeriod(tx, data.evaluationPeriodId, false);
-			const periodRoster = await readSrPeriodEvaluationRoster(
-				tx,
-				period.srPeriodId,
-			);
-			const byId = new Map(
-				periodRoster.map((member) => [member.userId, member]),
-			);
-			const describe = (userId: string) => {
-				const member = byId.get(userId);
-				return {
-					userId,
-					name: member?.name ?? userId,
-					nim: member?.nim ?? "",
-					departmentCode: member?.currentDepartmentCode ?? "",
-				};
-			};
-
-			if (data.targetKind === "EVENT") {
-				if (!data.periodEventId)
-					fail("BAD_REQUEST", "MANUAL_EVALUATION_TARGET_INCOMPLETE");
-				const { evaluatorUserIds } = await eventEvaluatorsForTarget(
-					tx,
-					period,
-					data.periodEventId,
-					data.targetUserId,
-					periodRoster,
-				);
-				const filled = new Set(
-					(
-						await tx
-							.select({
-								evaluatorUserId: evaluationEventScores.evaluatorUserId,
-							})
-							.from(evaluationEventScores)
-							.where(
-								and(
-									eq(evaluationEventScores.periodEventId, data.periodEventId),
-									eq(evaluationEventScores.targetUserId, data.targetUserId),
-								),
-							)
-					).map((row) => row.evaluatorUserId),
-				);
-				return {
-					fixedQuarter: null,
-					evaluators: evaluatorUserIds.map((userId) => ({
-						...describe(userId),
-						hasScore: filled.has(userId),
-					})),
-				};
-			}
-
-			const target = byId.get(data.targetUserId);
-			if (!target) fail("NOT_FOUND", "TARGET_SR_NOT_IN_PERIOD_ROSTER");
-			const primary = periodRoster.filter(
-				(member) =>
-					member.userId !== target.userId &&
-					departmentEvaluatorRole(
-						{
-							departmentCode: member.currentDepartmentCode,
-							positionCode: member.currentPositionCode,
-						},
-						{
-							departmentCode: target.currentDepartmentCode,
-							positionCode: target.currentPositionCode,
-						},
-					) === "primary",
-			);
-			return {
-				fixedQuarter: fixedQuarterForPeriod(period),
-				evaluators: primary.map((member) => ({
-					...describe(member.userId),
-					hasScore: false,
-				})),
-			};
-		},
-		// Not "read only": the live-identity check reads with FOR SHARE.
-		{ isolationLevel: "repeatable read" },
-	);
-}
-
-/**
  * HCO backfill (Kadep HCO, SUPERADMIN, or HCO member granted
  * EVALUATION_MANUAL_MANAGE): records scores from HCO backup data on behalf of
  * the real evaluator so every calculation lives in RESORA. The HCO user is kept
@@ -1176,7 +1206,7 @@ export async function upsertManualEvaluationScore(
 		fail("FORBIDDEN", "EVALUATION_MANUAL_MANAGE_REQUIRED");
 	const data = upsertManualEvaluationScoreSchema.parse(input);
 
-	return db.transaction(async (tx) => {
+	const result = await db.transaction(async (tx) => {
 		const live = await getLiveOperationalIdentity(tx, identity.userId);
 		const allowed =
 			canManagePeriodGovernance(live) ||
@@ -1196,7 +1226,7 @@ export async function upsertManualEvaluationScore(
 		const scores = {
 			commitment: data.commitment,
 			teamwork: data.teamwork,
-			attitude: data.attitude,
+			communication: data.communication,
 			contribution: data.contribution,
 		};
 
@@ -1273,7 +1303,7 @@ export async function upsertManualEvaluationScore(
 					? {
 							commitment: existing.commitment,
 							teamwork: existing.teamwork,
-							attitude: existing.attitude,
+							communication: existing.communication,
 							contribution: existing.contribution,
 						}
 					: null,
@@ -1377,7 +1407,7 @@ export async function upsertManualEvaluationScore(
 				? {
 						commitment: existing.commitment,
 						teamwork: existing.teamwork,
-						attitude: existing.attitude,
+						communication: existing.communication,
 						contribution: existing.contribution,
 					}
 				: null,
@@ -1390,4 +1420,6 @@ export async function upsertManualEvaluationScore(
 
 		return { kind: "DEPARTMENT" as const, id: saved.id };
 	});
+	invalidatePeriodRecapCache(data.evaluationPeriodId);
+	return result;
 }

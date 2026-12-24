@@ -6,15 +6,16 @@ import { createDb, type Database } from "@resora/db";
 import { seedOrganization } from "@resora/db/organization";
 import { sql } from "drizzle-orm";
 import { migrate } from "drizzle-orm/node-postgres/migrator";
-import {
-	cancelParticipantRegistration,
-	registerParticipant,
-} from "../../../../application/activity-participants";
+import { registerParticipant } from "../../../../application/activity-participants";
 import { createRegistrationEvent } from "../../../../application/activity-registration";
 import { eventDraftSchema } from "../../../../contracts/attendance";
 import { appRouter } from "../../../../routers";
 import { lockEventForManagement } from "../../../events/events.public";
-import { insertParticipantRegistration } from "../../activity.public";
+import {
+	insertParticipantRegistration,
+	readRegistrationConfig,
+	registrationCapacity,
+} from "../../activity.public";
 
 const target = process.env.RESORA_ACTIVITY_TEST_DB_URL;
 const databaseName = "resora_activity_test";
@@ -93,6 +94,16 @@ test("the Activity integration target must be a dedicated, explicit loopback dat
 			return eventId;
 		}
 
+		const configuration = (eventId: string) =>
+			db.transaction(async (tx) => {
+				const config = await readRegistrationConfig(tx, eventId);
+				if (!config) throw Error("Configuration is unavailable");
+				return {
+					...config,
+					...(await registrationCapacity(tx, eventId, config.capacity)),
+				};
+			});
+
 		// Only the integration tests supply an affirmative participant policy.
 		const approvedFixture = () => true;
 
@@ -169,12 +180,11 @@ test("the Activity integration target must be a dedicated, explicit loopback dat
 			expect(pair.rows).toEqual([
 				{ event_status: "DRAFT", session_status: "INACTIVE" },
 			]);
-			expect(
-				await caller("colleague").activity.getConfiguration({ eventId }),
-			).toMatchObject({ departmentCode: "RND", capacity: 20, enabled: true });
-			await expect(
-				caller("other").activity.getConfiguration({ eventId }),
-			).rejects.toMatchObject({ code: "FORBIDDEN" });
+			expect(await configuration(eventId)).toMatchObject({
+				departmentCode: "RND",
+				capacity: 20,
+				enabled: true,
+			});
 			await expect(
 				caller("other").activity.configure({ eventId, registration }),
 			).rejects.toMatchObject({ code: "FORBIDDEN" });
@@ -247,15 +257,9 @@ test("the Activity integration target must be a dedicated, explicit loopback dat
 		test("concurrent repeated configuration keeps one row and reports existing lifecycle facts", async () => {
 			const owner = caller("owner");
 			const { eventId } = await owner.activity.create({ event, registration });
-			const draft = await owner.activity.getConfiguration({ eventId });
-			expect(draft).toMatchObject({
-				opensAt: "2026-12-01T08:00:00.000Z",
-				closesAt: "2026-12-01T09:00:00.000Z",
-				facts: {
-					windowConfigured: true,
-					eventStatus: "DRAFT",
-					eventVisibility: "VISIBLE",
-				},
+			expect(await configuration(eventId)).toMatchObject({
+				opensAt: new Date("2026-12-01T08:00:00Z"),
+				closesAt: new Date("2026-12-01T09:00:00Z"),
 			});
 			await expect(owner.attendance.publish({ eventId })).rejects.toMatchObject(
 				{ code: "FORBIDDEN" },
@@ -292,10 +296,7 @@ test("the Activity integration target must be a dedicated, explicit loopback dat
 					)
 				).rows,
 			).toEqual([{ enabled: false }]);
-			expect(await owner.activity.getConfiguration({ eventId })).toMatchObject({
-				enabled: false,
-				facts: { eventStatus: "PUBLISHED" },
-			});
+			expect(await configuration(eventId)).toMatchObject({ enabled: false });
 			expect(
 				await owner.activity.configure({ eventId, registration }),
 			).toMatchObject({
@@ -334,106 +335,7 @@ test("the Activity integration target must be a dedicated, explicit loopback dat
 			expect(configs.rows).toEqual([]);
 		});
 
-		test("management listing derives live department, pages and reflects saved configuration", async () => {
-			const rnd = caller("owner").activity;
-			const hco = caller("other").activity;
-			await expect(
-				caller().activity.listManagedEvents({}),
-			).rejects.toMatchObject({ code: "UNAUTHORIZED" });
-			await expect(
-				caller("member").activity.listManagedEvents({}),
-			).rejects.toMatchObject({ code: "FORBIDDEN" });
-			await expect(
-				hco.listManagedEvents({ departmentCode: "RND" } as never),
-			).rejects.toMatchObject({ code: "BAD_REQUEST" });
-			expect(await hco.listManagedEvents({})).toEqual({
-				scope: { accountId: ids.other, departmentCode: "HCO" },
-				events: [],
-				hasMore: false,
-			});
-			const { eventId } = await rnd.create({
-				event: { ...event, title: "RND listing fixture" },
-				registration,
-			});
-			const { eventId: otherId } = await hco.create({
-				event: { ...event, title: "HCO listing fixture" },
-				registration: { enabled: false, window: null, capacity: null },
-			});
-			const ordinary = await caller("other").attendance.create({
-				...event,
-				rosterCriteria: {},
-			});
-			const listed = (await rnd.listManagedEvents({})).events;
-			expect(listed.find((item) => item.eventId === eventId)).toEqual({
-				eventId,
-				title: "RND listing fixture",
-				startsAt: "2026-12-01T10:00:00.000Z",
-				endsAt: "2026-12-01T11:00:00.000Z",
-				status: "DRAFT",
-				enabled: true,
-				opensAt: "2026-12-01T08:00:00.000Z",
-				closesAt: "2026-12-01T09:00:00.000Z",
-				capacity: 20,
-			});
-			expect(listed.map((item) => item.eventId)).not.toContain(otherId);
-			expect(
-				(await hco.listManagedEvents({})).events.map((item) => item.eventId),
-			).toEqual([otherId]);
-			expect(
-				(await hco.listManagedEvents({})).events.map((item) => item.eventId),
-			).not.toContain(ordinary.eventId);
-			const pageSize = 1;
-			expect(listed.length).toBeGreaterThan(2);
-			const idsAcrossPages: string[] = [];
-			for (let offset = 0; offset <= listed.length; offset += pageSize) {
-				const response = await rnd.listManagedEvents({
-					limit: pageSize,
-					offset,
-				});
-				expect(response.events).toEqual(
-					listed.slice(offset, offset + pageSize),
-				);
-				expect(response.hasMore).toBe(offset + pageSize < listed.length);
-				idsAcrossPages.push(...response.events.map((item) => item.eventId));
-			}
-			expect(idsAcrossPages).toEqual([...new Set(idsAcrossPages)].sort());
-			await rnd.configure({
-				eventId,
-				registration: { enabled: false, window: null, capacity: null },
-			});
-			expect(
-				(await rnd.listManagedEvents({})).events.find(
-					(item) => item.eventId === eventId,
-				),
-			).toMatchObject({
-				enabled: false,
-				opensAt: null,
-				closesAt: null,
-				capacity: null,
-			});
-			const colleague = caller("colleague").activity;
-			await db.$client.query(
-				"UPDATE sr_profiles SET department_code = 'HCO' WHERE user_id = $1",
-				[ids.colleague],
-			);
-			try {
-				const transferred = await colleague.listManagedEvents({});
-				expect(transferred.scope).toEqual({
-					accountId: ids.colleague,
-					departmentCode: "HCO",
-				});
-				expect(transferred.events.map((item) => item.eventId)).toEqual([
-					otherId,
-				]);
-			} finally {
-				await db.$client.query(
-					"UPDATE sr_profiles SET department_code = 'RND' WHERE user_id = $1",
-					[ids.colleague],
-				);
-			}
-		});
-
-		test("participant status is caller-scoped and participant writes fail closed without policy", async () => {
+		test("participant writes fail closed without policy", async () => {
 			const member = await participant("member");
 			const other = await participant("other");
 			const eventId = await publishedFixture(null);
@@ -442,9 +344,6 @@ test("the Activity integration target must be a dedicated, explicit loopback dat
 				await caller("owner").activity.create({ event, registration })
 			).eventId;
 			const missingId = randomUUID();
-			await expect(
-				caller().activity.getMyRegistration({ eventId }),
-			).rejects.toMatchObject({ code: "UNAUTHORIZED" });
 			await expect(
 				registerParticipant(db, member, eventId),
 			).rejects.toMatchObject({ code: "FORBIDDEN" });
@@ -480,44 +379,11 @@ test("the Activity integration target must be a dedicated, explicit loopback dat
 				status: "REGISTERED",
 				cancelledAt: null,
 			});
-			expect(
-				await caller("member").activity.getMyRegistration({ eventId }),
-			).toEqual(registered);
-			expect(
-				await caller("other").activity.getMyRegistration({ eventId }),
-			).toBeNull();
-			expect(
-				await caller("member").activity.getMyRegistration({
-					eventId: missingId,
-				}),
-			).toBeNull();
-			await expect(
-				caller("other").activity.getMyRegistration({
-					eventId,
-					userId: ids.member,
-				} as never),
-			).rejects.toMatchObject({ code: "BAD_REQUEST" });
-			await expect(
-				cancelParticipantRegistration(
-					db,
-					other,
-					eventId,
-					registered.registrationId,
-					approvedFixture,
-				),
-			).rejects.toMatchObject({ code: "NOT_FOUND" });
-			await expect(
-				cancelParticipantRegistration(
-					db,
-					member,
-					eventId,
-					registered.registrationId,
-				),
-			).rejects.toMatchObject({ code: "FORBIDDEN" });
 			await registerParticipant(db, other, eventId, approvedFixture);
-			expect(
-				await caller("owner").activity.getConfiguration({ eventId }),
-			).toMatchObject({ registrationCount: 2, remainingCapacity: null });
+			expect(await configuration(eventId)).toMatchObject({
+				registrationCount: 2,
+				remainingCapacity: null,
+			});
 			await expect(
 				registerParticipant(db, member, eventId, approvedFixture),
 			).rejects.toMatchObject({
@@ -532,119 +398,10 @@ test("the Activity integration target must be a dedicated, explicit loopback dat
 			).rejects.toMatchObject({ code: "23505" });
 		});
 
-		test("the department event report and complete CSV include active and cancelled records without identity identifiers", async () => {
-			const eventId = await publishedFixture(20);
-			const member = await participant("member");
-			const other = await participant("other");
-			const first = await registerParticipant(
-				db,
-				member,
-				eventId,
-				approvedFixture,
-			);
-			const second = await registerParticipant(
-				db,
-				other,
-				eventId,
-				approvedFixture,
-			);
-			await cancelParticipantRegistration(
-				db,
-				member,
-				eventId,
-				first.registrationId,
-				approvedFixture,
-			);
-			await expect(
-				caller("other").activity.getRegistrationReport({ eventId }),
-			).rejects.toMatchObject({ code: "FORBIDDEN" });
-			await expect(
-				caller("member").activity.exportRegistrationReport({ eventId }),
-			).rejects.toMatchObject({ code: "FORBIDDEN" });
-			await expect(
-				caller().activity.exportRegistrationReport({ eventId }),
-			).rejects.toMatchObject({ code: "UNAUTHORIZED" });
-			const owner = caller("owner").activity;
-			const report = await owner.getRegistrationReport({ eventId, limit: 1 });
-			expect(report).toMatchObject({
-				eventTitle: event.title,
-				totals: { active: 1, cancelled: 1 },
-				hasMore: true,
-			});
-			expect(report.participants).toHaveLength(1);
-			expect(report.participants[0]).not.toHaveProperty("userId");
-			const csv = (await owner.exportRegistrationReport({ eventId })).content;
-			expect(csv).toContain('"Pendaftar aktif","1"');
-			expect(csv).toContain('"Pendaftaran dibatalkan","1"');
-			expect(csv).toContain('"Synthetic SR","Dibatalkan"');
-			expect(csv).toContain('"Synthetic SR","Terdaftar"');
-			expect(csv).not.toContain(ids.member);
-			expect(csv).not.toContain(second.registrationId);
-		});
-
-		test("registration report and CSV apply the same authorized status filter", async () => {
-			const eventId = await publishedFixture(20);
-			const member = await participant("member");
-			const other = await participant("other");
-			const active = await registerParticipant(
-				db,
-				member,
-				eventId,
-				approvedFixture,
-			);
-			const cancelled = await registerParticipant(
-				db,
-				other,
-				eventId,
-				approvedFixture,
-			);
-			await cancelParticipantRegistration(
-				db,
-				other,
-				eventId,
-				cancelled.registrationId,
-				approvedFixture,
-			);
-			const owner = caller("owner").activity;
-			const input = { eventId, status: "CANCELLED" as const };
-			const filtered = await owner.getRegistrationReport({
-				...input,
-				limit: 1,
-			});
-			expect(filtered).toMatchObject({
-				status: "CANCELLED",
-				totals: { active: 1, cancelled: 1 },
-				hasMore: false,
-			});
-			expect(filtered.participants.map((row) => row.registrationId)).toEqual([
-				cancelled.registrationId,
-			]);
-			const registered = await owner.getRegistrationReport({
-				eventId,
-				status: "REGISTERED",
-			});
-			expect(registered.participants.map((row) => row.registrationId)).toEqual([
-				active.registrationId,
-			]);
-			const file = await owner.exportRegistrationReport(input);
-			expect(file.filename).toEndWith("-dibatalkan.csv");
-			expect(file.content).toContain('"Filter daftar peserta","Dibatalkan"');
-			expect(file.content).toContain('"Synthetic SR","Dibatalkan"');
-			expect(file.content).not.toContain('"Synthetic SR","Terdaftar"');
-			await expect(
-				caller("other").activity.exportRegistrationReport(input),
-			).rejects.toMatchObject({ code: "FORBIDDEN" });
-			await expect(
-				owner.getRegistrationReport({ ...input, status: "PENDING" } as never),
-			).rejects.toMatchObject({ code: "BAD_REQUEST" });
-		});
-
 		test("confirmation is an opt-in setting restricted to finite event quotas", async () => {
 			const eventId = await publishedFixture(20);
 			const owner = caller("owner").activity;
-			expect(
-				(await owner.getConfiguration({ eventId })).confirmationRequired,
-			).toBe(false);
+			expect((await configuration(eventId)).confirmationRequired).toBe(false);
 			const required = { ...registration, confirmationRequired: true };
 			await expect(
 				caller("other").activity.configure({ eventId, registration: required }),
@@ -662,9 +419,7 @@ test("the Activity integration target must be a dedicated, explicit loopback dat
 					[eventId],
 				),
 			).rejects.toMatchObject({ code: "23514" });
-			expect(
-				(await owner.getConfiguration({ eventId })).confirmationRequired,
-			).toBe(true);
+			expect((await configuration(eventId)).confirmationRequired).toBe(true);
 			const updated = await owner.configure({
 				eventId,
 				registration: {
@@ -682,9 +437,7 @@ test("the Activity integration target must be a dedicated, explicit loopback dat
 		test("waiting-list configuration is opt-in, scoped and retained by legacy saves", async () => {
 			const eventId = await publishedFixture(20);
 			const owner = caller("owner").activity;
-			expect(
-				(await owner.getConfiguration({ eventId })).waitingListEnabled,
-			).toBe(false);
+			expect((await configuration(eventId)).waitingListEnabled).toBe(false);
 			await expect(
 				caller("other").activity.configure({
 					eventId,
@@ -708,159 +461,6 @@ test("the Activity integration target must be a dedicated, explicit loopback dat
 			).toBe(false);
 		});
 
-		test("KADEP manages configuration-only classes within the authorized event", async () => {
-			const first = await publishedFixture(null);
-			const second = await publishedFixture(null);
-			const owner = caller("owner").activity;
-			await owner.saveRegistrationSession({
-				eventId: first,
-				session: { name: "Responsi A", capacity: 12 },
-			});
-			await owner.saveRegistrationSession({
-				eventId: first,
-				session: { name: "Responsi B", capacity: null },
-			});
-			const page = await owner.listRegistrationSessions({
-				eventId: first,
-				limit: 1,
-			});
-			expect(page.hasMore).toBe(true);
-			const sessionId = page.sessions[0]?.id;
-			if (!sessionId) throw new Error("Expected a configured session");
-			await expect(
-				owner.saveRegistrationSession({
-					eventId: second,
-					session: { sessionId, name: "Moved", capacity: 10 },
-				}),
-			).rejects.toMatchObject({ code: "NOT_FOUND" });
-			await expect(
-				caller("other").activity.listRegistrationSessions({ eventId: first }),
-			).rejects.toMatchObject({ code: "FORBIDDEN" });
-			await expect(
-				caller("member").activity.saveRegistrationSession({
-					eventId: first,
-					session: { name: "Denied", capacity: null },
-				}),
-			).rejects.toMatchObject({ code: "FORBIDDEN" });
-			await expect(
-				owner.saveRegistrationSession({
-					eventId: first,
-					session: { name: "Invalid", capacity: 0 },
-				}),
-			).rejects.toMatchObject({ code: "BAD_REQUEST" });
-			await owner.saveRegistrationSession({
-				eventId: first,
-				session: { sessionId, name: "Updated session", capacity: 32 },
-			});
-			expect(
-				(await owner.listRegistrationSessions({ eventId: first, limit: 1 }))
-					.sessions,
-			).toEqual([{ id: sessionId, name: "Updated session", capacity: 32 }]);
-			expect(
-				(await owner.getConfiguration({ eventId: first })).registrationCount,
-			).toBe(0);
-		});
-
-		test("personal registration detail verifies attempt ownership and rechecks Events visibility", async () => {
-			const eventId = await publishedFixture(null);
-			const member = await participant("member");
-			const registration = await registerParticipant(
-				db,
-				member,
-				eventId,
-				approvedFixture,
-			);
-			const input = { registrationId: registration.registrationId };
-			const detail = caller("member").activity.getMyRegistrationDetail;
-			await expect(
-				caller().activity.getMyRegistrationDetail(input),
-			).rejects.toMatchObject({ code: "UNAUTHORIZED" });
-			await expect(
-				caller("other").activity.getMyRegistrationDetail(input),
-			).rejects.toMatchObject({ code: "NOT_FOUND" });
-			await expect(
-				detail({ ...input, userId: ids.member } as never),
-			).rejects.toMatchObject({ code: "BAD_REQUEST" });
-			expect(await detail(input)).toMatchObject({
-				accountId: ids.member,
-				event: {
-					title: event.title,
-					startsAt: new Date(event.startsAt).toISOString(),
-				},
-				registration: {
-					registrationId: registration.registrationId,
-					status: "REGISTERED",
-				},
-			});
-			await cancelParticipantRegistration(
-				db,
-				member,
-				eventId,
-				registration.registrationId,
-				approvedFixture,
-			);
-			await db.$client.query(
-				"UPDATE events SET visibility = 'HIDDEN' WHERE id = $1",
-				[eventId],
-			);
-			const hidden = await detail(input);
-			expect(hidden.event).toBeNull();
-			expect(hidden.registration.status).toBe("CANCELLED");
-			expect(hidden.registration).not.toHaveProperty("eventId");
-		});
-
-		test("personal registration history pages only caller records and hides restricted event metadata", async () => {
-			const member = await participant("member");
-			const hidden = await publishedFixture(null);
-			const visible = await publishedFixture(null);
-			const first = await registerParticipant(
-				db,
-				member,
-				visible,
-				approvedFixture,
-			);
-			const second = await registerParticipant(
-				db,
-				member,
-				hidden,
-				approvedFixture,
-			);
-			await db.$client.query(
-				"UPDATE events SET visibility = 'HIDDEN' WHERE id = $1",
-				[hidden],
-			);
-			await expect(
-				caller().activity.myRegistrationHistory({}),
-			).rejects.toMatchObject({ code: "UNAUTHORIZED" });
-			await expect(
-				caller("member").activity.myRegistrationHistory({
-					userId: ids.other,
-				} as never),
-			).rejects.toMatchObject({ code: "BAD_REQUEST" });
-			const page = await caller("member").activity.myRegistrationHistory({
-				limit: 1,
-			});
-			const next = await caller("member").activity.myRegistrationHistory({
-				limit: 1,
-				offset: 1,
-			});
-			expect(page.accountId).toBe(ids.member);
-			expect(page.hasMore).toBe(true);
-			expect(page.registrations[0]).toMatchObject({
-				registrationId: second.registrationId,
-				eventTitle: null,
-			});
-			expect(page.registrations[0]).not.toHaveProperty("eventId");
-			expect(next.registrations[0]).toMatchObject({
-				registrationId: first.registrationId,
-				eventTitle: event.title,
-			});
-			const outsider = await caller("colleague").activity.myRegistrationHistory(
-				{},
-			);
-			expect(outsider.registrations).toEqual([]);
-		});
-
 		test("independent transactions cannot overbook the final slot or reduce capacity below the active count", async () => {
 			const member = await participant("member");
 			const other = await participant("other");
@@ -877,9 +477,7 @@ test("the Activity integration target must be a dedicated, explicit loopback dat
 			).toMatchObject({
 				reason: { code: "CONFLICT", message: "REGISTRATION_FULL" },
 			});
-			expect(
-				await caller("owner").activity.getConfiguration({ eventId: finalSlot }),
-			).toMatchObject({
+			expect(await configuration(finalSlot)).toMatchObject({
 				enabled: true,
 				registrationCount: 1,
 				remainingCapacity: 0,
@@ -926,9 +524,7 @@ test("the Activity integration target must be a dedicated, explicit loopback dat
 			expect(race.find((result) => result.status === "rejected")).toMatchObject(
 				{ reason: { code: "CONFLICT" } },
 			);
-			const current = await caller("owner").activity.getConfiguration({
-				eventId,
-			});
+			const current = await configuration(eventId);
 			expect(current.registrationCount).toBe(current.capacity ?? -1);
 			expect(current.remainingCapacity).toBe(0);
 			if (current.capacity === 1) {
@@ -947,18 +543,14 @@ test("the Activity integration target must be a dedicated, explicit loopback dat
 					status: "rejected",
 					reason: { message: "CAPACITY_BELOW_REGISTRATIONS" },
 				});
-			expect(
-				await caller("owner").activity.getConfiguration({ eventId }),
-			).toMatchObject({
+			expect(await configuration(eventId)).toMatchObject({
 				capacity: 2,
 				registrationCount: 2,
 				remainingCapacity: 0,
 			});
 		});
 
-		test("cancellation releases one slot under contention, retains history and rolls back failed writes", async () => {
-			const member = await participant("member");
-			const other = await participant("other");
+		test("a rolled back registration leaves its slot free and history protects its rows", async () => {
 			const eventId = await publishedFixture(1);
 			await expect(
 				db.transaction(async (tx) => {
@@ -973,74 +565,16 @@ test("the Activity integration target must be a dedicated, explicit loopback dat
 					throw Error("Synthetic rollback");
 				}),
 			).rejects.toThrow("Synthetic rollback");
-			expect(
-				await caller("owner").activity.getConfiguration({ eventId }),
-			).toMatchObject({
+			expect(await configuration(eventId)).toMatchObject({
 				registrationCount: 0,
 				remainingCapacity: 1,
 			});
-			const registered = await registerParticipant(
+			await registerParticipant(
 				db,
-				member,
+				await participant("member"),
 				eventId,
 				approvedFixture,
 			);
-			const cancel = () =>
-				cancelParticipantRegistration(
-					db,
-					member,
-					eventId,
-					registered.registrationId,
-					approvedFixture,
-				);
-			const [first, second, attempt] = await Promise.allSettled([
-				cancel(),
-				cancel(),
-				registerParticipant(db, other, eventId, approvedFixture),
-			]);
-			expect(
-				[first, second].filter((result) => result.status === "fulfilled"),
-			).toHaveLength(1);
-			expect(
-				[first, second].find((result) => result.status === "rejected"),
-			).toMatchObject({
-				reason: { code: "CONFLICT", message: "REGISTRATION_NOT_ACTIVE" },
-			});
-			if (attempt.status === "rejected") {
-				expect(attempt.reason).toMatchObject({
-					code: "CONFLICT",
-					message: "REGISTRATION_FULL",
-				});
-				await registerParticipant(db, other, eventId, approvedFixture);
-			}
-			const cancelled = await caller("member").activity.getMyRegistration({
-				eventId,
-			});
-			expect(cancelled).toMatchObject({
-				registrationId: registered.registrationId,
-				status: "CANCELLED",
-				registeredAt: registered.registeredAt,
-				cancelledAt: expect.any(String),
-			});
-			expect(
-				await caller("other").activity.getMyRegistration({ eventId }),
-			).toMatchObject({ status: "REGISTERED" });
-			expect(
-				await caller("owner").activity.getConfiguration({ eventId }),
-			).toMatchObject({
-				registrationCount: 1,
-				remainingCapacity: 0,
-			});
-			const rls = await db.$client.query(
-				"SELECT relrowsecurity, (SELECT count(*)::int FROM pg_policies WHERE schemaname='public' AND tablename='activity_registrations') policy_count FROM pg_class WHERE oid='public.activity_registrations'::regclass",
-			);
-			expect(rls.rows).toEqual([{ relrowsecurity: true, policy_count: 0 }]);
-			await expect(
-				db.$client.query(
-					"UPDATE activity_registrations SET cancelled_at = registered_at - interval '1 second' WHERE id = $1",
-					[registered.registrationId],
-				),
-			).rejects.toMatchObject({ code: "23514" });
 			await expect(
 				db.$client.query(
 					"DELETE FROM activity_registration_configs WHERE event_id = $1",
@@ -1050,33 +584,6 @@ test("the Activity integration target must be a dedicated, explicit loopback dat
 				code: "23503",
 				table: "activity_registrations",
 			});
-			const historyUser = randomUUID();
-			await expect(
-				db.transaction(async (tx) => {
-					await tx.execute(
-						sql`INSERT INTO "user"(id,name,email) VALUES (${historyUser}, 'Synthetic history', 'history@activity.invalid')`,
-					);
-					await tx.execute(
-						sql`INSERT INTO activity_registrations(event_id,user_id,registered_at,cancelled_at) VALUES (${eventId}, ${historyUser}, now(), now())`,
-					);
-					await tx.execute(sql`DELETE FROM "user" WHERE id = ${historyUser}`);
-				}),
-			).rejects.toMatchObject({
-				cause: { code: "23503", table: "activity_registrations" },
-			});
-			await expect(
-				db.transaction(async (tx) => {
-					await tx.execute(
-						sql`DELETE FROM attendance_sessions WHERE internal_event_id = ${eventId}`,
-					);
-					await tx.execute(sql`DELETE FROM events WHERE id = ${eventId}`);
-				}),
-			).rejects.toMatchObject({
-				cause: { code: "23503", table: "activity_registrations" },
-			});
-			expect(
-				await caller("member").activity.getMyRegistration({ eventId }),
-			).toEqual(cancelled);
 		});
 	},
 );

@@ -16,10 +16,6 @@ export function canCreateViolation(identity: Identity) {
 	return canAccessPersonalSr(identity) || hasSuperadminPrivilege(identity);
 }
 
-export function canSelectViolationBuilding(identity: Identity) {
-	return hasSuperadminPrivilege(identity);
-}
-
 // Only an SR reporter owns a report; non-superadmin SYSTEM_ADMIN cannot mutate it.
 export function canMutateViolation(identity: Identity, reporterUserId: string) {
 	return (

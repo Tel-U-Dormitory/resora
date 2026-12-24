@@ -2,11 +2,11 @@ import { expect, test } from "bun:test";
 import type { ActiveIdentity } from "@resora/auth/sr-access";
 import { canManageCms } from "../identity/identity.public";
 import {
-	cmsCreateContentSchema,
 	cmsPublicListSchema,
 	cmsPublicSlugSchema,
+	saveContentSchema,
 } from "./cms.contracts";
-import { createCmsSlug } from "./cms.service";
+import { slugFromTitle } from "./cms-content";
 import {
 	collectDesiredMediaIds,
 	planPublicMediaReconciliation,
@@ -49,58 +49,6 @@ test("CMS editor policy: every MEDIA position and SUPERADMIN; others denied", ()
 			mustChangePassword: false,
 			isSuperadmin: false,
 		} as ActiveIdentity),
-	).toBe(false);
-});
-
-test("slugs are URL-safe, ASCII and carry a random suffix", () => {
-	expect(createCmsSlug("Prestasi Mahasiswa: Juara 1 Lomba!", "abc234")).toBe(
-		"prestasi-mahasiswa-juara-1-lomba-abc234",
-	);
-	expect(createCmsSlug("Kegiatan Café Ñoño", "x")).toBe("kegiatan-cafe-nono-x");
-	expect(createCmsSlug("!!!", "x")).toBe("konten-x");
-	const slug = createCmsSlug("a".repeat(300));
-	expect(cmsPublicSlugSchema.safeParse(slug).success).toBe(true);
-	expect(slug.length).toBeLessThanOrEqual(87);
-});
-
-test("content contract enforces section/category pairing and unique media", () => {
-	const base = { title: "Judul", summary: null, body: "Isi" };
-	expect(
-		cmsCreateContentSchema.safeParse({
-			...base,
-			section: "ARTIKEL",
-			category: null,
-		}).success,
-	).toBe(false);
-	expect(
-		cmsCreateContentSchema.safeParse({
-			...base,
-			section: "PRESTASI",
-			category: "BERITA",
-		}).success,
-	).toBe(false);
-	expect(
-		cmsCreateContentSchema.safeParse({
-			...base,
-			section: "PRESTASI",
-			category: null,
-		}).success,
-	).toBe(true);
-	const id = "00000000-0000-4000-8000-000000000001";
-	expect(
-		cmsCreateContentSchema.safeParse({
-			...base,
-			section: "ARTIKEL",
-			category: "BERITA",
-			media: [{ mediaId: id }, { mediaId: id }],
-		}).success,
-	).toBe(false);
-	expect(
-		cmsCreateContentSchema.safeParse({
-			...base,
-			section: "ARTIKEL",
-			category: "TIDAK_ADA",
-		}).success,
 	).toBe(false);
 });
 
@@ -187,4 +135,48 @@ test("collectDesiredMediaIds deduplicates media across multiple public consumers
 		async () => ["m-shared", "m-tour-1"],
 	]);
 	expect(ids.sort()).toEqual(["m-1", "m-shared", "m-tour-1"]);
+});
+
+test("alamat konten dibuat dari judul dan selalu sah", () => {
+	expect(slugFromTitle("Prestasi Mahasiswa: Juara 1 Lomba!")).toBe(
+		"prestasi-mahasiswa-juara-1-lomba",
+	);
+	expect(slugFromTitle("Kegiatan Café Ñoño")).toBe("kegiatan-cafe-nono");
+	expect(slugFromTitle("!!!")).toBe("konten");
+	expect(
+		cmsPublicSlugSchema.safeParse(slugFromTitle("a ".repeat(150))).success,
+	).toBe(true);
+});
+
+test("isi konten: jenis dikenal, foto tidak ganda, kegiatan wajib bertanggal", () => {
+	const media = "00000000-0000-4000-8000-000000000001";
+	const sah = (ubah: object) =>
+		saveContentSchema.safeParse({
+			terbit: false,
+			jenis: "BERITA",
+			judul: "Judul",
+			ringkasan: "",
+			isi: "Isi",
+			foto: [],
+			video: [],
+			mulai: null,
+			...ubah,
+		}).success;
+	expect(sah({})).toBe(true);
+	expect(sah({ jenis: "TIDAK_ADA" })).toBe(false);
+	expect(sah({ jenis: "KEGIATAN" })).toBe(false);
+	expect(sah({ jenis: "KEGIATAN", mulai: "2026-12-15T12:00:00Z" })).toBe(true);
+	expect(
+		sah({
+			foto: [
+				{ media, alt: "" },
+				{ media, alt: "" },
+			],
+		}),
+	).toBe(false);
+	const video = { kode: "dQw4w9WgXcQ", media: null, judul: "", ket: "" };
+	expect(sah({ video: [video, video, video] })).toBe(true);
+	expect(sah({ video: [video, video, video, video] })).toBe(false);
+	expect(sah({ video: [{ ...video, media }] })).toBe(false);
+	expect(sah({ video: [{ ...video, kode: "<script>" }] })).toBe(false);
 });

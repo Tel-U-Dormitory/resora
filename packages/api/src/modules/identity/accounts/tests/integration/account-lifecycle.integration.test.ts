@@ -10,6 +10,7 @@ import { account, rateLimit, session, user } from "@resora/db/schema/auth";
 import { eventParticipants } from "@resora/db/schema/events";
 import {
 	accountAuditLogs,
+	buildings,
 	srPeriodMemberships,
 	srPeriods,
 	systemPrivileges,
@@ -189,7 +190,7 @@ test("lifecycle scratch guard and calendar-date validation", () => {
 					.from(srPeriodMemberships)
 					.where(eq(srPeriodMemberships.userId, sr.userId)),
 			).toHaveLength(2);
-			const snapshot = await caller.identity.accountSnapshot();
+			const snapshot = await caller.identity.listAccounts({});
 			expect(snapshot.accounts[0]?.periods).toHaveLength(2);
 			expect(snapshot.accounts[0]?.tenureStatus).toBe("ACTIVE");
 		});
@@ -352,7 +353,9 @@ test("lifecycle scratch guard and calendar-date validation", () => {
 				authConfig: config,
 				session: { user: { id: sr.userId } } as never,
 			});
-			expect(await resident.identity.profile()).toMatchObject({ nim: sr.nim });
+			expect(await resident.identity.myProfile()).toMatchObject({
+				username: sr.nim,
+			});
 			const event = await caller.attendance.create({
 				title: "Synthetic tenure history",
 				startsAt: "2026-01-01T00:00:00Z",
@@ -390,7 +393,7 @@ test("lifecycle scratch guard and calendar-date validation", () => {
 			expect(
 				(await request("get-session", undefined, activeCookie)).status,
 			).toBe(401);
-			await expectRejected(resident.identity.profile(), {
+			await expectRejected(resident.identity.myProfile(), {
 				code: "UNAUTHORIZED",
 			});
 			expect(await getActiveIdentity(db, sr.userId)).toBeNull();
@@ -655,9 +658,9 @@ test("lifecycle scratch guard and calendar-date validation", () => {
 			});
 		}
 		async function maintenanceInput(userId: string) {
-			const row = (await caller.identity.accountSnapshot()).accounts.find(
-				(a) => a.userId === userId,
-			);
+			const row = (
+				await caller.identity.listAccounts({ pageSize: 50 })
+			).accounts.find((a) => a.userId === userId);
 			if (!row) throw new Error("Missing synthetic account");
 			return {
 				userId,
@@ -730,6 +733,10 @@ test("lifecycle scratch guard and calendar-date validation", () => {
 					.from(srPeriodMemberships)
 					.where(eq(srPeriodMemberships.userId, resident.userId)),
 			).toEqual(beforeMemberships);
+			const [buildingB] = await db
+				.select({ id: buildings.id })
+				.from(buildings)
+				.where(eq(buildings.code, "B"));
 			const logs = await db
 				.select()
 				.from(accountAuditLogs)
@@ -738,7 +745,10 @@ test("lifecycle scratch guard and calendar-date validation", () => {
 				logs.find((log) => log.action === "ACCOUNT_UPDATED")?.details,
 			).toMatchObject({
 				before: { name: input.name, email: input.email },
-				after: { name: "Updated synthetic resident", buildingCode: "B" },
+				after: {
+					name: "Updated synthetic resident",
+					buildingId: buildingB?.id,
+				},
 			});
 			await expectRejected(
 				caller.identity.updateAccount({ ...input, name: "Stale overwrite" }),

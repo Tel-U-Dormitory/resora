@@ -4,13 +4,15 @@ import { TRPCError } from "@trpc/server";
 import { sql } from "drizzle-orm";
 
 const capacityPerKind = 10_000;
+/** Permintaan per menit dari satu alamat IP; peserta kegiatan bisa memakai Wi-Fi yang sama. */
+const LIMITS = { read: 60, submit: 20, register: 60 };
 
 export async function enforcePublicFormLimit(
 	db: Database,
-	kind: "read" | "submit",
+	kind: keyof typeof LIMITS,
 	clientIp: string | undefined,
 ) {
-	const limit = kind === "read" ? 60 : 20;
+	const limit = LIMITS[kind];
 	const clientKey = clientIp ? sql`host(${clientIp}::inet)` : sql`'unknown'`;
 	const table = publicFormRateLimits;
 	let allowed: boolean;

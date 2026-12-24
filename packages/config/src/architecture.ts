@@ -119,7 +119,7 @@ const crossOwnerReads = new Set(["packages/auth/src/sr-access.ts#dt"]);
 function toServerEntry(specifier: string) {
 	return /(?:^|\/)server(?:\.ts)?$/.test(specifier);
 }
-const tableOwners: Record<string, string> = {
+export const tableOwners: Record<string, string> = {
 	activity_registration_configs: "activity",
 	activity_registrations: "activity",
 	activity_registration_sessions: "activity",
@@ -139,6 +139,13 @@ const tableOwners: Record<string, string> = {
 	aspiration_notes: "aspiration",
 	aspiration_audits: "aspiration",
 	aspiration_submission_counters: "aspiration",
+	guest_events: "guest-event",
+	guest_participants: "guest-event",
+	guest_participant_audits: "guest-event",
+	daily_log_posts: "daily-log",
+	daily_log_post_photos: "daily-log",
+	daily_log_post_likes: "daily-log",
+	daily_log_post_comments: "daily-log",
 	daily_logs: "daily-log",
 	daily_log_media: "daily-log",
 	daily_log_upload_intents: "daily-log",

@@ -18,10 +18,7 @@ import {
 } from "../../modules/dt/dt.public";
 
 import * as eventOperations from "../../modules/events/events.public";
-import {
-	isDtScopedCriteria,
-	visibilityActions,
-} from "../../modules/events/events.public";
+import { isDtScopedCriteria } from "../../modules/events/events.public";
 import {
 	canAccessPersonalDt,
 	canAccessPersonalSr,
@@ -31,12 +28,7 @@ import {
 	getActiveSrDirectory,
 	hasSuperadminPrivilege,
 } from "../../modules/identity/identity.public";
-import {
-	advancedEditMode,
-	draftDeletionBlocker,
-	operator,
-	readEventContext,
-} from "./context";
+import { draftDeletionBlocker, operator, readEventContext } from "./context";
 
 export async function listEvents(
 	db: Database,
@@ -230,13 +222,9 @@ export async function readEventDetail(
 			canManageEventScoring(identity) && row.event.status !== "DRAFT",
 		administration: hasSuperadminPrivilege(identity)
 			? {
-					visibilityActions: visibilityActions(row.event, row.session),
 					canDeleteDraft: deletionBlockedReason === null,
 					deletionBlockedReason,
 				}
-			: null,
-		advancedEditMode: hasSuperadminPrivilege(identity)
-			? await advancedEditMode(db, row.event, row.session)
 			: null,
 		event: {
 			...row.event,

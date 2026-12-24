@@ -42,13 +42,13 @@ export default function () {
 	success.add(0);
 	httpErrors.add(0);
 	networkFailures.add(0);
-	const response = http.get("https://resora.telkomdormitory.com/login", {
+	const response = http.get("https://resora.telkomdormitory.com/masuk", {
 		redirects: 0,
 		timeout: "15s",
 		tags: { name: "RESORA_PUBLIC_LOGIN_SMOKE" },
 	});
 	latency.add(response.timings.duration);
-	check(response, { "public /login HTTP 200": (r) => r.status === 200 });
+	check(response, { "public /masuk HTTP 200": (r) => r.status === 200 });
 	if (response.status === 200) success.add(1);
 	else if (response.status === 0) networkFailures.add(1);
 	else httpErrors.add(1); // Includes redirects; never follow them to another target.

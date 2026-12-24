@@ -211,7 +211,7 @@ async function rejected(operation: Promise<unknown>, code: string) {
 					body: JSON.stringify(body),
 				}),
 			);
-		const rpc = (cookie?: string, path = "privateData") =>
+		const rpc = (cookie?: string, path = "identity.profilePhotos") =>
 			fetch(`${base}/trpc/${path}`, { headers: cookie ? { cookie } : {} });
 
 		beforeAll(async () => {
@@ -335,6 +335,8 @@ async function rejected(operation: Promise<unknown>, code: string) {
 					password: temporary,
 				}),
 			).toBe(true);
+			// CSV hanya membuat akun; periode menjabat diberikan admin sesudahnya.
+			await assignSyntheticSrTenure(db, [identity.id]);
 			const login = await fetch(`${base}/api/auth/sign-in/username`, {
 				method: "POST",
 				headers: {

@@ -17,7 +17,6 @@ import {
 	eventAssignment,
 	filterRecapParticipants,
 	nonCommitteeLabel,
-	recapFilterOptions,
 } from "../attendance.contracts";
 import { manualCorrect, manualInsert } from "../manual-attendance";
 import { auditHistory, exportCsv, ownHistory, recap } from "../reporting";
@@ -544,16 +543,6 @@ test("Phase 4 snapshot filters combine division, position, participant type and 
 		isCommitteeMember: false,
 		position: "",
 	});
-	expect(recapFilterOptions(event, rows)).toEqual({
-		divisions: [
-			{ value: "Acara", label: "Acara" },
-			{ value: "Konsumsi", label: "Konsumsi" },
-		],
-		positions: [
-			{ value: "PIC1", label: "PIC / Ketua Pelaksana" },
-			{ value: "SEKRE", label: "Sekretaris" },
-		],
-	});
 	expect(filterRecapParticipants(event, rows)).toEqual([...rows]);
 	expect(rows).toHaveLength(3);
 });
@@ -590,9 +579,6 @@ test("Phase 4 legacy SR mapping and filters use structural snapshots and never c
 			search: "0002",
 		}),
 	).toEqual([rows[1]]);
-	expect(
-		recapFilterOptions({}, rows).positions.map((row) => row.value),
-	).toEqual(["ANGGOTA", "KETUM"]);
 });
 
 test("Phase 4 recap authorization permits HCO and valid SUPERADMIN but never committee-only titles or ordinary SR", async () => {

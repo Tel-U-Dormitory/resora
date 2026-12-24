@@ -1,27 +1,21 @@
 import type { Database, DatabaseTransaction } from "@resora/db";
-import { type ActiveDtCandidate, readActiveDtDirectory } from "./dt.service";
+import { type ActiveDtCandidate, readActiveDtDirectory } from "./dt-directory";
 
-export type { ActiveDtCandidate, EnrichedDtMembership } from "./dt.service";
 export {
-	activateDtMembership,
-	adminCreateDtAccount,
-	archiveDtMembership,
-	endDtMembership,
-	extendDtPeriod,
-	getActiveDtMembershipsForUser,
-	getAllDtUserIds,
-	getDtMembershipCore,
-	getDtReferences,
-	getLatestDtMembershipsByUserIds,
-	getOwnDtMembershipRecords,
-	listDtMembers,
-	registerDtCandidate,
-	rejectDtCandidate,
-	resetDtPassword,
-	syncAdminDtBuildingAssignment,
-	updateDtAssignment,
+	activateMember,
+	archiveMember,
+	assignMember,
+	endMember,
+	extendMember,
+	listMembers,
+	moveMemberBuilding,
+	ownMembership,
+	readMemberBuildings,
+	rejectCandidate,
+	resetMemberPassword,
+	saveCandidate,
 } from "./dt.service";
-export { authorizeDtManager, authorizeDtPersonal } from "./dt-policy";
+export { type ActiveDtCandidate, getAllDtUserIds } from "./dt-directory";
 
 export async function getActiveDtDirectory(
 	db: Database | DatabaseTransaction,

@@ -24,6 +24,7 @@ export type DtMembershipStatus = (typeof dtMembershipStatuses)[number];
 
 export const dtAuditActions = [
 	"CANDIDATE_REGISTERED",
+	"CANDIDATE_UPDATED",
 	"MEMBERSHIP_ACTIVATED",
 	"MEMBERSHIP_REJECTED",
 	"PERIOD_EXTENDED",
@@ -163,7 +164,7 @@ export const dtAudits = pgTable(
 	(t) => [
 		check(
 			"dt_audits_action_valid",
-			sql`${t.action} IN ('CANDIDATE_REGISTERED', 'MEMBERSHIP_ACTIVATED', 'MEMBERSHIP_REJECTED', 'PERIOD_EXTENDED', 'MEMBERSHIP_ENDED', 'MEMBERSHIP_ARCHIVED', 'ASSIGNMENT_UPDATED', 'PASSWORD_RESET')`,
+			sql`${t.action} IN ('CANDIDATE_REGISTERED', 'CANDIDATE_UPDATED', 'MEMBERSHIP_ACTIVATED', 'MEMBERSHIP_REJECTED', 'PERIOD_EXTENDED', 'MEMBERSHIP_ENDED', 'MEMBERSHIP_ARCHIVED', 'ASSIGNMENT_UPDATED', 'PASSWORD_RESET')`,
 		),
 		check("dt_audits_reason_nonblank", sql`length(btrim(${t.reason})) > 0`),
 		check(

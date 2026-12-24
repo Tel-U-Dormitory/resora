@@ -35,12 +35,23 @@ export const togglePositionCatalogSchema = z
 	.strict();
 
 export const committeeIdSchema = z.object({ committeeId: z.uuid() }).strict();
+export const committeeEventCategorySchema = z.enum([
+	"ANNUAL",
+	"MONTHLY",
+	"WEEKLY",
+]);
+/** Pedoman §8: null = follow the category default. */
+const bonusSchema = z.number().finite().min(0).max(100).nullable();
 export const committeeFieldsSchema = z
 	.object({
 		name,
 		description: z.string().trim().max(2000).default(""),
 	})
 	.strict();
+export const createCommitteeSchema = committeeFieldsSchema.extend({
+	eventCategory: committeeEventCategorySchema.nullable().optional(),
+	picBonus: bonusSchema.optional(),
+});
 export const updateCommitteeSchema = committeeFieldsSchema.extend({
 	committeeId: z.uuid(),
 });
@@ -51,11 +62,27 @@ export const listCommitteesSchema = z
 		offset: z.number().int().min(0).max(100000).default(0),
 	})
 	.strict();
-export const divisionSchema = committeeIdSchema.extend({ name });
+export const divisionSchema = committeeIdSchema.extend({
+	name,
+	kadivBonus: bonusSchema.optional(),
+});
 export const divisionIdSchema = committeeIdSchema.extend({
 	divisionId: z.uuid(),
 });
 export const updateDivisionSchema = divisionIdSchema.extend({ name });
+export const updateCommitteeBonusSchema = committeeIdSchema.extend({
+	eventCategory: committeeEventCategorySchema.nullable().optional(),
+	mainEventId: z.uuid().nullable().optional(),
+	picBonus: bonusSchema.optional(),
+	divisions: z
+		.array(z.object({ divisionId: z.uuid(), kadivBonus: bonusSchema }).strict())
+		.max(100)
+		.refine(
+			(rows) => new Set(rows.map((row) => row.divisionId)).size === rows.length,
+			"Duplicate division IDs",
+		)
+		.default([]),
+});
 export const memberIdSchema = committeeIdSchema.extend({
 	userId: z.string().min(1).max(128),
 });

@@ -99,7 +99,10 @@ test("auth integration guard rejects remote and ordinary application targets", (
 			expect(Boolean(sessionCookie)).toBe(true);
 			return sessionCookie;
 		};
-		const rpc = async (sessionCookie?: string, path = "privateData") => {
+		const rpc = async (
+			sessionCookie?: string,
+			path = "identity.profilePhotos",
+		) => {
 			const response = await fetch(`${base}/trpc/${path}`, {
 				headers: sessionCookie ? { cookie: sessionCookie } : {},
 			});
@@ -109,7 +112,7 @@ test("auth integration guard rejects remote and ordinary application targets", (
 					result: {
 						data: {
 							mustChangePassword?: boolean;
-							user?: { nim: string };
+							nim?: string | null;
 						} | null;
 					};
 				},
@@ -241,21 +244,9 @@ test("auth integration guard rejects remote and ordinary application targets", (
 			const sessionCookie = cookie(response);
 			const protectedData = await rpc(sessionCookie);
 			expect(protectedData.status).toBe(200);
-			expect(protectedData.body.result.data?.user?.nim).toBe(nims[0]);
 			const status = await rpc(sessionCookie, "identity.session");
 			expect(status.body.result.data?.mustChangePassword).toBe(false);
-			expect(Object.keys(status.body.result.data ?? {}).sort()).toEqual([
-				"actor",
-				"canManageInternalAttendanceManually",
-				"canManageInternalEvents",
-				"canOperateGeneralActivity",
-				"isSuperadmin",
-				"mustChangePassword",
-				"name",
-				"nim",
-				"requiresPasswordChange",
-				"userId",
-			]);
+			expect(status.body.result.data?.nim).toBe(nims[0]);
 		});
 		test("wrong password and unknown NIM return the same safe denial", async () => {
 			const wrongPassword = randomBytes(24).toString("hex");

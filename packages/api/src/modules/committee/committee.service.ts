@@ -7,12 +7,13 @@ import {
 	committees,
 } from "@resora/db/schema/committee";
 import { TRPCError } from "@trpc/server";
-import { and, asc, count, desc, eq, ilike, inArray, sql } from "drizzle-orm";
+import { and, asc, count, eq, ilike, inArray, sql } from "drizzle-orm";
 import type { z } from "zod";
+import { notifyAttendanceDataChanged } from "../../utils/cache-invalidation";
 import { escapeLike } from "../../utils/database";
 import { getActiveDtCandidate, getActiveDtDirectory } from "../dt/dt.public";
+import { countEventsByCommittee } from "../events/events.public";
 import {
-	canAccessPersonalDt,
 	canAccessPersonalSr,
 	canManageCommittee,
 	canManageInternalEvent,
@@ -21,12 +22,21 @@ import {
 	getActiveSrDirectory,
 	getLiveOperationalIdentity,
 	getMemberIdentities,
-	readOperationalIdentity,
 } from "../identity/identity.public";
+import {
+	DEFAULT_POSITION_BONUS,
+	resolvePositionBonus,
+} from "./committee.bonus";
+import {
+	assertCanEditBonus,
+	readCommitteeMainEvent,
+	recordBonusChange,
+} from "./committee.bonus.service";
 import { readCommitteePositionCatalog } from "./committee.public";
 import type {
 	addMembersSchema,
 	committeeFieldsSchema,
+	createCommitteeSchema,
 	listCommitteesSchema,
 	memberSchema,
 	togglePositionCatalogSchema,
@@ -54,6 +64,8 @@ async function lockedCommittee(
 			id: committees.id,
 			name: committees.name,
 			description: committees.description,
+			eventCategory: committees.eventCategory,
+			picBonus: committees.picBonus,
 			createdAt: committees.createdAt,
 			updatedAt: committees.updatedAt,
 		})
@@ -75,7 +87,7 @@ async function write<T>(
 ) {
 	authorize(identity, true);
 	try {
-		return await db.transaction(async (tx) => {
+		const result = await db.transaction(async (tx) => {
 			if (committeeId) await lockedCommittee(tx, committeeId, "update");
 			authorize(await getLiveOperationalIdentity(tx, identity.userId), true);
 			const result = await action(tx);
@@ -86,6 +98,9 @@ async function write<T>(
 					.where(eq(committees.id, committeeId));
 			return result;
 		});
+		// Position holders decide the position bonus in the Evaluation recap.
+		if (committeeId) notifyAttendanceDataChanged();
+		return result;
 	} catch (error) {
 		if (error instanceof TRPCError) throw error;
 		const failure = error as { code?: string; cause?: { code?: string } };
@@ -133,7 +148,41 @@ export async function listCommittees(
 		.select({ count: count() })
 		.from(committees)
 		.where(filter);
-	return { committees: rows, total: total?.count ?? 0 };
+	// Status kartu daftar: anggota yang tidak lagi aktif & kegiatan pemakai.
+	const ids = rows.map((row) => row.id);
+	const [memberRows, eventCounts, srDirectory, dtDirectory] = await Promise.all(
+		[
+			ids.length
+				? db
+						.select({
+							committeeId: committeeMembers.committeeId,
+							userId: committeeMembers.userId,
+						})
+						.from(committeeMembers)
+						.where(inArray(committeeMembers.committeeId, ids))
+				: Promise.resolve([]),
+			countEventsByCommittee(db, ids),
+			getActiveSrDirectory(db),
+			getActiveDtDirectory(db),
+		],
+	);
+	const eligibleIds = new Set([
+		...srDirectory.candidates.map((row) => row.userId),
+		...dtDirectory.map((row) => row.userId),
+	]);
+	const inactive = new Map<string, number>();
+	for (const row of memberRows) {
+		if (!eligibleIds.has(row.userId))
+			inactive.set(row.committeeId, (inactive.get(row.committeeId) ?? 0) + 1);
+	}
+	return {
+		committees: rows.map((row) => ({
+			...row,
+			inactiveCount: inactive.get(row.id) ?? 0,
+			eventCount: eventCounts.get(row.id) ?? 0,
+		})),
+		total: total?.count ?? 0,
+	};
 }
 
 export async function committeeDetail(
@@ -145,7 +194,11 @@ export async function committeeDetail(
 	return db.transaction(async (tx) => {
 		const committee = await lockedCommittee(tx, committeeId, "share");
 		const divisions = await tx
-			.select({ id: committeeDivisions.id, name: committeeDivisions.name })
+			.select({
+				id: committeeDivisions.id,
+				name: committeeDivisions.name,
+				kadivBonus: committeeDivisions.kadivBonus,
+			})
 			.from(committeeDivisions)
 			.where(eq(committeeDivisions.committeeId, committeeId))
 			.orderBy(asc(committeeDivisions.name), asc(committeeDivisions.id));
@@ -189,9 +242,24 @@ export async function committeeDetail(
 					a.userId.localeCompare(b.userId),
 			);
 		const positionCatalog = await readCommitteePositionCatalog(tx, true);
+		const { categoryFromEvent, category, mainEvent, mainEventOptions } =
+			await readCommitteeMainEvent(tx, committeeId, committee.eventCategory);
 		return {
 			...committee,
-			divisions,
+			mainEvent,
+			mainEventOptions,
+			categoryFromEvent,
+			category,
+			bonusDefaults: DEFAULT_POSITION_BONUS,
+			picBonusPoints: resolvePositionBonus("PIC", category, committee.picBonus),
+			divisions: divisions.map((division) => ({
+				...division,
+				kadivBonusPoints: resolvePositionBonus(
+					"KADIV",
+					category,
+					division.kadivBonus,
+				),
+			})),
 			members,
 			positions: positionCatalog.map((item) => item.code),
 			positionCatalog,
@@ -257,13 +325,26 @@ export async function committeeCandidates(
 export function createCommittee(
 	db: Database,
 	identity: ActiveIdentity,
-	input: z.infer<typeof committeeFieldsSchema>,
+	input: z.infer<typeof createCommitteeSchema>,
 ) {
 	return write(db, identity, null, async (tx) => {
+		const picBonus = input.picBonus ?? null;
+		if (picBonus !== null)
+			await assertCanEditBonus(
+				tx,
+				await getLiveOperationalIdentity(tx, identity.userId),
+			);
 		const [row] = await tx
 			.insert(committees)
 			.values({ ...input, createdByUserId: identity.userId })
 			.returning({ id: committees.id });
+		if (row && picBonus !== null)
+			await recordBonusChange(tx, {
+				committeeId: row.id,
+				actorUserId: identity.userId,
+				beforeState: {},
+				afterState: { eventCategory: input.eventCategory ?? null, picBonus },
+			});
 		return row;
 	});
 }
@@ -307,14 +388,38 @@ export function deleteCommittee(
 export function saveDivision(
 	db: Database,
 	identity: ActiveIdentity,
-	input: { committeeId: string; name: string; divisionId?: string },
+	input: {
+		committeeId: string;
+		name: string;
+		divisionId?: string;
+		kadivBonus?: number | null;
+	},
 ) {
 	return write(db, identity, input.committeeId, async (tx) => {
 		if (!input.divisionId) {
+			const kadivBonus = input.kadivBonus ?? null;
+			if (kadivBonus !== null)
+				await assertCanEditBonus(
+					tx,
+					await getLiveOperationalIdentity(tx, identity.userId),
+				);
 			const [row] = await tx
 				.insert(committeeDivisions)
-				.values({ committeeId: input.committeeId, name: input.name })
+				.values({
+					committeeId: input.committeeId,
+					name: input.name,
+					kadivBonus,
+				})
 				.returning({ id: committeeDivisions.id });
+			if (row && kadivBonus !== null)
+				await recordBonusChange(tx, {
+					committeeId: input.committeeId,
+					actorUserId: identity.userId,
+					beforeState: {},
+					afterState: {
+						divisions: [{ id: row.id, name: input.name, kadivBonus }],
+					},
+				});
 			return row;
 		}
 		const [row] = await tx
@@ -516,63 +621,6 @@ export function removeMember(
 	});
 }
 
-export async function ownCommitteeMemberships(
-	db: Database,
-	identity: ActiveIdentity,
-) {
-	if (!canAccessPersonalSr(identity) && !canAccessPersonalDt(identity)) {
-		return {
-			totalCommittees: 0,
-			items: [] as Array<{
-				committeeId: string;
-				committeeName: string;
-				divisionName: string;
-				positionCode: string;
-			}>,
-		};
-	}
-
-	// Read-only: one snapshot instead of row locks on the caller's identity.
-	return db.transaction(
-		async (tx) => {
-			const live = await readOperationalIdentity(tx, identity.userId);
-			if (!canAccessPersonalSr(live) && !canAccessPersonalDt(live)) {
-				return {
-					totalCommittees: 0,
-					items: [] as Array<{
-						committeeId: string;
-						committeeName: string;
-						divisionName: string;
-						positionCode: string;
-					}>,
-				};
-			}
-
-			const rows = await tx
-				.select({
-					committeeId: committees.id,
-					committeeName: committees.name,
-					divisionName: committeeDivisions.name,
-					positionCode: committeeMembers.positionCode,
-				})
-				.from(committeeMembers)
-				.innerJoin(committees, eq(committees.id, committeeMembers.committeeId))
-				.innerJoin(
-					committeeDivisions,
-					eq(committeeDivisions.id, committeeMembers.divisionId),
-				)
-				.where(eq(committeeMembers.userId, identity.userId))
-				.orderBy(desc(committees.updatedAt), asc(committees.name));
-
-			return {
-				totalCommittees: rows.length,
-				items: rows,
-			};
-		},
-		{ isolationLevel: "repeatable read", accessMode: "read only" },
-	);
-}
-
 export async function listPositionCatalog(
 	db: Database,
 	identity: ActiveIdentity,
@@ -652,4 +700,10 @@ export async function togglePositionCatalog(
 		}
 		return updated;
 	});
+}
+
+/** Default bonus per category, shown while a committee is being created. */
+export function committeeBonusDefaults(identity: ActiveIdentity) {
+	authorize(identity);
+	return DEFAULT_POSITION_BONUS;
 }

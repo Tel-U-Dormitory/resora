@@ -65,8 +65,45 @@ temp
 !**/.env.example
 !**/.env.schema
 
-# Local synthetic browser QA evidence (summaries are versioned in docs/reviews).
+# Local synthetic browser QA evidence.
 /output/
 
 # Dump database lokal (jangan pernah di-commit)
 .backup/
+
+# Storybook build & screenshot artifacts
+storybook-static/
+storybook-screenshots/
+
+# Playwright E2E screenshots
+e2e-screenshots/
+
+# Playwright e2e (fase 5A)
+apps/web/.next-e2e
+apps/web/e2e/.auth
+apps/web/test-results
+apps/web/playwright-report
+
+# OpenNext / Cloudflare
+.open-next
+.wrangler
+
+# File sensitif / lokal (jangan di-commit)
+.dev.vars*
+*.pem
+*.key
+*.p12
+secrets/
+.claude/
+graphify-out/
+
+# Pengujian e2e (Playwright) — hanya dijalankan lokal
+apps/web/e2e/
+apps/web/playwright.config.ts
+apps/web/e2e-screenshots/
+apps/server/src/e2e-server.ts
+apps/server/src/e2e-storage.ts
+apps/server/src/scripts/seed-e2e.ts
+packages/db/src/e2e-database.fixture.ts
+tests/e2e-fixtures/
+docker-compose.e2e.yml

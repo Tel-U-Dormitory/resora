@@ -1,22 +1,23 @@
 import { z } from "zod";
-import { plainEvaluationText } from "../penilaian.contracts";
+import {
+	externalRespondentRoles,
+	GFORM_MAX_QUESTIONS,
+	normalizedGformScore,
+	plainEvaluationText,
+	respondentRoleSchema,
+} from "../penilaian.contracts";
 
 // Browser-safe contracts and pure rules for P3 custom evaluation forms
-// (docs/modules/penilaian/forms-prd.md). The server re-validates everything.
+// (docs/modules/penilaian/prd.md). The server re-validates everything.
 
-export const FORM_MAX_QUESTIONS = 40;
+export const FORM_MAX_QUESTIONS = GFORM_MAX_QUESTIONS;
 /** Marks server validation messages that are safe to show to users verbatim. */
 export const FORM_VALIDATION_PREFIX = "FORM_VALIDATION: ";
 export const SHORT_TEXT_MAX = 200;
 export const PARAGRAPH_MAX = 2000;
 
 export const formAudienceSchema = z.enum(["SR", "EXTERNAL"]);
-export const formRespondentRoleSchema = z.enum([
-	"SR",
-	"MABA",
-	"ASUS",
-	"DITMAWA",
-]);
+export const formRespondentRoleSchema = respondentRoleSchema;
 export const formTargetScopeSchema = z.enum(["BUILDING", "DEPARTMENT", "ALL"]);
 export const formLinkedComponentSchema = z.enum([
 	"NONE",
@@ -130,11 +131,21 @@ export const submitPublicFormSchema = z
 	})
 	.strict();
 
-/** Scale questions a linked component expects (Pedoman: 20 SR/Maba, 10 eksternal). */
-export function requiredScaleCount(component: FormLinkedComponent) {
-	if (component === "SR_MABA") return 20;
-	if (component === "EXTERNAL_ASUS_DITMAWA") return 10;
-	return null;
+/** Score 0–100 of one response over its answered scale questions; null without any. */
+export function responseScore(
+	questions: Array<{ id: string; kind: FormQuestionKind }>,
+	answers: Record<string, number | string>,
+) {
+	const values = questions
+		.filter((question) => question.kind === "SCALE_5")
+		.map((question) => answers[question.id])
+		.filter((value): value is number => typeof value === "number");
+	return values.length
+		? normalizedGformScore(
+				values.reduce((sum, value) => sum + value, 0),
+				values.length,
+			)
+		: null;
 }
 
 type FormSettings = {
@@ -152,7 +163,9 @@ export function formSettingsErrors(settings: FormSettings) {
 	if (settings.audience === "SR" && settings.respondentRole !== "SR")
 		errors.push("Formulir untuk SR harus memakai peran responden SR.");
 	if (settings.audience === "EXTERNAL" && settings.respondentRole === "SR")
-		errors.push("Formulir eksternal memakai peran Maba, ASUS, atau Ditmawa.");
+		errors.push(
+			"Formulir eksternal memakai peran Maba, ASUS, Ditmawa, KKA, atau Help Desk.",
+		);
 	if (settings.audience === "EXTERNAL" && settings.targetScope === "DEPARTMENT")
 		errors.push("Cakupan sedepartemen hanya untuk responden SR.");
 	if (settings.linkedComponent === "SR_MABA") {
@@ -163,10 +176,10 @@ export function formSettingsErrors(settings: FormSettings) {
 	}
 	if (
 		settings.linkedComponent === "EXTERNAL_ASUS_DITMAWA" &&
-		!["ASUS", "DITMAWA"].includes(settings.respondentRole)
+		!externalRespondentRoles.some((role) => role === settings.respondentRole)
 	)
 		errors.push(
-			"Komponen Evaluasi Eksternal hanya untuk responden ASUS/Ditmawa.",
+			"Komponen Evaluasi Eksternal hanya untuk responden ASUS, Ditmawa, KKA, atau Help Desk.",
 		);
 	if (new Date(settings.closesAt) <= new Date(settings.opensAt))
 		errors.push("Waktu tutup harus setelah waktu buka.");
@@ -187,12 +200,12 @@ export function publishErrors(
 				errors.push(`Pertanyaan ${index + 1}: pilihan minimal 2 opsi.`);
 		}
 	}
-	const expected = requiredScaleCount(settings.linkedComponent);
-	if (expected !== null) {
+	// Pedoman §5.1: any question count, but every scale answer must be present.
+	if (settings.linkedComponent !== "NONE") {
 		const scales = questions.filter((q) => q.kind === "SCALE_5");
-		if (scales.length !== expected)
+		if (questions.length > 0 && scales.length === 0)
 			errors.push(
-				`Komponen tertaut membutuhkan tepat ${expected} pertanyaan skala (sekarang ${scales.length}).`,
+				"Komponen tertaut membutuhkan minimal satu pertanyaan skala.",
 			);
 		if (scales.some((q) => !q.required))
 			errors.push("Semua pertanyaan skala pada komponen tertaut wajib diisi.");
@@ -268,11 +281,3 @@ export function checkAnswers(
 export function normalizeNim(value: string) {
 	return value.trim().toLowerCase().replace(/\s+/g, "");
 }
-
-export const scaleLabels = [
-	"Sangat Kurang",
-	"Kurang",
-	"Cukup",
-	"Baik",
-	"Sangat Baik",
-] as const;

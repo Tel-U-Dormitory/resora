@@ -1,56 +1,154 @@
-import { Button as ButtonPrimitive } from "@base-ui/react/button";
+"use client";
+
+import { Button as BaseButton } from "@base-ui/react/button";
+import { Check, CircleNotch } from "@phosphor-icons/react";
 import { cn } from "@resora/ui/lib/utils";
 import { cva, type VariantProps } from "class-variance-authority";
+import type * as React from "react";
 
-const buttonVariants = cva(
-	"group/button inline-flex shrink-0 select-none items-center justify-center whitespace-nowrap rounded-lg border border-transparent bg-clip-padding font-medium text-xs outline-none transition-all focus-visible:border-ring focus-visible:ring-1 focus-visible:ring-ring/50 active:not-aria-[haspopup]:translate-y-px disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-1 aria-invalid:ring-destructive/20 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40 [&_svg:not([class*='size-'])]:size-4 [&_svg]:pointer-events-none [&_svg]:shrink-0",
+export interface ButtonProps
+	extends Omit<React.ComponentPropsWithoutRef<typeof BaseButton>, "className">,
+		VariantProps<typeof buttonVariants> {
+	className?: string;
+	leadingIcon?: React.ReactNode;
+	trailingIcon?: React.ReactNode;
+	loading?: boolean;
+	loadingLabel?: string;
+	success?: boolean;
+	successLabel?: string;
+}
+
+export const buttonVariants = cva(
+	[
+		"relative inline-flex select-none items-center justify-center gap-2",
+		"rounded-rs-full transition-[background-color,color,border-color,box-shadow,transform]",
+		"duration-[var(--rs-dur-press)] ease-[var(--rs-ease-standard)]",
+		"active:scale-[0.97] disabled:pointer-events-none disabled:opacity-45",
+		"aria-disabled:pointer-events-none aria-disabled:opacity-45",
+		"cursor-pointer whitespace-nowrap",
+	],
 	{
 		variants: {
 			variant: {
-				default:
-					"bg-primary text-primary-foreground hover:bg-primary/90 hover:text-primary-foreground",
-				outline:
-					"border-border bg-background hover:bg-muted hover:text-foreground aria-expanded:bg-muted aria-expanded:text-foreground dark:border-input dark:bg-input/30 dark:hover:bg-input/50",
-				secondary:
-					"bg-secondary text-secondary-foreground hover:bg-[color-mix(in_oklch,var(--secondary),var(--foreground)_5%)] aria-expanded:bg-secondary aria-expanded:text-secondary-foreground",
-				ghost:
-					"hover:bg-muted hover:text-foreground aria-expanded:bg-muted aria-expanded:text-foreground dark:hover:bg-muted/50",
-				destructive:
-					"bg-destructive/10 text-destructive hover:bg-destructive/20 focus-visible:border-destructive/40 focus-visible:ring-destructive/20 dark:bg-destructive/20 dark:focus-visible:ring-destructive/40 dark:hover:bg-destructive/30",
-				link: "text-primary underline-offset-4 hover:underline",
+				primary: [
+					"k-tombol-utama bg-[var(--rs-btn-primary-bg)] text-[var(--rs-btn-primary-fg)]",
+					"hover:-translate-y-px hover:bg-[var(--rs-btn-primary-hover)]",
+				],
+				secondary: [
+					"k-tombol-kaca bg-[var(--rs-btn-secondary-bg)] text-[var(--rs-btn-secondary-fg)] shadow-[var(--rs-shadow-ctl)] backdrop-blur-xl backdrop-saturate-150",
+					"hover:bg-[var(--rs-surface)]",
+				],
+				tonal: [
+					"bg-[var(--rs-btn-tonal-bg)] text-[var(--rs-btn-tonal-fg)] shadow-[var(--rs-shadow-ctl)] backdrop-blur-xl",
+					"hover:bg-[var(--rs-btn-tonal-hover)]",
+				],
+				ghost: [
+					"bg-transparent text-[var(--rs-btn-ghost-fg)]",
+					"hover:bg-[var(--rs-btn-ghost-hover)]",
+				],
+				danger: [
+					"bg-[var(--rs-glass-bg-thick)] text-[var(--rs-btn-danger-fg)] shadow-[var(--rs-shadow-ctl)] backdrop-blur-xl backdrop-saturate-150",
+					"hover:bg-[var(--rs-surface)]",
+				],
+				icon: [
+					"size-11 min-h-11 min-w-11 p-0",
+					"bg-[var(--rs-glass-bg-thick)] text-[var(--rs-ink)] shadow-[var(--rs-shadow-ctl)] backdrop-blur-xl backdrop-saturate-150",
+					"hover:bg-[var(--rs-surface)]",
+				],
 			},
 			size: {
-				default:
-					"h-8 gap-1.5 px-2.5 has-data-[icon=inline-end]:pr-2 has-data-[icon=inline-start]:pl-2",
-				xs: "h-6 gap-1 rounded-md px-2 text-xs has-data-[icon=inline-end]:pr-1.5 has-data-[icon=inline-start]:pl-1.5 [&_svg:not([class*='size-'])]:size-3",
-				sm: "h-7 gap-1 rounded-lg px-2.5 has-data-[icon=inline-end]:pr-1.5 has-data-[icon=inline-start]:pl-1.5 [&_svg:not([class*='size-'])]:size-3.5",
-				lg: "h-9 gap-1.5 px-2.5 has-data-[icon=inline-end]:pr-2 has-data-[icon=inline-start]:pl-2",
-				icon: "size-8 rounded-lg",
-				"icon-xs": "size-6 rounded-md [&_svg:not([class*='size-'])]:size-3",
-				"icon-sm": "size-7 rounded-lg",
-				"icon-lg": "size-9 rounded-lg",
+				sm: [
+					"rs-text-action h-9 px-3.5",
+					/* 44x44px accessible hit area for sm buttons */
+					"before:absolute before:inset-x-0 before:-inset-y-1 before:content-['']",
+				],
+				md: "rs-text-button h-11.5 min-h-11 px-5.5",
+				lg: "rs-text-title h-13 min-h-13 px-6",
+			},
+			block: {
+				true: "w-full",
+				false: "",
 			},
 		},
 		defaultVariants: {
-			variant: "default",
-			size: "default",
+			variant: "primary",
+			size: "md",
+			block: false,
 		},
 	},
 );
 
-function Button({
+export function Button({
 	className,
-	variant = "default",
-	size = "default",
+	variant,
+	size,
+	block,
+	leadingIcon,
+	trailingIcon,
+	loading = false,
+	loadingLabel,
+	success = false,
+	successLabel,
+	disabled,
+	children,
 	...props
-}: ButtonPrimitive.Props & VariantProps<typeof buttonVariants>) {
+}: ButtonProps) {
+	const isIconOnly = variant === "icon";
+	const isDisabled = Boolean(disabled || loading);
+
 	return (
-		<ButtonPrimitive
-			data-slot="button"
-			className={cn(buttonVariants({ variant, size, className }))}
+		<BaseButton
+			className={cn(
+				buttonVariants({
+					variant,
+					size: isIconOnly ? undefined : size,
+					block,
+				}),
+				className,
+			)}
+			disabled={isDisabled}
+			aria-busy={loading || undefined}
 			{...props}
-		/>
+		>
+			{loading ? (
+				<CircleNotch
+					size={16}
+					weight="bold"
+					className="shrink-0 animate-spin"
+					aria-hidden="true"
+				/>
+			) : success ? (
+				<Check
+					size={16}
+					weight="bold"
+					className="shrink-0"
+					aria-hidden="true"
+				/>
+			) : (
+				leadingIcon && (
+					<span
+						className="inline-flex shrink-0 items-center"
+						aria-hidden="true"
+					>
+						{leadingIcon}
+					</span>
+				)
+			)}
+			{!isIconOnly && (
+				<span>
+					{loading && loadingLabel
+						? loadingLabel
+						: success && successLabel
+							? successLabel
+							: children}
+				</span>
+			)}
+			{isIconOnly && !loading && !success ? children : null}
+			{!isIconOnly && !loading && !success && trailingIcon && (
+				<span className="inline-flex shrink-0 items-center" aria-hidden="true">
+					{trailingIcon}
+				</span>
+			)}
+		</BaseButton>
 	);
 }
-
-export { Button, buttonVariants };

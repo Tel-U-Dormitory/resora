@@ -1,51 +1,39 @@
 import type { Database } from "@resora/db";
 import { violationsReports } from "@resora/db/schema/violations";
 import { and, count, desc, gte, isNull, lte } from "drizzle-orm";
+import { readBuildingDirectory } from "../identity/identity.public";
 
-export type ViolationAggregateInput = { dateFrom: string; dateTo: string };
-
-// Aggregate-only read for institutional oversight (summary permission). Offender
-// identity, reporter, narrative and internal notes never leave Violations.
+/** Jumlah laporan per jenis dan per gedung. Pelaku, pelapor, dan kronologi tidak ikut dibaca. */
 export async function readViolationAggregate(
 	db: Database,
-	input: ViolationAggregateInput,
+	{ dateFrom, dateTo }: { dateFrom: string; dateTo: string },
 ) {
-	return db.transaction(
-		async (tx) => {
-			const filter = and(
-				isNull(violationsReports.deletedAt),
-				gte(violationsReports.incidentDate, input.dateFrom),
-				lte(violationsReports.incidentDate, input.dateTo),
-			);
-			const [total] = await tx
-				.select({ total: count() })
-				.from(violationsReports)
-				.where(filter);
-			const byType = await tx
-				.select({
-					violationType: violationsReports.violationType,
-					count: count(),
-				})
-				.from(violationsReports)
-				.where(filter)
-				.groupBy(violationsReports.violationType)
-				.orderBy(desc(count()), violationsReports.violationType);
-			const byBuilding = await tx
-				.select({
-					buildingName: violationsReports.recordedBuildingName,
-					count: count(),
-				})
-				.from(violationsReports)
-				.where(filter)
-				.groupBy(violationsReports.recordedBuildingName)
-				.orderBy(desc(count()), violationsReports.recordedBuildingName);
-			return {
-				totalActive: total?.total ?? 0,
-				byType,
-				byBuilding,
-				period: { dateFrom: input.dateFrom, dateTo: input.dateTo },
-			};
-		},
-		{ isolationLevel: "repeatable read", accessMode: "read only" },
+	const filter = and(
+		isNull(violationsReports.deletedAt),
+		gte(violationsReports.incidentDate, dateFrom),
+		lte(violationsReports.incidentDate, dateTo),
 	);
+	const [byType, byBuilding, buildings] = await Promise.all([
+		db
+			.select({ kunci: violationsReports.violationType, jumlah: count() })
+			.from(violationsReports)
+			.where(filter)
+			.groupBy(violationsReports.violationType)
+			.orderBy(desc(count()), violationsReports.violationType),
+		db
+			.select({ id: violationsReports.recordedBuildingId, jumlah: count() })
+			.from(violationsReports)
+			.where(filter)
+			.groupBy(violationsReports.recordedBuildingId)
+			.orderBy(desc(count()), violationsReports.recordedBuildingId),
+		readBuildingDirectory(db),
+	]);
+	return {
+		jumlah: byType.reduce((sum, row) => sum + row.jumlah, 0),
+		perJenis: byType,
+		perGedung: byBuilding.map(({ id, jumlah }) => ({
+			kunci: buildings.get(id)?.code ?? null,
+			jumlah,
+		})),
+	};
 }

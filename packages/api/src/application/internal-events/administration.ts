@@ -5,63 +5,13 @@ import { TRPCError } from "@trpc/server";
 import {
 	type DeleteDraftInput,
 	deleteDraftSchema,
-	type EventVisibilityInput,
-	eventVisibilitySchema,
 } from "../../contracts/attendance";
 
 import * as attendanceOperations from "../../modules/attendance/attendance.public";
 
 import * as eventOperations from "../../modules/events/events.public";
-import { visibilityActions } from "../../modules/events/events.public";
 import { hasSuperadminPrivilege } from "../../modules/identity/identity.public";
 import { draftDeletionBlocker, lockedEvent } from "./context";
-
-export async function setEventVisibility(
-	db: Database,
-	identity: ActiveIdentity,
-	input: EventVisibilityInput,
-) {
-	if (!hasSuperadminPrivilege(identity))
-		throw new TRPCError({ code: "FORBIDDEN" });
-	const parsed = eventVisibilitySchema.safeParse(input);
-	if (!parsed.success)
-		throw new TRPCError({
-			code: "BAD_REQUEST",
-			message: "Invalid visibility request",
-		});
-	const data = parsed.data;
-	return db.transaction(async (tx) => {
-		const { event, session } = await lockedEvent(
-			tx,
-			data.eventId,
-			identity,
-			true,
-		);
-		if (!visibilityActions(event, session).includes(data.action))
-			throw new TRPCError({
-				code: "CONFLICT",
-				message: "EVENT_VISIBILITY_CONFLICT",
-			});
-		const changes = {
-			HIDE: { visibility: "HIDDEN", action: "EVENT_HIDDEN" },
-			UNHIDE: { visibility: "VISIBLE", action: "EVENT_UNHIDDEN" },
-			ARCHIVE: { visibility: "ARCHIVED", action: "EVENT_ARCHIVED" },
-			RESTORE: { visibility: "VISIBLE", action: "EVENT_RESTORED" },
-		} as const;
-		const change = changes[data.action];
-		const previousVisibility = event.visibility;
-		await eventOperations.changeVisibility(tx, event.id, change.visibility);
-		await eventOperations.appendEventAudit(tx, {
-			eventId: event.id,
-			actorUserId: identity.userId,
-			action: change.action,
-			reason: data.reason,
-			beforeState: { visibility: previousVisibility },
-			afterState: { visibility: change.visibility },
-		});
-		return { visibility: change.visibility };
-	});
-}
 
 export async function deleteEventDraft(
 	db: Database,

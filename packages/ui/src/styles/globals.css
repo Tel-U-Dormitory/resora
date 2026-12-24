@@ -1,130 +1,901 @@
 @import "tailwindcss";
-@import "tw-animate-css";
-@import "shadcn/tailwind.css";
-@source "../../../apps/**/*.{ts,tsx}";
-@source "../**/*.{ts,tsx}";
+@import "./tokens.css";
+@source "..";
 
-@custom-variant dark (&:is(.dark *));
-
-:root {
-	--background: oklch(1 0 0);
-	--foreground: oklch(0.145 0 0);
-	--card: oklch(1 0 0);
-	--card-foreground: oklch(0.145 0 0);
-	--popover: oklch(1 0 0);
-	--popover-foreground: oklch(0.145 0 0);
-	--primary: oklch(0.205 0 0);
-	--primary-foreground: oklch(0.985 0 0);
-	--secondary: oklch(0.97 0 0);
-	--secondary-foreground: oklch(0.205 0 0);
-	--muted: oklch(0.97 0 0);
-	--muted-foreground: oklch(0.556 0 0);
-	--accent: oklch(0.97 0 0);
-	--accent-foreground: oklch(0.205 0 0);
-	--destructive: oklch(0.58 0.22 27);
-	--border: oklch(0.922 0 0);
-	--input: oklch(0.922 0 0);
-	--ring: oklch(0.708 0 0);
-	--chart-1: oklch(0.809 0.105 251.813);
-	--chart-2: oklch(0.623 0.214 259.815);
-	--chart-3: oklch(0.546 0.245 262.881);
-	--chart-4: oklch(0.488 0.243 264.376);
-	--chart-5: oklch(0.424 0.199 265.638);
-	--radius: 0.625rem;
-	--sidebar: oklch(0.985 0 0);
-	--sidebar-foreground: oklch(0.145 0 0);
-	--sidebar-primary: oklch(0.205 0 0);
-	--sidebar-primary-foreground: oklch(0.985 0 0);
-	--sidebar-accent: oklch(0.97 0 0);
-	--sidebar-accent-foreground: oklch(0.205 0 0);
-	--sidebar-border: oklch(0.922 0 0);
-	--sidebar-ring: oklch(0.708 0 0);
-}
-
-.dark {
-	--background: oklch(0.145 0 0);
-	--foreground: oklch(0.985 0 0);
-	--card: oklch(0.205 0 0);
-	--card-foreground: oklch(0.985 0 0);
-	--popover: oklch(0.205 0 0);
-	--popover-foreground: oklch(0.985 0 0);
-	--primary: oklch(0.87 0 0);
-	--primary-foreground: oklch(0.985 0 0);
-	--secondary: oklch(0.269 0 0);
-	--secondary-foreground: oklch(0.985 0 0);
-	--muted: oklch(0.269 0 0);
-	--muted-foreground: oklch(0.708 0 0);
-	--accent: oklch(0.371 0 0);
-	--accent-foreground: oklch(0.985 0 0);
-	--destructive: oklch(0.704 0.191 22.216);
-	--border: oklch(1 0 0 / 10%);
-	--input: oklch(1 0 0 / 15%);
-	--ring: oklch(0.556 0 0);
-	--chart-1: oklch(0.809 0.105 251.813);
-	--chart-2: oklch(0.623 0.214 259.815);
-	--chart-3: oklch(0.546 0.245 262.881);
-	--chart-4: oklch(0.488 0.243 264.376);
-	--chart-5: oklch(0.424 0.199 265.638);
-	--sidebar: oklch(0.205 0 0);
-	--sidebar-foreground: oklch(0.985 0 0);
-	--sidebar-primary: oklch(0.488 0.243 264.376);
-	--sidebar-primary-foreground: oklch(0.985 0 0);
-	--sidebar-accent: oklch(0.269 0 0);
-	--sidebar-accent-foreground: oklch(0.985 0 0);
-	--sidebar-border: oklch(1 0 0 / 10%);
-	--sidebar-ring: oklch(0.556 0 0);
-}
-
+/* ==========================================================================
+   Tailwind v4 Theme — reads strictly from CSS token variables
+   ========================================================================== */
 @theme inline {
-	--font-sans: "Inter Variable", sans-serif;
-	--color-sidebar-ring: var(--sidebar-ring);
-	--color-sidebar-border: var(--sidebar-border);
-	--color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
-	--color-sidebar-accent: var(--sidebar-accent);
-	--color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
-	--color-sidebar-primary: var(--sidebar-primary);
-	--color-sidebar-foreground: var(--sidebar-foreground);
-	--color-sidebar: var(--sidebar);
-	--color-chart-5: var(--chart-5);
-	--color-chart-4: var(--chart-4);
-	--color-chart-3: var(--chart-3);
-	--color-chart-2: var(--chart-2);
-	--color-chart-1: var(--chart-1);
-	--color-ring: var(--ring);
-	--color-input: var(--input);
-	--color-border: var(--border);
-	--color-destructive: var(--destructive);
-	--color-accent-foreground: var(--accent-foreground);
-	--color-accent: var(--accent);
-	--color-muted-foreground: var(--muted-foreground);
-	--color-muted: var(--muted);
-	--color-secondary-foreground: var(--secondary-foreground);
-	--color-secondary: var(--secondary);
-	--color-primary-foreground: var(--primary-foreground);
-	--color-primary: var(--primary);
-	--color-popover-foreground: var(--popover-foreground);
-	--color-popover: var(--popover);
-	--color-card-foreground: var(--card-foreground);
-	--color-card: var(--card);
-	--color-foreground: var(--foreground);
-	--color-background: var(--background);
-	--radius-sm: calc(var(--radius) - 4px);
-	--radius-md: calc(var(--radius) - 2px);
-	--radius-lg: var(--radius);
-	--radius-xl: calc(var(--radius) + 4px);
-	--radius-2xl: calc(var(--radius) + 8px);
-	--radius-3xl: calc(var(--radius) + 12px);
-	--radius-4xl: calc(var(--radius) + 16px);
+	/* Colors */
+	--color-rs-brand: var(--rs-brand);
+	--color-rs-brand-strong: var(--rs-brand-strong);
+	--color-rs-brand-ink: var(--rs-brand-ink);
+	--color-rs-brand-tint: var(--rs-brand-tint);
+	--color-rs-brand-tint-2: var(--rs-brand-tint-2);
+	--color-rs-on-brand: var(--rs-on-brand);
+	--color-rs-accent: var(--rs-accent);
+	--color-rs-accent-ink: var(--rs-accent-ink);
+	--color-rs-accent-tint: var(--rs-accent-tint);
+
+	--color-rs-page: var(--rs-page);
+	--color-rs-surface: var(--rs-surface);
+	--color-rs-surface-2: var(--rs-surface-2);
+	--color-rs-surface-3: var(--rs-surface-3);
+	--color-rs-ink: var(--rs-ink);
+	--color-rs-ink-muted: var(--rs-ink-muted);
+	--color-rs-ink-subtle: var(--rs-ink-subtle);
+	--color-rs-line: var(--rs-line);
+	--color-rs-line-strong: var(--rs-line-strong);
+	--color-rs-scrim: var(--rs-scrim);
+
+	--color-rs-success-ink: var(--rs-success-ink);
+	--color-rs-success-bg: var(--rs-success-bg);
+	--color-rs-danger-ink: var(--rs-danger-ink);
+	--color-rs-danger-bg: var(--rs-danger-bg);
+	--color-rs-warning-ink: var(--rs-warning-ink);
+	--color-rs-warning-bg: var(--rs-warning-bg);
+	--color-rs-info-ink: var(--rs-info-ink);
+	--color-rs-info-bg: var(--rs-info-bg);
+	--color-rs-neutral-ink: var(--rs-neutral-ink);
+	--color-rs-neutral-bg: var(--rs-neutral-bg);
+
+	/* Typography */
+	--font-sans: var(--rs-font-sans);
+
+	/* Radii */
+	--radius-rs-xs: var(--rs-radius-xs);
+	--radius-rs-sm: var(--rs-radius-sm);
+	--radius-rs-md: var(--rs-radius-md);
+	--radius-rs-lg: var(--rs-radius-lg);
+	--radius-rs-xl: var(--rs-radius-xl);
+	--radius-rs-2xl: var(--rs-radius-2xl);
+	--radius-rs-panel: var(--rs-radius-panel);
+	--radius-rs-full: var(--rs-radius-full);
+
+	/* Shadows */
+	--shadow-rs-1: var(--rs-shadow-1);
+	--shadow-rs-2: var(--rs-shadow-2);
+	--shadow-rs-3: var(--rs-shadow-3);
+	--shadow-rs-glass: var(--rs-glass-shadow);
+	--shadow-rs-nav: var(--rs-shadow-nav);
+	--shadow-rs-nav-pill: var(--rs-shadow-nav-pill);
+	--shadow-rs-fab: var(--rs-shadow-fab);
 }
 
+/* ==========================================================================
+   Global Base Reset & Accessibility Defaults
+   ========================================================================== */
 @layer base {
-	* {
-		@apply border-border outline-ring/50;
+	*,
+	*::before,
+	*::after {
+		box-sizing: border-box;
+		border-color: var(--rs-line);
 	}
-	body {
-		@apply font-sans bg-background text-foreground;
-	}
+
 	html {
-		@apply font-sans;
+		font-family: var(--rs-font-sans);
+		background-color: var(--rs-page);
+		color: var(--rs-ink);
+		-webkit-font-smoothing: antialiased;
+		-moz-osx-font-smoothing: grayscale;
+		-webkit-tap-highlight-color: transparent;
+		text-size-adjust: 100%;
+	}
+
+	b,
+	strong {
+		font-weight: 700;
+	}
+
+	body {
+		margin: 0;
+		min-height: 100dvh;
+		background-color: var(--rs-page);
+		color: var(--rs-ink);
+		font-size: var(--rs-text-body);
+		line-height: 1.5;
+		font-weight: 400;
+	}
+
+	:focus-visible {
+		outline: var(--rs-focus-width) solid var(--rs-focus-color);
+		outline-offset: var(--rs-focus-offset);
+	}
+}
+
+/* ==========================================================================
+   EISD Ambient Canvas, Liquid Glass Tiers & Directional Card Wash
+   ========================================================================== */
+.rs-ambient-shell {
+	position: relative;
+	isolation: isolate;
+}
+
+.rs-ambient-shell::before {
+	content: "";
+	position: fixed;
+	inset: 0;
+	z-index: -1;
+	background: var(--rs-band);
+	pointer-events: none;
+}
+
+.rs-glass {
+	background: var(--rs-glass-bg);
+	border: 1px solid var(--rs-glass-edge);
+	box-shadow: var(--rs-glass-shadow);
+	backdrop-filter: var(--rs-glass-blur);
+}
+
+.rs-glass-strong {
+	background: var(--rs-glass-bg-strong);
+	border: 1px solid var(--rs-glass-edge);
+	box-shadow: var(--rs-glass-shadow-strong);
+	backdrop-filter: var(--rs-glass-blur);
+}
+
+.rs-glass-flyout {
+	background: var(--rs-glass-flyout-bg);
+	border: 1px solid var(--rs-glass-edge);
+	box-shadow: var(--rs-glass-shadow-strong);
+	backdrop-filter: var(--rs-glass-blur);
+}
+
+.rs-topbar-backdrop {
+	background: var(--rs-topbar-scrolled-bg);
+	backdrop-filter: var(--rs-topbar-blur);
+	mask-image: var(--rs-topbar-mask);
+}
+
+.rs-glass-thick {
+	background: var(--rs-glass-bg-thick);
+	border: 1px solid var(--rs-glass-edge);
+	box-shadow: var(--rs-glass-shadow-strong);
+	backdrop-filter: var(--rs-glass-blur);
+}
+
+.rs-glass-nav {
+	background: var(--rs-nav-bg);
+	border: 1px solid var(--rs-nav-border);
+	box-shadow: var(--rs-shadow-nav);
+	backdrop-filter: var(--rs-glass-blur);
+}
+
+/* Baris daftar di dalam kartu: latar hover melebar sampai tepi kiri-kanan kartu.
+   Kartu induk menyetel --rs-card-pad (Card, CARD Beranda); tanpa itu = 0. */
+.rs-row-bleed {
+	margin-inline: calc(-1 * var(--rs-card-pad, 0px));
+	padding-inline: var(--rs-card-pad, 0px);
+	width: calc(100% + 2 * var(--rs-card-pad, 0px));
+}
+
+.rs-card-glass {
+	background-color: var(--rs-card-bg);
+	background-image: radial-gradient(
+		130% 120% at 0% 0%,
+		color-mix(
+				in srgb,
+				var(--rs-card-wash, var(--rs-wash-brand)) var(--rs-wash-amount),
+				transparent
+			)
+			0%,
+		transparent 62%
+	);
+	box-shadow: var(--rs-card-shadow);
+	backdrop-filter: var(--rs-glass-blur);
+}
+
+.rs-card-wash-amber {
+	--rs-card-wash: var(--rs-wash-amber);
+}
+
+.rs-card-wash-mint {
+	--rs-card-wash: var(--rs-wash-mint);
+}
+
+.rs-card-wash-blue {
+	--rs-card-wash: var(--rs-wash-blue);
+}
+
+@media (min-width: 768px) {
+	.rs-page-panel {
+		border-radius: var(--rs-radius-2xl);
+		border: 1px solid var(--rs-glass-edge);
+		background: var(--rs-glass-bg);
+		box-shadow: var(--rs-glass-shadow);
+		backdrop-filter: var(--rs-glass-blur);
+	}
+}
+
+.rs-quick-menu {
+	/* Menu cepat: kaca tebal yang "mekar" dari tombol bulat (morf), bukan muncul tiba-tiba. */
+	--rs-quick-origin-x: calc(100% - var(--rs-fab-size) / 2);
+	--rs-quick-origin-y: calc(100% + var(--rs-space-3) + var(--rs-fab-size) / 2);
+	background: var(--rs-glass-bg-thick);
+	color: var(--rs-ink);
+	box-shadow: var(--rs-shadow-3);
+	backdrop-filter: blur(24px) saturate(160%);
+	transform-origin: var(--rs-quick-origin-x) var(--rs-quick-origin-y);
+	transform: scale(0.14);
+	border-radius: var(--rs-radius-full);
+	opacity: 0;
+	visibility: hidden;
+	pointer-events: none;
+	transition:
+		transform var(--rs-dur-exit) var(--rs-ease-exit),
+		border-radius var(--rs-dur-exit) var(--rs-ease-exit),
+		opacity var(--rs-dur-instant) var(--rs-ease-exit) 60ms,
+		visibility 0s linear var(--rs-dur-exit);
+}
+
+.rs-quick-menu[data-open="true"] {
+	transform: scale(1);
+	border-radius: var(--rs-radius-xl);
+	opacity: 1;
+	visibility: visible;
+	pointer-events: auto;
+	transition:
+		transform var(--rs-dur-popup) var(--rs-ease-spring),
+		border-radius var(--rs-dur-popup) var(--rs-ease-out),
+		opacity var(--rs-dur-fast) var(--rs-ease-out),
+		visibility 0s;
+}
+
+.rs-glass-lens-active {
+	background: var(--rs-glass-lens-bg);
+	border: 1.5px solid var(--rs-glass-lens-edge);
+	box-shadow: var(--rs-glass-lens-shadow);
+	backdrop-filter: var(--rs-glass-lens-blur);
+}
+
+.rs-heading-dot {
+	color: var(--rs-wash-amber);
+	margin-left: 0.06em;
+	font-weight: 800;
+}
+
+.rs-scrim {
+	background: var(--rs-scrim);
+	backdrop-filter: var(--rs-scrim-blur);
+}
+
+.rs-tabular {
+	font-variant-numeric: tabular-nums;
+}
+
+/* ==========================================================================
+   Tipografi — satu skala berbasis PERAN (sumber: EISD, diukur 20 Des 2026).
+   Aturan: satu elemen teks = satu kelas .rs-text-<peran>. Kelas sudah membawa
+   ukuran, tinggi baris, bobot, dan tracking. Halaman hanya menambah WARNA
+   (text-[var(--rs-ink)] / --rs-ink-muted / --rs-brand-ink) dan tata letak.
+   Jangan menambah font-bold, text-sm, text-[13px], tracking-*, leading-*.
+   Lihat docs/design-system.md §Tipografi.
+   ========================================================================== */
+
+.rs-text-page-title {
+	font-size: var(--rs-text-page-title);
+	line-height: 1.2;
+	font-weight: 800;
+	letter-spacing: -0.02em;
+}
+
+.rs-text-hero {
+	font-size: var(--rs-text-hero);
+	line-height: 1.2;
+	font-weight: 700;
+	letter-spacing: -0.025em;
+}
+
+.rs-text-stat {
+	font-size: var(--rs-text-stat);
+	line-height: 1;
+	font-weight: 800;
+	letter-spacing: -0.03em;
+	font-variant-numeric: tabular-nums;
+}
+
+.rs-text-section {
+	font-size: var(--rs-text-section);
+	line-height: 1.45;
+	font-weight: 700;
+	letter-spacing: -0.02em;
+}
+
+.rs-text-card-title {
+	font-size: var(--rs-text-card-title);
+	line-height: 1.45;
+	font-weight: 700;
+	letter-spacing: -0.01em;
+}
+
+.rs-text-title {
+	font-size: var(--rs-text-title);
+	line-height: 1.4;
+	font-weight: 700;
+	letter-spacing: -0.01em;
+}
+
+.rs-text-lead {
+	font-size: var(--rs-text-lead);
+	line-height: 1.5;
+	font-weight: 500;
+	letter-spacing: normal;
+}
+
+.rs-text-body {
+	font-size: var(--rs-text-body);
+	line-height: 1.5;
+	font-weight: 400;
+	letter-spacing: normal;
+}
+
+.rs-text-item {
+	font-size: var(--rs-text-item);
+	line-height: 1.3;
+	font-weight: 700;
+	letter-spacing: normal;
+}
+
+.rs-text-menu {
+	font-size: var(--rs-text-item);
+	line-height: 1.3;
+	font-weight: 600;
+	letter-spacing: normal;
+}
+
+.rs-text-button {
+	font-size: var(--rs-text-button);
+	line-height: 1.5;
+	font-weight: 700;
+	letter-spacing: normal;
+}
+
+.rs-text-support {
+	font-size: var(--rs-text-support);
+	line-height: 1.5;
+	font-weight: 500;
+	letter-spacing: normal;
+}
+
+.rs-text-crumb {
+	font-size: var(--rs-text-crumb);
+	line-height: 1.3;
+	font-weight: 650;
+	letter-spacing: normal;
+}
+
+.rs-text-action {
+	font-size: var(--rs-text-action);
+	line-height: 1.5;
+	font-weight: 700;
+	letter-spacing: normal;
+}
+
+.rs-text-meta {
+	font-size: var(--rs-text-meta);
+	line-height: 1.35;
+	font-weight: 400;
+	letter-spacing: normal;
+}
+
+.rs-text-chip {
+	font-size: var(--rs-text-chip);
+	line-height: 1.5;
+	font-weight: 600;
+	letter-spacing: normal;
+}
+
+.rs-text-caption {
+	font-size: var(--rs-text-caption);
+	line-height: 1.4;
+	font-weight: 400;
+	letter-spacing: normal;
+}
+
+.rs-text-label {
+	font-size: var(--rs-text-label);
+	line-height: 1.45;
+	font-weight: 700;
+	letter-spacing: normal;
+}
+
+.rs-text-nav {
+	font-size: var(--rs-text-nav);
+	line-height: 1.2;
+	font-weight: 650;
+	letter-spacing: normal;
+}
+
+.rs-text-eyebrow {
+	font-size: var(--rs-text-eyebrow);
+	line-height: 1.5;
+	font-weight: 700;
+	letter-spacing: 0.08em;
+	text-transform: uppercase;
+}
+
+@media (min-width: 768px) {
+	.rs-text-page-title {
+		font-size: var(--rs-text-page-title-lg);
+	}
+	.rs-text-hero {
+		font-size: var(--rs-text-hero-lg);
+	}
+	.rs-text-stat {
+		font-size: var(--rs-text-stat-lg);
+	}
+}
+
+/* Status yang sah mengubah bobot: item navigasi / menu / segmen aktif / breadcrumb. */
+.rs-text-menu-current,
+.rs-text-chip-current,
+.rs-text-menu[aria-current="page"],
+.rs-text-crumb[aria-current="page"],
+.rs-text-nav[aria-current="page"],
+[aria-current="page"] .rs-text-nav {
+	font-weight: 750;
+}
+
+@keyframes rs-section-settle {
+	from {
+		opacity: 0;
+		transform: translateY(10px);
+	}
+	to {
+		opacity: 1;
+		transform: translateY(0);
+	}
+}
+
+@keyframes rs-page-in {
+	from {
+		opacity: 0;
+		transform: translateY(14px) scale(0.985);
+	}
+	60% {
+		opacity: 1;
+	}
+	to {
+		opacity: 1;
+		transform: none;
+	}
+}
+
+@keyframes rs-motion-rise {
+	from {
+		opacity: 0;
+		transform: translateY(8px);
+	}
+	to {
+		opacity: 1;
+		transform: translateY(0);
+	}
+}
+
+@keyframes rs-flyout-in {
+	from {
+		opacity: 0;
+		transform: translateX(-6px) scale(0.96);
+	}
+	to {
+		opacity: 1;
+		transform: translateX(0) scale(1);
+	}
+}
+
+@keyframes rs-quick-popup-in {
+	from {
+		opacity: 0;
+		transform: translateY(12px) scale(0.84);
+	}
+	to {
+		opacity: 1;
+		transform: translateY(0) scale(1);
+	}
+}
+
+@keyframes rs-quick-item-in {
+	from {
+		opacity: 0;
+		transform: translateY(6px);
+	}
+	to {
+		opacity: 1;
+		transform: translateY(0);
+	}
+}
+
+@keyframes rs-sheet-up {
+	from {
+		opacity: 0.85;
+		transform: translateY(100%);
+	}
+	to {
+		opacity: 1;
+		transform: translateY(0);
+	}
+}
+
+@keyframes rs-sheet-down {
+	from {
+		opacity: 1;
+		transform: translateY(var(--rs-sheet-drag-y, 0px));
+	}
+	to {
+		opacity: 0;
+		transform: translateY(105%);
+	}
+}
+
+@keyframes rs-sheet-left {
+	from {
+		opacity: 0.85;
+		transform: translateX(100%);
+	}
+	to {
+		opacity: 1;
+		transform: translateX(0);
+	}
+}
+
+@keyframes rs-sheet-right {
+	from {
+		opacity: 1;
+		transform: translateX(0);
+	}
+	to {
+		opacity: 0;
+		transform: translateX(105%);
+	}
+}
+
+@keyframes rs-scrim-in {
+	from {
+		opacity: 0;
+	}
+	to {
+		opacity: 1;
+	}
+}
+
+@keyframes rs-scrim-out {
+	from {
+		opacity: 1;
+	}
+	to {
+		opacity: 0;
+	}
+}
+
+.rs-sheet-enter-y {
+	animation: rs-sheet-up var(--rs-dur-slow) var(--rs-ease-standard) both;
+}
+
+.rs-sheet-exit-y {
+	animation: rs-sheet-down var(--rs-dur-exit) var(--rs-ease-exit) both;
+}
+
+.rs-sheet-enter-x {
+	animation: rs-sheet-left var(--rs-dur-slow) var(--rs-ease-standard) both;
+}
+
+.rs-sheet-exit-x {
+	animation: rs-sheet-right var(--rs-dur-exit) var(--rs-ease-exit) both;
+}
+
+.rs-scrim-enter {
+	animation: rs-scrim-in var(--rs-dur-scrim) var(--rs-ease-out) both;
+}
+
+.rs-scrim-exit {
+	animation: rs-scrim-out var(--rs-dur-exit) var(--rs-ease-exit) both;
+}
+
+@keyframes rs-dialog-in {
+	from {
+		opacity: 0;
+		transform: translateY(14px) scale(0.94);
+	}
+	to {
+		opacity: 1;
+		transform: translateY(0) scale(1);
+	}
+}
+
+@keyframes rs-dialog-out {
+	from {
+		opacity: 1;
+		transform: translateY(0) scale(1);
+	}
+	to {
+		opacity: 0;
+		transform: translateY(10px) scale(0.95);
+	}
+}
+
+@keyframes rs-mascot-peek {
+	from {
+		opacity: 0;
+		transform: translateY(62%) scale(0.88);
+	}
+	to {
+		opacity: 1;
+		transform: translateY(0) scale(1);
+	}
+}
+
+@keyframes rs-mascot-hide {
+	from {
+		opacity: 1;
+		transform: translateY(0) scale(1);
+	}
+	to {
+		opacity: 0;
+		transform: translateY(58%) scale(0.88);
+	}
+}
+
+@keyframes rs-popup-appear {
+	from {
+		opacity: 0;
+		transform: translateY(6px);
+	}
+	to {
+		opacity: 1;
+		transform: translateY(0);
+	}
+}
+
+@keyframes rs-popup-wait {
+	from {
+		transform: translateX(-10%);
+	}
+	to {
+		transform: translateX(132%);
+	}
+}
+
+.rs-dialog-enter {
+	animation: rs-dialog-in var(--rs-dur-popup) var(--rs-ease-out) both;
+}
+
+.rs-dialog-exit {
+	animation: rs-dialog-out var(--rs-dur-exit) var(--rs-ease-exit) both;
+}
+
+.rs-mascot-enter {
+	transform-origin: 50% 88%;
+	animation: rs-mascot-peek var(--rs-dur-enter) var(--rs-ease-spring)
+		var(--rs-dur-instant) both;
+}
+
+.rs-mascot-exit {
+	transform-origin: 50% 88%;
+	animation: rs-mascot-hide var(--rs-dur-flyout) var(--rs-ease-exit) both;
+}
+
+.rs-popup-appear {
+	animation: rs-popup-appear var(--rs-dur-slow) var(--rs-ease-out) both;
+}
+
+.rs-popup-wait {
+	animation: rs-popup-wait var(--rs-dur-skeleton) ease-in-out infinite alternate;
+}
+
+@keyframes rs-theme-reveal {
+	from {
+		clip-path: circle(0 at var(--rs-theme-x, 50%) var(--rs-theme-y, 50%));
+	}
+	to {
+		clip-path: circle(150vmax at var(--rs-theme-x, 50%) var(--rs-theme-y, 50%));
+	}
+}
+
+::view-transition,
+::view-transition-group(root),
+::view-transition-image-pair(root),
+::view-transition-old(root),
+::view-transition-new(root) {
+	pointer-events: none;
+}
+
+::view-transition-old(root) {
+	animation: none;
+	mix-blend-mode: normal;
+	z-index: 1;
+}
+
+::view-transition-new(root) {
+	animation: rs-theme-reveal var(--rs-dur-theme) var(--rs-ease-theme) both;
+	mix-blend-mode: normal;
+	z-index: 9999;
+}
+
+/* Masuk halaman: naik sedikit dengan pegas lembut (sedikit melampaui lalu menetap). */
+.rs-page-enter > * {
+	animation: rs-page-in var(--rs-dur-enter) var(--rs-ease-spring) backwards;
+}
+.rs-page-enter > *:nth-child(2) {
+	animation-delay: calc(var(--rs-stagger-step) * 1);
+}
+.rs-page-enter > *:nth-child(3) {
+	animation-delay: calc(var(--rs-stagger-step) * 2);
+}
+.rs-page-enter > *:nth-child(4) {
+	animation-delay: calc(var(--rs-stagger-step) * 3);
+}
+.rs-page-enter > *:nth-child(n + 5) {
+	animation-delay: calc(var(--rs-stagger-step) * 4);
+}
+
+.rs-flyout-enter {
+	transform-origin: left top;
+	animation: rs-flyout-in var(--rs-dur-flyout) var(--rs-ease-out) both;
+}
+
+.rs-quick-item {
+	opacity: 0;
+	transform: translateY(8px);
+	transition:
+		opacity var(--rs-dur-instant) var(--rs-ease-exit),
+		transform var(--rs-dur-instant) var(--rs-ease-exit),
+		background-color var(--rs-dur-press);
+}
+
+.rs-quick-menu[data-open="true"] .rs-quick-item {
+	opacity: 1;
+	transform: translateY(0);
+	transition:
+		opacity var(--rs-dur-base) var(--rs-ease-out)
+		calc(90ms + var(--rs-stagger-step) * var(--rs-i, 0)),
+		transform var(--rs-dur-base) var(--rs-ease-out)
+		calc(90ms + var(--rs-stagger-step) * var(--rs-i, 0)),
+		background-color var(--rs-dur-press);
+}
+
+/* Tirai lembut di belakang Menu cepat: blur halaman supaya kaca terbaca. */
+.rs-quick-scrim {
+	background: color-mix(in srgb, var(--rs-page) 55%, transparent);
+	backdrop-filter: blur(6px);
+	opacity: 0;
+	pointer-events: none;
+	transition: opacity var(--rs-dur-base) var(--rs-ease-out);
+}
+
+.rs-quick-scrim[data-open="true"] {
+	opacity: 1;
+	pointer-events: auto;
+}
+
+@keyframes rs-skeleton-sweep {
+	0% {
+		transform: translateX(-100%);
+	}
+	100% {
+		transform: translateX(100%);
+	}
+}
+
+.rs-skeleton {
+	position: relative;
+	overflow: hidden;
+	background-color: var(--rs-skeleton-bg);
+}
+
+.rs-skeleton::after {
+	content: "";
+	position: absolute;
+	inset: 0;
+	background: linear-gradient(
+		100deg,
+		transparent 25%,
+		var(--rs-skeleton-sheen) 50%,
+		transparent 75%
+	);
+	animation: rs-skeleton-sweep var(--rs-dur-skeleton) ease-in-out infinite;
+}
+
+[data-lite="true"] .rs-quick-menu,
+[data-lite="true"] .rs-quick-scrim {
+	backdrop-filter: none;
+}
+
+[data-lite="true"] .rs-skeleton::after,
+html.lite .rs-skeleton::after {
+	animation: none;
+	display: none;
+}
+
+[data-lite="true"] .rs-dialog-enter,
+[data-lite="true"] .rs-dialog-exit,
+[data-lite="true"] .rs-mascot-enter,
+[data-lite="true"] .rs-mascot-exit,
+[data-lite="true"] .rs-popup-appear,
+[data-lite="true"] .rs-popup-wait,
+[data-lite="true"] .rs-scrim-enter,
+[data-lite="true"] .rs-scrim-exit,
+[data-lite="true"] .rs-page-enter > *,
+html.lite .rs-dialog-enter,
+html.lite .rs-dialog-exit,
+html.lite .rs-mascot-enter,
+html.lite .rs-mascot-exit,
+html.lite .rs-popup-appear,
+html.lite .rs-popup-wait,
+/* Latar aktif rail/bottom nav: satu elemen yang meluncur dan memantul. */
+.rs-nav-indicator {
+	transition:
+		transform var(--rs-dur-bounce) var(--rs-ease-bounce),
+		width var(--rs-dur-bounce) var(--rs-ease-bounce),
+		height var(--rs-dur-bounce) var(--rs-ease-bounce),
+		opacity var(--rs-dur-fast) var(--rs-ease-out);
+}
+html.lite .rs-nav-indicator {
+	transition-duration: var(--rs-dur-fast);
+	transition-timing-function: var(--rs-ease-out);
+}
+
+html.lite .rs-scrim-enter,
+html.lite .rs-scrim-exit,
+html.lite .rs-page-enter > * {
+	animation: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.rs-nav-indicator {
+		transition-duration: 1ms;
+	}
+	.rs-quick-menu,
+	.rs-quick-menu[data-open="true"],
+	.rs-quick-item,
+	.rs-quick-scrim {
+		transition-duration: 1ms;
+		transition-delay: 0s;
+	}
+	.rs-skeleton::after {
+		animation: none;
+		display: none;
+	}
+	.rs-page-enter > *,
+	.rs-flyout-enter,
+	.rs-quick-menu,
+	.rs-quick-item,
+	.rs-dialog-enter,
+	.rs-dialog-exit,
+	.rs-mascot-enter,
+	.rs-mascot-exit,
+	.rs-popup-appear,
+	.rs-popup-wait,
+	.rs-scrim-enter,
+	.rs-scrim-exit {
+		animation-name: none;
+	}
+}
+
+/* Garis pindai di bingkai kamera scan. */
+.rs-scan-line {
+	position: absolute;
+	inset-inline: 10%;
+	top: 8%;
+	height: 2px;
+	border-radius: 999px;
+	background: linear-gradient(
+		90deg,
+		transparent,
+		var(--rs-raw-white),
+		transparent
+	);
+	box-shadow: var(--rs-scan-line-glow);
+	animation: rs-scan-sweep 2.2s ease-in-out infinite alternate;
+}
+@keyframes rs-scan-sweep {
+	to {
+		top: 92%;
+	}
+}
+@media (prefers-reduced-motion: reduce) {
+	.rs-scan-line {
+		animation: none;
+		top: 50%;
 	}
 }

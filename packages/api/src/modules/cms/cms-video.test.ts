@@ -1,11 +1,8 @@
 import { expect, test } from "bun:test";
-import { cmsCreateActivitySchema } from "./cms.contracts";
-import { projectPublicEventDetail } from "./cms-activities";
+import { projectPublicEventDetail } from "./cms-public-events";
 import {
-	buildTrustedYouTubeEmbedUrl,
 	CMS_MAX_VIDEO_BYTES,
 	inspectMp4HeaderBytes,
-	parseYouTubeVideoId,
 	UploadedVideoValidationError,
 } from "./cms-video";
 
@@ -59,34 +56,6 @@ function makeSyntheticMp4Header(options: {
 	return out;
 }
 
-test("YouTube URL parser accepts watch, youtu.be, and Shorts and rejects unsafe/lookalike inputs", () => {
-	expect(
-		parseYouTubeVideoId("https://www.youtube.com/watch?v=dQw4w9WgXcQ"),
-	).toBe("dQw4w9WgXcQ");
-	expect(parseYouTubeVideoId("https://youtu.be/dQw4w9WgXcQ?si=tracking")).toBe(
-		"dQw4w9WgXcQ",
-	);
-	expect(
-		parseYouTubeVideoId("https://www.youtube.com/shorts/dQw4w9WgXcQ"),
-	).toBe("dQw4w9WgXcQ");
-	expect(buildTrustedYouTubeEmbedUrl("dQw4w9WgXcQ")).toBe(
-		"https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ?rel=0&modestbranding=1",
-	);
-
-	for (const unsafe of [
-		"<iframe src='https://youtube.com/embed/dQw4w9WgXcQ'></iframe>",
-		"javascript:alert(1)",
-		"https://evil-youtube.com/watch?v=dQw4w9WgXcQ",
-		"https://youtube.com.evil.tld/watch?v=dQw4w9WgXcQ",
-		"https://vimeo.com/123456789",
-		"https://user:pass@www.youtube.com/watch?v=dQw4w9WgXcQ",
-		"https://www.youtube.com/watch?v=too-short",
-		"https://youtu.be/dQw4w9WgXcQ/extra",
-	]) {
-		expect(parseYouTubeVideoId(unsafe)).toBeNull();
-	}
-});
-
 test("MP4 header inspector validates ftyp container, size, duration, and rejects spoofed files", () => {
 	const valid = makeSyntheticMp4Header({ durationSeconds: 95 });
 	expect(inspectMp4HeaderBytes(valid, 10 * 1024 * 1024)).toEqual({
@@ -118,37 +87,6 @@ test("MP4 header inspector validates ftyp container, size, duration, and rejects
 	expect(() => inspectMp4HeaderBytes(spoofed, spoofed.byteLength)).toThrow(
 		UploadedVideoValidationError,
 	);
-});
-
-test("activity schema enforces max 3 videos and rejects unsafe YouTube links", () => {
-	const base = {
-		title: "Kegiatan Video",
-		summary: null,
-		startsAt: "2026-12-15T19:00:00+07:00",
-		description: "Deskripsi",
-		media: [],
-	};
-	const yt = {
-		sourceKind: "YOUTUBE_VIDEO" as const,
-		youtubeUrl: "https://youtu.be/dQw4w9WgXcQ",
-		title: "Aftermovie",
-		caption: null,
-		posterMediaId: null,
-	};
-	expect(
-		cmsCreateActivitySchema.safeParse({ ...base, videos: [yt, yt, yt] })
-			.success,
-	).toBe(true);
-	expect(
-		cmsCreateActivitySchema.safeParse({ ...base, videos: [yt, yt, yt, yt] })
-			.success,
-	).toBe(false);
-	expect(
-		cmsCreateActivitySchema.safeParse({
-			...base,
-			videos: [{ ...yt, youtubeUrl: "<script>alert(1)</script>" }],
-		}).success,
-	).toBe(false);
 });
 
 test("public event detail mixes images, YouTube, and HTTP_RANGE uploaded videos in order", () => {

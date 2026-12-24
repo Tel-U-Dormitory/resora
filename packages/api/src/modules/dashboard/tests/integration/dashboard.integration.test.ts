@@ -1,84 +1,84 @@
-import { beforeAll, describe, expect, test } from "bun:test";
-import { randomUUID } from "node:crypto";
-import { resolve } from "node:path";
-import { getActiveIdentity } from "@resora/auth/sr-access";
-import { createDb } from "@resora/db";
-import { seedOrganization } from "@resora/db/organization";
-import { user } from "@resora/db/schema/auth";
-import { srPeriods, userProfiles } from "@resora/db/schema/identity";
-import { eq } from "drizzle-orm";
-import { migrate } from "drizzle-orm/node-postgres/migrator";
-import { canAccessDitmawaDashboard } from "../../../identity/identity-policy";
-import { createDitmawaDashboard } from "../../dashboard.service";
-import { databaseSources } from "../../dashboard.sources";
+import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import {
+	openScenario,
+	photo,
+	type Role,
+	type Scenario,
+	TEST_DB_URL,
+} from "../../../../tests/scenario.fixture";
+import { jakartaDate } from "../../../../utils/date";
 
-const TEST_DB_URL = process.env.DASHBOARD_TEST_DATABASE_URL;
-const RUN = randomUUID().slice(0, 8);
-
-// Runs every source query against a real PostgreSQL schema (synthetic data only).
-describe.skipIf(!TEST_DB_URL)("Ditmawa dashboard (integration)", () => {
-	const db = createDb({ DATABASE_URL: TEST_DB_URL ?? "" });
-	const userId = `ditmawa-${RUN}`;
-	let periodId = "";
-
+describe.skipIf(!TEST_DB_URL)("dashboard di database uji", () => {
+	let s: Scenario;
 	beforeAll(async () => {
-		await migrate(db, {
-			migrationsFolder: resolve(
-				import.meta.dir,
-				"../../../../../../db/src/migrations",
-			),
+		s = await openScenario("dashboard");
+	});
+	afterAll(() => s?.close());
+
+	test("ringkasan hanya untuk Ditmawa dan semua bagiannya terisi", async () => {
+		await expect(
+			s.as("anggota").dashboard.ditmawaSummary({}),
+		).rejects.toMatchObject({ code: "FORBIDDEN" });
+		await s.as("anggota").violations.create({
+			jenis: "GADUH",
+			nim: "1202260099",
+			nama: "Residen Uji",
+			gedung: "A",
+			tanggal: jakartaDate(),
+			kronologi: "Memutar musik keras setelah pukul sebelas malam.",
+			ktm: await photo(),
 		});
-		await seedOrganization(db);
-		await db.insert(user).values({
-			id: userId,
-			name: "Synthetic Ditmawa",
-			email: `${userId}@example.invalid`,
-			username: `dit${RUN}`,
+		await s.as("anggota").dailyLog.save({
+			teks: "Jaga malam",
+			topik: "TUGAS",
+			gedung: "A",
+			foto: [{ url: await photo() }],
 		});
-		await db.insert(userProfiles).values({
-			userId,
-			actor: "DITMAWA",
-			mustChangePassword: false,
+		const ringkasan = await s.as("ditmawa").dashboard.ditmawaSummary({});
+		expect(ringkasan).toMatchObject({
+			periode: { id: s.periodId },
+			organisasi: { jumlah: 9, dt: 1 },
+			kegiatan: { total: 0, umum: 0 },
+			kehadiran: { undangan: 0, rasio: null },
+			penilaian: [],
+			pelanggaran: {
+				jumlah: 1,
+				perJenis: [{ kunci: "GADUH", jumlah: 1 }],
+				perGedung: [{ kunci: "A", jumlah: 1 }],
+			},
+			kebersihan: { nama: null },
+			beritaAcara: { jumlah: 1, terbaru: [{ teks: "Jaga malam" }] },
 		});
-		const [period] = await db
-			.insert(srPeriods)
-			.values({
-				name: `Dashboard ${RUN}`,
-				startsOn: "2026-01-01",
-				endsOn: "2026-12-31",
-			})
-			.returning({ id: srPeriods.id });
-		periodId = period?.id ?? "";
+		expect(ringkasan?.beritaAcara?.terbaru[0]?.foto).toStartWith("https://");
+		// Pelaku dan kronologi tidak ikut terbawa.
+		expect(JSON.stringify(ringkasan)).not.toContain("Residen Uji");
 	});
 
-	test("resolves an active Ditmawa identity that passes the policy", async () => {
-		const identity = await getActiveIdentity(db, userId);
-		expect(identity?.actor).toBe("DITMAWA");
-		expect(canAccessDitmawaDashboard(identity)).toBe(true);
-	});
-
-	test("an inactive Ditmawa account has no identity", async () => {
-		await db
-			.update(userProfiles)
-			.set({ isActive: false })
-			.where(eq(userProfiles.userId, userId));
-		expect(await getActiveIdentity(db, userId)).toBeNull();
-		await db
-			.update(userProfiles)
-			.set({ isActive: true })
-			.where(eq(userProfiles.userId, userId));
-	});
-
-	test("every real source query executes and no section errors", async () => {
-		const dashboard = createDitmawaDashboard(databaseSources(db));
-		const overview = await dashboard.overview({ periodId });
-		for (const [name, section] of Object.entries(overview.sections))
-			expect([name, section.state === "error"]).toEqual([name, false]);
-		// Synthetic database has no events/violations/logs: empty, never zero KPIs.
-		expect(overview.sections.activities.state).toBe("empty");
-		expect(overview.sections.violations.state).toBe("empty");
-		expect(overview.sections.dailyMinutes.state).toBe("empty");
-		expect(overview.sections.cleanliness.state).toBe("empty");
-		expect(overview.sections.organization.state).toBe("ready");
+	test("sorotan diurutkan dari yang paling penting dan sesuai orangnya", async () => {
+		await s.as("superadmin").broadcast.create({
+			jenis: "SISTEM",
+			title: "Versi baru",
+			content: "Sudah tayang",
+			linkUrl: null,
+			hari: 7,
+		});
+		const [momen] = await s.as("dt").dailyLog.list();
+		const penyuka: Role[] = [
+			"ketum",
+			"kadepHco",
+			"kadepRnd",
+			"kadepMedia",
+			"kadepSosial",
+		];
+		for (const role of penyuka)
+			await s.as(role).dailyLog.like({ id: momen?.id ?? "", suka: true });
+		const jenis = async (role: Role) =>
+			(await s.as(role).dashboard.highlights()).map(
+				(card) => card.id.split(":")[0],
+			);
+		expect(await jenis("dt")).toEqual(["kabar", "momen"]);
+		// Penulis dan yang sudah menyukai tidak diajak lagi.
+		expect(await jenis("anggota")).toEqual(["kabar"]);
+		expect(await jenis("ketum")).toEqual(["kabar"]);
 	});
 });

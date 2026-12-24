@@ -1,10 +1,10 @@
 /**
- * Golden tests: every worked example in `docs/modules/penilaian/pedoman-penilaian-by-hco.md`
- * (single source of truth) plus regression cases from the December 2026 audit
- * (`docs/modules/penilaian/audit-pedoman.md`).
+ * Golden tests: every worked example in `docs/reference/pedoman-penilaian-hco.md`
+ * (single source of truth) plus regression cases from the December 2026 audit.
  */
 import { describe, expect, test } from "bun:test";
-import { calculateFallbackAttendancePoints } from "./penilaian.contracts";
+import { resolvePositionBonus } from "../committee/committee.bonus";
+import { buildPositionBonuses } from "./penilaian-bonus";
 import {
 	calculatePeriodEvaluations,
 	type DepartmentScoreInput,
@@ -29,7 +29,7 @@ const member = (userId: string): RosterTargetInput => ({
 const uniform = (value: number) => ({
 	commitment: value,
 	teamwork: value,
-	attitude: value,
+	communication: value,
 	contribution: value,
 });
 
@@ -61,13 +61,13 @@ const deptScore = (
 
 const gform = (
 	targetUserId: string,
-	totalScore: number,
+	normalizedScore: number,
 	cycleNumber = 1,
 ): GformResponseInput => ({
 	sourceType: "SR_MABA",
 	cycleNumber,
 	targetUserId,
-	totalScore,
+	normalizedScore,
 });
 
 /** One event where a single evaluator E scores target T. */
@@ -91,7 +91,6 @@ const base = {
 	periodStatus: "OPEN" as const,
 	performanceThreshold: null,
 	attendanceByUserId: new Map(),
-	adjustmentsByUserId: new Map(),
 };
 
 describe("Pedoman worked examples", () => {
@@ -100,7 +99,7 @@ describe("Pedoman worked examples", () => {
 			indicatorMean({
 				commitment: 90,
 				teamwork: 85,
-				attitude: 90,
+				communication: 90,
 				contribution: 95,
 			}),
 		).toBe(90);
@@ -171,7 +170,7 @@ describe("Pedoman worked examples", () => {
 					...deptScore("T", 0),
 					commitment: 90,
 					teamwork: 85,
-					attitude: 90,
+					communication: 90,
 					contribution: 95,
 				},
 			],
@@ -222,17 +221,108 @@ describe("Pedoman worked examples", () => {
 		expect(m?.weeklyWeighted).toBeCloseTo(17, 10);
 		expect(m?.totalWeightedScore).toBeCloseTo(158.5, 10);
 		expect(out.readinessStatus).toBe("SIAP_DIFINALISASI");
+
+		// §10.2 baris terakhir: Kadiv event tahunan +5 → 163,5.
+		const withBonus = calculatePeriodEvaluations({
+			...base,
+			roster: [member("T")],
+			periodEvents: events,
+			eventScores: scores,
+			departmentScores: [deptScore("T", 90)],
+			gformResponses: [gform("T", 85)],
+			positionBonuses: buildPositionBonuses(
+				[finished("dormfest")],
+				[source("dormfest", "KADIV")],
+			),
+		}).members[0];
+		expect(withBonus?.positionBonus).toBe(5);
+		expect(withBonus?.totalWeightedScore).toBeCloseTo(163.5, 10);
 	});
 
-	test("§2 bobot resmi tetap walaupun konfigurasi periode berbeda", () => {
-		const out = calculatePeriodEvaluations({
+	const finished = (
+		committeeId: string,
+		category: "ANNUAL" | "MONTHLY" | "WEEKLY" | "NONE" | null = "ANNUAL",
+		isMainEvent = true,
+	) => ({
+		title: committeeId,
+		committeeId,
+		evaluationCategory: category,
+		isMainEvent,
+	});
+	const source = (
+		committeeId: string,
+		position: "PIC" | "KADIV",
+		override: number | null = null,
+		eventCategory: "ANNUAL" | "MONTHLY" | "WEEKLY" | null = null,
+	) => ({
+		committeeId,
+		committeeName: committeeId,
+		eventCategory,
+		picBonus: null,
+		holders: [{ userId: "T", position, divisionName: "Acara", override }],
+	});
+	const points = (...args: Parameters<typeof buildPositionBonuses>) =>
+		(buildPositionBonuses(...args).get("T") ?? []).map((b) => b.points);
+
+	test.each([
+		["ANNUAL", 10, 5],
+		["MONTHLY", 10, 5],
+		["WEEKLY", 5, 0],
+	] as const)(
+		"§8.1 bonus bawaan %s: PIC %p, Kadiv %p",
+		(category, pic, kadiv) => {
+			expect(resolvePositionBonus("PIC", category, null)).toBe(pic);
+			expect(resolvePositionBonus("KADIV", category, null)).toBe(kadiv);
+		},
+	);
+
+	test("§8.2 bonus dihitung sekali per kepanitiaan dan dijumlah antar kepanitiaan", () => {
+		// Kadiv tahunan (5) + PIC mingguan (5); rapat dan sesi lain tidak menambah.
+		expect(
+			points(
+				[
+					finished("a"),
+					finished("a", "ANNUAL", false),
+					finished("a", "NONE", false),
+					finished("b", "WEEKLY"),
+				],
+				[source("a", "KADIV"), source("b", "PIC")],
+			),
+		).toEqual([5, 5]);
+		// Tanpa event utama yang selesai, tidak ada bonus.
+		expect(
+			points([finished("a", "ANNUAL", false)], [source("a", "PIC")]),
+		).toEqual([]);
+		// Angka HCO menang, termasuk 0; kategori kepanitiaan jadi cadangan.
+		expect(points([finished("a")], [source("a", "PIC", 12)])).toEqual([12]);
+		expect(points([finished("a")], [source("a", "PIC", 0)])).toEqual([]);
+		expect(
+			points([finished("a", null)], [source("a", "PIC", null, "MONTHLY")]),
+		).toEqual([10]);
+	});
+
+	test("A-9: bobot default berlaku tanpa konfigurasi, bobot kustom langsung mengubah hasil", () => {
+		const defaultOut = calculatePeriodEvaluations({
+			...base,
+			roster: [member("T")],
+			periodEvents: [singleEvaluatorEvent("a", "ANNUAL")],
+			eventScores: [eventScore("a", "E", "T", 80)],
+			departmentScores: [deptScore("T", 80)],
+			gformResponses: [gform("T", 80)],
+		});
+		expect(defaultOut.members[0]?.totalWeightedScore).toBeCloseTo(
+			80 * 0.25 + 80 * 0.25 + 80 * 0.5,
+			10,
+		);
+
+		const customOut = calculatePeriodEvaluations({
 			...base,
 			weightsConfig: {
-				annual: 1,
-				monthly: 1,
-				weekly: 1,
-				department: 1,
-				gform: 1,
+				annual: 0.4,
+				monthly: 0.1,
+				weekly: 0.1,
+				department: 0.3,
+				gform: 0.5,
 			},
 			roster: [member("T")],
 			periodEvents: [singleEvaluatorEvent("a", "ANNUAL")],
@@ -240,47 +330,10 @@ describe("Pedoman worked examples", () => {
 			departmentScores: [deptScore("T", 80)],
 			gformResponses: [gform("T", 80)],
 		});
-		expect(out.members[0]?.totalWeightedScore).toBeCloseTo(
-			80 * 0.25 + 80 * 0.25 + 80 * 0.5,
+		expect(customOut.members[0]?.totalWeightedScore).toBeCloseTo(
+			80 * 0.4 + 80 * 0.3 + 80 * 0.5,
 			10,
 		);
-	});
-
-	test("§7.3 & §7.4 poin kehadiran fallback (Sidak = all SR, maks 10)", () => {
-		expect(
-			calculateFallbackAttendancePoints(
-				"RAPAT_ALL_PANITIA",
-				"HADIR_TEPAT_WAKTU",
-				10,
-			).earnedPoints,
-		).toBe(10);
-		expect(
-			calculateFallbackAttendancePoints(
-				"EVENT_SEBAGIAN",
-				"TERLAMBAT_TANPA_IZIN_MAX_15",
-				10,
-			).earnedPoints,
-		).toBeCloseTo(4.2, 10);
-		expect(
-			calculateFallbackAttendancePoints("SIDAK", "TERLAMBAT_DENGAN_IZIN", 10)
-				.earnedPoints,
-		).toBe(8);
-		const total =
-			calculateFallbackAttendancePoints(
-				"RAPAT_ALL_PANITIA",
-				"HADIR_TEPAT_WAKTU",
-				10,
-			).earnedPoints +
-			calculateFallbackAttendancePoints("EVENT_BESAR", "HADIR_TEPAT_WAKTU", 10)
-				.earnedPoints +
-			calculateFallbackAttendancePoints(
-				"EVENT_SEBAGIAN",
-				"TERLAMBAT_TANPA_IZIN_MAX_15",
-				10,
-			).earnedPoints +
-			calculateFallbackAttendancePoints("SIDAK", "TERLAMBAT_DENGAN_IZIN", 10)
-				.earnedPoints;
-		expect(total).toBeCloseTo(32.2, 10);
 	});
 });
 
@@ -356,10 +409,18 @@ describe("Audit regressions", () => {
 		expect(out.members[0]?.gformWeighted).toBe(50);
 	});
 
-	test("periode dengan blocker tidak siap difinalisasi", () => {
+	test("A-9: periodBlockers & event tak terkategori dilaporkan sebagai peringatan tanpa menghalangi hasil hitung", () => {
 		const out = calculatePeriodEvaluations({
 			...base,
 			periodBlockers: ["1 event kehadiran belum diklasifikasi"],
+			uncategorizedEvents: [
+				{
+					eventId: "ev-uncat",
+					title: "Bakti Sosial",
+					startsAt: "2026-10-01T00:00:00.000Z",
+					reason: "UNCATEGORIZED",
+				},
+			],
 			roster: [member("T")],
 			periodEvents: [],
 			eventScores: [],
@@ -367,6 +428,10 @@ describe("Audit regressions", () => {
 			gformResponses: [gform("T", 80)],
 		});
 		expect(out.members[0]?.isComplete).toBe(true);
+		expect(out.members[0]?.completionPercentage).toBe(100);
+		expect(out.members[0]?.totalWeightedScore).toBe(60);
+		expect(out.warnings).toHaveLength(2);
+		expect(out.uncategorizedEvents).toHaveLength(1);
 		expect(out.readinessStatus).toBe("BELUM_LENGKAP");
 	});
 });

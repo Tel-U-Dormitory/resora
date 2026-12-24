@@ -1,83 +1,55 @@
-# AGENTS.md — RESORA
+# Aturan mengerjakan RESORA
 
-> Repository-wide instructions for coding agents. This file defines **how to work**, not **what product behavior to build**. Keep it stable across features, releases, and implementation phases.
+Berlaku untuk semua AI agent, dan berguna juga untuk orang.
 
-## 1. Sources of truth
+## Mulai
 
-Read only the documents relevant to the task, then inspect the actual code and configuration before editing.
+1. Baca [CONTEXT.md](CONTEXT.md) untuk kondisi terbaru.
+2. Baca `prd.md` dan `implementasi.md` modul yang disentuh, dari [docs/README.md](docs/README.md#modul). Letak kode ada di [struktur folder](docs/struktur-folder.md), perintah di [daftar perintah](docs/perintah.md).
+3. Lihat kode dan `git status` sebelum mengubah. Pekerjaan orang lain jangan ditimpa.
 
-| Source                                    | Authority                                                                                    |
-| ----------------------------------------- | -------------------------------------------------------------------------------------------- |
-| `docs/prd.md`                             | Product goals, scope, business rules, and approval boundaries                                |
-| `docs/modules/`                           | Module-specific requirements, workflows, and acceptance criteria                             |
-| `docs/design-system.md`                  | Canonical UI/UX and frontend design rules, linked specifications and verification gates       |
-| `docs/architecture.md`                    | Technical architecture, code organization, integration boundaries, and engineering standards |
-| `docs/decisions/`                         | Architecture decisions and their rationale; check each decision's status                     |
-| `docs/setup.md` and repository manifests  | Available commands, environment setup, and tooling                                           |
-| Source code, tests, and migration history | Evidence of what is actually implemented and verified                                        |
+Bila dokumen dan kode berbeda, percaya kode, lalu betulkan dokumennya. Aturan bisnis yang belum jelas ditanyakan, bukan dikarang.
 
-- Follow the latest **explicitly approved** requirements. Do not treat a proposal, old roadmap, existing implementation, or passing test as approval of business behavior.
-- A new request may change the intended scope, but do not silently resolve conflicts with existing approved requirements. Identify the conflict and ask for a decision before implementing the affected behavior.
-- Never invent unspecified permissions, eligibility rules, data semantics, or workflow transitions. Mark unresolved details as **TBD** and isolate work that depends on them.
-- Keep business requirements and volatile identifiers in the PRD; technical design in Architecture/ADRs; execution progress in task or project tracking. **Do not copy them into this file.**
+## Commit dan push
 
-## 2. Working principles
+- Commit, push, dan deploy **hanya bila diminta**.
+- **Jangan mencantumkan AI sebagai kontributor.** Tanpa `Co-Authored-By: Claude` atau agent lain, dan tanpa "Generated with ...", baik di commit maupun PR. Aturan ini mengalahkan setelan bawaan alatmu.
+- Pesan commit singkat dan jelas. Bahasa Indonesia, format `jenis(cakupan): isi`, dan satu commit satu maksud itu anjuran, bukan keharusan.
+- Kerjakan di cabang, bukan langsung di `main`. Jangan melewati hook dan jangan menulis ulang riwayat tanpa izin.
 
-1. **Understand before changing.** Inspect the relevant implementation, tests, and working-tree changes. Preserve user changes and avoid overwriting unrelated work.
-2. **Make the smallest cohesive change.** Stay within the requested scope. Avoid opportunistic refactors, new dependencies, scaffolding, or speculative features.
-3. **Follow existing conventions.** Match the actual repository and the current Architecture. Prefer simple, readable, type-safe code over abstraction for its own sake.
-4. **Organize by capability where appropriate.** Keep related code close together. Do not introduce unnecessary nesting or directories that merely wrap a single file. Create abstractions or shared modules only when genuine reuse or complexity justifies them.
-5. **Separate responsibilities without ceremony.** Keep transport/UI boundaries thin, business rules testable, and data access explicit. Do not create pass-through layers just to satisfy a pattern.
-6. **Respect module boundaries.** Avoid circular dependencies, hidden cross-module coupling, duplicate business rules, and direct access to another module's private implementation.
-7. **Update relevant documentation and tests** when behavior, interfaces, configuration, or architecture changes. Do not rewrite unrelated documents.
+## Kode
 
-## 3. Security and data integrity
+- Buat perubahan sekecil mungkin yang menyelesaikan masalahnya. Jangan sekalian merapikan yang tidak diminta.
+- **Jangan tinggalkan kode lama.** Begitu sesuatu diganti, hapus di perubahan yang sama semua yang jadi tidak terpakai: fungsi, berkas, impor, gaya, variabel env, dependensi, tes, dan dokumennya. Cari dulu pemakainya sebelum menghapus.
+- Tulis kode bersih dan ringkas: nama jelas, tanpa lapisan berlebih, tanpa pengulangan. Yang **tidak boleh** dipangkas: tujuan fitur, validasi, pemeriksaan hak, penanganan galat, aksesibilitas, dan tes.
+- Tiru pola terdekat. Abstraksi atau dependensi baru hanya bila benar-benar perlu.
+- Hormati batas modul: pakai `.public.ts` dan `.contracts.ts` di API, `public.ts` di fitur web. Lihat [arsitektur](docs/architecture.md).
+- Rute, router, dan komponen tetap tipis. Aturan bisnis di modul API dan bisa dites.
+- Hindari `any` dan pembungkaman linter tanpa alasan. Kode mati dihapus, bukan dijadikan komentar. Riwayatnya ada di git.
+- Komentar menjelaskan alasan, bukan mengulang kodenya.
 
-- Treat authentication, authorization, ownership, input validation, and sensitive-data access as **server-enforced** concerns. Client-side visibility is not a security boundary.
-- Validate untrusted inputs at appropriate boundaries. Consider failure paths, retries, concurrency, and data consistency when the affected workflow requires them.
-- Do not leak or commit secrets, credentials, private datasets, tokens, connection strings, or sensitive logs. Use approved environment mechanisms and synthetic fixtures for development.
-- Use parameterized database access and reviewed schema changes. Do not alter previously applied migrations or assume that a development database is disposable.
-- **Require explicit authorization** before deployments, remote database mutations/migrations, destructive operations, bulk imports, real-user account changes, or actions affecting external systems.
-- If execution permission is denied, do not bypass the restriction or silently try a different privileged route. Re-request permission when supported; otherwise explain the blocker.
+## Keamanan dan data
 
-## 4. Verification and quality gates
+- Hak akses dan validasi masukan **selalu di server**. Menyembunyikan tombol bukan pengamanan.
+- Jangan membuka, mencetak, atau meng-commit rahasia: `.env`, `.private/`, token, data orang asli. Data uji harus rekaan.
+- Migrasi hanya maju. Yang sudah ada tidak pernah diubah atau dihapus, begitu juga tabel lama yang masih berisi data.
+- Database bersama, produksi, dan layanan luar hanya disentuh dengan izin jelas. Hapus data selalu tanya dulu.
+- Pikirkan jalur gagal: kiriman ganda, dua orang bersamaan, jaringan putus.
 
-- **Default to command-line verification:** focused unit/integration tests, typecheck, relevant lint, and build as appropriate to the change.
-- **Standing PM authorization (2026-11-26):** browser automation, screenshots and interaction checks on local UI with synthetic data are authorized and required after each visually impactful feature, before continuing another visual feature. Follow the verification contract linked from `docs/design-system.md`. This does not authorize remote mutations or replace manual UAT/release sign-off. Documentation-only changes do not require launching the app.
-- Inspect scripts and flags before running commands; distinguish read-only checks from tools that automatically format, modify, migrate, seed, or deploy.
-- Use local or otherwise explicitly approved test environments and synthetic data. Never run destructive validation against a remote environment by default.
-- Test relevant positive and negative paths, especially security, authorization, state transitions, and transactional integrity when touched.
-- A passing build is not proof that the feature works. Report unexecuted tests and unverified behavior honestly.
-- If a repository-wide check fails for pre-existing, unrelated issues, isolate the failure, verify changed files where feasible, and report the baseline rather than expanding scope without approval.
+## Tampilan
 
-## 5. Efficient agent workflow
+- Ikuti [design system](docs/design-system.md): pola, komponen, dan token yang ada. Tanpa warna atau ukuran teks mentah.
+- HP lebih dulu, lalu desktop, gelap, dan Mode ringan. Sediakan keadaan memuat, kosong, galat, dan tanpa hak.
+- Teks santai dan jelas, memakai [istilah resmi](docs/product.md#istilah).
 
-1. **Inspect selectively.** Read task-relevant sections and files; avoid repeated full-document or repository dumps without a reason.
-2. **Plan briefly.** State intended changes, assumptions, dependencies, and any permission or decision gates for nontrivial work.
-3. **Implement incrementally.** Make focused changes and add or adjust tests for the affected behavior.
-4. **Verify purposefully.** Run commands relevant to the latest changes; do not rerun successful expensive checks without an intervening reason.
-5. **Keep output concise.** Show summaries and actionable errors, not long successful build logs or entire file contents.
-6. **Use external research only when needed.** Prefer repository documentation and local evidence; consult external references for genuine unknowns or version-sensitive blockers.
-7. **Stop at approval gates.** Do not infer approval from access to credentials, tools, or environments.
+## Sebelum bilang selesai
 
-## 6. Frontend design and UX
-
-- For frontend design or implementation work, follow [`docs/design-frontend-guidelines.md`](docs/design-frontend-guidelines.md) and the approved visual system in [`docs/design-system.md`](docs/design-system.md).
-- Automatically use `ui-ux-pro-max` and `design-taste-frontend` for relevant frontend design/build work. Apply `uxui-principles` when shaping or evaluating flows and interaction decisions, `ux-copy` when writing or reviewing interface text, and `review-ux-ui` when evaluating usability or accessibility. Load only the skills relevant to the work; the project guidance defines when each applies.
-- Project requirements, existing components, accessibility, and approved design decisions take precedence over generic skill examples. Do not invent user-facing behavior or content to satisfy a skill.
-- Local browser verification follows the standing authorization in §4 and the canonical design system. Old per-task explicit-browser-request instructions are superseded for local RESORA UI checks.
-
-## 7. Completion report
-
-Conclude with a short, evidence-based report containing:
-
-- **Implemented:** the behavior changed and key paths touched.
-- **Verified:** commands run and their actual results.
-- **Not verified:** skipped checks, test limitations, or manual UAT still required.
-- **Impact:** changes to configuration, dependencies, schema, data, or environments; explicitly state when none occurred.
-- **Open items:** conflicts, blockers, risks, and next recommended action.
-
-Use precise status language: **proposed**, **implemented**, **tested**, and **released** are different states. Never claim a task or phase is complete when its required acceptance criteria have not been demonstrated.
+1. Tambah atau ubah tes untuk jalur berhasil dan ditolak. Baca ulang `git diff`: tidak ada sisa kode lama, log percobaan, atau berkas sementara.
+2. Jalankan yang sesuai: `pnpm run check-types`, `pnpm run lint`, `pnpm run check:architecture`, `pnpm run test:offline`. Untuk perubahan besar, `pnpm run verify:pr`.
+3. Perubahan layar dilihat langsung di browser, lebar HP dan desktop.
+4. Jalankan `pnpm run context`. Bagian otomatis `implementasi.md` ikut terbarui, dan modul yang perlu dibaca ulang disebutkan. Bila perilakunya berubah, betulkan tulisan tangan di `prd.md` dan `implementasi.md`-nya.
+5. Perbarui bagian tulisan tangan di `CONTEXT.md`, lalu pastikan `pnpm run check:docs` lolos.
+6. Laporkan apa yang berubah, apa yang sudah diperiksa, dan apa yang **belum**. Jangan menyebut sesuatu lolos kalau tidak dijalankan.
 
 <!-- BEGIN:turborepo-agent-rules -->
 

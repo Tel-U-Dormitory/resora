@@ -2,10 +2,12 @@
 // locks and revalidates live Identity before writes; reuse the SAME transaction.
 
 export {
+	adjustmentHistorySchema,
 	attendanceExcuseKindSchema,
 	auditHistorySchema,
 	type CheckInInput,
 	checkInSchema,
+	correctPointsSchema,
 	excuseCompleteUploadSchema,
 	excuseDetailSchema,
 	excuseUploadIntentSchema,
@@ -20,6 +22,7 @@ export {
 	sessionConfigSchema,
 	submitExcuseRequestSchema,
 } from "./attendance.inputs";
+export type { AssertDateUnlocked } from "./attendance-adjustments";
 export {
 	completeExcuseUpload,
 	createExcuseUploadIntent,
@@ -31,21 +34,36 @@ export {
 	reviewExcuseRequest,
 	submitExcuseRequest,
 } from "./attendance-excuse.service";
-export { readAttendanceAggregate } from "./attendance-oversight";
+export {
+	countAttendanceByEvent,
+	readAttendanceAggregate,
+	readLatestExcuseDecision,
+} from "./attendance-oversight";
 export { checkIn } from "./check-in/check-in";
 export {
+	codeWindow,
+	codeWindowEndsAt,
 	extractSessionIdFromToken,
 	type QrChannel,
+	resolveSessionCode,
+	sessionCode,
 	signChallenge,
 	verifySessionChallenge,
 } from "./check-in/qr";
-export { manualCorrect, manualInsert } from "./manual-attendance";
+export {
+	manualCorrect,
+	manualExcuse,
+	manualInsert,
+} from "./manual-attendance";
+export { adjustmentHistory, correctPoints } from "./points-correction";
+export { DEFAULT_SIDAK_MAXIMUM } from "./points-policy";
 export {
 	exportPointsCsv,
 	ownAttendanceDashboardSummary,
 	pointsPeriods,
 	pointsRecap,
 	readPeriodAttendancePoints,
+	type SidakMaximum,
 } from "./points-recap";
 export {
 	auditHistory,
@@ -59,7 +77,6 @@ export {
 	activateInternalSession,
 	closeInternalSession,
 	configureInternalSession,
-	configureSession,
 	createInternalSession,
 	deleteUnusedSession,
 	invalidateSessionChallenges,
@@ -69,8 +86,8 @@ export {
 } from "./sessions/session-commands";
 export {
 	currentChallenge,
+	filterOpenSessionEventIds,
 	lockInternalSession,
 	readInternalSession,
-	recordExistsForSession,
 	sessionHasDeletionReferences,
 } from "./sessions/session-queries";

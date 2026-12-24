@@ -17,6 +17,7 @@ test("broadcast schema is server-only, indexed and retains author/editor foreign
 	for (const fk of config.foreignKeys) expect(fk.onDelete).not.toBe("cascade");
 	expect(config.columns.map((column) => column.name)).toEqual([
 		"id",
+		"channel",
 		"title",
 		"content",
 		"link_url",
@@ -29,12 +30,13 @@ test("broadcast schema is server-only, indexed and retains author/editor foreign
 		"updated_at",
 	]);
 	expect(config.checks.map((check) => check.name)).toEqual([
+		"broadcasts_channel_valid",
 		"broadcasts_title_valid",
 		"broadcasts_content_valid",
 		"broadcasts_link_valid",
 		"broadcasts_expiry_valid",
 	]);
-	expect(config.indexes).toHaveLength(4);
+	expect(config.indexes).toHaveLength(5);
 	for (const column of [
 		broadcasts.publishedAt,
 		broadcasts.expiresAt,

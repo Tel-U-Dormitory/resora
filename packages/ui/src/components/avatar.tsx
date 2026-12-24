@@ -1,43 +1,65 @@
-// Adapted from shadcn/ui Base Lyra Avatar (MIT); see THIRD_PARTY_NOTICES.md.
 "use client";
 
-import { Avatar as AvatarPrimitive } from "@base-ui/react/avatar";
-import { cn } from "cn";
+import { useFotoOrang } from "@resora/ui/components/foto-orang";
+import { cn } from "@resora/ui/lib/utils";
+import type * as React from "react";
 
-function Avatar({
+export interface AvatarProps extends React.HTMLAttributes<HTMLElement> {
+	/** Nama lengkap; dua inisial pertama ditampilkan. */
+	name: string;
+	/** Tanpa nilai: dicari menurut nama. `null`: tampilkan inisial. */
+	foto?: string | null;
+	size?: "sm" | "md";
+}
+
+function initials(name: string) {
+	const parts = name
+		.replace(/[^\p{L}\p{N}\s]/gu, " ")
+		.trim()
+		.split(/\s+/)
+		.filter(Boolean);
+	const pick = parts.length > 2 ? [parts[0], parts[parts.length - 1]] : parts;
+	return pick
+		.slice(0, 2)
+		.map((p) => p?.[0]?.toUpperCase() ?? "")
+		.join("");
+}
+
+/** Foto profil atau inisial nama (dekoratif) untuk baris orang. Foto dicari menurut nama, kecuali diberi langsung lewat `foto` (null: tanpa foto). */
+export function Avatar({
+	name,
+	foto,
+	size = "md",
 	className,
-	size = "default",
 	...props
-}: AvatarPrimitive.Root.Props & {
-	size?: "default" | "sm" | "lg";
-}) {
+}: AvatarProps) {
+	const kumpulan = useFotoOrang();
+	const url = foto === undefined ? kumpulan[name] : foto;
+	if (url)
+		return (
+			<img
+				src={url}
+				alt=""
+				aria-hidden="true"
+				className={cn(
+					"k-foto-orang inline-flex shrink-0 select-none rounded-rs-full",
+					size === "md" ? "size-10" : "size-8",
+					className,
+				)}
+				{...props}
+			/>
+		);
 	return (
-		<AvatarPrimitive.Root
-			data-slot="avatar"
-			data-size={size}
+		<span
+			aria-hidden="true"
 			className={cn(
-				"group/avatar relative flex size-8 shrink-0 select-none rounded-full after:absolute after:inset-0 after:rounded-full after:border after:border-border after:mix-blend-darken data-[size=lg]:size-10 data-[size=sm]:size-6 dark:after:mix-blend-lighten",
+				"rs-text-action inline-flex shrink-0 select-none items-center justify-center rounded-rs-full bg-[var(--rs-brand-tint)] text-[var(--rs-brand-ink)]",
+				size === "md" ? "size-10" : "size-8",
 				className,
 			)}
 			{...props}
-		/>
+		>
+			{initials(name)}
+		</span>
 	);
 }
-
-function AvatarFallback({
-	className,
-	...props
-}: AvatarPrimitive.Fallback.Props) {
-	return (
-		<AvatarPrimitive.Fallback
-			data-slot="avatar-fallback"
-			className={cn(
-				"flex size-full items-center justify-center rounded-full bg-muted text-muted-foreground text-sm group-data-[size=sm]/avatar:text-xs",
-				className,
-			)}
-			{...props}
-		/>
-	);
-}
-
-export { Avatar, AvatarFallback };

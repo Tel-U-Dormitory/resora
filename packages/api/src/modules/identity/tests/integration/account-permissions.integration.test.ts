@@ -174,15 +174,21 @@ const target = process.env.RESORA_PERMISSION_TEST_DB_URL;
 			reason: "Synthetic manual verification",
 		});
 		test("catalog/admin API is protected; grant/revoke/regrant are audited and idempotent", async () => {
-			expect(await caller().identity.permissionCatalog()).toHaveLength(1);
+			expect(await caller().identity.permissionCatalog()).toHaveLength(4);
 			expect((await permissions("member")).catalog[0]?.category).toBe("HCO");
 			expect((await permissions("nonhco")).catalog).toEqual([]);
 			expect((await permissions("inactive")).catalog[0]?.category).toBe("HCO");
-			for (const key of ["member", "sekdep", "kadep", "nonhco"]) {
+			// Pedoman §12: KADEP HCO delegates attendance and setup access, not manual scores.
+			expect(
+				(await caller("kadep").identity.permissionCatalog()).map((p) => p.code),
+			).toEqual(["ATTENDANCE_MANUAL_MANAGE", "EVALUATION_SETUP_MANAGE"]);
+			for (const key of ["member", "sekdep", "nonhco"]) {
 				await rejected(
 					caller(key).identity.permissionCatalog(),
 					"SUPERADMIN_REQUIRED",
 				);
+			}
+			for (const key of ["member", "sekdep", "nonhco"]) {
 				await rejected(
 					caller(key).identity.setAccountPermission({
 						userId: ids.member as string,
@@ -192,6 +198,22 @@ const target = process.env.RESORA_PERMISSION_TEST_DB_URL;
 					"SUPERADMIN_REQUIRED",
 				);
 			}
+			await rejected(
+				caller("kadep").identity.setAccountPermission({
+					userId: ids.member as string,
+					permissionCode: "EVALUATION_MANUAL_MANAGE",
+					enabled: true,
+				}),
+				"SUPERADMIN_REQUIRED",
+			);
+			for (const enabled of [true, false])
+				expect(
+					await caller("kadep").identity.setAccountPermission({
+						userId: ids.member as string,
+						permissionCode: "ATTENDANCE_MANUAL_MANAGE",
+						enabled,
+					}),
+				).toMatchObject({ changed: true });
 			await rejected(set("kadep", true), "PERMISSION_ALREADY_INTRINSIC");
 			for (const key of [
 				"nonhco",
@@ -215,14 +237,16 @@ const target = process.env.RESORA_PERMISSION_TEST_DB_URL;
 			}>(
 				sql`SELECT action,details,actor_user_id FROM account_audit_logs WHERE target_user_id=${ids.member} ORDER BY created_at,id`,
 			);
-			expect(audits.rows.map((row) => row.action)).toEqual([
-				"ACCOUNT_PERMISSION_GRANTED",
-				"ACCOUNT_PERMISSION_REVOKED",
-				"ACCOUNT_PERMISSION_GRANTED",
+			// The first pair is the KADEP HCO grant and revoke.
+			expect(
+				audits.rows.map((row) => `${row.action} ${row.actor_user_id}`),
+			).toEqual([
+				`ACCOUNT_PERMISSION_GRANTED ${ids.kadep}`,
+				`ACCOUNT_PERMISSION_REVOKED ${ids.kadep}`,
+				`ACCOUNT_PERMISSION_GRANTED ${ids.admin}`,
+				`ACCOUNT_PERMISSION_REVOKED ${ids.admin}`,
+				`ACCOUNT_PERMISSION_GRANTED ${ids.admin}`,
 			]);
-			expect(audits.rows.every((row) => row.actor_user_id === ids.admin)).toBe(
-				true,
-			);
 			expect(audits.rows[0]?.details).toEqual({
 				permissionCode: "ATTENDANCE_MANUAL_MANAGE",
 				before: { active: false },
@@ -256,22 +280,8 @@ const target = process.env.RESORA_PERMISSION_TEST_DB_URL;
 			});
 			for (const request of [
 				() =>
-					caller("member").attendance.setVisibility({
-						eventId: first,
-						action: "HIDE",
-						reason: "Must remain denied",
-					}),
-				() =>
 					caller("member").attendance.deleteDraft({
 						eventId: first,
-						reason: "Must remain denied",
-					}),
-				() =>
-					caller("member").attendance.advancedEdit({
-						eventId: first,
-						mode: "LIMITED",
-						title: "Denied",
-						description: "",
 						reason: "Must remain denied",
 					}),
 			])
@@ -570,5 +580,118 @@ const target = process.env.RESORA_PERMISSION_TEST_DB_URL;
 				);
 			}
 		}, 20000);
+		test("A-11: EVALUATION_SETUP_MANAGE can be granted and revoked by KADEP HCO or Superadmin for HCO members only", async () => {
+			// Non-KADEP HCO & non-HCO SR cannot administer EVALUATION_SETUP_MANAGE.
+			for (const key of ["member", "sekdep", "nonhco"]) {
+				await rejected(
+					caller(key).identity.setAccountPermission({
+						userId: ids.nonhco as string,
+						permissionCode: "EVALUATION_SETUP_MANAGE",
+						enabled: true,
+					}),
+					"EVALUATION_SETUP_ADMIN_REQUIRED",
+				);
+			}
+
+			// Ineligible targets (inactive, expired, scheduled, unassigned, gated, invalid) are rejected.
+			for (const key of [
+				"inactive",
+				"expired",
+				"scheduled",
+				"unassigned",
+				"gated",
+				"invalid",
+				"nonhco",
+			]) {
+				await rejected(
+					caller("kadep").identity.setAccountPermission({
+						userId: ids[key] as string,
+						permissionCode: "EVALUATION_SETUP_MANAGE",
+						enabled: true,
+					}),
+					"PERMISSION_TARGET_INELIGIBLE",
+				);
+			}
+			// Intrinsic holder (KADEP HCO) cannot be explicitly granted.
+			await rejected(
+				caller("admin").identity.setAccountPermission({
+					userId: ids.kadep as string,
+					permissionCode: "EVALUATION_SETUP_MANAGE",
+					enabled: true,
+				}),
+				"PERMISSION_ALREADY_INTRINSIC",
+			);
+
+			// KADEP HCO grants EVALUATION_SETUP_MANAGE to an active HCO member.
+			const beforeSession = await caller("sekdep").identity.session();
+			expect(beforeSession?.canManageEvaluationSetup).toBe(false);
+
+			const grantedByKadep = await caller(
+				"kadep",
+			).identity.setAccountPermission({
+				userId: ids.sekdep as string,
+				permissionCode: "EVALUATION_SETUP_MANAGE",
+				enabled: true,
+			});
+			expect(grantedByKadep.changed).toBe(true);
+			expect(
+				grantedByKadep.permissions.find(
+					(p) => p.code === "EVALUATION_SETUP_MANAGE",
+				),
+			).toMatchObject({ intrinsic: false, explicit: true, effective: true });
+
+			const afterSession = await caller("sekdep").identity.session();
+			expect(afterSession?.canManageEvaluationSetup).toBe(true);
+			expect(afterSession?.canAccessPenilaianWorkspace).toBe(true);
+			expect(afterSession?.canManageInternalAttendanceManually).toBe(false);
+
+			// KADEP HCO revokes EVALUATION_SETUP_MANAGE.
+			const revokedByKadep = await caller(
+				"kadep",
+			).identity.setAccountPermission({
+				userId: ids.sekdep as string,
+				permissionCode: "EVALUATION_SETUP_MANAGE",
+				enabled: false,
+			});
+			expect(revokedByKadep.changed).toBe(true);
+			expect(
+				(await caller("sekdep").identity.session())?.canManageEvaluationSetup,
+			).toBe(false);
+
+			// Superadmin can also grant and revoke EVALUATION_SETUP_MANAGE for an HCO member.
+			const grantedByAdmin = await caller(
+				"admin",
+			).identity.setAccountPermission({
+				userId: ids.sekdep as string,
+				permissionCode: "EVALUATION_SETUP_MANAGE",
+				enabled: true,
+			});
+			expect(grantedByAdmin.changed).toBe(true);
+			expect(
+				(await caller("sekdep").identity.session())?.canManageEvaluationSetup,
+			).toBe(true);
+			const revokedByAdmin = await caller(
+				"admin",
+			).identity.setAccountPermission({
+				userId: ids.sekdep as string,
+				permissionCode: "EVALUATION_SETUP_MANAGE",
+				enabled: false,
+			});
+			expect(revokedByAdmin.changed).toBe(true);
+
+			const audits = await db.execute<{
+				action: string;
+				actor_user_id: string;
+				details: Record<string, unknown>;
+			}>(
+				sql`SELECT action, actor_user_id, details FROM account_audit_logs WHERE target_user_id=${ids.sekdep} AND details->>'permissionCode'='EVALUATION_SETUP_MANAGE' ORDER BY created_at, id`,
+			);
+			expect(audits.rows.map((r) => [r.action, r.actor_user_id])).toEqual([
+				["ACCOUNT_PERMISSION_GRANTED", ids.kadep as string],
+				["ACCOUNT_PERMISSION_REVOKED", ids.kadep as string],
+				["ACCOUNT_PERMISSION_GRANTED", ids.admin as string],
+				["ACCOUNT_PERMISSION_REVOKED", ids.admin as string],
+			]);
+		});
 	},
 );

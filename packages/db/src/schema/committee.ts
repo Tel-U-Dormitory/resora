@@ -2,9 +2,11 @@ import { defineRelationsPart, sql } from "drizzle-orm";
 import {
 	boolean,
 	check,
+	doublePrecision,
 	foreignKey,
 	index,
 	integer,
+	jsonb,
 	pgTable,
 	primaryKey,
 	text,
@@ -21,6 +23,9 @@ export type CommitteeEvaluationScope =
 	| "OWN_DIVISION"
 	| "PEER_DIVISION"
 	| "NONE";
+
+/** Pedoman §10.3.6: category of the committee's main event. */
+export type CommitteeEventCategory = "ANNUAL" | "MONTHLY" | "WEEKLY";
 
 export const committeePositionCodes = [
 	"PIC",
@@ -122,6 +127,10 @@ export const committees = pgTable(
 		id: uuid("id").defaultRandom().primaryKey(),
 		name: text("name").notNull(),
 		description: text("description").notNull().default(""),
+		/** Planned category; the main event's own category wins once it has one. */
+		eventCategory: text("event_category").$type<CommitteeEventCategory>(),
+		/** Pedoman §8: null follows the category default, a number is HCO's override. */
+		picBonus: doublePrecision("pic_bonus"),
 		createdByUserId: text("created_by_user_id")
 			.notNull()
 			.references(() => user.id),
@@ -135,6 +144,11 @@ export const committees = pgTable(
 	},
 	(t) => [
 		check("committees_name_nonblank", sql`length(btrim(${t.name})) > 0`),
+		check(
+			"committees_event_category_valid",
+			sql`${t.eventCategory} IN ('ANNUAL', 'MONTHLY', 'WEEKLY')`,
+		),
+		check("committees_pic_bonus_valid", sql`${t.picBonus} BETWEEN 0 AND 100`),
 		index("committees_created_by_idx").on(t.createdByUserId),
 	],
 ).enableRLS();
@@ -147,11 +161,17 @@ export const committeeDivisions = pgTable(
 			.notNull()
 			.references(() => committees.id),
 		name: text("name").notNull(),
+		/** Pedoman §8: null follows the category default, a number is HCO's override. */
+		kadivBonus: doublePrecision("kadiv_bonus"),
 	},
 	(t) => [
 		check(
 			"committee_divisions_name_nonblank",
 			sql`length(btrim(${t.name})) > 0`,
+		),
+		check(
+			"committee_divisions_kadiv_bonus_valid",
+			sql`${t.kadivBonus} BETWEEN 0 AND 100`,
 		),
 		uniqueIndex("committee_divisions_committee_name_idx").on(
 			t.committeeId,
@@ -189,6 +209,46 @@ export const committeeMembers = pgTable(
 		),
 		index("committee_members_user_idx").on(t.userId),
 		index("committee_members_division_idx").on(t.committeeId, t.divisionId),
+	],
+).enableRLS();
+
+export type CommitteeBonusAuditState = {
+	eventCategory?: CommitteeEventCategory | null;
+	mainEventId?: string | null;
+	picBonus?: number | null;
+	/** Only the divisions that changed; the name is kept as evidence. */
+	divisions?: { id: string; name: string; kadivBonus: number | null }[];
+};
+
+// Append-only (guard trigger in the migration). No committee FK on
+// purpose: the evidence must survive deleting an empty committee.
+export const committeeBonusAudits = pgTable(
+	"committee_bonus_audits",
+	{
+		id: uuid("id").defaultRandom().primaryKey(),
+		committeeId: uuid("committee_id").notNull(),
+		actorUserId: text("actor_user_id")
+			.notNull()
+			.references(() => user.id),
+		beforeState: jsonb("before_state")
+			.$type<CommitteeBonusAuditState>()
+			.notNull(),
+		afterState: jsonb("after_state")
+			.$type<CommitteeBonusAuditState>()
+			.notNull(),
+		createdAt: timestamp("created_at", { withTimezone: true })
+			.defaultNow()
+			.notNull(),
+	},
+	(t) => [
+		check(
+			"committee_bonus_audits_state_object_valid",
+			sql`jsonb_typeof(${t.beforeState}) = 'object' AND jsonb_typeof(${t.afterState}) = 'object'`,
+		),
+		index("committee_bonus_audits_committee_time_idx").on(
+			t.committeeId,
+			t.createdAt,
+		),
 	],
 ).enableRLS();
 

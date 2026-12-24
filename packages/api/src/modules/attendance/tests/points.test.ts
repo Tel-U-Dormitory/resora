@@ -9,7 +9,6 @@ import { appRouter } from "../../../routers";
 import { listPeriods } from "../../identity/accounts/account-period";
 import {
 	pointsCellValue,
-	pointsEventDisplayHeadings,
 	pointsEventHeading,
 	pointsSummaryValues,
 } from "../points.contracts";
@@ -36,6 +35,7 @@ function event(overrides: Partial<Inputs[0][number]> = {}): Inputs[0][number] {
 		closedAt: new Date(startsAt.getTime() + 3 * 3600_000),
 		organizationContext: "SR",
 		committeeName: null,
+		evaluationCategory: null,
 		scoringMode: "INCLUDED",
 		activityClassification: "REGULAR_EVENT",
 		visibility: "VISIBLE",
@@ -137,6 +137,32 @@ test("Pedoman §7: maximum points follow the activity classification", () => {
 			[],
 		).events,
 	).toEqual([]);
+});
+
+test("A-11: configured Sidak maximum scales every status and leaves other events alone", () => {
+	const sidak = event({ activityClassification: "SIDAK" });
+	expect(eventMaximumPoints(sidak, 8)).toBe(8);
+	expect(eventMaximumPoints(event(), 8)).toBe(10);
+	const closed = { status: "CLOSED", lateGraceMinutes: 15 };
+	const lateAt = (minutes: number) => ({
+		attendanceAt: new Date(sidak.startsAt.getTime() + minutes * 60_000),
+		timingClass: "LATE" as const,
+	});
+	const at = (maximum: number, minutes: number, excused = false) =>
+		attendancePoints(
+			maximum,
+			{
+				startsAt: sidak.startsAt,
+				closedAt: new Date(sidak.startsAt.getTime() + 7_200_000),
+			},
+			closed,
+			lateAt(minutes),
+			excused ? "LATE_EXCUSED" : null,
+		).points;
+	expect([at(8, 20, true), at(8, 20), at(8, 40, true), at(8, 40)]).toEqual([
+		6.4, 5.6, 4.8, 4,
+	]);
+	expect(at(7.5, 20)).toBe(5.25);
 });
 
 test("10/6 scoring uses exact timestamp boundaries and non-default grace without rounded minutes", () => {
@@ -352,6 +378,8 @@ function databaseFixture() {
 			state.options = options;
 			return run(double);
 		},
+		selectDistinctOn: (_on: unknown, selection?: Record<string, unknown>) =>
+			double.select(selection),
 		select: (selection?: Record<string, unknown>) => {
 			let table = "";
 			const q = {
@@ -420,6 +448,7 @@ test("points query uses one read-only snapshot and bounded bulk reads with expli
 		"event_participants",
 		"attendance_sessions",
 		"attendance_excuse_requests",
+		"attendance_adjustments",
 	]);
 	const filter = f.state.filters.find((row) => row.table === "events");
 	expect(filter?.sql).toContain("Asia/Jakarta");
@@ -838,6 +867,8 @@ test("one selection step controls columns, every summary and CSV; defaults inclu
 			"scoringMode",
 			"visibility",
 			"activityClassification",
+			"committeeName",
+			"evaluationCategory",
 		].sort(),
 	);
 	expect(defaults.participants[0]).toMatchObject({
@@ -906,27 +937,13 @@ test("one selection step controls columns, every summary and CSV; defaults inclu
 	expect(c.scoringMode).toBe("INCLUDED");
 });
 
-test("screen headings hide UUIDs unless title and time collide; CSV keeps them", () => {
-	const at = "2026-12-03T02:00:00.000Z";
-	const a = {
-		eventId: "aaaaaaaa-0000-4000-8000-000000000001",
-		title: "Rapat",
-		startsAt: at,
-	};
-	const b = {
-		eventId: "bbbbbbbb-0000-4000-8000-000000000002",
-		title: "Rapat",
-		startsAt: at,
-	};
-	const c = {
-		eventId: "cccccccc-0000-4000-8000-000000000003",
-		title: "Senam",
-		startsAt: at,
-	};
-	const headings = pointsEventDisplayHeadings([a, b, c]);
-	expect(headings.get(c.eventId)).not.toContain(c.eventId.slice(0, 8));
-	expect(headings.get(c.eventId)).toEndWith("WIB");
-	expect(headings.get(a.eventId)).toEndWith("· #aaaaaaaa");
-	expect(headings.get(b.eventId)).toEndWith("· #bbbbbbbb");
-	expect(pointsEventHeading(c)).toEndWith(`[${c.eventId}]`);
+test("CSV headings keep the full event ID", () => {
+	const eventId = "cccccccc-0000-4000-8000-000000000003";
+	expect(
+		pointsEventHeading({
+			eventId,
+			title: "Senam",
+			startsAt: "2026-12-03T02:00:00.000Z",
+		}),
+	).toEndWith(`[${eventId}]`);
 });

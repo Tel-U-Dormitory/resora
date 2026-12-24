@@ -33,6 +33,8 @@ function fixture(overrides: Record<string, unknown> = {}) {
 				from: () => query,
 				innerJoin: () => query,
 				leftJoin: () => query,
+				// biome-ignore lint/suspicious/noThenProperty: meniru kueri Drizzle tanpa penyaring.
+				then: (resolve: (rows: unknown[]) => unknown) => resolve([]),
 				where(condition: Parameters<PgDialect["sqlToQuery"]>[0]) {
 					conditions.push(new PgDialect().sqlToQuery(condition).params);
 					return Promise.resolve(
@@ -53,34 +55,11 @@ function fixture(overrides: Record<string, unknown> = {}) {
 	};
 }
 
-test("profile derives identity from session, keeps leading zeros and projects safe organization labels", async () => {
-	const f = fixture();
-	const result = await Reflect.apply(f.caller.profile, null, [
-		{ userId: "forged-user", department: "INTI" },
-	]);
-	expect(result).toEqual({
-		...f.profile,
-		actor: "SR",
-		nim: "0000000001",
-		isActive: true,
-	});
-	expect(f.conditions).toEqual([["own-user"], ["own-user"]]);
-	expect(f.selections[1]).toEqual([
-		"name",
-		"email",
-		"department",
-		"position",
-		"building",
-	]);
-	for (const key of ["password", "session", "isSuperadmin", "buildingId"])
-		expect(result).not.toHaveProperty(key);
-});
-
 test("anonymous profile request is rejected before data access", async () => {
 	const f = fixture();
 	const caller = identityRouter.createCaller({ ...f.ctx, session: null });
 	try {
-		await caller.profile();
+		await caller.myProfile();
 		throw new Error("Unexpected success");
 	} catch (error) {
 		expect(error).toMatchObject({ code: "UNAUTHORIZED" });
@@ -101,7 +80,7 @@ for (const [label, identity, code] of [
 	test(`${label} cannot read profile`, async () => {
 		const f = fixture(identity);
 		try {
-			await f.caller.profile();
+			await f.caller.myProfile();
 			throw new Error("Unexpected success");
 		} catch (error) {
 			expect(error).toMatchObject({ code });
@@ -109,9 +88,7 @@ for (const [label, identity, code] of [
 		expect(f.selections).toHaveLength(1);
 	});
 
-test("regular SR keeps its stored flag but can read profile and normal session permissions", async () => {
-	const f = fixture({ mustChangePassword: true, isSuperadmin: false });
-	expect(await f.caller.profile()).toMatchObject({ nim: "0000000001" });
+test("regular SR keeps its stored flag but gets normal session permissions", async () => {
 	const session = fixture({ mustChangePassword: true, isSuperadmin: false });
 	expect(await session.caller.session()).toMatchObject({
 		mustChangePassword: true,

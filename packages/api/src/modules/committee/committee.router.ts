@@ -2,8 +2,8 @@ import { protectedProcedure, router } from "../../index";
 import {
 	addMembersSchema,
 	candidateSchema,
-	committeeFieldsSchema,
 	committeeIdSchema,
+	createCommitteeSchema,
 	divisionIdSchema,
 	divisionSchema,
 	listCommitteesSchema,
@@ -16,6 +16,7 @@ import {
 } from "./committee.schema";
 import {
 	addMembers,
+	committeeBonusDefaults,
 	committeeCandidates,
 	committeeDetail,
 	createCommittee,
@@ -23,7 +24,6 @@ import {
 	deleteDivision,
 	listCommittees,
 	listPositionCatalog,
-	ownCommitteeMemberships,
 	removeMember,
 	saveDivision,
 	saveMember,
@@ -33,8 +33,8 @@ import {
 } from "./committee.service";
 
 export const committeeRouter = router({
-	ownMemberships: protectedProcedure.query(({ ctx }) =>
-		ownCommitteeMemberships(ctx.db, ctx.identity),
+	bonusDefaults: protectedProcedure.query(({ ctx }) =>
+		committeeBonusDefaults(ctx.identity),
 	),
 	list: protectedProcedure
 		.input(listCommitteesSchema)
@@ -55,7 +55,7 @@ export const committeeRouter = router({
 			),
 		),
 	create: protectedProcedure
-		.input(committeeFieldsSchema)
+		.input(createCommitteeSchema)
 		.mutation(({ ctx, input }) => createCommittee(ctx.db, ctx.identity, input)),
 	update: protectedProcedure
 		.input(updateCommitteeSchema)

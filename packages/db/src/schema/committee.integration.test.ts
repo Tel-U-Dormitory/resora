@@ -188,7 +188,7 @@ const target = process.env.RESORA_COMMITTEE_TEST_DB_URL;
 			);
 		});
 		test("one SR may join multiple committees but only once per committee", async () => {
-			await connection().query(insertMember, [first, sr, division, "KADEP"]);
+			await connection().query(insertMember, [first, sr, division, "KADIV"]);
 			await connection().query(insertMember, [
 				second,
 				sr,
@@ -203,7 +203,7 @@ const target = process.env.RESORA_COMMITTEE_TEST_DB_URL;
 					)
 				).rows[0].n,
 			).toBe(2);
-			await rejected(insertMember, [first, sr, division, "PIC1"], "23505");
+			await rejected(insertMember, [first, sr, division, "PIC"], "23505");
 		});
 		test("only approved positions and nonnull division are accepted", async () => {
 			await connection().query(insertMember, [first, sr, division, "ANGGOTA"]);
@@ -216,7 +216,8 @@ const target = process.env.RESORA_COMMITTEE_TEST_DB_URL;
 				await rejected(
 					"UPDATE committee_members SET position_code=$1 WHERE committee_id=$2 AND user_id=$3",
 					[position, first, sr],
-					"23514",
+					// The code comes from committee_position_catalog; blank is a CHECK.
+					position ? "23503" : "23514",
 				);
 			await rejected(
 				"UPDATE committee_members SET division_id=NULL WHERE committee_id=$1",
@@ -224,7 +225,7 @@ const target = process.env.RESORA_COMMITTEE_TEST_DB_URL;
 				"23502",
 			);
 		});
-		test("cross-committee division, missing SR and dedicated admin membership are rejected", async () => {
+		test("cross-committee division and missing accounts are rejected", async () => {
 			await rejected(
 				insertMember,
 				[first, sr, otherDivision, "ANGGOTA"],
@@ -235,11 +236,8 @@ const target = process.env.RESORA_COMMITTEE_TEST_DB_URL;
 				[first, randomUUID(), division, "ANGGOTA"],
 				"23503",
 			);
-			await rejected(
-				insertMember,
-				[first, admin, division, "ANGGOTA"],
-				"23503",
-			);
+			// Members reference user_profiles so DT can join; committee.service
+			// rejects system admins (COMMITTEE_MEMBER_INELIGIBLE).
 			await connection().query(insertMember, [first, sr, division, "ANGGOTA"]);
 			await rejected(
 				"UPDATE committee_members SET division_id=$1 WHERE committee_id=$2",
@@ -255,7 +253,8 @@ const target = process.env.RESORA_COMMITTEE_TEST_DB_URL;
 				"23503",
 			);
 			await rejected("DELETE FROM committees WHERE id=$1", [first], "23503");
-			await rejected("DELETE FROM sr_profiles WHERE user_id=$1", [sr], "23503");
+			// Blocked by the actor-consistency trigger.
+			await rejected("DELETE FROM sr_profiles WHERE user_id=$1", [sr], "23514");
 			await rejected('DELETE FROM "user" WHERE id=$1', [admin], "23503");
 			expect(
 				(
@@ -265,7 +264,7 @@ const target = process.env.RESORA_COMMITTEE_TEST_DB_URL;
 				).rows[0].n,
 			).toBe(1);
 		});
-		test("new tables are server-only and all five FKs retain NO ACTION deletion", async () => {
+		test("new tables are server-only and all six FKs retain NO ACTION deletion", async () => {
 			const tables = ["committees", "committee_divisions", "committee_members"];
 			const result = await connection().query(
 				"SELECT relrowsecurity FROM pg_class WHERE relname=ANY($1::text[]) AND relnamespace='public'::regnamespace",
@@ -277,7 +276,7 @@ const target = process.env.RESORA_COMMITTEE_TEST_DB_URL;
 				"SELECT confdeltype FROM pg_constraint WHERE contype='f' AND conrelid IN (SELECT oid FROM pg_class WHERE relname=ANY($1::text[]) AND relnamespace='public'::regnamespace)",
 				[tables],
 			);
-			expect(fks.rows).toHaveLength(5);
+			expect(fks.rows).toHaveLength(6);
 			expect(fks.rows.every((r) => r.confdeltype === "a")).toBe(true);
 			const grants = await connection().query(
 				"SELECT a.privilege_type FROM pg_class c CROSS JOIN LATERAL aclexplode(c.relacl) a LEFT JOIN pg_roles r ON r.oid=a.grantee WHERE c.relname=ANY($1::text[]) AND (a.grantee=0 OR r.rolname IN ('anon','authenticated'))",

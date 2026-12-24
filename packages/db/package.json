@@ -16,8 +16,7 @@
 	},
 	"dependencies": {
 		"drizzle-orm": "catalog:",
-		"pg": "^8.23.0",
-		"zod": "catalog:"
+		"pg": "^8.23.0"
 	},
 	"devDependencies": {
 		"@resora/config": "workspace:*",

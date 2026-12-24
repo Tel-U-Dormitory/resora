@@ -128,9 +128,10 @@ export function setup() {
 		selected.add(account.username);
 	}
 	const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
-	const token = /^resora:v1:([0-9a-f-]{36}):([0-9a-f-]{36}):[0-9a-f]{64}$/.exec(
-		fixture?.qrToken || "",
-	);
+	const token =
+		/^resora:v1:(?:sr:)?([0-9a-f-]{36}):([0-9a-f-]{36}):[0-9a-f]{64}$/.exec(
+			fixture?.qrToken || "",
+		);
 	const location = fixture?.location;
 	if (
 		!uuid.test(fixture?.eventId || "") ||

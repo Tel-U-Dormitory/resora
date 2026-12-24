@@ -4,7 +4,6 @@ import {
 	canCreateViolation,
 	canMutateViolation,
 	canReadViolations,
-	canSelectViolationBuilding,
 } from "./violations-policy";
 
 const sr: ActiveSrIdentity = {
@@ -57,11 +56,7 @@ test("only the SR reporter or privileged SUPERADMIN can mutate a report", () => 
 	expect(canMutateViolation(null, sr.userId)).toBe(false);
 });
 
-test("privileged administrator can create and select a building", () => {
+test("privileged administrator can create reports", () => {
 	expect(canCreateViolation(superadmin)).toBe(true);
-	expect(canSelectViolationBuilding(superadmin)).toBe(true);
 	expect(canCreateViolation({ ...superadmin, isActive: false })).toBe(false);
-	expect(
-		canSelectViolationBuilding({ ...superadmin, mustChangePassword: true }),
-	).toBe(false);
 });

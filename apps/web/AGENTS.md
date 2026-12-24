@@ -8,6 +8,6 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 <!-- END:nextjs-agent-rules -->
 
-## RESORA frontend authority
+## Aturan RESORA
 
-Follow [the repository instructions](../../AGENTS.md) and [the canonical design system](../../docs/design-system.md), including its linked verification contract. These project requirements apply alongside the generated Next.js guidance above.
+Ikuti [AGENTS.md di akar repo](../../AGENTS.md) dan [design system](../../docs/design-system.md). Untuk layar, tiru pola di `apps/web/src/components/pola/` sebelum membuat yang baru.

@@ -27,6 +27,7 @@ import {
 	getLiveOperationalIdentity,
 	readSrPeriodEvaluationRoster,
 } from "../../identity/identity.public";
+import { invalidatePeriodRecapCache } from "../penilaian-cache";
 import {
 	canManageRoutineEvaluation,
 	canViewCommentsAndEvaluatorIdentity,
@@ -45,6 +46,7 @@ import {
 	type publicFormSchema,
 	type publicTargetsSchema,
 	publishErrors,
+	responseScore,
 	type saveFormQuestionsSchema,
 	type submitPublicFormSchema,
 	type submitSrFormSchema,
@@ -651,27 +653,29 @@ export async function getFormResults(
 		const form = await readForm(tx, { id: input.formId });
 		if (!form) fail("NOT_FOUND", "FORM_NOT_FOUND");
 		const period = await readPeriod(tx, form.evaluationPeriodId);
-		const [roster, responses] = await Promise.all([
+		const [roster, questions, responses] = await Promise.all([
 			readSrPeriodEvaluationRoster(tx, period.srPeriodId),
+			readQuestions(tx, form.id),
 			tx
 				.select({
 					respondentKey: evaluationFormResponses.respondentKey,
 					targetUserId: evaluationFormResponses.targetUserId,
-					scaleTotal: evaluationFormResponses.scaleTotal,
+					answers: evaluationFormResponses.answers,
 					excludedAt: evaluationFormResponses.excludedAt,
 				})
 				.from(evaluationFormResponses)
 				.where(eq(evaluationFormResponses.formId, form.id)),
 		]);
 		const valid = responses.filter((r) => !r.excludedAt);
-		const byTarget = new Map<string, { count: number; totals: number[] }>();
+		const byTarget = new Map<string, { count: number; scores: number[] }>();
 		for (const response of valid) {
 			const entry = byTarget.get(response.targetUserId) ?? {
 				count: 0,
-				totals: [],
+				scores: [],
 			};
 			entry.count += 1;
-			if (response.scaleTotal !== null) entry.totals.push(response.scaleTotal);
+			const score = responseScore(questions, response.answers);
+			if (score !== null) entry.scores.push(score);
 			byTarget.set(response.targetUserId, entry);
 		}
 		const targets = activeRoster(roster)
@@ -680,8 +684,8 @@ export async function getFormResults(
 				return {
 					...targetDto(member),
 					responseCount: entry?.count ?? 0,
-					averageScaleTotal: entry?.totals.length
-						? entry.totals.reduce((a, b) => a + b, 0) / entry.totals.length
+					averageScore: entry?.scores.length
+						? entry.scores.reduce((a, b) => a + b, 0) / entry.scores.length
 						: null,
 				};
 			})
@@ -725,7 +729,10 @@ export async function getFormTargetResult(
 				.orderBy(desc(evaluationFormResponses.submittedAt)),
 		]);
 		const valid = responses.filter((r) => !r.excludedAt);
-		const showIdentity = canViewCommentsAndEvaluatorIdentity(actor);
+		// Pedoman §9.1: the evaluated SR sees totals, never who answered.
+		const showIdentity =
+			canViewCommentsAndEvaluatorIdentity(actor) &&
+			input.targetUserId !== actor.userId;
 		const perQuestion = questions.map((question) => {
 			const values = valid
 				.map((r) => r.answers[question.id])
@@ -773,6 +780,7 @@ export async function getFormTargetResult(
 						respondentKey: r.respondentKey,
 						submittedAt: r.submittedAt.toISOString(),
 						scaleTotal: r.scaleTotal,
+						score: responseScore(questions, r.answers),
 						answers: r.answers,
 						excluded: r.excludedAt
 							? {
@@ -800,6 +808,8 @@ async function setExclusion(
 			.where(eq(evaluationFormResponses.id, input.responseId))
 			.for("update");
 		if (!response) fail("NOT_FOUND", "FORM_RESPONSE_NOT_FOUND");
+		if (response.targetUserId === actor.userId)
+			fail("FORBIDDEN", "SELF_CORRECTION_NOT_ALLOWED");
 		const form = await readForm(tx, { id: response.formId }, "share");
 		if (!form) fail("NOT_FOUND", "FORM_NOT_FOUND");
 		const period = await readPeriod(tx, form.evaluationPeriodId, true);
@@ -883,24 +893,42 @@ async function setExclusion(
 			beforeState: { excluded: Boolean(response.excludedAt) },
 			afterState: { excluded: exclude },
 		});
-		return { responseId: response.id, excluded: exclude };
+		return {
+			responseId: response.id,
+			excluded: exclude,
+			evaluationPeriodId: form.evaluationPeriodId,
+		};
 	});
 }
 
-export function excludeFormResponse(
+export async function excludeFormResponse(
 	db: Database,
 	identity: Identity,
 	input: z.infer<typeof excludeFormResponseSchema>,
 ) {
-	return setExclusion(db, identity, input, true);
+	const { evaluationPeriodId, ...result } = await setExclusion(
+		db,
+		identity,
+		input,
+		true,
+	);
+	invalidatePeriodRecapCache(evaluationPeriodId);
+	return result;
 }
 
-export function restoreFormResponse(
+export async function restoreFormResponse(
 	db: Database,
 	identity: Identity,
 	input: z.infer<typeof excludeFormResponseSchema>,
 ) {
-	return setExclusion(db, identity, input, false);
+	const { evaluationPeriodId, ...result } = await setExclusion(
+		db,
+		identity,
+		input,
+		false,
+	);
+	invalidatePeriodRecapCache(evaluationPeriodId);
+	return result;
 }
 
 // ---------------------------------------------------------------------------
@@ -1025,11 +1053,13 @@ export async function submitSrForm(
 	identity: Identity,
 	input: z.infer<typeof submitSrFormSchema>,
 ) {
-	return db.transaction(async (tx) => {
+	let periodId: string | null = null;
+	const result = await db.transaction(async (tx) => {
 		const sr = await requireSrRespondent(tx, identity);
 		const form = await readForm(tx, { id: input.formId }, "share");
 		if (!form || form.audience !== "SR" || form.status === "DRAFT")
 			fail("NOT_FOUND", "FORM_NOT_FOUND");
+		periodId = form.evaluationPeriodId;
 		const period = await readPeriod(tx, form.evaluationPeriodId, true);
 		if (period.status === "FINAL" || !acceptsResponses(form))
 			fail("CONFLICT", "FORM_NOT_OPEN");
@@ -1053,6 +1083,8 @@ export async function submitSrForm(
 			answers: input.answers,
 		});
 	});
+	if (periodId) invalidatePeriodRecapCache(periodId);
+	return result;
 }
 
 // ---------------------------------------------------------------------------
@@ -1148,9 +1180,11 @@ export async function submitPublicForm(
 ) {
 	// Honeypot filled → pretend success without storing anything.
 	if (input.website?.trim()) return { responseId: null };
-	return db.transaction(async (tx) => {
+	let periodId: string | null = null;
+	const result = await db.transaction(async (tx) => {
 		const { form, period, state } = await readPublicForm(tx, input.token, true);
 		if (!form || !period || state !== "OPEN") fail("CONFLICT", "FORM_NOT_OPEN");
+		periodId = form.evaluationPeriodId;
 		const roster = activeRoster(
 			await readSrPeriodEvaluationRoster(tx, period.srPeriodId),
 		);
@@ -1174,4 +1208,6 @@ export async function submitPublicForm(
 			answers: input.answers,
 		});
 	});
+	if (periodId) invalidatePeriodRecapCache(periodId);
+	return result;
 }

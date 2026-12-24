@@ -51,7 +51,6 @@ import {
 	evaluationGformResponses,
 	evaluationPeriodEvents,
 	evaluationPeriods,
-	evaluationPointTransactions,
 } from "@resora/db/schema/penilaian";
 import {
 	violationsAudits,
@@ -386,6 +385,7 @@ async function main() {
 					{
 						id: SEED_IDS.committees.dormFest,
 						name: "Dormitory Festival 2026",
+						eventCategory: "ANNUAL" as const,
 						description:
 							"Kepanitiaan acara tahunan penyambutan dan festival kreativitas penghuni asrama Telkom.",
 						createdByUserId: devHco.userId,
@@ -393,6 +393,7 @@ async function main() {
 					{
 						id: SEED_IDS.committees.careerTalk,
 						name: "Program Akademik & Karier Asrama 2026",
+						eventCategory: "MONTHLY" as const,
 						description:
 							"Rangkaian seminar akademik, mentoring riset, dan persiapan karier bagi penghuni asrama.",
 						createdByUserId: devKadepRnd.userId,
@@ -533,6 +534,8 @@ async function main() {
 				{
 					id: SEED_IDS.events.annualFest,
 					sessionId: SEED_IDS.sessions.annualFest,
+					evaluationCategory: "ANNUAL" as const,
+					isCommitteeMainEvent: true,
 					title: "Dormitory Festival & Gathering Asrama 2026",
 					description:
 						"Kegiatan tahunan akbar seluruh penghuni asrama dan Senior Resident di Dorm Hall.",
@@ -553,6 +556,8 @@ async function main() {
 				{
 					id: SEED_IDS.events.monthlyOct,
 					sessionId: SEED_IDS.sessions.monthlyOct,
+					evaluationCategory: "MONTHLY" as const,
+					isCommitteeMainEvent: false,
 					title: "Rapat Koordinasi Bulanan Oktober SR 14",
 					description:
 						"Sinkronisasi program departemen dan evaluasi kedisiplinan penghuni bulan Oktober.",
@@ -573,6 +578,8 @@ async function main() {
 				{
 					id: SEED_IDS.events.weeklyNov,
 					sessionId: SEED_IDS.sessions.weeklyNov,
+					evaluationCategory: "WEEKLY" as const,
+					isCommitteeMainEvent: false,
 					title: "Evaluasi Mingguan Pembinaan Gedung SR 14",
 					description:
 						"Pertemuan rutin mingguan monitoring ketertiban gedung putra dan putri.",
@@ -593,6 +600,8 @@ async function main() {
 				{
 					id: SEED_IDS.events.upcomingRaker,
 					sessionId: SEED_IDS.sessions.upcomingRaker,
+					evaluationCategory: "NONE" as const,
+					isCommitteeMainEvent: false,
 					title: "Rapat Kerja Triwulan II SR 14",
 					description:
 						"Perencanaan program kerja Triwulan II serta pengaktifan QR check-in uji coba langsung.",
@@ -613,6 +622,8 @@ async function main() {
 				{
 					id: SEED_IDS.events.upcomingCareer,
 					sessionId: SEED_IDS.sessions.upcomingCareer,
+					evaluationCategory: "MONTHLY" as const,
+					isCommitteeMainEvent: true,
 					title: "Seminar Karier & Akademik Asrama 2026",
 					description:
 						"Seminar terbuka mahasiswa asrama bersama pembicara alumni dan panitia Akademik/RnD.",
@@ -633,6 +644,8 @@ async function main() {
 				{
 					id: SEED_IDS.events.draftMubes,
 					sessionId: SEED_IDS.sessions.draftMubes,
+					evaluationCategory: "NONE" as const,
+					isCommitteeMainEvent: false,
 					title: "Musyawarah Tengah Tahun Kepengurusan SR 14",
 					description:
 						"Draft agenda evaluasi tengah tahun untuk seluruh jajaran kepengurusan SR 14.",
@@ -677,6 +690,8 @@ async function main() {
 						organizationContext: spec.organizationContext,
 						committeeId: spec.committeeId,
 						snapshotCommitteeName: spec.snapshotCommitteeName,
+						evaluationCategory: spec.evaluationCategory,
+						isCommitteeMainEvent: spec.isCommitteeMainEvent,
 						publishedAt: spec.publishedAt,
 						closedAt: spec.closedAt,
 					})
@@ -1064,7 +1079,7 @@ async function main() {
 								targetUserId: target.userId,
 								commitment: deterministicScore(seed, 78, 96),
 								teamwork: deterministicScore(seed + 1, 76, 97),
-								attitude: deterministicScore(seed + 2, 80, 98),
+								communication: deterministicScore(seed + 2, 80, 98),
 								contribution: deterministicScore(seed + 3, 75, 96),
 								comment:
 									eIdx < 3
@@ -1117,7 +1132,7 @@ async function main() {
 						targetPositionCode: target.positionCode,
 						commitment: deterministicScore(seed, 80, 97),
 						teamwork: deterministicScore(seed + 1, 78, 96),
-						attitude: deterministicScore(seed + 2, 82, 98),
+						communication: deterministicScore(seed + 2, 82, 98),
 						contribution: deterministicScore(seed + 3, 77, 97),
 						comment:
 							idx % 3 === 0
@@ -1217,32 +1232,6 @@ async function main() {
 						})),
 					)
 					.onConflictDoNothing();
-
-				const p1Transactions: Array<
-					typeof evaluationPointTransactions.$inferInsert
-				> = keyTargets.slice(0, 14).map((target, idx) => ({
-					id: uuidFromIndex("d0000000-0000-4000-8000", 800 + idx),
-					evaluationPeriodId: p1Id,
-					targetUserId: target.userId,
-					transactionType: idx % 6 === 5 ? "DEDUCTION" : "ADDITION",
-					points: idx % 6 === 5 ? 3 : 5 + (idx % 3) * 2,
-					category:
-						idx % 6 === 5 ? "Keterlambatan Laporan" : "Inisiatif & Kontribusi",
-					reason:
-						idx % 6 === 5
-							? "Keterlambatan pengumpulan laporan mingguan gedung"
-							: "Kontribusi aktif koordinasi program pembinaan mahasiswa",
-					occurredOn: "2026-11-05",
-					status: "APPROVED",
-					proposedByUserId: devKadepRnd.userId,
-					decidedByUserId: idx % 2 === 0 ? devHco.userId : testInti.userId,
-					decisionNote: "Disetujui sesuai rekap kinerja Triwulan I",
-					decidedAt: hoursAgo(48),
-				}));
-				await tx
-					.insert(evaluationPointTransactions)
-					.values(p1Transactions)
-					.onConflictDoNothing();
 			});
 		}
 
@@ -1328,7 +1317,6 @@ async function main() {
 					})
 					.onConflictDoNothing();
 
-				// Sample pending & decided point transactions for HCO/INTI moderation queue
 				const p2Targets = rosterRows.filter(
 					(r) => !r.username?.startsWith("lt_resora_") && r.isActive,
 				);
@@ -1337,62 +1325,6 @@ async function main() {
 				const t2 =
 					p2Targets.find((r) => r.userId === devKadepRnd.userId) ??
 					p2Targets[1];
-				const t3 =
-					p2Targets.find((r) => r.userId === devHco.userId) ?? p2Targets[2];
-				if (t1 && t2 && t3) {
-					await tx
-						.insert(evaluationPointTransactions)
-						.values([
-							{
-								id: uuidFromIndex("d0000000-0000-4000-8000", 851),
-								evaluationPeriodId: p2Id,
-								targetUserId: t1.userId,
-								transactionType: "ADDITION",
-								points: 5,
-								category: "Inisiatif Program",
-								reason: "Menyusun modul orientasi digital penghuni baru",
-								occurredOn: "2026-11-26",
-								status: "PENDING",
-								proposedByUserId: devKadepRnd.userId,
-								decidedByUserId: null,
-								decisionNote: null,
-								decidedAt: null,
-							},
-							{
-								id: uuidFromIndex("d0000000-0000-4000-8000", 852),
-								evaluationPeriodId: p2Id,
-								targetUserId: t2.userId,
-								transactionType: "DEDUCTION",
-								points: 2,
-								category: "Keterlambatan Agenda",
-								reason: "Terlambat menyerahkan draft jadwal riset departemen",
-								occurredOn: "2026-11-27",
-								status: "PENDING",
-								proposedByUserId: devHco.userId,
-								decidedByUserId: null,
-								decisionNote: null,
-								decidedAt: null,
-							},
-							{
-								id: uuidFromIndex("d0000000-0000-4000-8000", 853),
-								evaluationPeriodId: p2Id,
-								targetUserId: t3.userId,
-								transactionType: "ADDITION",
-								points: 8,
-								category: "Koordinator Kegiatan",
-								reason:
-									"Penanggung jawab sinkronisasi instrumen evaluasi Triwulan II",
-								occurredOn: "2026-11-25",
-								status: "APPROVED",
-								proposedByUserId: testInti.userId,
-								decidedByUserId: devHco.userId,
-								decisionNote: "Terverifikasi",
-								decidedAt: hoursAgo(12),
-							},
-						])
-						.onConflictDoNothing();
-				}
-
 				// Partial sample event score & fallback so pre-final analytics work on Period 2
 				if (t1 && t2) {
 					await tx
@@ -1404,7 +1336,7 @@ async function main() {
 							targetUserId: t1.userId,
 							commitment: 88,
 							teamwork: 90,
-							attitude: 92,
+							communication: 92,
 							contribution: 87,
 							comment: "Persiapan materi rapat kerja sudah rapi.",
 						})
@@ -2476,7 +2408,6 @@ async function main() {
 			"evaluation_department_scores",
 			"evaluation_gform_responses",
 			"evaluation_attendance_fallbacks",
-			"evaluation_point_transactions",
 			"evaluation_result_snapshots",
 			"evaluation_audits",
 		] as const;

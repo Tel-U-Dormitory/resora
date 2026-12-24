@@ -14,6 +14,7 @@ import {
 	uniqueIndex,
 	uuid,
 } from "drizzle-orm/pg-core";
+import { user } from "./auth";
 import { buildings, srProfiles } from "./identity";
 
 export const cleanDormFloors = pgTable(
@@ -62,6 +63,7 @@ export const cleanDormPeriods = pgTable(
 		startsAt: timestamp("starts_at", { withTimezone: true }).notNull(),
 		endsAt: timestamp("ends_at", { withTimezone: true }).notNull(),
 		version: integer("version").default(1).notNull(),
+		createdByUserId: text("created_by_user_id").references(() => user.id),
 	},
 	(t) => [
 		check(
@@ -108,6 +110,8 @@ export const cleanDormInspections = pgTable(
 		inspectorUserId: text("inspector_user_id")
 			.notNull()
 			.references(() => srProfiles.userId),
+		// Satu kamar satu laporan; SR segedung boleh meneruskan draf rekannya.
+		updatedByUserId: text("updated_by_user_id").references(() => user.id),
 		bathroom: integer("bathroom"),
 		bathroomDescription: text("bathroom_description"),
 		room: integer("room"),
@@ -116,6 +120,7 @@ export const cleanDormInspections = pgTable(
 		odorDescription: text("odor_description"),
 		hasResidentConflict: boolean("has_resident_conflict"),
 		conflictDescription: text("conflict_description"),
+		notes: text("notes"),
 		version: integer("version").default(1).notNull(),
 		createdAt: timestamp("created_at", { withTimezone: true })
 			.defaultNow()

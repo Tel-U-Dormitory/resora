@@ -70,7 +70,7 @@ const target = process.env.RESORA_IDENTITY_TEST_DB_URL;
 		};
 		const rpc = (cookie?: string, input?: object) =>
 			fetch(
-				`${base}/trpc/privateData${input ? `?input=${encodeURIComponent(JSON.stringify(input))}` : ""}`,
+				`${base}/trpc/identity.profilePhotos${input ? `?input=${encodeURIComponent(JSON.stringify(input))}` : ""}`,
 				{ headers: cookie ? { cookie } : {} },
 			);
 		beforeAll(async () => {

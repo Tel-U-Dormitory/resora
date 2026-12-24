@@ -11,8 +11,10 @@ import {
 	eq,
 	gte,
 	inArray,
+	isNotNull,
 	isNull,
 	lt,
+	lte,
 	ne,
 	or,
 	sql,
@@ -21,6 +23,12 @@ import type { EventListInput } from "./event.inputs";
 import type { EventFact } from "./event.types";
 
 type Db = Database | DatabaseTransaction;
+
+/** SQL twin of `isCancelledEvent`: keeps events that were not cancelled. */
+const notCancelled = or(
+	isNull(events.closedAt),
+	gte(events.closedAt, events.startsAt),
+);
 
 export async function closedEventsForScoring(
 	db: Db,
@@ -38,12 +46,14 @@ export async function closedEventsForScoring(
 			visibility: events.visibility,
 			organizationContext: events.organizationContext,
 			committeeName: events.snapshotCommitteeName,
+			evaluationCategory: events.evaluationCategory,
 			rosterCriteria: events.rosterCriteria,
 		})
 		.from(events)
 		.where(
 			and(
 				eq(events.status, "CLOSED"),
+				notCancelled,
 				or(
 					eq(events.attendanceScoringMode, "INCLUDED"),
 					isNull(events.attendanceScoringMode),
@@ -76,6 +86,8 @@ export const eventFactFields = {
 	snapshotCommitteeName: events.snapshotCommitteeName,
 	attendanceScoringMode: events.attendanceScoringMode,
 	activityClassification: events.activityClassification,
+	evaluationCategory: events.evaluationCategory,
+	isCommitteeMainEvent: events.isCommitteeMainEvent,
 	publishedAt: events.publishedAt,
 	closedAt: events.closedAt,
 	createdAt: events.createdAt,
@@ -90,6 +102,83 @@ const eventListFields = {
 	endsAt: events.endsAt,
 	visibility: events.visibility,
 };
+/** Jumlah kegiatan (belum dihapus) per kepanitiaan, untuk status daftar kepanitiaan. */
+export async function countEventsByCommittee(db: Db, committeeIds: string[]) {
+	if (!committeeIds.length) return new Map<string, number>();
+	const rows = await db
+		.select({
+			committeeId: events.committeeId,
+			total: sql<number>`count(*)::int`,
+		})
+		.from(events)
+		.where(inArray(events.committeeId, committeeIds))
+		.groupBy(events.committeeId);
+	return new Map(
+		rows.flatMap((row) =>
+			row.committeeId ? [[row.committeeId, row.total] as const] : [],
+		),
+	);
+}
+
+/** Every event of one committee, newest first. */
+export async function listCommitteeEvents(db: Db, committeeId: string) {
+	return await db
+		.select({
+			id: events.id,
+			title: events.title,
+			endsAt: events.endsAt,
+			evaluationCategory: events.evaluationCategory,
+			isMainEvent: events.isCommitteeMainEvent,
+		})
+		.from(events)
+		.where(eq(events.committeeId, committeeId))
+		.orderBy(desc(events.startsAt), asc(events.id));
+}
+
+/**
+ * Committee events that were held and finished inside the range (by end time).
+ * An event that is still open, or was closed before it started, is cancelled.
+ * Archiving only hides an event, so it does not matter here (audit K8).
+ */
+export async function finishedCommitteeEvents(
+	db: Db,
+	startsOn: string,
+	endsOn: string,
+) {
+	const rows = await db
+		.select({
+			eventId: events.id,
+			title: events.title,
+			committeeId: events.committeeId,
+			committeeName: events.snapshotCommitteeName,
+			evaluationCategory: events.evaluationCategory,
+			isMainEvent: events.isCommitteeMainEvent,
+			/** Any main event of the committee, also one outside this range. */
+			hasMainEvent: sql<boolean>`EXISTS (SELECT 1 FROM ${events} AS main_event WHERE main_event.committee_id = ${sql.identifier("events")}.${sql.identifier("committee_id")} AND main_event.is_committee_main_event)`,
+		})
+		.from(events)
+		.where(
+			and(
+				isNotNull(events.committeeId),
+				eq(events.status, "CLOSED"),
+				notCancelled,
+				eq(events.activityClassification, "REGULAR_EVENT"),
+				gte(
+					events.endsAt,
+					sql`(${startsOn}::date::timestamp AT TIME ZONE 'Asia/Jakarta')`,
+				),
+				lt(
+					events.endsAt,
+					sql`((${endsOn}::date + 1)::timestamp AT TIME ZONE 'Asia/Jakarta')`,
+				),
+			),
+		)
+		.orderBy(asc(events.endsAt), asc(events.id));
+	return rows.flatMap((row) =>
+		row.committeeId ? [{ ...row, committeeId: row.committeeId }] : [],
+	);
+}
+
 export async function eventOrganizationHint(db: Db, eventId: string) {
 	return await db
 		.select({ committeeId: events.committeeId })
@@ -123,6 +212,8 @@ export async function listManagedEvents(db: Db, filter: EventListInput) {
 			...eventListFields,
 			rosterCriteria: events.rosterCriteria,
 			organizationContext: events.organizationContext,
+			// Klasifikasi poin: null = belum diklasifikasi (tugas HCO di Beranda).
+			attendanceScoringMode: events.attendanceScoringMode,
 		})
 		.from(events)
 		.where(
@@ -216,14 +307,17 @@ export async function listEvaluatableEvents(
 			visibility: events.visibility,
 			startsAt: events.startsAt,
 			endsAt: events.endsAt,
+			activityClassification: events.activityClassification,
 			organizationContext: events.organizationContext,
 			committeeName: events.snapshotCommitteeName,
+			evaluationCategory: events.evaluationCategory,
 		})
 		.from(events)
 		.where(
 			and(
 				or(eq(events.status, "PUBLISHED"), eq(events.status, "CLOSED")),
 				ne(events.visibility, "ARCHIVED"),
+				notCancelled,
 				gte(
 					events.startsAt,
 					sql`(${startsOn}::date::timestamp AT TIME ZONE 'Asia/Jakarta')`,
@@ -276,4 +370,17 @@ export async function readEvents(
 		.select(eventFactFields)
 		.from(events)
 		.where(inArray(events.id, eventIds));
+}
+
+export async function listDuePublishedEvents(db: Db, now: Date) {
+	return db
+		.select({ id: events.id })
+		.from(events)
+		.where(
+			and(
+				eq(events.status, "PUBLISHED"),
+				eq(events.visibility, "VISIBLE"),
+				lte(events.startsAt, now),
+			),
+		);
 }

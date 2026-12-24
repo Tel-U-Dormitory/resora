@@ -8,6 +8,7 @@ import {
 	integer,
 	jsonb,
 	pgTable,
+	primaryKey,
 	text,
 	timestamp,
 	uniqueIndex,
@@ -232,5 +233,103 @@ export const dailyLogAudits = pgTable(
 			sql`(${t.beforeState} IS NULL OR jsonb_typeof(${t.beforeState}) = 'object') AND (${t.afterState} IS NULL OR jsonb_typeof(${t.afterState}) = 'object')`,
 		),
 		index("daily_log_audits_log_time_idx").on(t.logId, t.createdAt),
+	],
+).enableRLS();
+
+// inDorm: linimasa momen SR dan DT. Terpisah dari berita acara lama di atas,
+// yang tetap tersimpan sebagai arsip.
+export const dailyLogPosts = pgTable(
+	"daily_log_posts",
+	{
+		id: uuid("id").defaultRandom().primaryKey(),
+		authorUserId: text("author_user_id")
+			.notNull()
+			.references(() => user.id),
+		body: text("body").notNull().default(""),
+		topic: text("topic").notNull(),
+		buildingId: uuid("building_id").references(() => buildings.id),
+		createdAt: timestamp("created_at", { withTimezone: true })
+			.defaultNow()
+			.notNull(),
+		editedAt: timestamp("edited_at", { withTimezone: true }),
+	},
+	(t) => [
+		check(
+			"daily_log_posts_topic_valid",
+			sql`${t.topic} IN ('SERU', 'TUGAS', 'KEGIATAN', 'BEBAS')`,
+		),
+		check("daily_log_posts_body_length", sql`length(${t.body}) <= 1000`),
+		index("daily_log_posts_created_idx").on(t.createdAt.desc()),
+		index("daily_log_posts_author_idx").on(t.authorUserId),
+	],
+).enableRLS();
+
+export const dailyLogPostPhotos = pgTable(
+	"daily_log_post_photos",
+	{
+		id: uuid("id").defaultRandom().primaryKey(),
+		postId: uuid("post_id")
+			.notNull()
+			.references(() => dailyLogPosts.id, { onDelete: "cascade" }),
+		position: integer("position").notNull(),
+		privateObjectKey: text("private_object_key").notNull(),
+		width: integer("width").notNull(),
+		height: integer("height").notNull(),
+	},
+	(t) => [
+		uniqueIndex("daily_log_post_photos_key_idx").on(t.privateObjectKey),
+		index("daily_log_post_photos_post_idx").on(t.postId, t.position),
+		check(
+			"daily_log_post_photos_position_valid",
+			sql`${t.position} BETWEEN 0 AND 3`,
+		),
+		check(
+			"daily_log_post_photos_dimensions_valid",
+			sql`${t.width} > 0 AND ${t.height} > 0`,
+		),
+	],
+).enableRLS();
+
+export const dailyLogPostLikes = pgTable(
+	"daily_log_post_likes",
+	{
+		postId: uuid("post_id")
+			.notNull()
+			.references(() => dailyLogPosts.id, { onDelete: "cascade" }),
+		userId: text("user_id")
+			.notNull()
+			.references(() => user.id),
+		createdAt: timestamp("created_at", { withTimezone: true })
+			.defaultNow()
+			.notNull(),
+	},
+	(t) => [
+		primaryKey({ columns: [t.postId, t.userId] }),
+		index("daily_log_post_likes_user_idx").on(t.userId),
+	],
+).enableRLS();
+
+export const dailyLogPostComments = pgTable(
+	"daily_log_post_comments",
+	{
+		id: uuid("id").defaultRandom().primaryKey(),
+		postId: uuid("post_id")
+			.notNull()
+			.references(() => dailyLogPosts.id, { onDelete: "cascade" }),
+		authorUserId: text("author_user_id")
+			.notNull()
+			.references(() => user.id),
+		body: text("body").notNull(),
+		createdAt: timestamp("created_at", { withTimezone: true })
+			.defaultNow()
+			.notNull(),
+	},
+	(t) => [
+		check(
+			"daily_log_post_comments_body_valid",
+			sql`length(btrim(${t.body})) BETWEEN 1 AND 300`,
+		),
+		index("daily_log_post_comments_post_idx").on(t.postId, t.createdAt),
+		index("daily_log_post_comments_author_idx").on(t.authorUserId),
 	],
 ).enableRLS();

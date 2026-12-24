@@ -1,99 +1,119 @@
+"use client";
+
 import { cn } from "@resora/ui/lib/utils";
+import { cva, type VariantProps } from "class-variance-authority";
 import type * as React from "react";
 
-function Card({
+export interface CardProps
+	extends React.HTMLAttributes<HTMLElement>,
+		VariantProps<typeof cardVariants> {
+	as?: "section" | "article" | "div";
+}
+
+export interface CardHeaderProps extends React.HTMLAttributes<HTMLDivElement> {
+	eyebrow?: string;
+	title?: string;
+	action?: React.ReactNode;
+}
+
+/**
+ * EISD-aligned luminous card with directional top-left color wash.
+ * Automatically degrades to opaque surface in Mode ringan and reduced transparency.
+ */
+export const cardVariants = cva(
+	[
+		"rs-card-glass rounded-[var(--rs-card-radius)] text-[var(--rs-ink)]",
+		"transition-[box-shadow,transform] duration-[var(--rs-dur-fast)] ease-[var(--rs-ease-standard)]",
+	],
+	{
+		variants: {
+			wash: {
+				brand: "",
+				amber: "rs-card-wash-amber",
+				mint: "rs-card-wash-mint",
+				blue: "rs-card-wash-blue",
+			},
+			interactive: {
+				true: "hover:shadow-[var(--rs-card-shadow-hover)]",
+				false: "",
+			},
+			padding: {
+				none: "p-0",
+				default:
+					"p-[var(--rs-card-pad)] [--rs-card-pad:1.125rem] md:[--rs-card-pad:1.375rem]",
+			},
+		},
+		defaultVariants: {
+			wash: "brand",
+			interactive: false,
+			padding: "default",
+		},
+	},
+);
+
+export function Card({
+	as: Comp = "section",
+	wash,
+	interactive,
+	padding,
 	className,
-	size = "default",
 	...props
-}: React.ComponentProps<"div"> & { size?: "default" | "sm" }) {
+}: CardProps) {
+	return (
+		<Comp
+			className={cn(cardVariants({ wash, interactive, padding }), className)}
+			{...props}
+		/>
+	);
+}
+
+export function CardHeader({
+	eyebrow,
+	title,
+	action,
+	className,
+	children,
+	...props
+}: CardHeaderProps) {
 	return (
 		<div
-			data-slot="card"
-			data-size={size}
+			className={cn("mb-3 flex items-start justify-between gap-3", className)}
+			{...props}
+		>
+			<div className="min-w-0 flex-1">
+				{eyebrow && (
+					<p className="rs-text-eyebrow mb-1 text-[var(--rs-ink-subtle)]">
+						{eyebrow}
+					</p>
+				)}
+				{title && (
+					<h2 className="rs-text-card-title text-[var(--rs-ink)]">{title}</h2>
+				)}
+				{children}
+			</div>
+			{action && <div className="shrink-0">{action}</div>}
+		</div>
+	);
+}
+
+export function CardBody({
+	className,
+	...props
+}: React.HTMLAttributes<HTMLDivElement>) {
+	return <div className={cn("flex flex-col gap-3", className)} {...props} />;
+}
+
+export function CardFooter({
+	className,
+	...props
+}: React.HTMLAttributes<HTMLDivElement>) {
+	return (
+		<div
 			className={cn(
-				"group/card flex flex-col gap-(--card-spacing) overflow-hidden rounded-none bg-card py-(--card-spacing) text-body text-card-foreground ring-1 ring-foreground/10 [--card-spacing:--spacing(4)] has-[>img:first-child]:pt-0 has-data-[slot=card-footer]:pb-0 data-[size=sm]:has-data-[slot=card-footer]:pb-0 data-[size=sm]:[--card-spacing:--spacing(3)] *:[img:first-child]:rounded-none *:[img:last-child]:rounded-none",
+				"mt-4 flex flex-wrap items-center justify-end gap-2 border-[var(--rs-line)] border-t pt-3",
 				className,
 			)}
 			{...props}
 		/>
 	);
 }
-
-function CardHeader({ className, ...props }: React.ComponentProps<"div">) {
-	return (
-		<div
-			data-slot="card-header"
-			className={cn(
-				"group/card-header @container/card-header grid auto-rows-min items-start gap-1 rounded-none px-(--card-spacing) has-data-[slot=card-action]:grid-cols-[1fr_auto] has-data-[slot=card-description]:grid-rows-[auto_auto] [.border-b]:pb-(--card-spacing)",
-				className,
-			)}
-			{...props}
-		/>
-	);
-}
-
-function CardTitle({ className, ...props }: React.ComponentProps<"div">) {
-	return (
-		<div
-			data-slot="card-title"
-			className={cn("cn-font-heading text-label", className)}
-			{...props}
-		/>
-	);
-}
-
-function CardDescription({ className, ...props }: React.ComponentProps<"div">) {
-	return (
-		<div
-			data-slot="card-description"
-			className={cn("text-muted-foreground text-support", className)}
-			{...props}
-		/>
-	);
-}
-
-function CardAction({ className, ...props }: React.ComponentProps<"div">) {
-	return (
-		<div
-			data-slot="card-action"
-			className={cn(
-				"col-start-2 row-span-2 row-start-1 self-start justify-self-end",
-				className,
-			)}
-			{...props}
-		/>
-	);
-}
-
-function CardContent({ className, ...props }: React.ComponentProps<"div">) {
-	return (
-		<div
-			data-slot="card-content"
-			className={cn("px-(--card-spacing)", className)}
-			{...props}
-		/>
-	);
-}
-
-function CardFooter({ className, ...props }: React.ComponentProps<"div">) {
-	return (
-		<div
-			data-slot="card-footer"
-			className={cn(
-				"flex items-center rounded-none border-t p-(--card-spacing)",
-				className,
-			)}
-			{...props}
-		/>
-	);
-}
-
-export {
-	Card,
-	CardAction,
-	CardContent,
-	CardDescription,
-	CardFooter,
-	CardHeader,
-	CardTitle,
-};

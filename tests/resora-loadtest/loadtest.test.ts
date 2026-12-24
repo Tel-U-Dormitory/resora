@@ -1,10 +1,11 @@
 import { expect, test } from "bun:test";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { runInNewContext } from "node:vm";
 import { checkInSchema } from "../../packages/api/src/contracts/attendance";
+import { appRouter } from "../../packages/api/src/routers/index";
 
-// Execute the k6 script with offline runtime/HTTP/HTML doubles. No real credentials or network.
+// Execute the k6 script with offline runtime/HTTP doubles. No real credentials or network.
 function fixture(overrides: Record<string, string> = {}, malformed = false) {
 	const accounts = Array.from({ length: 50 }, (_, i) => ({
 		username: `lt_resora_20261014_${String(i + 1).padStart(3, "0")}`,
@@ -27,11 +28,18 @@ function fixture(overrides: Record<string, string> = {}, malformed = false) {
 	}[] = [];
 	const warnings: string[] = [];
 	let loginStatus = 200;
-	let dashboardStatus = 200;
-	let heading = "Dashboard SR";
-	let hasPassword = false;
-	let hasRedirect = false;
-	let contentType = "text/html";
+	let page = {
+		status: 200,
+		type: "text/html",
+		body: '<div id="aplikasi"></div>',
+	};
+	let data: { status: number; body?: string } = { status: 200 };
+	const ownData = () =>
+		JSON.stringify(
+			Array(5).fill({
+				result: { data: { nim: accounts[execution.idInTest - 1]?.username } },
+			}),
+		);
 	let now = 0;
 	const execution = { idInTest: 1 };
 	class Metric {
@@ -76,24 +84,12 @@ function fixture(overrides: Record<string, string> = {}, malformed = false) {
 			get: (url: string, options: Record<string, unknown>) => {
 				requests.push({ method: "GET", url, options });
 				now += 40;
+				const isPage = url.endsWith("/beranda");
 				return {
-					status: dashboardStatus,
-					headers: { "Content-Type": contentType },
+					status: isPage ? page.status : data.status,
+					headers: { "Content-Type": isPage ? page.type : "application/json" },
 					timings: { duration: 35 },
-					html: () => ({
-						find: (selector: string) => ({
-							text: () =>
-								selector === "h1"
-									? heading
-									: selector === "h2"
-										? "Selamat datang, synthetic."
-										: `NIM: ${accounts[execution.idInTest - 1]?.username}`,
-							size: () =>
-								selector.startsWith("input")
-									? Number(hasPassword)
-									: Number(hasRedirect),
-						}),
-					}),
+					body: isPage ? page.body : (data.body ?? ownData()),
 				};
 			},
 		},
@@ -116,18 +112,12 @@ function fixture(overrides: Record<string, string> = {}, malformed = false) {
 		runtime,
 		set: (values: {
 			login?: number;
-			dashboard?: number;
-			heading?: string;
-			password?: boolean;
-			redirect?: boolean;
-			type?: string;
+			page?: Partial<typeof page>;
+			data?: Partial<typeof data>;
 		}) => {
 			loginStatus = values.login ?? loginStatus;
-			dashboardStatus = values.dashboard ?? dashboardStatus;
-			heading = values.heading ?? heading;
-			hasPassword = values.password ?? hasPassword;
-			hasRedirect = values.redirect ?? hasRedirect;
-			contentType = values.type ?? contentType;
+			page = { ...page, ...values.page };
+			data = { ...data, ...values.data };
 		},
 		sum: (name: string) => metrics.get(name)?.reduce((a, b) => a + b, 0),
 	};
@@ -192,7 +182,8 @@ test("verified isolated HTTPS VPS retains the authenticated journey without Prev
 	f.runtime.journey(f.runtime.setup());
 	expect(f.requests.map((r) => r.url)).toEqual([
 		`${origin}/api/auth/sign-in/username`,
-		`${origin}/dashboard`,
+		`${origin}/beranda`,
+		expect.stringContaining(`${origin}/trpc/identity.session,`),
 	]);
 	expect(f.sum("resora_journey_success")).toBe(1);
 	expect(JSON.stringify(f.requests)).not.toContain("synthetic-preview-secret");
@@ -224,21 +215,24 @@ test("same-origin journey uses one distinct account per VU and records HTTP p50/
 	f.runtime.journey(config);
 	f.execution.idInTest = 2;
 	f.runtime.journey(config);
-	expect(f.requests.map((r) => [r.method, r.url])).toEqual([
-		["POST", `${config.web}/api/auth/sign-in/username`],
-		["GET", `${config.web}/dashboard`],
-		["POST", `${config.web}/api/auth/sign-in/username`],
-		["GET", `${config.web}/dashboard`],
+	expect(f.requests.map((r) => r.method)).toEqual([
+		"POST",
+		"GET",
+		"GET",
+		"POST",
+		"GET",
+		"GET",
 	]);
 	expect(JSON.parse(f.requests[0]?.body ?? "{}").username).not.toBe(
-		JSON.parse(f.requests[2]?.body ?? "{}").username,
+		JSON.parse(f.requests[3]?.body ?? "{}").username,
 	);
 	expect(f.requests.every((r) => r.options.redirects === 0)).toBe(true);
 	expect(f.sum("resora_journey_success")).toBe(2);
 	expect(f.sum("resora_journey_failed")).toBe(0);
-	expect(f.metrics.get("resora_journey_ms")).toEqual([70, 70]);
+	expect(f.metrics.get("resora_journey_ms")).toEqual([110, 110]);
 	expect(f.metrics.get("resora_login_ms")).toEqual([20, 20]);
-	expect(f.metrics.get("resora_dashboard_ms")).toEqual([35, 35]);
+	expect(f.metrics.get("resora_page_ms")).toEqual([35, 35]);
+	expect(f.metrics.get("resora_data_ms")).toEqual([35, 35]);
 	expect(f.runtime.options.summaryTrendStats).toContain("p(50)");
 	expect(f.runtime.options.summaryTrendStats).toContain("p(95)");
 	expect(f.runtime.options.thresholds.resora_journey_ms).toEqual([
@@ -247,7 +241,7 @@ test("same-origin journey uses one distinct account per VU and records HTTP p50/
 	expect(f.warnings).toHaveLength(0);
 });
 
-test("failed login counts 429, other 4xx, 5xx/network separately and never requests dashboard or logs input", () => {
+test("failed login counts 429, other 4xx, 5xx/network separately and never opens the page or logs input", () => {
 	for (const [status, metric] of [
 		[429, "resora_http_429"],
 		[401, "resora_http_4xx"],
@@ -267,26 +261,52 @@ test("failed login counts 429, other 4xx, 5xx/network separately and never reque
 	}
 });
 
-test("dashboard rejects redirects, login HTML, streamed redirects, wrong headings and server/network failures", () => {
-	for (const state of [
-		{ dashboard: 307 },
-		{ password: true },
-		{ redirect: true },
-		{ heading: "Masuk RESORA" },
-		{ type: "application/json" },
-		{ dashboard: 503 },
-		{ dashboard: 0 },
-	]) {
+test("Beranda page and data reject redirects, login HTML, other sessions, partial errors and server/network failures", () => {
+	const results = (data: unknown) =>
+		JSON.stringify(Array(5).fill({ result: { data } }));
+	for (const [phase, state] of [
+		["PAGE", { page: { status: 307 } }],
+		["PAGE", { page: { status: 503 } }],
+		["PAGE", { page: { status: 0 } }],
+		["PAGE", { page: { type: "application/json" } }],
+		["PAGE", { page: { body: "<h1>Protected</h1>" } }],
+		["PAGE", { page: { body: '<div id="aplikasi"><input type="password">' } }],
+		["DATA", { data: { status: 207 } }],
+		["DATA", { data: { status: 503 } }],
+		["DATA", { data: { status: 0 } }],
+		["DATA", { data: { body: "not-json" } }],
+		["DATA", { data: { body: results(null) } }],
+		["DATA", { data: { body: results({ nim: "someone-else" }) } }],
+	] as const) {
 		const f = fixture();
 		f.set(state);
 		f.runtime.journey(f.runtime.setup());
-		expect(f.sum("resora_dashboard_valid")).toBe(0);
+		expect(f.sum("resora_journey_success")).toBe(0);
 		expect(f.sum("resora_journey_failed")).toBe(1);
-		expect(f.warnings[0]).toContain("phase=DASHBOARD");
+		expect(f.warnings[0]).toContain(`phase=${phase}`);
 		expect(f.warnings.join()).not.toMatch(
-			/synthetic|cookie|token|username|body/i,
+			/synthetic|cookie|token|username|body|someone/i,
 		);
 	}
+});
+
+test("scripts open routes and procedures that still exist in the application", () => {
+	const f = fixture();
+	f.runtime.journey(f.runtime.setup());
+	const url = new URL(f.requests[2]?.url ?? "");
+	expect(Object.keys(appRouter._def.procedures)).toEqual(
+		expect.arrayContaining(url.pathname.replace("/trpc/", "").split(",")),
+	);
+	expect(JSON.parse(url.searchParams.get("input") ?? "")).toEqual({
+		1: {},
+		2: { limit: 10, offset: 0 },
+	});
+	for (const route of ["beranda", "masuk"])
+		expect(
+			existsSync(
+				new URL(`../../apps/web/src/app/${route}/page.tsx`, import.meta.url),
+			),
+		).toBe(true);
 });
 
 test("malformed private fixture fails without including parse/input details", () => {
@@ -315,7 +335,7 @@ test("2/5/10/20/25/50 VUs map unique synthetic identities without extra session 
 			).size,
 		).toBe(count);
 		expect(f.sum("resora_journey_success")).toBe(count);
-		expect(f.requests).toHaveLength(count * 2);
+		expect(f.requests).toHaveLength(count * 3);
 	}
 });
 
@@ -398,7 +418,7 @@ test("public smoke fails closed without its own approval and rejects unsafe VU c
 	}
 });
 
-test("approved public smoke is fixed to Production /login, one GET per VU, without credentials or redirects", () => {
+test("approved public smoke is fixed to Production /masuk, one GET per VU, without credentials or redirects", () => {
 	for (const count of [1, 5]) {
 		const f = smokeFixture({
 			APPROVE_PRODUCTION_SMOKE: "yes",
@@ -417,7 +437,7 @@ test("approved public smoke is fixed to Production /login, one GET per VU, witho
 		for (let i = 0; i < count; i++) f.runtime.smoke();
 		expect(f.requests).toHaveLength(count);
 		for (const request of f.requests) {
-			expect(request.url).toBe("https://resora.telkomdormitory.com/login");
+			expect(request.url).toBe("https://resora.telkomdormitory.com/masuk");
 			expect(request.options.redirects).toBe(0);
 			expect(request.options).not.toHaveProperty("headers");
 			expect(request.options).not.toHaveProperty("cookies");
@@ -765,6 +785,16 @@ test("QR api-direct sends both requests and per-VU cookies to API, keeps Web Ori
 	expect(missingCookie.sum("checked_in")).toBe(0);
 });
 
+test("QR fixtures accept SR-only tokens and refuse DT-only ones, because every account is SR", () => {
+	const setup = (channel: string) => {
+		const f = qrFixture();
+		f.data.qrToken = f.data.qrToken.replace("v1:", `v1:${channel}:`);
+		return () => f.runtime.setup();
+	};
+	expect(setup("sr")).not.toThrow();
+	expect(setup("dt")).toThrow("STOP: invalid QR fixture");
+});
+
 test("QR fixtures reject malformed tokens, mismatched sessions, expiry, future activation and invalid GPS before HTTP", () => {
 	expect(() => qrFixture({}, true)).toThrow(
 		"STOP: unable to read private QR/account fixture",
@@ -999,7 +1029,7 @@ test("QR duplicates, tRPC errors including HTTP 200, malformed responses and tra
 
 test("QR wire format matches installed frontend httpBatchLink and real tRPC parser entirely in memory", async () => {
 	const require = createRequire(
-		new URL("../../packages/api/package.json", import.meta.url),
+		new URL("../../apps/web/package.json", import.meta.url),
 	);
 	const { createTRPCUntypedClient, httpBatchLink } = require("@trpc/client");
 	const { initTRPC } = require("@trpc/server");

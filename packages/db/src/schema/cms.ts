@@ -92,6 +92,9 @@ export const cmsMedia = pgTable(
 		width: integer("width").notNull(),
 		height: integer("height").notNull(),
 		durationSeconds: integer("duration_seconds"),
+		// Video: nama berkas dan cuplikan gambarnya untuk galeri. `width`/`height` mengikuti cuplikan.
+		name: text("name"),
+		posterObjectKey: text("poster_object_key"),
 		createdAt: timestamp("created_at", { withTimezone: true })
 			.defaultNow()
 			.notNull(),
@@ -349,14 +352,6 @@ export const cmsPhotoTourItems = pgTable(
 			sql`${t.groupKey} IN ('aerial', 'closeUps')`,
 		),
 		check("cms_photo_tour_items_sort_valid", sql`${t.sortOrder} >= 0`),
-		check(
-			"cms_photo_tour_items_title_nonblank",
-			sql`length(btrim(${t.title})) > 0`,
-		),
-		check(
-			"cms_photo_tour_items_alt_nonblank",
-			sql`length(btrim(${t.altText})) > 0`,
-		),
 		uniqueIndex("cms_photo_tour_items_order_idx").on(
 			t.tourSlug,
 			t.groupKey,

@@ -1,30 +1,13 @@
-import type { Metadata } from "next";
-import { Geist, Geist_Mono, Inter } from "next/font/google";
+import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
-import { cookies } from "next/headers";
-
+import { Suspense } from "react";
+import { JudulHalaman } from "@/components/judul-halaman";
+import { Providers } from "@/components/providers";
+import { ShellHost } from "@/components/shell-host";
+import { PenghubungNavigasi } from "@/lib/navigasi";
 import "../index.css";
-import Providers from "@/components/providers";
-import { EvaluatorBar } from "@/features/identity/public";
-import {
-	EVALUATOR_ROLE_COOKIE,
-	getEvaluatorRoles,
-} from "@/features/identity/server";
 
-const geistSans = Geist({
-	variable: "--font-geist-sans",
-	subsets: ["latin"],
-});
-const geistMono = Geist_Mono({
-	variable: "--font-geist-mono",
-	subsets: ["latin"],
-});
-const inter = Inter({
-	variable: "--font-inter",
-	subsets: ["latin"],
-	display: "swap",
-});
-const jakartaSans = localFont({
+const plusJakartaSans = localFont({
 	src: "../styles/fonts/PlusJakartaSans.ttf",
 	variable: "--font-plus-jakarta-sans",
 	weight: "200 800",
@@ -33,33 +16,51 @@ const jakartaSans = localFont({
 });
 
 export const metadata: Metadata = {
-	title: "RESORA | Platform Senior Resident Telkom University",
+	title: "RESORA",
 	description:
-		"Platform internal Senior Resident Telkom University untuk mengelola kegiatan, undangan event, absensi QR, dan riwayat kehadiran.",
+		"Kegiatan, kehadiran, dan penilaian Senior Resident Telkom University.",
+	applicationName: "RESORA",
+	appleWebApp: { capable: true, title: "RESORA" },
+	formatDetection: { telephone: false },
+	icons: { icon: "/ikon/ikon-192.png", apple: "/ikon/ikon-apple-180.png" },
 };
 
-export default async function RootLayout({
+export const viewport: Viewport = {
+	width: "device-width",
+	initialScale: 1,
+	viewportFit: "cover",
+	interactiveWidget: "resizes-content",
+	themeColor: "#fdf1ef",
+};
+
+/** Dijalankan sebelum layar digambar supaya tema gelap tidak berkedip putih dulu. */
+const TEMA_AWAL = `try{var t=localStorage.getItem("resora-theme");if(t==="dark"||(t==="system"&&matchMedia("(prefers-color-scheme: dark)").matches)){var r=document.documentElement;r.classList.add("dark");r.dataset.theme="dark"}}catch(e){}`;
+
+export default function RootLayout({
 	children,
 }: Readonly<{
 	children: React.ReactNode;
 }>) {
-	const evaluatorRoles = getEvaluatorRoles();
-	const evaluatorRole = evaluatorRoles
-		? ((await cookies()).get(EVALUATOR_ROLE_COOKIE)?.value ?? null)
-		: null;
 	return (
 		<html
 			lang="id"
-			className={`${jakartaSans.variable} ${inter.variable}`}
+			className={plusJakartaSans.variable}
 			suppressHydrationWarning
 		>
-			<body
-				className={`${geistSans.variable} ${geistMono.variable} min-h-screen bg-background font-sans text-foreground antialiased`}
-			>
-				{evaluatorRoles && (
-					<EvaluatorBar roles={evaluatorRoles} currentRole={evaluatorRole} />
-				)}
-				<Providers>{children}</Providers>
+			<body>
+				{/* biome-ignore lint/security/noDangerouslySetInnerHtml: skrip tetap, tanpa masukan pengguna */}
+				<script dangerouslySetInnerHTML={{ __html: TEMA_AWAL }} />
+				<div id="aplikasi">
+					<Providers>
+						<PenghubungNavigasi />
+						<Suspense>
+							<ShellHost>
+								{children}
+								<JudulHalaman />
+							</ShellHost>
+						</Suspense>
+					</Providers>
+				</div>
 			</body>
 		</html>
 	);
