@@ -2,22 +2,15 @@
 
 import type { Icon } from "@phosphor-icons/react";
 import {
-	Buildings,
-	CalendarBlank,
-	EnvelopeSimple,
-	IdentificationCard,
 	Key,
 	Lightning,
-	Medal,
 	Megaphone,
 	Monitor,
 	Moon,
-	Notebook,
 	QrCode,
 	SignOut,
 	Sparkle,
 	Sun,
-	UsersThree,
 } from "@phosphor-icons/react";
 import { Button } from "@resora/ui/components/button";
 import { Card } from "@resora/ui/components/card";
@@ -168,7 +161,11 @@ export function HalamanProfil() {
 		<RouteGuard title="Profil">
 			<div className="flex flex-col gap-6">
 				<HeroPanel
-					eyebrow={access.accountBadge}
+					eyebrow={
+						<span className="rs-text-caption normal-case">
+							{access.accountBadge}
+						</span>
+					}
 					title={access.displayName}
 					art={p?.foto ?? "/assets/Logo-Teldorm.webp"}
 					actions={
@@ -212,26 +209,26 @@ export function HalamanProfil() {
 											{
 												label: punyaNim ? "NIM" : "Username",
 												nilai: p.username,
-												Ikon: IdentificationCard,
+												ikon: "admin",
 											},
-											{ label: "Email", nilai: p.email, Ikon: EnvelopeSimple },
+											{ label: "Email", nilai: p.email, ikon: "inbox" },
 											{
 												label: "Departemen",
 												nilai: p.department,
-												Ikon: UsersThree,
+												ikon: "dt",
 											},
-											{ label: "Jabatan", nilai: p.position, Ikon: Medal },
-											{ label: "Gedung", nilai: p.building, Ikon: Buildings },
+											{ label: "Jabatan", nilai: p.position, ikon: "medal" },
+											{ label: "Gedung", nilai: p.building, ikon: "dorm" },
 											{
 												label: "Program kerja",
 												nilai: p.workProgram,
-												Ikon: Notebook,
+												ikon: "dailyLog",
 											},
 											{
 												label: "Masa jabatan",
 												nilai: p.period?.name,
 												catatan: masa(p.period),
-												Ikon: CalendarBlank,
+												ikon: "calendar",
 											},
 										]}
 									/>

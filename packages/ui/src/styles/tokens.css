@@ -207,8 +207,6 @@
 	--rs-raw-auth-bezel-dark: rgba(34, 24, 28, 0.82);
 	--rs-raw-auth-stage-light: #f4f1ff;
 	--rs-raw-auth-stage-dark: #1c1522;
-	--rs-raw-account-card-light: linear-gradient(120deg, #fff0f0, #f6f3ff);
-	--rs-raw-account-card-dark: linear-gradient(120deg, #2a171b, #1d1626);
 	--rs-raw-account-row-light: #fcf8f8;
 	--rs-raw-account-row-dark: #1c1518;
 	--rs-raw-hero-bloom: radial-gradient(
@@ -300,7 +298,6 @@
 	--rs-hero-chip-bg: var(--rs-raw-hero-chip-bg);
 	--rs-auth-bezel: var(--rs-raw-auth-bezel-light);
 	--rs-auth-stage: var(--rs-raw-auth-stage-light);
-	--rs-account-card-bg: var(--rs-raw-account-card-light);
 	--rs-account-row-bg: var(--rs-raw-account-row-light);
 	--rs-glass-lens-bg: var(--rs-raw-glass-lens-bg-light);
 	--rs-glass-lens-edge: var(--rs-raw-glass-lens-edge-light);
@@ -624,7 +621,7 @@
 	);
 	--rs-fab-fg: var(--rs-on-brand);
 	--rs-rail-active-bg: var(--rs-raw-hero-red);
-	--rs-rail-active-fg: var(--rs-on-brand);
+	--rs-rail-active-fg: var(--rs-raw-white);
 }
 
 /* ==========================================================================
@@ -652,7 +649,6 @@
 		);
 	--rs-auth-bezel: var(--rs-raw-auth-bezel-dark);
 	--rs-auth-stage: var(--rs-raw-auth-stage-dark);
-	--rs-account-card-bg: var(--rs-raw-account-card-dark);
 	--rs-account-row-bg: var(--rs-raw-account-row-dark);
 	--rs-glass-lens-bg: var(--rs-raw-glass-lens-bg-dark);
 	--rs-glass-lens-edge: var(--rs-raw-glass-lens-edge-dark);
@@ -660,7 +656,12 @@
 	--rs-tile-pink: var(--rs-raw-tile-pink-dark);
 	--rs-spot-section-bg: var(--rs-raw-tile-pink-dark);
 	--rs-nav-active-fg: var(--rs-raw-indigo-400);
-	--rs-rail-active-bg: var(--rs-brand);
+	--rs-fab-bg: linear-gradient(
+		150deg,
+		var(--rs-raw-indigo-500),
+		var(--rs-raw-hero-red)
+	);
+	--rs-fab-fg: var(--rs-raw-white);
 	--rs-tile-mint: var(--rs-raw-tile-mint-dark);
 	--rs-tile-blue: var(--rs-raw-tile-blue-dark);
 

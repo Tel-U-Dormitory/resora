@@ -3,10 +3,7 @@
 import type { Icon } from "@phosphor-icons/react";
 import {
 	ArrowsClockwise,
-	Buildings,
 	CalendarCheck,
-	EnvelopeSimple,
-	IdentificationCard,
 	KeyReturn,
 	PencilSimpleLine,
 	Plus,
@@ -14,7 +11,6 @@ import {
 	UploadSimple,
 	UserCircle,
 	UserMinus,
-	UsersThree,
 } from "@phosphor-icons/react";
 import { Avatar } from "@resora/ui/components/avatar";
 import { Badge } from "@resora/ui/components/badge";
@@ -138,18 +134,18 @@ function IsiAkun({
 					{
 						label: a.actor === "DITMAWA" ? "Username" : "NIM",
 						nilai: a.nim,
-						Ikon: IdentificationCard,
+						ikon: "admin",
 					},
-					{ label: "Email", nilai: a.email, Ikon: EnvelopeSimple },
+					{ label: "Email", nilai: a.email, ikon: "inbox" },
 					{
 						label: "Departemen",
 						nilai: a.department ?? a.departmentCode,
-						Ikon: UsersThree,
+						ikon: "dt",
 					},
 					{
 						label: "Gedung",
 						nilai: a.building || (a.actor !== "DITMAWA" && "Belum ditentukan"),
-						Ikon: Buildings,
+						ikon: "dorm",
 					},
 				]}
 			/>
@@ -160,7 +156,7 @@ function IsiAkun({
 							data={a.periods.map((p) => ({
 								label: p.name,
 								nilai: masa(p),
-								Ikon: CalendarCheck,
+								ikon: "calendar",
 							}))}
 						/>
 					) : (
@@ -177,7 +173,7 @@ function IsiAkun({
 							data={tambahan.map((p) => ({
 								label: p.description,
 								nilai: p.label,
-								Ikon: ShieldCheck,
+								ikon: "shield",
 							}))}
 						/>
 					) : (

@@ -148,7 +148,7 @@ export function ResoraShell({
 			? { ...crumb, label: "Ringkasan", href: access.homePath }
 			: crumb,
 	);
-	const firstName = (access.displayName || "Pengguna").split(" ")[0];
+	const firstName = (access.shortName || "Pengguna").split(" ")[0];
 	// Di HP, halaman turunan memakai tombol kembali ke induk terdekat.
 	const parentCrumb =
 		breadcrumbs.length > 2
@@ -178,8 +178,7 @@ export function ResoraShell({
 	const bottomTabs = getBottomNavTabs(access).map((tab) => ({
 		id: tab.id,
 		label: tab.label,
-		icon: <NavIcon name={tab.icon} size={22} />,
-		activeIcon: <NavIcon name={tab.icon} size={22} active />,
+		icon: <NavIcon name={tab.icon} size={24} />,
 		badge: tab.id === "/inbox" ? belumDibaca(inboxQuery) : 0,
 	}));
 	const quickCandidates = React.useMemo(
@@ -220,7 +219,7 @@ export function ResoraShell({
 	const quickActions = activeQuickList.map((action) => ({
 		id: action.id,
 		label: action.label,
-		icon: <NavIcon name={action.icon} size={20} />,
+		icon: <NavIcon name={action.icon} size={22} />,
 		isCurrent: pathname === action.href,
 		onSelect: () => router.push(action.href),
 	}));
@@ -228,13 +227,14 @@ export function ResoraShell({
 		id: item.id,
 		label: item.label,
 		href: item.href,
-		icon: <NavIcon name={item.icon} size={22} />,
-		activeIcon: <NavIcon name={item.icon} size={22} active />,
+		icon: <NavIcon name={item.icon} size={26} />,
+		activeIcon: <NavIcon name={item.icon} size={26} terang />,
 		children: item.children?.map((child) => ({
 			id: child.id,
 			label: child.label,
 			href: child.href,
-			icon: <NavIcon name={child.icon} size={18} />,
+			icon: <NavIcon name={child.icon} size={22} />,
+			activeIcon: <NavIcon name={child.icon} size={22} terang />,
 		})),
 	}));
 	// Halaman tanpa tab sendiri (Pengumuman, Kelola, …) tidak menandai tab mana pun;
@@ -319,7 +319,7 @@ export function ResoraShell({
 										jenis: "INBOX",
 										label: "Inbox",
 										testId: "topbar-inbox-btn",
-										icon: <NavIcon name="inbox" size={20} />,
+										icon: <NavIcon name="inbox" size={22} />,
 										jumlah: belumDibaca(inboxQuery),
 									},
 								]
@@ -328,7 +328,7 @@ export function ResoraShell({
 							jenis: "SISTEM",
 							label: "Pengumuman",
 							testId: "topbar-announcement-btn",
-							icon: <NavIcon name="announcement" size={20} />,
+							icon: <NavIcon name="announcement" size={22} />,
 							jumlah: belumDibaca(pengumumanQuery),
 						},
 					],
@@ -349,9 +349,9 @@ export function ResoraShell({
 									{firstName}
 								</span>
 								<span className="rs-text-action hidden max-w-44 truncate text-[var(--rs-ink)] sm:block">
-									{access.displayName}
+									{access.shortName}
 								</span>
-								<span className="rs-text-label max-w-28 truncate text-[var(--rs-brand-ink)] sm:max-w-44">
+								<span className="rs-text-caption -mt-1 max-w-28 truncate text-[var(--rs-brand-ink)] sm:max-w-44">
 									{access.accountBadge}
 								</span>
 							</span>
@@ -377,8 +377,8 @@ export function ResoraShell({
 					bottomItem: {
 						id: "/saya",
 						label: "Profil",
-						icon: <NavIcon name="user" size={22} />,
-						activeIcon: <NavIcon name="user" size={22} active />,
+						icon: <NavIcon name="user" size={26} />,
+						activeIcon: <NavIcon name="user" size={26} terang />,
 					},
 					activeId: pathname,
 					onSelect: (id) => router.push(id),
@@ -396,7 +396,7 @@ export function ResoraShell({
 						hasPermission(access, "hub.layanan"),
 					semuaLayanan: hasPermission(access, "hub.layanan")
 						? {
-								icon: <NavIcon name="services" size={20} />,
+								icon: <NavIcon name="services" size={22} />,
 								isCurrent: pathname === "/layanan",
 								onSelect: () => router.push("/layanan"),
 							}

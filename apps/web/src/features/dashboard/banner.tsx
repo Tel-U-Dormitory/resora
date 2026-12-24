@@ -388,7 +388,7 @@ export function RelBeranda({
 								onClick={() => router.push(item.href)}
 							>
 								<span className="k-petak-ikon" data-warna={item.warna}>
-									<NavIcon name={item.icon} size={24} active />
+									<NavIcon name={item.icon} size={28} terang />
 								</span>
 								<span className="k-petak-nama rs-text-caption">
 									{item.label}

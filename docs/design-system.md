@@ -25,7 +25,7 @@ Mengganti palet, huruf, tingkat kaca, atau menambah pustaka UI perlu persetujuan
 | Warna | Untuk |
 | --- | --- |
 | Merah | Tombol utama, menu aktif, tautan, hal mendesak, panel Beranda dan profil |
-| Sejuk (biru petrol), `--k-sejuk` | Jadwal, orang, tata kelola, ikon, penghitung |
+| Sejuk (biru petrol), `--k-sejuk` | Jadwal, orang, tata kelola, ikon kecil, penghitung |
 | Hangat (amber), `--k-hangat` | Nilai, poin, progres |
 | Netral | Sisanya |
 
@@ -57,7 +57,8 @@ Plus Jakarta Sans. Ukuran selalu lewat kelas `rs-text-*`, jangan `text-sm` atau 
 - Radius `--rs-radius-*`, bayangan `--rs-shadow-*`, durasi `--rs-dur-*`, lengkung `--rs-ease-*`.
 - Target sentuh minimal 44px.
 - Gerak menjelaskan asal dan tujuan, bukan hiasan. Hormati `prefers-reduced-motion`.
-- Ikon dari Phosphor, biasanya 18px `bold`.
+- Ikon menu dan daftar data (`DaftarData`) memakai ikon khas RESORA lewat `NavIcon` (`apps/web/src/components/nav-icon.tsx`), 22–32px. Gayanya mengikuti ubin SVG: satu bentuk koral, satu warna muda, satu aksen oranye atau kuning. Warnanya dari `--k-ikon-*`; di atas latar berwarna pakai `terang`. Yang baru digambar di kisi 24×24 tanpa garis tipis dan bayangan.
+- Ikon kecil di tombol, tab, dan kendali tetap dari Phosphor, biasanya 18px `bold`.
 - Layar pembuka (`apps/web/src/components/layar-pembuka.tsx`) selalu tampil di `/`, dan sekali per tab di halaman lain. Setelah itu, memuat ulang halaman menampilkan versi ringkasnya: kalimat dan bar tanpa gambar. Halaman yang belum punya apa pun untuk ditampilkan memakai `LayarMuat`; `Skeleton` hanya untuk bagian di dalam halaman.
 
 ## Komponen

@@ -2,6 +2,7 @@ import { describe, expect, it } from "bun:test";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { jabatanSr } from "./organisasi";
 import {
 	canAccessRoute,
 	getBottomNavTabs,
@@ -298,4 +299,33 @@ describe("RBAC single-source matrix", () => {
 		}
 		expect(violations).toEqual([]);
 	});
+});
+
+describe("nama dan jabatan di header", () => {
+	const akun = (name: string) => resolveAccess({ ...FIXTURES.hco, name });
+
+	it("memakai dua kata nama tanpa Muhammad/Muhamad", () => {
+		expect(akun("Muhammad Nabil Fikry Pratama").shortName).toBe("Nabil Fikry");
+		expect(akun("Siti  Aisyah Putri").shortName).toBe("Siti Aisyah");
+		expect(akun("MUHAMAD Rizki").shortName).toBe("Rizki");
+		expect(akun("Muhammad").shortName).toBe("Muhammad");
+		expect(akun("Muhammad Rizki").displayName).toBe("Muhammad Rizki");
+	});
+
+	it("menulis jabatan sebagai nama peran saja", () => {
+		expect(resolveAccess(FIXTURES.hco).accountBadge).toBe("Senior Resident");
+		expect(resolveAccess(FIXTURES.dt).accountBadge).toBe("Dorm Team");
+	});
+});
+
+it("menulis jabatan SR dengan bahasa manusia", () => {
+	expect(jabatanSr("KADEP", "RND")).toBe(
+		"Kepala Departemen Research & Development",
+	);
+	expect(jabatanSr("SEKDEP", "HCO")).toBe(
+		"Sekretaris Departemen Human Capital & Operation",
+	);
+	expect(jabatanSr("KETUM", "INTI")).toBe("Ketua Umum");
+	expect(jabatanSr("ANGGOTA", "INTI")).toBe("Anggota Inti");
+	expect(jabatanSr(null, "MEDIA")).toBeNull();
 });
