@@ -1,5 +1,8 @@
 # RESORA - Isolated authentication, QR check-in and VPS public smoke
 
+> Matches RESORA 3.1.0. Only the offline tests have been run; no live run has been made against
+> 3.1.0. The offline tests also check that the routes and procedures used here still exist.
+
 ## Safety gate
 
 `loadtest.js` is for an explicitly verified isolated HTTPS VPS (Nginx Proxy Manager
@@ -27,25 +30,30 @@ are printed. Do not enable HTTP debug/body logging, k6 cloud uploads or `k6 arch
 
 ## HTTP journey and acceptance
 
-Each VU performs exactly one POST `/api/auth/sign-in/username`, then GET `/dashboard`
-through the isolated Web origin. The existing per-VU k6 cookie jar carries the login cookie.
-Both requests disable redirect following. Dashboard validation requires HTTP 200,
-HTML with the actual Dashboard SR heading, welcome text and the VU's own synthetic
-NIM, and no password form or streamed meta redirect. A login page with HTTP 200 fails.
-No extra identity.session/privateData request or retry is made.
+Each VU sends three requests through the isolated Web origin, with redirects disabled:
+
+1. POST `/api/auth/sign-in/username`. The per-VU k6 cookie jar keeps the login cookie.
+2. GET `/beranda`. This page is a static shell, identical for everyone, so it only measures Web.
+   It must be HTTP 200 HTML of the application, without a password field.
+3. GET `/trpc/...`, one batch with the first queries Beranda sends: session, events, own
+   attendance history and summary, and highlights. This is what loads the API and database.
+   Every query must succeed and the session must carry the VU's own synthetic NIM.
+
+A failed step ends the journey, without retries. The real Beranda sends more queries depending
+on role and streams its batches; this script does neither.
 
 Metrics:
-- `resora_login_ms`, `resora_dashboard_ms`: k6 HTTP duration, excluding connection setup.
+- `resora_login_ms`, `resora_page_ms`, `resora_data_ms`: k6 HTTP duration, excluding connection setup.
 - `resora_journey_ms`: elapsed HTTP journey including connection setup between login
-  start and dashboard receipt, excluding HTML assertions. Failed attempts are also sampled;
+  start and data receipt. Failed attempts are also sampled;
   success/failure counters must be checked before interpreting its percentiles.
-- All three trends explicitly export p50/p95.
+- All four trends explicitly export p50/p95.
 - `resora_journey_success` must equal VUs, `resora_journey_failed` must be zero,
   journey p95 <= 10000 ms, and all HTTP/network failure counts must be zero.
 - `resora_http_429`, `resora_http_4xx` (excludes 429), `resora_http_5xx`,
-  `resora_network_failures` are separate counters; redirects/invalid HTML fail the journey too.
+  `resora_network_failures` are separate counters; redirects/unexpected content fail the journey too.
 
-These are HTTP timings including server-rendered HTML, not browser paint, hydration,
+These are HTTP timings, not browser paint, hydration,
 asset loading or rendering measurements. The script does not execute JavaScript.
 
 ## Isolated VPS/Preview execution from a Windows laptop
@@ -93,7 +101,7 @@ vercel.com or an authentication-protection page is a blocker, not an application
 
 ## Production public smoke (separate, explicit approval required)
 
-`smoke-public.js` only GETs the fixed URL `https://resora.telkomdormitory.com/login`.
+`smoke-public.js` only GETs the fixed URL `https://resora.telkomdormitory.com/masuk`.
 It has no account fixture, login POST, provisioning, bypass header or supplied cookie.
 `TARGET_ORIGIN` cannot redirect this entry point to another target. Redirects are
 not followed and count as HTTP failures. Use only after separate approval for this
@@ -124,21 +132,11 @@ perform server-side reads; this is not proof of zero database activity. No write
 or authentication operation is requested by the script. Isolated DEV-backed results
 must be labeled separately from Production public smoke results.
 
-## VPS configuration finding (no configuration changed)
-
-`docker-compose.prod.yml` currently pins `BETTER_AUTH_URL` and `CORS_ORIGIN` to
-`https://telkomdormitory.com`, whereas the supplied VPS origin is
-`https://resora.telkomdormitory.com`. Compose `environment` entries override
-`env_file` values. This can affect auth base URLs and trusted origins; PM must review
-and correct the deployment configuration in a separate authorized change before
-claiming authenticated VPS readiness. This script change neither verifies the live
-configuration nor fixes it.
-
 ## Correlate with server observations
 
 Record UTC run windows, both deployment revisions, VUs, all p50/p95/counters and
 threshold status. Correlate with Preview API `AUTH_REQUEST_RESULT` (LOGIN,
-IDENTITY_SESSION; DASHBOARD_DATA is no longer expected after Phase 3), poolWaiting
+IDENTITY_SESSION), poolWaiting
 and HTTP 5xx within that same window if Vercel log access is available. Do not export
 raw runtime messages containing secrets or identity data. Shared HTTP batch timing
 is not per-resolver timing; pool snapshots are not peak utilization.
@@ -165,7 +163,7 @@ this test preparation, or share raw logs with identifiers/secrets.
 
 ## Authenticated QR check-in (prepared, live execution BLOCKED)
 
-`qr-checkin.js` is a separate entry point; existing dashboard and public smoke tests
+`qr-checkin.js` is a separate entry point; the login and public smoke tests
 are unchanged. It is pinned to this supplied Preview pair:
 
 - Web: `https://resora-git-test-stress-test-vps-solc1us-projects.vercel.app`
@@ -202,8 +200,8 @@ not verify remote settings, accounts, QR state, GPS or DB identity.
 
 ### Verified request contract
 
-Derived from `check-in-scanner.tsx`, `utils/trpc.ts`, `attendance.router.ts`,
-`attendance.schema.ts`, `check-in.ts` and `qr.ts`, plus installed tRPC 11.19.0:
+Derived from `halaman-scan.tsx`, `utils/trpc.ts`, `attendance.router.ts`,
+`attendance.contracts.ts`, `check-in.ts` and `qr.ts`, plus installed tRPC 11.19.0:
 
 - Login POST `/api/auth/sign-in/username`, then POST
   `/trpc/attendance.checkIn?batch=1`, both through Web Preview by default, or both
@@ -224,7 +222,9 @@ Derived from `check-in-scanner.tsx`, `utils/trpc.ts`, `attendance.router.ts`,
 - Errors use the batch `error` envelope (`message`, `data.code`, etc.) with tRPC HTTP
   status mapping. The script also detects an error envelope under HTTP 200. Non-JSON
   proxy errors, redirects and unexpected envelopes cannot count as successful writes.
-- QR is `resora:v1:<session UUID>:<challenge UUID>:<64 lowercase hex signature>`.
+- QR is `resora:v1:<session UUID>:<challenge UUID>:<64 lowercase hex signature>`, with
+  `sr:` after `v1:` for the SR code of an event that separates SR and DT. The `dt:` code is
+  refused, because every synthetic account is SR.
   Its HMAC, current/revoked state and DB expiry are verified by the server. Expiry is
   **not encoded in the token**. The fixture's timestamps are operator-supplied metadata,
   not cryptographic proof. The script cannot verify signature/revocation offline.
@@ -238,7 +238,8 @@ After separate PM approval, an authorized operator uses existing event controls 
 prepare **five independent equivalent events/sessions**, one for each 2/5/10/25/50-VU
 wave. Invite only the 50 synthetic accounts explicitly (not an all-SR group that may
 include real DEV identities). Keep roster, schedule policy, geofence, grace and QR
-TTL equivalent. Publish and activate each event when ready; copy its current token
+TTL equivalent. Publish each event; the server activates its session at the scheduled start
+(there is no activation button in the UI). Copy its current token
 and server timestamps privately. All VUs within a wave use that ONE session/token.
 Do not create these resources with the load script, reuse an old attendance-filled
 session, delete attendance, or reset operational data. Any failed/ambiguous run needs
@@ -331,7 +332,7 @@ never an automatic loop. Wait at least 65 seconds after each completed wave, wit
 no competing auth traffic. Stop escalation on any failed check/threshold, duplicate,
 timeout or unexplained error. A public IP shared by all VUs still shares auth limits.
 Do not disable the limiter, override scenarios/iterations, change the pool, or retry
-an uncertain write. No preliminary login/session/dashboard request is added by the script.
+an uncertain write. No preliminary login/session/page request is added by the script.
 
 ### Metrics and interpretation
 

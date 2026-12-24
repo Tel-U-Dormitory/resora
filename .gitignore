@@ -65,7 +65,7 @@ temp
 !**/.env.example
 !**/.env.schema
 
-# Local synthetic browser QA evidence (summaries are versioned in docs/reviews).
+# Local synthetic browser QA evidence.
 /output/
 
 # Dump database lokal (jangan pernah di-commit)
@@ -102,6 +102,7 @@ apps/web/e2e/
 apps/web/playwright.config.ts
 apps/web/e2e-screenshots/
 apps/server/src/e2e-server.ts
+apps/server/src/e2e-storage.ts
 apps/server/src/scripts/seed-e2e.ts
 packages/db/src/e2e-database.fixture.ts
 tests/e2e-fixtures/
