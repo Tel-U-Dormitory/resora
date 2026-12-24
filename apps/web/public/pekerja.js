@@ -5,10 +5,10 @@
  * halaman yang disimpan hanya kerangka yang sama untuk semua orang.
  */
 const SIMPANAN = `resora-${self.VERSI}`;
+const HALAMAN_AWAL = ["/", "/beranda", "/masuk"];
 const AWAL = [
-	"/",
-	"/beranda",
-	"/masuk",
+	...HALAMAN_AWAL,
+	"/assets/galih-kikuk.webp",
 	"/manifest.webmanifest",
 	"/ikon/ikon-192.png",
 ];
@@ -18,14 +18,21 @@ const DATA = /^\/(api|trpc)\//;
 const BERKODE = /^\/(f|daftar|tiket|verifikasi|reset-password)(\/|$)/;
 
 self.addEventListener("install", (event) => {
-	event.waitUntil(
-		caches
-			.open(SIMPANAN)
-			.then((c) =>
-				c.addAll(AWAL.map((url) => new Request(url, { cache: "reload" }))),
-			),
-	);
+	event.waitUntil(siapkan());
 });
+
+/** Menyimpan halaman awal beserta skrip dan gaya yang dirujuknya, supaya bisa dibuka luring. */
+async function siapkan() {
+	const c = await caches.open(SIMPANAN);
+	await c.addAll(AWAL.map((url) => new Request(url, { cache: "reload" })));
+	const berkas = new Set();
+	for (const url of HALAMAN_AWAL) {
+		const isi = await (await c.match(url)).text();
+		for (const [jalur] of isi.matchAll(/\/_next\/static\/[^"'\\\s)?]+/g))
+			berkas.add(jalur);
+	}
+	await c.addAll([...berkas]);
+}
 
 self.addEventListener("activate", (event) => {
 	event.waitUntil(

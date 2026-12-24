@@ -32,6 +32,8 @@ interface ThemeContextValue {
 interface SessionContextValue {
 	access: ResolvedAccess;
 	isLoading: boolean;
+	/** Sesi belum diketahui karena server tidak terjangkau; bukan berarti sudah keluar. */
+	terputus: boolean;
 	refetch: () => Promise<unknown>;
 }
 
@@ -239,6 +241,7 @@ export function useThemeSettings() {
 const SessionContext = React.createContext<SessionContextValue>({
 	access: resolveAccess(null),
 	isLoading: true,
+	terputus: false,
 	refetch: async () => undefined,
 });
 
@@ -254,13 +257,16 @@ function SessionProvider({ children }: { children: React.ReactNode }) {
 		[sessionQuery.data],
 	);
 
+	const terputus = sessionQuery.data === undefined && !sessionQuery.isFetching;
+
 	const value = React.useMemo<SessionContextValue>(
 		() => ({
 			access,
 			isLoading: sessionQuery.isLoading,
+			terputus,
 			refetch: sessionQuery.refetch,
 		}),
-		[access, sessionQuery.isLoading, sessionQuery.refetch],
+		[access, sessionQuery.isLoading, terputus, sessionQuery.refetch],
 	);
 
 	return (

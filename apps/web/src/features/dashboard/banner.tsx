@@ -283,7 +283,7 @@ export function Banner({
 			)}
 			{/* Semua slide menempati sel yang sama, jadi tinggi banner tidak berubah saat berganti. */}
 			<div className="k-banner-isi">
-				{slides.map(({ aksi, ...s }) => (
+				{slides.map((s) => (
 					<div
 						key={s.id}
 						className="k-banner-slide"
@@ -319,16 +319,16 @@ export function Banner({
 							</div>
 						)}
 						<div className="k-banner-aksi">
-							{aksi && (
+							{s.aksi && (
 								<Button
 									variant="secondary"
 									block
 									leadingIcon={
-										aksi.scan ? <QrCode size={16} weight="bold" /> : undefined
+										s.aksi.scan ? <QrCode size={16} weight="bold" /> : undefined
 									}
-									onClick={() => router.push(aksi.href)}
+									onClick={() => s.aksi && router.push(s.aksi.href)}
 								>
-									{aksi.label}
+									{s.aksi.label}
 								</Button>
 							)}
 							{aksiLain && (

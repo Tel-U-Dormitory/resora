@@ -9,6 +9,7 @@ import { ForbiddenView } from "@/components/forbidden-view";
 import { useAccess } from "@/components/providers";
 import { ResoraShell } from "@/components/resora-shell";
 import { useShell } from "@/components/shell-host";
+import { Terputus } from "@/components/terputus";
 import { useRouter } from "@/lib/navigasi";
 import { canAccessRoute } from "@/lib/rbac";
 import type { TrailItem } from "./resora-shell";
@@ -31,13 +32,13 @@ export function RouteGuard({
 }) {
 	const router = useRouter();
 	const pathname = usePathname();
-	const { access, isLoading } = useAccess();
+	const { access, isLoading, terputus, refetch } = useAccess();
 
 	React.useEffect(() => {
-		if (!isLoading && !access.authenticated) {
+		if (!isLoading && !terputus && !access.authenticated) {
 			router.replace("/masuk" as Route);
 		}
-	}, [access.authenticated, isLoading, router]);
+	}, [access.authenticated, isLoading, terputus, router]);
 
 	const ready = !isLoading && access.authenticated;
 	const allowed = ready && canAccessRoute(access, pathname);
@@ -51,6 +52,7 @@ export function RouteGuard({
 				},
 	);
 
+	if (terputus) return <Terputus onRetry={() => refetch()} />;
 	if (!ready) {
 		return (
 			<main className="mx-auto flex min-h-dvh max-w-3xl flex-col gap-4 px-4 py-8">
