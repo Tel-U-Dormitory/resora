@@ -9,6 +9,7 @@ Status: selesai dan dipakai layar 3.1.0. Kebutuhannya ada di [PRD](prd.md).
 - **Identitas aktif.** Setiap permintaan tRPC memanggil `getActiveIdentity` di `packages/auth/src/sr-access.ts`. Fungsi ini membaca aktor, penugasan, periode menjabat, dan masa tugas DT dari database, bukan dari isi sesi.
 - **Hak.** `packages/api/src/modules/identity/identity-policy.ts` berisi satu fungsi per hak, misalnya `canManageCms`. Modul lain memakainya lewat `identity.public.ts`. Izin tambahan per orang ada di `packages/api/src/modules/identity/permission-catalog.ts`.
 - **Hak di layar.** `apps/web/src/lib/rbac.ts` memetakan hak ke menu dan rute. Ini hanya untuk tampilan; server tetap memutuskan.
+- **Nama dan peran di layar** disusun di `resolveAccess` (`apps/web/src/lib/rbac.ts`): `shortName`, `accountBadge` (jenis akun), dan `roleDetail`. Sebutan jabatan SR dan kepanjangan HCO serta RnD ada di `jabatanSr` (`apps/web/src/lib/organisasi.ts`).
 - **Perubahan peka** dijalankan di `authorizedTransaction`, yang membaca ulang hak pelakunya di dalam transaksi.
 - **Administrasi akun DT** ikut lewat `packages/api/src/application/accounts/`, karena memakai data modul DT.
 

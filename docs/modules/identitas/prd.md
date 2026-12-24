@@ -36,6 +36,7 @@ Tidak ada pendaftaran sendiri.
 - **ID-6** Izin tambahan diberikan per orang dan tercatat. Izin yang sudah melekat pada jabatan tidak bisa dicabut.
 - **ID-7** QR identitas bisa diunduh sebagai gambar siap cetak dan selalu menunjukkan status terbaru, bukan status saat dicetak.
 - **ID-8** Akun Ditmawa dibuat tanpa departemen, jabatan, maupun periode.
+- **ID-9** Di header dan sapaan, nama ditulis dua kata pertama tanpa "Muhammad"/"Muhamad", dan di bawahnya hanya jenis akun (Senior Resident, Dorm Team, Ditmawa, Superadmin). Nama lengkap ada di Profil. Lembar "Akun saya" menulis peran lengkap, misalnya "Kepala Departemen Research & Development".
 
 ## Aturan dan batas
 

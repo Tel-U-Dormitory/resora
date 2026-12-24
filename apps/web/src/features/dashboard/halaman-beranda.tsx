@@ -415,7 +415,7 @@ export function HalamanBeranda() {
 	const tasksLoading =
 		eventsQuery.isLoading || historyQuery.isLoading || excusesQuery.isLoading;
 	// Hero carousel: one slide about today, one about what comes next.
-	const firstName = (access.displayName || "Pengguna").split(" ")[0] ?? "";
+	const firstName = (access.shortName || "Pengguna").split(" ")[0] ?? "";
 	const unscanned = canScan
 		? ongoing.filter((ev) => !attendedEventIds.has(ev.id))
 		: [];

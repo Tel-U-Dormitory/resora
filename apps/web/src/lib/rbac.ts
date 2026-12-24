@@ -1,5 +1,7 @@
 import type { AppRouter } from "@resora/api/routers/index";
 import type { inferRouterOutputs } from "@trpc/server";
+import { namaGedung } from "./gedung";
+import { jabatanSr } from "./organisasi";
 
 export type SessionIdentity = NonNullable<
 	inferRouterOutputs<AppRouter>["identity"]["session"]
@@ -72,7 +74,11 @@ export interface ResolvedAccess {
 	authenticated: boolean;
 	homePath: string;
 	displayName: string;
+	/** Dua kata nama untuk header dan sapaan. Nama lengkap tetap di Profil. */
+	shortName: string;
 	accountBadge: string;
+	/** Peran lengkap dengan bahasa sehari-hari, untuk lembar akun. */
+	roleDetail: string;
 	permissions: ReadonlySet<PermissionKey>;
 }
 
@@ -144,7 +150,9 @@ export function resolveAccess(
 			authenticated: false,
 			homePath: "/masuk",
 			displayName: "",
+			shortName: "",
 			accountBadge: "",
+			roleDetail: "",
 			permissions: new Set(),
 		};
 	}
@@ -249,22 +257,33 @@ export function resolveAccess(
 		perms.add("penilaian.forms_manage");
 	}
 	const accountBadge = isSr
-		? [session.positionCode, session.departmentCode]
-				.filter(Boolean)
-				.join(" · ") || "SR"
+		? "Senior Resident"
 		: isDt
-			? "DT"
+			? "Dorm Team"
 			: isDitmawa
 				? "Ditmawa"
 				: "Superadmin";
+	const gedung = isDt && namaGedung(session.buildingCode);
+	const roleDetail =
+		(isSr && jabatanSr(session.positionCode, session.departmentCode)) ||
+		(gedung ? `${accountBadge} ${gedung}` : accountBadge);
 	return {
 		session,
 		authenticated: true,
 		homePath: isDitmawa ? "/ditmawa" : "/beranda",
 		displayName: session.name,
+		shortName: namaSingkat(session.name),
 		accountBadge,
+		roleDetail,
 		permissions: perms,
 	};
+}
+
+/** "Muhammad Nabil Fikry Pratama" → "Nabil Fikry". */
+function namaSingkat(nama: string): string {
+	const kata = nama.trim().split(/\s+/);
+	const tanpa = kata.filter((k) => !/^muham(m)?ad$/i.test(k));
+	return (tanpa.length ? tanpa : kata).slice(0, 2).join(" ");
 }
 
 export function hasPermission(

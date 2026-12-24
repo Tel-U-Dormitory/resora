@@ -1,9 +1,9 @@
 "use client";
 
-import type { Icon } from "@phosphor-icons/react";
 import { cn } from "@resora/ui/lib/utils";
 import { useQuery } from "@tanstack/react-query";
 import type * as React from "react";
+import { type NamaIkon, NavIcon } from "@/components/nav-icon";
 import { useAccess } from "@/components/providers";
 import { trpc } from "@/utils/trpc";
 
@@ -11,7 +11,7 @@ export interface ButirData {
 	label: string;
 	nilai: React.ReactNode;
 	catatan?: React.ReactNode;
-	Ikon: Icon;
+	ikon: NamaIkon;
 }
 
 export function useProfil(enabled = true) {
@@ -45,13 +45,13 @@ export function DaftarData({
 		<dl className={cn("k-data", className)}>
 			{data
 				.filter((d) => d.nilai)
-				.map(({ label, nilai, catatan, Ikon }) => (
+				.map(({ label, nilai, catatan, ikon }) => (
 					<div key={label}>
 						<span
 							aria-hidden="true"
 							className="k-baris-ikon inline-flex size-10 shrink-0 items-center justify-center rounded-rs-md bg-[var(--rs-row-tile-bg)] text-[var(--rs-row-tile-fg)]"
 						>
-							<Ikon size={20} />
+							<NavIcon name={ikon} size={24} />
 						</span>
 						<div className="min-w-0 flex-1">
 							<dt className="rs-text-meta text-[var(--rs-ink-muted)]">

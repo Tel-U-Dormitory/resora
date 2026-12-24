@@ -2,8 +2,6 @@
 
 import {
 	ArrowRight,
-	Buildings,
-	CalendarBlank,
 	CheckCircle,
 	ClockCountdown,
 	EyeSlash,
@@ -11,7 +9,6 @@ import {
 	Megaphone,
 	NotePencil,
 	Plus,
-	SquaresFour,
 	XCircle,
 } from "@phosphor-icons/react";
 import { Dialog } from "@resora/ui/components/dialog";
@@ -480,12 +477,12 @@ function Aspirasi() {
 				<DaftarData
 					className="k-data-rapat"
 					data={[
-						{ label: "Jenis", nilai: JENIS[a.jenis].label, Ikon: SquaresFour },
-						{ label: "Untuk", nilai: a.tujuanNama, Ikon: Buildings },
+						{ label: "Jenis", nilai: JENIS[a.jenis].label, ikon: "services" },
+						{ label: "Untuk", nilai: a.tujuanNama, ikon: "dorm" },
 						{
 							label: "Tanggal masuk",
 							nilai: tanggalPenuh(a.tanggal),
-							Ikon: CalendarBlank,
+							ikon: "calendar",
 						},
 					]}
 				/>

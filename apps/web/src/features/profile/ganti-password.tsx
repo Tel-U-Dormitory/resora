@@ -1,8 +1,9 @@
 "use client";
 
-import { Eye, EyeSlash } from "@phosphor-icons/react";
+import { Eye, EyeSlash, Key, LockKey } from "@phosphor-icons/react";
 import { Button } from "@resora/ui/components/button";
 import { TextField } from "@resora/ui/components/field";
+import { IconButton } from "@resora/ui/components/icon-button";
 import { Sheet } from "@resora/ui/components/sheet";
 import * as React from "react";
 import { authClient } from "@/lib/auth-client";
@@ -35,13 +36,15 @@ export function GantiPassword({
 }) {
 	const [isi, setIsi] = React.useState(KOSONG);
 	const [galat, setGalat] = React.useState<GalatPassword>({});
-	const [tampak, setTampak] = React.useState(false);
+	const [tampak, setTampak] = React.useState<
+		Partial<Record<keyof IsiPassword, boolean>>
+	>({});
 	const [menyimpan, setMenyimpan] = React.useState(false);
 	React.useEffect(() => {
 		if (!open) return;
 		setIsi(KOSONG);
 		setGalat({});
-		setTampak(false);
+		setTampak({});
 	}, [open]);
 	const tunjuk = (baru: GalatPassword) => {
 		setGalat(baru);
@@ -78,9 +81,23 @@ export function GantiPassword({
 			label={label}
 			helper={helper}
 			autoComplete={autoComplete}
-			type={tampak ? "text" : "password"}
+			type={tampak[kunci] ? "text" : "password"}
 			value={isi[kunci]}
 			error={galat[kunci]}
+			leadingIcon={React.createElement(kunci === "lama" ? Key : LockKey, {
+				size: 18,
+			})}
+			trailing={
+				<IconButton
+					tone="quiet"
+					className="-mr-2.5"
+					label={`${tampak[kunci] ? "Sembunyikan" : "Tampilkan"} ${label.toLowerCase()}`}
+					icon={React.createElement(tampak[kunci] ? EyeSlash : Eye, {
+						size: 18,
+					})}
+					onClick={() => setTampak({ ...tampak, [kunci]: !tampak[kunci] })}
+				/>
+			}
 			onChange={(e) => {
 				setIsi({ ...isi, [kunci]: e.target.value });
 				setGalat({ ...galat, [kunci]: undefined });
@@ -93,6 +110,7 @@ export function GantiPassword({
 			onOpenChange={onOpenChange}
 			side="compact"
 			title="Ganti password"
+			description="Setelah disimpan, perangkat lain otomatis keluar."
 			footer={
 				<Button
 					type="submit"
@@ -113,20 +131,18 @@ export function GantiPassword({
 				className="flex flex-col gap-4"
 			>
 				{isian("lama", "Password sekarang", "current-password")}
-				{isian("baru", "Password baru", "new-password", "Minimal 8 karakter.")}
-				{isian("ulang", "Ulangi password baru", "new-password")}
-				<Button
-					type="button"
-					variant="ghost"
-					className="self-start"
-					aria-pressed={tampak}
-					leadingIcon={React.createElement(tampak ? EyeSlash : Eye, {
-						size: 18,
-					})}
-					onClick={() => setTampak(!tampak)}
-				>
-					{tampak ? "Sembunyikan password" : "Tampilkan password"}
-				</Button>
+				{isian(
+					"baru",
+					"Password baru",
+					"new-password",
+					isi.baru.length < 8 ? "Minimal 8 karakter." : "Panjangnya sudah pas.",
+				)}
+				{isian(
+					"ulang",
+					"Ulangi password baru",
+					"new-password",
+					isi.ulang && isi.ulang === isi.baru ? "Sudah kembar." : undefined,
+				)}
 			</form>
 		</Sheet>
 	);
