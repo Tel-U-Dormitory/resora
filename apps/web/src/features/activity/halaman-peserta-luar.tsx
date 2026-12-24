@@ -3,12 +3,9 @@
 import type { Icon } from "@phosphor-icons/react";
 import {
 	ArrowCounterClockwise,
-	CalendarBlank,
 	CheckCircle,
-	Clock,
 	Copy,
 	DownloadSimple,
-	MapPin,
 	PencilSimple,
 	Plus,
 	Prohibit,
@@ -16,7 +13,6 @@ import {
 	ShareNetwork,
 	UserMinus,
 	UserPlus,
-	Users,
 	X,
 } from "@phosphor-icons/react";
 import { ActionMenu } from "@resora/ui/components/action-menu";
@@ -536,13 +532,13 @@ function PesertaLuar() {
 				<DaftarData
 					className="k-data-rapat"
 					data={[
-						{ label: "Tanggal", nilai: hari(d.mulai), Ikon: CalendarBlank },
-						{ label: "Waktu", nilai: jadwal(d), Ikon: Clock },
-						{ label: "Lokasi", nilai: d.lokasi, Ikon: MapPin },
+						{ label: "Tanggal", nilai: hari(d.mulai), ikon: "calendar" },
+						{ label: "Waktu", nilai: jadwal(d), ikon: "clock" },
+						{ label: "Lokasi", nilai: d.lokasi, ikon: "pin" },
 						{
 							label: "Kuota",
 							nilai: d.kuota ? `${d.kuota} orang` : "Tanpa batas",
-							Ikon: Users,
+							ikon: "dt",
 						},
 					]}
 				/>

@@ -1267,7 +1267,7 @@ html.lite :is(.k-lapis, .rs-glass-thick, .k-masuk) {
 
 /* ---------- Pembagian warna ----------
  * Merah   tombol utama, menu aktif, tautan, hal mendesak, serta panel Beranda dan profil.
- * Sejuk   (biru petrol) jadwal, orang, tata kelola, ikon dan lencana penghitung.
+ * Sejuk   (biru petrol) jadwal, orang, tata kelola, ikon kecil dan lencana penghitung.
  * Hangat  (amber) nilai, poin, dan progres.
  * Selebihnya netral. Jangan menambah warna keempat.
  */
@@ -1277,6 +1277,12 @@ html.lite :is(.k-lapis, .rs-glass-thick, .k-masuk) {
 	--k-sejuk-muda: rgb(26 95 108 / 10%);
 	--k-hangat: #8a5200;
 	--k-hangat-muda: rgb(224 146 34 / 15%);
+	/* Ikon khas RESORA (nav-icon.tsx), seirama dengan ubin tile-*.svg. */
+	--k-ikon-utama: #f45f5f;
+	--k-ikon-muda: #ffbcbc;
+	--k-ikon-oranye: #f57c1f;
+	--k-ikon-kuning: #ffb900;
+	--k-ikon-lubang: #fff;
 	--k-panel-sejuk: linear-gradient(
 		140deg,
 		rgb(255 255 255 / 82%),
@@ -1296,6 +1302,9 @@ html.lite :is(.k-lapis, .rs-glass-thick, .k-masuk) {
 	--k-sejuk-muda: rgb(110 196 212 / 16%);
 	--k-hangat: #ffcf86;
 	--k-hangat-muda: rgb(255 184 77 / 16%);
+	--k-ikon-utama: #f56e6e;
+	--k-ikon-muda: #ffcfca;
+	--k-ikon-lubang: #2b1a1d;
 	--k-panel-sejuk: linear-gradient(
 		140deg,
 		rgb(255 255 255 / 10%),
@@ -1406,6 +1415,17 @@ html.lite .k-panel[data-warna] {
 .k-baris-ikon {
 	color: var(--k-sejuk);
 	background: var(--k-sejuk-muda);
+}
+:is(.k-baris-ikon, [class~="bg-[var(--rs-brand-tint)]"]):has(> .k-ikon) {
+	background: var(--rs-brand-tint);
+}
+/* Di atas latar berwarna, koral diganti putih. */
+.k-ikon-terang {
+	--k-ikon-utama: #fff;
+	--k-ikon-muda: rgb(255 255 255 / 58%);
+	--k-ikon-oranye: #ffd25e;
+	--k-ikon-kuning: #ffd25e;
+	--k-ikon-lubang: var(--k-ikon-latar, var(--rs-rail-active-bg));
 }
 /* Panel yang hanya berisi judul tidak perlu setinggi panel berisi angka. */
 .k-panel[data-warna]:not(:has(.k-angka, .k-tombol-kaca)) .k-panel-lensa {
@@ -1801,22 +1821,13 @@ html[data-mengetik="true"] .k-melayang {
 [data-theme="dark"] {
 	--k-lensa: linear-gradient(
 		160deg,
-		rgb(255 255 255 / 24%),
-		rgb(255 255 255 / 5%) 48%,
-		rgb(255 140 124 / 18%)
+		rgb(255 255 255 / 20%),
+		rgb(255 255 255 / 11%)
 	);
-	--k-lensa-tepi: rgb(255 255 255 / 34%);
+	--k-lensa-tepi: rgb(255 255 255 / 22%);
 	--k-lensa-bayang:
-		inset 0 1.5px 1px rgb(255 255 255 / 38%), inset 0 -6px 10px -6px rgb(
-			255 111 111 /
-			34%
-		),
-		inset 5px 0 8px -7px rgb(96 190 206 / 46%), inset -5px 0 8px -7px rgb(
-			255 170 96 /
-			46%
-		),
-		0 8px 16px -6px rgb(0 0 0 / 62%);
-	--k-dok: rgb(40 23 27 / 60%);
+		inset 0 1px 0 rgb(255 255 255 / 20%), 0 6px 14px -6px rgb(0 0 0 / 60%);
+	--k-dok: rgb(30 20 23 / 88%);
 }
 .k-nav-bawah .rs-glass-nav {
 	background-color: var(--k-dok);
@@ -1901,6 +1912,35 @@ html.lite .k-lensa {
 /* Merah lebih pekat supaya label kecil tetap terbaca di atas lensa. */
 :root:not(.dark, [data-theme="dark"]) .k-nav-bawah {
 	--rs-nav-active-fg: #b3202b;
+}
+:is(.dark, [data-theme="dark"]) .k-nav-bawah {
+	--rs-nav-active-fg: #fff;
+}
+
+/* ---------- Akun saya ---------- */
+.k-kartu-akun {
+	color: var(--rs-rail-active-fg);
+	background: var(--rs-rail-active-bg);
+}
+.k-baris-keluar {
+	color: var(--rs-danger-ink);
+	background: var(--rs-surface);
+	border: 1.5px solid var(--rs-danger-ink);
+}
+/* Di mode gelap merahnya diredam, dan Keluar menyatu dengan baris lain. */
+:is(.dark, [data-theme="dark"]) .k-kartu-akun {
+	background: linear-gradient(
+		135deg,
+		color-mix(in srgb, var(--rs-rail-active-bg) 82%, #000),
+		color-mix(in srgb, var(--rs-rail-active-bg) 56%, #000)
+	);
+}
+:is(.dark, [data-theme="dark"]) .k-baris-keluar {
+	background: color-mix(in srgb, var(--rs-danger-ink) 14%, transparent);
+	border-color: color-mix(in srgb, var(--rs-danger-ink) 24%, transparent);
+}
+:is(.dark, [data-theme="dark"]) .k-baris-keluar > span:first-child {
+	background: color-mix(in srgb, var(--rs-danger-ink) 18%, transparent);
 }
 
 /* ---------- Profil ---------- */
@@ -4815,12 +4855,16 @@ html.lite .k-nav-bawah .rs-quick-menu {
 	transform: scale(0.9);
 }
 .k-petak-ikon[data-warna="1"] {
+	--k-ikon-latar: #24717f;
+
 	background: linear-gradient(150deg, #2f8493, #1a5f6c);
 	box-shadow:
 		inset 0 1px 0 rgb(255 255 255 / 44%),
 		0 8px 16px -8px rgb(26 95 108 / 60%);
 }
 .k-petak-ikon[data-warna="2"] {
+	--k-ikon-latar: #c96a1c;
+
 	background: linear-gradient(150deg, #e98a35, #b9570b);
 	box-shadow:
 		inset 0 1px 0 rgb(255 255 255 / 48%),

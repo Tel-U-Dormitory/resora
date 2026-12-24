@@ -8,10 +8,7 @@ import {
 	CheckCircle,
 	ClipboardText,
 	ClockCounterClockwise,
-	EnvelopeSimple,
 	HourglassMedium,
-	IdentificationCard,
-	NotePencil,
 	PencilSimple,
 	Plus,
 	Trash,
@@ -478,16 +475,16 @@ function KelolaDt() {
 				<DaftarData
 					className="k-data-rapat"
 					data={[
-						{ label: "Gedung", nilai: a.gedungNama, Ikon: Buildings },
+						{ label: "Gedung", nilai: a.gedungNama, ikon: "dorm" },
 						{
 							label: "Program kerja",
 							nilai: a.program || "Belum ditentukan",
-							Ikon: ClipboardText,
+							ikon: "form",
 						},
-						{ label: "Masa tugas", nilai: rentang(a), Ikon: CalendarBlank },
-						{ label: "NIM", nilai: a.nim, Ikon: IdentificationCard },
-						{ label: "Email", nilai: a.email, Ikon: EnvelopeSimple },
-						{ label: "Catatan pengelola", nilai: a.catatan, Ikon: NotePencil },
+						{ label: "Masa tugas", nilai: rentang(a), ikon: "calendar" },
+						{ label: "NIM", nilai: a.nim, ikon: "admin" },
+						{ label: "Email", nilai: a.email, ikon: "inbox" },
+						{ label: "Catatan pengelola", nilai: a.catatan, ikon: "form" },
 					]}
 				/>
 				{["AKTIF", "HABIS", "BERAKHIR"].includes(a.keadaan) && (
@@ -706,12 +703,12 @@ function KeanggotaanSaya() {
 							{
 								label: "Gedung penempatan",
 								nilai: a.gedungNama,
-								Ikon: Buildings,
+								ikon: "dorm",
 							},
 							{
 								label: "Program kerja",
 								nilai: a.program || "Belum ditentukan",
-								Ikon: ClipboardText,
+								ikon: "form",
 							},
 						]}
 					/>

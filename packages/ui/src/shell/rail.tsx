@@ -7,6 +7,7 @@ export interface RailChildItem {
 	id: string;
 	label: string;
 	icon?: React.ReactNode;
+	activeIcon?: React.ReactNode;
 	href?: string;
 }
 
@@ -349,12 +350,14 @@ export function Rail({
 											className={cn(
 												"inline-flex size-9 shrink-0 items-center justify-center rounded-rs-md",
 												isChildActive
-													? "bg-[var(--rs-brand)] text-[var(--rs-on-brand)]"
+													? "bg-[var(--rs-rail-active-bg)] text-[var(--rs-rail-active-fg)]"
 													: "bg-[var(--rs-brand-tint)] text-[var(--rs-brand-ink)]",
 											)}
 											aria-hidden="true"
 										>
-											{child.icon}
+											{isChildActive && child.activeIcon
+												? child.activeIcon
+												: child.icon}
 										</span>
 									)}
 									<span className="truncate">{child.label}</span>

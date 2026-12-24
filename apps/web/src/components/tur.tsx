@@ -264,7 +264,7 @@ function PanduanTur({
 		kini?.coba &&
 		lubang &&
 		`polygon(evenodd, 0 0, 100% 0, 100% 100%, 0 100%, 0 0, ${lubang.left}px ${lubang.top}px, ${lubang.left + lubang.width}px ${lubang.top}px, ${lubang.left + lubang.width}px ${lubang.top + lubang.height}px, ${lubang.left}px ${lubang.top + lubang.height}px, ${lubang.left}px ${lubang.top}px)`;
-	const nama = access.displayName.split(" ")[0];
+	const nama = access.shortName.split(" ")[0];
 	const sapaan = ke < 0 || usai;
 	return createPortal(
 		// biome-ignore lint/a11y/noStaticElementInteractions: hanya menangkap peristiwa dari kontrol di dalamnya

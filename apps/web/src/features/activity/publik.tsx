@@ -1,6 +1,5 @@
 "use client";
 
-import { CalendarBlank, Clock, MapPin } from "@phosphor-icons/react";
 import type { ReactNode } from "react";
 import { DaftarData } from "@/components/pola/data-profil";
 import type { Acara } from "@/features/activity/bagian";
@@ -40,9 +39,9 @@ export const WaktuKegiatan = ({
 }) => (
 	<DaftarData
 		data={[
-			{ label: "Tanggal", nilai: hari(k.mulai), Ikon: CalendarBlank },
-			{ label: "Waktu", nilai: jadwal(k), Ikon: Clock },
-			{ label: "Lokasi", nilai: k.lokasi, Ikon: MapPin },
+			{ label: "Tanggal", nilai: hari(k.mulai), ikon: "calendar" },
+			{ label: "Waktu", nilai: jadwal(k), ikon: "clock" },
+			{ label: "Lokasi", nilai: k.lokasi, ikon: "pin" },
 		]}
 	/>
 );

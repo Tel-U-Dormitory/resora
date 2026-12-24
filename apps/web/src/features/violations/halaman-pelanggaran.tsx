@@ -1,16 +1,11 @@
 "use client";
 
 import {
-	Buildings,
-	CalendarBlank,
 	Eye,
 	EyeSlash,
-	IdentificationCard,
 	PencilSimple,
 	Plus,
-	SquaresFour,
 	Trash,
-	UserCircle,
 } from "@phosphor-icons/react";
 import { Badge } from "@resora/ui/components/badge";
 import { Button } from "@resora/ui/components/button";
@@ -346,15 +341,15 @@ function Pelanggaran() {
 				<DaftarData
 					className="k-data-rapat"
 					data={[
-						{ label: "NIM", nilai: p.nim, Ikon: IdentificationCard },
-						{ label: "Jenis", nilai: JENIS[p.jenis].label, Ikon: SquaresFour },
+						{ label: "NIM", nilai: p.nim, ikon: "admin" },
+						{ label: "Jenis", nilai: JENIS[p.jenis].label, ikon: "services" },
 						{
 							label: "Tanggal kejadian",
 							nilai: tanggalPenuh(p.tanggal),
-							Ikon: CalendarBlank,
+							ikon: "calendar",
 						},
-						{ label: "Gedung", nilai: p.gedungNama, Ikon: Buildings },
-						{ label: "Pelapor", nilai: p.pelapor, Ikon: UserCircle },
+						{ label: "Gedung", nilai: p.gedungNama, ikon: "dorm" },
+						{ label: "Pelapor", nilai: p.pelapor, ikon: "user" },
 					]}
 				/>
 				{lain.length > 0 && (

@@ -9,6 +9,7 @@ Serah terima antarsesi. Baca ini dulu, perbarui sebelum selesai.
 Diperbarui: 24 Desember 2026
 
 - RESORA 3.1.0 selesai dibangun di cabang `migrasi/ui-3.1.0`: antarmuka baru, backend yang disesuaikan, dan PWA. Sudah digabung ke `dev`, **belum dirilis.** Perubahan sesudahnya (layar pembuka, tombol masuk, label isian mengapung) ada di cabang itu.
+- Cabang `fix/ui-3.1.0` (dari `migrasi/ui-3.1.0`, PR ke `dev`): nama singkat dan sebutan peran di header dan "Akun saya", kontras lembar akun, dialog ganti password, ikon khas RESORA di menu serta daftar data, dan warna mode gelapnya. Tampilannya belum dilihat di browser dengan akun masuk.
 - Migrasi `20261224000610_ui_3_1_0` sudah di database dev, belum di produksi. Produksi berisi data pengguna asli dan diurus pemilik proyek.
 - Keenam migrasi 3.1.0 sudah dicoba pada salinan lokal data produksi (24 Desember 2026): berhasil, isi 86 tabel lama tidak berubah. Sebelum HCO mengunci periode, kategori penilaian kegiatan lama harus diisi.
 - Diuji 24 Desember 2026 dengan data rekaan: unggah gambar dan video ke R2 dev, tes lupa sandi (tanpa kirim email asli), dan akses API CMS. Semuanya lolos.

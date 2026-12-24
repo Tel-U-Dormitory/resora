@@ -1,14 +1,6 @@
 "use client";
 
-import {
-	ArrowLeft,
-	Buildings,
-	CalendarBlank,
-	CheckCircle,
-	Medal,
-	UsersThree,
-	XCircle,
-} from "@phosphor-icons/react";
+import { ArrowLeft, CheckCircle, XCircle } from "@phosphor-icons/react";
 import { Avatar } from "@resora/ui/components/avatar";
 import { Button } from "@resora/ui/components/button";
 import { Card } from "@resora/ui/components/card";
@@ -96,15 +88,15 @@ export function HalamanVerifikasi() {
 									{
 										label: "Departemen",
 										nilai: o.department,
-										Ikon: UsersThree,
+										ikon: "dt",
 									},
-									{ label: "Jabatan", nilai: o.position, Ikon: Medal },
-									{ label: "Gedung", nilai: o.building, Ikon: Buildings },
+									{ label: "Jabatan", nilai: o.position, ikon: "medal" },
+									{ label: "Gedung", nilai: o.building, ikon: "dorm" },
 									{
 										label: "Masa jabatan",
 										nilai: o.period?.name,
 										catatan: masa(o.period),
-										Ikon: CalendarBlank,
+										ikon: "calendar",
 									},
 								]}
 							/>

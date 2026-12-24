@@ -16,7 +16,11 @@ export function HalamanLayanan() {
 			<div className="k-layanan flex flex-col gap-6 pb-4">
 				<div className="k-petak-kepala">
 					<HeroPanel
-						eyebrow={access.accountBadge}
+						eyebrow={
+							<span className="rs-text-caption normal-case">
+								{access.accountBadge}
+							</span>
+						}
 						title="Layanan"
 						art="/assets/tile-spotlight.svg"
 					/>
@@ -41,7 +45,7 @@ export function HalamanLayanan() {
 									onClick={() => router.push(item.href)}
 								>
 									<span className="k-petak-ikon" data-warna={g % 3}>
-										<NavIcon name={item.icon} size={28} active />
+										<NavIcon name={item.icon} size={32} terang />
 									</span>
 									<span className="k-petak-nama rs-text-caption">
 										{item.label}

@@ -42,6 +42,10 @@ Bila dokumen dan kode berbeda, percaya kode, lalu betulkan dokumennya. Aturan bi
 - HP lebih dulu, lalu desktop, gelap, dan Mode ringan. Sediakan keadaan memuat, kosong, galat, dan tanpa hak.
 - Teks santai dan jelas, memakai [istilah resmi](docs/product.md#istilah).
 
+## Fitur baru atau alur yang berubah
+
+Setiap kali merilis fitur atau mengubah alur fitur, **selalu tanya pemilik proyek** sebelum bilang selesai: perlu dibuatkan coach mark dan pengenalan yang muncul otomatis saat pengguna masuk aplikasi? Sebutkan fitur dan peran yang terdampak. Jangan membuatnya atau melewatkannya tanpa jawaban. Bila perlu, isinya di `apps/web/src/lib/whats-new.tsx`, dengan cara di [design system](docs/design-system.md#merilis-perubahan-yang-terlihat).
+
 ## Sebelum bilang selesai
 
 1. Tambah atau ubah tes untuk jalur berhasil dan ditolak. Baca ulang `git diff`: tidak ada sisa kode lama, log percobaan, atau berkas sementara.

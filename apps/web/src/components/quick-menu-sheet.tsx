@@ -88,11 +88,11 @@ export function QuickMenuSheet({
 								className={cn(
 									"inline-flex size-8.5 shrink-0 items-center justify-center rounded-rs-sm transition-colors duration-[var(--rs-dur-fast)]",
 									isSelected
-										? "bg-[var(--rs-brand)] text-[var(--rs-on-brand)]"
+										? "bg-[var(--rs-rail-active-bg)] text-[var(--rs-rail-active-fg)]"
 										: "bg-[var(--rs-brand-tint)] text-[var(--rs-brand-ink)]",
 								)}
 							>
-								<NavIcon name={item.icon} size={18} active={isSelected} />
+								<NavIcon name={item.icon} size={22} terang={isSelected} />
 							</span>
 							<span className="min-w-0 flex-1">
 								<span className="rs-text-title block truncate text-[var(--rs-ink)]">
