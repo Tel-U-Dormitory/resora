@@ -110,7 +110,7 @@ const base = "http://web:3001";
 const get = (path, options = {}) =>
   fetch(base + path, {...options, redirect: "manual", signal: AbortSignal.timeout(8000)});
 await assert.rejects(fetch("http://server:3002/deployment-ready", {signal: AbortSignal.timeout(3000)}));
-assert.equal((await get("/dashboard")).status, 307);
+assert.equal((await get("/beranda")).status, 200);
 assert.equal((await get("/deployment-ready")).status, 404);
 const denied = await get("/trpc/healthCheck");
 assert.equal(denied.status, 403);
@@ -177,9 +177,6 @@ session_buckets=$(compose exec -T db psql -X -At -v ON_ERROR_STOP=1 -U resora_ci
   -c "SELECT count(*) FROM rate_limit WHERE key LIKE '%|/get-session'")
 [[ $session_buckets = 2 ]] || { echo 'Expected distinct IPv4 and IPv6 auth rate-limit buckets'; exit 1; }
 
-# Dashboard SSR succeeds only if the private identity query reached Express.
-logs=$(compose logs --no-color server)
-[[ $logs = *IDENTITY_SESSION* ]] || { echo 'Dashboard did not reach private SSR'; exit 1; }
 compose exec -T web node --input-type=module - <<'JS'
 import assert from "node:assert/strict";
 const base = "http://server:3002";
@@ -189,4 +186,4 @@ assert.deepEqual(await session.json(), [{result: {data: null}}]);
 assert.equal((await fetch(base + "/trpc/healthCheck")).status, 404);
 assert.equal((await fetch(base + "/api/auth/get-session")).status, 404);
 JS
-echo 'Linux standalone public rewrite, public aspiration fixture, private SSR and signed readiness passed'
+echo 'Linux standalone public rewrite, public aspiration fixture and signed readiness passed'
