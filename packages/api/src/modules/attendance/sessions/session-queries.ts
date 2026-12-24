@@ -34,14 +34,6 @@ export async function lockInternalSession(
 		.for("update");
 }
 
-export async function recordExistsForSession(db: Db, sessionId: string) {
-	return await db
-		.select({ id: attendanceRecords.id })
-		.from(attendanceRecords)
-		.where(eq(attendanceRecords.sessionId, sessionId))
-		.limit(1);
-}
-
 export async function sessionHasDeletionReferences(db: Db, sessionId: string) {
 	return await db
 		.select({

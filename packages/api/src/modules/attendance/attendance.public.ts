@@ -77,7 +77,6 @@ export {
 	activateInternalSession,
 	closeInternalSession,
 	configureInternalSession,
-	configureSession,
 	createInternalSession,
 	deleteUnusedSession,
 	invalidateSessionChallenges,
@@ -90,6 +89,5 @@ export {
 	filterOpenSessionEventIds,
 	lockInternalSession,
 	readInternalSession,
-	recordExistsForSession,
 	sessionHasDeletionReferences,
 } from "./sessions/session-queries";

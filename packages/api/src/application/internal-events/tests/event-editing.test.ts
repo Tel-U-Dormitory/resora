@@ -10,23 +10,13 @@ import {
 } from "@resora/db/schema/events";
 import { getTableName } from "drizzle-orm";
 import { getTableConfig } from "drizzle-orm/pg-core";
-import {
-	advancedEventEditSchema,
-	deleteDraftSchema,
-	eventVisibilitySchema,
-	visibilitySchema,
-} from "../../../contracts/attendance";
 import { appRouter } from "../../../routers";
 import {
 	activateSession,
-	advancedEditEvent,
 	closeEvent,
 	deleteEventDraft,
-	editDraft,
-	editMetadata,
 	getEvent,
 	listEvents,
-	setEventVisibility,
 } from "..";
 import { fixture } from "./fixtures/event-workflow";
 
@@ -43,287 +33,6 @@ const sr = (
 	departmentCode,
 	positionCode,
 	buildingId: randomUUID(),
-});
-
-test("full published edit preserves publication/session IDs and retained snapshots; only roster deltas change", async () => {
-	const f = fixture();
-	const input = f.full();
-	input.draft.rosterCriteria = {
-		...input.draft.rosterCriteria,
-		individuals: ["retained", "added"],
-	};
-	input.draft.session.geofenceRadiusM = 30;
-	const retained = structuredClone(f.state.participants[0]);
-	const publishedAt = f.state.event.publishedAt;
-	const sessionId = f.state.session.id;
-	await advancedEditEvent(f.db, f.state.identity, input);
-	expect(f.state.participants.map((row) => row.userId)).toEqual([
-		"retained",
-		"added",
-	]);
-	expect(f.state.participants[0]).toEqual(retained);
-	expect(f.state.participants[1]?.name).toBe("Current name");
-	expect(f.state.event.publishedAt).toEqual(publishedAt);
-	expect(f.state.session).toMatchObject({
-		id: sessionId,
-		status: "INACTIVE",
-		geofenceRadiusM: 30,
-	});
-	expect(f.state.locks.slice(0, 2)).toEqual([
-		"events:update",
-		"attendance_sessions:update",
-	]);
-	expect(f.state.audits[0]).toMatchObject({
-		actorUserId: "synthetic-admin",
-		action: "PUBLISHED_CONFIGURATION_EDITED",
-		reason: input.reason,
-		afterState: {
-			participants: {
-				count: 2,
-				addedUserIds: ["added"],
-				removedUserIds: ["removed"],
-			},
-		},
-	});
-	expect(JSON.stringify(f.state.audits)).not.toMatch(
-		/snapshot_nim|Historical name|Current name|password|token|cookie|scanLat/,
-	);
-});
-
-test("unchanged/reordered roster criteria never regenerate historical snapshots or read the directory", async () => {
-	const f = fixture();
-	const input = f.full();
-	input.draft.rosterCriteria.individuals.reverse();
-	const before = structuredClone(f.state.participants);
-	await advancedEditEvent(f.db, f.state.identity, input);
-	expect(f.state.participants).toEqual(before);
-	expect(f.state.directoryReads).toBe(0);
-});
-
-test("lifecycle capability is backend-derived, including manual attendance before activation", async () => {
-	for (const [eventStatus, sessionStatus, recorded, expected] of [
-		["DRAFT", "INACTIVE", false, null],
-		["PUBLISHED", "INACTIVE", false, "FULL"],
-		["PUBLISHED", "INACTIVE", true, "LIMITED"],
-		["PUBLISHED", "ACTIVE", false, "LIMITED"],
-		["CLOSED", "CLOSED", true, "METADATA"],
-		["PUBLISHED", "CLOSED", false, null],
-	] as const) {
-		const f = fixture();
-		f.state.event.status = eventStatus;
-		f.state.session.status = sessionStatus;
-		if (recorded)
-			f.state.records.push({
-				id: randomUUID(),
-				source: "MANUAL",
-				attendanceAt: new Date(),
-				timingClass: "ON_TIME",
-				scanLat: 0,
-			});
-		expect(
-			(await getEvent(f.db, f.state.identity, f.state.event.id))
-				.advancedEditMode,
-		).toBe(expected);
-		if (expected !== "FULL") {
-			await expect(
-				advancedEditEvent(f.db, f.state.identity, f.full()),
-			).rejects.toMatchObject({ code: "CONFLICT" });
-			expect(f.state.audits).toHaveLength(0);
-		}
-	}
-});
-
-test("ACTIVE and attendance-bearing INACTIVE allow only metadata/end time without touching attendance or QR", async () => {
-	for (const status of ["ACTIVE", "INACTIVE"]) {
-		const f = fixture();
-		f.state.session.status = status;
-		f.state.records.push({
-			id: randomUUID(),
-			source: "QR",
-			attendanceAt: new Date(),
-			timingClass: "LATE",
-			scanLat: 1,
-		});
-		const records = structuredClone(f.state.records);
-		const session = structuredClone(f.state.session);
-		await advancedEditEvent(f.db, f.state.identity, {
-			...f.limited(),
-			endsAt: new Date(Date.now() + 10800000).toISOString(),
-		});
-		expect(f.state.records).toEqual(records);
-		expect(f.state.session).toEqual(session);
-		expect(f.state.writes).toEqual(["events", "event_audit_logs"]);
-		expect(f.state.audits[0]?.action).toBe("PUBLISHED_DETAILS_EDITED");
-	}
-});
-
-test("limited input rejects every unsupported field; invalid end times/blank reasons leave no updates/audits", async () => {
-	for (const field of [
-		"startsAt",
-		"rosterCriteria",
-		"participants",
-		"session",
-		"centerLat",
-		"geofenceRadiusM",
-		"lateGraceMinutes",
-		"qrTtlMinutes",
-		"status",
-	]) {
-		const f = fixture();
-		expect(
-			advancedEventEditSchema.safeParse({ ...f.limited(), [field]: "forged" })
-				.success,
-		).toBe(false);
-	}
-	for (const change of [
-		{ reason: "   " },
-		{ endsAt: new Date(0).toISOString() },
-		{ endsAt: new Date(Date.now() + 1000).toISOString() },
-	]) {
-		const f = fixture();
-		await expect(
-			advancedEditEvent(f.db, f.state.identity, { ...f.limited(), ...change }),
-		).rejects.toMatchObject({ code: "BAD_REQUEST" });
-		expect(f.state.writes).toHaveLength(0);
-		expect(f.state.audits).toHaveLength(0);
-	}
-	const f = fixture();
-	f.state.event.startsAt = new Date(0);
-	await expect(
-		advancedEditEvent(f.db, f.state.identity, {
-			...f.limited(),
-			endsAt: new Date(Date.now() - 1000).toISOString(),
-		}),
-	).rejects.toMatchObject({ code: "BAD_REQUEST" });
-});
-
-test("CLOSED permits only audited title/description, never schedule or lifecycle changes", async () => {
-	const f = fixture();
-	f.state.event.status = "CLOSED";
-	f.state.session.status = "CLOSED";
-	await advancedEditEvent(f.db, f.state.identity, f.limited());
-	expect(f.state.audits[0]?.action).toBe("CLOSED_METADATA_EDITED");
-	await expect(
-		advancedEditEvent(f.db, f.state.identity, {
-			...f.limited(),
-			endsAt: f.draft.endsAt,
-		}),
-	).rejects.toMatchObject({ code: "BAD_REQUEST" });
-	expect(f.state.event.status).toBe("CLOSED");
-	expect(f.state.session.status).toBe("CLOSED");
-	expect(f.state.audits).toHaveLength(1);
-});
-
-test("ordinary HCO/KADEP/SR denied advanced editing; existing draft and HCO metadata editing unchanged", async () => {
-	for (const identity of [sr(), sr("KADEP"), sr("KADEP", "RND")]) {
-		const f = fixture();
-		await expect(
-			advancedEditEvent(f.db, identity, f.full()),
-		).rejects.toMatchObject({ code: "FORBIDDEN" });
-		expect(f.state.locks).toHaveLength(0);
-	}
-	for (const identity of [sr(), fixture().state.identity]) {
-		const f = fixture();
-		f.state.identity = identity;
-		f.state.event.status = "DRAFT";
-		await editDraft(f.db, identity, f.state.event.id, {
-			...f.draft,
-			title: "Draft changed",
-		});
-		expect(f.state.event.title).toBe("Draft changed");
-		expect(f.state.audits).toHaveLength(0);
-		f.state.event.status = "PUBLISHED";
-		await editMetadata(f.db, identity, f.state.event.id, {
-			title: "Metadata changed",
-			description: "Preserved HCO behavior",
-		});
-		expect(f.state.event.title).toBe("Metadata changed");
-	}
-});
-
-test("live privilege revocation, inactive identity and password gate deny advanced writes after lifecycle locks", async () => {
-	for (const change of ["grant", "active", "password"]) {
-		const f = fixture();
-		const cached = { ...f.state.identity };
-		f.state.onEventLock = () => {
-			f.state.identity = {
-				...sr(),
-				isSuperadmin: change !== "grant",
-				isActive: change !== "active",
-				mustChangePassword: change === "password",
-			};
-		};
-		await expect(
-			advancedEditEvent(f.db, cached, f.full()),
-		).rejects.toMatchObject({ code: "FORBIDDEN" });
-		expect(f.state.writes).toHaveLength(0);
-	}
-});
-
-test("attendance inserted or session activated before the edit obtains its locks prevents stale full editing", async () => {
-	for (const transition of ["record", "activate", "close"]) {
-		const f = fixture();
-		f.state.onEventLock = () => {
-			if (transition === "record")
-				f.state.records.push({
-					id: randomUUID(),
-					source: "MANUAL",
-					attendanceAt: new Date(),
-					timingClass: "ON_TIME",
-					scanLat: 0,
-				});
-			else if (transition === "activate") f.state.session.status = "ACTIVE";
-			else {
-				f.state.event.status = "CLOSED";
-				f.state.session.status = "CLOSED";
-			}
-		};
-		await expect(
-			advancedEditEvent(f.db, f.state.identity, f.full()),
-		).rejects.toMatchObject({ code: "CONFLICT" });
-		expect(f.state.writes).toHaveLength(0);
-		expect(f.state.audits).toHaveLength(0);
-	}
-});
-
-test("audit insertion failure rolls back event, session and invitation deltas", async () => {
-	const f = fixture();
-	const before = structuredClone({
-		event: f.state.event,
-		session: f.state.session,
-		participants: f.state.participants,
-	});
-	f.state.auditFailure = true;
-	const input = f.full();
-	input.draft.rosterCriteria = { ...input.draft.rosterCriteria, allSr: true };
-	await expect(
-		advancedEditEvent(f.db, f.state.identity, input),
-	).rejects.toThrow("synthetic audit failure");
-	expect(f.state.event).toEqual(before.event);
-	expect(f.state.session).toEqual(before.session);
-	expect(f.state.participants).toEqual(before.participants);
-	expect(f.state.audits).toHaveLength(0);
-});
-
-test("protected API rejects anonymous/non-admin callers; SUPERADMIN uses the same audited service", async () => {
-	const f = fixture();
-	const caller = (authenticated: boolean) =>
-		appRouter.createCaller({
-			db: f.db,
-			session: authenticated
-				? ({ user: { id: f.state.identity.userId } } as never)
-				: null,
-		});
-	await expect(
-		caller(false).attendance.advancedEdit(f.full()),
-	).rejects.toMatchObject({ code: "UNAUTHORIZED" });
-	f.state.identity = sr();
-	await expect(
-		caller(true).attendance.advancedEdit(f.full()),
-	).rejects.toMatchObject({ code: "FORBIDDEN" });
-	f.state.identity = { ...sr("ANGGOTA", "RND"), isSuperadmin: true };
-	await caller(true).attendance.advancedEdit(f.full());
-	expect(f.state.audits).toHaveLength(1);
 });
 
 test("event audit schema/migration is additive with mandatory states/reason, FKs and append-only triggers", () => {
@@ -357,164 +66,6 @@ function unusedDraft() {
 	return f;
 }
 const reason = "Synthetic administrative decision";
-
-test("visibility schemas reject unknown values/actions, blank reasons and forged fields", () => {
-	const f = fixture();
-	for (const value of ["VISIBLE", "HIDDEN", "ARCHIVED"])
-		expect(visibilitySchema.safeParse(value).success).toBe(true);
-	expect(visibilitySchema.safeParse("DELETED").success).toBe(false);
-	for (const input of [
-		{ eventId: f.state.event.id, action: "DELETE", reason },
-		{ eventId: f.state.event.id, action: "HIDE", reason: " " },
-		{ eventId: f.state.event.id, action: "HIDE", reason, isSuperadmin: true },
-	])
-		expect(eventVisibilitySchema.safeParse(input).success).toBe(false);
-	expect(
-		deleteDraftSchema.safeParse({ eventId: f.state.event.id, reason: "\n\t" })
-			.success,
-	).toBe(false);
-});
-
-test("hide/unhide preserves manual records, invitations and lifecycle; audits actual previous/new visibility", async () => {
-	const f = fixture();
-	f.state.records.push({
-		id: randomUUID(),
-		source: "MANUAL",
-		attendanceAt: new Date(),
-		timingClass: "LATE",
-		scanLat: 0,
-	});
-	const original = structuredClone({
-		records: f.state.records,
-		participants: f.state.participants,
-		session: f.state.session,
-		publishedAt: f.state.event.publishedAt,
-	});
-	for (const action of ["HIDE", "UNHIDE"] as const)
-		await setEventVisibility(f.db, f.state.identity, {
-			eventId: f.state.event.id,
-			action,
-			reason,
-		});
-	expect(f.state.event.visibility).toBe("VISIBLE");
-	expect(f.state.event.status).toBe("PUBLISHED");
-	expect(f.state.records).toEqual(original.records);
-	expect(f.state.participants).toEqual(original.participants);
-	expect(f.state.session).toEqual(original.session);
-	expect(f.state.event.publishedAt).toEqual(original.publishedAt);
-	expect(f.state.audits).toMatchObject([
-		{
-			action: "EVENT_HIDDEN",
-			actorUserId: f.state.identity.userId,
-			reason,
-			beforeState: { visibility: "VISIBLE" },
-			afterState: { visibility: "HIDDEN" },
-		},
-		{
-			action: "EVENT_UNHIDDEN",
-			beforeState: { visibility: "HIDDEN" },
-			afterState: { visibility: "VISIBLE" },
-		},
-	]);
-	expect(f.state.writes).toEqual([
-		"events",
-		"event_audit_logs",
-		"events",
-		"event_audit_logs",
-	]);
-	expect(f.state.locks.slice(0, 2)).toEqual([
-		"events:update",
-		"attendance_sessions:update",
-	]);
-});
-
-test("CLOSED may hide/archive from visible or hidden and restore without reopening", async () => {
-	for (const hidden of [false, true]) {
-		const f = fixture();
-		f.state.event.status = "CLOSED";
-		f.state.event.closedAt = new Date();
-		Object.assign(f.state.session, { status: "CLOSED", closedAt: new Date() });
-		if (hidden)
-			await setEventVisibility(f.db, f.state.identity, {
-				eventId: f.state.event.id,
-				action: "HIDE",
-				reason,
-			});
-		await setEventVisibility(f.db, f.state.identity, {
-			eventId: f.state.event.id,
-			action: "ARCHIVE",
-			reason,
-		});
-		expect(f.state.event.visibility).toBe("ARCHIVED");
-		await expect(
-			setEventVisibility(f.db, f.state.identity, {
-				eventId: f.state.event.id,
-				action: "HIDE",
-				reason,
-			}),
-		).rejects.toMatchObject({ code: "CONFLICT" });
-		await setEventVisibility(f.db, f.state.identity, {
-			eventId: f.state.event.id,
-			action: "RESTORE",
-			reason,
-		});
-		expect(f.state.event).toMatchObject({
-			status: "CLOSED",
-			visibility: "VISIBLE",
-		});
-		expect(f.state.session.status).toBe("CLOSED");
-		expect(f.state.audits.slice(-2).map((entry) => entry.action)).toEqual([
-			"EVENT_ARCHIVED",
-			"EVENT_RESTORED",
-		]);
-	}
-});
-
-test("invalid/repeated visibility operations and stale activation create no additional audit", async () => {
-	for (const condition of [
-		"draft",
-		"active",
-		"archive-published",
-		"repeat",
-		"restore-visible",
-	]) {
-		const f = fixture();
-		if (condition === "draft") f.state.event.status = "DRAFT";
-		if (condition === "active") f.state.session.status = "ACTIVE";
-		if (condition === "repeat")
-			await setEventVisibility(f.db, f.state.identity, {
-				eventId: f.state.event.id,
-				action: "HIDE",
-				reason,
-			});
-		const count = f.state.audits.length;
-		await expect(
-			setEventVisibility(f.db, f.state.identity, {
-				eventId: f.state.event.id,
-				action:
-					condition === "archive-published"
-						? "ARCHIVE"
-						: condition === "restore-visible"
-							? "RESTORE"
-							: "HIDE",
-				reason,
-			}),
-		).rejects.toMatchObject({ code: "CONFLICT" });
-		expect(f.state.audits).toHaveLength(count);
-	}
-	const f = fixture();
-	f.state.onEventLock = () => {
-		f.state.session.status = "ACTIVE";
-	};
-	await expect(
-		setEventVisibility(f.db, f.state.identity, {
-			eventId: f.state.event.id,
-			action: "HIDE",
-			reason,
-		}),
-	).rejects.toMatchObject({ code: "CONFLICT" });
-	expect(f.state.audits).toHaveLength(0);
-});
 
 test("SR list/detail denies hidden/archived URLs; operators retain permitted management access and archive filtering", async () => {
 	for (const visibility of ["VISIBLE", "HIDDEN", "ARCHIVED"] as const) {
@@ -683,18 +234,7 @@ test("deletion rejects every operational reference, used session, and PUBLISHED/
 	}
 });
 
-test("audit failures roll back visibility and both deleted rows; unexpected FK conflicts also roll back", async () => {
-	const f = fixture();
-	f.state.auditFailure = true;
-	await expect(
-		setEventVisibility(f.db, f.state.identity, {
-			eventId: f.state.event.id,
-			action: "HIDE",
-			reason,
-		}),
-	).rejects.toThrow("synthetic audit failure");
-	expect(f.state.event.visibility).toBe("VISIBLE");
-	expect(f.state.audits).toHaveLength(0);
+test("audit failures and unexpected FK conflicts roll back both deleted rows", async () => {
 	for (const failure of ["audit", "fk", "missing-row"]) {
 		const draft = unusedDraft();
 		draft.state.auditFailure = failure === "audit";
@@ -712,19 +252,10 @@ test("audit failures roll back visibility and both deleted rows; unexpected FK c
 	}
 });
 
-test("new administrative writes reject HCO/KADEP/SR and reload revoked/inactive SUPERADMIN under locks", async () => {
-	for (const operation of ["visibility", "delete"] as const) {
+test("draft deletion rejects HCO/KADEP/SR and reload revoked/inactive SUPERADMIN under locks", async () => {
+	{
 		const invoke = (f: ReturnType<typeof fixture>, identity: ActiveIdentity) =>
-			operation === "visibility"
-				? setEventVisibility(f.db, identity, {
-						eventId: f.state.event.id,
-						action: "HIDE",
-						reason,
-					})
-				: deleteEventDraft(f.db, identity, {
-						eventId: f.state.event.id,
-						reason,
-					});
+			deleteEventDraft(f.db, identity, { eventId: f.state.event.id, reason });
 		for (const identity of [
 			sr(),
 			sr("KADEP"),
@@ -739,7 +270,6 @@ test("new administrative writes reject HCO/KADEP/SR and reload revoked/inactive 
 		}
 		for (const revoked of [false, true]) {
 			const f = unusedDraft();
-			if (operation === "visibility") f.state.event.status = "PUBLISHED";
 			const cached = { ...f.state.identity };
 			f.state.onEventLock = () => {
 				f.state.identity = revoked
@@ -765,13 +295,6 @@ test("new protected API operations reject anonymous/forged requests and accept e
 		});
 	await expect(
 		caller(false).attendance.deleteDraft({ eventId: f.state.event.id, reason }),
-	).rejects.toMatchObject({ code: "UNAUTHORIZED" });
-	await expect(
-		caller(false).attendance.setVisibility({
-			eventId: f.state.event.id,
-			action: "HIDE",
-			reason,
-		}),
 	).rejects.toMatchObject({ code: "UNAUTHORIZED" });
 	f.state.identity = sr();
 	await expect(

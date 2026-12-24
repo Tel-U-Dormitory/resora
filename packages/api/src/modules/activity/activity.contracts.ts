@@ -34,45 +34,7 @@ export const registrationConfigSchema = z
 		},
 	);
 
-export const registrationSessionSchema = z.strictObject({
-	sessionId: z.uuid().optional(),
-	name: z.string().trim().min(1).max(150),
-	capacity: capacitySchema,
-});
-
-export const registrationAttemptSchema = z.strictObject({
-	registrationId: z.uuid(),
-});
-
-export const registrationReportStatusSchema = z.enum([
-	"ALL",
-	"REGISTERED",
-	"CANCELLED",
-]);
-export type RegistrationReportStatus = z.infer<
-	typeof registrationReportStatusSchema
->;
-
 export type RegistrationConfig = z.infer<typeof registrationConfigSchema>;
-
-export const managedRegistrationEventsSchema = z.strictObject({
-	offset: z.number().int().min(0).max(2_147_483_647).default(0),
-	limit: z.number().int().min(1).max(50).default(20),
-});
-
-export type ManagedRegistrationEventsInput = z.output<
-	typeof managedRegistrationEventsSchema
->;
-
-export type ManagedRegistrationEvent = Pick<
-	RegistrationConfiguration,
-	"eventId" | "enabled" | "opensAt" | "closesAt" | "capacity"
-> & {
-	title: string;
-	startsAt: string;
-	endsAt: string;
-	status: RegistrationConfiguration["facts"]["eventStatus"];
-};
 
 export type RegistrationConfiguration = {
 	eventId: string;

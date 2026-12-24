@@ -1,14 +1,11 @@
 import { expect, test } from "bun:test";
 import type { ActiveSrIdentity } from "@resora/auth/sr-access";
 import {
-	advancedEventEditSchema,
 	deleteDraftSchema,
-	eventVisibilitySchema,
 	manualCorrectSchema,
 	manualInsertSchema,
 	setScoringModeSchema,
 } from "../../../contracts/attendance";
-import { administrativeChanges } from "../../../modules/events/event-audit";
 import { canManageEventScoring } from "../../../modules/identity/identity.public";
 import { appRouter } from "../../../routers";
 import { getEvent, setScoringMode } from "..";
@@ -58,11 +55,6 @@ test("manual attendance and other administrative workflows still require nonblan
 	const { eventId } = input(fixture());
 	for (const [schema, data] of [
 		[deleteDraftSchema, { eventId }],
-		[eventVisibilitySchema, { eventId, action: "HIDE" }],
-		[
-			advancedEventEditSchema,
-			{ eventId, mode: "LIMITED", title: "Title", description: "Description" },
-		],
 		[manualInsertSchema, { eventId, userId: "synthetic-sr" }],
 		[
 			manualCorrectSchema,
@@ -236,7 +228,7 @@ test("audit failure rolls back classification atomically", async () => {
 	expect(f.state.audits).toEqual([]);
 });
 
-test("detail capability follows scoring policy and audit projection excludes raw JSON", async () => {
+test("detail capability follows scoring policy", async () => {
 	for (const actor of [
 		hco(),
 		hco("ANGGOTA"),
@@ -253,17 +245,6 @@ test("detail capability follows scoring policy and audit projection excludes raw
 			(await getEvent(f.db, actor, f.state.event.id)).canManageScoringMode,
 		).toBe(false);
 	}
-	expect(
-		administrativeChanges(
-			{ attendanceScoringMode: null },
-			{ attendanceScoringMode: "INCLUDED" },
-		),
-	).toEqual({
-		changes: [
-			{ field: "attendanceScoringMode", before: null, after: "INCLUDED" },
-		],
-		participants: null,
-	});
 });
 
 test("protected scoring mutation rejects absent identity and forged authorization fields", async () => {

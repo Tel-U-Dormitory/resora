@@ -2,18 +2,14 @@ import { TRPCError } from "@trpc/server";
 import * as attendance from "../application/internal-events";
 import {
 	adjustmentHistorySchema,
-	administrativeHistorySchema,
-	advancedEventEditSchema,
 	auditHistorySchema,
 	checkInSchema,
 	correctPointsSchema,
 	deleteDraftSchema,
-	eventAuditHistorySchema,
 	eventDraftSchema,
 	eventIdSchema,
 	eventListSchema,
 	eventMetadataSchema,
-	eventVisibilitySchema,
 	excuseCompleteUploadSchema,
 	excuseDetailSchema,
 	excuseUploadIntentSchema,
@@ -53,10 +49,6 @@ import {
 	submitExcuseRequest,
 } from "../modules/attendance/attendance.public";
 import {
-	deletedDraftHistory,
-	eventAuditHistory,
-} from "../modules/events/events.public";
-import {
 	assertEvaluationDateUnlocked,
 	readSidakMaximum,
 } from "../modules/penilaian/penilaian.public";
@@ -95,28 +87,10 @@ export const attendanceRouter = router({
 		.mutation(({ ctx, input }) =>
 			attendance.setScoringMode(ctx.db, ctx.identity, input),
 		),
-	eventAuditHistory: protectedProcedure
-		.input(eventAuditHistorySchema)
-		.query(({ ctx, input }) => eventAuditHistory(ctx.db, ctx.identity, input)),
-	deletedDraftHistory: protectedProcedure
-		.input(administrativeHistorySchema)
-		.query(({ ctx, input }) =>
-			deletedDraftHistory(ctx.db, ctx.identity, input),
-		),
-	setVisibility: protectedProcedure
-		.input(eventVisibilitySchema)
-		.mutation(({ ctx, input }) =>
-			attendance.setEventVisibility(ctx.db, ctx.identity, input),
-		),
 	deleteDraft: protectedProcedure
 		.input(deleteDraftSchema)
 		.mutation(({ ctx, input }) =>
 			attendance.deleteEventDraft(ctx.db, ctx.identity, input),
-		),
-	advancedEdit: protectedProcedure
-		.input(advancedEventEditSchema)
-		.mutation(({ ctx, input }) =>
-			attendance.advancedEditEvent(ctx.db, ctx.identity, input),
 		),
 	manualInsert: protectedProcedure
 		.input(manualInsertSchema)

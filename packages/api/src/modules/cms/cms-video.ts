@@ -1,6 +1,3 @@
-// Approved V1 video limits (PM-approved best practice, 9 Desember 2026).
-export const CMS_VIDEO_TYPES = ["video/mp4"] as const;
-export type CmsVideoContentType = (typeof CMS_VIDEO_TYPES)[number];
 export const CMS_MAX_VIDEO_BYTES = 100 * 1024 * 1024; // 100 MB
 export const CMS_MAX_VIDEO_DURATION_SECONDS = 300; // 5 minutes
 export const CMS_MAX_ACTIVITY_VIDEOS = 3;

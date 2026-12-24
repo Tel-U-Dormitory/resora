@@ -792,7 +792,7 @@ async function expectFailure(
 				);
 			}
 		});
-		test("published committee snapshots survive rename/reassignment/removal and FULL edit only applies explicit deltas", async () => {
+		test("published committee snapshots survive rename/reassignment/removal", async () => {
 			const f = await fixture();
 			await caller().committee.addMember({ ...f, positionCode: "PIC" });
 			const first = await caller("hco").attendance.create(
@@ -842,56 +842,9 @@ async function expectFailure(
 				userId: ids.kadep ?? "",
 				positionCode: "SEKRE",
 			});
-			const full = {
-				...first,
-				mode: "FULL" as const,
-				reason: "Synthetic explicit correction",
-				draft: eventInput(f.committeeId),
-			};
-			await caller().attendance.advancedEdit(full);
-			expect((await caller().attendance.detail(first)).participants).toEqual(
-				original.participants,
-			);
-			full.draft.rosterCriteria.include = [ids.kadep ?? "", ids.hco ?? ""];
-			await caller().attendance.advancedEdit(full);
-			const changed = await caller().attendance.detail(first);
-			expect(
-				changed.participants.find((row) => row.userId === f.userId),
-			).toEqual(original.participants[0]);
-			expect(
-				changed.participants.find((row) => row.userId === ids.kadep),
-			).toMatchObject({
-				committeeDivision: "Divisi terbaru",
-				committeePosition: "SEKRE",
-			});
-			expect(
-				changed.participants.find((row) => row.userId === ids.hco),
-			).toMatchObject({ committeeDivision: null, committeePosition: null });
-			expect(changed.committeeName).toBe(original.committeeName);
-			full.draft.rosterCriteria.exclude = [f.userId];
-			await caller().attendance.advancedEdit(full);
-			expect(
-				(await caller().attendance.detail(first)).participants,
-			).toHaveLength(2);
-			await expectFailure(
-				caller().attendance.advancedEdit({ ...full, draft: eventInput() }),
-				{ code: "BAD_REQUEST" },
-			);
-			const other = await fixture();
-			await expectFailure(
-				caller().attendance.advancedEdit({
-					...full,
-					draft: eventInput(other.committeeId),
-				}),
-				{ code: "BAD_REQUEST" },
-			);
-			await expectFailure(caller("hco").attendance.advancedEdit(full), {
-				code: "FORBIDDEN",
-			});
-			const history = await caller().attendance.eventAuditHistory(first);
-			expect(
-				history.items.some((row) => row.participants?.addedCount === 2),
-			).toBe(true);
+			const unchanged = await caller().attendance.detail(first);
+			expect(unchanged.participants).toEqual(original.participants);
+			expect(unchanged.committeeName).toBe(original.committeeName);
 			const third = await caller("hco").attendance.create(
 				eventInput(f.committeeId),
 			);
@@ -902,7 +855,7 @@ async function expectFailure(
 				),
 			).toEqual([ids.kadep ?? ""]);
 		});
-		test("snapshot or audit write failures roll back publication and explicit invitation changes", async () => {
+		test("snapshot write failures roll back publication", async () => {
 			const f = await fixture();
 			await caller().committee.addMember(f);
 			const event = await caller().attendance.create(eventInput(f.committeeId));
@@ -923,32 +876,9 @@ async function expectFailure(
 			expect(draft.event.snapshotCommitteeName).toBeNull();
 			expect(draft.participants).toEqual([]);
 			await caller().attendance.publish(event);
-			const before = await caller().attendance.detail(event);
-			await db.$client.query(
-				`CREATE FUNCTION committee_event_test_fail() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'synthetic failure'; END $$; CREATE TRIGGER committee_event_test_fail BEFORE INSERT ON event_audit_logs FOR EACH ROW EXECUTE FUNCTION committee_event_test_fail()`,
+			expect((await caller().attendance.detail(event)).event.status).toBe(
+				"PUBLISHED",
 			);
-			try {
-				await expectFailure(
-					caller().attendance.advancedEdit({
-						...event,
-						mode: "FULL",
-						reason: "Synthetic rollback",
-						draft: {
-							...eventInput(f.committeeId),
-							rosterCriteria: { include: [ids.hco ?? ""] },
-						},
-					}),
-					{ code: "INTERNAL_SERVER_ERROR" },
-				);
-			} finally {
-				await db.$client.query(
-					"DROP TRIGGER committee_event_test_fail ON event_audit_logs; DROP FUNCTION committee_event_test_fail()",
-				);
-			}
-			const after = await caller().attendance.detail(event);
-			expect(after.participants).toEqual(before.participants);
-			expect(after.event).toEqual(before.event);
-			expect(after.session).toEqual(before.session);
 		});
 		test("publication waits for committee mutation and snapshots its committed assignment without deadlock", async () => {
 			const f = await fixture();
@@ -1014,18 +944,6 @@ async function expectFailure(
 				userId: f.userId,
 				reason: "Synthetic manual attendance",
 			});
-			expect((await caller().attendance.detail(event)).advancedEditMode).toBe(
-				"LIMITED",
-			);
-			await expectFailure(
-				caller().attendance.advancedEdit({
-					...event,
-					mode: "FULL",
-					reason: "Disallowed full edit",
-					draft: eventInput(f.committeeId),
-				}),
-				{ code: "CONFLICT" },
-			);
 			await caller("hco").attendance.activate(event);
 			const challenge = (
 				await db.$client.query(

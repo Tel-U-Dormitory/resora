@@ -316,23 +316,6 @@ export const respondentRoleSchema = z.enum([
 	...externalRespondentRoles,
 ]);
 
-/** Accepts sheet spellings such as "help desk"; null when it is not a role. */
-export function parseRespondentRole(raw: string) {
-	const parsed = respondentRoleSchema.safeParse(
-		raw
-			.trim()
-			.toUpperCase()
-			.replace(/[\s-]+/g, "_")
-			.replace("HELPDESK", "HELP_DESK"),
-	);
-	return parsed.success ? parsed.data : null;
-}
-
-export const gformSourceTypeSchema = z.enum([
-	"SR_MABA",
-	"EXTERNAL_ASUS_DITMAWA",
-]);
-
 /** Most scale questions one respondent form may hold (Pedoman §5.1: flexible). */
 export const GFORM_MAX_QUESTIONS = 40;
 
@@ -340,123 +323,6 @@ export const GFORM_MAX_QUESTIONS = 40;
 export function normalizedGformScore(total: number, questionCount: number) {
 	return (total * 100) / (questionCount * 5);
 }
-
-/** Highest N among q1..qN / p1..pN headers; a gap then shows as a missing answer. */
-export function countQuestionHeaders(headers: string[]) {
-	return headers.reduce((highest, header) => {
-		const match = /^[qp](\d{1,3})$/i.exec(header.trim());
-		return Math.max(highest, match ? Number(match[1]) : 0);
-	}, 0);
-}
-
-export const gformImportRowSchema = z
-	.object({
-		rowNumber: z.number().int().min(1).max(10_000),
-		respondentKey: plainEvaluationText(1, 160),
-		respondentRole: respondentRoleSchema,
-		targetNim: plainEvaluationText(1, 64),
-		buildingCode: plainEvaluationText(1, 32).nullable().optional(),
-		answers: z.array(z.number().finite()).max(GFORM_MAX_QUESTIONS),
-		comment: plainEvaluationText(1, 2000, true).nullable().optional(),
-	})
-	.strict();
-
-export const previewGformImportSchema = z
-	.object({
-		evaluationPeriodId: z.uuid(),
-		sourceType: gformSourceTypeSchema,
-		cycleNumber: z.number().int().min(1).max(12).default(1),
-		sourceReference: plainEvaluationText(1, 160),
-		/** Questions on the source form; rows with fewer answers are incomplete. */
-		questionCount: z.number().int().min(1).max(GFORM_MAX_QUESTIONS),
-		rows: z.array(gformImportRowSchema).min(1).max(2000),
-	})
-	.strict();
-
-export const confirmGformImportSchema = previewGformImportSchema
-	.extend({
-		skipDuplicates: z.boolean().default(false),
-	})
-	.strict();
-
-export const listGformImportsSchema = z
-	.object({
-		evaluationPeriodId: z.uuid(),
-		sourceType: gformSourceTypeSchema.optional(),
-	})
-	.strict();
-
-export const attendanceActivityTypeSchema = z.enum([
-	"RAPAT_ALL_PANITIA",
-	"EVENT_BESAR",
-	"EVENT_SEBAGIAN",
-	"SIDAK",
-]);
-
-// Pedoman §7.4 complete 8-status attendance point table (includes IZIN_5K = 4).
-export const attendanceFallbackStatusSchema = z.enum([
-	"HADIR_TEPAT_WAKTU",
-	"TERLAMBAT_DENGAN_IZIN",
-	"TERLAMBAT_TANPA_IZIN_MAX_15",
-	"TERLAMBAT_DENGAN_IZIN_LEBIH_15",
-	"TERLAMBAT_TANPA_IZIN_LEBIH_15",
-	"IZIN_5K",
-	"IZIN_DI_LUAR_5K",
-	"ALFA",
-]);
-
-export const ATTENDANCE_STATUS_BASE_10: Record<
-	z.infer<typeof attendanceFallbackStatusSchema>,
-	number
-> = {
-	HADIR_TEPAT_WAKTU: 10,
-	TERLAMBAT_DENGAN_IZIN: 8,
-	TERLAMBAT_TANPA_IZIN_MAX_15: 7,
-	TERLAMBAT_DENGAN_IZIN_LEBIH_15: 6,
-	TERLAMBAT_TANPA_IZIN_LEBIH_15: 5,
-	IZIN_5K: 4,
-	IZIN_DI_LUAR_5K: 3,
-	ALFA: 0,
-};
-
-export function calculateFallbackAttendancePoints(
-	activityType: z.infer<typeof attendanceActivityTypeSchema>,
-	status: z.infer<typeof attendanceFallbackStatusSchema>,
-	sidakMaxPoints: number,
-) {
-	const maxPoints =
-		activityType === "EVENT_SEBAGIAN"
-			? 6
-			: activityType === "SIDAK"
-				? sidakMaxPoints
-				: 10;
-	const base = ATTENDANCE_STATUS_BASE_10[status];
-	// Pedoman §13.14: full precision; rounding happens only when displayed.
-	return { maxPoints, earnedPoints: (base * maxPoints) / 10 };
-}
-
-export const recordAttendanceFallbackSchema = z
-	.object({
-		evaluationPeriodId: z.uuid(),
-		targetUserId: z.string().trim().min(1).max(128),
-		activityType: attendanceActivityTypeSchema,
-		activityTitle: plainEvaluationText(1, 160),
-		activityDate: isoDate,
-		attendanceStatus: attendanceFallbackStatusSchema,
-		sourceKind: z
-			.enum(["MANUAL_FALLBACK", "IMPORT_FALLBACK"])
-			.default("MANUAL_FALLBACK"),
-		sourceReference: plainEvaluationText(1, 160).nullable().optional(),
-		notes: plainEvaluationText(1, 500, true),
-	})
-	.strict();
-
-export const listAttendancePointsSchema = z
-	.object({
-		evaluationPeriodId: z.uuid(),
-		targetUserId: z.string().trim().min(1).max(128).optional(),
-	})
-	.strict();
 
 export const finalizeEvaluationPeriodSchema = z
 	.object({
@@ -512,143 +378,10 @@ export const ownRecapSchema = z
 	})
 	.strict();
 
-export const evaluationDashboardSummarySchema = z
-	.object({
-		mode: z.enum(["personal", "management"]).default("personal"),
-	})
-	.strict();
-
 export const evaluationAuditHistorySchema = z
 	.object({
 		evaluationPeriodId: z.uuid(),
 		targetUserId: z.string().trim().min(1).max(128).optional(),
-	})
-	.strict();
-
-export function parseCsvLine(line: string): string[] {
-	const cells: string[] = [];
-	let current = "";
-	let inQuotes = false;
-	for (let i = 0; i < line.length; i++) {
-		const ch = line[i];
-		if (ch === '"') {
-			if (inQuotes && line[i + 1] === '"') {
-				current += '"';
-				i++;
-			} else {
-				inQuotes = !inQuotes;
-			}
-		} else if (ch === "," && !inQuotes) {
-			cells.push(current.trim());
-			current = "";
-		} else {
-			current += ch;
-		}
-	}
-	cells.push(current.trim());
-	return cells;
-}
-
-export function parseGformCsv(
-	csvText: string,
-	sourceType: z.infer<typeof gformSourceTypeSchema>,
-): {
-	questionCount: number;
-	rows: Array<z.input<typeof gformImportRowSchema>>;
-} {
-	const lines = csvText
-		.replace(/\r\n/g, "\n")
-		.replace(/\r/g, "\n")
-		.split("\n")
-		.filter((line) => line.trim().length > 0);
-	if (lines.length < 2) return { questionCount: 0, rows: [] };
-	const header = parseCsvLine(lines[0] ?? "").map((h) => h.toLowerCase());
-	const col = (names: string[]) =>
-		names.map((n) => header.indexOf(n)).find((idx) => idx >= 0) ?? -1;
-	const respondentIdx = col([
-		"respondent_id",
-		"respondent_key",
-		"responden",
-		"email",
-	]);
-	const roleIdx = col(["respondent_role", "role", "peran"]);
-	const targetIdx = col(["target_nim", "nim_target", "nim"]);
-	const buildingIdx = col(["building_code", "gedung"]);
-	const commentIdx = col(["comment", "komentar", "feedback"]);
-	const questionCount = countQuestionHeaders(header);
-	const qIndices = Array.from({ length: questionCount }, (_, idx) =>
-		col([`q${idx + 1}`, `p${idx + 1}`]),
-	);
-
-	const rows = lines.slice(1).map((line, index) => {
-		const cells = parseCsvLine(line);
-		const role =
-			parseRespondentRole(cells[roleIdx] ?? "") ??
-			(sourceType === "SR_MABA" ? "MABA" : "ASUS");
-		const answers = qIndices
-			.map((idx) => (idx >= 0 ? Number(cells[idx]) : Number.NaN))
-			.filter((n) => Number.isFinite(n));
-		const comment = commentIdx >= 0 ? (cells[commentIdx] ?? "").trim() : "";
-		const buildingCode =
-			buildingIdx >= 0 ? (cells[buildingIdx] ?? "").trim() : "";
-		return {
-			rowNumber: index + 2,
-			respondentKey: cells[respondentIdx] ?? "",
-			respondentRole: role,
-			targetNim: cells[targetIdx] ?? "",
-			buildingCode: buildingCode || null,
-			answers,
-			comment: comment || null,
-		};
-	});
-	return { questionCount, rows };
-}
-
-export const sheetColumnMappingSchema = z
-	.object({
-		respondentKeyColumn: plainEvaluationText(1, 120),
-		respondentRoleColumn: plainEvaluationText(1, 120).nullable().default(null),
-		defaultRespondentRole: respondentRoleSchema,
-		targetNimColumn: plainEvaluationText(1, 120),
-		buildingCodeColumn: plainEvaluationText(1, 120).nullable().default(null),
-		questionColumns: z
-			.array(plainEvaluationText(1, 120))
-			.max(GFORM_MAX_QUESTIONS)
-			.default([]),
-		commentColumn: plainEvaluationText(1, 120).nullable().default(null),
-	})
-	.strict();
-
-export const upsertSheetSourceSchema = z
-	.object({
-		id: z.uuid().optional(),
-		evaluationPeriodId: z.uuid(),
-		sourceType: gformSourceTypeSchema,
-		cycleNumber: z.number().int().min(1).max(12).default(1),
-		label: plainEvaluationText(1, 120),
-		spreadsheetUrl: z.url().max(600),
-		columnMapping: sheetColumnMappingSchema,
-		isActive: z.boolean().default(true),
-	})
-	.strict();
-
-export const deleteSheetSourceSchema = z
-	.object({
-		sheetSourceId: z.uuid(),
-	})
-	.strict();
-
-export const previewSheetSourceSchema = z
-	.object({
-		sheetSourceId: z.uuid(),
-		maxPreviewRows: z.number().int().min(1).max(200).default(50),
-	})
-	.strict();
-
-export const syncSheetSourceSchema = z
-	.object({
-		sheetSourceId: z.uuid(),
-		skipDuplicates: z.boolean().default(true),
 	})
 	.strict();
 
@@ -666,11 +399,5 @@ export const moderateCommentSchema = z
 		recordId: z.uuid(),
 		status: z.enum(["VISIBLE", "HIDDEN"]),
 		reason: plainEvaluationText(3, 500),
-	})
-	.strict();
-
-export const annualRecapSchema = z
-	.object({
-		srPeriodId: z.uuid(),
 	})
 	.strict();

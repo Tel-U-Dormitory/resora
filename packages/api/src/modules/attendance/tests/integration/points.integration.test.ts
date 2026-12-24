@@ -20,7 +20,6 @@ import {
 } from "@resora/db/schema/identity";
 import { assignSyntheticSrTenure } from "@resora/db/sr-tenure.fixture";
 import { eq, sql } from "drizzle-orm";
-import { setEventVisibility } from "../../../../application/internal-events";
 import { appRouter } from "../../../../routers";
 import { setAccountPermission } from "../../../identity/account-permissions";
 import {
@@ -794,21 +793,19 @@ const target = process.env.RESORA_POINTS_TEST_DB_URL;
 				).toContain("Total Poin");
 			}
 			expect((await snapshot()).rows).toEqual(before);
-			await setEventVisibility(db, admin, {
-				eventId: a.event.id,
-				action: "ARCHIVE",
-				reason: "Synthetic archive test",
-			});
+			await db
+				.update(events)
+				.set({ visibility: "ARCHIVED" })
+				.where(eq(events.id, a.event.id));
 			expect(
 				(await pointsRecap(db, admin, { periodId: p.id })).events.some(
 					(e) => e.eventId === a.event.id,
 				),
 			).toBe(false);
-			await setEventVisibility(db, admin, {
-				eventId: a.event.id,
-				action: "RESTORE",
-				reason: "Synthetic restore test",
-			});
+			await db
+				.update(events)
+				.set({ visibility: "VISIBLE" })
+				.where(eq(events.id, a.event.id));
 			expect(
 				(await pointsRecap(db, admin, { periodId: p.id })).events.some(
 					(e) => e.eventId === a.event.id,

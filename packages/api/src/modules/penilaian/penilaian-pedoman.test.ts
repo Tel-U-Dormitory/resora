@@ -5,7 +5,6 @@
  */
 import { describe, expect, test } from "bun:test";
 import { resolvePositionBonus } from "../committee/committee.bonus";
-import { calculateFallbackAttendancePoints } from "./penilaian.contracts";
 import { buildPositionBonuses } from "./penilaian-bonus";
 import {
 	calculatePeriodEvaluations,
@@ -336,43 +335,6 @@ describe("Pedoman worked examples", () => {
 			80 * 0.4 + 80 * 0.3 + 80 * 0.5,
 			10,
 		);
-	});
-
-	test("§7.3 & §7.4 poin kehadiran fallback (Sidak = all SR, maks 10)", () => {
-		expect(
-			calculateFallbackAttendancePoints(
-				"RAPAT_ALL_PANITIA",
-				"HADIR_TEPAT_WAKTU",
-				10,
-			).earnedPoints,
-		).toBe(10);
-		expect(
-			calculateFallbackAttendancePoints(
-				"EVENT_SEBAGIAN",
-				"TERLAMBAT_TANPA_IZIN_MAX_15",
-				10,
-			).earnedPoints,
-		).toBeCloseTo(4.2, 10);
-		expect(
-			calculateFallbackAttendancePoints("SIDAK", "TERLAMBAT_DENGAN_IZIN", 10)
-				.earnedPoints,
-		).toBe(8);
-		const total =
-			calculateFallbackAttendancePoints(
-				"RAPAT_ALL_PANITIA",
-				"HADIR_TEPAT_WAKTU",
-				10,
-			).earnedPoints +
-			calculateFallbackAttendancePoints("EVENT_BESAR", "HADIR_TEPAT_WAKTU", 10)
-				.earnedPoints +
-			calculateFallbackAttendancePoints(
-				"EVENT_SEBAGIAN",
-				"TERLAMBAT_TANPA_IZIN_MAX_15",
-				10,
-			).earnedPoints +
-			calculateFallbackAttendancePoints("SIDAK", "TERLAMBAT_DENGAN_IZIN", 10)
-				.earnedPoints;
-		expect(total).toBeCloseTo(32.2, 10);
 	});
 });
 

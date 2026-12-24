@@ -23,27 +23,6 @@ type SnapshotCandidate = SrCandidate & {
 	committeeDivision?: string | null;
 	committeePosition?: InvitationFact["committeePosition"];
 };
-export async function invitationIds(db: Db, eventId: string) {
-	return await db
-		.select({ userId: eventParticipants.userId })
-		.from(eventParticipants)
-		.where(eq(eventParticipants.eventId, eventId));
-}
-
-export async function removeInvitationsBeforeAttendance(
-	db: Db,
-	eventId: string,
-	removed: string[],
-) {
-	await db
-		.delete(eventParticipants)
-		.where(
-			and(
-				eq(eventParticipants.eventId, eventId),
-				inArray(eventParticipants.userId, removed),
-			),
-		);
-}
 
 function participantSnapshot(
 	eventId: string,

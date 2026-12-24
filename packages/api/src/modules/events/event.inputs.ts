@@ -99,21 +99,5 @@ export const eventListSchema = z
 	.strict()
 	.default({ visibility: "NON_ARCHIVED" });
 export type EventListInput = z.infer<typeof eventListSchema>;
-export const eventVisibilitySchema = eventIdSchema.extend({
-	action: z.enum(["HIDE", "UNHIDE", "ARCHIVE", "RESTORE"]),
-	reason: reasonSchema,
-});
-export type VisibilityAction = z.infer<typeof eventVisibilitySchema>["action"];
-export type EventVisibilityInput = z.infer<typeof eventVisibilitySchema>;
 export const deleteDraftSchema = eventIdSchema.extend({ reason: reasonSchema });
 export type DeleteDraftInput = z.infer<typeof deleteDraftSchema>;
-
-export const administrativeHistorySchema = z
-	.object({
-		limit: z.number().int().min(1).max(50).default(20),
-		offset: z.number().int().min(0).max(1_000_000).default(0),
-	})
-	.strict();
-export const eventAuditHistorySchema = administrativeHistorySchema.extend({
-	eventId: z.uuid(),
-});

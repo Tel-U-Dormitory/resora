@@ -22,6 +22,8 @@ import {
 	userProfiles,
 } from "@resora/db/schema/identity";
 import {
+	evaluationAttendanceFallbacks,
+	evaluationGformResponses,
 	evaluationPeriodEvents,
 	evaluationPeriods,
 	evaluationResultSnapshots,
@@ -33,6 +35,7 @@ import { appRouter } from "../../../../routers";
 import { assertEvaluationDateUnlocked } from "../../penilaian-bonus";
 import {
 	getPeriodRecapCacheStats,
+	invalidatePeriodRecapCache,
 	resetPeriodRecapCacheStats,
 } from "../../penilaian-cache";
 
@@ -88,6 +91,67 @@ const target = process.env.RESORA_PENILAIAN_TEST_DB_URL;
 
 		let srPeriodId: string;
 		let eventId: string;
+
+		type Fallback = typeof evaluationAttendanceFallbacks.$inferInsert;
+		type GformResponse = typeof evaluationGformResponses.$inferInsert;
+
+		/** Poin kehadiran dari luar RESORA; datanya hanya dibaca aplikasi. */
+		async function recordFallback(
+			row: Pick<
+				Fallback,
+				| "evaluationPeriodId"
+				| "activityTitle"
+				| "activityDate"
+				| "attendanceStatus"
+				| "earnedPoints"
+			>,
+		) {
+			await db.insert(evaluationAttendanceFallbacks).values({
+				...row,
+				targetUserId: ids.rndMember,
+				activityType: "SIDAK",
+				maxPoints: 10,
+				sourceKind: "MANUAL_FALLBACK",
+				notes: "Data uji",
+				recordedByUserId: ids.hcoKadep,
+			});
+			invalidatePeriodRecapCache(row.evaluationPeriodId);
+		}
+
+		/** Penilaian warga dan mitra dari impor lama. */
+		async function insertResponses(
+			evaluationPeriodId: string,
+			sourceType: GformResponse["sourceType"],
+			rows: {
+				nim: string;
+				role: GformResponse["respondentRole"];
+				answers: number[];
+				comment: string;
+			}[],
+		) {
+			for (const [i, { nim, role, answers, comment }] of rows.entries()) {
+				const [target] = await db
+					.select({ id: user.id })
+					.from(user)
+					.where(eq(user.username, nim));
+				if (!target) throw Error("Synthetic target is unavailable");
+				await db.insert(evaluationGformResponses).values({
+					evaluationPeriodId,
+					sourceType,
+					cycleNumber: 1,
+					sourceReference: "data-uji.csv",
+					respondentKey: `responden-${i}`,
+					respondentRole: role,
+					targetUserId: target.id,
+					buildingCode: "A",
+					answers,
+					totalScore: answers.reduce((sum, n) => sum + n, 0),
+					comment,
+					importedByUserId: ids.hcoKadep,
+				});
+			}
+			invalidatePeriodRecapCache(evaluationPeriodId);
+		}
 
 		beforeAll(async () => {
 			if (!target) return;
@@ -681,14 +745,12 @@ const target = process.env.RESORA_PENILAIAN_TEST_DB_URL;
 			await db.execute(
 				sql`UPDATE events SET activity_classification='SIDAK', attendance_scoring_mode='INCLUDED' WHERE id=${uncategorizedEventId}`,
 			);
-			await hcoCaller.penilaian.recordAttendanceFallback({
+			await recordFallback({
 				evaluationPeriodId: activeAuto!.id,
-				targetUserId: ids.rndMember,
-				activityType: "SIDAK",
 				activityTitle: "Sidak di luar RESORA",
 				activityDate: activeAuto!.endsOn as string,
 				attendanceStatus: "TERLAMBAT_TANPA_IZIN_MAX_15",
-				notes: "Uji batas Sidak",
+				earnedPoints: 7,
 			});
 			const memberPoints = async () => {
 				const own = await rndMemberCaller.penilaian.ownRecap({});
@@ -699,20 +761,14 @@ const target = process.env.RESORA_PENILAIAN_TEST_DB_URL;
 				const cell = row?.events.find(
 					(e) => e.eventId === uncategorizedEventId,
 				);
-				const [summary] = await hcoCaller.penilaian.attendancePointsSummary({
-					evaluationPeriodId: activeAuto!.id,
-					targetUserId: ids.rndMember,
-				});
 				return {
 					recap: own.recap?.attendancePointsTotal,
-					summary: summary?.totalAttendancePoints,
 					cell: cell?.points,
 					cellMaximum: cell?.maximumPoints,
 				};
 			};
 			expect(await memberPoints()).toEqual({
 				recap: 17,
-				summary: 17,
 				cell: 10,
 				cellMaximum: 10,
 			});
@@ -724,7 +780,6 @@ const target = process.env.RESORA_PENILAIAN_TEST_DB_URL;
 				});
 			expect(await memberPoints()).toEqual({
 				recap: 13.6,
-				summary: 13.6,
 				cell: 8,
 				cellMaximum: 8,
 			});
@@ -753,7 +808,6 @@ const target = process.env.RESORA_PENILAIAN_TEST_DB_URL;
 		});
 
 		test("full evaluation lifecycle passes end-to-end with FR-EVAL-036 and immutability", async () => {
-			const superadminCaller = makeCaller(ids.superadmin);
 			const hcoCaller = makeCaller(ids.hcoKadep);
 			const intiCaller = makeCaller(ids.intiKetum);
 			const inti2Caller = makeCaller(ids.intiWaketum);
@@ -914,7 +968,7 @@ const target = process.env.RESORA_PENILAIAN_TEST_DB_URL;
 				contribution: 5,
 			});
 
-			// GForm import (SR_MABA) for all 6 SRs + check FR-EVAL-036 SUPERADMIN visibility.
+			// Penilaian warga (SR_MABA) untuk keenam SR.
 			const allNims = [
 				"9901000001",
 				"9901000002",
@@ -923,31 +977,16 @@ const target = process.env.RESORA_PENILAIAN_TEST_DB_URL;
 				"9901000004",
 				"9901000005",
 			];
-			const gfImport = await hcoCaller.penilaian.confirmGformImport({
-				evaluationPeriodId: period.id,
-				sourceType: "SR_MABA",
-				cycleNumber: 1,
-				sourceReference: "gform-int.csv",
-				questionCount: 20,
-				skipDuplicates: false,
-				rows: allNims.map((nim, i) => ({
-					rowNumber: i + 2,
-					respondentKey: `maba-int-${i + 1}`,
-					respondentRole: "MABA" as const,
-					targetNim: nim,
-					buildingCode: "A",
+			await insertResponses(
+				period.id,
+				"SR_MABA",
+				allNims.map((nim) => ({
+					nim,
+					role: "MABA" as const,
 					answers: Array(20).fill(5),
 					comment: "Sangat ramah dan responsif",
 				})),
-			});
-			expect(gfImport.insertedCount).toBe(6);
-
-			const superadminImports =
-				await superadminCaller.penilaian.listGformImports({
-					evaluationPeriodId: period.id,
-				});
-			expect(superadminImports[0]?.comment).toBe("Sangat ramah dan responsif");
-			expect(superadminImports[0]?.respondentKey).toMatch(/^maba-int-/);
+			);
 
 			// Finalize succeeds once all mandatory components complete -> creates frozen snapshots.
 			const finalized = await hcoCaller.penilaian.finalizePeriod({
@@ -1007,17 +1046,12 @@ const target = process.env.RESORA_PENILAIAN_TEST_DB_URL;
 			expect(refinalized?.status).toBe("FINAL");
 			expect(refinalized?.version).toBe(2);
 
-			// CSV export & dashboardSummary post-final check.
+			// CSV export post-final check.
 			const csv = await hcoCaller.penilaian.exportRecapCsv({
 				evaluationPeriodId: period.id,
 				aggregateOnly: false,
 			});
 			expect(csv.content).toContain("Anggota RND Sintetis");
-			const dash = await rndMemberCaller.penilaian.dashboardSummary({
-				mode: "personal",
-			});
-			expect(dash.state).toBe("ready");
-
 			// Verify append-only trigger blocks DELETE and UPDATE on evaluation_audits in real PostgreSQL.
 			await expect(
 				Promise.resolve(
@@ -1453,25 +1487,14 @@ const target = process.env.RESORA_PENILAIAN_TEST_DB_URL;
 				targetUserId: ids.rndMember,
 				...score,
 			});
-			await hco.penilaian.confirmGformImport({
-				evaluationPeriodId: period.id,
-				sourceType: "SR_MABA",
-				cycleNumber: 1,
-				sourceReference: "jadwal.csv",
-				questionCount: 20,
-				skipDuplicates: false,
-				rows: [
-					{
-						rowNumber: 2,
-						respondentKey: "maba-jadwal",
-						respondentRole: "MABA" as const,
-						targetNim: "9901000005",
-						buildingCode: "A",
-						answers: Array(20).fill(5),
-						comment: "Cukup baik",
-					},
-				],
-			});
+			await insertResponses(period.id, "SR_MABA", [
+				{
+					nim: "9901000005",
+					role: "MABA",
+					answers: Array(20).fill(5),
+					comment: "Cukup baik",
+				},
+			]);
 
 			// Evaluators keep all of H+7; the lock comes right after, exactly once.
 			expect((await both("2026-09-07T23:59:00")).locked).toBe(0);
@@ -1506,10 +1529,6 @@ const target = process.env.RESORA_PENILAIAN_TEST_DB_URL;
 				isComplete: false,
 				thresholdStatus: null,
 			});
-			const annual = await hco.penilaian.annualRecap({ srPeriodId });
-			const sekdep = annual.members.find((m) => m.userId === ids.rndSekdep);
-			expect(sekdep?.periodScores.at(-1)?.totalWeightedScore).toBeNull();
-
 			// The quarter covering "today" took over as the active period.
 			const [active] = await db
 				.select()
@@ -1625,31 +1644,19 @@ const target = process.env.RESORA_PENILAIAN_TEST_DB_URL;
 			});
 			const evaluationPeriodId = period.id;
 
-			// §12: attendance points need the right KADEP HCO delegates.
-			const fallback = {
-				evaluationPeriodId,
-				targetUserId: ids.rndMember,
-				activityType: "SIDAK" as const,
-				activityTitle: "Sidak Juli",
-				activityDate: "2026-07-12",
-				attendanceStatus: "HADIR_TEPAT_WAKTU" as const,
-				notes: "Cadangan HCO",
-			};
-			await expect(
-				staff.penilaian.recordAttendanceFallback(fallback),
-			).rejects.toThrow("MANUAL_ACCESS_REQUIRED");
+			// §12: poin kehadiran dari luar RESORA tetap dihitung.
 			await hco.identity.setAccountPermission({
 				userId: hcoStaff,
 				permissionCode: "ATTENDANCE_MANUAL_MANAGE",
 				enabled: true,
 			});
-			await staff.penilaian.recordAttendanceFallback(fallback);
-			await expect(
-				staff.penilaian.recordAttendanceFallback({
-					...fallback,
-					targetUserId: hcoStaff,
-				}),
-			).rejects.toThrow("SELF_ATTENDANCE_EDIT_NOT_ALLOWED");
+			await recordFallback({
+				evaluationPeriodId,
+				activityTitle: "Sidak Juli",
+				activityDate: "2026-07-12",
+				attendanceStatus: "HADIR_TEPAT_WAKTU",
+				earnedPoints: 10,
+			});
 
 			// One held and one cancelled event, both configured before the cancellation.
 			const addEvent = async (title: string, day: string, closed: string) => {
@@ -1809,26 +1816,18 @@ const target = process.env.RESORA_PENILAIAN_TEST_DB_URL;
 			expect(JSON.stringify(seenByKadep)).not.toContain("onBehalfOfUserId");
 
 			// §9.1: HCO moderates comments about others only.
-			await hco.penilaian.confirmGformImport({
+			await insertResponses(
 				evaluationPeriodId,
-				sourceType: "EXTERNAL_ASUS_DITMAWA",
-				cycleNumber: 1,
-				sourceReference: "help-desk.csv",
-				questionCount: 2,
-				skipDuplicates: false,
-				rows: [
+				"EXTERNAL_ASUS_DITMAWA",
+				[
 					{ nim: "9901000001", role: "KKA" as const },
 					{ nim: "9901000005", role: "HELP_DESK" as const },
-				].map(({ nim, role }, i) => ({
-					rowNumber: i + 2,
-					respondentKey: `mitra-${i}`,
-					respondentRole: role,
-					targetNim: nim,
-					buildingCode: "A",
+				].map((row) => ({
+					...row,
 					answers: [4, 4],
-					comment: `Komentar ${role}`,
+					comment: `Komentar ${row.role}`,
 				})),
-			});
+			);
 			const texts = async (caller: typeof hco) =>
 				(
 					await caller.penilaian.listCommentsForModeration({

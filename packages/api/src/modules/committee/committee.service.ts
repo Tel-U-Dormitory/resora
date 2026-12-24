@@ -7,14 +7,13 @@ import {
 	committees,
 } from "@resora/db/schema/committee";
 import { TRPCError } from "@trpc/server";
-import { and, asc, count, desc, eq, ilike, inArray, sql } from "drizzle-orm";
+import { and, asc, count, eq, ilike, inArray, sql } from "drizzle-orm";
 import type { z } from "zod";
 import { notifyAttendanceDataChanged } from "../../utils/cache-invalidation";
 import { escapeLike } from "../../utils/database";
 import { getActiveDtCandidate, getActiveDtDirectory } from "../dt/dt.public";
 import { countEventsByCommittee } from "../events/events.public";
 import {
-	canAccessPersonalDt,
 	canAccessPersonalSr,
 	canManageCommittee,
 	canManageInternalEvent,
@@ -23,7 +22,6 @@ import {
 	getActiveSrDirectory,
 	getLiveOperationalIdentity,
 	getMemberIdentities,
-	readOperationalIdentity,
 } from "../identity/identity.public";
 import {
 	DEFAULT_POSITION_BONUS,
@@ -621,63 +619,6 @@ export function removeMember(
 			});
 		return { success: true };
 	});
-}
-
-export async function ownCommitteeMemberships(
-	db: Database,
-	identity: ActiveIdentity,
-) {
-	if (!canAccessPersonalSr(identity) && !canAccessPersonalDt(identity)) {
-		return {
-			totalCommittees: 0,
-			items: [] as Array<{
-				committeeId: string;
-				committeeName: string;
-				divisionName: string;
-				positionCode: string;
-			}>,
-		};
-	}
-
-	// Read-only: one snapshot instead of row locks on the caller's identity.
-	return db.transaction(
-		async (tx) => {
-			const live = await readOperationalIdentity(tx, identity.userId);
-			if (!canAccessPersonalSr(live) && !canAccessPersonalDt(live)) {
-				return {
-					totalCommittees: 0,
-					items: [] as Array<{
-						committeeId: string;
-						committeeName: string;
-						divisionName: string;
-						positionCode: string;
-					}>,
-				};
-			}
-
-			const rows = await tx
-				.select({
-					committeeId: committees.id,
-					committeeName: committees.name,
-					divisionName: committeeDivisions.name,
-					positionCode: committeeMembers.positionCode,
-				})
-				.from(committeeMembers)
-				.innerJoin(committees, eq(committees.id, committeeMembers.committeeId))
-				.innerJoin(
-					committeeDivisions,
-					eq(committeeDivisions.id, committeeMembers.divisionId),
-				)
-				.where(eq(committeeMembers.userId, identity.userId))
-				.orderBy(desc(committees.updatedAt), asc(committees.name));
-
-			return {
-				totalCommittees: rows.length,
-				items: rows,
-			};
-		},
-		{ isolationLevel: "repeatable read", accessMode: "read only" },
-	);
 }
 
 export async function listPositionCatalog(

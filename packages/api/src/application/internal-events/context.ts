@@ -115,40 +115,6 @@ export async function lockedEvent(
 	return { event, session, identity: live };
 }
 
-export async function advancedEditMode(
-	db: Database | DatabaseTransaction,
-	event: EventFact,
-	session: SessionFact,
-) {
-	if (event.status === "CLOSED" && session.status === "CLOSED")
-		return "METADATA" as const;
-	if (event.status !== "PUBLISHED") return null;
-	if (session.status === "ACTIVE") return "LIMITED" as const;
-	if (session.status !== "INACTIVE") return null;
-	const [record] = await attendanceOperations.recordExistsForSession(
-		db,
-		session.id,
-	);
-	return record ? ("LIMITED" as const) : ("FULL" as const);
-}
-
-export function sessionConfiguration(session: SessionFact) {
-	const {
-		centerLat,
-		centerLng,
-		geofenceRadiusM,
-		lateGraceMinutes,
-		qrTtlMinutes,
-	} = session;
-	return {
-		centerLat,
-		centerLng,
-		geofenceRadiusM,
-		lateGraceMinutes,
-		qrTtlMinutes,
-	};
-}
-
 export function requireState(actual: string, expected: string) {
 	if (actual !== expected)
 		throw new TRPCError({

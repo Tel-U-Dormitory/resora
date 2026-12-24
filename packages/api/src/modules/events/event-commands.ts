@@ -80,53 +80,8 @@ export async function assignCommitteeMainEvent(
 			.where(and(eq(events.id, eventId), eq(events.committeeId, committeeId)));
 }
 
-export async function amendPublishedConfiguration(
-	db: Db,
-	eventId: string,
-	draft: EventDetails,
-	rosterChanged: boolean,
-) {
-	await db
-		.update(events)
-		.set({
-			title: draft.title,
-			description: draft.description,
-			startsAt: new Date(draft.startsAt),
-			endsAt: new Date(draft.endsAt),
-			...(rosterChanged ? { rosterCriteria: draft.rosterCriteria } : {}),
-			...categoryChange(draft.evaluationCategory),
-		})
-		.where(eq(events.id, eventId));
-}
-
-export async function amendPublishedDetails(
-	db: Db,
-	eventId: string,
-	data: { title: string; description: string; endsAt?: string },
-) {
-	await db
-		.update(events)
-		.set({
-			title: data.title,
-			description: data.description,
-			...(data.endsAt !== undefined ? { endsAt: new Date(data.endsAt) } : {}),
-		})
-		.where(eq(events.id, eventId));
-}
-
 export async function appendEventAudit(db: Db, evidence: EventAuditEvidence) {
 	await db.insert(eventAuditLogs).values(evidence);
-}
-
-export async function changeVisibility(
-	db: Db,
-	eventId: string,
-	visibility: EventFact["visibility"],
-) {
-	await db
-		.update(events)
-		.set({ visibility: visibility })
-		.where(eq(events.id, eventId));
 }
 
 export async function deleteUnusedDraft(

@@ -24,7 +24,6 @@ import {
 	deleteDivision,
 	listCommittees,
 	listPositionCatalog,
-	ownCommitteeMemberships,
 	removeMember,
 	saveDivision,
 	saveMember,
@@ -34,9 +33,6 @@ import {
 } from "./committee.service";
 
 export const committeeRouter = router({
-	ownMemberships: protectedProcedure.query(({ ctx }) =>
-		ownCommitteeMemberships(ctx.db, ctx.identity),
-	),
 	bonusDefaults: protectedProcedure.query(({ ctx }) =>
 		committeeBonusDefaults(ctx.identity),
 	),

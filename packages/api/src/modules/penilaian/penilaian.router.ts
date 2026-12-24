@@ -2,42 +2,28 @@ import { z } from "zod";
 import { protectedProcedure, router } from "../../index";
 import { penilaianFormsRouter } from "./forms/forms.router";
 import {
-	annualRecapSchema,
 	configurePeriodEventSchema,
-	confirmGformImportSchema,
 	correctEvaluationScoreSchema,
 	createEvaluationPeriodSchema,
-	deleteSheetSourceSchema,
 	evaluationAuditHistorySchema,
-	evaluationDashboardSummarySchema,
 	evaluationPeriodIdSchema,
 	eventEvaluationTaskSchema,
 	finalizeEvaluationPeriodSchema,
-	listAttendancePointsSchema,
 	listDepartmentTasksSchema,
-	listGformImportsSchema,
 	listModerationCommentsSchema,
 	memberDetailSchema,
 	moderateCommentSchema,
 	openEvaluationRevisionSchema,
 	ownRecapSchema,
-	previewGformImportSchema,
-	previewSheetSourceSchema,
 	recapFilterSchema,
-	recordAttendanceFallbackSchema,
 	setActiveEvaluationPeriodSchema,
 	submitDepartmentEvaluationSchema,
 	submitEventEvaluationSchema,
-	syncSheetSourceSchema,
 	updateEvaluationPeriodConfigSchema,
 	upsertManualEvaluationScoreSchema,
-	upsertSheetSourceSchema,
 } from "./penilaian.contracts";
 import {
 	exportEvaluationRecapCsv,
-	getAnnualEvaluationRecap,
-	getEvaluationAnalytics,
-	getEvaluationDashboardSummary,
 	getEvaluationMemberDetail,
 	getEvaluationRecapList,
 	getOwnEvaluationRecap,
@@ -48,11 +34,6 @@ import {
 	listOwnAnonymousComments,
 	moderateComment,
 } from "./penilaian-comments.service";
-import {
-	confirmGformImport,
-	listGformImports,
-	previewGformImport,
-} from "./penilaian-import.service";
 import { listMissingScores } from "./penilaian-missing.service";
 import {
 	createEvaluationPeriod,
@@ -61,10 +42,6 @@ import {
 	setActiveEvaluationPeriod,
 	updateEvaluationPeriodConfig,
 } from "./penilaian-periods.service";
-import {
-	listAttendancePointsSummary,
-	recordAttendanceFallback,
-} from "./penilaian-points.service";
 import {
 	correctEvaluationScore,
 	finalizeEvaluationPeriod,
@@ -83,13 +60,6 @@ import {
 	submitEventEvaluation,
 	upsertManualEvaluationScore,
 } from "./penilaian-scoring.service";
-import {
-	deleteSheetSource,
-	listSheetSources,
-	previewSheetSource,
-	syncSheetSource,
-	upsertSheetSource,
-} from "./penilaian-sheets.service";
 
 export const penilaianRouter = router({
 	forms: penilaianFormsRouter,
@@ -157,27 +127,6 @@ export const penilaianRouter = router({
 		.mutation(({ ctx, input }) =>
 			upsertManualEvaluationScore(ctx.db, ctx.identity, input),
 		),
-	listSheetSources: protectedProcedure
-		.input(evaluationPeriodIdSchema)
-		.query(({ ctx, input }) => listSheetSources(ctx.db, ctx.identity, input)),
-	upsertSheetSource: protectedProcedure
-		.input(upsertSheetSourceSchema)
-		.mutation(({ ctx, input }) =>
-			upsertSheetSource(ctx.db, ctx.identity, input),
-		),
-	deleteSheetSource: protectedProcedure
-		.input(deleteSheetSourceSchema)
-		.mutation(({ ctx, input }) =>
-			deleteSheetSource(ctx.db, ctx.identity, input),
-		),
-	previewSheetSource: protectedProcedure
-		.input(previewSheetSourceSchema)
-		.mutation(({ ctx, input }) =>
-			previewSheetSource(ctx.db, ctx.identity, input),
-		),
-	syncSheetSource: protectedProcedure
-		.input(syncSheetSourceSchema)
-		.mutation(({ ctx, input }) => syncSheetSource(ctx.db, ctx.identity, input)),
 	listCommentsForModeration: protectedProcedure
 		.input(listModerationCommentsSchema)
 		.query(({ ctx, input }) =>
@@ -190,34 +139,6 @@ export const penilaianRouter = router({
 		.input(evaluationPeriodIdSchema)
 		.query(({ ctx, input }) =>
 			listOwnAnonymousComments(ctx.db, ctx.identity, input),
-		),
-	annualRecap: protectedProcedure
-		.input(annualRecapSchema)
-		.query(({ ctx, input }) =>
-			getAnnualEvaluationRecap(ctx.db, ctx.identity, input),
-		),
-	previewGformImport: protectedProcedure
-		.input(previewGformImportSchema)
-		.mutation(({ ctx, input }) =>
-			previewGformImport(ctx.db, ctx.identity, input),
-		),
-	confirmGformImport: protectedProcedure
-		.input(confirmGformImportSchema)
-		.mutation(({ ctx, input }) =>
-			confirmGformImport(ctx.db, ctx.identity, input),
-		),
-	listGformImports: protectedProcedure
-		.input(listGformImportsSchema)
-		.query(({ ctx, input }) => listGformImports(ctx.db, ctx.identity, input)),
-	recordAttendanceFallback: protectedProcedure
-		.input(recordAttendanceFallbackSchema)
-		.mutation(({ ctx, input }) =>
-			recordAttendanceFallback(ctx.db, ctx.identity, input),
-		),
-	attendancePointsSummary: protectedProcedure
-		.input(listAttendancePointsSchema)
-		.query(({ ctx, input }) =>
-			listAttendancePointsSummary(ctx.db, ctx.identity, input),
 		),
 	monitoring: protectedProcedure
 		.input(evaluationPeriodIdSchema)
@@ -264,20 +185,10 @@ export const penilaianRouter = router({
 		.query(({ ctx, input }) =>
 			getOwnEvaluationRecap(ctx.db, ctx.identity, input),
 		),
-	analytics: protectedProcedure
-		.input(recapFilterSchema)
-		.query(({ ctx, input }) =>
-			getEvaluationAnalytics(ctx.db, ctx.identity, input),
-		),
 	exportRecapCsv: protectedProcedure
 		.input(recapFilterSchema)
 		.query(({ ctx, input }) =>
 			exportEvaluationRecapCsv(ctx.db, ctx.identity, input),
-		),
-	dashboardSummary: protectedProcedure
-		.input(evaluationDashboardSummarySchema)
-		.query(({ ctx, input }) =>
-			getEvaluationDashboardSummary(ctx.db, ctx.identity, input),
 		),
 	auditHistory: protectedProcedure
 		.input(evaluationAuditHistorySchema)

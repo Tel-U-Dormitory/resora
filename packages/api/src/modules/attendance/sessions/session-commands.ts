@@ -7,17 +7,6 @@ import type { SessionFact } from "../session.types";
 
 type Db = Database | DatabaseTransaction;
 
-export async function configureSession(
-	db: Db,
-	sessionId: string,
-	configuration: SessionConfig,
-) {
-	await db
-		.update(attendanceSessions)
-		.set(configuration)
-		.where(eq(attendanceSessions.id, sessionId));
-}
-
 export async function deleteUnusedSession(db: Db, sessionId: string) {
 	return await db
 		.delete(attendanceSessions)

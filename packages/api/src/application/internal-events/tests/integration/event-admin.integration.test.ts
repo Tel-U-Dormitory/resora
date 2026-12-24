@@ -28,10 +28,6 @@ import {
 	ownHistory,
 	recap,
 } from "../../../../modules/attendance/reporting";
-import {
-	deletedDraftHistory,
-	eventAuditHistory,
-} from "../../../../modules/events/event-audit";
 import { setAccountPermission } from "../../../../modules/identity/account-permissions";
 import { getActiveSrDirectory } from "../../../../modules/identity/identity.public";
 import {
@@ -179,18 +175,8 @@ const target = process.env.RESORA_EVENT_ADMIN_TEST_DB_URL;
 				client.release();
 			}
 		}
-		async function full(
-			id: string,
-			draft: ReturnType<typeof eventDraftSchema.parse>,
-			source = db,
-		) {
-			return service.advancedEditEvent(source, admin, {
-				eventId: id,
-				mode: "FULL",
-				reason,
-				draft: { ...draft, title: "Synthetic revised event" },
-			});
-		}
+		const auditRows = (id: string) =>
+			db.select().from(eventAuditLogs).where(eq(eventAuditLogs.eventId, id));
 		// Force both real lock orderings without sleeping through transactions or changing application locks.
 		async function race(
 			id: string,
@@ -284,28 +270,15 @@ const target = process.env.RESORA_EVENT_ADMIN_TEST_DB_URL;
 					})
 				).changed,
 			).toBe(false);
-			const history = await eventAuditHistory(db, admin, { eventId: f.id });
-			expect(history.items).toHaveLength(3);
+			const history = await auditRows(f.id);
+			expect(history).toHaveLength(3);
 			expect(
-				history.items.every(
+				history.every(
 					(row) =>
 						row.action === "ATTENDANCE_SCORING_MODE_CHANGED" &&
-						row.operator &&
-						row.createdAt &&
 						row.reason.startsWith(
 							"Klasifikasi penilaian kehadiran diubah dari ",
-						) &&
-						!("before" in row),
-				),
-			).toBe(true);
-			expect(
-				history.items.some((row) =>
-					row.changes.some(
-						(change) =>
-							change.field === "attendanceScoringMode" &&
-							change.before === null &&
-							change.after === "EXCLUDED",
-					),
+						),
 				),
 			).toBe(true);
 			const after = await db.execute(
@@ -330,7 +303,6 @@ const target = process.env.RESORA_EVENT_ADMIN_TEST_DB_URL;
 					})
 				).changed,
 			).toBe(true);
-			await failure(eventAuditHistory(db, hco, { eventId: f.id }), "FORBIDDEN");
 		});
 		test("manual grants never authorize scoring; live KADEP and SUPERADMIN changes are enforced", async () => {
 			const f = await fixture();
@@ -428,9 +400,7 @@ const target = process.env.RESORA_EVENT_ADMIN_TEST_DB_URL;
 			expect(
 				(await service.getEvent(db, admin, f.id)).event.attendanceScoringMode,
 			).toBeNull();
-			expect(
-				(await eventAuditHistory(db, admin, { eventId: f.id })).items,
-			).toHaveLength(0);
+			expect(await auditRows(f.id)).toHaveLength(0);
 			const outcomes = await race(
 				f.id,
 				(source) =>
@@ -448,9 +418,7 @@ const target = process.env.RESORA_EVENT_ADMIN_TEST_DB_URL;
 				"fulfilled",
 				"fulfilled",
 			]);
-			expect(
-				(await eventAuditHistory(db, admin, { eventId: f.id })).items,
-			).toHaveLength(1);
+			expect(await auditRows(f.id)).toHaveLength(1);
 		});
 		test("all versioned hashes, schema FKs/indexes/guards and VISIBLE default match", async () => {
 			const history = await db.execute<{ hash: string }>(
@@ -509,35 +477,14 @@ const target = process.env.RESORA_EVENT_ADMIN_TEST_DB_URL;
 				);
 			}
 		});
-		test("full edit synchronizes deltas while retaining historical invitation snapshot; safe audit reads", async () => {
-			const f = await fixture();
-			const before = await service.getEvent(db, admin, f.id);
-			await full(f.id, {
-				...f.draft,
-				rosterCriteria: { ...f.draft.rosterCriteria, include: [hcoId] },
-			});
-			const after = await service.getEvent(db, admin, f.id);
-			expect(after.participants.find((p) => p.userId === srId)).toEqual(
-				before.participants[0],
-			);
-			expect(after.participants).toHaveLength(2);
-			expect(after.session.id).toBe(before.session.id);
-			expect(after.event.publishedAt).toEqual(before.event.publishedAt);
-			const history = await eventAuditHistory(db, admin, { eventId: f.id });
-			expect(history.items).toHaveLength(1);
-			expect(history.items[0]?.participants).toEqual({
-				beforeCount: 1,
-				afterCount: 2,
-				addedCount: 1,
-				removedCount: 0,
-			});
-			await failure(eventAuditHistory(db, hco, { eventId: f.id }), "FORBIDDEN");
-		});
 		test("audit tables reject mutation/truncate, bad reason and FK; deferred event/session consistency survives deletion", async () => {
 			const f = await fixture(false);
 			await service.deleteEventDraft(db, admin, { eventId: f.id, reason });
 			const g = await fixture();
-			await full(g.id, g.draft);
+			await service.setScoringMode(db, admin, {
+				eventId: g.id,
+				scoringMode: "INCLUDED",
+			});
 			for (const table of ["event_audit_logs", "event_deletion_audits"])
 				for (const operation of [
 					`UPDATE ${table} SET reason='tampered'`,
@@ -587,36 +534,16 @@ const target = process.env.RESORA_EVENT_ADMIN_TEST_DB_URL;
 				client.release();
 			}
 			expect(
-				(await deletedDraftHistory(db, admin, {})).items.some(
-					(item) => item.eventId === f.id,
-				),
-			).toBe(true);
+				await db
+					.select()
+					.from(eventDeletionAudits)
+					.where(eq(eventDeletionAudits.eventId, f.id)),
+			).toHaveLength(1);
 			expect(
 				await db.select().from(events).where(eq(events.id, f.id)),
 			).toHaveLength(0);
 		});
-		test("audit/tombstone insert failure rolls back event, roster, session and both deletion rows", async () => {
-			const f = await fixture();
-			const before = await service.getEvent(db, admin, f.id);
-			await failure(
-				db.transaction(async (tx) => {
-					await tx.execute(
-						sql`create function pg_temp.reject_part3_audit() returns trigger language plpgsql as $$ begin raise exception 'synthetic audit rejection'; end $$`,
-					);
-					await tx.execute(
-						sql`create trigger part3_test_audit_failure before insert on event_audit_logs for each row execute function pg_temp.reject_part3_audit()`,
-					);
-					await full(
-						f.id,
-						{
-							...f.draft,
-							rosterCriteria: { ...f.draft.rosterCriteria, include: [hcoId] },
-						},
-						tx as unknown as Database,
-					);
-				}),
-			);
-			expect(await service.getEvent(db, admin, f.id)).toEqual(before);
+		test("tombstone insert failure rolls back event, session and both deletion rows", async () => {
 			const d = await fixture(false);
 			await failure(
 				db.transaction(async (tx) => {
@@ -636,66 +563,6 @@ const target = process.env.RESORA_EVENT_ADMIN_TEST_DB_URL;
 				(await service.getEvent(db, admin, d.id)).administration
 					?.canDeleteDraft,
 			).toBe(true);
-		});
-		test("full edit vs manual insertion serializes in both orders; attendance prevents subsequent full edit", async () => {
-			for (const manualFirst of [true, false]) {
-				const f = await fixture();
-				const insert = (source = db) =>
-					manualInsert(source, admin, { eventId: f.id, userId: srId, reason });
-				const results = manualFirst
-					? await race(f.id, insert, () => full(f.id, f.draft))
-					: await race(
-							f.id,
-							(source) => full(f.id, f.draft, source),
-							() => insert(),
-						);
-				expect(results[0]?.status).toBe("fulfilled");
-				expect(results[1]?.status).toBe(manualFirst ? "rejected" : "fulfilled");
-				expect((await recap(db, admin, f.id)).counts.present).toBe(1);
-				await failure(full(f.id, f.draft), "CONFLICT");
-			}
-		});
-		test("full edit vs activation serializes both orders without changing QR binding", async () => {
-			for (const activationFirst of [true, false]) {
-				const f = await fixture();
-				const activate = (source = db) =>
-					service.activateSession(source, admin, f.id);
-				const results = activationFirst
-					? await race(f.id, activate, () => full(f.id, f.draft))
-					: await race(
-							f.id,
-							(source) => full(f.id, f.draft, source),
-							() => activate(),
-						);
-				expect(results[0]?.status).toBe("fulfilled");
-				expect(results[1]?.status).toBe(
-					activationFirst ? "rejected" : "fulfilled",
-				);
-				expect((await service.getEvent(db, admin, f.id)).session.status).toBe(
-					"ACTIVE",
-				);
-			}
-		});
-		test("hide vs activation serializes both orders; exactly one transition succeeds", async () => {
-			for (const hideFirst of [true, false]) {
-				const f = await fixture();
-				const hide = (source = db) =>
-					service.setEventVisibility(source, admin, {
-						eventId: f.id,
-						action: "HIDE",
-						reason,
-					});
-				const activate = (source = db) =>
-					service.activateSession(source, admin, f.id);
-				const results = hideFirst
-					? await race(f.id, hide, () => activate())
-					: await race(f.id, activate, () => hide());
-				expect(results[0]?.status).toBe("fulfilled");
-				expect(results[1]?.status).toBe("rejected");
-				const state = await service.getEvent(db, admin, f.id);
-				expect(state.event.visibility).toBe(hideFirst ? "HIDDEN" : "VISIBLE");
-				expect(state.session.status).toBe(hideFirst ? "INACTIVE" : "ACTIVE");
-			}
 		});
 		test("draft deletion vs publish serializes both orders and leaves no partial/orphan records", async () => {
 			for (const deleteFirst of [true, false]) {
@@ -733,24 +600,15 @@ const target = process.env.RESORA_EVENT_ADMIN_TEST_DB_URL;
 			const f = await fixture();
 			await manualInsert(db, admin, { eventId: f.id, userId: srId, reason });
 			await service.closeEvent(db, admin, f.id);
-			await service.setEventVisibility(db, admin, {
-				eventId: f.id,
-				action: "ARCHIVE",
-				reason,
-			});
+			await db
+				.update(events)
+				.set({ visibility: "ARCHIVED" })
+				.where(eq(events.id, f.id));
 			expect(
 				(await service.listEvents(db, hco)).events.some((e) => e.id === f.id),
 			).toBe(false);
 			expect((await service.getEvent(db, hco, f.id)).canManage).toBe(true);
 			expect((await service.getEvent(db, hco, f.id)).administration).toBeNull();
-			await failure(
-				service.setEventVisibility(db, hco, {
-					eventId: f.id,
-					action: "RESTORE",
-					reason,
-				}),
-				"FORBIDDEN",
-			);
 			await failure(service.getEvent(db, sr, f.id), "NOT_FOUND");
 			expect((await recap(db, hco, f.id)).counts.present).toBe(1);
 			expect(await exportCsv(db, hco, f.id)).toBeTruthy();
@@ -764,26 +622,27 @@ const target = process.env.RESORA_EVENT_ADMIN_TEST_DB_URL;
 				false,
 			);
 		});
-		test("audit API and privileged writes reject revoked/inactive identity on the next request", async () => {
+		test("privileged writes reject revoked/inactive identity on the next request", async () => {
 			const f = await fixture();
 			const caller = appRouter.createCaller({
 				db,
 				session: { user: { id: adminId } } as never,
 			});
-			await caller.attendance.eventAuditHistory({ eventId: f.id });
+			const nilai = () =>
+				caller.attendance.setScoringMode({
+					eventId: f.id,
+					scoringMode: "INCLUDED",
+				});
+			await nilai();
 			await db
 				.delete(systemPrivileges)
 				.where(eq(systemPrivileges.userId, adminId));
 			try {
+				await failure(nilai(), "UNAUTHORIZED");
 				await failure(
-					caller.attendance.eventAuditHistory({ eventId: f.id }),
-					"UNAUTHORIZED",
+					service.deleteEventDraft(db, admin, { eventId: f.id, reason }),
+					"FORBIDDEN",
 				);
-				await failure(
-					caller.attendance.deletedDraftHistory({}),
-					"UNAUTHORIZED",
-				);
-				await failure(full(f.id, f.draft), "FORBIDDEN");
 			} finally {
 				await db
 					.insert(systemPrivileges)
@@ -794,11 +653,11 @@ const target = process.env.RESORA_EVENT_ADMIN_TEST_DB_URL;
 				.set({ isActive: false })
 				.where(eq(userProfiles.userId, adminId));
 			try {
+				await failure(nilai(), "UNAUTHORIZED");
 				await failure(
-					caller.attendance.eventAuditHistory({ eventId: f.id }),
-					"UNAUTHORIZED",
+					service.deleteEventDraft(db, admin, { eventId: f.id, reason }),
+					"FORBIDDEN",
 				);
-				await failure(full(f.id, f.draft), "FORBIDDEN");
 			} finally {
 				await db
 					.update(userProfiles)

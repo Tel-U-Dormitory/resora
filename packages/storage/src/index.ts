@@ -1,4 +1,3 @@
-import { randomUUID } from "node:crypto";
 import {
 	CopyObjectCommand,
 	DeleteObjectCommand,
@@ -110,10 +109,6 @@ function assertContentType(contentType: string) {
 
 function encodeKey(key: string) {
 	return key.split("/").map(encodeURIComponent).join("/");
-}
-
-export function createStorageKey() {
-	return randomUUID();
 }
 
 export function createR2Storage(config: R2StorageConfig) {

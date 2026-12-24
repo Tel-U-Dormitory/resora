@@ -280,22 +280,8 @@ const target = process.env.RESORA_PERMISSION_TEST_DB_URL;
 			});
 			for (const request of [
 				() =>
-					caller("member").attendance.setVisibility({
-						eventId: first,
-						action: "HIDE",
-						reason: "Must remain denied",
-					}),
-				() =>
 					caller("member").attendance.deleteDraft({
 						eventId: first,
-						reason: "Must remain denied",
-					}),
-				() =>
-					caller("member").attendance.advancedEdit({
-						eventId: first,
-						mode: "LIMITED",
-						title: "Denied",
-						description: "",
 						reason: "Must remain denied",
 					}),
 			])

@@ -1,15 +1,9 @@
 import { expect, test } from "bun:test";
 import type { ActiveSrIdentity } from "@resora/auth/sr-access";
-import {
-	canSelfCancel,
-	canSelfRegister,
-} from "../../application/activity-participants";
+import { canSelfRegister } from "../../application/activity-participants";
 import { registrationDepartment } from "../../application/activity-registration";
 import { activityRouter } from "../../transport/activity.router";
-import {
-	managedRegistrationEventsSchema,
-	registrationConfigSchema,
-} from "./activity.contracts";
+import { registrationConfigSchema } from "./activity.contracts";
 import { evaluateRegistrationFacts } from "./registration-facts";
 
 test("registration configuration validates capacity, time order, and input shape", () => {
@@ -39,43 +33,15 @@ test("registration configuration validates capacity, time order, and input shape
 		expect(registrationConfigSchema.safeParse(invalid).success).toBe(false);
 });
 
-test("managed listing accepts only bounded pagination inputs", () => {
-	expect(managedRegistrationEventsSchema.parse({})).toEqual({
-		offset: 0,
-		limit: 20,
-	});
-	for (const input of [
-		{ departmentCode: "RND" },
-		{ offset: -1 },
-		{ offset: 0.5 },
-		{ limit: 0 },
-		{ limit: 51 },
-	])
-		expect(managedRegistrationEventsSchema.safeParse(input).success).toBe(
-			false,
-		);
-});
-
 test("activity router exposes management and participant registration procedures", () => {
 	expect(Object.keys(activityRouter._def.procedures).sort()).toEqual([
-		"cancelRegistration",
 		"configure",
 		"create",
-		"exportRegistrationReport",
-		"getConfiguration",
-		"getMyRegistration",
-		"getMyRegistrationDetail",
-		"getParticipantRegistrationState",
-		"getRegistrationReport",
-		"listManagedEvents",
-		"listRegistrationSessions",
-		"myRegistrationHistory",
 		"register",
-		"saveRegistrationSession",
 	]);
 });
 
-test("self-registration and self-cancellation policies enforce internal actor and schedule window", () => {
+test("self-registration policy enforces internal actor and schedule window", () => {
 	const sr: ActiveSrIdentity = {
 		actor: "SR",
 		userId: "participant",
@@ -134,20 +100,6 @@ test("self-registration and self-cancellation policies enforce internal actor an
 			},
 		}),
 	).toBe(false);
-
-	const registered = {
-		...base,
-		registration: {
-			registrationId: "reg-1",
-			eventId: "event-1",
-			status: "REGISTERED" as const,
-			registeredAt: "2026-12-02T07:00:00Z",
-			cancelledAt: null,
-		},
-	};
-	expect(canSelfCancel(registered)).toBe(true);
-	expect(canSelfCancel({ ...registered, now: closesAt })).toBe(false);
-	expect(canSelfCancel(base)).toBe(false);
 });
 
 test("the registration operator must be an active KADEP and uses their own department", () => {

@@ -20,7 +20,6 @@ import * as identityPublic from "../identity/identity.public";
 import {
 	exportEvaluationRecapCsv,
 	getEvaluationAnalytics,
-	getEvaluationDashboardSummary,
 	getEvaluationMemberDetail,
 	getEvaluationRecapList,
 	getOwnEvaluationRecap,
@@ -445,50 +444,4 @@ test("finalized recap, detail, and CSV export enforce per-role scope and CSV for
 	expect(ownFinal.status).toBe("FINAL");
 	expect(ownFinal.recap?.detailed.departmentQuarters[0]?.rawAverage).toBe(90);
 	expect(ownFinal.recap?.detailed.evaluatorDetails).toBeNull();
-});
-
-test("dashboardSummary returns personal final score and management summary without client calculation", async () => {
-	const makeDashDb = (periodRow: Record<string, unknown> = finalPeriod) => {
-		let call = 0;
-		const tx = {
-			select: () => ({
-				from: () => ({
-					where: () => {
-						call++;
-						if (call === 1) {
-							return { limit: async () => [periodRow] };
-						}
-						return Promise.resolve(snapshots);
-					},
-				}),
-			}),
-		};
-		return {
-			transaction: async (run: (t: typeof tx) => unknown) => run(tx),
-		} as unknown as Database;
-	};
-
-	liveIdentity = sr1;
-	const personal = await getEvaluationDashboardSummary(makeDashDb(), sr1, {
-		mode: "personal",
-	});
-	expect(personal).toMatchObject({
-		mode: "personal",
-		state: "ready",
-		finalScore: 158.5,
-		completionPercentage: 100,
-	});
-
-	liveIdentity = hcoMember;
-	const mgmt = await getEvaluationDashboardSummary(makeDashDb(), hcoMember, {
-		mode: "management",
-	});
-	expect(mgmt).toMatchObject({
-		mode: "management",
-		state: "ready_summary",
-		averageScore: 129.25,
-		completionPercentage: 100,
-		assessedCount: 2,
-		unassessedCount: 0,
-	});
 });

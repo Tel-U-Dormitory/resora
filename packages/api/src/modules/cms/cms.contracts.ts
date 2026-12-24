@@ -14,7 +14,6 @@ export const CMS_CATEGORIES = [
 	"KEHIDUPAN_ASRAMA",
 	"ORGANISASI_SR",
 ] as const;
-export const CMS_STATUSES = ["DRAFT", "PUBLISHED", "UNPUBLISHED"] as const;
 
 export const CMS_CATEGORY_LABELS: Record<CmsCategory, string> = {
 	BERITA: "Berita",
@@ -30,7 +29,6 @@ export const CMS_SECTION_LABELS: Record<CmsSection, string> = {
 
 export type CmsSection = (typeof CMS_SECTIONS)[number];
 export type CmsCategory = (typeof CMS_CATEGORIES)[number];
-export type CmsStatus = (typeof CMS_STATUSES)[number];
 
 export const CMS_IMAGE_TYPES = [
 	"image/jpeg",

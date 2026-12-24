@@ -157,19 +157,6 @@ export async function getActiveBuildings(db: Database | DatabaseTransaction) {
 	return active.sort((a, b) => compareBuildingCodes(a.code, b.code));
 }
 
-// Display names for stored building references, including since-deactivated ones.
-export async function getBuildingNames(
-	db: Database | DatabaseTransaction,
-	buildingIds: readonly string[],
-): Promise<Map<string, string>> {
-	if (!buildingIds.length) return new Map();
-	const rows = await db
-		.select({ id: buildings.id, name: buildings.name })
-		.from(buildings)
-		.where(inArray(buildings.id, [...new Set(buildingIds)]));
-	return new Map(rows.map((row) => [row.id, row.name]));
-}
-
 /** Layar memakai kode gedung, sedangkan tabel menyimpan ID-nya. */
 export async function findActiveBuildingByCode(
 	db: Database | DatabaseTransaction,
@@ -588,19 +575,6 @@ export async function getActiveDepartments(db: Database | DatabaseTransaction) {
 		.from(departments)
 		.where(eq(departments.isActive, true))
 		.orderBy(asc(departments.code));
-}
-
-export async function getActiveDepartment(
-	db: Database | DatabaseTransaction,
-	code: string,
-	lock = false,
-) {
-	const query = db
-		.select({ code: departments.code, name: departments.name })
-		.from(departments)
-		.where(and(eq(departments.code, code), eq(departments.isActive, true)));
-	const [row] = await (lock ? query.for("share") : query);
-	return row ?? null;
 }
 
 export async function getMemberIdentities(

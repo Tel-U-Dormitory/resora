@@ -13,6 +13,18 @@ let router: RouterNext | null = null;
 let gulirKeAtas = false;
 
 const penuh = () => window.location.pathname + window.location.search;
+/**
+ * Lembar melepas langkah riwayatnya sesaat setelah menutup. Bila halaman baru
+ * belum selesai dimuat, langkah mundur itu membatalkan perpindahannya; jadi
+ * tandanya dilepas dulu dan langkahnya ditempati halaman baru.
+ */
+function lepasLangkahLembar() {
+	const status = window.history.state;
+	if (!status?.lembar) return false;
+	window.history.replaceState({ ...status, lembar: false }, "");
+	return true;
+}
+
 const tanpaKueri = (alamat?: string) => alamat?.split("?")[0];
 
 /**
@@ -33,7 +45,7 @@ export const perute = {
 		this.mundur = false;
 		gulirKeAtas = opsi?.scroll !== false;
 		// Lembar yang terbuka memegang satu langkah riwayat; halaman baru menempatinya.
-		const cara = window.history.state?.lembar ? "replace" : "push";
+		const cara = lepasLangkahLembar() ? "replace" : "push";
 		router?.[cara](tujuan as Route, { scroll: false });
 	},
 	/** Kembali ke halaman induk tanpa menumpuk riwayat. */
@@ -61,7 +73,10 @@ export const perute = {
 			const { lembar, dalam } = window.history.state ?? {};
 			window.history.replaceState({ lembar, dalam }, "", tujuan);
 			if (gulirKeAtas) window.scrollTo(0, 0);
-		} else router?.replace(tujuan as Route, { scroll: false });
+		} else {
+			lepasLangkahLembar();
+			router?.replace(tujuan as Route, { scroll: false });
+		}
 	},
 	back: () => window.history.back(),
 	forward: () => window.history.forward(),
