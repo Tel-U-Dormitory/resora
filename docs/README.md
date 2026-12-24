@@ -65,4 +65,4 @@ Tiap modul punya satu folder berisi dua dokumen:
 
 - Satu fakta satu tempat. Tempat lain cukup menautkan.
 - Tulis aturan dan alasan. Log pengerjaan cukup di git.
-- Dokumen sebelum dirapikan (PRD lama, catatan fase, rilis 3.1.0) ada di riwayat git, commit `7703ef7`.
+- Dokumen sebelum dirapikan (PRD lama, catatan fase, rilis 3.1.0) ada di riwayat git, commit `4628062`.

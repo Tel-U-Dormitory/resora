@@ -11,4 +11,4 @@ Catatan singkat: apa yang dipilih dan kenapa. Yang tertulis di sini masih berlak
 | [0006](0006-modular-monolith.md) | Modular monolit yang diperiksa mesin |
 | [0007](0007-interface-and-pwa.md) | Antarmuka 3.1.0 dan PWA tanpa menyimpan data |
 
-Nomor 0004 berisi cakupan pilot Oktober 2026 yang sudah selesai. Versi panjang semua ADR ada di commit `7703ef7`.
+Nomor 0004 berisi cakupan pilot Oktober 2026 yang sudah selesai. Versi panjang semua ADR ada di commit `4628062`.
