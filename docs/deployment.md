@@ -44,7 +44,7 @@ Workflow memasang server dulu, lalu web. Bila salah satunya gagal, tag lama dike
 2. `https://resora.telkomdormitory.com/masuk` terbuka dan versinya benar.
 3. Masuk dengan akun sendiri, lalu buka Beranda, Kegiatan, dan satu modul yang berubah.
 4. Situs asrama masih bisa mengambil `/api/v1/public/cms/taxonomy`.
-5. Log server bersih dari `reconcileEventSessions gagal` dan `reconcileEvaluationPeriods gagal`.
+5. Log server bersih dari `reconcileEventSessions gagal`, `reconcileEvaluationPeriods gagal`, dan `notify... gagal`.
 
 ## Rollback
 
@@ -58,6 +58,7 @@ Selain [yang wajib di setup](setup.md#env), produksi butuh:
 | --- | --- |
 | `AUTH_PROXY_SECRET` | Wajib; server menolak menyala tanpanya. Nilainya sama dengan di proxy |
 | `AUTH_PROXY_MODE` | `cloudflare` |
+| `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` | Untuk [notifikasi](modules/notifikasi/implementasi.md). Buat sepasang khusus produksi, simpan, dan jangan diganti-ganti |
 | `R2_*` | Bucket produksi, terpisah dari dev |
 | `API_UPSTREAM_URL` di web | Alamat server di jaringan dalam, port 3000 |
 | `SERVER_URL` di web | Port 3002, khusus membaca sesi dan kesiapan |

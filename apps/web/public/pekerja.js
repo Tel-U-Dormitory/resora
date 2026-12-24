@@ -92,3 +92,88 @@ self.addEventListener("fetch", (event) => {
 	else if (request.mode === "navigate")
 		event.respondWith(halaman(request, url.pathname));
 });
+
+/* ---------- Notifikasi perangkat ---------- */
+
+/** Peramban ini boleh tidak menampilkan notifikasi saat RESORA sedang dilihat. Safari mencabut izinnya. */
+const BOLEH_DIAM = /Chrome\/|Firefox\//.test(self.navigator.userAgent);
+const PONSEL = /Android|Mobile/.test(self.navigator.userAgent);
+
+self.addEventListener("push", (event) => {
+	let pesan = null;
+	try {
+		pesan = event.data?.json();
+	} catch {
+		// Isinya bukan dari RESORA; tetap ditampilkan seadanya di bawah.
+	}
+	event.waitUntil(kabari(pesan ?? {}));
+});
+
+/** Menanyai satu jendela RESORA. Jendela yang dibekukan sistem tidak menjawab, jadi dibatasi waktunya. */
+function tanya(jendela, pesan) {
+	return new Promise((selesai) => {
+		const saluran = new MessageChannel();
+		saluran.port1.onmessage = ({ data }) => selesai(data === true);
+		setTimeout(() => selesai(false), 800);
+		jendela.postMessage(pesan, [saluran.port2]);
+	});
+}
+
+async function kabari(pesan) {
+	const jendela = await self.clients.matchAll({
+		type: "window",
+		includeUncontrolled: true,
+	});
+	const dilihat = jendela.find((j) => j.visibilityState === "visible");
+	if (
+		dilihat &&
+		BOLEH_DIAM &&
+		(await tanya(dilihat, { jenis: "notifikasi", pesan }))
+	)
+		return;
+	// Di komputer, RESORA yang terbuka di belakang membunyikan nadanya sendiri.
+	const berbunyi =
+		!PONSEL && jendela[0] && (await tanya(jendela[0], { jenis: "nada" }));
+	const galih = /^[a-z]+$/.test(pesan.galih) ? pesan.galih : "ajak";
+	const tautan = pesan.links ?? [];
+	await self.registration.showNotification(pesan.title ?? "RESORA", {
+		body: pesan.body ?? "Ada kabar baru, nih.",
+		icon: `/assets/notif/galih-${galih}.png`,
+		badge: "/assets/notif/lencana.png",
+		image: pesan.gambar ? `/assets/notif/spanduk-${galih}.webp` : undefined,
+		tag: pesan.key,
+		lang: "id",
+		silent: berbunyi || undefined,
+		vibrate: berbunyi ? undefined : [60, 40, 60, 40, 140],
+		actions: tautan.map(({ label }, i) => ({
+			action: `tautan-${i}`,
+			title: label,
+		})),
+		data: { href: pesan.href, tautan: tautan.map(({ url }) => url) },
+	});
+}
+
+self.addEventListener("notificationclick", (event) => {
+	const { data } = event.notification;
+	event.notification.close();
+	const [, nomor] = event.action.split("-");
+	event.waitUntil(buka(data?.tautan?.[nomor] ?? data?.href ?? "/"));
+});
+
+async function buka(alamat) {
+	const url = new URL(alamat, self.location.origin);
+	if (!/^https?:$/.test(url.protocol)) return;
+	if (url.origin === self.location.origin) {
+		const [jendela] = await self.clients.matchAll({ type: "window" });
+		if (jendela) {
+			// Dipindahkan oleh aplikasinya, supaya isian yang belum disimpan tetap dijaga.
+			jendela.postMessage({
+				jenis: "buka",
+				href: url.pathname + url.search + url.hash,
+			});
+			await jendela.focus();
+			return;
+		}
+	}
+	await self.clients.openWindow(url.href);
+}

@@ -7,6 +7,7 @@ export {
 	readLatestOwnResult,
 	readOwnFeedbackCount,
 } from "./penilaian-oversight";
+export { readPendingEvaluations } from "./penilaian-reminder";
 export {
 	listScheduledPeriodIds,
 	reconcileActivePeriod,

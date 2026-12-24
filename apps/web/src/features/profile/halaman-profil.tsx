@@ -24,6 +24,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useSearchParams } from "next/navigation";
 import * as React from "react";
 import { LogoutDialog } from "@/components/logout-dialog";
+import { KartuNotifikasi } from "@/components/notifikasi";
 import { DaftarData, masa, useProfil } from "@/components/pola/data-profil";
 import type {
 	LiteModePreference,
@@ -284,6 +285,9 @@ export function HalamanProfil() {
 								showChevron
 								onPress={() => setLembar("password")}
 							/>
+						</Bagian>
+						<Bagian judul="Notifikasi">
+							<KartuNotifikasi />
 						</Bagian>
 						<Bagian judul="Bantuan">
 							<ListRow

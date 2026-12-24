@@ -132,6 +132,13 @@ export const RILIS: { versi: string; tanggal: string; kartu: KartuRilis[] } = {
 			boleh: (a) => !hasPermission(a, "home.ditmawa"),
 		},
 		{
+			id: "notifikasi",
+			warna: "mint",
+			pose: "/assets/galih-ajak.webp",
+			judul: "Biar Galih yang ngingetin",
+			isi: "Kabar penting mampir ke HP atau laptopmu, walau RESORA lagi ditutup. Nyalakan di Profil, ya.",
+		},
+		{
 			id: "momen",
 			warna: "persik",
 			gambar: GAMBAR.momen,
@@ -499,6 +506,11 @@ export const TUR: readonly TurHalaman[] = [
 				sasaran: '[data-testid="mode-ringan"]',
 				judul: "Menyesuaikan perangkat",
 				isi: "Mode ringan menyala sendiri bila perangkatmu terbatas. Bisa kamu atur manual.",
+			},
+			{
+				sasaran: '[data-testid="kartu-notifikasi"]',
+				judul: "Nyalakan notifikasi",
+				isi: "Kabar penting tetap sampai walau RESORA ditutup. Atur per perangkat di sini.",
 			},
 		],
 	},

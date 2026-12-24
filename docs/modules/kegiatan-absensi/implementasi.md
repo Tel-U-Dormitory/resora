@@ -176,7 +176,7 @@ Belum dipakai layar: `attendance.activate`, `attendance.close`.
 | --- | --- |
 | `attendance-adjustments.ts` | `assertNotSelf`, `excuseState`, `recordExcuseAdjustment`, `readPointCorrections` |
 | `attendance-excuse.service.ts` | `submitExcuseRequest`, `listMyExcuseRequests`, `listEventExcuseRequests`, `reviewExcuseRequest`, `createExcuseUploadIntent`, `completeExcuseUpload`, `excuseDetail`, `readEventExcuseSummaries`, dan 1 lagi |
-| `attendance-oversight.ts` | `readAttendanceAggregate`, `countAttendanceByEvent`, `readLatestExcuseDecision` |
+| `attendance-oversight.ts` | `readAttendanceAggregate`, `countAttendanceByEvent`, `readLatestExcuseDecision`, `readSettledAttendance` |
 | `attendance.contracts.ts` | `excuseImageTypes`, `excuseVideoTypes`, `excuseMediaTypes`, `excuseMaxMediaBytes`, `excuseMaxMediaCount`, `excuseMaxVideoSeconds`, `nonCommitteeLabel`, `eventAssignment`, dan 1 lagi |
 | `attendance.inputs.ts` | `sessionConfigSchema`, `checkInSchema`, `pointsRecapSchema`, `exportCsvSchema`, `MANUAL_CATEGORIES`, `manualInsertSchema`, `manualCorrectSchema`, `correctPointsSchema`, dan 10 lagi |
 | `attendance.public.ts` | meneruskan ekspor atau tipe saja |
@@ -218,7 +218,7 @@ Belum dipakai layar: `attendance.activate`, `attendance.close`.
 | --- | --- |
 | `event-commands.ts` | `changeAttendanceScoringMode`, `setEventEvaluationCategory`, `assignCommitteeMainEvent`, `appendEventAudit`, `deleteUnusedDraft`, `recordDraftDeletion`, `createInternalDraft`, `replaceDraftDetails`, dan 3 lagi |
 | `event-oversight.ts` | `readEventOversight` |
-| `event-queries.ts` | `closedEventsForScoring`, `eventFactFields`, `countEventsByCommittee`, `listCommitteeEvents`, `finishedCommitteeEvents`, `eventOrganizationHint`, `lockEventForManagement`, `eventHasDeletionReferences`, dan 11 lagi |
+| `event-queries.ts` | `closedEventsForScoring`, `eventFactFields`, `countEventsByCommittee`, `listCommitteeEvents`, `finishedCommitteeEvents`, `eventOrganizationHint`, `lockEventForManagement`, `eventHasDeletionReferences`, dan 12 lagi |
 | `event.inputs.ts` | `rosterSchema`, `reasonSchema`, `eventIdSchema`, `evaluationCategorySchema`, `eventDetailsShape`, `EVENT_ORGANIZATION_RULE_MESSAGE`, `eventOrganizationRule`, `EVENT_SCHEDULE_RULE_MESSAGE`, dan 8 lagi |
 | `event.policy.ts` | `isCancelledEvent`, `isDtScopedCriteria` |
 | `event.types.ts` | meneruskan ekspor atau tipe saja |

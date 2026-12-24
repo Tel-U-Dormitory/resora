@@ -78,7 +78,7 @@ Diisi `pnpm run context`. Jangan disunting tangan.
 
 | Berkas | Yang diekspor |
 | --- | --- |
-| `aspiration-public-read.ts` | `aspirationPublicTaxonomy`, `listPublishedAspirations`, `readLatestPublishedAspiration` |
+| `aspiration-public-read.ts` | `aspirationPublicTaxonomy`, `listPublishedAspirations`, `readLatestPublishedAspiration`, `countUnreviewedAspirations` |
 | `aspiration.contracts.ts` | `ASPIRATION_CATEGORIES`, `ASPIRATION_STATUSES`, `ASPIRATION_CATEGORY_LABELS`, `ASPIRATION_NEXT_STATUS`, `canChangeAspirationStatus`, `ASPIRATION_DAILY_LIMIT`, `ASPIRATION_MIN_INTERVAL_SECONDS`, `submitAspirationSchema`, dan 6 lagi |
 | `aspiration.public.ts` | meneruskan ekspor atau tipe saja |
 | `aspiration.router.ts` | `aspirationRouter` |

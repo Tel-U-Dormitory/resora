@@ -9,6 +9,7 @@ import { dailyLogRouter } from "../modules/daily-log/daily-log.router";
 import { dashboardRouter } from "../modules/dashboard/dashboard.router";
 import { guestEventRouter } from "../modules/guest-event/guest-event.router";
 import { identityRouter } from "../modules/identity/identity.router";
+import { notificationRouter } from "../modules/notification/notification.router";
 import { penilaianPublicFormRouter } from "../modules/penilaian/forms/forms.router";
 import { penilaianRouter } from "../modules/penilaian/penilaian.router";
 import { violationsRouter } from "../modules/violations/violations.router";
@@ -31,6 +32,7 @@ export const appRouter = router({
 	dashboard: dashboardRouter,
 	dt: dtRouter,
 	guestEvent: guestEventRouter,
+	notification: notificationRouter,
 	penilaian: penilaianRouter,
 	penilaianPublicForm: penilaianPublicFormRouter,
 	violations: violationsRouter,

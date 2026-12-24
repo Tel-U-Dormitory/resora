@@ -54,6 +54,7 @@ bun --no-env-file test packages/api/src/modules/dt
 | `pnpm run test:check-in` | Scan: waktu, jarak, QR, kode |
 | `pnpm run test:committee` | Kepanitiaan |
 | `pnpm run test:broadcast` | Inbox dan pengumuman |
+| `pnpm run test:notification` | Notifikasi: isi, penerima, dan pengirimannya |
 | `pnpm run test:daily-log` | inDorm |
 | `pnpm run test:aspiration` | Aspirasi dan API publiknya |
 | `pnpm run test:dashboard` | Beranda dan ringkasan Ditmawa |
@@ -77,7 +78,7 @@ Berkas `*.integration.test.ts` butuh PostgreSQL lokal sekali pakai. Tanpa variab
 
 | Variabel | Dipakai oleh |
 | --- | --- |
-| `RESORA_API_TEST_DB_URL` | aspirasi, kabar, kebersihan, CMS, inDorm, beranda, Dorm Team, peserta luar, akun, pelanggaran |
+| `RESORA_API_TEST_DB_URL` | aspirasi, kabar, notifikasi, kebersihan, CMS, inDorm, beranda, Dorm Team, peserta luar, akun, pelanggaran |
 | `RESORA_IDENTITY_TEST_DB_URL` | identitas, auth, impor akun, absensi, scan, organisasi |
 | `RESORA_PENILAIAN_TEST_DB_URL` | penilaian dan formulir |
 | `RESORA_POINTS_TEST_DB_URL` | poin kehadiran |

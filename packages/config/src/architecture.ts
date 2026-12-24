@@ -135,6 +135,8 @@ export const tableOwners: Record<string, string> = {
 	committee_divisions: "committee",
 	committee_members: "committee",
 	broadcasts: "broadcast",
+	push_subscriptions: "notification",
+	push_deliveries: "notification",
 	aspirations: "aspiration",
 	aspiration_notes: "aspiration",
 	aspiration_audits: "aspiration",

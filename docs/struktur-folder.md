@@ -86,7 +86,7 @@ Di dalam `src`:
 | `apps/web/src/features` | Satu folder per fitur: halaman, formulir, dan logika layarnya. Fitur lain hanya boleh memakai `public.ts` |
 | `apps/web/src/components` | Cangkang aplikasi dan komponen lintas fitur: navigasi, lembar akun, tur, PWA |
 | `apps/web/src/components/pola` | Pola halaman bersama: dua panel, daftar, isi, tab |
-| `apps/web/src/lib` | Izin layar, navigasi, notifikasi, tanggal, draf, unggah, pesan galat |
+| `apps/web/src/lib` | Izin layar, navigasi, notifikasi dan nadanya, tanggal, draf, unggah, pesan galat |
 | `apps/web/src/utils` | Klien tRPC, alamat server, dan cache |
 | `apps/web/src/styles` | `kaca.css` dan huruf |
 
@@ -113,8 +113,9 @@ Berkas statis:
 | Isi | Fungsi |
 | --- | --- |
 | `apps/web/public/assets` | Maskot Galih, ilustrasi ubin, dan gambar aplikasi |
+| `apps/web/public/assets/notif` | Nada, ikon Galih, dan spanduk [notifikasi](modules/notifikasi/prd.md) |
 | `apps/web/public/ikon` | Ikon pemasangan PWA |
-| `apps/web/public/pekerja.js` | Service worker |
+| `apps/web/public/pekerja.js` | Service worker: luring dan penerima notifikasi |
 
 ## Server
 
@@ -123,7 +124,7 @@ Berkas statis:
 | Isi | Fungsi |
 | --- | --- |
 | `apps/server/src` | Kode server |
-| `apps/server/src/index.ts` | Titik nyala: port, tugas berkala tiap menit |
+| `apps/server/src/index.ts` | Titik nyala: port, tugas berkala, dan pengiriman notifikasi |
 | `apps/server/src/app.ts` | Susunan Express: keamanan, auth, tRPC, rute publik |
 | `apps/server/src/context.ts` | Isi konteks tiap permintaan tRPC |
 | `apps/server/src/services.ts` | Membuat koneksi database, penyimpanan, dan auth |

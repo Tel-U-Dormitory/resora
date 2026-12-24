@@ -1,9 +1,14 @@
 import { reconcileEventSessions } from "@resora/api/application/auto-session";
 import { reconcileEvaluationPeriods } from "@resora/api/application/evaluation-schedule";
+import {
+	notifyBroadcasts,
+	notifyEvents,
+	notifyPersonal,
+} from "@resora/api/application/notifications";
 import { createApp } from "./app";
 import { databaseBackup } from "./database-backup";
 import { ENV } from "./env.server";
-import { auth, db, storage } from "./services";
+import { auth, db, push, storage } from "./services";
 
 // Persistent production ingress must be authenticated. Development and
 // the separate Vercel entrypoint retain their existing socket/platform policy.
@@ -19,6 +24,7 @@ const app = createApp(
 		auth,
 		db,
 		storage,
+		push,
 		authConfig: ENV,
 		authProxySecret: ENV.AUTH_PROXY_SECRET,
 		cloudflareIngress: cloudflareIngress
@@ -73,3 +79,27 @@ const reconcilePeriods = async () => {
 };
 void reconcilePeriods();
 setInterval(reconcilePeriods, 60_000).unref();
+
+// Notifikasi perangkat. Putaran yang belum selesai tidak ditumpuk.
+function repeat(name: string, every: number, work: () => Promise<unknown>) {
+	let running = false;
+	const run = async () => {
+		if (running) return;
+		running = true;
+		try {
+			await work();
+		} catch (error) {
+			console.error(`${name} gagal`, error);
+		} finally {
+			running = false;
+		}
+	};
+	void run();
+	setInterval(run, every).unref();
+}
+if (push) {
+	const { send } = push;
+	repeat("notifyBroadcasts", 15_000, () => notifyBroadcasts(db, send));
+	repeat("notifyEvents", 60_000, () => notifyEvents(db, send));
+	repeat("notifyPersonal", 10 * 60_000, () => notifyPersonal(db, send));
+}

@@ -43,6 +43,7 @@
 		"test:account-lifecycle": "bun --no-env-file test packages/api/src/modules/identity/accounts/account-admin.test.ts packages/api/src/modules/identity/accounts/tests/integration/account-lifecycle.integration.test.ts",
 		"test:committee": "bun --no-env-file test packages/api/src/modules/committee/committee.test.ts packages/api/src/modules/committee/tests/integration/committee.integration.test.ts packages/db/src/schema/committee.test.ts packages/api/src/modules/identity/identity-policy.test.ts",
 		"test:broadcast": "bun --no-env-file test packages/db/src/schema/broadcast.test.ts packages/api/src/modules/broadcast/broadcast.test.ts packages/api/src/modules/broadcast/tests/integration/broadcast.integration.test.ts",
+		"test:notification": "bun --no-env-file test packages/api/src/modules/notification",
 		"test:ui": "bun test apps/web/src/utils/server-url.test.ts",
 		"test:daily-log": "bun --no-env-file test packages/api/src/modules/daily-log",
 		"test:aspiration": "bun --no-env-file test packages/api/src/modules/aspiration/aspiration.test.ts apps/server/src/public-aspiration.test.ts",

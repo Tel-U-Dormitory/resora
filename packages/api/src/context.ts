@@ -2,6 +2,7 @@ import type { AuthConfig, Session } from "@resora/auth";
 import type { ActiveIdentity } from "@resora/auth/sr-access";
 import type { Database } from "@resora/db";
 import type { ObjectStorage } from "@resora/storage";
+import type { PushSender } from "./modules/notification/notification.public";
 
 export type Context = {
 	session: Session | null;
@@ -10,6 +11,8 @@ export type Context = {
 	loadIdentity?: () => Promise<ActiveIdentity | null>;
 	db: Database;
 	storage?: ObjectStorage;
+	/** Kosong bila kunci VAPID belum dipasang. */
+	push?: { publicKey: string; send: PushSender };
 	qrSigningSecret?: string;
 	// Server secret for keyed pseudonymous anti-spam counters (aspiration module).
 	anonymousKeySecret?: string;

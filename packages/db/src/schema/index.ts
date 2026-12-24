@@ -11,6 +11,7 @@ export * from "./dt";
 export * from "./events";
 export * from "./guest-event";
 export * from "./identity";
+export * from "./notification";
 export * from "./password-reset";
 export * from "./penilaian";
 export * from "./violations";

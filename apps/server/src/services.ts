@@ -1,3 +1,4 @@
+import { createPushSender } from "@resora/api/modules/notification/notification.public";
 import { createAuth } from "@resora/auth";
 import { createDb } from "@resora/db";
 import { createR2Storage, type R2StorageConfig } from "@resora/storage";
@@ -27,6 +28,23 @@ function hasR2Config(
 export const storage = hasR2Config(r2Config)
 	? createR2Storage(r2Config)
 	: undefined;
+function pushService() {
+	const { VAPID_PUBLIC_KEY: publicKey, VAPID_PRIVATE_KEY: privateKey } = ENV;
+	if (!publicKey && !privateKey) return undefined;
+	if (!publicKey || !privateKey)
+		throw new Error("VAPID configuration is incomplete");
+	// Layanan push Apple menolak subjek http, jadi alamat lokal diganti.
+	const subject = ENV.CORS_ORIGIN.startsWith("https:")
+		? ENV.CORS_ORIGIN
+		: "https://resora.telkomdormitory.com";
+	return {
+		publicKey,
+		send: createPushSender({ publicKey, privateKey, subject }),
+	};
+}
+
+/** Kosong berarti notifikasi perangkat mati. */
+export const push = pushService();
 export const auth = createAuth(ENV, db, [], {
 	backgroundTask: (work) => {
 		const guarded = work.catch(() =>

@@ -11,6 +11,7 @@ export async function createContext(
 	services: {
 		db: Database;
 		storage?: ObjectStorage;
+		push?: ApiContext["push"];
 		auth: Auth;
 		authConfig?: AuthConfig;
 		authPerfDiagnosticsEnabled?: boolean;
@@ -49,6 +50,7 @@ export async function createContext(
 			: undefined,
 		db,
 		storage: services.storage,
+		push: services.push,
 		session,
 		qrSigningSecret: auth.options.secret,
 		anonymousKeySecret: auth.options.secret,

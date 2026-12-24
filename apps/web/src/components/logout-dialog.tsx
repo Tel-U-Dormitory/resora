@@ -10,6 +10,7 @@ import * as React from "react";
 import { useAccess } from "@/components/providers";
 import { authClient } from "@/lib/auth-client";
 import { useRouter } from "@/lib/navigasi";
+import { lepaskanSebelumKeluar } from "@/lib/notifikasi";
 import { notify } from "@/lib/notify";
 import { clearClientCache } from "@/utils/trpc";
 
@@ -59,6 +60,7 @@ export function LogoutDialog({
 				instant ? Promise.resolve() : delay(RS_DURATION_MS.enter),
 			]);
 			if (!activeRef.current) return;
+			void lepaskanSebelumKeluar();
 			clearClientCache();
 			setPhase("done");
 			if (!instant) {

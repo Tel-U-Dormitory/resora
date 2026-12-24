@@ -1,5 +1,6 @@
 import { timingSafeEqual } from "node:crypto";
 import { isIP } from "node:net";
+import type { Context as ApiContext } from "@resora/api/context";
 import { hasSuperadminPrivilege } from "@resora/api/modules/identity/identity.public";
 import { appRouter } from "@resora/api/routers/index";
 import type { Auth, AuthConfig } from "@resora/auth";
@@ -74,6 +75,7 @@ export function createApp(
 	services: {
 		db: Database;
 		storage?: ObjectStorage;
+		push?: ApiContext["push"];
 		auth: Auth;
 		authConfig?: AuthConfig;
 		authProxySecret?: string;

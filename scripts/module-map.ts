@@ -99,6 +99,18 @@ export const docModules: Record<string, DocModule> = {
 		routers: ["broadcast"],
 		routes: ["/inbox", "/pengumuman"],
 	},
+	notifikasi: {
+		code: [
+			`${api}/modules/notification`,
+			`${api}/application/notifications`,
+			"apps/web/src/components/notifikasi",
+			"apps/web/src/lib/notifikasi",
+			"apps/web/src/lib/nada",
+		],
+		tables: ["notification"],
+		routers: ["notification"],
+		routes: [],
+	},
 	indorm: {
 		code: [`${api}/modules/daily-log`, `${web}/daily-log`],
 		tables: ["daily-log"],

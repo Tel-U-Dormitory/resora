@@ -6,6 +6,7 @@
 		"./context": "./src/context.ts",
 		"./application/auto-session": "./src/application/internal-events/auto-session.ts",
 		"./application/evaluation-schedule": "./src/application/evaluation-schedule.ts",
+		"./application/notifications": "./src/application/notifications.ts",
 		"./routers/index": "./src/routers/index.ts",
 		"./modules/identity/identity.public": "./src/modules/identity/identity.public.ts",
 		"./modules/identity/identity-provisioning.public": "./src/modules/identity/identity-provisioning.public.ts",
@@ -23,6 +24,8 @@
 		"./modules/attendance/attendance.contracts": "./src/modules/attendance/attendance.contracts.ts",
 		"./modules/attendance/points.contracts": "./src/modules/attendance/points.contracts.ts",
 		"./modules/broadcast/broadcast.contracts": "./src/modules/broadcast/broadcast.contracts.ts",
+		"./modules/notification/notification.contracts": "./src/modules/notification/notification.contracts.ts",
+		"./modules/notification/notification.public": "./src/modules/notification/notification.public.ts",
 		"./modules/violations/violations.contracts": "./src/modules/violations/violations.contracts.ts",
 		"./modules/penilaian/penilaian.contracts": "./src/modules/penilaian/penilaian.contracts.ts",
 		"./modules/penilaian/forms.contracts": "./src/modules/penilaian/forms/forms.contracts.ts",
@@ -38,13 +41,16 @@
 		"@resora/storage": "workspace:*",
 		"@trpc/server": "catalog:",
 		"drizzle-orm": "catalog:",
+		"linkifyjs": "^4.4.0",
 		"qrcode": "1.5.4",
 		"sharp": "0.35.5",
+		"web-push": "4.0.0",
 		"zod": "catalog:"
 	},
 	"devDependencies": {
 		"@resora/config": "workspace:*",
 		"@types/qrcode": "1.5.6",
+		"@types/web-push": "3.6.4",
 		"typescript": "catalog:"
 	}
 }
