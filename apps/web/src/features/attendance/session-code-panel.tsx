@@ -19,6 +19,7 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import * as React from "react";
 import { createPortal } from "react-dom";
 import { trpc } from "@/utils/trpc";
+import { codeRefetchMs } from "./session-code";
 
 type Channel = "SR" | "DT";
 
@@ -122,14 +123,7 @@ export function SessionCodePanel({ eventId }: { eventId: string }) {
 		...trpc.attendance.qr.queryOptions({ eventId }),
 		retry: false,
 		// Ambil kode baru tepat saat jendela 60 detik berganti.
-		refetchInterval: (query) => {
-			const expires = query.state.data?.codeExpiresAt;
-			if (!expires) return 30_000;
-			return Math.min(
-				60_000,
-				Math.max(1_000, new Date(expires).getTime() - Date.now() + 300),
-			);
-		},
+		refetchInterval: (query) => codeRefetchMs(query.state.data?.codeExpiresAt),
 	});
 	const reissue = useMutation(trpc.attendance.reissueQr.mutationOptions());
 	const revoke = useMutation(trpc.attendance.revokeQr.mutationOptions());
@@ -162,7 +156,9 @@ export function SessionCodePanel({ eventId }: { eventId: string }) {
 		};
 	}, [presenting]);
 	const data = qrQuery.data;
-	if (qrQuery.isError) return null;
+	// Satu pengambilan yang gagal tidak menghilangkan kode yang sedang tampil.
+	if (qrQuery.isError && (!data || qrQuery.error.data?.code === "FORBIDDEN"))
+		return null;
 	const hasSr = Boolean(data?.srCode);
 	const hasDt = Boolean(data?.dtCode);
 	const active: Channel = hasSr && hasDt ? channel : hasSr ? "SR" : "DT";
@@ -250,6 +246,11 @@ export function SessionCodePanel({ eventId }: { eventId: string }) {
 				)}
 				{toolbar}
 			</div>
+			{qrQuery.isError && (
+				<p role="status" className="rs-text-meta text-[var(--rs-danger-ink)]">
+					Koneksinya putus, kode mungkin sudah basi. Lagi dicoba ulang.
+				</p>
+			)}
 			{qrQuery.isLoading ? (
 				<p className="rs-text-meta text-[var(--rs-ink-muted)]">Memuat kode…</p>
 			) : isActive && code ? (
