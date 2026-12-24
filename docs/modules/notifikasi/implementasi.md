@@ -11,6 +11,7 @@ Status: kode selesai, belum dirilis. Kebutuhannya ada di [PRD](prd.md), alasanny
 - `apps/web/public/pekerja.js` menerima push. Bila RESORA sedang dilihat, isinya diserahkan ke aplikasi (`apps/web/src/components/notifikasi.tsx`); bila tidak, tampil sebagai notifikasi perangkat.
 - Tautan di isi kabar dikenali dengan `linkifyjs`. Nama tombolnya, misalnya "Buka Spreadsheet", ditentukan `linkLabel` di `notification.contracts.ts`.
 - Pilihan nyala dan topik disimpan di perangkat per akun (`apps/web/src/lib/notifikasi.ts`), lalu topik yang dibisukan dikirim ke server saat mendaftar.
+- Kartu pengenalan (`notifikasi`) dan coach mark di Profil ada di `apps/web/src/lib/whats-new.tsx`.
 - Nada, ikon Galih, spanduk, dan lencana ada di `apps/web/public/assets/notif`.
 
 ## Keputusan teknis
