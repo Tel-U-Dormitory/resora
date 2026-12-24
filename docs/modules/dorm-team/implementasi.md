@@ -14,6 +14,8 @@ Status: selesai dan dipakai layar 3.1.0. Kebutuhannya ada di [PRD](prd.md).
 - "Habis" dihitung oleh `dtState`, tidak disimpan, sehingga tidak ada tugas berkala yang bisa terlambat.
 - Pembacaan `dt_memberships` oleh `packages/auth` adalah satu-satunya pengecualian batas modul, dicatat di [ADR 0006](../../decisions/0006-modular-monolith.md).
 - Penugasan gedung disimpan sebagai riwayat tersendiri: yang lama ditutup, yang baru dibuka.
+- Gedung yang diubah dari layar akun hanya ikut pindah pada keanggotaan calon atau aktif. Riwayat yang sudah ditolak, berakhir, atau diarsipkan tidak disentuh.
+- Aktivasi memeriksa ulang gedung calon, karena gedungnya bisa dinonaktifkan setelah pendaftaran.
 
 ## Keterbatasan
 
@@ -52,6 +54,7 @@ Diisi `pnpm run context`. Jangan disunting tangan.
 
 | Kode dari server | Kalimat di layar |
 | --- | --- |
+| `DT_GEDUNG_NONAKTIF` | Gedung calon ini sudah nonaktif. Ganti gedungnya dulu. |
 | `DT_MASA_LEWAT` | Tanggal akhirnya sudah lewat. Ubah datanya dulu. |
 | `DT_SUDAH_ADA` | NIM ini sudah terdaftar di Dorm Team dan belum berakhir. |
 | `GEDUNG_TIDAK_ADA` | Gedungnya nggak ketemu. Muat ulang halaman, ya. |

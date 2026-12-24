@@ -10,6 +10,7 @@ Status: selesai dan dipakai layar 3.1.0, kecuali yang disebut di [Keterbatasan](
 - **Scan.** `packages/api/src/modules/attendance/check-in/check-in.ts` memeriksa tanda tangan QR, sesi, undangan, waktu, dan jarak. Kode 6 digit diubah dulu menjadi token QR, jadi aturannya sama.
 - **Bukti izin.** Berkas dikompres di HP, diunggah ke R2 dengan alamat sementara, lalu isinya diperiksa server.
 - **Poin.** Dihitung saat dibaca dari catatan hadir dan izin (`packages/api/src/modules/attendance/points-policy.ts`), sehingga perubahan izin langsung terlihat. Koreksi manual disimpan terpisah dan bisa dikembalikan ke hitungan otomatis.
+- **Panel kode.** `session-code-panel.tsx` mengambil kode baru saat jendelanya berganti. Jedanya dihitung `apps/web/src/features/attendance/session-code.ts`: 5 detik bila waktu kode sudah lewat. Bila satu pengambilan gagal, kode terakhir tetap tampil dengan peringatan; panel hanya disembunyikan bila belum ada data atau aksesnya ditolak.
 
 ## Keputusan teknis
 
@@ -119,6 +120,7 @@ Belum dipakai layar: `attendance.activate`, `attendance.close`.
 | `scan-errors.ts` | `describeScanError`, `formatTimingLabel`, `formatExcuseKindLabel` |
 | `scoring-card.tsx` | `ScoringCard` |
 | `session-code-panel.tsx` | `SessionCodePanel` |
+| `session-code.ts` | `codeRefetchMs` |
 
 **`apps/web/src/features/events`**
 
@@ -232,6 +234,7 @@ Belum dipakai layar: `attendance.activate`, `attendance.close`.
 
 ### Tes
 
+- `apps/web/src/features/attendance/session-code.test.ts`
 - `packages/api/src/application/internal-events/tests/event-editing.test.ts`
 - `packages/api/src/application/internal-events/tests/integration/attendance.integration.test.ts`
 - `packages/api/src/application/internal-events/tests/integration/event-admin.integration.test.ts`

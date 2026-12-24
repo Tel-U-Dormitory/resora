@@ -75,6 +75,7 @@ Poin (sesuai [pedoman HCO](../../reference/pedoman-penilaian-hco.md)):
 - GPS atau kamera tidak bisa dipakai: peserta diarahkan memakai kode, dan bila lokasinya tetap gagal, menghubungi HCO untuk dicatat manual.
 - Jaringan putus saat scan: peserta boleh mengulang tanpa takut tercatat dua kali.
 - QR dicabut atau kedaluwarsa: ditolak, peserta diminta memindai yang baru.
+- Layar pengelola gagal mengambil kode terbaru: kode terakhir tetap tampil dengan peringatan bahwa bisa sudah basi.
 - Kegiatan ditutup sebelum mulai dianggap batal, bukan alfa.
 
 ## Di luar cakupan

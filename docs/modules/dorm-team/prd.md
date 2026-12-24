@@ -42,6 +42,7 @@ DT bertugas sementara dan bisa pindah gedung atau diperpanjang. Tanpa catatan ya
 ## Keadaan gagal
 
 - Tanggal akhir calon sudah lewat saat diaktifkan: ditolak, tanggalnya harus dibetulkan dulu.
+- Gedung calon sudah nonaktif saat diaktifkan: ditolak, gedungnya harus diganti dulu.
 - NIM atau email sudah dipakai: ditolak dengan sebabnya.
 - Statusnya keburu diubah orang lain: diminta memuat ulang.
 
