@@ -23,6 +23,13 @@ const nextConfig: NextConfig = {
 		// their data client-side through the query cache, which has its own rules.
 		staleTimes: { dynamic: 30 },
 	},
+	// QR identitas cetakan 3.0 memuat `/i/<kode>`. Jangan dihapus: cetakannya
+	// masih tertempel di barang milik SR.
+	async redirects() {
+		return [
+			{ source: "/i/:kode", destination: "/verifikasi/:kode", permanent: true },
+		];
+	},
 	async rewrites() {
 		return getApiRewrites(process.env.API_UPSTREAM_URL);
 	},

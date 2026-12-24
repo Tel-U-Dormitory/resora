@@ -15,6 +15,7 @@ Status: selesai dan dipakai layar 3.1.0. Kebutuhannya ada di [PRD](prd.md).
 
 - Hak dibaca di setiap permintaan, sesuai [ADR 0002](../../decisions/0002-identity-and-auth.md). Harganya satu pembacaan identitas per permintaan.
 - QR identitas tidak disimpan. Isinya ID pengguna dan tanda tangan HMAC dari `BETTER_AUTH_SECRET`; statusnya dihitung saat dipindai. Halaman verifikasinya terbuka tanpa masuk.
+- QR cetakan 3.0 memuat `/i/<kode>`. `next.config.ts` mengalihkannya ke `/verifikasi/<kode>`; pengalihan ini jangan dihapus.
 - Penyuntingan akun membawa `expectedUpdatedAt`, sehingga perubahan orang lain tidak tertimpa.
 - Sandi sementara dibuat server dan dikembalikan sekali dalam jawaban. Tidak ada tempat untuk melihatnya lagi.
 
