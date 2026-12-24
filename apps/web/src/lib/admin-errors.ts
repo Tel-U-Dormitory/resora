@@ -31,6 +31,7 @@ const MESSAGES: Record<string, string> = {
 		"Ada yang baru mengubah datanya. Muat ulang, lalu coba lagi, ya.",
 	ALASAN_WAJIB: "Tulis alasannya dulu.",
 	DT_SUDAH_ADA: "NIM ini sudah terdaftar di Dorm Team dan belum berakhir.",
+	DT_GEDUNG_NONAKTIF: "Gedung calon ini sudah nonaktif. Ganti gedungnya dulu.",
 	DT_MASA_LEWAT: "Tanggal akhirnya sudah lewat. Ubah datanya dulu.",
 	PERIOD_MUST_EXTEND: "Pilih tanggal setelah masa sekarang berakhir.",
 	KAMAR_GEDUNG_LAIN: "Kamu hanya bisa memeriksa kamar di gedungmu.",

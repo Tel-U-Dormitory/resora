@@ -415,6 +415,12 @@ export function activateMember(
 		async ({ tx, row, now, actorUserId, apply }) => {
 			if (!row.startsOn || !row.endsOn || row.endsOn < jakartaDate(now))
 				fail("BAD_REQUEST", "DT_MASA_LEWAT");
+			// Gedungnya bisa dinonaktifkan setelah calon didaftarkan.
+			const gedung = row.buildingId
+				? (await readBuildingDirectory(tx)).get(row.buildingId)?.code
+				: undefined;
+			if (!gedung || !(await findActiveBuildingByCode(tx, gedung)))
+				fail("BAD_REQUEST", "DT_GEDUNG_NONAKTIF");
 			const reason = "Aktivasi anggota DT";
 			const member = await apply(
 				"MEMBERSHIP_ACTIVATED",
@@ -617,7 +623,13 @@ export async function moveMemberBuilding(
 	const [row] = await tx
 		.select()
 		.from(dtMemberships)
-		.where(eq(dtMemberships.userId, userId))
+		.where(
+			and(
+				eq(dtMemberships.userId, userId),
+				// Riwayat yang sudah ditolak, berakhir, atau diarsipkan tidak boleh tertimpa.
+				inArray(dtMemberships.status, ["ACTIVE", "CANDIDATE"]),
+			),
+		)
 		.orderBy(desc(dtMemberships.createdAt))
 		.limit(1)
 		.for("update");
