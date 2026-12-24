@@ -56,6 +56,7 @@ export {
 	listInvitedEvents,
 	listInvitedEventsForUsers,
 	listManagedEvents,
+	listReminderInvitations,
 	lockEventForCheckIn,
 	lockEventForManagement,
 	readEvent,

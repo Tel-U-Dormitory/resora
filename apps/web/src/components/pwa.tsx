@@ -5,6 +5,10 @@ import { Button } from "@resora/ui/components/button";
 import { Sheet } from "@resora/ui/components/sheet";
 import { usePathname } from "next/navigation";
 import * as React from "react";
+import {
+	useNotifikasiAplikasi,
+	useTawaranNotifikasi,
+} from "@/components/notifikasi";
 import { getar } from "@/lib/getar";
 import { pasangPendengarAplikasi, ubahPwa, usePwa } from "@/lib/pwa";
 import { queryClient } from "@/utils/trpc";
@@ -166,9 +170,11 @@ function TarikMuat() {
 	);
 }
 
-/** Lapisan tingkat aplikasi: status luring, versi baru, dan tawaran pasang. */
+/** Lapisan tingkat aplikasi: status luring, versi baru, notifikasi, dan tawaran pasang. */
 export function PwaLapisan() {
 	React.useEffect(pasangPendengarAplikasi, []);
+	useNotifikasiAplikasi();
+	const tawaranNotifikasi = useTawaranNotifikasi();
 	const { luring, versiBaru, ajakan, terpasang, pasang, lembar } = usePasang();
 	const pathname = usePathname();
 	const [ditolak, setDitolak] = React.useState(true);
@@ -205,7 +211,7 @@ export function PwaLapisan() {
 					lakukan: pasang,
 					batal: tutup,
 				}
-			: null;
+			: tawaranNotifikasi;
 	return (
 		<>
 			<TarikMuat />

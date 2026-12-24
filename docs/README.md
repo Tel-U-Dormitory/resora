@@ -35,6 +35,7 @@ Tiap modul punya satu folder berisi dua dokumen:
 | Penilaian | [PRD](modules/penilaian/prd.md), [implementasi](modules/penilaian/implementasi.md) | `/penilaian`, `/f` | `penilaian`, `penilaianPublicForm` |
 | Peserta luar | [PRD](modules/peserta-luar/prd.md), [implementasi](modules/peserta-luar/implementasi.md) | `/peserta-luar`, `/daftar`, `/tiket` | `guestEvent`, `activity` |
 | Inbox dan pengumuman | [PRD](modules/kabar/prd.md), [implementasi](modules/kabar/implementasi.md) | `/inbox`, `/pengumuman` | `broadcast` |
+| Notifikasi | [PRD](modules/notifikasi/prd.md), [implementasi](modules/notifikasi/implementasi.md) | bagian di `/saya` | `notification` |
 | inDorm | [PRD](modules/indorm/prd.md), [implementasi](modules/indorm/implementasi.md) | `/berita-acara` | `dailyLog` |
 | Aspirasi | [PRD](modules/aspirasi/prd.md), [implementasi](modules/aspirasi/implementasi.md) | `/aspirasi` | `aspiration` |
 | Pelanggaran | [PRD](modules/pelanggaran/prd.md), [implementasi](modules/pelanggaran/implementasi.md) | `/pelanggaran` | `violations` |

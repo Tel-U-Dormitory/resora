@@ -38,6 +38,7 @@ export {
 	countAttendanceByEvent,
 	readAttendanceAggregate,
 	readLatestExcuseDecision,
+	readSettledAttendance,
 } from "./attendance-oversight";
 export { checkIn } from "./check-in/check-in";
 export {

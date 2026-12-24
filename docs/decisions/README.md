@@ -10,5 +10,6 @@ Catatan singkat: apa yang dipilih dan kenapa. Yang tertulis di sini masih berlak
 | [0005](0005-deployment-and-integrations.md) | Docker, Coolify, dan migrasi terpisah |
 | [0006](0006-modular-monolith.md) | Modular monolit yang diperiksa mesin |
 | [0007](0007-interface-and-pwa.md) | Antarmuka 3.1.0 dan PWA tanpa menyimpan data |
+| [0008](0008-push-notifications.md) | Notifikasi lewat Web Push |
 
 Nomor 0004 berisi cakupan pilot Oktober 2026 yang sudah selesai. Versi panjang semua ADR ada di commit `4628062`.

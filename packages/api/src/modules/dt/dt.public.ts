@@ -15,7 +15,11 @@ export {
 	resetMemberPassword,
 	saveCandidate,
 } from "./dt.service";
-export { type ActiveDtCandidate, getAllDtUserIds } from "./dt-directory";
+export {
+	type ActiveDtCandidate,
+	countCandidates,
+	getAllDtUserIds,
+} from "./dt-directory";
 
 export async function getActiveDtDirectory(
 	db: Database | DatabaseTransaction,

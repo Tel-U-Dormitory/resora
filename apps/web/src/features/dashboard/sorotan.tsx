@@ -6,6 +6,7 @@ import { cn } from "@resora/ui/lib/utils";
 import { useQuery } from "@tanstack/react-query";
 import * as React from "react";
 import { useRouter } from "@/lib/navigasi";
+import { tandaiSorotanTampil } from "@/lib/notifikasi";
 import { useTandaBaca } from "@/lib/tanda-baca";
 import type { Keluaran } from "@/lib/tipe-api";
 import { trpc } from "@/utils/trpc";
@@ -65,12 +66,15 @@ export function Sorotan({
 		localStorage.setItem(kunci, JSON.stringify(baru));
 		setSelesai(baru);
 	};
-	if (query.isLoading) return null;
 	const penting = (query.data ?? []).filter(
 		(s) => !selesai.includes(s.id) && !(s.kabar && tanda.dibaca.has(s.kabar)),
 	);
 	const kartu: (Kabar | KartuTetap)[] = [...penting, ...tetap].slice(0, 3);
-	if (!kartu.length) return null;
+	const tampil = kartu.flatMap((s) => (s.bobot ? s.id : [])).join("\n");
+	React.useEffect(() => {
+		if (userId && tampil) tandaiSorotanTampil(userId, tampil.split("\n"));
+	}, [userId, tampil]);
+	if (query.isLoading || !kartu.length) return null;
 	return (
 		<section aria-label="Sorotan" data-testid="sorotan" className={className}>
 			{kepala}

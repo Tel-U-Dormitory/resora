@@ -29,6 +29,7 @@ DT dan Ditmawa tidak membaca Inbox.
 - **KB-3** Jumlah yang belum dibaca terlihat di navigasi.
 - **KB-4** Tautan boleh menuju alamat luar atau halaman di dalam RESORA.
 - **KB-5** Pengingat penilaian dari sistem masuk ke Inbox tanpa ditulis manual.
+- **KB-6** Alamat yang ditulis di isi kabar bisa ditekan, dan kabar baru sampai ke perangkat lewat [notifikasi](../notifikasi/prd.md).
 
 ## Aturan dan batas
 
@@ -44,7 +45,7 @@ DT dan Ditmawa tidak membaca Inbox.
 
 ## Di luar cakupan
 
-Notifikasi push, email, balasan, lampiran berkas, memilih penerima tertentu, dan laporan siapa yang sudah membaca.
+Email, balasan, lampiran berkas, memilih penerima tertentu, dan laporan siapa yang sudah membaca.
 
 ## Selesai bila
 

@@ -25,6 +25,7 @@ import { IsiModul } from "@/components/pola/isi-modul";
 import {
 	sisaWaktu,
 	TautanKabar,
+	TeksBertaut,
 	waktuPenuh,
 } from "@/components/pola/kabar-teks";
 import { TombolMelayang } from "@/components/pola/tombol-melayang";
@@ -269,7 +270,9 @@ export function Kabar({ jenis }: { jenis: BroadcastChannel }) {
 					},
 				]}
 			>
-				<p className="rs-text-body k-isi-teks">{terpilih.content}</p>
+				<p className="rs-text-body k-isi-teks">
+					<TeksBertaut>{terpilih.content}</TeksBertaut>
+				</p>
 				{terpilih.linkUrl && <TautanKabar tautan={terpilih.linkUrl} />}
 			</IsiModul>
 		);

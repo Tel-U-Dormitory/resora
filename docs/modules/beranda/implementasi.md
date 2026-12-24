@@ -73,6 +73,7 @@ Tidak punya tabel sendiri.
 | Berkas | Yang diekspor |
 | --- | --- |
 | `dashboard.contracts.ts` | `ditmawaSummarySchema` |
+| `dashboard.public.ts` | meneruskan ekspor atau tipe saja |
 | `dashboard.router.ts` | `dashboardRouter` |
 | `ditmawa-summary.ts` | `choosePeriod`, `eventState`, `readDitmawaSummary` |
 | `highlights.ts` | `readHighlights` |

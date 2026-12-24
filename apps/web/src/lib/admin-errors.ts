@@ -61,6 +61,7 @@ const MESSAGES: Record<string, string> = {
 		"Aspirasi ini sedang terbit. Tarik dulu sebelum mengubahnya.",
 	ASPIRASI_PENYUSUN_SAMA:
 		"Teks ini kamu yang menyusun, jadi pengelola lain yang menerbitkan.",
+	NOTIFIKASI_BELUM_SIAP: "Notifikasinya belum disiapkan di server.",
 	BROADCAST_ACCESS_DENIED: "Akun ini tidak berhak mengubahnya.",
 	BROADCAST_NOT_FOUND:
 		"Isinya tidak ditemukan atau sudah berakhir. Muat ulang halaman, ya.",

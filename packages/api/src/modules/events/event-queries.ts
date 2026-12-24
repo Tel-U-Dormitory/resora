@@ -9,6 +9,7 @@ import {
 	asc,
 	desc,
 	eq,
+	gt,
 	gte,
 	inArray,
 	isNotNull,
@@ -381,6 +382,37 @@ export async function listDuePublishedEvents(db: Db, now: Date) {
 				eq(events.status, "PUBLISHED"),
 				eq(events.visibility, "VISIBLE"),
 				lte(events.startsAt, now),
+			),
+		);
+}
+
+/** Undangan yang belum selesai dan baru terbit, segera mulai, atau sedang berjalan. */
+export function listReminderInvitations(
+	db: Db,
+	userIds: readonly string[],
+	window: { now: Date; publishedSince: Date; startsBefore: Date },
+) {
+	return db
+		.select({
+			userId: eventParticipants.userId,
+			id: events.id,
+			title: events.title,
+			startsAt: events.startsAt,
+			endsAt: events.endsAt,
+			publishedAt: events.publishedAt,
+		})
+		.from(eventParticipants)
+		.innerJoin(events, eq(events.id, eventParticipants.eventId))
+		.where(
+			and(
+				inArray(eventParticipants.userId, [...userIds]),
+				eq(events.status, "PUBLISHED"),
+				eq(events.visibility, "VISIBLE"),
+				gt(events.endsAt, window.now),
+				or(
+					gte(events.publishedAt, window.publishedSince),
+					lte(events.startsAt, window.startsBefore),
+				),
 			),
 		);
 }

@@ -225,6 +225,7 @@ Belum dipakai layar: `penilaian.createPeriod`, `penilaian.auditHistory`.
 | `penilaian-periods.service.ts` | `ensureActiveEvaluationPeriod`, `listEvaluationPeriods`, `createEvaluationPeriod`, `updateEvaluationPeriodConfig`, `setActiveEvaluationPeriod`, `getPenilaianCapabilities` |
 | `penilaian-policy.ts` | `isActiveValidSr`, `isActiveHcoMember`, `isKadepHco`, `isIntiMember`, `isStructuralKadep`, `canManagePeriodGovernance`, `canOpenEvaluationRevision`, `canManageRoutineEvaluation`, dan 14 lagi |
 | `penilaian-recap.service.ts` | `intiUserIdsFromRoster`, `loadLivePeriodComputation`, `getPeriodCompletenessStatus`, `lockEvaluationPeriod`, `finalizeEvaluationPeriod`, `openEvaluationRevision`, `correctEvaluationScore`, `listCorrectableScores`, dan 2 lagi |
+| `penilaian-reminder.ts` | `readPendingEvaluations` |
 | `penilaian-schedule.service.ts` | `listScheduledPeriodIds`, `reconcileScheduledPeriod`, `reconcileActivePeriod` |
 | `penilaian-schedule.ts` | `autoLockLastDay`, `nextScheduleAction` |
 | `penilaian-scoring.service.ts` | `hasEventEnded`, `loadCandidateEvents`, `syncAutoDerivedPeriodEvents`, `listCandidateEventsForPeriod`, `configurePeriodEvent`, `listMyEventEvaluationTasks`, `getEventEvaluationTaskForEvent`, `submitEventEvaluation`, dan 3 lagi |

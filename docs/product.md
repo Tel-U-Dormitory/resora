@@ -44,6 +44,7 @@ Sumber aturan di kode: server `packages/api/src/modules/identity/identity-policy
 | Nilai kinerja SR | [Penilaian](modules/penilaian/prd.md) |
 | Kegiatan untuk orang tanpa akun | [Peserta luar](modules/peserta-luar/prd.md) |
 | Pesan pengurus dan info aplikasi | [Inbox dan pengumuman](modules/kabar/prd.md) |
+| Kabar yang sampai ke HP | [Notifikasi](modules/notifikasi/prd.md) |
 | Cerita sehari-hari | [inDorm](modules/indorm/prd.md) |
 | Suara penghuni tanpa nama | [Aspirasi](modules/aspirasi/prd.md) |
 | Catatan pelanggaran | [Pelanggaran](modules/pelanggaran/prd.md) |
@@ -72,4 +73,4 @@ Sumber aturan di kode: server `packages/api/src/modules/identity/identity-policy
 
 ## Di luar cakupan
 
-SSO kampus, integrasi data kampus, pembayaran, dan notifikasi push.
+SSO kampus, integrasi data kampus, dan pembayaran.

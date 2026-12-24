@@ -1,6 +1,6 @@
 import type { Database } from "@resora/db";
 import { aspirations } from "@resora/db/schema/aspiration";
-import { and, count, desc, eq, gte } from "drizzle-orm";
+import { and, count, desc, eq, gte, sql } from "drizzle-orm";
 import type { z } from "zod";
 import {
 	ASPIRATION_CATEGORIES,
@@ -81,4 +81,16 @@ export async function readLatestPublishedAspiration(db: Database, since: Date) {
 	return row?.publishedAt
 		? { id: row.id, body: row.body ?? "", publishedAt: row.publishedAt }
 		: null;
+}
+
+/** Banyaknya aspirasi yang belum ditinjau; `fresh` yang masuk sejak `since`. */
+export async function countUnreviewedAspirations(db: Database, since: Date) {
+	const [row] = await db
+		.select({
+			total: count(),
+			fresh: sql<number>`count(*) FILTER (WHERE ${gte(aspirations.submittedAt, since)})::int`,
+		})
+		.from(aspirations)
+		.where(eq(aspirations.status, "MASUK"));
+	return row ?? { total: 0, fresh: 0 };
 }

@@ -4,7 +4,7 @@ import {
 	attendanceRecords,
 	attendanceSessions,
 } from "@resora/db/schema/attendance";
-import { and, count, desc, eq, gte, inArray } from "drizzle-orm";
+import { and, count, desc, eq, gte, inArray, ne } from "drizzle-orm";
 import { readEventSummaries } from "../events/events.public";
 import {
 	type LoadSidakMaximum,
@@ -100,4 +100,48 @@ export async function readLatestExcuseDecision(
 		reviewedAt: row.reviewedAt,
 		eventTitle: event?.title,
 	};
+}
+
+/** "kegiatan:pengguna" yang tidak perlu diingatkan scan: sudah tercatat, atau mengajukan izin tidak hadir. */
+export async function readSettledAttendance(
+	db: Database,
+	userIds: readonly string[],
+	eventIds: readonly string[],
+) {
+	if (!userIds.length || !eventIds.length) return new Set<string>();
+	const [records, excuses] = await Promise.all([
+		db
+			.select({
+				eventId: attendanceSessions.internalEventId,
+				userId: attendanceRecords.userId,
+			})
+			.from(attendanceRecords)
+			.innerJoin(
+				attendanceSessions,
+				eq(attendanceSessions.id, attendanceRecords.sessionId),
+			)
+			.where(
+				and(
+					inArray(attendanceRecords.userId, [...userIds]),
+					inArray(attendanceSessions.internalEventId, [...eventIds]),
+				),
+			),
+		db
+			.select({
+				eventId: attendanceExcuseRequests.eventId,
+				userId: attendanceExcuseRequests.userId,
+			})
+			.from(attendanceExcuseRequests)
+			.where(
+				and(
+					inArray(attendanceExcuseRequests.userId, [...userIds]),
+					inArray(attendanceExcuseRequests.eventId, [...eventIds]),
+					inArray(attendanceExcuseRequests.status, ["PENDING", "APPROVED"]),
+					ne(attendanceExcuseRequests.excuseKind, "LATE_EXCUSED"),
+				),
+			),
+	]);
+	return new Set(
+		[...records, ...excuses].map((row) => `${row.eventId}:${row.userId}`),
+	);
 }

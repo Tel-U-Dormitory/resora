@@ -83,7 +83,7 @@ Diisi `pnpm run context`. Jangan disunting tangan.
 
 | Berkas | Yang diekspor |
 | --- | --- |
-| `dt-directory.ts` | `readActiveDtDirectory`, `getAllDtUserIds` |
+| `dt-directory.ts` | `readActiveDtDirectory`, `getAllDtUserIds`, `countCandidates` |
 | `dt.contracts.ts` | `dtState`, `memberIdSchema`, `memberReasonSchema`, `saveCandidateSchema`, `assignMemberSchema`, `extendMemberSchema` |
 | `dt.public.ts` | `getActiveDtDirectory`, `getActiveDtCandidate` |
 | `dt.service.ts` | `listMembers`, `ownMembership`, `readMemberBuildings`, `saveCandidate`, `activateMember`, `rejectCandidate`, `assignMember`, `extendMember`, dan 4 lagi |

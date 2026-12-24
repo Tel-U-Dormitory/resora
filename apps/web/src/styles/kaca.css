@@ -1619,6 +1619,23 @@ input[type="search"] {
 	line-height: 1.65;
 	white-space: pre-line;
 }
+.k-tautan-teks {
+	font-weight: 600;
+	color: var(--rs-brand-ink);
+	text-decoration: underline;
+	text-underline-offset: 0.2em;
+}
+[data-sonner-toast].k-notif {
+	align-items: flex-start;
+	font-family: var(--rs-font-sans);
+}
+.k-notif [data-title] {
+	font-weight: 700;
+}
+.k-notif [data-icon] {
+	width: 2.75rem;
+	height: 2.75rem;
+}
 .k-tautan-isi {
 	display: inline-flex;
 	gap: 0.5rem;

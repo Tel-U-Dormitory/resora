@@ -8,6 +8,8 @@ Status: selesai dan dipakai layar 3.1.0. Kebutuhannya ada di [PRD](prd.md).
 - Aktif atau riwayat dihitung dari waktu berakhirnya, jadi tidak butuh tugas berkala.
 - Rute `/inbox` dan `/pengumuman` memakai komponen yang sama, dengan kanal dari `apps/web/src/features/broadcast/kanal.ts`.
 - Tanda belum dibaca disimpan di perangkat lewat `apps/web/src/lib/tanda-baca.ts`, dipisah per akun.
+- Alamat di isi kabar dijadikan tautan dengan `linkify-react`.
+- Kabar baru dikirim ke perangkat oleh [modul notifikasi](../notifikasi/implementasi.md).
 - Modul penilaian menerbitkan pengingat lewat `broadcast.public.ts`.
 
 ## Keputusan teknis
@@ -19,7 +21,6 @@ Status: selesai dan dipakai layar 3.1.0. Kebutuhannya ada di [PRD](prd.md).
 ## Keterbatasan
 
 - Berpindah HP membuat kabar tampak belum dibaca lagi.
-- Tidak ada pemberitahuan ke perangkat saat kabar baru terbit.
 
 ## Mengubah dan menguji
 
@@ -71,7 +72,7 @@ Diisi `pnpm run context`. Jangan disunting tangan.
 | Berkas | Yang diekspor |
 | --- | --- |
 | `broadcast.contracts.ts` | `BROADCAST_CHANNELS`, `listBroadcastsSchema`, `createBroadcastSchema`, `updateBroadcastSchema`, `broadcastIdSchema` |
-| `broadcast.public.ts` | `readLatestSystemNotice` |
+| `broadcast.public.ts` | `readLatestSystemNotice`, `listFreshBroadcasts` |
 | `broadcast.router.ts` | `broadcastRouter` |
 | `broadcast.service.ts` | `isBroadcastActive`, `listBroadcasts`, `createBroadcast`, `updateBroadcast`, `archiveBroadcast`, `createSystemBroadcast` |
 

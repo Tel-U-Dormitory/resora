@@ -1,6 +1,6 @@
 import type { Database, DatabaseTransaction } from "@resora/db";
 import { dtMemberships } from "@resora/db/schema/dt";
-import { and, eq, gte, lte, sql } from "drizzle-orm";
+import { and, count, eq, gte, lte, sql } from "drizzle-orm";
 import { getActiveBuildings, getDtAccounts } from "../identity/identity.public";
 
 export type ActiveDtCandidate = {
@@ -78,4 +78,16 @@ export async function getAllDtUserIds(
 		.select({ userId: dtMemberships.userId })
 		.from(dtMemberships);
 	return new Set(rows.map((r) => r.userId));
+}
+
+/** Banyaknya calon yang menunggu keputusan; `fresh` yang didaftarkan sejak `since`. */
+export async function countCandidates(db: Database, since: Date) {
+	const [row] = await db
+		.select({
+			total: count(),
+			fresh: sql<number>`count(*) FILTER (WHERE ${gte(dtMemberships.createdAt, since)})::int`,
+		})
+		.from(dtMemberships)
+		.where(eq(dtMemberships.status, "CANDIDATE"));
+	return row ?? { total: 0, fresh: 0 };
 }

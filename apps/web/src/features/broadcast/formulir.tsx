@@ -6,7 +6,11 @@ import { Sheet } from "@resora/ui/components/sheet";
 import { useKembali } from "@resora/ui/hooks/use-kembali";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import * as React from "react";
-import { TautanKabar, waktuPenuh } from "@/components/pola/kabar-teks";
+import {
+	TautanKabar,
+	TeksBertaut,
+	waktuPenuh,
+} from "@/components/pola/kabar-teks";
 import type { KabarTerbit, Kanal } from "@/features/broadcast/kanal";
 import { adminErrorMessage } from "@/lib/admin-errors";
 import { trpc } from "@/utils/trpc";
@@ -182,7 +186,9 @@ export function FormulirKabar({
 						<h3 className="rs-text-card-title k-isi-judul">
 							{nilai.judul.trim()}
 						</h3>
-						<p className="rs-text-body k-isi-teks">{nilai.isi.trim()}</p>
+						<p className="rs-text-body k-isi-teks">
+							<TeksBertaut>{nilai.isi.trim()}</TeksBertaut>
+						</p>
 						{nilai.tautan.trim() && (
 							<TautanKabar tautan={nilai.tautan.trim()} mati />
 						)}

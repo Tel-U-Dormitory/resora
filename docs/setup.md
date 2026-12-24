@@ -46,6 +46,7 @@ Semuanya boleh dibiarkan sesuai contoh untuk pengembangan lokal.
 | `AUTH_PERF_DIAGNOSTICS_ENABLED` | Catatan lama waktu permintaan |
 | `AUTH_PROXY_SECRET`, `AUTH_PROXY_MODE` | Bukti permintaan datang dari proxy. Wajib di produksi |
 | `PASSWORD_RESET_EMAIL_ENABLED`, `SMTP_USER`, `SMTP_PASS`, `SMTP_PORT` | Email lupa sandi |
+| `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` | Notifikasi perangkat. Kosong berarti fiturnya mati. Buat sepasang dengan `pnpm --filter @resora/api exec web-push generate-vapid-keys` |
 | `DATABASE_BACKUP_ENABLED` | Unduhan cadangan oleh superadmin |
 
 | Variabel web | Guna |

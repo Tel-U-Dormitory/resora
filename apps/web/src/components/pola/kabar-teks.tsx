@@ -1,6 +1,7 @@
 "use client";
 
 import { ArrowRight, ArrowSquareOut } from "@phosphor-icons/react";
+import Linkify from "linkify-react";
 import * as React from "react";
 
 const TANGGAL = {
@@ -62,5 +63,21 @@ export function TautanKabar({
 		>
 			{isi}
 		</a>
+	);
+}
+
+/** Teks polos yang alamat webnya bisa diketuk. */
+export function TeksBertaut({ children }: { children: string }) {
+	return (
+		<Linkify
+			options={{
+				defaultProtocol: "https",
+				target: "_blank",
+				rel: "noopener noreferrer",
+				className: "k-tautan-teks",
+			}}
+		>
+			{children}
+		</Linkify>
 	);
 }
