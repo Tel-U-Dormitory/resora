@@ -313,7 +313,6 @@ function KelolaDt() {
 								label="Gedung"
 								value={gedung}
 								onChange={(e) => setGedung(e.target.value)}
-								placeholder="Semua gedung"
 								options={[
 									{ value: "", label: "Semua gedung" },
 									...PILIHAN_GEDUNG,

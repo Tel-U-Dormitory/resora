@@ -129,7 +129,6 @@ export function HalamanResetPassword() {
 							label="Password baru"
 							type="password"
 							autoComplete="new-password"
-							placeholder="Password baru"
 							value={newPassword}
 							onChange={setNewPassword}
 							minLength={MIN_PASSWORD_LENGTH}
@@ -142,7 +141,6 @@ export function HalamanResetPassword() {
 							label="Konfirmasi password baru"
 							type="password"
 							autoComplete="new-password"
-							placeholder="Konfirmasi password baru"
 							value={confirmPassword}
 							onChange={setConfirmPassword}
 							minLength={MIN_PASSWORD_LENGTH}

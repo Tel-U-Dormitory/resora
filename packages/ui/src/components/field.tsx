@@ -20,6 +20,9 @@ export interface FieldProps {
 	required?: boolean;
 	disabled?: boolean;
 	readOnly?: boolean;
+	/** Isian selain teks (pilihan, tanggal, jam): benar bila sudah ada nilainya. */
+	terisi?: boolean;
+	multiline?: boolean;
 	className?: string;
 	children?: React.ReactNode;
 }
@@ -60,7 +63,6 @@ export interface SelectFieldProps {
 	value?: string;
 	/** Bentuk event dipertahankan agar pemakai lama tetap `e.target.value`. */
 	onChange?: (event: { target: { value: string } }) => void;
-	placeholder?: string;
 	helper?: string;
 	error?: string;
 	required?: boolean;
@@ -87,7 +89,7 @@ const fieldControlShell = cva(
 			},
 			multiline: {
 				true: "min-h-24 items-start py-3",
-				false: "h-12 min-h-12",
+				false: "h-14 min-h-14",
 			},
 		},
 		defaultVariants: {
@@ -97,6 +99,10 @@ const fieldControlShell = cva(
 	},
 );
 
+/**
+ * Kerangka isian. Labelnya di dalam isian, lalu mengapung saat difokus atau terisi
+ * (`.k-apung` di `kaca.css`). Isian teks wajib punya `placeholder`, walau satu spasi.
+ */
 export function Field({
 	id,
 	name,
@@ -109,6 +115,8 @@ export function Field({
 	required,
 	disabled,
 	readOnly,
+	terisi,
+	multiline = false,
 	className,
 	children,
 }: FieldProps) {
@@ -127,21 +135,7 @@ export function Field({
 			disabled={disabled}
 			className={cn("flex w-full flex-col gap-1.5", className)}
 		>
-			<BaseField.Label
-				htmlFor={id}
-				className="rs-text-label text-[var(--rs-ink)]"
-			>
-				{label}
-				{required && (
-					<span
-						className="ml-0.5 text-[var(--rs-danger-ink)]"
-						aria-hidden="true"
-					>
-						*
-					</span>
-				)}
-			</BaseField.Label>
-			<div className={fieldControlShell({ state: shellState })}>
+			<div className={fieldControlShell({ state: shellState, multiline })}>
 				{leadingIcon && (
 					<span
 						className="inline-flex shrink-0 items-center text-[var(--rs-ink-muted)]"
@@ -150,7 +144,20 @@ export function Field({
 						{leadingIcon}
 					</span>
 				)}
-				{children}
+				<span className="k-apung" data-terisi={terisi || undefined}>
+					{children}
+					<BaseField.Label htmlFor={id} className="rs-text-body">
+						{label}
+						{required && (
+							<span
+								className="ml-0.5 text-[var(--rs-danger-ink)]"
+								aria-hidden="true"
+							>
+								*
+							</span>
+						)}
+					</BaseField.Label>
+				</span>
 				{trailing && (
 					<span className="inline-flex shrink-0 items-center text-[var(--rs-ink-muted)]">
 						{trailing}
@@ -240,6 +247,8 @@ export function TextField({
 			required={required}
 			disabled={disabled}
 			readOnly={readOnly}
+			// Peramban selalu menampilkan pola tanggalnya, jadi labelnya tetap di atas.
+			terisi={/^(date|time|month|week)/.test(inputProps.type ?? "")}
 			className={className}
 		>
 			<BaseField.Control
@@ -250,11 +259,11 @@ export function TextField({
 				readOnly={readOnly}
 				aria-invalid={Boolean(error) || undefined}
 				className={cn(
-					"rs-text-body w-full min-w-0 bg-transparent text-[var(--rs-field-fg)]",
-					"placeholder:text-[var(--rs-field-placeholder)] focus:outline-none",
+					"rs-text-body size-full min-w-0 bg-transparent text-[var(--rs-field-fg)] focus:outline-none",
 					inputClassName,
 				)}
 				{...inputProps}
+				placeholder={inputProps.placeholder ?? " "}
 			/>
 		</Field>
 	);
@@ -277,83 +286,35 @@ export function TextAreaField({
 	// Tanpa id eksplisit, label tetap terhubung ke textarea (aksesibilitas).
 	const autoId = React.useId();
 	const id = idProp ?? autoId;
-	const shellState = disabled
-		? "disabled"
-		: readOnly
-			? "readonly"
-			: error
-				? "error"
-				: "default";
-	useFokusGalat(error);
 	return (
-		<BaseField.Root
+		<Field
+			id={id}
 			name={name}
-			invalid={Boolean(error)}
+			label={label}
+			helper={helper}
+			error={error}
+			counter={counter}
+			required={required}
 			disabled={disabled}
-			className={cn("flex w-full flex-col gap-1.5", className)}
+			readOnly={readOnly}
+			className={className}
+			multiline
 		>
-			<BaseField.Label
-				htmlFor={id}
-				className="rs-text-label text-[var(--rs-ink)]"
-			>
-				{label}
-				{required && (
-					<span
-						className="ml-0.5 text-[var(--rs-danger-ink)]"
-						aria-hidden="true"
-					>
-						*
-					</span>
+			<textarea
+				id={id}
+				name={name}
+				required={required}
+				disabled={disabled}
+				readOnly={readOnly}
+				aria-invalid={Boolean(error) || undefined}
+				className={cn(
+					"rs-text-body w-full min-w-0 resize-y bg-transparent text-[var(--rs-field-fg)] focus:outline-none",
+					textareaClassName,
 				)}
-			</BaseField.Label>
-			<div
-				className={fieldControlShell({ state: shellState, multiline: true })}
-			>
-				<textarea
-					id={id}
-					name={name}
-					required={required}
-					disabled={disabled}
-					readOnly={readOnly}
-					aria-invalid={Boolean(error) || undefined}
-					className={cn(
-						"rs-text-body w-full min-w-0 resize-y bg-transparent text-[var(--rs-field-fg)]",
-						"placeholder:text-[var(--rs-field-placeholder)] focus:outline-none",
-						textareaClassName,
-					)}
-					{...textareaProps}
-				/>
-			</div>
-			{(error || helper || counter) && (
-				<div className="flex items-start justify-between gap-2">
-					{error ? (
-						<BaseField.Error
-							match
-							className="rs-text-meta inline-flex items-center gap-1 text-[var(--rs-danger-ink)]"
-						>
-							<Warning
-								size={14}
-								weight="fill"
-								className="shrink-0"
-								aria-hidden="true"
-							/>
-							<span>{error}</span>
-						</BaseField.Error>
-					) : helper ? (
-						<BaseField.Description className="rs-text-meta text-[var(--rs-ink-subtle)]">
-							{helper}
-						</BaseField.Description>
-					) : (
-						<span />
-					)}
-					{counter && (
-						<span className="rs-text-meta rs-tabular shrink-0 text-[var(--rs-ink-subtle)]">
-							{counter}
-						</span>
-					)}
-				</div>
-			)}
-		</BaseField.Root>
+				{...textareaProps}
+				placeholder={textareaProps.placeholder ?? " "}
+			/>
+		</Field>
 	);
 }
 
@@ -365,7 +326,6 @@ export function SelectField({
 	options,
 	value,
 	onChange,
-	placeholder = "Pilih…",
 	helper,
 	error,
 	required,
@@ -374,6 +334,8 @@ export function SelectField({
 }: SelectFieldProps) {
 	const autoId = React.useId();
 	const id = idProp ?? autoId;
+	// Pilihan bernilai kosong ("Semua gedung") tetap sebuah pilihan, jadi ditampilkan.
+	const terpilih = options.find((o) => o.value === (value ?? ""));
 	const items = options.map((o) => ({ value: o.value, label: o.label }));
 	return (
 		<Field
@@ -384,11 +346,12 @@ export function SelectField({
 			error={error}
 			required={required}
 			disabled={disabled}
+			terisi={Boolean(terpilih)}
 			className={className}
 		>
 			<BaseSelect.Root
 				items={items}
-				value={value === "" ? null : (value ?? null)}
+				value={terpilih?.value ?? null}
 				onValueChange={(next) =>
 					onChange?.({ target: { value: (next as string | null) ?? "" } })
 				}
@@ -400,8 +363,9 @@ export function SelectField({
 					aria-invalid={Boolean(error) || undefined}
 					className="rs-text-body flex h-full w-full min-w-0 cursor-pointer items-center justify-between gap-2 bg-transparent text-left text-[var(--rs-field-fg)] focus:outline-none"
 				>
-					<BaseSelect.Value placeholder={placeholder} className="truncate" />
-					<BaseSelect.Icon className="text-[var(--rs-ink-muted)]">
+					<BaseSelect.Value className="truncate" />
+					{/* Meniadakan jarak atas untuk label, supaya panahnya tetap di tengah. */}
+					<BaseSelect.Icon className="-mt-[1.125rem] shrink-0 text-[var(--rs-ink-muted)]">
 						<CaretDown size={16} weight="bold" aria-hidden="true" />
 					</BaseSelect.Icon>
 				</BaseSelect.Trigger>

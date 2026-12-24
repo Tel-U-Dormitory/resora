@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
 import { Suspense } from "react";
 import { JudulHalaman } from "@/components/judul-halaman";
+import { LayarPembuka } from "@/components/layar-pembuka";
 import { Providers } from "@/components/providers";
 import { ShellHost } from "@/components/shell-host";
 import { PenghubungNavigasi } from "@/lib/navigasi";
@@ -33,8 +34,8 @@ export const viewport: Viewport = {
 	themeColor: "#fdf1ef",
 };
 
-/** Dijalankan sebelum layar digambar supaya tema gelap tidak berkedip putih dulu. */
-const TEMA_AWAL = `try{var t=localStorage.getItem("resora-theme");if(t==="dark"||(t==="system"&&matchMedia("(prefers-color-scheme: dark)").matches)){var r=document.documentElement;r.classList.add("dark");r.dataset.theme="dark"}}catch(e){}`;
+/** Dijalankan sebelum layar digambar supaya tema gelap dan layar pembuka yang sudah lewat tidak berkedip dulu. */
+const SKRIP_AWAL = `try{var t=localStorage.getItem("resora-theme");if(t==="dark"||(t==="system"&&matchMedia("(prefers-color-scheme: dark)").matches)){var r=document.documentElement;r.classList.add("dark");r.dataset.theme="dark"}if(location.pathname!=="/"&&sessionStorage.getItem("resora-pembuka"))document.documentElement.dataset.pembuka="lewat"}catch(e){}`;
 
 export default function RootLayout({
 	children,
@@ -49,9 +50,10 @@ export default function RootLayout({
 		>
 			<body>
 				{/* biome-ignore lint/security/noDangerouslySetInnerHtml: skrip tetap, tanpa masukan pengguna */}
-				<script dangerouslySetInnerHTML={{ __html: TEMA_AWAL }} />
+				<script dangerouslySetInnerHTML={{ __html: SKRIP_AWAL }} />
 				<div id="aplikasi">
 					<Providers>
+						<LayarPembuka />
 						<PenghubungNavigasi />
 						<Suspense>
 							<ShellHost>

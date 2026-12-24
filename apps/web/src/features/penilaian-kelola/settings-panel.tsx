@@ -339,7 +339,7 @@ export function SettingsPanel({ period, section }: SettingsPanelProps) {
 							onSubmit={(e) => void handleSaveConfig(e)}
 							className="flex flex-col gap-4"
 						>
-							<div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+							<div className="grid gap-3 sm:grid-cols-3 min-[25rem]:grid-cols-2">
 								<TextField
 									id="weight-annual"
 									label="Event Tahunan (%)"
@@ -397,7 +397,8 @@ export function SettingsPanel({ period, section }: SettingsPanelProps) {
 								/>
 								<TextField
 									id="perf-threshold"
-									label="Ambang kinerja (opsional)"
+									label="Ambang kinerja"
+									helper="Opsional"
 									type="number"
 									min={0}
 									max={1000}

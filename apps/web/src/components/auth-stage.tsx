@@ -16,7 +16,6 @@ export interface AuthPillInputProps {
 	label: string;
 	type?: "text" | "email" | "password";
 	autoComplete?: string;
-	placeholder: string;
 	value: string;
 	onChange: (value: string) => void;
 	icon: React.ReactNode;
@@ -110,7 +109,8 @@ export function AuthStage({ ariaLabel, children }: AuthStageProps) {
 }
 
 /**
- * Pill-shaped authentication input matching the RESORA login design system.
+ * Isian berbentuk pil untuk halaman akun. Labelnya mengapung ke atas saat isian
+ * difokus atau terisi; `placeholder` satu spasi dipakai CSS untuk tahu isiannya kosong.
  */
 export function AuthPillInput({
 	id,
@@ -118,7 +118,6 @@ export function AuthPillInput({
 	label,
 	type = "text",
 	autoComplete,
-	placeholder,
 	value,
 	onChange,
 	icon,
@@ -130,25 +129,27 @@ export function AuthPillInput({
 	const resolvedType = showToggle ? (revealed ? "text" : "password") : type;
 	return (
 		<div>
-			<label htmlFor={id} className="sr-only">
-				{label}
-			</label>
-			<div className="k-isian flex h-12.5 items-center gap-2.5 rounded-rs-full border border-[var(--rs-line-strong)] bg-[var(--rs-field-bg)] pr-2 pl-4.5 text-[var(--rs-ink-muted)] transition-[border-color,box-shadow] duration-[var(--rs-dur-fast)] focus-within:border-[var(--rs-brand)] focus-within:ring-2 focus-within:ring-[var(--rs-brand-tint-2)]">
+			<div className="k-isian flex h-14 items-center gap-2.5 rounded-rs-full border border-[var(--rs-line-strong)] bg-[var(--rs-field-bg)] pr-2 pl-4.5 text-[var(--rs-ink-muted)] transition-[border-color,box-shadow] duration-[var(--rs-dur-fast)] focus-within:border-[var(--rs-brand)] focus-within:ring-2 focus-within:ring-[var(--rs-brand-tint-2)]">
 				<span aria-hidden="true" className="inline-flex shrink-0">
 					{icon}
 				</span>
-				<input
-					id={id}
-					name={name}
-					type={resolvedType}
-					autoComplete={autoComplete}
-					placeholder={placeholder}
-					value={value}
-					onChange={(event) => onChange(event.target.value)}
-					required={required}
-					minLength={minLength}
-					className="rs-text-body h-full min-w-0 flex-1 bg-transparent text-[var(--rs-ink)] placeholder:text-[var(--rs-field-placeholder)] focus:outline-none"
-				/>
+				<span className="k-apung">
+					<input
+						id={id}
+						name={name}
+						type={resolvedType}
+						autoComplete={autoComplete}
+						placeholder=" "
+						value={value}
+						onChange={(event) => onChange(event.target.value)}
+						required={required}
+						minLength={minLength}
+						className="rs-text-body size-full bg-transparent text-[var(--rs-ink)] focus:outline-none"
+					/>
+					<label htmlFor={id} className="rs-text-body">
+						{label}
+					</label>
+				</span>
 				{showToggle && (
 					<button
 						type="button"

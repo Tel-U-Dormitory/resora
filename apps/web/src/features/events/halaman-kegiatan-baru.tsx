@@ -1,8 +1,8 @@
 "use client";
 
-import { SkeletonRow } from "@resora/ui/components/skeleton";
 import { useSearchParams } from "next/navigation";
 import * as React from "react";
+import { LayarMuat } from "@/components/layar-pembuka";
 import { useAccess } from "@/components/providers";
 import { RouteGuard } from "@/components/route-guard";
 import { EventWizard } from "@/features/events/public";
@@ -24,7 +24,7 @@ function BuatKegiatanContent() {
 
 export function HalamanKegiatanBaru() {
 	return (
-		<React.Suspense fallback={<SkeletonRow />}>
+		<React.Suspense fallback={<LayarMuat />}>
 			<BuatKegiatanContent />
 		</React.Suspense>
 	);

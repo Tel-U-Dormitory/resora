@@ -624,7 +624,6 @@ export function AccountAdminPage({
 				<SelectField
 					id="assign-period"
 					label="Periode"
-					placeholder="Pilih periode"
 					value={periodId}
 					onChange={(e) => setPeriodId(e.target.value)}
 					options={(periods.data ?? []).map((p) => ({

@@ -435,7 +435,8 @@ export function GovernancePanel({
 					</div>
 					<TextAreaField
 						id="corr-reason"
-						label="Alasan koreksi (wajib, min. 3 karakter)"
+						label="Alasan koreksi (wajib)"
+						helper="Minimal 3 karakter."
 						rows={3}
 						value={correctReason}
 						onChange={(e) => setCorrectReason(e.target.value)}

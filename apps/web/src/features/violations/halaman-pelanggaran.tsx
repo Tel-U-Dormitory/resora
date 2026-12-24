@@ -191,7 +191,6 @@ function Pelanggaran() {
 								label="Jenis"
 								value={saring.jenis}
 								onChange={aturSaring("jenis")}
-								placeholder="Semua jenis"
 								options={[
 									{ value: "", label: "Semua jenis" },
 									...PILIHAN_JENIS.map(({ value, label }) => ({
@@ -204,7 +203,6 @@ function Pelanggaran() {
 								label="Gedung"
 								value={saring.gedung}
 								onChange={aturSaring("gedung")}
-								placeholder="Semua gedung"
 								options={[
 									{ value: "", label: "Semua gedung" },
 									...PILIHAN_GEDUNG,
@@ -214,7 +212,6 @@ function Pelanggaran() {
 								label="Pelapor"
 								value={saring.pelapor}
 								onChange={aturSaring("pelapor")}
-								placeholder="Semua SR"
 								options={[
 									{ value: "", label: "Semua SR" },
 									{ value: "saya", label: "Saya sendiri" },

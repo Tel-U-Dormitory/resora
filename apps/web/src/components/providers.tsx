@@ -34,7 +34,7 @@ interface SessionContextValue {
 	isLoading: boolean;
 	/** Sesi belum diketahui karena server tidak terjangkau; bukan berarti sudah keluar. */
 	terputus: boolean;
-	refetch: () => Promise<unknown>;
+	refetch: () => Promise<{ data?: ResolvedAccess["session"] }>;
 }
 
 const ThemeContext = React.createContext<ThemeContextValue>({
@@ -242,7 +242,7 @@ const SessionContext = React.createContext<SessionContextValue>({
 	access: resolveAccess(null),
 	isLoading: true,
 	terputus: false,
-	refetch: async () => undefined,
+	refetch: async () => ({}),
 });
 
 function SessionProvider({ children }: { children: React.ReactNode }) {

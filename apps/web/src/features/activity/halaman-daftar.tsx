@@ -5,11 +5,11 @@ import { Button } from "@resora/ui/components/button";
 import { Card } from "@resora/ui/components/card";
 import { EmptyState } from "@resora/ui/components/empty-state";
 import { ErrorState } from "@resora/ui/components/error-state";
-import { SkeletonRow } from "@resora/ui/components/skeleton";
 import { StatusDot } from "@resora/ui/components/status-dot";
 import { useQuery } from "@tanstack/react-query";
 import { useParams } from "next/navigation";
 import * as React from "react";
+import { LayarMuat } from "@/components/layar-pembuka";
 import { useAksi } from "@/components/pola/lapor";
 import { hariJam, STATUS } from "@/features/activity/bagian";
 import type { NilaiPeserta, SalahPeserta } from "@/features/activity/isian";
@@ -93,15 +93,11 @@ export function HalamanDaftar() {
 		if (!hasil) return;
 		router.replace(`/tiket/${hasil.id}`);
 	}
-	if (query.isLoading || query.isError || !k)
+	if (query.isLoading) return <LayarMuat />;
+	if (query.isError || !k)
 		return (
 			<HalamanPublik testId="screen-TMU-02">
-				{query.isLoading ? (
-					<Card>
-						<SkeletonRow />
-						<SkeletonRow />
-					</Card>
-				) : query.isError ? (
+				{query.isError ? (
 					<ErrorState onRetry={() => query.refetch()} />
 				) : (
 					<EmptyState

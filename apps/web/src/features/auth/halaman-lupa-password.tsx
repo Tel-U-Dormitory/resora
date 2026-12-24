@@ -77,10 +77,9 @@ export function HalamanLupaPassword() {
 					<AuthPillInput
 						id="forgot-email"
 						name="email"
-						label="Email"
+						label="Email akun RESORA"
 						type="email"
 						autoComplete="email"
-						placeholder="Email akun RESORA"
 						value={email}
 						onChange={setEmail}
 						icon={<EnvelopeSimple size={18} weight="bold" />}

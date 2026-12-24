@@ -35,9 +35,11 @@ interface SpringScalar {
 	v: number;
 }
 
-const HOLD_DELAY_MS = 100;
+/** Di atas lama ketukan jari biasa (80–150 ms), supaya ketukan tidak ikut mengangkat lensa. */
+const HOLD_DELAY_MS = 200;
 
-const DRAG_THRESHOLD_PX = 4;
+/** Jari dan kursor selalu bergeser sedikit saat mengetuk. */
+const DRAG_THRESHOLD_PX = 10;
 
 const PAD_X = 28;
 
@@ -71,7 +73,7 @@ function stepSpring(
  * - Horizontal (`axis="x"`): BottomNav + every Segmented control across the app
  * - Vertical (`axis="y"`): Desktop Rail navigation
  *
- * Hold (>=100ms) or drag (>=4px) lifts a crystal-clear refractive droplet canvas
+ * Hold (>=200ms) or drag (>=10px) lifts a crystal-clear refractive droplet canvas
  * (z-30, padded 28px outside host so it bulges above/below the bar) that refracts,
  * magnifies, and chromatically disperses the live icons & text underneath it,
  * tracks finger/pointer with damped spring physics, and snaps to the nearest tab on release.
@@ -101,6 +103,9 @@ export function useLiquidGlassDrag({
 	const [previewId, setPreviewId] = React.useState<string | null>(null);
 	const [fallbackPos, setFallbackPos] = React.useState<PillBounds | null>(null);
 	const suppressClickRef = React.useRef(false);
+	const suppressTimerRef = React.useRef<number | undefined>(undefined);
+	/** Naik tiap lensa diangkat atau dibatalkan; tangkapan layar yang telat diabaikan. */
+	const liftTokenRef = React.useRef(0);
 	const backdropCanvasRef = React.useRef<HTMLCanvasElement | null>(null);
 	const rafRef = React.useRef<number | null>(null);
 	const lastFrameRef = React.useRef<number>(0);
@@ -166,7 +171,15 @@ export function useLiquidGlassDrag({
 	useIsomorphicLayoutEffect(() => {
 		const update = () => {
 			const b = measureItemBounds(activeId);
-			if (b) setPillBounds(b);
+			if (!b) return;
+			setPillBounds(b);
+			// Pilihan berganti selagi lensa mendarat: belokkan, jangan mendarat di tab lama.
+			const sp = springRef.current;
+			if (!sp.active || sp.dragging) return;
+			sp.targetCx = b.left + b.width / 2;
+			sp.targetCy = b.top + b.height / 2;
+			sp.targetHw = b.width / 2;
+			sp.targetHh = b.height / 2;
 		};
 		update();
 		const raf = window.requestAnimationFrame(update);
@@ -236,6 +249,19 @@ export function useLiquidGlassDrag({
 		},
 		[activeId, axis, ids, measureItemBounds],
 	);
+	/** Turunkan lensa seketika; pil biasa melanjutkan geraknya sendiri. */
+	const dropLens = React.useCallback(() => {
+		stopLoop();
+		liftTokenRef.current++;
+		const sp = springRef.current;
+		sp.active = false;
+		sp.dragging = false;
+		sp.targetLift = 0;
+		markLensReady(false);
+		setIsLensActive(false);
+		setPreviewId(null);
+		setFallbackPos(null);
+	}, [markLensReady, stopLoop]);
 	const runAnimationLoop = React.useCallback(() => {
 		stopLoop();
 		lastFrameRef.current = performance.now();
@@ -365,11 +391,14 @@ export function useLiquidGlassDrag({
 			const sp = springRef.current;
 			const hw = startBounds.width / 2;
 			const hh = startBounds.height / 2;
-			sp.cx = { x: startBounds.left + hw, v: 0 };
-			sp.cy = { x: startBounds.top + hh, v: 0 };
-			sp.hw = { x: hw, v: 0 };
-			sp.hh = { x: hh, v: 0 };
-			sp.lift = { x: 0.05, v: 2.5 };
+			// Lensa yang masih mendarat diangkat lagi dari tempatnya sekarang.
+			if (!lensReadyRef.current) {
+				sp.cx = { x: startBounds.left + hw, v: 0 };
+				sp.cy = { x: startBounds.top + hh, v: 0 };
+				sp.hw = { x: hw, v: 0 };
+				sp.hh = { x: hh, v: 0 };
+				sp.lift = { x: 0.05, v: 2.5 };
+			}
 			sp.targetLift = 1;
 			sp.dragging = true;
 			sp.active = true;
@@ -378,22 +407,19 @@ export function useLiquidGlassDrag({
 			const engine = getLiquidGlassEngine();
 			if (engine) {
 				const dpr = Math.min(2, window.devicePixelRatio || 1);
+				const token = ++liftTokenRef.current;
 				// Capture after React commits lens-active state so active rail/tab colors normalize
 				window.requestAnimationFrame(() => {
-					if (!springRef.current.active) return;
+					if (token !== liftTokenRef.current) return;
 					captureHostBackdrop(host, PAD_X, PAD_Y, dpr)
 						.then((captured) => {
+							if (token !== liftTokenRef.current) return;
 							backdropCanvasRef.current = captured;
-							if (springRef.current.active) runAnimationLoop();
+							runAnimationLoop();
 						})
 						.catch(() => {
 							// Tangkapan gagal: jangan biarkan lensa menggantung tak terlihat.
-							springRef.current.active = false;
-							springRef.current.dragging = false;
-							springRef.current.targetLift = 0;
-							markLensReady(false);
-							setIsLensActive(false);
-							setPreviewId(null);
+							if (token === liftTokenRef.current) dropLens();
 						});
 				});
 			}
@@ -402,13 +428,15 @@ export function useLiquidGlassDrag({
 			activeId,
 			measureItemBounds,
 			pillBounds,
-			markLensReady,
+			dropLens,
 			runAnimationLoop,
 			updateTargetFromPointer,
 		],
 	);
 	const onPointerDown = (event: React.PointerEvent<HTMLDivElement>) => {
 		if (event.button !== 0 && event.pointerType === "mouse") return;
+		// Sentuhan baru selalu sah, walau lensa sebelumnya baru saja dilepas.
+		suppressClickRef.current = false;
 		if (isLiteModeActive() || prefersReducedMotion()) return;
 		const host = trackRef.current;
 		if (!host) return;
@@ -494,7 +522,8 @@ export function useLiquidGlassDrag({
 			}
 			sp.targetLift = 0;
 			suppressClickRef.current = true;
-			window.setTimeout(() => {
+			window.clearTimeout(suppressTimerRef.current);
+			suppressTimerRef.current = window.setTimeout(() => {
 				suppressClickRef.current = false;
 			}, 160);
 			const targetEl = itemRefs.current[targetId];
@@ -510,14 +539,8 @@ export function useLiquidGlassDrag({
 		}
 		// onLepas: pemanggil melanjutkan geraknya sendiri dari titik lensa dilepas.
 		onLepas?.(sp.cx.x);
-		if (onLepas || !getLiquidGlassEngine()) {
-			stopLoop();
-			sp.active = false;
-			markLensReady(false);
-			setIsLensActive(false);
-			setPreviewId(null);
-			setFallbackPos(null);
-		}
+		// Dilepas sebelum lensa sempat tergambar: pil biasa saja yang meluncur.
+		if (onLepas || !getLiquidGlassEngine() || !lensReadyRef.current) dropLens();
 	};
 	const setItemRef = (id: string) => (el: HTMLElement | null) => {
 		itemRefs.current[id] = el;
