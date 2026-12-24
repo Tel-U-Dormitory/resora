@@ -1,0 +1,14 @@
+<svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 100" fill="none">
+  <defs>
+    <filter id="pgSh" x="-15%" y="-15%" width="130%" height="140%">
+      <feDropShadow dx="0" dy="7" stdDeviation="7" flood-color="#783036" flood-opacity="0.14"/>
+    </filter>
+  </defs>
+  <g filter="url(#pgSh)">
+    <path d="M36 58 L40 79 C40.8 83 43.5 85 47 84.4 C50.8 83.7 52.6 80.8 51.9 77 L49 60 Z" fill="#E5555A"/>
+    <path d="M28 36 H45 L74 18 C78 15.5 82 18 82 23 V71 C82 76 78 78.5 74 76 L45 60 H28 C23.6 60 20 56.4 20 52 V44 C20 39.6 23.6 36 28 36 Z" fill="#FF6F6F"/>
+    <rect x="41" y="36" width="8" height="24" fill="#FFFFFF"/>
+    <rect x="76" y="16" width="10" height="62" rx="5" fill="#FFFFFF"/>
+    <path d="M94 32 L103 26 M96 47 H107 M94 62 L103 68" stroke="#FFB900" stroke-width="6" stroke-linecap="round"/>
+  </g>
+</svg>

@@ -112,7 +112,7 @@ Diisi `pnpm run context`. Jangan disunting tangan.
 
 | Berkas | Yang diekspor |
 | --- | --- |
-| `foto.tsx` | `FotoProfil` |
+| `foto.tsx` | `FotoProfil`, `TombolFoto` |
 | `ganti-password.tsx` | `GantiPassword` |
 | `halaman-profil.tsx` | `HalamanProfil` |
 | `halaman-verifikasi.tsx` | `HalamanVerifikasi` |

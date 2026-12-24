@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeft, CheckCircle, XCircle } from "@phosphor-icons/react";
+import { ArrowLeft, SealCheck, XCircle } from "@phosphor-icons/react";
 import { Avatar } from "@resora/ui/components/avatar";
 import { Button } from "@resora/ui/components/button";
 import { Card } from "@resora/ui/components/card";
@@ -10,9 +10,10 @@ import { SkeletonRow } from "@resora/ui/components/skeleton";
 import { useQuery } from "@tanstack/react-query";
 import { useParams } from "next/navigation";
 import * as React from "react";
-import { DaftarData, masa } from "@/components/pola/data-profil";
+import { DaftarData, JudulNama, masa } from "@/components/pola/data-profil";
 import { useAccess } from "@/components/providers";
 import { perute } from "@/lib/navigasi";
+import { namaDepartemen } from "@/lib/organisasi";
 import { trpc } from "@/utils/trpc";
 
 export function HalamanVerifikasi() {
@@ -35,59 +36,50 @@ export function HalamanVerifikasi() {
 	return (
 		<main className="k-verifikasi rs-ambient-shell">
 			<div className="flex w-full max-w-md flex-col gap-4">
-				<div className="flex min-h-11 items-center justify-center gap-2.5">
-					<img
-						src="/assets/Logo-Teldorm.webp"
-						alt=""
-						className="size-9 object-contain"
-					/>
-					<span className="rs-text-section text-[var(--rs-ink)]">
-						Identitas RESORA
-					</span>
-				</div>
-				<Card>
-					{query.isError ? (
-						<ErrorState
-							title="Identitas belum bisa diperiksa"
-							onRetry={() => query.refetch()}
-						/>
-					) : query.isLoading ? (
-						<>
-							<SkeletonRow />
-							<SkeletonRow />
-						</>
-					) : !o ? (
-						<EmptyState
-							art="/assets/tile-qr.svg"
-							title="QR-nya nggak dikenali"
-							description="Minta pemiliknya membuka QR identitas terbaru dari Profil."
-						/>
-					) : (
-						<div className="flex flex-col gap-4" data-testid="hasil-verifikasi">
+				{o ? (
+					<article
+						className="k-kartu-id"
+						data-aktif={o.isActive}
+						data-testid="hasil-verifikasi"
+					>
+						<header className="k-kartu-id-atas">
+							<img
+								src="/assets/Logo-Teldorm.webp"
+								alt=""
+								className="k-kartu-id-logo"
+							/>
+							<div>
+								<p className="rs-text-title">Identitas RESORA</p>
+								<p className="rs-text-meta">Tel-U Dormitory</p>
+							</div>
+							<img
+								src={`/assets/galih-${o.isActive ? "setuju" : "stop"}.webp`}
+								alt=""
+								className="k-kartu-id-galih"
+							/>
+						</header>
+						<div className="k-kartu-id-badan">
+							<Avatar name={o.name} foto={o.foto} className="k-kartu-id-foto" />
 							<div className="k-cap" data-aktif={o.isActive}>
-								{React.createElement(o.isActive ? CheckCircle : XCircle, {
+								{React.createElement(o.isActive ? SealCheck : XCircle, {
 									size: 22,
 									weight: "fill",
 									"aria-hidden": "true",
 								})}
 								{o.isActive ? "Anggota aktif" : "Tidak aktif"}
 							</div>
-							<div className="flex items-center gap-3.5">
-								<Avatar name={o.name} foto={o.foto} className="size-14" />
-								<div className="min-w-0">
-									<h1 className="rs-text-section text-[var(--rs-ink)]">
-										{o.name}
-									</h1>
-									<p className="rs-text-support text-[var(--rs-ink-muted)]">
-										{o.role}
-									</p>
-								</div>
+							<div className="min-w-0 text-[var(--rs-ink)]">
+								<JudulNama nama={o.name} />
+								<p className="rs-text-body text-[var(--rs-ink-muted)]">
+									{o.role}
+								</p>
 							</div>
 							<DaftarData
+								className="k-kartu-id-data"
 								data={[
 									{
 										label: "Departemen",
-										nilai: o.department,
+										nilai: namaDepartemen(o.department),
 										ikon: "dt",
 									},
 									{ label: "Jabatan", nilai: o.position, ikon: "medal" },
@@ -100,12 +92,28 @@ export function HalamanVerifikasi() {
 									},
 								]}
 							/>
-							<p className="rs-text-meta text-[var(--rs-ink-muted)]">
+							<p className="k-kartu-id-kaki rs-text-meta">
 								{`Diperiksa ${waktu}`}
 							</p>
 						</div>
-					)}
-				</Card>
+					</article>
+				) : query.isError ? (
+					<ErrorState
+						title="Identitas belum bisa diperiksa"
+						onRetry={() => query.refetch()}
+					/>
+				) : query.isLoading ? (
+					<Card>
+						<SkeletonRow />
+						<SkeletonRow />
+					</Card>
+				) : (
+					<EmptyState
+						art="/assets/galih-kikuk.webp"
+						title="QR-nya nggak dikenali"
+						description="Minta pemiliknya membuka Kartu identitas di Profil."
+					/>
+				)}
 				{access.authenticated && (
 					<Button
 						variant="secondary"

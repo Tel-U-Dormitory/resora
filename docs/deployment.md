@@ -65,6 +65,17 @@ Selain [yang wajib di setup](setup.md#env), produksi butuh:
 
 `docker-compose.prod.yml` menunjukkan susunan lengkapnya tanpa Coolify, dan dipakai CI untuk menguji image.
 
+## Mode pemeliharaan
+
+Setel `MAINTENANCE=true` di env **web**, lalu nyalakan ulang web. Tidak perlu build baru; di Vercel perlu deploy ulang. Untuk membuka lagi, hapus atau isi `false`, lalu nyalakan ulang.
+
+- Semua halaman menampilkan layar pemeliharaan dengan status 503, dan membuka diri sendiri begitu selesai.
+- `/trpc` dan `/api/auth` ditutup lewat web. Server API yang dipanggil langsung tidak ikut tertutup.
+- API publik situs asrama dan `/api/deployment-ready` tetap jalan.
+- `/` dari `127.0.0.1` tetap dijawab 200, karena dipakai healthcheck kontainer.
+
+Aturannya ada di `apps/web/src/proxy.ts`.
+
 ## Vercel
 
 `apps/web` dan `apps/server` juga punya konfigurasi Vercel. Bila dipakai bersama server utama dengan satu database: `DB_POOL_MAX=1` dan `DB_POOL_IDLE_TIMEOUT_MS=1000` di Vercel, `BETTER_AUTH_SECRET` disamakan bila QR atau sesi harus berlaku di keduanya, dan setiap migrasi harus cocok untuk kedua versi kode.

@@ -63,7 +63,7 @@ Izin tambahan yang tersedia:
 - Sandi salah atau akun nonaktif: pesan umum tanpa menyebut mana yang salah.
 - Terlalu sering mencoba masuk: ditahan sementara.
 - Dua superadmin mengubah akun yang sama: yang belakangan ditolak dan diminta memuat ulang.
-- Server tidak bisa dihubungi: tampil layar terputus, sesi tidak dianggap berakhir.
+- Server tidak bisa dihubungi: tampil layar gangguan (atau layar offline bila perangkatnya tanpa internet), sesi tidak dianggap berakhir.
 
 ## Di luar cakupan
 
