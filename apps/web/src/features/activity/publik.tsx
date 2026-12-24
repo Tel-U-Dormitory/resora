@@ -1,10 +1,18 @@
 "use client";
 
 import { CalendarBlank, Clock, MapPin } from "@phosphor-icons/react";
+import type { ReactNode } from "react";
 import { DaftarData } from "@/components/pola/data-profil";
+import type { Acara } from "@/features/activity/bagian";
 import { hari, jadwal } from "@/features/activity/bagian";
 
-export const HalamanPublik = ({ children, testId }) => (
+export const HalamanPublik = ({
+	children,
+	testId,
+}: {
+	children: ReactNode;
+	testId: string;
+}) => (
 	<main
 		className="k-verifikasi k-publik-daftar rs-ambient-shell"
 		data-testid={testId}
@@ -25,9 +33,12 @@ export const HalamanPublik = ({ children, testId }) => (
 	</main>
 );
 
-export const WaktuKegiatan = ({ k }) => (
+export const WaktuKegiatan = ({
+	k,
+}: {
+	k: Pick<Acara, "mulai" | "selesai" | "lokasi">;
+}) => (
 	<DaftarData
-
 		data={[
 			{ label: "Tanggal", nilai: hari(k.mulai), Ikon: CalendarBlank },
 			{ label: "Waktu", nilai: jadwal(k), Ikon: Clock },
@@ -49,6 +60,7 @@ export function tandaPerangkat() {
 		}
 		return tanda;
 	} catch {
-		return null;
+		// Penyimpanan diblokir: tandanya hanya berlaku selama halaman terbuka.
+		return crypto.randomUUID();
 	}
 }

@@ -58,7 +58,7 @@ async function compressImage(file: File): Promise<Blob> {
 	ctx.fillRect(0, 0, canvas.width, canvas.height);
 	ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
 	bitmap.close();
-	const blob = await new Promise((resolve) =>
+	const blob = await new Promise<Blob | null>((resolve) =>
 		canvas.toBlob(resolve, "image/jpeg", IMAGE_QUALITY),
 	);
 	if (!blob) throw new Error("Fotonya bandel. Coba foto lain, ya.");
@@ -114,28 +114,4 @@ export async function prepareEvidence(file: File): Promise<PreparedEvidence> {
 	throw new Error(
 		"Format tidak didukung. Pakai foto JPG/PNG/WebP atau video MP4/WebM/MOV.",
 	);
-}
-
-/** PUT ke URL bertanda tangan R2 dengan progres 0–1. */
-export function putWithProgress(
-	upload: { url: string; method: string; headers: Record<string, string> },
-	blob: Blob,
-	onProgress: (fraction: number) => void,
-): Promise<void> {
-	return new Promise((resolve, reject) => {
-		const xhr = new XMLHttpRequest();
-		xhr.open(upload.method, upload.url);
-		for (const [name, value] of Object.entries(upload.headers))
-			xhr.setRequestHeader(name, value);
-		xhr.upload.onprogress = (event) => {
-			if (event.lengthComputable) onProgress(event.loaded / event.total);
-		};
-		xhr.onload = () =>
-			xhr.status >= 200 && xhr.status < 300
-				? resolve()
-				: reject(new Error(`Unggah ditolak penyimpanan (${xhr.status}).`));
-		xhr.onerror = () =>
-			reject(new Error("Koneksi terputus saat mengunggah. Coba lagi."));
-		xhr.send(blob);
-	});
 }

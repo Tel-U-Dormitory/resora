@@ -21,6 +21,8 @@ export type PermissionKey =
 	| "events.manage_internal"
 	| "events.manual_attendance"
 	| "events.scoring"
+	| "announcement.read"
+	| "announcement.manage"
 	| "broadcast.read"
 	| "broadcast.manage"
 	| "penilaian.view"
@@ -34,7 +36,9 @@ export type PermissionKey =
 	| "committee.positions_manage"
 	| "daily_log.access"
 	| "daily_log.write"
-	| "daily_log.oversee"
+	| "rooms.view"
+	| "rooms.manage"
+	| "guests.view"
 	| "violations.report"
 	| "aspiration.submit"
 	| "aspiration.manage"
@@ -49,6 +53,9 @@ export type NavIconKey =
 	| "services"
 	| "user"
 	| "announcement"
+	| "inbox"
+	| "room"
+	| "guest"
 	| "assessment"
 	| "form"
 	| "violation"
@@ -141,7 +148,7 @@ export function resolveAccess(
 			permissions: new Set(),
 		};
 	}
-	const perms = new Set(["profile.view", "announcement.read"]);
+	const perms = new Set<PermissionKey>(["profile.view", "announcement.read"]);
 	const isSr = session.actor === "SR";
 	const isDt = session.actor === "DT";
 	const isDitmawa = session.actor === "DITMAWA";
@@ -514,6 +521,12 @@ export function canAccessRoute(
 /**
  * Mobile 4-tab bottom navigation per account profile.
  */
+export interface TabBawah {
+	id: string;
+	label: string;
+	icon: NavIconKey;
+}
+
 /** Tab bawah HP: hanya tujuan yang sering dibuka. Profil ada di pil akun, layanan lain di tombol menu. */
 const TAB = {
 	beranda: {
@@ -576,9 +589,12 @@ const TAB = {
 		icon: "assessment",
 		izin: "home.ditmawa",
 	},
-};
+} satisfies Record<
+	string,
+	{ id: string; label: string; icon: NavIconKey; izin: PermissionKey }
+>;
 
-export function getBottomNavTabs(access: ResolvedAccess): NavItemDefinition[] {
+export function getBottomNavTabs(access: ResolvedAccess): TabBawah[] {
 	const susunan = hasPermission(access, "home.ditmawa")
 		? [TAB.ringkasan, TAB.kegiatanDitmawa, TAB.momen, TAB.penilaianDitmawa]
 		: hasPermission(access, "dt.portal")

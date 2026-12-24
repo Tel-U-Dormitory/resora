@@ -669,6 +669,7 @@ function ScanScreen() {
 						{MODES.filter(
 							(option) => option.value !== "external" || tamu.boleh,
 						).map((option) => (
+							// biome-ignore lint/a11y/useSemanticElements: elemen bawaan membawa gaya dan perilaku lain; tampilan harus sama dengan desain
 							<button
 								key={option.value}
 								type="button"
@@ -846,7 +847,6 @@ function ResultPanel({
 }: {
 	success: CheckInSuccess | null;
 	error: ScanErrorPresentation | null;
-	externalToken: string | null;
 	canRefreshGps: boolean;
 	onRefreshGps: () => void;
 	onRescan: () => void;

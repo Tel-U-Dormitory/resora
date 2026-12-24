@@ -1,5 +1,6 @@
 "use client";
 
+import type { Icon } from "@phosphor-icons/react";
 import {
 	CalendarDots,
 	CaretLeft,
@@ -27,8 +28,10 @@ import { useQuery } from "@tanstack/react-query";
 import { useSearchParams } from "next/navigation";
 import * as React from "react";
 import { DuaPanel, usePilihan } from "@/components/pola/dua-panel";
+import type { DaftarAksi } from "@/components/pola/geser-aksi";
 import { GeserAksi } from "@/components/pola/geser-aksi";
 import { HalamanLapor } from "@/components/pola/lapor";
+import type { PilihanTab } from "@/components/pola/tab-ikon";
 import { TabIkon, useArah } from "@/components/pola/tab-ikon";
 import { useAccess } from "@/components/providers";
 import {
@@ -143,18 +146,28 @@ function formatScheduleMeta(
 }
 
 /** Senin pada pekan berisi hari `d`, digeser sekian pekan. */
-const awalPekan = (geser) => {
+const awalPekan = (geser: number) => {
 	const d = new Date();
 	d.setHours(12, 0, 0, 0);
 	d.setDate(d.getDate() - ((d.getDay() + 6) % 7) + geser * 7);
 	return d;
 };
 
-const kunciHari = (d) =>
+const kunciHari = (d: string | Date) =>
 	new Date(d).toLocaleDateString("en-CA", { timeZone: "Asia/Jakarta" });
 
 /** HP: dua pekan dalam sekali geser. Layar lebar: satu pekan utuh dengan tombol pindah pekan. Titik menandai hari yang punya kegiatan; ketuk lagi untuk melepas. */
-function PitaTanggal({ events, value, onChange, lebar }) {
+function PitaTanggal({
+	events,
+	value,
+	onChange,
+	lebar,
+}: {
+	events: readonly { startsAt: string }[];
+	value: string | null;
+	onChange: (tanggal: string | null) => void;
+	lebar: boolean;
+}) {
 	const [pekan, setPekan] = React.useState(0);
 	const hariIni = kunciHari(new Date());
 	const berisi = React.useMemo(
@@ -174,12 +187,15 @@ function PitaTanggal({ events, value, onChange, lebar }) {
 					),
 		[lebar, pekan],
 	);
-	const ref = React.useRef(null);
+	const ref = React.useRef<HTMLDivElement>(null);
 	React.useEffect(() => {
-		const kini = ref.current?.querySelector('[data-hari-ini="true"]');
-		if (kini) ref.current.scrollLeft = kini.offsetLeft - 16;
+		const kini = ref.current?.querySelector<HTMLElement>(
+			'[data-hari-ini="true"]',
+		);
+		if (ref.current && kini) ref.current.scrollLeft = kini.offsetLeft - 16;
 	}, []);
 	const pita = (
+		// biome-ignore lint/a11y/useSemanticElements: elemen bawaan membawa gaya dan perilaku lain; tampilan harus sama dengan desain
 		<div ref={ref} className="k-pita" role="group" aria-label="Pilih tanggal">
 			{hari.map((d) => {
 				const kunci = kunciHari(d);
@@ -209,9 +225,11 @@ function PitaTanggal({ events, value, onChange, lebar }) {
 		</div>
 	);
 	if (!lebar) return pita;
-	const singkat = (d, opsi) =>
+	const senin = awalPekan(pekan);
+	const minggu = new Date(senin.getTime() + 6 * 86_400_000);
+	const singkat = (d: Date, opsi: Intl.DateTimeFormatOptions) =>
 		d.toLocaleDateString("id-ID", { day: "numeric", ...opsi });
-	const geser = (n) => {
+	const geser = (n: number) => {
 		setPekan(n);
 		onChange(null);
 	};
@@ -219,7 +237,7 @@ function PitaTanggal({ events, value, onChange, lebar }) {
 		<div className="k-pekan">
 			<div className="k-pekan-kepala">
 				<p className="rs-text-item rs-tabular" aria-live="polite">
-					{`${singkat(hari[0], hari[0].getMonth() === hari[6].getMonth() ? {} : { month: "short" })}–${singkat(hari[6], { month: "short", year: "numeric" })}`}
+					{`${singkat(senin, senin.getMonth() === minggu.getMonth() ? {} : { month: "short" })}–${singkat(minggu, { month: "short", year: "numeric" })}`}
 				</p>
 				{pekan !== 0 && (
 					<button
@@ -250,14 +268,19 @@ function PitaTanggal({ events, value, onChange, lebar }) {
 	);
 }
 
+const terdekat = (a: { startsAt: string }, b: { startsAt: string }) =>
+	Date.parse(a.startsAt) - Date.parse(b.startsAt);
+
 const DASAR = "/kegiatan";
 
-const TAB = [
+type Segmen = "agenda" | "riwayat";
+
+const TAB: PilihanTab<Segmen>[] = [
 	{ id: "agenda", label: "Agenda", Ikon: CalendarDots },
 	{ id: "riwayat", label: "Riwayat saya", Ikon: ClockCounterClockwise },
 ];
 
-function KegiatanContent({ onNama }) {
+function KegiatanContent({ onNama }: { onNama?: (nama: string) => void }) {
 	const pilihan = usePilihan(DASAR);
 	const router = useRouter();
 	const searchParams = useSearchParams();
@@ -268,7 +291,7 @@ function KegiatanContent({ onNama }) {
 			: "agenda";
 	const arah = useArah(TAB, segment);
 	const [searchQuery, setSearchQuery] = useIngatan("cari-kegiatan", "");
-	const [tanggal, setTanggal] = React.useState(null);
+	const [tanggal, setTanggal] = React.useState<string | null>(null);
 	const [historyFilter, setHistoryFilter] =
 		React.useState<HistoryFilter>("ALL");
 	const [limit, setLimit] = React.useState(25);
@@ -311,7 +334,7 @@ function KegiatanContent({ onNama }) {
 	);
 	const mendatang = terbit
 		.filter((ev) => new Date(ev.startsAt) > saatIni)
-		.sort((a, b) => new Date(a.startsAt) - new Date(b.startsAt));
+		.sort(terdekat);
 	const jumlahDraf = semuaKegiatan.filter((ev) => ev.status === "DRAFT").length;
 	const jumlahSelesai = semuaKegiatan.filter(
 		(ev) => ev.status === "CLOSED",
@@ -326,7 +349,7 @@ function KegiatanContent({ onNama }) {
 	// EISD exact grouping: Published (upcoming/active) -> Draft -> Sudah selesai
 	const publishedEvents = allEvents
 		.filter((ev) => ev.status === "PUBLISHED")
-		.sort((a, b) => new Date(a.startsAt) - new Date(b.startsAt));
+		.sort(terdekat);
 	const draftEvents = allEvents.filter((ev) => ev.status === "DRAFT");
 	const completedEvents = allEvents.filter((ev) => ev.status === "CLOSED");
 	const featuredEventId = publishedEvents[0]?.id ?? null;
@@ -351,8 +374,8 @@ function KegiatanContent({ onNama }) {
 		kind: "published" | "draft" | "completed",
 	) => {
 		const meta = formatScheduleMeta(ev.startsAt, ev.endsAt);
-		const ikon = (Ikon) => <Ikon size={20} weight="bold" />;
-		const aksi = [
+		const ikon = (Ikon: Icon) => <Ikon size={20} weight="bold" />;
+		const aksi: DaftarAksi = [
 			kind === "published" &&
 				canScan && {
 					label: "Scan hadir",
@@ -836,7 +859,7 @@ function KegiatanContent({ onNama }) {
 }
 
 export function HalamanKegiatan() {
-	const [nama, setNama] = React.useState();
+	const [nama, setNama] = React.useState<string>();
 	return (
 		<HalamanLapor title="Kegiatan" nama={nama}>
 			<KegiatanContent onNama={setNama} />

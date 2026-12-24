@@ -8,6 +8,7 @@ import { TextField } from "@resora/ui/components/field";
 import { ProgressBar } from "@resora/ui/components/gauge";
 import { Sheet } from "@resora/ui/components/sheet";
 import { SkeletonRow } from "@resora/ui/components/skeleton";
+import type { StatusTone } from "@resora/ui/components/status-dot";
 import { StatusDot } from "@resora/ui/components/status-dot";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import * as React from "react";
@@ -28,15 +29,19 @@ function formatPeriodDate(iso: string) {
 }
 
 /** Letak hari ini di dalam satu periode. */
-function letakHariIni(p) {
+function letakHariIni(p: { startsOn: string; endsOn: string }): {
+	tone: StatusTone;
+	label: string;
+	jalan: number;
+} {
 	const hari = tanggalWib();
 	if (hari < p.startsOn)
 		return { tone: "info", label: "Belum mulai", jalan: 0 };
 	if (hari > p.endsOn)
 		return { tone: "neutral", label: "Sudah berakhir", jalan: 100 };
-	const [awal, akhir, kini] = [p.startsOn, p.endsOn, hari].map((h) =>
-		Date.parse(h),
-	);
+	const awal = Date.parse(p.startsOn);
+	const akhir = Date.parse(p.endsOn);
+	const kini = Date.parse(hari);
 	return {
 		tone: "success",
 		label: "Sedang berjalan",
@@ -45,7 +50,7 @@ function letakHariIni(p) {
 }
 
 /** Periode menjabat: buat, perpanjang. Penetapan ke akun ada di isi akun. buat: bertambah saat tombol "Periode baru" ditekan. */
-export function PeriodsPanel({ buat }) {
+export function PeriodsPanel({ buat }: { buat: number }) {
 	const queryClient = useQueryClient();
 	const query = useQuery({
 		...trpc.identity.listPeriods.queryOptions(),

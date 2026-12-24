@@ -1,6 +1,7 @@
 "use client";
 
 import { ArrowSquareOut, Info, Trash } from "@phosphor-icons/react";
+import type { BroadcastChannel } from "@resora/api/modules/broadcast/broadcast.contracts";
 import { Sheet } from "@resora/ui/components/sheet";
 import { SkeletonRow } from "@resora/ui/components/skeleton";
 import { useQuery } from "@tanstack/react-query";
@@ -12,12 +13,13 @@ import { hasPermission } from "@/lib/rbac";
 import { trpc } from "@/utils/trpc";
 
 export interface AnnouncementsSheetProps {
+	jenis: BroadcastChannel;
 	open: boolean;
 	onOpenChange: (open: boolean) => void;
 	dismissedIds: ReadonlySet<string>;
 	onDismiss: (id: string) => void;
 	onDismissAll: (ids: readonly string[]) => void;
-	onRestoreAll: () => void;
+	onRestoreAll: (ids: readonly string[]) => void;
 }
 
 export function formatRelativeTime(dateInput: string | Date): string {
@@ -177,6 +179,8 @@ export function AnnouncementsSheet({
 											{item.content}
 										</p>
 										{isExpanded && item.linkUrl && (
+											// biome-ignore lint/a11y/noStaticElementInteractions: hanya menangkap peristiwa dari kontrol di dalamnya
+											// biome-ignore lint/a11y/useKeyWithClickEvents: papan ketik ditangani kontrol di dalamnya
 											<a
 												{...(item.linkUrl.startsWith("/")
 													? { href: item.linkUrl }
@@ -185,6 +189,7 @@ export function AnnouncementsSheet({
 															target: "_blank",
 															rel: "noopener noreferrer",
 														})}
+												// biome-ignore lint/a11y/useValidAnchor: href dipasang lewat sebaran properti
 												onClick={(e) => e.stopPropagation()}
 												className="rs-text-action mt-2 inline-flex items-center gap-1 text-[var(--rs-brand-ink)] hover:underline"
 											>

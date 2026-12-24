@@ -4,14 +4,21 @@ import { Eye, EyeSlash } from "@phosphor-icons/react";
 import { Button } from "@resora/ui/components/button";
 import { TextField } from "@resora/ui/components/field";
 import { Sheet } from "@resora/ui/components/sheet";
-import { useMutation } from "@tanstack/react-query";
 import * as React from "react";
+import { authClient } from "@/lib/auth-client";
 import { notify } from "@/lib/notify";
-import { queryClient, trpc } from "@/utils/trpc";
+import { queryClient } from "@/utils/trpc";
 
-const KOSONG = { lama: "", baru: "", ulang: "" };
+interface IsiPassword {
+	lama: string;
+	baru: string;
+	ulang: string;
+}
+type GalatPassword = Partial<IsiPassword>;
 
-const periksa = ({ lama, baru, ulang }) => ({
+const KOSONG: IsiPassword = { lama: "", baru: "", ulang: "" };
+
+const periksa = ({ lama, baru, ulang }: IsiPassword): GalatPassword => ({
 	...(!lama && { lama: "Isi password yang sekarang." }),
 	...(baru.length < 8
 		? { baru: "Pakai minimal 8 karakter." }
@@ -19,37 +26,53 @@ const periksa = ({ lama, baru, ulang }) => ({
 	...(ulang !== baru && { ulang: "Belum kembar sama password baru." }),
 });
 
-export function GantiPassword({ open, onOpenChange }) {
+export function GantiPassword({
+	open,
+	onOpenChange,
+}: {
+	open: boolean;
+	onOpenChange: (buka: boolean) => void;
+}) {
 	const [isi, setIsi] = React.useState(KOSONG);
-	const [galat, setGalat] = React.useState({});
+	const [galat, setGalat] = React.useState<GalatPassword>({});
 	const [tampak, setTampak] = React.useState(false);
-	const ganti = useMutation(trpc.profil.gantiPassword.mutationOptions());
+	const [menyimpan, setMenyimpan] = React.useState(false);
 	React.useEffect(() => {
 		if (!open) return;
 		setIsi(KOSONG);
 		setGalat({});
 		setTampak(false);
 	}, [open]);
-	const tunjuk = (baru) => {
+	const tunjuk = (baru: GalatPassword) => {
 		setGalat(baru);
 		document.getElementById(`password-${Object.keys(baru)[0]}`)?.focus();
 	};
-	const simpanBaru = async (event) => {
+	const simpanBaru = async (event: React.FormEvent) => {
 		event.preventDefault();
 		const salah = periksa(isi);
 		if (Object.keys(salah).length) return tunjuk(salah);
-		try {
-			await ganti.mutateAsync({ lama: isi.lama, baru: isi.baru });
-		} catch (e) {
-			return e.message === "PASSWORD_LAMA_SALAH"
-				? tunjuk({ lama: "Password sekarang belum pas." })
-				: notify.error("Password belum tersimpan. Coba lagi, ya.");
+		setMenyimpan(true);
+		// Sesi di perangkat lain ikut berakhir; aturan itu dipegang server.
+		const { error } = await authClient
+			.changePassword({ currentPassword: isi.lama, newPassword: isi.baru })
+			.catch(() => ({ error: { code: "OFFLINE" } }));
+		setMenyimpan(false);
+		if (error) {
+			if (error.code === "INVALID_PASSWORD")
+				tunjuk({ lama: "Password sekarang belum pas." });
+			else notify.error("Password belum tersimpan. Coba lagi, ya.");
+			return;
 		}
 		onOpenChange(false);
 		notify.success("Password diganti.");
 		await queryClient.invalidateQueries();
 	};
-	const isian = (kunci, label, autoComplete, helper) => (
+	const isian = (
+		kunci: keyof IsiPassword,
+		label: string,
+		autoComplete: string,
+		helper?: string,
+	) => (
 		<TextField
 			id={`password-${kunci}`}
 			label={label}
@@ -76,7 +99,7 @@ export function GantiPassword({ open, onOpenChange }) {
 					form="ganti-password"
 					variant="primary"
 					block
-					loading={ganti.isPending}
+					loading={menyimpan}
 					loadingLabel="Menyimpan…"
 				>
 					Simpan password

@@ -72,7 +72,6 @@ export function LocationMap({ lat, lng, radius, onPick }: LocationMapProps) {
 			map.remove();
 			mapRef.current = null;
 		};
-		// biome-ignore lint/correctness/useExhaustiveDependencies: peta dibuat sekali; props disinkronkan di efek berikutnya
 	}, []);
 
 	React.useEffect(() => {

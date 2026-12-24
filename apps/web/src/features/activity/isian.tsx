@@ -1,15 +1,26 @@
 "use client";
 
+import type { TextFieldProps } from "@resora/ui/components/field";
 import { TextField } from "@resora/ui/components/field";
+
+export interface NilaiPeserta {
+	nama: string;
+	nim: string;
+	email: string;
+	wa: string;
+}
+export type SalahPeserta = Partial<Record<keyof NilaiPeserta, string>>;
 
 export const EMAIL = /^\S+@\S+\.\S+$/;
 
-export function periksaPeserta(nilai) {
-	const rapi = Object.fromEntries(
-		Object.entries(nilai).map(([a, b]) => [a, b.trim()]),
-	);
-	rapi.email = rapi.email.toLowerCase();
-	const temuan = {};
+export function periksaPeserta(nilai: NilaiPeserta) {
+	const rapi: NilaiPeserta = {
+		nama: nilai.nama.trim(),
+		nim: nilai.nim.trim(),
+		email: nilai.email.trim().toLowerCase(),
+		wa: nilai.wa.trim(),
+	};
+	const temuan: SalahPeserta = {};
 	if (rapi.nama.length < 3) temuan.nama = "Nama lengkapnya belum diisi.";
 	if (!EMAIL.test(rapi.email))
 		temuan.email = "Emailnya kayaknya salah ketik. Cek lagi, ya.";
@@ -19,8 +30,24 @@ export function periksaPeserta(nilai) {
 	return { rapi, temuan };
 }
 
-export function IsianPeserta({ awalan, nilai, salah, ubah, isiSendiri }) {
-	const teks = (kunci, label, lain) => (
+export function IsianPeserta({
+	awalan,
+	nilai,
+	salah,
+	ubah,
+	isiSendiri,
+}: {
+	awalan: string;
+	nilai: NilaiPeserta;
+	salah: SalahPeserta;
+	ubah: (kunci: keyof NilaiPeserta, isi: string) => void;
+	isiSendiri?: boolean;
+}) {
+	const teks = (
+		kunci: keyof NilaiPeserta,
+		label: string,
+		lain?: Partial<TextFieldProps> | false,
+	) => (
 		<TextField
 			id={`${awalan}-${kunci}`}
 			label={label}

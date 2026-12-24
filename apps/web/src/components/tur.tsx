@@ -7,31 +7,49 @@ import { isLiteModeActive, prefersReducedMotion } from "@resora/ui/motion";
 import * as React from "react";
 import { createPortal } from "react-dom";
 import { perute } from "@/lib/navigasi";
+import type { ResolvedAccess } from "@/lib/rbac";
+import type { LangkahTur } from "@/lib/whats-new";
 import { RILIS, TUR, VERSI_APP } from "@/lib/whats-new";
 
+/** Letak sasaran di layar beserta lengkung sudutnya. */
+interface Kotak {
+	left: number;
+	top: number;
+	right: number;
+	bottom: number;
+	width: number;
+	height: number;
+	sudut: number;
+}
+
+type LangkahTampil = LangkahTur & { tur: string; pembaruan: boolean };
+
 // ---------- Ingatan per akun di perangkat ini ----------
-const lebihBaru = (a, b) => {
-	const [x, y] = [a, b ?? "0"].map((v) => v.split(".").map(Number));
+const lebihBaru = (a: string, b: string | null | undefined) => {
+	const angka = (versi: string) => versi.split(".").map(Number);
+	const x = angka(a);
+	const y = angka(b ?? "0");
 	for (let i = 0; i < 3; i++)
 		if ((x[i] ?? 0) !== (y[i] ?? 0)) return (x[i] ?? 0) > (y[i] ?? 0);
 	return false;
 };
 
-const kunciRilis = (userId) => `resora-rilis:${userId}`;
+const kunciRilis = (userId: string) => `resora-rilis:${userId}`;
 
-const kunciTur = (userId) => `resora-tur:${userId}`;
+const kunciTur = (userId: string) => `resora-tur:${userId}`;
 
-const rilisTerlihat = (userId) => localStorage.getItem(kunciRilis(userId));
+const rilisTerlihat = (userId: string) =>
+	localStorage.getItem(kunciRilis(userId));
 
-const turTerlihat = (userId) => {
+const turTerlihat = (userId: string): Record<string, string> => {
 	try {
-		return JSON.parse(localStorage.getItem(kunciTur(userId))) ?? {};
+		return JSON.parse(localStorage.getItem(kunciTur(userId)) ?? "{}");
 	} catch {
 		return {};
 	}
 };
 
-const tandaiTur = (userId, id) =>
+const tandaiTur = (userId: string, id: readonly string[]) =>
 	localStorage.setItem(
 		kunciTur(userId),
 		JSON.stringify({
@@ -43,32 +61,32 @@ const tandaiTur = (userId, id) =>
 let diminta = false;
 
 /** Mengulang dari Profil: semua tur dianggap belum pernah dilihat, dimulai dari layar utama. */
-export function mintaTur(beranda, userId) {
+export function mintaTur(beranda: string, userId: string) {
 	localStorage.removeItem(kunciTur(userId));
 	diminta = true;
 	perute.push(beranda);
 }
 
-const cariSasaran = (pilih) =>
-	[...document.querySelectorAll(pilih)].find((e) => {
+const cariSasaran = (pilih: string) =>
+	[...document.querySelectorAll<HTMLElement>(pilih)].find((e) => {
 		const r = e.getBoundingClientRect();
 		return r.width > 0 && r.height > 0;
 	});
 
 /** Langkah yang belum dilihat akun ini di halaman yang sedang terbuka dan sasarannya memang tampil. */
-function langkahBaru(access, jalur) {
-	const lihat = turTerlihat(access.session.userId);
+function langkahBaru(access: ResolvedAccess, jalur: string): LangkahTampil[] {
+	const lihat = turTerlihat(access.session?.userId ?? "");
 	return TUR.filter((t) => t.halaman.test(jalur)).flatMap((t) => {
 		const terakhir = [lihat[t.id], lihat.semua]
-			.filter(Boolean)
-			.reduce((a, b) => (a && !lebihBaru(b, a) ? a : b), null);
+			.filter((versi) => versi !== undefined)
+			.reduce<string | null>((a, b) => (a && !lebihBaru(b, a) ? a : b), null);
 		return t
 			.langkah(access)
 			.filter(
-				(l) =>
-					l &&
-					lebihBaru(l.sejak ?? "2.2.1", terakhir) &&
-					cariSasaran(l.sasaran),
+				(l): l is LangkahTur =>
+					Boolean(l) &&
+					lebihBaru((l as LangkahTur).sejak ?? "2.2.1", terakhir) &&
+					Boolean(cariSasaran((l as LangkahTur).sasaran)),
 			)
 			.map((l) => ({ ...l, tur: t.id, pembaruan: Boolean(terakhir) }));
 	});
@@ -79,7 +97,8 @@ function useTahan(aktif = true) {
 	React.useEffect(() => {
 		if (!aktif) return;
 		const aplikasi = document.getElementById("aplikasi");
-		const semula = document.activeElement;
+		const semula = document.activeElement as HTMLElement | null;
+		if (!aplikasi) return;
 		aplikasi.inert = true;
 		return () => {
 			aplikasi.inert = false;
@@ -89,10 +108,10 @@ function useTahan(aktif = true) {
 }
 
 /** Tab berputar di dalam lapisan. */
-function jagaFokus(e, wadah) {
-	const isi = [...wadah.querySelectorAll("button:not([disabled])")].filter(
-		(b) => b.offsetParent,
-	);
+function jagaFokus(e: React.KeyboardEvent, wadah: HTMLElement) {
+	const isi = [
+		...wadah.querySelectorAll<HTMLElement>("button:not([disabled])"),
+	].filter((b) => b.offsetParent);
 	const ujung = e.shiftKey ? isi[0] : isi.at(-1);
 	if (document.activeElement !== ujung && document.activeElement !== wadah)
 		return;
@@ -101,10 +120,11 @@ function jagaFokus(e, wadah) {
 }
 
 /** Letak kartu: di samping sasaran yang tinggi, di bawah atau di atasnya, atau di puncak layar (tombol sasaran ada di bagian bawahnya). */
-function letakKartu(r, lebar, tinggi) {
-	const JARAK = 18,
-		TEPI = 16;
-	const jepit = (n, maks) => Math.max(TEPI, Math.min(n, maks - TEPI));
+function letakKartu(r: Kotak | null, lebar: number, tinggi: number) {
+	const JARAK = 18;
+	const TEPI = 16;
+	const jepit = (n: number, maks: number) =>
+		Math.max(TEPI, Math.min(n, maks - TEPI));
 	if (!r)
 		return { left: (innerWidth - lebar) / 2, top: (innerHeight - tinggi) / 2 };
 	if (
@@ -130,13 +150,23 @@ const POSE = [
 	"/assets/galih-keren.webp",
 ];
 
-function PanduanTur({ access, langkah, sapa, onSelesai }) {
+function PanduanTur({
+	access,
+	langkah,
+	sapa,
+	onSelesai,
+}: {
+	access: ResolvedAccess;
+	langkah: readonly LangkahTampil[];
+	sapa: boolean;
+	onSelesai: (id: string[]) => void;
+}) {
 	const [ke, setKe] = React.useState(sapa ? -1 : 0);
-	const [kotak, setKotak] = React.useState(null);
+	const [kotak, setKotak] = React.useState<Kotak | null>(null);
 	const [ukuran, setUkuran] = React.useState({ lebar: 0, tinggi: 0 });
 	const [berhasil, setBerhasil] = React.useState(false);
-	const kartuRef = React.useRef(null);
-	const usap = React.useRef(null);
+	const kartuRef = React.useRef<HTMLDivElement>(null);
+	const usap = React.useRef<number | null>(null);
 	const usai = ke === langkah.length;
 	const kini = langkah[ke];
 	const panjang = sapa;
@@ -151,6 +181,7 @@ function PanduanTur({ access, langkah, sapa, onSelesai }) {
 		const sasaran = kini && cariSasaran(kini.sasaran);
 		const r = sasaran?.getBoundingClientRect();
 		if (
+			sasaran &&
 			r &&
 			(r.top < 70 || r.bottom > innerHeight - 90) &&
 			getComputedStyle(sasaran).position !== "fixed" &&
@@ -164,23 +195,26 @@ function PanduanTur({ access, langkah, sapa, onSelesai }) {
 		const ukur = () => {
 			const e = kini && cariSasaran(kini.sasaran);
 			const r = e?.getBoundingClientRect();
-			const baru = r
-				? {
-						left: r.left,
-						top: r.top,
-						right: r.right,
-						bottom: r.bottom,
-						width: r.width,
-						height: r.height,
-						sudut: Math.min(
-							Number.parseFloat(getComputedStyle(e).borderTopLeftRadius) || 16,
-							r.height / 2,
-						),
-					}
-				: null;
+			const baru =
+				e && r
+					? {
+							left: r.left,
+							top: r.top,
+							right: r.right,
+							bottom: r.bottom,
+							width: r.width,
+							height: r.height,
+							sudut: Math.min(
+								Number.parseFloat(getComputedStyle(e).borderTopLeftRadius) ||
+									16,
+								r.height / 2,
+							),
+						}
+					: null;
 			setKotak((lama) =>
 				JSON.stringify(lama) === JSON.stringify(baru) ? lama : baru,
 			);
+			if (!kartuRef.current) return;
 			const { offsetWidth: lebar, offsetHeight: tinggi } = kartuRef.current;
 			setUkuran((lama) =>
 				lama.lebar === lebar && lama.tinggi === tinggi
@@ -199,14 +233,16 @@ function PanduanTur({ access, langkah, sapa, onSelesai }) {
 	}, [kini]);
 	React.useEffect(() => {
 		setBerhasil(false);
-		kartuRef.current.focus({ preventScroll: true });
-		if (!kini?.coba) return;
+		kartuRef.current?.focus({ preventScroll: true });
+		const kejadian = kini?.coba;
+		if (!kejadian) return;
 		const kena = () => setBerhasil(true);
-		addEventListener(kini.coba, kena);
-		return () => removeEventListener(kini.coba, kena);
+		addEventListener(kejadian, kena);
+		return () => removeEventListener(kejadian, kena);
 	}, [ke]);
-	const tombol = (e) => {
-		if (e.key === "Tab") return jagaFokus(e, kartuRef.current);
+	const tombol = (e: React.KeyboardEvent) => {
+		if (e.key === "Tab" && kartuRef.current)
+			return jagaFokus(e, kartuRef.current);
 		if (e.key === "Escape") tutup();
 		else if (ke >= 0 && e.key === "ArrowRight") maju();
 		else if (e.key === "ArrowLeft") mundur();
@@ -228,6 +264,7 @@ function PanduanTur({ access, langkah, sapa, onSelesai }) {
 	const nama = access.displayName.split(" ")[0];
 	const sapaan = ke < 0 || usai;
 	return createPortal(
+		// biome-ignore lint/a11y/noStaticElementInteractions: hanya menangkap peristiwa dari kontrol di dalamnya
 		<div className="k-tur" onKeyDown={tombol}>
 			<div className="k-tur-tirai" style={{ clipPath: potong || undefined }}>
 				<div
@@ -354,7 +391,7 @@ function PanduanTur({ access, langkah, sapa, onSelesai }) {
 									role="img"
 									aria-label={`Langkah ${ke + 1} dari ${langkah.length}`}
 								>
-									{langkah.map((l, i) => (
+									{langkah.map((_l, i) => (
 										<i key={i} data-kini={i === ke} />
 									))}
 								</span>
@@ -395,8 +432,14 @@ function PanduanTur({ access, langkah, sapa, onSelesai }) {
 
 // ---------- Pesan pembaruan ----------
 /** Kartu geser layar penuh di HP, kartu tengah di layar lebar. */
-export function PesanRilis({ access, onTutup }) {
-	const rilis = RILIS[0];
+export function PesanRilis({
+	access,
+	onTutup,
+}: {
+	access: ResolvedAccess;
+	onTutup: () => void;
+}) {
+	const rilis = RILIS;
 	const [kartu] = React.useState(() =>
 		rilis.kartu.filter(
 			(k) =>
@@ -405,14 +448,14 @@ export function PesanRilis({ access, onTutup }) {
 		),
 	);
 	const [ke, setKe] = React.useState(0);
-	const wadah = React.useRef(null);
-	const rel = React.useRef(null);
+	const wadah = React.useRef<HTMLDivElement>(null);
+	const rel = React.useRef<HTMLDivElement>(null);
 	const terakhir = ke === kartu.length - 1;
 	useKembali(true, onTutup);
 	useTahan();
-	React.useEffect(() => wadah.current.focus({ preventScroll: true }), []);
-	const pindah = (i) =>
-		rel.current.scrollTo({
+	React.useEffect(() => wadah.current?.focus({ preventScroll: true }), []);
+	const pindah = (i: number) =>
+		rel.current?.scrollTo({
 			left: i * rel.current.clientWidth,
 			behavior:
 				isLiteModeActive() || prefersReducedMotion() ? "auto" : "smooth",
@@ -426,8 +469,9 @@ export function PesanRilis({ access, onTutup }) {
 			aria-modal="true"
 			aria-label={`Pembaruan RESORA ${rilis.versi}`}
 			onKeyDown={(e) => {
-				if (e.key === "Tab") jagaFokus(e, wadah.current);
-				else if (e.key === "Escape") onTutup();
+				if (e.key === "Tab") {
+					if (wadah.current) jagaFokus(e, wadah.current);
+				} else if (e.key === "Escape") onTutup();
 				else if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
 					e.preventDefault();
 					pindah(
@@ -460,7 +504,9 @@ export function PesanRilis({ access, onTutup }) {
 								0,
 								Math.min(
 									kartu.length - 1,
-									Math.round(e.target.scrollLeft / e.target.clientWidth),
+									Math.round(
+										e.currentTarget.scrollLeft / e.currentTarget.clientWidth,
+									),
 								),
 							),
 						)
@@ -476,7 +522,7 @@ export function PesanRilis({ access, onTutup }) {
 								{k.pose ? (
 									<img src={k.pose} alt="" />
 								) : (
-									<div dangerouslySetInnerHTML={{ __html: k.gambar }} />
+									<div dangerouslySetInnerHTML={{ __html: k.gambar ?? "" }} />
 								)}
 							</div>
 							<div className="k-rilis-teks">
@@ -515,10 +561,20 @@ export function PesanRilis({ access, onTutup }) {
  * Dipasang di kerangka aplikasi. Urutannya: pesan pembaruan sekali per versi, lalu langkah tur yang belum dilihat di halaman yang sedang dibuka.
  * Menunggu layar tenang: tidak ada lembar terbuka dan sasarannya sudah tampil.
  */
-export function Tur({ access, jalur }) {
-	const userId = access.session?.userId;
-	const siap = Boolean(userId) && !access.session.mustChangePassword;
-	const [tampil, setTampil] = React.useState(null);
+export function Tur({
+	access,
+	jalur,
+}: {
+	access: ResolvedAccess;
+	jalur: string;
+}) {
+	const userId = access.session?.userId ?? "";
+	const siap = Boolean(userId) && !access.session?.mustChangePassword;
+	const [tampil, setTampil] = React.useState<
+		| { jenis: "rilis" }
+		| { jenis: "tur"; langkah: LangkahTampil[]; sapa: boolean }
+		| null
+	>(null);
 	React.useEffect(() => {
 		setTampil(null);
 		if (!siap) return;
@@ -530,18 +586,21 @@ export function Tur({ access, jalur }) {
 					'[role="dialog"], [role="alertdialog"], dialog[open], .k-tur, .k-rilis',
 				) ||
 				document.activeElement?.matches("input, textarea")
-			)
-				return void (jumlah = -1);
+			) {
+				jumlah = -1;
+				return;
+			}
 			if (lebihBaru(VERSI_APP, rilisTerlihat(userId)) && !diminta)
 				return setTampil({ jenis: "rilis" });
 			const langkah = langkahBaru(access, jalur);
 			// Dua kali berturut-turut sama berarti isi halaman sudah selesai termuat.
-			if (langkah.length && langkah.length === jumlah) {
+			const [awal] = langkah;
+			if (awal && langkah.length === jumlah) {
 				diminta = false;
 				setTampil({
 					jenis: "tur",
 					langkah,
-					sapa: langkah[0].tur === "utama" && !langkah[0].pembaruan,
+					sapa: awal.tur === "utama" && !awal.pembaruan,
 				});
 			}
 			jumlah = langkah.length;

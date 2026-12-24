@@ -29,6 +29,7 @@ import {
 } from "@resora/ui/components/table";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import * as React from "react";
+import type { AksiGeser } from "@/components/pola/geser-aksi";
 import { GeserAksi } from "@/components/pola/geser-aksi";
 import { useAccess } from "@/components/providers";
 import { RouteGuard } from "@/components/route-guard";
@@ -251,7 +252,7 @@ export function HalamanFormulir() {
 		setEditorTab(tab);
 		setSelectedFormId(formId);
 	}
-	const aksiFormulir = (item) => [
+	const aksiFormulir = (item: (typeof forms)[number]): AksiGeser[] => [
 		{
 			label: item.view === "CLOSED" ? "Lihat formulir" : "Ubah formulir",
 			icon: <PencilSimple size={18} />,
@@ -598,7 +599,7 @@ export function HalamanFormulir() {
 							label="Audiens"
 							value={newAudience}
 							onChange={(e) => {
-								const next = e.target.value;
+								const next = e.target.value as Audience;
 								setNewAudience(next);
 								if (next === "EXTERNAL") {
 									setNewRole("MABA");
@@ -619,7 +620,7 @@ export function HalamanFormulir() {
 							id="new-form-role"
 							label="Peran responden"
 							value={newRole}
-							onChange={(e) => setNewRole(e.target.value)}
+							onChange={(e) => setNewRole(e.target.value as RespondentRole)}
 							options={
 								newAudience === "EXTERNAL"
 									? [
@@ -636,7 +637,7 @@ export function HalamanFormulir() {
 							id="new-form-scope"
 							label="Cakupan target SR"
 							value={newScope}
-							onChange={(e) => setNewScope(e.target.value)}
+							onChange={(e) => setNewScope(e.target.value as TargetScope)}
 							options={[
 								{ value: "BUILDING", label: "SR segedung" },
 								...(newAudience === "EXTERNAL"
@@ -649,7 +650,9 @@ export function HalamanFormulir() {
 							id="new-form-component"
 							label="Komponen tertaut ke rekap"
 							value={newComponent}
-							onChange={(e) => setNewComponent(e.target.value)}
+							onChange={(e) =>
+								setNewComponent(e.target.value as LinkedComponent)
+							}
 							options={[
 								{ value: "SR_MABA", label: "GForm SR/Maba (50%)" },
 								{

@@ -1,5 +1,6 @@
 "use client";
 
+import type { Icon } from "@phosphor-icons/react";
 import { CheckCircle, Clock, XCircle } from "@phosphor-icons/react";
 import { Button } from "@resora/ui/components/button";
 import { SelectField, TextField } from "@resora/ui/components/field";
@@ -12,9 +13,25 @@ import { useAccess } from "@/components/providers";
 import { jam } from "@/features/activity/bagian";
 import { EMAIL } from "@/features/activity/isian";
 import { hasPermission } from "@/lib/rbac";
+import type { Keluaran, Masukan } from "@/lib/tipe-api";
 import { trpc } from "@/utils/trpc";
 
-const HASIL = {
+type HasilScan = Keluaran["guestEvent"]["scan"];
+type CaraScan = Masukan["guestEvent"]["scan"]["cara"];
+
+/** Yang tampil di panel; `no` membedakan scan yang berurutan. */
+interface TampilanHasil {
+	hasil: HasilScan["hasil"] | "GALAT";
+	nama?: string;
+	waktu?: string;
+	pesan?: string;
+	no: number;
+}
+
+const HASIL: Record<
+	TampilanHasil["hasil"],
+	{ judul: string; Ikon: Icon; nada: "baik" | "awas" | "gagal" }
+> = {
 	HADIR: { judul: "Hadir", Ikon: CheckCircle, nada: "baik" },
 	SUDAH: { judul: "Sudah hadir", Ikon: Clock, nada: "awas" },
 	BATAL: { judul: "Tiket dibatalkan", Ikon: XCircle, nada: "gagal" },
@@ -25,7 +42,7 @@ const HASIL = {
 /** Tiket yang sama masih di depan kamera, jadi jangan dibaca berkali-kali. */
 const JEDA_SAMA = 4000;
 
-export function useScanTamu(aktif) {
+export function useScanTamu(aktif: boolean) {
 	const { access } = useAccess();
 	const boleh =
 		hasPermission(access, "guests.view") &&
@@ -39,12 +56,12 @@ export function useScanTamu(aktif) {
 	const kegiatan = (query.data ?? []).filter((d) => d.berlangsung);
 	const [pilih, setPilih] = React.useState(diminta);
 	const d = kegiatan.find((x) => x.id === pilih) ?? kegiatan[0] ?? null;
-	const [hasil, setHasil] = React.useState(null);
-	const terakhir = React.useRef({ isi: null, waktu: 0 });
+	const [hasil, setHasil] = React.useState<TampilanHasil | null>(null);
+	const terakhir = React.useRef({ isi: "", waktu: 0 });
 	const aksi = useAksi(trpc.guestEvent.scan, [trpc.guestEvent.list], {
 		onGalat: (pesan) => setHasil({ hasil: "GALAT", pesan, no: Date.now() }),
 	});
-	async function baca(isi, cara = "QR") {
+	async function baca(isi: string, cara: CaraScan = "QR") {
 		if (!d || aksi.tunggu) return null;
 		const kini = Date.now();
 		if (
@@ -69,7 +86,7 @@ export function useScanTamu(aktif) {
 		memuat: query.isLoading,
 		kegiatan,
 		d,
-		setPilih: (id) => {
+		setPilih: (id: string) => {
 			setPilih(id);
 			setHasil(null);
 		},
@@ -79,7 +96,9 @@ export function useScanTamu(aktif) {
 	};
 }
 
-export function PanelScanTamu({ tamu }) {
+type ScanTamu = ReturnType<typeof useScanTamu>;
+
+export function PanelScanTamu({ tamu }: { tamu: ScanTamu }) {
 	const { d, kegiatan, hasil, memuat } = tamu;
 	if (memuat) return null;
 	if (!d)
@@ -132,16 +151,24 @@ export function PanelScanTamu({ tamu }) {
 	);
 }
 
-export function LembarKodeTiket({ open, onOpenChange, tamu }) {
+export function LembarKodeTiket({
+	open,
+	onOpenChange,
+	tamu,
+}: {
+	open: boolean;
+	onOpenChange: (buka: boolean) => void;
+	tamu: ScanTamu;
+}) {
 	const [kode, setKode] = React.useState("");
-	const [salah, setSalah] = React.useState(null);
+	const [salah, setSalah] = React.useState<string>();
 	React.useEffect(() => {
 		if (open) {
 			setKode("");
-			setSalah(null);
+			setSalah(undefined);
 		}
 	}, [open]);
-	async function kirim(event) {
+	async function kirim(event: React.FormEvent) {
 		event.preventDefault();
 		const isi = kode.trim();
 		const pakaiEmail = isi.includes("@");
@@ -201,7 +228,7 @@ export function LembarKodeTiket({ open, onOpenChange, tamu }) {
 					helper="Kode 8 karakter pada tiket, atau email yang didaftarkan."
 					onChange={(e) => {
 						setKode(e.target.value);
-						setSalah(null);
+						setSalah(undefined);
 					}}
 				/>
 			</form>

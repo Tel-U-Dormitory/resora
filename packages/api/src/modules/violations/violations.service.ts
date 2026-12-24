@@ -28,6 +28,7 @@ import {
 	normalizeStudentNim,
 	type removeViolationSchema,
 	type updateViolationSchema,
+	type ViolationType,
 } from "./violations.contracts";
 import {
 	canCreateViolation,
@@ -106,7 +107,7 @@ export function listViolations(db: Database, identity: ActiveIdentity) {
 				return {
 					...base,
 					isi: {
-						jenis: row.violationType,
+						jenis: row.violationType as ViolationType,
 						nim: row.studentNim,
 						nama: row.studentName,
 						gedung: directory.get(row.recordedBuildingId)?.code ?? "",

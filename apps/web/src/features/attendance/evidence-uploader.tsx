@@ -16,8 +16,8 @@ import {
 	EVIDENCE_ACCEPT,
 	EVIDENCE_MAX_COUNT,
 	prepareEvidence,
-	putWithProgress,
 } from "@/features/attendance/evidence-upload";
+import { putWithProgress } from "@/lib/unggah";
 import { trpc } from "@/utils/trpc";
 import type { PreparedEvidence } from "./evidence-upload";
 

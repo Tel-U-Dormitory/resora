@@ -14,7 +14,10 @@ import { notify } from "@/lib/notify";
 export const WARNA = { dark: "#1c1214", light: "#ffffff" };
 
 /** Gambar siap cetak: QR, nama, dan peran. */
-export async function unduhQr(tautan, profil) {
+export async function unduhQr(
+	tautan: string,
+	profil: { name: string; role: string; building?: string | null },
+) {
 	const qr = document.createElement("canvas");
 	await QR.toCanvas(qr, tautan, { width: 880, margin: 0, color: WARNA });
 	await document.fonts?.ready;
@@ -22,6 +25,7 @@ export async function unduhQr(tautan, profil) {
 	kanvas.width = 1080;
 	kanvas.height = 1320;
 	const c = kanvas.getContext("2d");
+	if (!c) throw new Error("Kanvas tidak tersedia");
 	c.fillStyle = WARNA.light;
 	c.fillRect(0, 0, 1080, 1320);
 	c.drawImage(qr, 100, 100, 880, 880);
@@ -43,7 +47,15 @@ export async function unduhQr(tautan, profil) {
 	a.click();
 }
 
-export function QrIdentitas({ open, onOpenChange, onPindah }) {
+export function QrIdentitas({
+	open,
+	onOpenChange,
+	onPindah,
+}: {
+	open: boolean;
+	onOpenChange: (buka: boolean) => void;
+	onPindah?: () => void;
+}) {
 	const router = useRouter();
 	const profilQuery = useProfil(open);
 	const profil = profilQuery.data;
@@ -57,6 +69,7 @@ export function QrIdentitas({ open, onOpenChange, onPindah }) {
 			);
 	}, [tautan]);
 	const salin = async () => {
+		if (!tautan) return;
 		try {
 			await navigator.clipboard.writeText(tautan);
 			notify.success("Tautan disalin.");
@@ -66,11 +79,15 @@ export function QrIdentitas({ open, onOpenChange, onPindah }) {
 			);
 		}
 	};
-	const unduh = () =>
-		unduhQr(tautan, profil).then(
-			() => notify.success("QR diunduh."),
-			() => notify.error("QR-nya belum terunduh. Coba lagi, ya."),
-		);
+	const unduh = async () => {
+		if (!tautan || !profil) return;
+		try {
+			await unduhQr(tautan, profil);
+			notify.success("QR diunduh.");
+		} catch {
+			notify.error("QR-nya belum terunduh. Coba lagi, ya.");
+		}
+	};
 	return (
 		<Sheet
 			open={open}
@@ -132,7 +149,7 @@ export function QrIdentitas({ open, onOpenChange, onPindah }) {
 								onClick={() => {
 									onOpenChange(false);
 									onPindah?.();
-									router.push(jalur);
+									if (jalur) router.push(jalur);
 								}}
 							>
 								Hasil scan

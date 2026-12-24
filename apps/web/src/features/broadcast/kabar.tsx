@@ -6,6 +6,7 @@ import {
 	PencilSimple,
 	Plus,
 } from "@phosphor-icons/react";
+import type { BroadcastChannel } from "@resora/api/modules/broadcast/broadcast.contracts";
 import { Avatar } from "@resora/ui/components/avatar";
 import { Button } from "@resora/ui/components/button";
 import { Dialog } from "@resora/ui/components/dialog";
@@ -29,6 +30,7 @@ import {
 import { TombolMelayang } from "@/components/pola/tombol-melayang";
 import { useAccess } from "@/components/providers";
 import { FormulirKabar } from "@/features/broadcast/formulir";
+import type { KabarTerbit } from "@/features/broadcast/kanal";
 import { KANAL } from "@/features/broadcast/kanal";
 import { adminErrorMessage } from "@/lib/admin-errors";
 import { useRouter } from "@/lib/navigasi";
@@ -37,12 +39,12 @@ import { hasPermission } from "@/lib/rbac";
 import { useTandaBaca } from "@/lib/tanda-baca";
 import { trpc } from "@/utils/trpc";
 
-const pilihDaftar = (jenis, view) => ({
+const pilihDaftar = (jenis: BroadcastChannel, view: "ACTIVE" | "HISTORY") => ({
 	...trpc.broadcast.list.queryOptions({ jenis, view, limit: 100, offset: 0 }),
 	retry: false,
 });
 
-export function Kabar({ jenis }) {
+export function Kabar({ jenis }: { jenis: BroadcastChannel }) {
 	const kanal = KANAL[jenis];
 	const router = useRouter();
 	const cariAlamat = useSearchParams();
@@ -51,11 +53,14 @@ export function Kabar({ jenis }) {
 	const bolehKelola = hasPermission(access, kanal.kelola);
 	const pilihan = usePilihan(kanal.dasar);
 	const tanda = useTandaBaca(access.session?.userId);
-	const panel = React.useRef(null);
-	const [tab, setTab] = React.useState("ACTIVE");
+	const panel = React.useRef<HTMLDivElement>(null);
+	const [tab, setTab] = React.useState<"ACTIVE" | "HISTORY">("ACTIVE");
 	const [kata, setKata] = React.useState("");
-	const [formulir, setFormulir] = React.useState({ buka: false, lama: null });
-	const [arsipkan, setArsipkan] = React.useState(null);
+	const [formulir, setFormulir] = React.useState<{
+		buka: boolean;
+		lama: KabarTerbit | null;
+	}>({ buka: false, lama: null });
+	const [arsipkan, setArsipkan] = React.useState<KabarTerbit | null>(null);
 	const aktif = useQuery(pilihDaftar(jenis, "ACTIVE"));
 	const riwayat = useQuery(pilihDaftar(jenis, "HISTORY"));
 	const arsip = useMutation(trpc.broadcast.archive.mutationOptions());
@@ -90,6 +95,7 @@ export function Kabar({ jenis }) {
 
 	const buat = () => setFormulir({ buka: true, lama: null });
 	async function jalankanArsip() {
+		if (!arsipkan) return;
 		try {
 			await arsip.mutateAsync({ id: arsipkan.id });
 			await queryClient.invalidateQueries({
@@ -261,7 +267,7 @@ export function Kabar({ jenis }) {
 						icon: <ClockCounterClockwise size={18} weight="bold" />,
 						onClick: () => setArsipkan(terpilih),
 					},
-				].filter(Boolean)}
+				]}
 			>
 				<p className="rs-text-body k-isi-teks">{terpilih.content}</p>
 				{terpilih.linkUrl && <TautanKabar tautan={terpilih.linkUrl} />}

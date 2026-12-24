@@ -1,8 +1,8 @@
 export interface ScoreDraft {
-	commitment: number;
-	teamwork: number;
-	communication: number;
-	contribution: number;
+	commitment: number | null;
+	teamwork: number | null;
+	communication: number | null;
+	contribution: number | null;
 	comment: string;
 	updatedAt: string;
 }
@@ -28,7 +28,7 @@ export function buildDraftKey(params: {
 	return `resora:penilaian:draft2:${params.kind}:${params.periodId}:${params.scopeId}:${params.targetUserId}`;
 }
 
-function clampScore(value: unknown): number {
+function clampScore(value: unknown): number | null {
 	if (typeof value !== "number" || !Number.isFinite(value)) {
 		return null;
 	}

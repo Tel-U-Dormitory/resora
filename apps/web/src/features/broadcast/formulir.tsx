@@ -7,8 +7,17 @@ import { useKembali } from "@resora/ui/hooks/use-kembali";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import * as React from "react";
 import { TautanKabar, waktuPenuh } from "@/components/pola/kabar-teks";
+import type { KabarTerbit, Kanal } from "@/features/broadcast/kanal";
 import { adminErrorMessage } from "@/lib/admin-errors";
 import { trpc } from "@/utils/trpc";
+
+interface Isian {
+	judul: string;
+	isi: string;
+	tautan: string;
+	hari: number;
+}
+type Salah = Partial<Record<"judul" | "isi" | "tautan", string>>;
 
 const HARI = 86_400_000;
 
@@ -16,7 +25,7 @@ const PILIHAN = [1, 2, 3, 4, 5, 6, 7];
 
 const MAKS = { judul: 150, isi: 5000 };
 
-const hariBerlaku = (p) =>
+const hariBerlaku = (p: KabarTerbit) =>
 	Math.min(
 		7,
 		Math.max(
@@ -25,8 +34,12 @@ const hariBerlaku = (p) =>
 		),
 	);
 
-function periksa({ judul, isi, tautan }) {
-	const salah = {};
+function periksa({
+	judul,
+	isi,
+	tautan,
+}: Pick<Isian, "judul" | "isi" | "tautan">) {
+	const salah: Salah = {};
 	if (!judul.trim()) salah.judul = "Judulnya belum ada, nih.";
 	if (!isi.trim()) salah.isi = "Isinya masih kosong, nih.";
 	if (tautan.trim() && !/^(https?:\/\/\S+|\/\S*)$/.test(tautan.trim()))
@@ -35,22 +48,34 @@ function periksa({ judul, isi, tautan }) {
 }
 
 /** Dua langkah: isi, lalu pratinjau seperti yang dilihat pembaca. `lama` diisi saat mengubah. */
-export function FormulirKabar({ kanal, open, onOpenChange, lama, onSelesai }) {
-	const awal = () => ({
+export function FormulirKabar({
+	kanal,
+	open,
+	onOpenChange,
+	lama,
+	onSelesai,
+}: {
+	kanal: Kanal;
+	open: boolean;
+	onOpenChange: (buka: boolean) => void;
+	lama: KabarTerbit | null;
+	onSelesai: (id: string) => void;
+}) {
+	const awal = (): Isian => ({
 		judul: lama?.title ?? "",
 		isi: lama?.content ?? "",
 		tautan: lama?.linkUrl ?? "",
 		hari: lama ? hariBerlaku(lama) : 3,
 	});
 	const [nilai, setNilai] = React.useState(awal);
-	const [salah, setSalah] = React.useState({});
+	const [salah, setSalah] = React.useState<Salah>({});
 	const [pratinjau, setPratinjau] = React.useState(false);
-	const [galat, setGalat] = React.useState(null);
-	const formulir = React.useRef(null);
+	const [galat, setGalat] = React.useState<string | null>(null);
+	const formulir = React.useRef<HTMLFormElement>(null);
 	const queryClient = useQueryClient();
-	const kirim = useMutation(
-		trpc.broadcast[lama ? "update" : "create"].mutationOptions(),
-	);
+	const terbitBaru = useMutation(trpc.broadcast.create.mutationOptions());
+	const simpanUbahan = useMutation(trpc.broadcast.update.mutationOptions());
+	const menyimpan = terbitBaru.isPending || simpanUbahan.isPending;
 	React.useEffect(() => {
 		if (!open) return;
 		setNilai(awal());
@@ -59,30 +84,36 @@ export function FormulirKabar({ kanal, open, onOpenChange, lama, onSelesai }) {
 		setGalat(null);
 	}, [open]);
 	useKembali(open && pratinjau, () => setPratinjau(false));
-	const ubah = (kunci) => (event) => {
-		setNilai({ ...nilai, [kunci]: event.target.value });
-		setSalah({ ...salah, [kunci]: undefined });
-	};
+	const ubah =
+		(kunci: keyof Salah) => (event: { target: { value: string } }) => {
+			setNilai({ ...nilai, [kunci]: event.target.value });
+			setSalah({ ...salah, [kunci]: undefined });
+		};
 	const terbit = lama ? Date.parse(lama.publishedAt) : Date.now();
 	const berakhir = new Date(terbit + nilai.hari * HARI);
-	function lihat(event) {
+	function lihat(event: React.FormEvent) {
 		event.preventDefault();
 		const temuan = periksa(nilai);
 		setSalah(temuan);
 		const pertama = Object.keys(temuan)[0];
-		if (pertama) formulir.current.querySelector(`#kabar-${pertama}`)?.focus();
+		if (pertama)
+			formulir.current
+				?.querySelector<HTMLElement>(`#kabar-${pertama}`)
+				?.focus();
 		else setPratinjau(true);
 	}
 	async function terbitkan() {
 		setGalat(null);
 		try {
-			const hasil = await kirim.mutateAsync({
-				...(lama ? { id: lama.id } : { jenis: kanal.jenis }),
+			const isi = {
 				title: nilai.judul.trim(),
 				content: nilai.isi.trim(),
 				linkUrl: nilai.tautan.trim() || null,
 				hari: nilai.hari,
-			});
+			};
+			const hasil = lama
+				? await simpanUbahan.mutateAsync({ id: lama.id, ...isi })
+				: await terbitBaru.mutateAsync({ jenis: kanal.jenis, ...isi });
 			await queryClient.invalidateQueries({
 				queryKey: trpc.broadcast.list.queryKey(),
 			});
@@ -109,7 +140,7 @@ export function FormulirKabar({ kanal, open, onOpenChange, lama, onSelesai }) {
 						<Button
 							key="ubah"
 							variant="secondary"
-							disabled={kirim.isPending}
+							disabled={menyimpan}
 							onClick={() => setPratinjau(false)}
 						>
 							Ubah lagi
@@ -117,7 +148,7 @@ export function FormulirKabar({ kanal, open, onOpenChange, lama, onSelesai }) {
 						<Button
 							key="kirim"
 							variant="primary"
-							loading={kirim.isPending}
+							loading={menyimpan}
 							loadingLabel="Menyimpan…"
 							onClick={terbitkan}
 						>

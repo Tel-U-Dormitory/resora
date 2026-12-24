@@ -1,11 +1,44 @@
 "use client";
 
-import { ActionMenu } from "@resora/ui/components/action-menu";
+import {
+	ActionMenu,
+	type ActionMenuItem,
+} from "@resora/ui/components/action-menu";
 import { Button } from "@resora/ui/components/button";
 import { Card } from "@resora/ui/components/card";
 import * as React from "react";
 import { createPortal } from "react-dom";
 import { useLebar } from "@/components/pola/dua-panel";
+
+export interface AksiIsi {
+	label: string;
+	icon?: React.ReactNode;
+	onClick: () => void;
+	utama?: boolean;
+	tone?: ActionMenuItem["tone"];
+	diMenu?: boolean;
+	disabled?: boolean;
+}
+
+/** Butir yang tidak berlaku cukup ditulis `syarat && {...}`. */
+export type DaftarAksiIsi = readonly (
+	| AksiIsi
+	| false
+	| null
+	| undefined
+	| ""
+	| 0
+)[];
+
+interface PropsIsiModul {
+	status?: React.ReactNode;
+	judul: React.ReactNode;
+	gambar?: React.ReactNode;
+	meta?: React.ReactNode;
+	aksi?: DaftarAksiIsi;
+	children?: React.ReactNode;
+	testId?: string;
+}
 
 /**
  * Isi satu data. aksi: [{ label, icon, onClick, utama, tone }], yang terpenting lebih dulu.
@@ -17,11 +50,12 @@ export function IsiModul({
 	judul,
 	gambar,
 	meta,
-	aksi = [],
+	aksi: semuaAksi = [],
 	children,
 	testId,
-}) {
+}: PropsIsiModul) {
 	const lebar = useLebar();
+	const aksi = semuaAksi.filter((a): a is AksiIsi => Boolean(a));
 	const tombol = aksi.filter((a) => !a.diMenu).slice(0, 2);
 	const sisa = aksi.filter((a) => !tombol.includes(a));
 	const deret = aksi.length > 0 && (
@@ -66,6 +100,7 @@ export function IsiModul({
 			{!lebar &&
 				deret &&
 				createPortal(
+					// biome-ignore lint/a11y/useSemanticElements: elemen bawaan membawa gaya dan perilaku lain; tampilan harus sama dengan desain
 					<div className="k-bilah-aksi k-lapis" role="group" aria-label="Aksi">
 						{deret}
 					</div>,

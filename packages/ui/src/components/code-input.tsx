@@ -54,7 +54,6 @@ export function CodeInput({
 					const active = focused && index === activeIndex;
 					return (
 						<span
-							// biome-ignore lint/suspicious/noArrayIndexKey: posisi digit tetap.
 							key={index}
 							className={cn(
 								"rs-text-section rs-tabular grid aspect-[4/5] max-h-16 place-items-center rounded-rs-lg bg-[var(--rs-glass-card-bg)] text-[var(--rs-ink)] shadow-[var(--rs-glass-highlight),var(--rs-shadow-1)] backdrop-blur-xl transition-[box-shadow,transform] duration-[var(--rs-dur-fast)]",

@@ -105,14 +105,14 @@ export function ScoringCard({
 					id="scoring-kind"
 					label="Jenis kegiatan"
 					value={kind}
-					onChange={(e) => setKind(e.target.value)}
+					onChange={(e) => setKind(e.target.value as Classification)}
 					options={CLASSIFICATION_OPTIONS.map((o) => ({ ...o }))}
 				/>
 				<Segmented
 					ariaLabel="Perlakuan poin"
 					fullWidth
 					value={effectiveMode ?? ""}
-					onValueChange={(next) => setMode(next)}
+					onValueChange={(next) => next && setMode(next)}
 					options={[
 						{
 							value: "INCLUDED",

@@ -12,6 +12,7 @@ import { useParams } from "next/navigation";
 import * as React from "react";
 import { useAksi } from "@/components/pola/lapor";
 import { hariJam, STATUS } from "@/features/activity/bagian";
+import type { NilaiPeserta, SalahPeserta } from "@/features/activity/isian";
 import { IsianPeserta, periksaPeserta } from "@/features/activity/isian";
 import {
 	HalamanPublik,
@@ -19,9 +20,18 @@ import {
 	WaktuKegiatan,
 } from "@/features/activity/publik";
 import { useRouter } from "@/lib/navigasi";
+import type { Keluaran } from "@/lib/tipe-api";
 import { trpc } from "@/utils/trpc";
 
-const TUTUP = {
+type AcaraPublik = NonNullable<Keluaran["guestEvent"]["publicEvent"]>;
+
+/** Judul dan penjelasan saat pendaftaran tidak menerima orang. */
+const TUTUP: Partial<
+	Record<
+		AcaraPublik["status"],
+		(k: AcaraPublik) => readonly [judul: string, ket: string]
+	>
+> = {
 	NANTI: (k) => [
 		"Sabar, pendaftarannya belum buka",
 		`Balik lagi ${hariJam(k.buka)}, ya.`,
@@ -41,7 +51,7 @@ const TUTUP = {
 };
 
 export function HalamanDaftar() {
-	const { token } = useParams();
+	const { token } = useParams<{ token: string }>();
 	const router = useRouter();
 	const [perangkat] = React.useState(tandaPerangkat);
 	const query = useQuery({
@@ -49,26 +59,31 @@ export function HalamanDaftar() {
 		staleTime: 0,
 		retry: false,
 	});
-	const [nilai, setNilai] = React.useState({
+	const [nilai, setNilai] = React.useState<NilaiPeserta>({
 		nama: "",
 		email: "",
 		nim: "",
 		wa: "",
 	});
-	const [salah, setSalah] = React.useState({});
-	const [galat, setGalat] = React.useState(null);
-	const daftar = useAksi(trpc.guestEvent.register, [trpc.guestEvent.publicEvent], {
-		onGalat: (pesan) => {
-			const isian = pesan.startsWith("Email")
-				? "email"
-				: pesan.startsWith("NIM")
-					? "nim"
-					: null;
-			isian ? setSalah({ [isian]: pesan }) : setGalat(pesan);
+	const [salah, setSalah] = React.useState<SalahPeserta>({});
+	const [galat, setGalat] = React.useState<string | null>(null);
+	const daftar = useAksi(
+		trpc.guestEvent.register,
+		[trpc.guestEvent.publicEvent],
+		{
+			onGalat: (pesan) => {
+				const isian = pesan.startsWith("Email")
+					? "email"
+					: pesan.startsWith("NIM")
+						? "nim"
+						: null;
+				if (isian) setSalah({ [isian]: pesan });
+				else setGalat(pesan);
+			},
 		},
-	});
+	);
 	const k = query.data;
-	async function kirim(event) {
+	async function kirim(event: React.FormEvent) {
 		event.preventDefault();
 		const { rapi, temuan } = periksaPeserta(nilai);
 		setSalah(temuan);

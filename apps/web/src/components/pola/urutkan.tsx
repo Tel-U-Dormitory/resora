@@ -4,20 +4,20 @@ import { isLiteModeActive, prefersReducedMotion } from "@resora/ui/motion";
 import * as React from "react";
 import { flushSync } from "react-dom";
 
-const geserkan = (daftar, dari, ke) => {
+const geserkan = <T,>(daftar: readonly T[], dari: number, ke: number) => {
 	const baru = [...daftar];
 	baru.splice(ke, 0, ...baru.splice(dari, 1));
 	return baru;
 };
 
-function penggulir(el) {
+function penggulir(el: HTMLElement) {
 	for (let e = el.parentElement; e && e !== document.body; e = e.parentElement)
 		if (
 			/auto|scroll/.test(getComputedStyle(e).overflowY) &&
 			e.scrollHeight > e.clientHeight
 		)
 			return e;
-	return document.scrollingElement;
+	return document.scrollingElement ?? document.documentElement;
 }
 
 const Titik = () => (
@@ -34,13 +34,27 @@ const Titik = () => (
 	</svg>
 );
 
+interface PropsUrutkan<T> {
+	items: readonly T[];
+	kunci: (item: T) => string;
+	nama: (item: T, indeks: number) => string;
+	onUbah: (baru: T[]) => unknown;
+	label: string;
+	className?: string;
+	children: (
+		item: T,
+		indeks: number,
+		pegangan: React.ReactNode,
+	) => React.ReactNode;
+}
+
 /**
  * Daftar yang urutannya diatur dengan menggeser. Berlaku untuk daftar satu kolom maupun petak.
  * Jari menggeser lewat pegangan (supaya halaman tetap bisa digulir); tetikus boleh dari mana saja di baris.
  * Tanpa menggeser: ketuk pegangan lalu ketuk pegangan tujuannya, atau pakai tombol panah.
  * children(item, indeks, pegangan) mengembalikan isi baris. onUbah(baru) boleh mengembalikan Promise; hasil false membatalkan.
  */
-export function Urutkan({
+export function Urutkan<T>({
 	items,
 	kunci,
 	nama,
@@ -48,27 +62,27 @@ export function Urutkan({
 	label,
 	className = "",
 	children,
-}) {
-	const rel = React.useRef(null);
-	const seret = React.useRef(null);
-	const [sementara, setSementara] = React.useState(null);
-	const [angkat, setAngkat] = React.useState(null);
+}: PropsUrutkan<T>) {
+	const rel = React.useRef<HTMLOListElement>(null);
+	const seret = React.useRef<{ lepas: () => void } | null>(null);
+	const [sementara, setSementara] = React.useState<string[] | null>(null);
+	const [angkat, setAngkat] = React.useState<string | null>(null);
 	const [suara, setSuara] = React.useState("");
 	const urutanAsal = items.map(kunci).join("|");
 	// Urutan baru langsung tampil, tanpa menunggu penyimpanan selesai.
-	const susunan = sementara?.map((id) => items.find((x) => kunci(x) === id));
-	const tampil =
-		susunan?.length === items.length && susunan.every(Boolean)
-			? susunan
-			: items;
+	const susunan = sementara?.flatMap(
+		(id) => items.find((x) => kunci(x) === id) ?? [],
+	);
+	const tampil = susunan?.length === items.length ? susunan : items;
 	React.useEffect(() => {
 		if (sementara?.join("|") === urutanAsal) setSementara(null);
 	}, [urutanAsal, sementara]);
 	React.useEffect(() => () => seret.current?.lepas(), []);
 
 	/** Memindahkan satu item; semua baris meluncur dari tempat lamanya. */
-	function taruh(dari, ke) {
-		const baris = [...rel.current.children];
+	function taruh(dari: number, ke: number) {
+		if (!rel.current) return;
+		const baris = [...rel.current.children] as HTMLElement[];
 		const dulu = baris.map((el) => el.getBoundingClientRect());
 		for (const el of baris) el.style.transform = "";
 		delete rel.current.dataset.menyeret;
@@ -77,7 +91,7 @@ export function Urutkan({
 			flushSync(() => {
 				setSementara(baru.map(kunci));
 				setSuara(
-					`${nama(tampil[dari], dari)} pindah ke urutan ${ke + 1} dari ${tampil.length}.`,
+					`${nama(tampil[dari] as T, dari)} pindah ke urutan ${ke + 1} dari ${tampil.length}.`,
 				);
 				Promise.resolve(onUbah(baru)).then(
 					(hasil) => hasil === false && setSementara(null),
@@ -85,12 +99,20 @@ export function Urutkan({
 			});
 		}
 		if (isLiteModeActive() || prefersReducedMotion())
-			return baris.forEach((el) => delete el.dataset.diangkat);
+			return baris.forEach((el) => {
+				delete el.dataset.diangkat;
+			});
 		baris.forEach((el, i) => {
 			const kini = el.getBoundingClientRect();
-			const [x, y] = [dulu[i].left - kini.left, dulu[i].top - kini.top];
-			const usai = () => delete el.dataset.diangkat;
-			if (!x && !y) return usai();
+			const lama = dulu[i] ?? kini;
+			const [x, y] = [lama.left - kini.left, lama.top - kini.top];
+			const usai = () => {
+				delete el.dataset.diangkat;
+			};
+			if (!x && !y) {
+				usai();
+				return;
+			}
 			el.animate(
 				[{ transform: `translate(${x}px, ${y}px)` }, { transform: "none" }],
 				{ duration: 260, easing: "cubic-bezier(0.2, 0.8, 0.2, 1)" },
@@ -98,33 +120,41 @@ export function Urutkan({
 		});
 	}
 
-	function mulai(e, i) {
-		const pegangan = e.target.closest("[data-pegangan]");
+	function mulai(e: React.PointerEvent, i: number) {
+		const sasaran = e.target as Element;
+		const pegangan = sasaran.closest("[data-pegangan]");
 		if (
 			e.button ||
 			seret.current ||
 			tampil.length < 2 ||
 			(!pegangan &&
 				(e.pointerType !== "mouse" ||
-					e.target.closest("input, textarea, select, label")))
+					sasaran.closest("input, textarea, select, label")))
 		)
 			return;
-		const baris = [...rel.current.children];
+		const daftar = rel.current;
+		const baris = [...(daftar?.children ?? [])] as HTMLElement[];
 		const el = baris[i];
-		const wadah = penggulir(rel.current);
+		if (!daftar || !el) return;
+		const wadah = penggulir(daftar);
 		const awal = { x: e.clientX, y: e.clientY, gulir: wadah.scrollTop };
-		let [x, y, ke, kotak, petak, bingkai] = [awal.x, awal.y, i, null, false, 0];
+		let { x, y } = awal;
+		let ke = i;
+		let kotak: DOMRect[] = [];
+		let petak = false;
+		let bingkai = 0;
+		const kotakKe = (n: number) => kotak[n] as DOMRect;
 		const geserLain = () =>
 			baris.forEach((b, j) => {
 				if (j === i) return;
 				const tujuan = j > i && j <= ke ? j - 1 : j < i && j >= ke ? j + 1 : j;
-				const jarak = kotak[1].top - kotak[0].bottom;
+				const jarak = kotakKe(1).top - kotakKe(0).bottom;
 				b.style.transform =
 					tujuan === j
 						? ""
 						: petak
-							? `translate(${kotak[tujuan].left - kotak[j].left}px, ${kotak[tujuan].top - kotak[j].top}px)`
-							: `translateY(${(kotak[i].height + jarak) * (tujuan < j ? -1 : 1)}px)`;
+							? `translate(${kotakKe(tujuan).left - kotakKe(j).left}px, ${kotakKe(tujuan).top - kotakKe(j).top}px)`
+							: `translateY(${(kotakKe(i).height + jarak) * (tujuan < j ? -1 : 1)}px)`;
 			});
 		const gambar = () => {
 			// Mendekati tepi layar: daftarnya ikut bergulir.
@@ -133,7 +163,7 @@ export function Urutkan({
 			if (laju) wadah.scrollBy({ top: laju / 6, behavior: "instant" });
 			const dy = y - awal.y + wadah.scrollTop - awal.gulir;
 			const dx = petak ? x - awal.x : 0;
-			const k = kotak[i];
+			const k = kotakKe(i);
 			el.style.transform = `translate(${dx}px, ${dy}px)`;
 			let baru = i;
 			if (petak) {
@@ -153,13 +183,13 @@ export function Urutkan({
 			}
 			bingkai = requestAnimationFrame(gambar);
 		};
-		const gerak = (ev) => {
+		const gerak = (ev: PointerEvent) => {
 			if (ev.pointerId !== e.pointerId) return;
 			[x, y] = [ev.clientX, ev.clientY];
-			if (kotak || Math.hypot(x - awal.x, y - awal.y) < 6) return;
+			if (kotak.length || Math.hypot(x - awal.x, y - awal.y) < 6) return;
 			kotak = baris.map((b) => b.getBoundingClientRect());
-			petak = Math.abs(kotak[1].top - kotak[0].top) < 2;
-			rel.current.dataset.menyeret = "";
+			petak = Math.abs(kotakKe(1).top - kotakKe(0).top) < 2;
+			daftar.dataset.menyeret = "";
 			el.dataset.diangkat = "";
 			document.documentElement.dataset.menyeret = "";
 			setAngkat(null);
@@ -175,11 +205,11 @@ export function Urutkan({
 			window.removeEventListener("keydown", tombol, true);
 			seret.current = null;
 		};
-		const akhiri = (tujuan) => {
+		const akhiri = (tujuan: number) => {
 			lepas();
-			if (!kotak) return;
+			if (!kotak.length) return;
 			// Klik yang menyusul lepasnya jari bukan ketukan pada baris.
-			const telan = (ev) => {
+			const telan = (ev: Event) => {
 				ev.stopPropagation();
 				ev.preventDefault();
 			};
@@ -187,9 +217,11 @@ export function Urutkan({
 			setTimeout(() => window.removeEventListener("click", telan, true), 60);
 			taruh(i, tujuan);
 		};
-		const selesai = (ev) => ev.pointerId === e.pointerId && akhiri(ke);
-		const batal = (ev) => ev.pointerId === e.pointerId && akhiri(i);
-		const tombol = (ev) => {
+		const selesai = (ev: PointerEvent) =>
+			ev.pointerId === e.pointerId && akhiri(ke);
+		const batal = (ev: PointerEvent) =>
+			ev.pointerId === e.pointerId && akhiri(i);
+		const tombol = (ev: KeyboardEvent) => {
 			if (ev.key !== "Escape") return;
 			ev.stopPropagation();
 			akhiri(i);
@@ -201,13 +233,15 @@ export function Urutkan({
 		seret.current = { lepas };
 	}
 
-	const pindahFokus = (dari, ke) => {
+	const pindahFokus = (dari: number, ke: number) => {
 		if (ke < 0 || ke >= tampil.length) return;
 		taruh(dari, ke);
-		rel.current.children[ke].querySelector("[data-pegangan]")?.focus();
+		rel.current?.children[ke]
+			?.querySelector<HTMLElement>("[data-pegangan]")
+			?.focus();
 	};
 	const diangkat = tampil.findIndex((x) => kunci(x) === angkat);
-	const pegangan = (item, i) =>
+	const pegangan = (item: T, i: number) =>
 		tampil.length > 1 && (
 			<button
 				type="button"
@@ -222,14 +256,16 @@ export function Urutkan({
 					pindahFokus(diangkat, i);
 				}}
 				onKeyDown={(e) => {
-					const ke = {
-						ArrowUp: i - 1,
-						ArrowLeft: i - 1,
-						ArrowDown: i + 1,
-						ArrowRight: i + 1,
-						Home: 0,
-						End: tampil.length - 1,
-					}[e.key];
+					const ke = (
+						{
+							ArrowUp: i - 1,
+							ArrowLeft: i - 1,
+							ArrowDown: i + 1,
+							ArrowRight: i + 1,
+							Home: 0,
+							End: tampil.length - 1,
+						} as Record<string, number>
+					)[e.key];
 					if (ke === undefined) return;
 					e.preventDefault();
 					pindahFokus(i, ke);
@@ -242,7 +278,7 @@ export function Urutkan({
 		<>
 			{diangkat >= 0 && (
 				<p className="k-urut-petunjuk rs-text-meta">
-					{`Ketuk pegangan lain untuk menaruh "${nama(tampil[diangkat], diangkat)}" di sana.`}
+					{`Ketuk pegangan lain untuk menaruh "${nama(tampil[diangkat] as T, diangkat)}" di sana.`}
 				</p>
 			)}
 			<ol
@@ -263,7 +299,7 @@ export function Urutkan({
 			</ol>
 			<p className="sr-only" role="status">
 				{diangkat >= 0
-					? `${nama(tampil[diangkat], diangkat)} diangkat. Pilih pegangan tujuan, atau pakai tombol panah.`
+					? `${nama(tampil[diangkat] as T, diangkat)} diangkat. Pilih pegangan tujuan, atau pakai tombol panah.`
 					: suara}
 			</p>
 		</>

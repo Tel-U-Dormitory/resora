@@ -13,20 +13,36 @@ import { Sheet } from "@resora/ui/components/sheet";
 import { Skeleton } from "@resora/ui/components/skeleton";
 import { StatusDot } from "@resora/ui/components/status-dot";
 import * as React from "react";
+import type { KeadaanQuery } from "@/components/pola/daftar-modul";
 import { PILIHAN_GEDUNG, useAksi } from "@/components/pola/lapor";
-import { PERIODE, tanggalPendek } from "@/features/clean-dorm/bagian";
+import type { Kamar } from "@/features/clean-dorm/bagian";
+import {
+	PERIODE,
+	type Periode,
+	tanggalPendek,
+} from "@/features/clean-dorm/bagian";
 import { GEDUNG } from "@/lib/gedung";
 import { geserHari, tanggalWib } from "@/lib/tanggal";
 import { trpc } from "@/utils/trpc";
 
 /** Periode dan kemajuan tiap gedung; mengetuk gedung membuka peta kamarnya. */
-export function DaftarPeriode({ query, onUbah, onBuat, onGedung }) {
+export function DaftarPeriode({
+	query,
+	onUbah,
+	onBuat,
+	onGedung,
+}: {
+	query: KeadaanQuery & { data?: readonly Periode[] };
+	onUbah: (periode: Periode) => void;
+	onBuat: () => void;
+	onGedung: (gedung: string, periodeId: string) => void;
+}) {
 	if (query.isLoading) return <Skeleton className="h-28" />;
 	if (query.isError)
 		return (
 			<ErrorState onRetry={() => query.refetch()} retrying={query.isFetching} />
 		);
-	if (!query.data.length)
+	if (!query.data?.length)
 		return (
 			<EmptyState
 				art="/assets/tile-jadwal.svg"
@@ -46,8 +62,8 @@ export function DaftarPeriode({ query, onUbah, onBuat, onGedung }) {
 	return (
 		<div className="k-kisi">
 			{query.data.map((p) => {
-				const total = p.kemajuan.reduce((n, g) => n + g.jumlah, 0),
-					sudah = p.kemajuan.reduce((n, g) => n + g.terkirim, 0);
+				const total = p.kemajuan.reduce((n, g) => n + g.jumlah, 0);
+				const sudah = p.kemajuan.reduce((n, g) => n + g.terkirim, 0);
 				return (
 					<Card
 						key={p.id}
@@ -62,7 +78,7 @@ export function DaftarPeriode({ query, onUbah, onBuat, onGedung }) {
 								</span>
 								<h2 className="rs-text-card-title">{p.nama}</h2>
 								<p className="rs-text-meta text-[var(--rs-ink-muted)]">
-									{`${tanggalPendek(p.mulai)} – ${tanggalPendek(p.selesai)} · dibuka ${p.oleh}`}
+									{`${tanggalPendek(p.mulai)} – ${tanggalPendek(p.selesai)} · dibuka ${p.oleh ?? "RESORA"}`}
 								</p>
 							</div>
 							{p.status !== "SELESAI" && (
@@ -120,8 +136,19 @@ export function DaftarPeriode({ query, onUbah, onBuat, onGedung }) {
 	);
 }
 
-export function FormulirPeriode({ open, lama, onOpenChange }) {
-	const awal = () =>
+type IsianPeriode = Pick<Periode, "nama" | "mulai" | "selesai" | "gedung">;
+type Salah<K extends string> = Partial<Record<K, string>>;
+
+export function FormulirPeriode({
+	open,
+	lama,
+	onOpenChange,
+}: {
+	open: boolean;
+	lama: Periode | null;
+	onOpenChange: (buka: boolean) => void;
+}) {
+	const awal = (): IsianPeriode =>
 		lama
 			? {
 					nama: lama.nama,
@@ -136,8 +163,8 @@ export function FormulirPeriode({ open, lama, onOpenChange }) {
 					gedung: [],
 				};
 	const [nilai, setNilai] = React.useState(awal);
-	const [salah, setSalah] = React.useState({});
-	const [galat, setGalat] = React.useState(null);
+	const [salah, setSalah] = React.useState<Salah<keyof IsianPeriode>>({});
+	const [galat, setGalat] = React.useState<string | null>(null);
 	const simpan = useAksi(
 		trpc.cleanDorm.savePeriod,
 		[trpc.cleanDorm.periods, trpc.cleanDorm.view, trpc.cleanDorm.task],
@@ -149,14 +176,17 @@ export function FormulirPeriode({ open, lama, onOpenChange }) {
 		setSalah({});
 		setGalat(null);
 	}, [open]);
-	const ubah = (kunci, isi) => {
+	const ubah = <K extends keyof IsianPeriode>(
+		kunci: K,
+		isi: IsianPeriode[K],
+	) => {
 		setNilai((n) => ({ ...n, [kunci]: isi }));
 		setSalah((s) => ({ ...s, [kunci]: undefined }));
 	};
 	const semua = nilai.gedung.length === PILIHAN_GEDUNG.length;
-	async function kirim(event) {
+	async function kirim(event: React.FormEvent) {
 		event.preventDefault();
-		const temuan = {};
+		const temuan: Salah<keyof IsianPeriode> = {};
 		if (!nilai.nama.trim()) temuan.nama = "Periodenya belum punya nama, nih.";
 		if (nilai.selesai < nilai.mulai)
 			temuan.selesai = "Pilih tanggal setelah tanggal mulai.";
@@ -236,13 +266,14 @@ export function FormulirPeriode({ open, lama, onOpenChange }) {
 					<div className="grid gap-1">
 						<p className="rs-text-label">Gedung</p>
 						<p className="rs-text-support">
-							{lama.gedung.map((g) => GEDUNG[g].name).join(", ")}
+							{lama.gedung.map((g) => GEDUNG[g]?.name ?? g).join(", ")}
 						</p>
 						<p className="rs-text-meta text-[var(--rs-ink-muted)]">
 							Gedung tidak bisa diganti setelah periode dibuat.
 						</p>
 					</div>
 				) : (
+					// biome-ignore lint/a11y/useSemanticElements: elemen bawaan membawa gaya dan perilaku lain; tampilan harus sama dengan desain
 					<div className="grid gap-2" role="group" aria-label="Gedung">
 						<div className="flex min-h-11 items-center justify-between gap-3">
 							<span className="rs-text-label">Gedung</span>
@@ -293,9 +324,19 @@ export function FormulirPeriode({ open, lama, onOpenChange }) {
 	);
 }
 
-export function FormulirKamar({ open, lama, onOpenChange, onSelesai }) {
+export function FormulirKamar({
+	open,
+	lama,
+	onOpenChange,
+	onSelesai,
+}: {
+	open: boolean;
+	lama: Kamar | null;
+	onOpenChange: (buka: boolean) => void;
+	onSelesai: (id: string) => void;
+}) {
 	const [nilai, setNilai] = React.useState({ nomor: "", lantai: "" });
-	const [salah, setSalah] = React.useState({});
+	const [salah, setSalah] = React.useState<Salah<"nomor" | "lantai">>({});
 	const simpan = useAksi(trpc.cleanDorm.saveRoom, [trpc.cleanDorm.view], {
 		onGalat: (nomor) => setSalah({ nomor }),
 	});
@@ -307,9 +348,9 @@ export function FormulirKamar({ open, lama, onOpenChange, onSelesai }) {
 		});
 		setSalah({});
 	}, [open]);
-	async function kirim(event) {
+	async function kirim(event: React.FormEvent) {
 		event.preventDefault();
-		const temuan = {};
+		const temuan: Salah<"nomor" | "lantai"> = {};
 		if (!nilai.nomor.trim()) temuan.nomor = "Isi nomor kamarnya.";
 		if (!(Number(nilai.lantai) >= 1))
 			temuan.lantai = "Isi lantainya, mulai dari 1.";

@@ -17,9 +17,13 @@ import {
 import { Dialog } from "@resora/ui/components/dialog";
 import { SelectField } from "@resora/ui/components/field";
 import { ModuleHeader } from "@resora/ui/components/module-header";
-import { StatusDot } from "@resora/ui/components/status-dot";
+import {
+	StatusDot,
+	type StatusDotProps,
+} from "@resora/ui/components/status-dot";
 import { useQuery } from "@tanstack/react-query";
 import * as React from "react";
+import type { BarisDaftar } from "@/components/pola/daftar-modul";
 import { DaftarModul } from "@/components/pola/daftar-modul";
 import { DaftarData } from "@/components/pola/data-profil";
 import { DuaPanel, usePilihan } from "@/components/pola/dua-panel";
@@ -39,15 +43,32 @@ import {
 import { TombolMelayang } from "@/components/pola/tombol-melayang";
 import { useAccess } from "@/components/providers";
 import { FormulirAspirasi } from "@/features/aspiration/formulir";
-import { JENIS } from "@/features/aspiration/jenis";
+import { JENIS, PILIHAN_JENIS } from "@/features/aspiration/jenis";
 import { hasPermission } from "@/lib/rbac";
+import type { Keluaran } from "@/lib/tipe-api";
 import { trpc } from "@/utils/trpc";
 
 const DASAR = "/aspirasi";
 
 const ART = "/assets/tile-spotlight.svg";
 
-const STATUS = {
+type Dikelola = Keluaran["aspiration"]["managed"][number];
+type Tanggapan = Keluaran["aspiration"]["published"][number];
+type StatusAspirasi = Dikelola["status"];
+type BagianDaftar = "ANTREAN" | "PUBLIKASI" | "ARSIP";
+type Lembar =
+	| "lanjut"
+	| "tolak"
+	| "catat"
+	| "susun"
+	| "tarik"
+	| "terbitkan"
+	| "sensitif";
+
+const STATUS: Record<
+	StatusAspirasi,
+	{ label: string; tone: StatusDotProps["tone"] }
+> = {
 	MASUK: { label: "Baru masuk", tone: "warning" },
 	DITINJAU: { label: "Ditinjau", tone: "info" },
 	DITINDAKLANJUTI: { label: "Ditindaklanjuti", tone: "info" },
@@ -62,10 +83,22 @@ const PUBLIK = {
 };
 
 /** Langkah berikutnya tiap status. */
-const LANJUT = {
+const LANJUT: Partial<
+	Record<
+		StatusAspirasi,
+		{
+			status: StatusAspirasi;
+			label: string;
+			pendek?: string;
+			pesan: string;
+			tanya?: string;
+		}
+	>
+> = {
 	MASUK: {
 		status: "DITINJAU",
 		label: "Mulai tinjau",
+		pendek: "Tinjau",
 		pesan: "Aspirasi mulai ditinjau.",
 	},
 	DITINJAU: {
@@ -82,25 +115,46 @@ const LANJUT = {
 	},
 };
 
-const Status = ({ a }) => (
+const Status = ({ a }: { a: Dikelola }) => (
 	<StatusDot tone={STATUS[a.status].tone} label={STATUS[a.status].label} />
 );
+
+const selesai = (a: Dikelola) =>
+	a.status === "SELESAI" || a.status === "DITOLAK";
+
+const ISI_TAB: Record<BagianDaftar, (a: Dikelola) => boolean> = {
+	ANTREAN: (a) => !selesai(a),
+	PUBLIKASI: (a) => a.publik !== null && a.publik.status !== "DITARIK",
+	ARSIP: selesai,
+};
+
+const teksCari = (a: Dikelola | Tanggapan) =>
+	"isi" in a
+		? `${a.isi} ${a.publik?.teks ?? ""} ${a.kode} ${a.tujuanNama}`
+		: `${a.teks} ${a.tujuanNama}`;
 
 function Aspirasi() {
 	const { access } = useAccess();
 	const mengelola = hasPermission(access, "aspiration.manage");
 	const bolehKirim = hasPermission(access, "aspiration.submit");
 	const pilihan = usePilihan(DASAR);
-	const panel = React.useRef(null);
-	const query = useQuery({
-		...(mengelola ? trpc.aspiration.managed : trpc.aspiration.published).queryOptions(),
+	const panel = React.useRef<HTMLDivElement>(null);
+	const antrean = useQuery({
+		...trpc.aspiration.managed.queryOptions(),
+		enabled: mengelola,
 		retry: false,
 	});
-	const [tab, setTab] = React.useState("ANTREAN");
+	const terbitan = useQuery({
+		...trpc.aspiration.published.queryOptions(),
+		enabled: !mengelola,
+		retry: false,
+	});
+	const query = mengelola ? antrean : terbitan;
+	const [tab, setTab] = React.useState<BagianDaftar>("ANTREAN");
 	const [kata, setKata] = React.useState("");
 	const [jenis, setJenis] = React.useState("");
 	const [formulir, setFormulir] = React.useState(false);
-	const [lembar, setLembar] = React.useState(null);
+	const [lembar, setLembar] = React.useState<Lembar | null>(null);
 	const data = [trpc.aspiration.managed, trpc.aspiration.published];
 	const status = useAksi(trpc.aspiration.changeStatus, data);
 	const catat = useAksi(trpc.aspiration.note, data);
@@ -109,35 +163,40 @@ function Aspirasi() {
 	const terbitkan = useAksi(trpc.aspiration.publish, data);
 	const tarik = useAksi(trpc.aspiration.withdraw, data);
 	const kirim = () => setFormulir(true);
-	useAksiAlamat(DASAR, (aksi) => aksi === "baru" && bolehKirim && kirim());
+	useAksiAlamat(DASAR, (aksi) => {
+		if (aksi === "baru" && bolehKirim) kirim();
+	});
 
-	const semua = query.data ?? [];
+	const semua = (mengelola && antrean.data) || [];
+	const tanggapan = (!mengelola && terbitan.data) || [];
 	const terpilih = semua.find((a) => a.id === pilihan.id) ?? null;
-	const selesai = (a) => a.status === "SELESAI" || a.status === "DITOLAK";
-	const baru = mengelola ? semua.filter((a) => a.status === "MASUK").length : 0;
-	const siapTerbit = mengelola
-		? semua.filter((a) => a.publik?.status === "DRAF" && !a.publik.susunanku)
-				.length
-		: 0;
-	const isiTab = !mengelola
-		? semua
-		: semua.filter(
-				{
-					ANTREAN: (a) => !selesai(a),
-					PUBLIKASI: (a) => a.publik && a.publik.status !== "DITARIK",
-					ARSIP: selesai,
-				}[tab],
-			);
+	const dibaca = tanggapan.find((a) => a.id === pilihan.id) ?? null;
+	const baru = semua.filter((a) => a.status === "MASUK").length;
+	const siapTerbit = semua.filter(
+		(a) => a.publik?.status === "DRAF" && !a.publik.susunanku,
+	).length;
+	const isiTab: readonly (Dikelola | Tanggapan)[] = mengelola
+		? semua.filter(ISI_TAB[tab])
+		: tanggapan;
 	const cocok = isiTab.filter(
 		(a) =>
 			(!jenis || a.jenis === jenis) &&
-			`${a.isi ?? ""} ${a.teks ?? a.publik?.teks ?? ""} ${a.kode ?? ""} ${a.tujuanNama}`
-				.toLowerCase()
-				.includes(kata.trim().toLowerCase()),
+			teksCari(a).toLowerCase().includes(kata.trim().toLowerCase()),
 	);
-	const tutupLembar = (nama) => (buka) => setLembar(buka ? nama : null);
-	const selesaikan = async (aksi, masukan, pesan) => {
-		if (await aksi.jalan({ id: terpilih.id, ...masukan }, pesan))
+	const tutupLembar = (nama: Lembar) => (buka: boolean) =>
+		setLembar(buka ? nama : null);
+	const selesaikan = async <M extends { id: string }, H>(
+		aksi: {
+			jalan: (
+				masukan: M,
+				pesan: string | ((hasil: H) => string),
+			) => Promise<H | null>;
+		},
+		masukan: Omit<M, "id">,
+		pesan: string | ((hasil: H) => string),
+	) => {
+		if (!terpilih) return;
+		if (await aksi.jalan({ ...masukan, id: terpilih.id } as M, pesan))
 			setLembar(null);
 	};
 
@@ -178,10 +237,10 @@ function Aspirasi() {
 	);
 
 	/** Aksi singkat di baris; yang butuh isian membuka aspirasinya dulu. */
-	const aksiBaris = (a) => {
+	const aksiBaris = (a: Dikelola): BarisDaftar["aksi"] => {
 		const berikut = LANJUT[a.status];
 		const siap = a.publik?.status === "DRAF" && !a.publik.susunanku;
-		const buka = (nama) => () => {
+		const buka = (nama: Lembar) => () => {
 			pilihan.buka(a.id);
 			setLembar(nama);
 		};
@@ -195,9 +254,7 @@ function Aspirasi() {
 			},
 			berikut && {
 				label: berikut.label,
-				pendek: { "Mulai tinjau": "Tinjau", Tindaklanjuti: "Lanjut" }[
-					berikut.label
-				],
+				pendek: berikut.pendek,
 				icon: <ArrowRight size={20} weight="bold" />,
 				tone: siap ? undefined : "utama",
 				onSelect: berikut.tanya
@@ -255,10 +312,7 @@ function Aspirasi() {
 							placeholder="Semua jenis"
 							options={[
 								{ value: "", label: "Semua jenis" },
-								...Object.entries(JENIS).map(([value, j]) => ({
-									value,
-									label: j.label,
-								})),
+								...PILIHAN_JENIS.map(({ value, label }) => ({ value, label })),
 							]}
 						/>
 					),
@@ -275,27 +329,25 @@ function Aspirasi() {
 			onBuka={pilihan.buka}
 			baris={(a) => ({
 				ikon: React.createElement(JENIS[a.jenis].Ikon, { size: 20 }),
-				judul: mengelola
-					? tab === "PUBLIKASI"
-						? a.publik.teks
-						: a.isi
-					: a.teks,
-				meta: mengelola ? (
-					<span className="k-meta-status">
-						{tab === "PUBLIKASI" ? (
-							<StatusDot
-								tone={a.publik.status === "TERBIT" ? "success" : "warning"}
-								label={PUBLIK[a.publik.status]}
-							/>
-						) : (
-							<Status a={a} />
-						)}
-						<span>{`${JENIS[a.jenis].label} · ${a.tujuanNama}`}</span>
-					</span>
-				) : (
-					`${JENIS[a.jenis].label} · ${a.tujuanNama} · ${hariLabel(a.tanggal)}`
-				),
-				penanda: a.sensitif && (
+				judul:
+					"isi" in a ? (tab === "PUBLIKASI" ? a.publik?.teks : a.isi) : a.teks,
+				meta:
+					"isi" in a ? (
+						<span className="k-meta-status">
+							{tab === "PUBLIKASI" && a.publik ? (
+								<StatusDot
+									tone={a.publik.status === "TERBIT" ? "success" : "warning"}
+									label={PUBLIK[a.publik.status]}
+								/>
+							) : (
+								<Status a={a} />
+							)}
+							<span>{`${JENIS[a.jenis].label} · ${a.tujuanNama}`}</span>
+						</span>
+					) : (
+						`${JENIS[a.jenis].label} · ${a.tujuanNama} · ${hariLabel(a.tanggal)}`
+					),
+				penanda: "isi" in a && a.sensitif && (
 					<Lock
 						size={16}
 						weight="bold"
@@ -303,7 +355,7 @@ function Aspirasi() {
 						className="text-[var(--rs-ink-muted)]"
 					/>
 				),
-				aksi: mengelola ? aksiBaris(a) : undefined,
+				aksi: "isi" in a ? aksiBaris(a) : undefined,
 			})}
 			kosong={
 				!mengelola
@@ -333,32 +385,29 @@ function Aspirasi() {
 	);
 
 	let isi = null;
-	let lanjut = null;
-	if (terpilih && !mengelola)
+	const lanjut = terpilih && LANJUT[terpilih.status];
+	if (dibaca)
 		isi = (
 			<IsiModul
 				status={
 					<StatusDot
-						tone={terpilih.status === "SELESAI" ? "success" : "info"}
-						label={
-							terpilih.status === "SELESAI" ? "Selesai" : "Sedang ditangani"
-						}
+						tone={dibaca.status === "SELESAI" ? "success" : "info"}
+						label={dibaca.status === "SELESAI" ? "Selesai" : "Sedang ditangani"}
 					/>
 				}
-				judul={`${JENIS[terpilih.jenis].label} untuk ${terpilih.tujuanNama.replace("Seluruh", "seluruh")}`}
-				meta={`Diterbitkan HCO, ${tanggalPenuh(terpilih.tanggal)}`}
+				judul={`${JENIS[dibaca.jenis].label} untuk ${dibaca.tujuanNama.replace("Seluruh", "seluruh")}`}
+				meta={`Diterbitkan HCO, ${tanggalPenuh(dibaca.tanggal)}`}
 			>
-				<p className="rs-text-body k-isi-teks">{terpilih.teks}</p>
+				<p className="rs-text-body k-isi-teks">{dibaca.teks}</p>
 			</IsiModul>
 		);
 	else if (terpilih) {
 		const a = terpilih;
-		lanjut = LANJUT[a.status];
 		const terbit = a.publik?.status === "TERBIT";
 		const draf = a.publik?.status === "DRAF";
 		const bolehSusun =
 			!terbit && !a.sensitif && !["MASUK", "DITOLAK"].includes(a.status);
-		const siap = draf && !a.publik.susunanku;
+		const siap = draf && !a.publik?.susunanku;
 		isi = (
 			<IsiModul
 				testId="asp-isi"
@@ -421,7 +470,7 @@ function Aspirasi() {
 							tone: "danger",
 							onClick: () => setLembar("tolak"),
 						},
-				].filter(Boolean)}
+				]}
 			>
 				{a.sensitif && (
 					<Sorotan Ikon={Lock} judul="Aspirasi sensitif">
@@ -509,12 +558,13 @@ function Aspirasi() {
 					<LembarCatatan
 						open={lembar === "lanjut"}
 						onOpenChange={tutupLembar("lanjut")}
-						judul={lanjut?.label}
+						judul={lanjut?.label ?? ""}
 						label={lanjut?.tanya ?? ""}
 						wajib={false}
-						aksi={lanjut?.label}
+						aksi={lanjut?.label ?? ""}
 						tunggu={status.tunggu}
 						onKirim={(catatan) =>
+							lanjut &&
 							selesaikan(
 								status,
 								{ status: lanjut.status, catatan },

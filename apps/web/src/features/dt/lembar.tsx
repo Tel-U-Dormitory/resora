@@ -2,6 +2,7 @@
 
 import { Button } from "@resora/ui/components/button";
 import { DateField } from "@resora/ui/components/date-time-field";
+import type { TextFieldProps } from "@resora/ui/components/field";
 import {
 	SelectField,
 	TextAreaField,
@@ -16,17 +17,44 @@ import {
 	useAksi,
 } from "@/components/pola/lapor";
 import { geserHari, tanggalWib } from "@/lib/tanggal";
+import type { Keluaran } from "@/lib/tipe-api";
 import { trpc } from "@/utils/trpc";
 
-export function FormulirCalon({ open, lama, onOpenChange, onSelesai }) {
-	const awal = () =>
+export type Anggota = Keluaran["dt"]["list"][number];
+export type Kredensial = Keluaran["dt"]["extend"]["kredensial"];
+
+type Isian = Pick<
+	Anggota,
+	| "nama"
+	| "nim"
+	| "email"
+	| "gedung"
+	| "program"
+	| "periode"
+	| "mulai"
+	| "akhir"
+	| "catatan"
+>;
+
+export function FormulirCalon({
+	open,
+	lama,
+	onOpenChange,
+	onSelesai,
+}: {
+	open: boolean;
+	lama: Anggota | null;
+	onOpenChange: (buka: boolean) => void;
+	onSelesai: (id: string) => void;
+}) {
+	const awal = (): Isian =>
 		lama
 			? {
 					nama: lama.nama,
 					nim: lama.nim,
 					email: lama.email,
 					gedung: lama.gedung,
-					program: lama.program ?? "",
+					program: lama.program,
 					periode: lama.periode,
 					mulai: lama.mulai,
 					akhir: lama.akhir,
@@ -44,8 +72,10 @@ export function FormulirCalon({ open, lama, onOpenChange, onSelesai }) {
 					catatan: "",
 				};
 	const [nilai, setNilai] = React.useState(awal);
-	const [salah, setSalah] = React.useState({});
-	const [galat, setGalat] = React.useState(null);
+	const [salah, setSalah] = React.useState<
+		Partial<Record<keyof Isian, string>>
+	>({});
+	const [galat, setGalat] = React.useState<string | null>(null);
 	const simpan = useAksi(trpc.dt.save, [trpc.dt.list], { onGalat: setGalat });
 	React.useEffect(() => {
 		if (!open) return;
@@ -53,11 +83,15 @@ export function FormulirCalon({ open, lama, onOpenChange, onSelesai }) {
 		setSalah({});
 		setGalat(null);
 	}, [open]);
-	const ubah = (kunci, isi) => {
+	const ubah = (kunci: keyof Isian, isi: string) => {
 		setNilai((n) => ({ ...n, [kunci]: isi }));
 		setSalah((s) => ({ ...s, [kunci]: undefined }));
 	};
-	const teks = (kunci, label, lain) => (
+	const teks = (
+		kunci: keyof Isian,
+		label: string,
+		lain?: Partial<TextFieldProps>,
+	) => (
 		<TextField
 			id={`dt-${kunci}`}
 			label={label}
@@ -69,9 +103,9 @@ export function FormulirCalon({ open, lama, onOpenChange, onSelesai }) {
 			{...lain}
 		/>
 	);
-	async function kirim(event) {
+	async function kirim(event: React.FormEvent) {
 		event.preventDefault();
-		const temuan = {};
+		const temuan: typeof salah = {};
 		if (nilai.nama.trim().length < 3)
 			temuan.nama = "Nama lengkapnya belum diisi.";
 		if (!/^\d{8,15}$/.test(nilai.nim))
@@ -87,7 +121,7 @@ export function FormulirCalon({ open, lama, onOpenChange, onSelesai }) {
 		if (Object.keys(temuan).length) return;
 		const rapi = Object.fromEntries(
 			Object.entries(nilai).map(([k, v]) => [k, v.trim()]),
-		);
+		) as unknown as Isian;
 		const hasil = await simpan.jalan(
 			{ ...rapi, id: lama?.id },
 			lama ? "Perubahan disimpan." : "Calon ditambahkan.",
@@ -177,14 +211,22 @@ export function FormulirCalon({ open, lama, onOpenChange, onSelesai }) {
 	);
 }
 
-export function LembarTugas({ open, onOpenChange, a }) {
+export function LembarTugas({
+	open,
+	onOpenChange,
+	a,
+}: {
+	open: boolean;
+	onOpenChange: (buka: boolean) => void;
+	a: Anggota;
+}) {
 	const [gedung, setGedung] = React.useState(a.gedung);
-	const [program, setProgram] = React.useState(a.program ?? "");
+	const [program, setProgram] = React.useState(a.program);
 	const aksi = useAksi(trpc.dt.assign, [trpc.dt.list]);
 	React.useEffect(() => {
 		if (!open) return;
 		setGedung(a.gedung);
-		setProgram(a.program ?? "");
+		setProgram(a.program);
 	}, [open]);
 	return (
 		<LembarCatatan
@@ -224,11 +266,21 @@ export function LembarTugas({ open, onOpenChange, a }) {
 	);
 }
 
-export function LembarPerpanjang({ open, onOpenChange, a, onKredensial }) {
+export function LembarPerpanjang({
+	open,
+	onOpenChange,
+	a,
+	onKredensial,
+}: {
+	open: boolean;
+	onOpenChange: (buka: boolean) => void;
+	a: Anggota;
+	onKredensial: (kredensial: Kredensial) => void;
+}) {
 	const usul = () =>
 		geserHari(a.akhir > tanggalWib() ? a.akhir : tanggalWib(), 90);
 	const [akhir, setAkhir] = React.useState(usul);
-	const [salah, setSalah] = React.useState(null);
+	const [salah, setSalah] = React.useState<string | null>(null);
 	const aksi = useAksi(trpc.dt.extend, [trpc.dt.list], {
 		onGalat: setSalah,
 	});
@@ -266,7 +318,7 @@ export function LembarPerpanjang({ open, onOpenChange, a, onKredensial }) {
 					setAkhir(v);
 					setSalah(null);
 				}}
-				error={salah}
+				error={salah ?? undefined}
 			/>
 		</LembarCatatan>
 	);

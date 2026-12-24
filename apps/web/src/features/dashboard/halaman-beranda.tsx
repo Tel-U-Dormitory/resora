@@ -21,8 +21,14 @@ import { useQuery } from "@tanstack/react-query";
 import * as React from "react";
 import { useAccess } from "@/components/providers";
 import { RouteGuard } from "@/components/route-guard";
-import { Banner, RelBeranda, susunBanner } from "@/features/dashboard/banner";
-import { Sorotan } from "@/features/dashboard/sorotan";
+import {
+	Banner,
+	type ChipBanner,
+	RelBeranda,
+	susunBanner,
+} from "@/features/dashboard/banner";
+import { type KartuTetap, Sorotan } from "@/features/dashboard/sorotan";
+import type { TaskItem } from "@/features/dashboard/tugas";
 import { useRouter } from "@/lib/navigasi";
 import {
 	getHomeSections,
@@ -32,17 +38,14 @@ import {
 import { tanggalWib } from "@/lib/tanggal";
 import { trpc } from "@/utils/trpc";
 
-type TaskItem = {
+interface UbinCepat {
 	id: string;
-	icon: React.ReactNode;
 	title: string;
-	/** Label status singkat (kata kerja tugasnya), tampil berwarna di baris kedua. */
-	status: string;
-	/** Keterangan singkat satu baris setelah status. */
-	meta?: string;
+	status?: string;
 	href: string;
-	actionLabel: string;
-};
+	bg: string;
+	art: string;
+}
 
 const CARD =
 	"min-w-0 rounded-rs-xl bg-[var(--rs-glass-card-bg)] p-[var(--rs-card-pad)] shadow-[var(--rs-shadow-1)] backdrop-blur-xl [--rs-card-pad:1.125rem] @min-[600px]:[--rs-card-pad:1.375rem]";
@@ -117,7 +120,7 @@ function SectionHeading({
 export function HalamanBeranda() {
 	const router = useRouter();
 	const { access } = useAccess();
-	const sections = getHomeSections(access);
+	const _sections = getHomeSections(access);
 	const canScan = hasPermission(access, "attendance.scan");
 	const canViewEvents = hasPermission(access, "events.view");
 	const canManageEvents = hasPermission(access, "events.manage");
@@ -341,7 +344,7 @@ export function HalamanBeranda() {
 		});
 	}
 	const kamar = kamarQuery.data;
-	if (kamar?.sisa > 0) {
+	if (kamar && kamar.sisa > 0) {
 		tasks.push({
 			id: "kebersihan",
 			icon: <ClipboardText size={18} weight="bold" />,
@@ -412,7 +415,7 @@ export function HalamanBeranda() {
 	const tasksLoading =
 		eventsQuery.isLoading || historyQuery.isLoading || excusesQuery.isLoading;
 	// Hero carousel: one slide about today, one about what comes next.
-	const firstName = (access.displayName || "Pengguna").split(" ")[0];
+	const firstName = (access.displayName || "Pengguna").split(" ")[0] ?? "";
 	const unscanned = canScan
 		? ongoing.filter((ev) => !attendedEventIds.has(ev.id))
 		: [];
@@ -420,7 +423,7 @@ export function HalamanBeranda() {
 	const periodLabel = summary?.periodName
 		? `Periode ${summary.periodName}`
 		: "Periode 2026/2027";
-	const heroChips = [
+	const calonChip: (ChipBanner | false | null)[] = [
 		upcoming.length > 0 && {
 			key: "agenda",
 			icon: <CalendarDots size={14} weight="bold" aria-hidden="true" />,
@@ -438,7 +441,8 @@ export function HalamanBeranda() {
 			icon: <Medal size={14} weight="fill" aria-hidden="true" />,
 			label: `${summaryReady.totalPoints} poin`,
 		},
-	].filter(Boolean);
+	];
+	const heroChips = calonChip.filter((chip) => !!chip);
 	const nilaiTertunda = tasks.filter((task) => task.id.startsWith("eval-"));
 	// Tenggat terdekat: batas per kegiatan bila ada, selain itu akhir periode penilaian.
 	const akhirPeriode = (evalPeriodsQuery.data ?? []).find(
@@ -452,7 +456,8 @@ export function HalamanBeranda() {
 				tanggalWib(new Date(task.evaluationClosesAt)),
 		),
 	]
-		.filter((t) => t && t >= tanggalWib(now))
+		.filter((t) => typeof t === "string")
+		.filter((t) => t >= tanggalWib(now))
 		.sort()[0];
 	const layanan = getServiceHubGroups(access);
 	const heroSlides = susunBanner({
@@ -469,13 +474,13 @@ export function HalamanBeranda() {
 		},
 		kamar,
 		berikut: nextEvent,
-		jam: (waktu) => formatTime(new Date(waktu)),
-		hari: (waktu) => relativeDay(new Date(waktu), now),
+		jam: (waktu: string) => formatTime(new Date(waktu)),
+		hari: (waktu: string) => relativeDay(new Date(waktu), now),
 		chips: heroChips.slice(0, 2),
 		periode: periodLabel,
 	});
 	// Pengisi Sorotan saat tidak ada kabar penting.
-	const sorotanTetap = [
+	const calonSorotan: (KartuTetap | false | null)[] = [
 		canReadPoints &&
 			summaryReady && {
 				id: "poin",
@@ -494,12 +499,13 @@ export function HalamanBeranda() {
 			isi:
 				pendingExcuses.length > 0
 					? `${pendingExcuses.length} izin masih menunggu keputusan.`
-					: null,
+					: undefined,
 			aksi: "Lihat riwayat",
 			href: "/kegiatan?segmen=riwayat",
 		},
-	].filter(Boolean);
-	const quickTiles = [
+	];
+	const sorotanTetap = calonSorotan.filter((kartu) => !!kartu);
+	const calonUbin: (UbinCepat | false)[] = [
 		canScan && {
 			id: "tile-scan",
 			title: "Scan kehadiran",
@@ -546,7 +552,8 @@ export function HalamanBeranda() {
 			bg: "var(--rs-tile-mint)",
 			art: "/assets/tile-spotlight.svg",
 		},
-	].filter(Boolean);
+	];
+	const quickTiles = calonUbin.filter((ubin) => !!ubin);
 	// Di HP, layanan dibuka dengan mengusap banner.
 	const tilesHp = quickTiles.filter((tile) => tile.id !== "tile-layanan");
 	const statusRows = [

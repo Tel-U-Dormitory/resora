@@ -1,7 +1,7 @@
 {
   "version": "8",
   "dialect": "postgres",
-  "id": "bf5454e5-005d-4f3c-826a-6cea1451172e",
+  "id": "5229dbc4-fa5e-43cc-be42-809a5fa00ddc",
   "prevIds": [
     "28cd2d4a-f925-44cc-9563-e2368fc0ee81"
   ],
@@ -21548,7 +21548,7 @@
       "table": "broadcasts"
     },
     {
-      "value": "\"link_url\" IS NULL OR (char_length(\"link_url\") <= 2048 AND \"link_url\" ~* '^https?://[^[:space:]]+$')",
+      "value": "\"link_url\" IS NULL OR (char_length(\"link_url\") <= 2048 AND \"link_url\" ~* '^(https?://[^[:space:]]+|/([^/[:space:]][^[:space:]]*)?)$')",
       "name": "broadcasts_link_valid",
       "entityType": "checks",
       "schema": "public",

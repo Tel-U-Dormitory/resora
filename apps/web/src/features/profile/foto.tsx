@@ -9,11 +9,36 @@ import { notify } from "@/lib/notify";
 
 const SISI = 320;
 
-const jepit = (n, a, b) => Math.max(a, Math.min(b, n));
+const jepit = (n: number, a: number, b: number) => Math.max(a, Math.min(b, n));
 
-function AturFoto({ gambar, nama, onTutup, onPakai, tunggu }) {
-	const bingkai = React.useRef(null);
-	const seret = React.useRef(null);
+interface Titik {
+	x: number;
+	y: number;
+}
+
+/** Tombol panah menggeser foto 12 piksel. */
+const PANAH: Record<string, [number, number] | undefined> = {
+	ArrowLeft: [12, 0],
+	ArrowRight: [-12, 0],
+	ArrowUp: [0, 12],
+	ArrowDown: [0, -12],
+};
+
+function AturFoto({
+	gambar,
+	nama,
+	onTutup,
+	onPakai,
+	tunggu,
+}: {
+	gambar: HTMLImageElement | null;
+	nama: string;
+	onTutup: () => void;
+	onPakai: (url: string) => void;
+	tunggu?: boolean;
+}) {
+	const bingkai = React.useRef<HTMLDivElement>(null);
+	const seret = React.useRef<[number, number] | null>(null);
 	const [sisi, setSisi] = React.useState(288);
 	const [zoom, setZoom] = React.useState(1);
 	const [pusat, setPusat] = React.useState({ x: 0.5, y: 0.5 });
@@ -31,7 +56,7 @@ function AturFoto({ gambar, nama, onTutup, onPakai, tunggu }) {
 		? [gambar.width * skala, gambar.height * skala]
 		: [0, 0];
 	// Pusat dijaga supaya bingkai selalu terisi.
-	const batasi = (p, sk = skala) => {
+	const batasi = (p: Titik, sk = skala) => {
 		if (!gambar) return p;
 		const [sx, sy] = [
 			sisi / 2 / (gambar.width * sk),
@@ -42,7 +67,7 @@ function AturFoto({ gambar, nama, onTutup, onPakai, tunggu }) {
 	const kini = gambar ? batasi(pusat) : pusat;
 	const kiri = sisi / 2 - kini.x * w;
 	const atas = sisi / 2 - kini.y * t;
-	const geser = (dx, dy) =>
+	const geser = (dx: number, dy: number) =>
 		setPusat(batasi({ x: kini.x - dx / w, y: kini.y - dy / t }));
 	const pakai = () => {
 		const kanvas = document.createElement("canvas");
@@ -59,7 +84,9 @@ function AturFoto({ gambar, nama, onTutup, onPakai, tunggu }) {
 	return (
 		<Sheet
 			open={Boolean(gambar)}
-			onOpenChange={(buka) => !buka && onTutup()}
+			onOpenChange={(buka) => {
+				if (!buka) onTutup();
+			}}
 			side="compact"
 			tanpaJaga
 			title="Atur foto"
@@ -76,10 +103,12 @@ function AturFoto({ gambar, nama, onTutup, onPakai, tunggu }) {
 		>
 			{gambar && (
 				<div className="flex flex-col gap-4">
+					{/** biome-ignore lint/a11y/useSemanticElements: elemen bawaan membawa gaya dan perilaku lain; tampilan harus sama dengan desain */}
 					<div
 						ref={bingkai}
 						className="k-pp-bingkai"
 						role="group"
+						// biome-ignore lint/a11y/noNoninteractiveTabindex: digeser atau digulir dengan tombol panah
 						tabIndex={0}
 						aria-label={`Letak foto ${nama}. Geser dengan tombol panah.`}
 						onPointerDown={(e) => {
@@ -91,15 +120,14 @@ function AturFoto({ gambar, nama, onTutup, onPakai, tunggu }) {
 							geser(e.clientX - seret.current[0], e.clientY - seret.current[1]);
 							seret.current = [e.clientX, e.clientY];
 						}}
-						onPointerUp={() => (seret.current = null)}
-						onPointerCancel={() => (seret.current = null)}
+						onPointerUp={() => {
+							seret.current = null;
+						}}
+						onPointerCancel={() => {
+							seret.current = null;
+						}}
 						onKeyDown={(e) => {
-							const arah = {
-								ArrowLeft: [12, 0],
-								ArrowRight: [-12, 0],
-								ArrowUp: [0, 12],
-								ArrowDown: [0, -12],
-							}[e.key];
+							const arah = PANAH[e.key];
 							if (!arah) return;
 							e.preventDefault();
 							geser(...arah);
@@ -137,11 +165,21 @@ function AturFoto({ gambar, nama, onTutup, onPakai, tunggu }) {
 }
 
 /** onSimpan(foto): data URL, atau null untuk menghapus. Mengembalikan false bila gagal supaya lembarnya tetap terbuka. */
-export function FotoProfil({ nama, foto, tunggu, onSimpan }) {
-	const masukan = React.useRef(null);
-	const [gambar, setGambar] = React.useState(null);
-	const pilih = async (e) => {
-		const berkas = e.target.files[0];
+export function FotoProfil({
+	nama,
+	foto,
+	tunggu,
+	onSimpan,
+}: {
+	nama: string;
+	foto: string | null;
+	tunggu?: boolean;
+	onSimpan: (foto: string | null) => unknown;
+}) {
+	const masukan = React.useRef<HTMLInputElement>(null);
+	const [gambar, setGambar] = React.useState<HTMLImageElement | null>(null);
+	const pilih = async (e: React.ChangeEvent<HTMLInputElement>) => {
+		const berkas = e.target.files?.[0];
 		e.target.value = "";
 		if (!berkas) return;
 		const img = new Image();
@@ -174,7 +212,7 @@ export function FotoProfil({ nama, foto, tunggu, onSimpan }) {
 						size="sm"
 						leadingIcon={<ImageSquare size={16} weight="bold" />}
 						data-testid="foto-pilih"
-						onClick={() => masukan.current.click()}
+						onClick={() => masukan.current?.click()}
 					>
 						{foto ? "Ganti foto" : "Unggah foto"}
 					</Button>
@@ -205,7 +243,9 @@ export function FotoProfil({ nama, foto, tunggu, onSimpan }) {
 				nama={nama}
 				tunggu={tunggu}
 				onTutup={tutup}
-				onPakai={async (url) => (await onSimpan(url)) !== false && tutup()}
+				onPakai={async (url) => {
+					if ((await onSimpan(url)) !== false) tutup();
+				}}
 			/>
 		</div>
 	);

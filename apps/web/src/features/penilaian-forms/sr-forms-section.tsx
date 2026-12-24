@@ -73,7 +73,7 @@ export function SrFormsSection() {
 	// kerangka lalu hilang membuat tata letak melompat (15-Audit-UI §4.1).
 	if (openFormsQuery.isLoading || openForms.length === 0) return null;
 	const task = taskQuery.data;
-	const kunciJawaban = (userId) => `${activeFormId}:${userId}`;
+	const kunciJawaban = (userId: string) => `${activeFormId}:${userId}`;
 	async function handleSubmit() {
 		if (!activeFormId || !selectedTarget || !task) return;
 		setSubmitError(null);

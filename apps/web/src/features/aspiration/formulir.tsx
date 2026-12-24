@@ -1,6 +1,7 @@
 "use client";
 
 import { EyeSlash, Warning } from "@phosphor-icons/react";
+import type { AspirationCategory } from "@resora/api/modules/aspiration/aspiration.contracts";
 import { Button } from "@resora/ui/components/button";
 import { SelectField, TextAreaField } from "@resora/ui/components/field";
 import { Sheet } from "@resora/ui/components/sheet";
@@ -13,16 +14,25 @@ import {
 	Sorotan,
 	useAksi,
 } from "@/components/pola/lapor";
-import { JENIS } from "@/features/aspiration/jenis";
+import { PILIHAN_JENIS } from "@/features/aspiration/jenis";
 import { trpc } from "@/utils/trpc";
 
 const MAKS = 2000;
 
 /** Petunjuk identitas yang sering ikut tertulis: NIM, nomor HP, nomor kamar. */
-const berisiIdentitas = (teks) =>
+const berisiIdentitas = (teks: string) =>
 	/\d{8,}|\+?62\d|\b08\d{2}|\bkamar\s*(no\.?\s*)?\d+/i.test(teks);
 
-const KOSONG = {
+interface Isian {
+	jenis: AspirationCategory;
+	cakupan: "SEMUA" | "GEDUNG";
+	gedung: string;
+	isi: string;
+	setuju: boolean;
+}
+type Salah = Partial<Record<keyof Isian, string>>;
+
+const KOSONG: Isian = {
 	jenis: "SARAN",
 	cakupan: "SEMUA",
 	gedung: "",
@@ -30,10 +40,16 @@ const KOSONG = {
 	setuju: false,
 };
 
-export function FormulirAspirasi({ open, onOpenChange }) {
+export function FormulirAspirasi({
+	open,
+	onOpenChange,
+}: {
+	open: boolean;
+	onOpenChange: (buka: boolean) => void;
+}) {
 	const [nilai, setNilai] = React.useState(KOSONG);
-	const [salah, setSalah] = React.useState({});
-	const [galat, setGalat] = React.useState(null);
+	const [salah, setSalah] = React.useState<Salah>({});
+	const [galat, setGalat] = React.useState<string | null>(null);
 	const [terkirim, setTerkirim] = React.useState(false);
 	const kuota = useQuery({
 		...trpc.aspiration.quota.queryOptions(),
@@ -51,14 +67,14 @@ export function FormulirAspirasi({ open, onOpenChange }) {
 		setGalat(null);
 		setTerkirim(false);
 	}, [open]);
-	const ubah = (kunci, isi) => {
+	const ubah = <K extends keyof Isian>(kunci: K, isi: Isian[K]) => {
 		setNilai((n) => ({ ...n, [kunci]: isi }));
 		setSalah((s) => ({ ...s, [kunci]: undefined }));
 	};
 	const habis = kuota.data?.sisa === 0;
-	async function serahkan(event) {
+	async function serahkan(event: React.FormEvent) {
 		event.preventDefault();
-		const temuan = {};
+		const temuan: Salah = {};
 		if (nilai.cakupan === "GEDUNG" && !nilai.gedung)
 			temuan.gedung = "Pilih gedungnya.";
 		if (nilai.isi.trim().length < 10)
@@ -164,10 +180,7 @@ export function FormulirAspirasi({ open, onOpenChange }) {
 						nama="asp-jenis"
 						nilai={nilai.jenis}
 						ubah={(v) => ubah("jenis", v)}
-						pilihan={Object.entries(JENIS).map(([value, j]) => ({
-							value,
-							...j,
-						}))}
+						pilihan={PILIHAN_JENIS}
 					/>
 					<PilihanPil
 						label="Untuk"

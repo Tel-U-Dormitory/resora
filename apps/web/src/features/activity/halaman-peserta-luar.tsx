@@ -1,5 +1,6 @@
 "use client";
 
+import type { Icon } from "@phosphor-icons/react";
 import {
 	ArrowCounterClockwise,
 	CalendarBlank,
@@ -31,6 +32,7 @@ import * as React from "react";
 import { DaftarModul } from "@/components/pola/daftar-modul";
 import { DaftarData } from "@/components/pola/data-profil";
 import { DuaPanel, usePilihan } from "@/components/pola/dua-panel";
+import type { AksiGeser } from "@/components/pola/geser-aksi";
 import { GeserAksi } from "@/components/pola/geser-aksi";
 import { IsiModul } from "@/components/pola/isi-modul";
 import {
@@ -45,6 +47,7 @@ import {
 import { TombolMelayang } from "@/components/pola/tombol-melayang";
 import { useAccess } from "@/components/providers";
 import { FormulirAcara, TambahPeserta } from "@/features/activity/atur";
+import type { Acara, Peserta } from "@/features/activity/bagian";
 import {
 	hari,
 	hariJam,
@@ -64,15 +67,15 @@ const DASAR = "/peserta-luar";
 
 const ART = "/assets/tile-qr.svg";
 
-const ikon = (Ikon) => <Ikon size={18} weight="bold" />;
+const ikon = (Ikon: Icon) => <Ikon size={18} weight="bold" />;
 
 /** Sel yang diawali tanda rumus diberi kutip supaya tidak dijalankan aplikasi tabel. */
-const sel = (v) =>
+const sel = (v: string | null | undefined | false) =>
 	`"${String(v ?? "")
 		.replace(/^([=+\-@])/, "'$1")
 		.replaceAll('"', '""')}"`;
 
-function unduhPeserta(d) {
+function unduhPeserta(d: Acara) {
 	const baris = [
 		[
 			"Nama",
@@ -104,7 +107,13 @@ function unduhPeserta(d) {
 }
 
 /** Rekap satu kegiatan. Email, NIM, dan koreksi hanya untuk pengelolanya. */
-function DaftarPeserta({ d, onKoreksi }) {
+function DaftarPeserta({
+	d,
+	onKoreksi,
+}: {
+	d: Acara;
+	onKoreksi: (jenis: JenisKoreksi, peserta: Peserta) => void;
+}) {
 	const [kata, setKata] = React.useState("");
 	const aktif = d.peserta.filter((p) => !p.batal || d.bolehKelola);
 	const cocok = aktif.filter((p) =>
@@ -118,38 +127,38 @@ function DaftarPeserta({ d, onKoreksi }) {
 				Belum ada yang daftar. Sebar tautannya, yuk!
 			</p>
 		);
-	const aksiTamu = (p) => [
+	const hadir = (p: Peserta): AksiGeser[] => [
+		{
+			label: "Batalkan kehadiran",
+			pendek: "Batal",
+			icon: ikon(ArrowCounterClockwise),
+			onSelect: () => onKoreksi("hapus", p),
+		},
+	];
+	const belumHadir = (p: Peserta): AksiGeser[] => [
+		{
+			label: "Catat hadir",
+			pendek: "Hadir",
+			tone: "utama",
+			icon: ikon(CheckCircle),
+			onSelect: () => onKoreksi("hadir", p),
+		},
+		{
+			label: "Batalkan pendaftaran",
+			pendek: "Batal",
+			icon: ikon(UserMinus),
+			tone: "danger",
+			onSelect: () => onKoreksi("keluarkan", p),
+		},
+	];
+	const aksiTamu = (p: Peserta): AksiGeser[] => [
 		{
 			label: "Salin tautan tiket",
 			pendek: "Salin",
 			icon: ikon(Copy),
 			onSelect: () => salin(tautan(`/tiket/${p.id}`), "Tautan tiket disalin."),
 		},
-		...(p.hadir
-			? [
-					{
-						label: "Batalkan kehadiran",
-						pendek: "Batal",
-						icon: ikon(ArrowCounterClockwise),
-						onSelect: () => onKoreksi("hapus", p),
-					},
-				]
-			: [
-					{
-						label: "Catat hadir",
-						pendek: "Hadir",
-						tone: "utama",
-						icon: ikon(CheckCircle),
-						onSelect: () => onKoreksi("hadir", p),
-					},
-					{
-						label: "Batalkan pendaftaran",
-						pendek: "Batal",
-						icon: ikon(UserMinus),
-						tone: "danger",
-						onSelect: () => onKoreksi("keluarkan", p),
-					},
-				]),
+		...(p.hadir ? hadir(p) : belumHadir(p)),
 	];
 	return (
 		<>
@@ -207,7 +216,18 @@ function DaftarPeserta({ d, onKoreksi }) {
 	);
 }
 
-const KOREKSI = {
+type JenisKoreksi = "hadir" | "hapus" | "keluarkan";
+
+const KOREKSI: Record<
+	JenisKoreksi,
+	{
+		judul: string;
+		ket: (p: Peserta) => string;
+		aksi: string;
+		pesan: string;
+		bahaya?: boolean;
+	}
+> = {
 	hadir: {
 		judul: "Catat hadir?",
 		ket: (p) => `${p.nama} dicatat hadir tanpa scan.`,
@@ -235,7 +255,7 @@ function PesertaLuar() {
 	const { access } = useAccess();
 	const router = useRouter();
 	const pilihan = usePilihan(DASAR);
-	const panel = React.useRef(null);
+	const panel = React.useRef<HTMLDivElement>(null);
 	const query = useQuery({
 		...trpc.guestEvent.list.queryOptions(),
 		retry: false,
@@ -245,12 +265,19 @@ function PesertaLuar() {
 		retry: false,
 	}).data?.bolehBuat;
 	const [kata, setKata] = React.useState("");
-	const [formulir, setFormulir] = React.useState({ buka: false, lama: null });
+	const [formulir, setFormulir] = React.useState<{
+		buka: boolean;
+		lama: Acara | null;
+	}>({ buka: false, lama: null });
 	const [bagikan, setBagikan] = React.useState(false);
 	const [tambah, setTambah] = React.useState(false);
 	const [batal, setBatal] = React.useState(false);
 	const [tutupBuka, setTutupBuka] = React.useState(false);
-	const [koreksi, setKoreksi] = React.useState({
+	const [koreksi, setKoreksi] = React.useState<{
+		buka: boolean;
+		jenis: JenisKoreksi;
+		peserta: Peserta | null;
+	}>({
 		buka: false,
 		jenis: "hadir",
 		peserta: null,
@@ -261,7 +288,9 @@ function PesertaLuar() {
 	const catat = useAksi(trpc.guestEvent.correctAttendance, segar);
 	const keluarkan = useAksi(trpc.guestEvent.removeGuest, segar);
 	const buat = () => setFormulir({ buka: true, lama: null });
-	useAksiAlamat(DASAR, (aksi) => aksi === "baru" && buat());
+	useAksiAlamat(DASAR, (aksi) => {
+		if (aksi === "baru") buat();
+	});
 
 	const semua = query.data ?? [];
 	const cocok = semua.filter((d) =>
@@ -269,7 +298,7 @@ function PesertaLuar() {
 	);
 	const d = semua.find((x) => x.id === pilihan.id) ?? null;
 	const bolehScan = hasPermission(access, "attendance.scan");
-	const scan = (id) => router.push(`/scan?peserta=${id}`);
+	const scan = (id: string) => router.push(`/scan?peserta=${id}`);
 	const kini = semua.find((x) => x.berlangsung);
 
 	const kepala = (
@@ -464,7 +493,7 @@ function PesertaLuar() {
 							diMenu: true,
 							tone: "danger",
 						},
-				].filter(Boolean)}
+				]}
 			>
 				{d.batal && (
 					<Sorotan Ikon={Prohibit} judul="Kegiatan dibatalkan">
@@ -611,7 +640,7 @@ function PesertaLuar() {
 				open={koreksi.buka}
 				onOpenChange={(b) => setKoreksi((x) => ({ ...x, buka: b }))}
 				judul={k.judul}
-				keterangan={koreksi.peserta && k.ket(koreksi.peserta)}
+				keterangan={koreksi.peserta ? k.ket(koreksi.peserta) : undefined}
 				label="Alasan"
 				aksi={k.aksi}
 				bahaya={k.bahaya}

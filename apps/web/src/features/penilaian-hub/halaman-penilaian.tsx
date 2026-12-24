@@ -10,16 +10,13 @@ import { Card, CardBody } from "@resora/ui/components/card";
 import { EmptyState } from "@resora/ui/components/empty-state";
 import { ErrorState } from "@resora/ui/components/error-state";
 import { LoadingBar } from "@resora/ui/components/loading-bar";
-import {
-	ModuleHeader,
-	type ModuleTab,
-} from "@resora/ui/components/module-header";
+import { ModuleHeader } from "@resora/ui/components/module-header";
 import { Sheet } from "@resora/ui/components/sheet";
 import { Skeleton } from "@resora/ui/components/skeleton";
 import { useQuery } from "@tanstack/react-query";
 import { usePathname, useSearchParams } from "next/navigation";
 import * as React from "react";
-import { TabIkon, useArah } from "@/components/pola/tab-ikon";
+import { type PilihanTab, TabIkon, useArah } from "@/components/pola/tab-ikon";
 import { useAccess } from "@/components/providers";
 import { RouteGuard } from "@/components/route-guard";
 import {
@@ -166,7 +163,7 @@ function PenilaianContent() {
 		capabilitiesQuery.isLoading ||
 		periodsQuery.isLoading ||
 		(needsSmartDefault && Boolean(activePeriod) && progress.isLoading);
-	const tabOptions: ModuleTab<PenilaianTab>[] = availableTabs.map((tab) => ({
+	const tabOptions: PilihanTab<PenilaianTab>[] = availableTabs.map((tab) => ({
 		id: tab,
 		label: TAB_LABEL[tab],
 		Ikon: TAB_IKON[tab],

@@ -5,6 +5,7 @@ export {
 export {
 	CATEGORY_5K_OPTIONS,
 	isAbsence,
+	type ManualCategory,
 	ManualCategoryPicker,
 	manualErrorMessage,
 	needsTime,

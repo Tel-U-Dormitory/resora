@@ -20,6 +20,7 @@ import { Skeleton } from "@resora/ui/components/skeleton";
 import { StatusDot } from "@resora/ui/components/status-dot";
 import { useQuery } from "@tanstack/react-query";
 import * as React from "react";
+import type { TabDaftar } from "@/components/pola/daftar-modul";
 import { DaftarModul, TabModul } from "@/components/pola/daftar-modul";
 import { DaftarData } from "@/components/pola/data-profil";
 import { DuaPanel, usePilihan } from "@/components/pola/dua-panel";
@@ -41,7 +42,11 @@ import {
 import { TombolMelayang } from "@/components/pola/tombol-melayang";
 import { useAccess } from "@/components/providers";
 import { FormulirPelanggaran } from "@/features/violations/formulir";
-import { JENIS, PILIHAN_JENIS } from "@/features/violations/jenis";
+import {
+	JENIS,
+	type Laporan,
+	PILIHAN_JENIS,
+} from "@/features/violations/jenis";
 import { Rekap } from "@/features/violations/rekap";
 import { geserHari, tanggalWib } from "@/lib/tanggal";
 import { trpc } from "@/utils/trpc";
@@ -53,7 +58,7 @@ const ART = "/assets/tile-tugas.svg";
 const TANPA_SARING = { jenis: "", gedung: "", pelapor: "" };
 
 /** Disamarkan sampai diketuk, dan kembali samar saat laporan lain dibuka. */
-function FotoKtm({ url }) {
+function FotoKtm({ url }: { url: string }) {
 	const [buka, setBuka] = React.useState(false);
 	return (
 		<button
@@ -79,21 +84,30 @@ function Pelanggaran() {
 	const { access } = useAccess();
 	const superadmin = Boolean(access.session?.isSuperadmin);
 	const pilihan = usePilihan(DASAR);
-	const panel = React.useRef(null);
+	const panel = React.useRef<HTMLDivElement>(null);
 	const query = useQuery({
 		...trpc.violations.list.queryOptions(),
 		retry: false,
 	});
-	const [tab, setTab] = React.useState("LAPORAN");
+	const [tab, setTab] = React.useState<"LAPORAN" | "REKAP" | "DIHAPUS">(
+		"LAPORAN",
+	);
 	const [kata, setKata] = React.useState("");
 	const [saring, setSaring] = React.useState(TANPA_SARING);
-	const [formulir, setFormulir] = React.useState({ buka: false, lama: null });
+	const [formulir, setFormulir] = React.useState<{
+		buka: boolean;
+		lama: Laporan | null;
+	}>({ buka: false, lama: null });
 	const [hapusBuka, setHapusBuka] = React.useState(false);
 	const hapus = useAksi(trpc.violations.remove, [trpc.violations.list]);
 	const lapor = () => setFormulir({ buka: true, lama: null });
-	useAksiAlamat(DASAR, (aksi) => aksi === "baru" && lapor());
+	useAksiAlamat(DASAR, (aksi) => {
+		if (aksi === "baru") lapor();
+	});
 
-	const semua = query.data ?? [];
+	const semua: Laporan[] = (query.data ?? []).flatMap(({ isi, ...p }) =>
+		isi ? [{ ...p, ...isi }] : [],
+	);
 	const aktif = semua.filter((p) => !p.dihapus);
 	const dihapus = superadmin ? semua.filter((p) => p.dihapus) : [];
 	const cocok = (tab === "DIHAPUS" ? dihapus : aktif).filter(
@@ -106,15 +120,23 @@ function Pelanggaran() {
 				.includes(kata.trim().toLowerCase()),
 	);
 	const terpilih = semua.find((p) => p.id === pilihan.id) ?? null;
+	// Laporan terhapus yang isinya tidak boleh dibaca akun ini.
+	const tertutup =
+		query.data?.find((p) => p.id === pilihan.id && !p.isi) ?? null;
+	const rincian = useQuery({
+		...trpc.violations.detail.queryOptions({ id: terpilih?.id ?? "" }),
+		enabled: Boolean(terpilih),
+	});
 	const baru = aktif.filter(
 		(p) => p.tanggal > geserHari(tanggalWib(), -7),
 	).length;
-	const aturSaring = (kunci) => (e) =>
-		setSaring({ ...saring, [kunci]: e.target.value });
-	const pilihanTab = {
+	const aturSaring =
+		(kunci: keyof typeof TANPA_SARING) => (e: { target: { value: string } }) =>
+			setSaring({ ...saring, [kunci]: e.target.value });
+	const pilihanTab: TabDaftar<typeof tab> = {
 		label: "Bagian",
 		nilai: tab,
-		ubah: (t) => {
+		ubah: (t: typeof tab) => {
 			setTab(t);
 			if (pilihan.id) pilihan.tutup();
 		},
@@ -122,7 +144,7 @@ function Pelanggaran() {
 			{ value: "LAPORAN", label: "Laporan" },
 			{ value: "REKAP", label: "Rekap" },
 			superadmin && { value: "DIHAPUS", label: "Dihapus" },
-		].filter(Boolean),
+		],
 	};
 
 	const kepala = (
@@ -261,19 +283,20 @@ function Pelanggaran() {
 	);
 
 	let isi = null;
-	const catatanHapus = terpilih?.dihapus && (
+	const penghapusan = (terpilih ?? tertutup)?.dihapus;
+	const catatanHapus = penghapusan && (
 		<Sorotan
 			Ikon={Trash}
-			judul={`Dihapus ${terpilih.dihapus.oleh}, ${waktuPenuh(terpilih.dihapus.waktu)}`}
+			judul={`Dihapus ${penghapusan.oleh}, ${waktuPenuh(penghapusan.waktu)}`}
 		>
-			{`Alasan: ${terpilih.dihapus.alasan}`}
+			{`Alasan: ${penghapusan.alasan}`}
 		</Sorotan>
 	);
-	if (terpilih && !terpilih.nama)
+	if (tertutup)
 		isi = (
 			<IsiModul
 				status={<StatusDot tone="neutral" label="Dihapus" />}
-				judul={`Laporan ${terpilih.kode}`}
+				judul={`Laporan ${tertutup.kode}`}
 			>
 				{catatanHapus}
 				<p className="rs-text-support text-[var(--rs-ink-muted)]">
@@ -322,7 +345,7 @@ function Pelanggaran() {
 			>
 				{catatanHapus}
 				<p className="rs-text-body k-isi-teks">{p.kronologi}</p>
-				{p.ktm && <FotoKtm url={p.ktm} />}
+				{rincian.data?.ktm && <FotoKtm url={rincian.data.ktm} />}
 				<DaftarData
 					className="k-data-rapat"
 					data={[
@@ -354,7 +377,7 @@ function Pelanggaran() {
 					</Bagian>
 				)}
 				<Bagian judul="Riwayat">
-					<Riwayat items={p.riwayat} />
+					<Riwayat items={rincian.data?.riwayat ?? []} />
 				</Bagian>
 			</IsiModul>
 		);
@@ -374,7 +397,12 @@ function Pelanggaran() {
 			{query.isLoading ? (
 				<Skeleton className="h-28" />
 			) : query.isError ? (
-				<IsiCadangan query={query} />
+				<IsiCadangan
+					query={query}
+					art={ART}
+					tutup={pilihan.tutup}
+					judul="Pelanggaran"
+				/>
 			) : (
 				<Rekap
 					items={aktif}

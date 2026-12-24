@@ -217,6 +217,7 @@ export async function openScenario(module: string) {
 	};
 	return {
 		db,
+		authConfig,
 		ids,
 		periodId,
 		...memory,

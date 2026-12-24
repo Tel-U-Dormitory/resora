@@ -13,6 +13,7 @@ import {
 import { Badge } from "@resora/ui/components/badge";
 import { Card, CardBody } from "@resora/ui/components/card";
 import { ListRow } from "@resora/ui/components/list-row";
+import type { StatusTone } from "@resora/ui/components/status-dot";
 import { StatusDot } from "@resora/ui/components/status-dot";
 import { cn } from "@resora/ui/lib/utils";
 import { useQuery } from "@tanstack/react-query";
@@ -259,7 +260,7 @@ export function KelolaToolsPanel({
 				</Card>
 			</section>
 		);
-	const statusItems = [
+	const statusItems: { label: string; value: string; tone: StatusTone }[] = [
 		{
 			label: "Status periode",
 			value: isLocked ? "Terkunci" : "Sementara",
@@ -270,25 +271,19 @@ export function KelolaToolsPanel({
 			value: `v${configVersion}${isCustomWeights ? " · kustom" : ""}`,
 			tone: "neutral",
 		},
-		...(mon
-			? [
-					{
-						label: "SR lengkap",
-						value: `${mon.assessedCount}/${mon.totalRosterCount}`,
-						tone: incomplete > 0 ? "warning" : "success",
-					},
-				]
-			: []),
-		...(formsQuery.data
-			? [
-					{
-						label: "Formulir terbuka",
-						value: String(openForms),
-						tone: "neutral",
-					},
-				]
-			: []),
 	];
+	if (mon)
+		statusItems.push({
+			label: "SR lengkap",
+			value: `${mon.assessedCount}/${mon.totalRosterCount}`,
+			tone: incomplete > 0 ? "warning" : "success",
+		});
+	if (formsQuery.data)
+		statusItems.push({
+			label: "Formulir terbuka",
+			value: String(openForms),
+			tone: "neutral",
+		});
 	return (
 		<div className="k-situs-meja" data-testid="kelola-tools-panel">
 			<aside className="k-situs-samping k-samping-dulu @container">

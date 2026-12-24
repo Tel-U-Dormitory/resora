@@ -26,6 +26,7 @@ import { StatusDot } from "@resora/ui/components/status-dot";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { usePathname, useSearchParams } from "next/navigation";
 import * as React from "react";
+import type { AksiIsi } from "@/components/pola/isi-modul";
 import { IsiModul } from "@/components/pola/isi-modul";
 import { IsiCadangan } from "@/components/pola/lapor";
 import { useAccess } from "@/components/providers";
@@ -62,6 +63,7 @@ export function CommitteeDetail({
 }: {
 	committeeId: string;
 	onLoadedName?: (name: string) => void;
+	tutup: () => void;
 }) {
 	const router = useRouter();
 	const pathname = usePathname();
@@ -250,7 +252,7 @@ export function CommitteeDetail({
 			? { kadivBonus: kadivBonus.value }
 			: {}),
 	});
-	const tambahDivisi = {
+	const tambahDivisi: AksiIsi = {
 		label: "Tambah divisi",
 		icon: React.createElement(hasDivisions ? SquaresFour : Plus, {
 			size: 18,
@@ -303,7 +305,7 @@ export function CommitteeDetail({
 						diMenu: true,
 						onClick: () => setConfirmDelete(true),
 					},
-				].filter(Boolean)}
+				]}
 			>
 				{data.description && (
 					<p className="rs-text-support k-isi-teks">{data.description}</p>

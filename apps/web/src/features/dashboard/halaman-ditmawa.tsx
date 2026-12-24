@@ -1,5 +1,6 @@
 "use client";
 
+import type { Icon } from "@phosphor-icons/react";
 import {
 	CalendarDots,
 	ChartBar,
@@ -9,14 +10,17 @@ import {
 	Sparkle,
 	UsersThree,
 } from "@phosphor-icons/react";
+import type { ViolationType } from "@resora/api/modules/violations/violations.contracts";
 import { Badge } from "@resora/ui/components/badge";
 import { Button } from "@resora/ui/components/button";
 import { Card } from "@resora/ui/components/card";
+import { EmptyState } from "@resora/ui/components/empty-state";
 import { ErrorState } from "@resora/ui/components/error-state";
 import { SelectField } from "@resora/ui/components/field";
 import { ModuleHeader } from "@resora/ui/components/module-header";
 import { Segmented } from "@resora/ui/components/segmented";
 import { Skeleton } from "@resora/ui/components/skeleton";
+import type { StatusDotProps } from "@resora/ui/components/status-dot";
 import {
 	Table,
 	TableBody,
@@ -28,15 +32,32 @@ import {
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useSearchParams } from "next/navigation";
 import * as React from "react";
+import type { KeadaanQuery } from "@/components/pola/daftar-modul";
 import { TabIkon } from "@/components/pola/tab-ikon";
 import { RouteGuard } from "@/components/route-guard";
 import { JENIS } from "@/features/violations/public";
 import { namaGedung } from "@/lib/gedung";
 import { useIngatan, useRouter } from "@/lib/navigasi";
+import type { Keluaran } from "@/lib/tipe-api";
 import { trpc } from "@/utils/trpc";
 
+type Ringkasan = NonNullable<Keluaran["dashboard"]["ditmawaSummary"]>;
+type ButirKegiatan = NonNullable<Ringkasan["kegiatan"]>["daftar"][number];
+
+interface PropsBagian {
+	d: Ringkasan;
+	query: KeadaanQuery;
+	setKebersihanId: (id: string) => void;
+}
+
+interface Batangan {
+	nama: string;
+	nilai: number | null;
+	teks: string;
+}
+
 // Data yang belum ada tampil sebagai strip, bukan nol.
-const angka = (n, desimal = 0) =>
+const angka = (n: number | null | undefined, desimal = 0) =>
 	n == null
 		? "—"
 		: n.toLocaleString("id-ID", {
@@ -44,9 +65,10 @@ const angka = (n, desimal = 0) =>
 				maximumFractionDigits: desimal,
 			});
 
-const persen = (n) => (n == null ? "—" : `${angka(n)}%`);
+const persen = (n: number | null | undefined) =>
+	n == null ? "—" : `${angka(n)}%`;
 
-const tanggal = (waktu) =>
+const tanggal = (waktu: string) =>
 	new Date(
 		waktu.length > 10 ? waktu : `${waktu}T00:00:00+07:00`,
 	).toLocaleDateString("id-ID", {
@@ -57,7 +79,15 @@ const tanggal = (waktu) =>
 	});
 
 /** Batang mendatar satu warna. data: [{ nama, nilai, teks }]; tanpa `maks`, yang terbesar jadi acuan. */
-function Batang({ label, data, maks }) {
+function Batang({
+	label,
+	data,
+	maks,
+}: {
+	label: string;
+	data: readonly Batangan[];
+	maks?: number;
+}) {
 	const acuan = maks ?? Math.max(1, ...data.map((d) => d.nilai ?? 0));
 	return (
 		<ul className="k-batang" aria-label={label}>
@@ -65,7 +95,7 @@ function Batang({ label, data, maks }) {
 				<li key={d.nama}>
 					<span className="rs-text-support">{d.nama}</span>
 					<span className="k-batang-rel" aria-hidden="true">
-						{d.nilai > 0 && (
+						{d.nilai !== null && d.nilai > 0 && (
 							<span
 								style={{ width: `${Math.min(100, (100 * d.nilai) / acuan)}%` }}
 							/>
@@ -78,7 +108,11 @@ function Batang({ label, data, maks }) {
 	);
 }
 
-const Angka = ({ data }) => (
+const Angka = ({
+	data,
+}: {
+	data: readonly { label: string; nilai: React.ReactNode }[];
+}) => (
 	<div className="k-hitung">
 		{data.map((d) => (
 			<div key={d.label}>
@@ -91,12 +125,12 @@ const Angka = ({ data }) => (
 	</div>
 );
 
-const Kosong = ({ children }) => (
+const Kosong = ({ children }: { children: React.ReactNode }) => (
 	<p className="rs-text-support text-[var(--rs-ink-muted)]">{children}</p>
 );
 
 /** Satu bagian; bila datanya gagal dimuat, bagian lain tetap tampil. ke: tautan ke rinciannya. */
-function Kartu({
+function Kartu<T>({
 	judul,
 	ket,
 	data,
@@ -104,6 +138,14 @@ function Kartu({
 	ke,
 	label = "Lihat rincian",
 	children,
+}: {
+	judul: string;
+	ket?: React.ReactNode;
+	data: T | null;
+	query: KeadaanQuery;
+	ke?: string;
+	label?: string;
+	children: (data: T) => React.ReactNode;
 }) {
 	const router = useRouter();
 	return (
@@ -150,9 +192,21 @@ function Kartu({
 }
 
 /** Dua sudut pandang untuk angka yang sama, misalnya per jenis dan per gedung. */
-function Pilah({ label, pilihan }) {
-	const [aktif, setAktif] = React.useState(pilihan[0].value);
+function Pilah({
+	label,
+	pilihan,
+}: {
+	label: string;
+	pilihan: readonly {
+		value: string;
+		label: string;
+		data: readonly Batangan[];
+		maks?: number;
+	}[];
+}) {
+	const [aktif, setAktif] = React.useState(pilihan[0]?.value ?? "");
 	const p = pilihan.find((x) => x.value === aktif);
+	if (!p) return null;
 	return (
 		<>
 			<Segmented
@@ -175,12 +229,20 @@ function Pilah({ label, pilihan }) {
 }
 
 /** kolom: [judul, isi(baris)]; kolom pertama nama, sisanya angka. */
-const Tabel = ({ label, kolom, data }) => (
+const Tabel = <T,>({
+	label,
+	kolom,
+	data,
+}: {
+	label: string;
+	kolom: readonly [judul: string, isi: (baris: T) => React.ReactNode][];
+	data: readonly T[];
+}) => (
 	<Table caption={label} bare className="k-tabel-rapat">
 		<TableHeader>
 			<tr>
 				{kolom.map(([judul], i) => (
-					<TableHead key={judul} className={i > 0 && "text-right"}>
+					<TableHead key={judul} className={i > 0 ? "text-right" : undefined}>
 						{judul}
 					</TableHead>
 				))}
@@ -200,24 +262,41 @@ const Tabel = ({ label, kolom, data }) => (
 	</Table>
 );
 
-const hitungan = (daftar, nama) =>
+const hitungan = <T,>(
+	daftar: readonly { kunci: T; jumlah: number }[],
+	nama: (kunci: T) => string,
+) =>
 	daftar.map((x) => ({
 		nama: nama(x.kunci),
 		nilai: x.jumlah,
 		teks: angka(x.jumlah),
 	}));
 
-const gedung = (g) => namaGedung(g) ?? "Tanpa gedung";
-
-const jenisPelanggaran = (x) => JENIS[x].label;
-
-const KEADAAN = {
-	BERJALAN: { label: "Berlangsung", tone: "success" },
-	TERJADWAL: { label: "Terjadwal", tone: "info" },
-	SELESAI: { label: "Selesai", tone: "neutral" },
+/** Seperti `hitungan`, ditambah persentasenya dari semua baris. */
+const porsi = <T,>(
+	daftar: readonly { kunci: T; jumlah: number }[],
+	nama: (kunci: T) => string,
+) => {
+	const jumlah = daftar.reduce((n, x) => n + x.jumlah, 0);
+	return daftar.map((x) => ({
+		nama: nama(x.kunci),
+		nilai: x.jumlah,
+		teks: `${angka(x.jumlah)} (${persen((100 * x.jumlah) / jumlah)})`,
+	}));
 };
 
-const DaftarKegiatan = ({ daftar }) => (
+const gedung = (g: string | null) => namaGedung(g) ?? "Tanpa gedung";
+
+const jenisPelanggaran = (x: string) => JENIS[x as ViolationType].label;
+
+const KEADAAN: Record<string, { label: string; tone: StatusDotProps["tone"] }> =
+	{
+		BERJALAN: { label: "Berlangsung", tone: "success" },
+		TERJADWAL: { label: "Terjadwal", tone: "info" },
+		SELESAI: { label: "Selesai", tone: "neutral" },
+	};
+
+const DaftarKegiatan = ({ daftar }: { daftar: readonly ButirKegiatan[] }) => (
 	<ul className="k-tamu">
 		{daftar.map((x) => (
 			<li key={x.id} className="k-tamu-baris">
@@ -238,8 +317,8 @@ const DaftarKegiatan = ({ daftar }) => (
 				{x.keadaan === "SELESAI" ? (
 					<span className="rs-text-item rs-tabular">{persen(x.rasio)}</span>
 				) : (
-					<Badge tone={KEADAAN[x.keadaan].tone} showDot={false}>
-						{KEADAAN[x.keadaan].label}
+					<Badge tone={KEADAAN[x.keadaan]?.tone} showDot={false}>
+						{KEADAAN[x.keadaan]?.label}
 					</Badge>
 				)}
 			</li>
@@ -247,22 +326,33 @@ const DaftarKegiatan = ({ daftar }) => (
 	</ul>
 );
 
-function IsiRingkasan({ d, query }) {
+interface BagianDitmawa {
+	id: string;
+	label: string;
+	Ikon: Icon;
+	Isi: React.ComponentType<PropsBagian>;
+}
+
+function IsiRingkasan({ d, query }: PropsBagian) {
 	const router = useRouter();
 	const final = d.penilaian?.find((p) => p.final);
-	const ubin = [
+	const ubin: [id: string, label: string, nilai: string][] = [
 		["organisasi", "SR menjabat", angka(d.organisasi?.jumlah)],
 		["kegiatan", "Kegiatan", angka(d.kegiatan?.total)],
 		["kehadiran", "Rasio hadir", persen(d.kehadiran?.rasio)],
 		["penilaian", "Rata-rata nilai final", angka(final?.rata, 1)],
 		["pelanggaran", "Catatan pelanggaran", angka(d.pelanggaran?.jumlah)],
-		["kebersihan", "Kebersihan (1–5)", angka(d.kebersihan?.nilai, 1)],
+		[
+			"kebersihan",
+			"Kebersihan (1–5)",
+			angka(d.kebersihan?.nama ? d.kebersihan.nilai : null, 1),
+		],
 	];
 	return (
 		<>
 			<ul className="k-ubin" aria-label="Angka utama">
 				{ubin.map(([id, label, nilai]) => {
-					const { Ikon } = BAGIAN.find((b) => b.id === id);
+					const Ikon = BAGIAN.find((b) => b.id === id)?.Ikon ?? House;
 					return (
 						<li key={id}>
 							<button type="button" onClick={() => router.push(alamat(id))}>
@@ -380,7 +470,7 @@ function IsiRingkasan({ d, query }) {
 	);
 }
 
-function IsiOrganisasi({ d, query }) {
+function IsiOrganisasi({ d, query }: PropsBagian) {
 	return (
 		<Kartu
 			judul="Struktur organisasi"
@@ -420,7 +510,7 @@ function IsiOrganisasi({ d, query }) {
 	);
 }
 
-function IsiKegiatan({ d, query }) {
+function IsiKegiatan({ d, query }: PropsBagian) {
 	const [semua, setSemua] = React.useState(false);
 	return (
 		<>
@@ -471,7 +561,7 @@ function IsiKegiatan({ d, query }) {
 	);
 }
 
-function IsiKehadiran({ d, query }) {
+function IsiKehadiran({ d, query }: PropsBagian) {
 	return (
 		<Kartu
 			judul="Kehadiran dan poin"
@@ -496,10 +586,12 @@ function IsiKehadiran({ d, query }) {
 					/>
 					<Pilah
 						label="Kehadiran"
-						pilihan={[
-							["rasio", "Hadir"],
-							["poin", "Poin"],
-						].map(([value, label]) => ({
+						pilihan={(
+							[
+								["rasio", "Hadir"],
+								["poin", "Poin"],
+							] as const
+						).map(([value, label]) => ({
 							value,
 							label,
 							maks: 100,
@@ -526,7 +618,7 @@ function IsiKehadiran({ d, query }) {
 	);
 }
 
-function IsiPenilaian({ d, query }) {
+function IsiPenilaian({ d, query }: PropsBagian) {
 	return (
 		<Kartu
 			judul="Penilaian SR"
@@ -587,7 +679,7 @@ function IsiPenilaian({ d, query }) {
 	);
 }
 
-function IsiPelanggaran({ d, query }) {
+function IsiPelanggaran({ d, query }: PropsBagian) {
 	return (
 		<Kartu
 			judul="Pelanggaran"
@@ -605,28 +697,29 @@ function IsiPelanggaran({ d, query }) {
 								{ label: "Catatan", nilai: angka(k.jumlah) },
 								{
 									label: "Jenis terbanyak",
-									nilai: jenisPelanggaran(k.perJenis[0].kunci),
+									nilai: k.perJenis[0]
+										? jenisPelanggaran(k.perJenis[0].kunci)
+										: "—",
 								},
 								{
 									label: "Gedung terbanyak",
-									nilai: gedung(k.perGedung[0].kunci),
+									nilai: k.perGedung[0] ? gedung(k.perGedung[0].kunci) : "—",
 								},
 							]}
 						/>
 						<div className="k-kisi">
 							{[
-								["Per jenis", k.perJenis, jenisPelanggaran],
-								["Per gedung", k.perGedung, gedung],
-							].map(([judul, daftar, nama]) => (
+								{
+									judul: "Per jenis",
+									data: porsi(k.perJenis, jenisPelanggaran),
+								},
+								{ judul: "Per gedung", data: porsi(k.perGedung, gedung) },
+							].map(({ judul, data }) => (
 								<section key={judul} className="flex min-w-0 flex-col gap-3">
 									<h3 className="rs-text-item">{judul}</h3>
 									<Batang
 										label={`Pelanggaran ${judul.toLowerCase()}`}
-										data={daftar.map((x) => ({
-											nama: nama(x.kunci),
-											nilai: x.jumlah,
-											teks: `${angka(x.jumlah)} (${persen((100 * x.jumlah) / k.jumlah)})`,
-										}))}
+										data={data}
 									/>
 								</section>
 							))}
@@ -638,7 +731,7 @@ function IsiPelanggaran({ d, query }) {
 	);
 }
 
-function IsiKebersihan({ d, query, setKebersihanId }) {
+function IsiKebersihan({ d, query, setKebersihanId }: PropsBagian) {
 	return (
 		<Kartu
 			judul="Kebersihan kamar"
@@ -715,8 +808,15 @@ function IsiKebersihan({ d, query, setKebersihanId }) {
 	);
 }
 
-const BAGIAN = [
-	{ id: "", label: "Ringkasan", Ikon: House, Isi: IsiRingkasan },
+const RINGKASAN: BagianDitmawa = {
+	id: "",
+	label: "Ringkasan",
+	Ikon: House,
+	Isi: IsiRingkasan,
+};
+
+const BAGIAN: readonly BagianDitmawa[] = [
+	RINGKASAN,
 	{
 		id: "organisasi",
 		label: "Organisasi",
@@ -735,14 +835,17 @@ const BAGIAN = [
 	{ id: "kebersihan", label: "Kebersihan", Ikon: Sparkle, Isi: IsiKebersihan },
 ];
 
-const alamat = (id) => (id ? `/ditmawa?bagian=${id}` : "/ditmawa");
+const alamat = (id: string) => (id ? `/ditmawa?bagian=${id}` : "/ditmawa");
 
 function Ditmawa() {
 	const router = useRouter();
 	const bagian = useSearchParams().get("bagian");
-	const { id, label, Isi } = BAGIAN.find((b) => b.id === bagian) ?? BAGIAN[0];
-	const [periodeId, setPeriodeId] = useIngatan("ditmawa-periode", undefined);
-	const [kebersihanId, setKebersihanId] = React.useState();
+	const { id, label, Isi } = BAGIAN.find((b) => b.id === bagian) ?? RINGKASAN;
+	const [periodeId, setPeriodeId] = useIngatan<string | undefined>(
+		"ditmawa-periode",
+		undefined,
+	);
+	const [kebersihanId, setKebersihanId] = React.useState<string>();
 	const query = useQuery({
 		...trpc.dashboard.ditmawaSummary.queryOptions({ periodeId, kebersihanId }),
 		retry: false,
@@ -773,6 +876,12 @@ function Ditmawa() {
 				<ErrorState
 					onRetry={() => query.refetch()}
 					retrying={query.isFetching}
+				/>
+			) : !d ? (
+				<EmptyState
+					art="/assets/tile-rekap.svg"
+					title="Belum ada periode SR"
+					description="Ringkasannya muncul setelah periode pertama dibuat."
 				/>
 			) : (
 				<>

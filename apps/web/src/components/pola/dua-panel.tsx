@@ -7,7 +7,7 @@ import { perute, useRouter } from "@/lib/navigasi";
 
 const LEBAR = "(min-width: 1024px)";
 
-function pantauLebar(panggil) {
+function pantauLebar(panggil: () => void) {
 	const media = window.matchMedia(LEBAR);
 	media.addEventListener("change", panggil);
 	return () => media.removeEventListener("change", panggil);
@@ -22,20 +22,33 @@ export const useLebar = () =>
 	);
 
 /** Pilihan disimpan di alamat (`/modul/[id]`), jadi tombol kembali dan tautan langsung tetap jalan. */
-export function usePilihan(dasar) {
+export function usePilihan(dasar: string) {
 	const lebar = useLebar();
 	const router = useRouter();
-	const { id } = useParams();
+	const { id } = useParams<{ id?: string }>();
 	return {
 		id: id ?? null,
 		lebar,
-		buka(tujuan) {
+		buka(tujuan: string) {
 			const alamatIsi = `${dasar}/${tujuan}`;
 			if (lebar) router[id ? "replace" : "push"](alamatIsi, { scroll: false });
 			else router.push(alamatIsi);
 		},
 		tutup: () => perute.kembaliKe(dasar),
 	};
+}
+
+interface PropsDuaPanel {
+	kepala?: React.ReactNode;
+	daftar?: React.ReactNode;
+	isi?: React.ReactNode;
+	penuh?: React.ReactNode;
+	terpilih?: string | null;
+	ajakan: { title: string; description: string; action?: React.ReactNode };
+	art?: string;
+	testId?: string;
+	kunci?: string;
+	arah?: "maju" | "mundur";
 }
 
 /**
@@ -55,11 +68,14 @@ export function DuaPanel({
 	testId,
 	kunci,
 	arah,
-}) {
+}: PropsDuaPanel) {
 	const lebar = useLebar();
 	const layarIsi = !lebar && Boolean(terpilih);
-	const refIsi = React.useRef(null);
-	const asal = React.useRef({ y: 0, baris: null });
+	const refIsi = React.useRef<HTMLDivElement>(null);
+	const asal = React.useRef<{ y: number; baris: HTMLElement | null }>({
+		y: 0,
+		baris: null,
+	});
 	const sebelumnya = React.useRef(layarIsi);
 	React.useLayoutEffect(() => {
 		if (sebelumnya.current === layarIsi) return;
@@ -90,13 +106,16 @@ export function DuaPanel({
 						onClickCapture={(event) => {
 							asal.current = {
 								y: window.scrollY,
-								baris: event.target.closest("button, a"),
+								baris: (event.target as Element).closest<HTMLElement>(
+									"button, a",
+								),
 							};
 						}}
 					>
 						{daftar}
 					</div>
 					{(terpilih || lebar) && (
+						// biome-ignore lint/a11y/useSemanticElements: elemen bawaan membawa gaya dan perilaku lain; tampilan harus sama dengan desain
 						<div
 							key={terpilih ?? "kosong"}
 							ref={refIsi}

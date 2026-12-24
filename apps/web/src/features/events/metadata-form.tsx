@@ -19,7 +19,7 @@ export function MetadataForm({
 	initialTitle: string;
 	initialDescription: string;
 }) {
-	const router = useRouter();
+	const _router = useRouter();
 	const queryClient = useQueryClient();
 	const [title, setTitle] = React.useState(initialTitle);
 	const [description, setDescription] = React.useState(initialDescription);

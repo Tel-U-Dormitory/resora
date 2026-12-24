@@ -1,5 +1,6 @@
 "use client";
 
+import type { Icon } from "@phosphor-icons/react";
 import {
 	ArrowCounterClockwise,
 	CalendarBlank,
@@ -32,6 +33,7 @@ import {
 } from "@/components/pola/lapor";
 import { TombolMelayang } from "@/components/pola/tombol-melayang";
 import { useAccess } from "@/components/providers";
+import type { Kamar, Periode, StatusKamar } from "@/features/clean-dorm/bagian";
 import {
 	PetaKamar,
 	statusKamar,
@@ -51,7 +53,7 @@ const DASAR = "/kebersihan";
 
 const ART = "/assets/tile-tugas.svg";
 
-const ikon = (Ikon) => <Ikon size={18} weight="bold" />;
+const ikon = (Ikon: Icon) => <Ikon size={18} weight="bold" />;
 
 function Kebersihan() {
 	const { access } = useAccess();
@@ -59,20 +61,27 @@ function Kebersihan() {
 	const kelola = hasPermission(access, "rooms.manage");
 	const gedungSaya = access.session?.buildingCode ?? null;
 	const pilihan = usePilihan(DASAR);
-	const panel = React.useRef(null);
+	const panel = React.useRef<HTMLDivElement>(null);
 	// Pengelola boleh membuka gedung lain; tautan langsung ke kamar ikut memilih gedungnya.
 	const [gedung, setGedung] = React.useState(
 		() => (kelola && pilihan.id?.split("-")[0]) || gedungSaya || "1",
 	);
-	const [periodeId, setPeriodeId] = React.useState(undefined);
-	const [tab, setTab] = React.useState(gedungSaya ? "KAMAR" : "PERIODE");
-	const [saring, setSaring] = React.useState("SEMUA");
-	const [formPeriode, setFormPeriode] = React.useState({
-		buka: false,
-		lama: null,
-	});
-	const [formKamar, setFormKamar] = React.useState({ buka: false, lama: null });
-	const [lembar, setLembar] = React.useState(null);
+	const [periodeId, setPeriodeId] = React.useState<string>();
+	const [tab, setTab] = React.useState<"KAMAR" | "PERIODE">(
+		gedungSaya ? "KAMAR" : "PERIODE",
+	);
+	const [saring, setSaring] = React.useState<StatusKamar | "SEMUA">("SEMUA");
+	const [formPeriode, setFormPeriode] = React.useState<{
+		buka: boolean;
+		lama: Periode | null;
+	}>({ buka: false, lama: null });
+	const [formKamar, setFormKamar] = React.useState<{
+		buka: boolean;
+		lama: Kamar | null;
+	}>({ buka: false, lama: null });
+	const [lembar, setLembar] = React.useState<
+		"nonaktifkan" | "nonaktif-daftar" | null
+	>(null);
 	React.useEffect(() => {
 		const tujuan = pilihan.id?.split("-")[0];
 		if (kelola && tujuan && tujuan !== gedung) setGedung(tujuan);
@@ -89,7 +98,9 @@ function Kebersihan() {
 	});
 	const aktifkan = useAksi(trpc.cleanDorm.setRoomActive, [trpc.cleanDorm.view]);
 	const buatPeriode = () => setFormPeriode({ buka: true, lama: null });
-	useAksiAlamat(DASAR, (aksi) => aksi === "periode" && kelola && buatPeriode());
+	useAksiAlamat(DASAR, (aksi) => {
+		if (aksi === "periode" && kelola) buatPeriode();
+	});
 
 	const data = query.data;
 	const periode = data?.periode;
@@ -103,7 +114,7 @@ function Kebersihan() {
 	for (const k of tampil) hitung[statusKamar(k)] += 1;
 	const terpilih = kamar.find((k) => k.id === pilihan.id) ?? null;
 	/** Kamar berikutnya yang belum terkirim: melanjutkan ke depan, lalu kembali ke awal. */
-	const berikutnya = (dari) => {
+	const berikutnya = (dari: string | null) => {
 		const i = tampil.findIndex((k) => k.id === dari);
 		return (
 			[...tampil.slice(i + 1), ...tampil.slice(0, Math.max(i, 0))].find(
@@ -114,7 +125,7 @@ function Kebersihan() {
 	const mulai = berikutnya(null);
 	const bisaIsi = data?.gedungku && periode?.status === "BUKA";
 	// Di HP, pindah antarkamar tidak menumpuk riwayat: kembali selalu ke peta.
-	const lompat = (id) => {
+	const lompat = (id: string) => {
 		router.replace(`${DASAR}/${id}`, { scroll: false });
 		if (!pilihan.lebar) window.scrollTo(0, 0);
 	};
@@ -198,9 +209,9 @@ function Kebersihan() {
 		/>
 	);
 
-	let peta;
+	let peta: React.ReactNode;
 	if (query.isLoading) peta = <Skeleton className="h-28" />;
-	else if (query.isError)
+	else if (query.isError || !data)
 		peta = (
 			<ErrorState onRetry={() => query.refetch()} retrying={query.isFetching} />
 		);
@@ -228,7 +239,7 @@ function Kebersihan() {
 						{data.pilihanPeriode.length > 1 && (
 							<SelectField
 								label="Periode"
-								value={periode.id}
+								value={periode?.id}
 								onChange={(e) => {
 									setPeriodeId(e.target.value);
 									setSaring("SEMUA");
@@ -273,17 +284,20 @@ function Kebersihan() {
 					</Sorotan>
 				)}
 				{periode && (
+					// biome-ignore lint/a11y/useSemanticElements: elemen bawaan membawa gaya dan perilaku lain; tampilan harus sama dengan desain
 					<div
 						className="k-saring-kamar"
 						role="group"
 						aria-label="Saring kamar"
 					>
-						{[
-							["SEMUA", "Semua"],
-							["BELUM", "Belum"],
-							["DRAF", "Draf"],
-							["TERKIRIM", "Terkirim"],
-						].map(([v, label]) => (
+						{(
+							[
+								["SEMUA", "Semua"],
+								["BELUM", "Belum"],
+								["DRAF", "Draf"],
+								["TERKIRIM", "Terkirim"],
+							] as const
+						).map(([v, label]) => (
 							<Chip
 								key={v}
 								selected={saring === v}
@@ -324,7 +338,7 @@ function Kebersihan() {
 	);
 
 	let isi = null;
-	if (terpilih) {
+	if (terpilih && data) {
 		const berikut = berikutnya(terpilih.id);
 		isi = (
 			<LaporanKamar
@@ -332,7 +346,7 @@ function Kebersihan() {
 				k={terpilih}
 				data={data}
 				berikut={berikut}
-				bukaBerikut={() => lompat(berikut.id)}
+				bukaBerikut={() => berikut && lompat(berikut.id)}
 				aksiKamar={
 					data.gedungku
 						? [
@@ -444,6 +458,7 @@ function Kebersihan() {
 				baris={3}
 				tunggu={aktifkan.tunggu}
 				onKirim={async (alasan) => {
+					if (!terpilih) return;
 					if (
 						!(await aktifkan.jalan(
 							{ id: terpilih.id, aktif: false, alasan },
@@ -472,7 +487,7 @@ function Kebersihan() {
 								<div className="min-w-0">
 									<p className="rs-text-item">{`Kamar ${k.nomor}`}</p>
 									<p className="rs-text-meta text-[var(--rs-ink-muted)]">
-										{k.riwayat?.at(-1)?.catatan}
+										{k.alasanNonaktif}
 									</p>
 								</div>
 								<Button

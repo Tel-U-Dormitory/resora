@@ -9,20 +9,12 @@ import * as React from "react";
 import { FotoProfil } from "@/features/profile/public";
 import { adminErrorMessage } from "@/lib/admin-errors";
 import { notify } from "@/lib/notify";
+import type { Keluaran } from "@/lib/tipe-api";
 import { trpc } from "@/utils/trpc";
 import type { Credential } from "./credential-dialog";
 
-export type AccountRow = {
-	userId: string;
-	updatedAt: string | Date;
-	nim: string;
-	name: string;
-	email: string;
-	departmentCode: string;
-	positionCode: string;
-	buildingCode: string | null;
-	isActive: boolean;
-};
+export type AccountRow =
+	Keluaran["identity"]["listAccounts"]["accounts"][number];
 
 export type References = {
 	departments: { code: string; name: string }[];
@@ -38,6 +30,8 @@ type Form = {
 	positionCode: string;
 	buildingCode: string;
 	isActive: boolean;
+	/** Data URL foto baru, null untuk menghapus. */
+	foto?: string | null;
 };
 
 const BLANK: Form = {
@@ -79,8 +73,8 @@ export function AccountFormSheet({
 						nim: account.nim,
 						email: account.email,
 						foto: account.foto,
-						departmentCode: account.departmentCode,
-						positionCode: account.positionCode,
+						departmentCode: account.departmentCode ?? "",
+						positionCode: account.positionCode ?? "",
 						buildingCode: account.buildingCode ?? "",
 						isActive: account.isActive,
 					}

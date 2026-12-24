@@ -8,9 +8,9 @@ const TANGGAL = {
 	day: "numeric",
 	month: "short",
 	timeZone: "Asia/Jakarta",
-};
+} as const;
 
-export const waktuPenuh = (waktu) => {
+export const waktuPenuh = (waktu: string | number | Date) => {
 	const d = new Date(waktu);
 	const jam = d
 		.toLocaleTimeString("id-ID", {
@@ -24,7 +24,7 @@ export const waktuPenuh = (waktu) => {
 };
 
 /** "Berakhir 2 hari lagi", supaya sisa waktunya langsung terbaca. */
-export function sisaWaktu(berakhir) {
+export function sisaWaktu(berakhir: string) {
 	const jam = Math.ceil((Date.parse(berakhir) - Date.now()) / 3_600_000);
 	return jam > 24
 		? `Berakhir ${Math.round(jam / 24)} hari lagi`
@@ -32,7 +32,13 @@ export function sisaWaktu(berakhir) {
 }
 
 /** Tautan "/…" membuka halaman RESORA; selain itu tab baru. */
-export function TautanKabar({ tautan, mati = false }) {
+export function TautanKabar({
+	tautan,
+	mati = false,
+}: {
+	tautan: string;
+	mati?: boolean;
+}) {
 	const dalam = tautan.startsWith("/");
 	const isi = [
 		<span key="teks">

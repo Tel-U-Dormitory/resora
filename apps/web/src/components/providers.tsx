@@ -1,5 +1,6 @@
 "use client";
 
+import { FotoOrangProvider } from "@resora/ui/components/foto-orang";
 import { runThemeReveal } from "@resora/ui/motion";
 import { QueryClientProvider, useQuery } from "@tanstack/react-query";
 import * as React from "react";
@@ -217,7 +218,14 @@ function ThemeStateProvider({ children }: { children: React.ReactNode }) {
 			setTheme,
 			setLitePreference,
 		}),
-		[theme, resolvedTheme, litePreference, liteMode, setTheme, setLitePreference],
+		[
+			theme,
+			resolvedTheme,
+			litePreference,
+			liteMode,
+			setTheme,
+			setLitePreference,
+		],
 	);
 	return (
 		<ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>
@@ -260,6 +268,24 @@ function SessionProvider({ children }: { children: React.ReactNode }) {
 	);
 }
 
+const TANPA_FOTO: Record<string, string> = {};
+
+/** Mengisi foto semua orang untuk `Avatar`, sekali untuk seluruh aplikasi. */
+function FotoProvider({ children }: { children: React.ReactNode }) {
+	const { access } = useAccess();
+	const { data } = useQuery({
+		...trpc.identity.profilePhotos.queryOptions(),
+		enabled: access.authenticated,
+		retry: false,
+		staleTime: 5 * 60_000,
+	});
+	return (
+		<FotoOrangProvider value={(access.authenticated && data) || TANPA_FOTO}>
+			{children}
+		</FotoOrangProvider>
+	);
+}
+
 export function useAccess() {
 	return React.useContext(SessionContext);
 }
@@ -269,8 +295,10 @@ export function Providers({ children }: { children: React.ReactNode }) {
 		<QueryClientProvider client={queryClient}>
 			<ThemeStateProvider>
 				<SessionProvider>
-					{children}
-					<PwaLapisan />
+					<FotoProvider>
+						{children}
+						<PwaLapisan />
+					</FotoProvider>
 				</SessionProvider>
 				<ResoraToaster />
 			</ThemeStateProvider>

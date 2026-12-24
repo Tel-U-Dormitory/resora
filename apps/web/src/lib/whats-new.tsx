@@ -1,38 +1,54 @@
 "use client";
 
-import { hasPermission } from "@/lib/rbac";
+import {
+	hasPermission,
+	type PermissionKey,
+	type ResolvedAccess,
+} from "@/lib/rbac";
 
-export type ReleaseTag = "Baru" | "Peningkatan" | "Aksesibilitas";
-
-export interface ReleaseHighlight {
+interface KartuRilis {
 	id: string;
-	title: string;
-	description: string;
-	tag: ReleaseTag;
-	icon: "sparkles" | "scan" | "menu" | "calendar" | "theme";
+	warna: string;
+	judul: string;
+	isi: string;
+	pose?: string;
+	gambar?: string;
+	hanyaHp?: boolean;
+	boleh?: (access: ResolvedAccess) => boolean;
 }
 
-export interface ReleaseEntry {
-	version: string;
-	releasedAt: string;
-	headline: string;
-	summary: string;
-	highlights: readonly ReleaseHighlight[];
+export interface LangkahTur {
+	sasaran: string;
+	judul: string;
+	isi: string;
+	/** Versi yang memperkenalkannya; tanpa ini berarti sudah ada sejak awal. */
+	sejak?: string;
+	gerak?: string;
+	/** Nama kejadian yang ditunggu saat pengguna mempraktikkannya. */
+	coba?: string;
+}
+
+interface TurHalaman {
+	id: string;
+	halaman: RegExp;
+	langkah: (
+		access: ResolvedAccess,
+	) => readonly (LangkahTur | false | null | undefined)[];
 }
 
 export const VERSI_APP = "2.3.0";
 
 // ---------- Gambar kartu: SVG tulisan tangan, warnanya mengikuti tema ----------
-const adegan = (isi) =>
+const adegan = (isi: string) =>
 	`<svg viewBox="0 0 320 260" fill="none" aria-hidden="true">${isi}</svg>`;
 
-const ponsel = (x, y, isi) =>
+const ponsel = (x: number, y: number, isi: string) =>
 	`<g transform="translate(${x} ${y})"><rect width="128" height="224" rx="24" fill="#2b1519"/><rect x="5" y="5" width="118" height="214" rx="19" fill="#fff7f4"/><clipPath id="layar"><rect x="5" y="5" width="118" height="214" rx="19"/></clipPath><g clip-path="url(#layar)">${isi}</g><rect x="48" y="11" width="32" height="7" rx="3.5" fill="#2b1519"/></g>`;
 
-const jari = (x, y, kelas) =>
+const jari = (x: number, y: number, kelas: string) =>
 	`<g class="${kelas}"><circle cx="${x}" cy="${y}" r="17" fill="#d23c42" opacity=".18"/><circle cx="${x}" cy="${y}" r="9" fill="#d23c42" stroke="#fff" stroke-width="3"/></g>`;
 
-const baris = (y, warna = "#ffd9c7") =>
+const baris = (y: number, warna = "#ffd9c7") =>
 	`<g transform="translate(14 ${y})"><rect width="100" height="30" rx="10" fill="#fff"/><circle cx="16" cy="15" r="8" fill="${warna}"/><rect x="30" y="9" width="44" height="5" rx="2.5" fill="#3a1f24"/><rect x="30" y="18" width="30" height="4" rx="2" fill="#d9c8c6"/></g>`;
 
 const GAMBAR = {
@@ -71,68 +87,67 @@ const GAMBAR = {
 
 // ---------- Pesan pembaruan ----------
 /** warna: nada latar kartu. boleh(access): hanya untuk yang haknya sesuai. pose: maskot Galih menggantikan SVG. */
-export const RILIS = [
-	{
-		versi: VERSI_APP,
-		tanggal: "Desember 2026",
-		kartu: [
-			{
-				id: "sampul",
-				warna: "merah",
-				pose: "/assets/galih-keren.webp",
-				judul: "RESORA glow up!",
-				isi: "Lebih rapi, lebih cepat, dan lebih asyik diajak ngobrol.",
-			},
-			{
-				id: "geser-menu",
-				warna: "persik",
-				gambar: GAMBAR.geserMenu,
-				judul: "Geser, langsung pindah",
-				isi: "Usap layar ke kiri atau kanan. Menu di bawah ngikut.",
-				hanyaHp: true,
-			},
-			{
-				id: "geser-baris",
-				warna: "mint",
-				gambar: GAMBAR.geserBaris,
-				judul: "Ada yang ngumpet di balik baris",
-				isi: "Geser barisnya ke kiri, tombolnya langsung nongol.",
-				hanyaHp: true,
-			},
-			{
-				id: "pengingat",
-				warna: "ungu",
-				gambar: GAMBAR.pengingat,
-				judul: "Beranda yang perhatian",
-				isi: "Tugas mendesak tampil duluan. Lewat jam 10 malam, Galih menyuruhmu tidur. Serius.",
-				boleh: (a) => !hasPermission(a, "home.ditmawa"),
-			},
-			{
-				id: "sorotan",
-				warna: "emas",
-				gambar: GAMBAR.sorotan,
-				judul: "Sorotan khusus buat kamu",
-				isi: "Nilai keluar, feedback baru, izin diputuskan. Semua kabarnya di satu tempat.",
-				boleh: (a) => !hasPermission(a, "home.ditmawa"),
-			},
-			{
-				id: "momen",
-				warna: "persik",
-				gambar: GAMBAR.momen,
-				judul: "Kenalan sama inDorm",
-				isi: "Berita acara ganti nama jadi inDorm. Ada foto, suka, dan komentar. Asrama rasa timeline!",
-				boleh: (a) => hasPermission(a, "daily_log.access"),
-			},
-			{
-				id: "foto",
-				warna: "mint",
-				gambar: GAMBAR.foto,
-				judul: "Pasang foto terbaikmu",
-				isi: "Unggah dari Profil. Bakal tampil di QR identitas dan daftar anggota, jadi pilih yang kece.",
-			},
-		],
-	},
-];
+/** Rilis yang sedang dikabarkan. */
+export const RILIS: { versi: string; tanggal: string; kartu: KartuRilis[] } = {
+	versi: VERSI_APP,
+	tanggal: "Desember 2026",
+	kartu: [
+		{
+			id: "sampul",
+			warna: "merah",
+			pose: "/assets/galih-keren.webp",
+			judul: "RESORA glow up!",
+			isi: "Lebih rapi, lebih cepat, dan lebih asyik diajak ngobrol.",
+		},
+		{
+			id: "geser-menu",
+			warna: "persik",
+			gambar: GAMBAR.geserMenu,
+			judul: "Geser, langsung pindah",
+			isi: "Usap layar ke kiri atau kanan. Menu di bawah ngikut.",
+			hanyaHp: true,
+		},
+		{
+			id: "geser-baris",
+			warna: "mint",
+			gambar: GAMBAR.geserBaris,
+			judul: "Ada yang ngumpet di balik baris",
+			isi: "Geser barisnya ke kiri, tombolnya langsung nongol.",
+			hanyaHp: true,
+		},
+		{
+			id: "pengingat",
+			warna: "ungu",
+			gambar: GAMBAR.pengingat,
+			judul: "Beranda yang perhatian",
+			isi: "Tugas mendesak tampil duluan. Lewat jam 10 malam, Galih menyuruhmu tidur. Serius.",
+			boleh: (a) => !hasPermission(a, "home.ditmawa"),
+		},
+		{
+			id: "sorotan",
+			warna: "emas",
+			gambar: GAMBAR.sorotan,
+			judul: "Sorotan khusus buat kamu",
+			isi: "Nilai keluar, feedback baru, izin diputuskan. Semua kabarnya di satu tempat.",
+			boleh: (a) => !hasPermission(a, "home.ditmawa"),
+		},
+		{
+			id: "momen",
+			warna: "persik",
+			gambar: GAMBAR.momen,
+			judul: "Kenalan sama inDorm",
+			isi: "Berita acara ganti nama jadi inDorm. Ada foto, suka, dan komentar. Asrama rasa timeline!",
+			boleh: (a) => hasPermission(a, "daily_log.access"),
+		},
+		{
+			id: "foto",
+			warna: "mint",
+			gambar: GAMBAR.foto,
+			judul: "Pasang foto terbaikmu",
+			isi: "Unggah dari Profil. Bakal tampil di QR identitas dan daftar anggota, jadi pilih yang kece.",
+		},
+	],
+};
 
 // ---------- Tur ----------
 /*
@@ -143,12 +158,12 @@ export const RILIS = [
 const BARIS =
 	'[role="listitem"] button.group, [role="listitem"] [data-press], [role="listitem"] button';
 
-export const TUR = [
+export const TUR: readonly TurHalaman[] = [
 	{
 		id: "utama",
 		halaman: /^\/(beranda|ditmawa)$/,
 		langkah: (a) => {
-			const boleh = (izin) => hasPermission(a, izin);
+			const boleh = (izin: PermissionKey) => hasPermission(a, izin);
 			return [
 				boleh("home.ditmawa")
 					? {

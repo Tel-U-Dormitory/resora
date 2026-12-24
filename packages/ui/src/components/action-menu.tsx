@@ -9,8 +9,8 @@ export interface ActionMenuItem {
 	label: string;
 	icon?: React.ReactNode;
 	onSelect: () => void;
-	/** "danger" memberi teks merah untuk aksi berisiko. */
-	tone?: "default" | "danger";
+	/** "danger" memberi teks merah untuk aksi berisiko; "utama" hanya menonjol di tombol geser. */
+	tone?: "default" | "danger" | "utama";
 	disabled?: boolean;
 	/** `data-testid` untuk uji E2E. */
 	testId?: string;

@@ -16,6 +16,7 @@ import { useSearchParams } from "next/navigation";
 import * as React from "react";
 import { DaftarModul } from "@/components/pola/daftar-modul";
 import { DuaPanel, usePilihan } from "@/components/pola/dua-panel";
+import type { PilihanTab } from "@/components/pola/tab-ikon";
 import { TabIkon, useArah } from "@/components/pola/tab-ikon";
 import { TombolMelayang } from "@/components/pola/tombol-melayang";
 import { useAccess } from "@/components/providers";
@@ -49,7 +50,7 @@ const DASAR = "/kelola/kepanitiaan";
 
 const ART = "/assets/tile-jabatan.svg";
 
-const TAB = [
+const TAB: PilihanTab<Tab>[] = [
 	{ id: "daftar", label: "Kepanitiaan", Ikon: UsersThree },
 	{ id: "jabatan", label: "Jabatan", Ikon: IdentificationCard },
 ];
@@ -68,10 +69,14 @@ function committeeStatus(row: CommitteeSummary): {
 	return { tone: "success", label: "Siap dipakai" };
 }
 
-export function CommitteeList({ onLoadedName }) {
+export function CommitteeList({
+	onLoadedName,
+}: {
+	onLoadedName?: (name: string) => void;
+}) {
 	const router = useRouter();
 	const pilihan = usePilihan(DASAR);
-	const panel = React.useRef(null);
+	const panel = React.useRef<HTMLDivElement>(null);
 	const searchParams = useSearchParams();
 	const queryClient = useQueryClient();
 	const { access } = useAccess();
@@ -106,7 +111,7 @@ export function CommitteeList({ onLoadedName }) {
 	});
 	const defaultPic = category ? (bonusDefaults.data?.[category].PIC ?? 0) : 0;
 	const create = useMutation(trpc.committee.create.mutationOptions());
-	const setTab = (next) =>
+	const setTab = (next: Tab) =>
 		router.replace(next === "daftar" ? DASAR : `${DASAR}?tab=${next}`, {
 			scroll: false,
 		});
@@ -268,7 +273,9 @@ export function CommitteeList({ onLoadedName }) {
 							key={terpilih}
 							committeeId={terpilih}
 							onLoadedName={onLoadedName}
-							tutup={() => pilihan.id && pilihan.tutup()}
+							tutup={() => {
+								if (pilihan.id) pilihan.tutup();
+							}}
 						/>
 					)
 				}
@@ -338,7 +345,7 @@ export function CommitteeList({ onLoadedName }) {
 						error={categoryError ?? undefined}
 						helper="Menentukan bonus bawaan untuk PIC dan Kadiv."
 						onChange={(e) => {
-							setCategory(e.target.value);
+							setCategory(e.target.value as CommitteeCategory);
 							setCategoryError(null);
 						}}
 						options={CATEGORY_OPTIONS}

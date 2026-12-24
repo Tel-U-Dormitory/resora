@@ -10,6 +10,7 @@ import { account, rateLimit, session, user } from "@resora/db/schema/auth";
 import { eventParticipants } from "@resora/db/schema/events";
 import {
 	accountAuditLogs,
+	buildings,
 	srPeriodMemberships,
 	srPeriods,
 	systemPrivileges,
@@ -353,7 +354,7 @@ test("lifecycle scratch guard and calendar-date validation", () => {
 				session: { user: { id: sr.userId } } as never,
 			});
 			expect(await resident.identity.myProfile()).toMatchObject({
-				nim: sr.nim,
+				username: sr.nim,
 			});
 			const event = await caller.attendance.create({
 				title: "Synthetic tenure history",
@@ -732,6 +733,10 @@ test("lifecycle scratch guard and calendar-date validation", () => {
 					.from(srPeriodMemberships)
 					.where(eq(srPeriodMemberships.userId, resident.userId)),
 			).toEqual(beforeMemberships);
+			const [buildingB] = await db
+				.select({ id: buildings.id })
+				.from(buildings)
+				.where(eq(buildings.code, "B"));
 			const logs = await db
 				.select()
 				.from(accountAuditLogs)
@@ -740,7 +745,10 @@ test("lifecycle scratch guard and calendar-date validation", () => {
 				logs.find((log) => log.action === "ACCOUNT_UPDATED")?.details,
 			).toMatchObject({
 				before: { name: input.name, email: input.email },
-				after: { name: "Updated synthetic resident", buildingCode: "B" },
+				after: {
+					name: "Updated synthetic resident",
+					buildingId: buildingB?.id,
+				},
 			});
 			await expectRejected(
 				caller.identity.updateAccount({ ...input, name: "Stale overwrite" }),

@@ -42,6 +42,7 @@ import { perute, useRouter } from "@/lib/navigasi";
 import { notify } from "@/lib/notify";
 import { trpc } from "@/utils/trpc";
 import type {
+	EventCategoryChoice,
 	EventFormState,
 	EventScope,
 	FieldKey,
@@ -62,12 +63,15 @@ interface EventWizardProps {
 	canDeleteServerDraft?: boolean;
 }
 
-const LocationMap = dynamic(() => import("@/features/events/location-map"), {
-	ssr: false,
-	loading: () => (
-		<div className="h-64 w-full animate-pulse rounded-rs-lg bg-[var(--rs-surface-2)]" />
-	),
-});
+const LocationMap = dynamic(
+	() => import("@/features/events/location-map").then((m) => m.LocationMap),
+	{
+		ssr: false,
+		loading: () => (
+			<div className="h-64 w-full animate-pulse rounded-rs-lg bg-[var(--rs-surface-2)]" />
+		),
+	},
+);
 
 function formatWibRange(form: EventFormState) {
 	const start = new Date(wibToIso(form.startDate, form.startTime));
@@ -111,7 +115,7 @@ export function EventWizard({
 	initialForm,
 	canDeleteServerDraft = false,
 }: EventWizardProps) {
-	const router = useRouter();
+	const _router = useRouter();
 	const queryClient = useQueryClient();
 	const { access } = useAccess();
 	const userId = access.session?.userId ?? "anon";
@@ -289,7 +293,7 @@ export function EventWizard({
 	function validateStep(target: StepId): FormErrors {
 		const all = validateForm(form);
 		const own: FormErrors = {};
-		for (const key of Object.keys(all)) {
+		for (const key of Object.keys(all) as FieldKey[]) {
 			if (STEP_OF_FIELD[key] === target) own[key] = all[key];
 		}
 		if (target === "peserta" && !own.committee && !hasAudienceCriteria(form))
@@ -562,7 +566,7 @@ export function EventWizard({
 			<Stepper
 				ariaLabel="Langkah membuat kegiatan"
 				steps={steps}
-				onStepSelect={(id) => changeStep(id)}
+				onStepSelect={(id) => changeStep(id as StepId)}
 				className={"max-sm:hidden [&_li]:min-w-0"}
 			/>
 			<Card className="flex flex-col gap-4">
@@ -585,7 +589,9 @@ export function EventWizard({
 								value={form.category}
 								error={errors.category}
 								helper="Menentukan bobot nilai."
-								onChange={(e) => patch({ category: e.target.value })}
+								onChange={(e) =>
+									patch({ category: e.target.value as EventCategoryChoice })
+								}
 								options={Object.entries(EVENT_CATEGORY_LABELS).map(
 									([value, label]) => ({ value, label }),
 								)}

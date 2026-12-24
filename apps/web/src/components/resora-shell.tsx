@@ -1,6 +1,7 @@
 "use client";
 
 import { CalendarBlank } from "@phosphor-icons/react";
+import type { BroadcastChannel } from "@resora/api/modules/broadcast/broadcast.contracts";
 import { Avatar } from "@resora/ui/components/avatar";
 import { AppShell } from "@resora/ui/shell/app-shell";
 import { useQuery } from "@tanstack/react-query";
@@ -100,14 +101,21 @@ export function ResoraShell({
 	const { access } = useAccess();
 	const clock = useIndonesianClock();
 	const [accountSheetOpen, setAccountSheetOpen] = React.useState(false);
-	const [kabar, setKabar] = React.useState({ jenis: "INBOX", buka: false });
+	const [kabar, setKabar] = React.useState<{
+		jenis: BroadcastChannel;
+		buka: boolean;
+	}>({ jenis: "INBOX", buka: false });
 	const [quickMenuSheetOpen, setQuickMenuSheetOpen] = React.useState(false);
 	const [customQuickIds, setCustomQuickIds] = React.useState<string[] | null>(
 		null,
 	);
 	// Lets pages (e.g. Beranda) open the announcements sheet without prop drilling.
 	React.useEffect(() => {
-		const open = (event) => setKabar({ jenis: event.detail, buka: true });
+		const open = (event: Event) =>
+			setKabar({
+				jenis: (event as CustomEvent<BroadcastChannel>).detail,
+				buka: true,
+			});
 		window.addEventListener(OPEN_ANNOUNCEMENTS_EVENT, open);
 		return () => window.removeEventListener(OPEN_ANNOUNCEMENTS_EVENT, open);
 	}, []);
@@ -146,9 +154,10 @@ export function ResoraShell({
 		breadcrumbs.length > 2
 			? [...breadcrumbs.slice(0, -1)].reverse().find((crumb) => crumb.href)
 			: undefined;
+	const alamatInduk = parentCrumb?.href;
 	const canReadBroadcast = hasPermission(access, "broadcast.read");
 	const isHome = pathname === "/beranda" || pathname === "/ditmawa";
-	const pilihKabar = (jenis, enabled) => ({
+	const pilihKabar = (jenis: BroadcastChannel, enabled: boolean) => ({
 		...trpc.broadcast.list.queryOptions({
 			jenis,
 			view: "ACTIVE",
@@ -161,7 +170,9 @@ export function ResoraShell({
 	});
 	const inboxQuery = useQuery(pilihKabar("INBOX", canReadBroadcast));
 	const pengumumanQuery = useQuery(pilihKabar("SISTEM", true));
-	const belumDibaca = (query) =>
+	const belumDibaca = (query: {
+		data?: { items: readonly { id: string }[] };
+	}) =>
 		(query.data?.items ?? []).filter((item) => !tandaBaca.dibaca.has(item.id))
 			.length;
 	const bottomTabs = getBottomNavTabs(access).map((tab) => ({
@@ -276,15 +287,13 @@ export function ResoraShell({
 							/>
 						</button>
 					),
-					onBack: parentCrumb?.href
-						? () => perute.kembaliKe(parentCrumb.href)
-						: undefined,
+					onBack: alamatInduk ? () => perute.kembaliKe(alamatInduk) : undefined,
 					backLabel: parentCrumb
 						? `Kembali ke ${parentCrumb.label}`
 						: undefined,
-					breadcrumbs: breadcrumbs.map((crumb) => ({
-						label: crumb.label,
-						onClick: crumb.href ? () => router.push(crumb.href) : undefined,
+					breadcrumbs: breadcrumbs.map(({ label, href }) => ({
+						label,
+						onClick: href ? () => router.push(href) : undefined,
 					})),
 					breadcrumbSuffix:
 						isHome && clock ? (
@@ -304,13 +313,17 @@ export function ResoraShell({
 						</div>
 					),
 					kabar: [
-						canReadBroadcast && {
-							jenis: "INBOX",
-							label: "Inbox",
-							testId: "topbar-inbox-btn",
-							icon: <NavIcon name="inbox" size={20} />,
-							jumlah: belumDibaca(inboxQuery),
-						},
+						...(canReadBroadcast
+							? [
+									{
+										jenis: "INBOX",
+										label: "Inbox",
+										testId: "topbar-inbox-btn",
+										icon: <NavIcon name="inbox" size={20} />,
+										jumlah: belumDibaca(inboxQuery),
+									},
+								]
+							: []),
 						{
 							jenis: "SISTEM",
 							label: "Pengumuman",
@@ -318,7 +331,7 @@ export function ResoraShell({
 							icon: <NavIcon name="announcement" size={20} />,
 							jumlah: belumDibaca(pengumumanQuery),
 						},
-					].filter(Boolean),
+					],
 					onKabar: openAnnouncementsSheet,
 					accountSlot: (
 						<button
@@ -401,18 +414,16 @@ export function ResoraShell({
 				open={accountSheetOpen}
 				onOpenChange={setAccountSheetOpen}
 			/>
-			{
-				<AnnouncementsSheet
-					key={kabar.jenis}
-					jenis={kabar.jenis}
-					open={kabar.buka}
-					onOpenChange={(buka) => setKabar((lama) => ({ ...lama, buka }))}
-					dismissedIds={tandaBaca.dibaca}
-					onDismiss={(id) => tandaBaca.tandai([id])}
-					onDismissAll={tandaBaca.tandai}
-					onRestoreAll={tandaBaca.ulang}
-				/>
-			}
+			<AnnouncementsSheet
+				key={kabar.jenis}
+				jenis={kabar.jenis}
+				open={kabar.buka}
+				onOpenChange={(buka) => setKabar((lama) => ({ ...lama, buka }))}
+				dismissedIds={tandaBaca.dibaca}
+				onDismiss={(id) => tandaBaca.tandai([id])}
+				onDismissAll={tandaBaca.tandai}
+				onRestoreAll={tandaBaca.ulang}
+			/>
 			{quickCandidates.length > 0 && (
 				<QuickMenuSheet
 					open={quickMenuSheetOpen}

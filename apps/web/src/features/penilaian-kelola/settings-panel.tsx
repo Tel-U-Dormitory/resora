@@ -155,7 +155,7 @@ export function SettingsPanel({ period, section }: SettingsPanelProps) {
 	>({});
 	// Delegasi hak kepada anggota HCO (KADEP HCO & Superadmin)
 	const [accountSearch, setAccountSearch] = React.useState("");
-	const [dipilih, setSelectedAccountId] = React.useState(null);
+	const [dipilih, setSelectedAccountId] = React.useState<string | null>(null);
 	const lebar = useLebar();
 	const candidatesQuery = useQuery({
 		...trpc.penilaian.candidateEvents.queryOptions({
@@ -197,7 +197,7 @@ export function SettingsPanel({ period, section }: SettingsPanelProps) {
 	// Di layar lebar orang pertama langsung terbuka, supaya kolom kanan tidak kosong.
 	const selectedAccountId =
 		dipilih ?? ((lebar && filteredRoster[0]?.userId) || null);
-	const kotakHak = React.useRef(null);
+	const kotakHak = React.useRef<HTMLElement>(null);
 	const accountPermsQuery = useQuery({
 		...trpc.identity.accountPermissions.queryOptions({
 			userId: selectedAccountId ?? "",
@@ -218,7 +218,7 @@ export function SettingsPanel({ period, section }: SettingsPanelProps) {
 		trpc.identity.setAccountPermission.mutationOptions(),
 	);
 	// Di HP kotak haknya ada di bawah daftar, jadi layarnya ikut turun.
-	function pilihOrang(id) {
+	function pilihOrang(id: string) {
 		setSelectedAccountId(id);
 		if (!lebar)
 			setTimeout(
@@ -583,7 +583,7 @@ export function SettingsPanel({ period, section }: SettingsPanelProps) {
 															onChange={(e) =>
 																setSelectedCategories((prev) => ({
 																	...prev,
-																	[ev.eventId]: e.target.value,
+																	[ev.eventId]: e.target.value as EventCategory,
 																}))
 															}
 															options={[
@@ -702,7 +702,10 @@ export function SettingsPanel({ period, section }: SettingsPanelProps) {
 							</p>
 							<div className="mt-2 flex flex-col divide-y divide-[var(--rs-line)]">
 								{accountPermsQuery.data.permissions.map((entry) => {
-									const copy = PERMISSION_COPY[entry.code];
+									// Hak di luar penilaian diatur dari Administrasi akun.
+									if (entry.code === "CLEAN_DORM_PERIOD_MANAGE") return null;
+									const { code } = entry;
+									const copy = PERMISSION_COPY[code];
 									return (
 										<div
 											key={entry.code}
@@ -737,10 +740,7 @@ export function SettingsPanel({ period, section }: SettingsPanelProps) {
 														disabled={setPermissionMutation.isPending}
 														data-testid={`${copy.testId}-toggle-btn`}
 														onClick={() =>
-															void handleToggleGrant(
-																entry.code,
-																!entry.explicit,
-															)
+															void handleToggleGrant(code, !entry.explicit)
 														}
 													>
 														{entry.explicit ? "Cabut hak" : "Beri hak"}

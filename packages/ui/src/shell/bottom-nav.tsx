@@ -30,7 +30,7 @@ export interface BottomNavProps {
 	onTabSelect: (tabId: string) => void;
 	quickActions?: readonly QuickActionItem[];
 	/** Butir "Semua layanan" di menu cepat. */
-	semuaLayanan?: Omit<QuickActionItem, "id">;
+	semuaLayanan?: Omit<QuickActionItem, "id" | "label">;
 	/** Halaman yang terbuka ada di balik menu cepat. */
 	menuAktif?: boolean;
 	onManageQuickMenu?: () => void;

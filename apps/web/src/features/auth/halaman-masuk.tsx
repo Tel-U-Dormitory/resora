@@ -17,7 +17,6 @@ const LOGIN_CATEGORY_META: Record<
 	LoginCategory,
 	{
 		label: string;
-		description: string;
 		identifierLabel: string;
 		identifierPlaceholder: string;
 		missingMessage: string;
@@ -26,7 +25,6 @@ const LOGIN_CATEGORY_META: Record<
 > = {
 	sr: {
 		label: "SR",
-		description: null,
 		identifierLabel: "NIM",
 		identifierPlaceholder: "NIM",
 		missingMessage: "NIM dan password-nya diisi dulu, ya.",
@@ -34,7 +32,6 @@ const LOGIN_CATEGORY_META: Record<
 	},
 	dt: {
 		label: "DT",
-		description: null,
 		identifierLabel: "NIM",
 		identifierPlaceholder: "NIM",
 		missingMessage: "NIM dan password-nya diisi dulu, ya.",
@@ -42,7 +39,6 @@ const LOGIN_CATEGORY_META: Record<
 	},
 	ditkka: {
 		label: "Dit. KKA",
-		description: null,
 		identifierLabel: "Username",
 		identifierPlaceholder: "Username",
 		missingMessage: "Username dan password-nya diisi dulu, ya.",
@@ -58,12 +54,12 @@ export function HalamanMasuk() {
 	const [password, setPassword] = React.useState("");
 	const [submitting, setSubmitting] = React.useState(false);
 	const activeMeta = LOGIN_CATEGORY_META[category];
-	const [galat, setGalat] = React.useState(null);
+	const [galat, setGalat] = React.useState<string | null>(null);
 	React.useEffect(() => setGalat(null), [username, password, category]);
-	function tampilkanGalat(pesan, id) {
+	function tampilkanGalat(pesan: string, id: string) {
 		setGalat(pesan);
 		setTimeout(() => {
-			const el = document.getElementById(id);
+			const el = document.getElementById(id) as HTMLInputElement | null;
 			el?.focus();
 			el?.select();
 		}, 50);

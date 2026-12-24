@@ -1,4 +1,28 @@
 const MESSAGES: Record<string, string> = {
+	FOTO_TIDAK_VALID: "Fotonya nggak bisa dibaca. Pakai JPG, PNG, atau WebP, ya.",
+	FOTO_TERLALU_BESAR: "Fotonya kebesaran. Coba foto lain, ya.",
+	FOTO_GANDA: "Ada foto yang dobel. Buang salah satunya, ya.",
+	FOTO_PENYIMPANAN_BELUM_SIAP:
+		"Tempat menyimpan fotonya belum siap. Colek superadmin, ya.",
+	GEDUNG_TIDAK_ADA: "Gedungnya nggak ketemu. Muat ulang halaman, ya.",
+	GEDUNG_BELUM_ADA_KAMAR:
+		"Gedung ini belum punya daftar kamar. Isi kamarnya dulu, ya.",
+	ASPIRASI_BELUM_SIAP: "Kotak aspirasinya belum siap. Coba lagi nanti, ya.",
+	TEKS_TIDAK_VALID: "Tulisannya nggak bisa disimpan. Cek lagi isinya, ya.",
+	MOMEN_KOSONG: "Isi tulisan atau fotonya dulu, ya.",
+	MEDIA_TIDAK_ADA: "Ada media yang sudah dihapus. Pilih lagi dari galeri, ya.",
+	UNGGAHAN_KEDALUWARSA: "Unggahannya kelamaan. Pilih ulang berkasnya, ya.",
+	CMS_VIDEO_TOO_LARGE: "Videonya kebesaran. Coba yang lebih kecil, ya.",
+	CMS_VIDEO_DURATION_EXCEEDED: "Videonya kepanjangan. Potong dulu, ya.",
+	CMS_VIDEO_NOT_FASTSTART:
+		"Video ini belum bisa langsung diputar di situs. Simpan ulang sebagai MP4 untuk web, ya.",
+	CMS_VIDEO_INVALID: "Videonya nggak bisa dibaca. Pakai MP4, ya.",
+	VIDEO_TIDAK_VALID: "Videonya nggak bisa dibaca. Pakai MP4, ya.",
+	TUR_BELUM_LENGKAP: "Turnya belum lengkap, jadi belum bisa terbit.",
+	INFORMASI_BELUM_LENGKAP: "Isinya belum lengkap, jadi belum bisa terbit.",
+	KODE_KAMPUS_DIPAKAI: "Kode kampus itu sudah dipakai gedung lain.",
+	TANGGAL_WAJIB: "Isi tanggalnya dulu, ya.",
+	FORM_RATE_LIMITED: "Kebanyakan kiriman. Tunggu sebentar, lalu coba lagi, ya.",
 	MEDIA_DIPAKAI: "Ada media yang masih dipakai. Lepas dulu dari kontennya.",
 	LAPORAN_TIDAK_ADA:
 		"Datanya nggak ketemu atau sudah dihapus. Muat ulang halaman, ya.",

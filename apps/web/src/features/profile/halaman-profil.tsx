@@ -1,5 +1,6 @@
 "use client";
 
+import type { Icon } from "@phosphor-icons/react";
 import {
 	Buildings,
 	CalendarBlank,
@@ -23,6 +24,7 @@ import { Card } from "@resora/ui/components/card";
 import { ErrorState } from "@resora/ui/components/error-state";
 import { HeroPanel } from "@resora/ui/components/hero-panel";
 import { ListRow } from "@resora/ui/components/list-row";
+import type { SegmentedOption } from "@resora/ui/components/segmented";
 import { Segmented } from "@resora/ui/components/segmented";
 import { SkeletonRow } from "@resora/ui/components/skeleton";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
@@ -30,6 +32,10 @@ import { useSearchParams } from "next/navigation";
 import * as React from "react";
 import { LogoutDialog } from "@/components/logout-dialog";
 import { DaftarData, masa, useProfil } from "@/components/pola/data-profil";
+import type {
+	LiteModePreference,
+	ThemePreference,
+} from "@/components/providers";
 import {
 	alasanRingan,
 	useAccess,
@@ -47,7 +53,7 @@ import { hasPermission } from "@/lib/rbac";
 import { VERSI_APP } from "@/lib/whats-new";
 import { trpc } from "@/utils/trpc";
 
-const TEMA = [
+const TEMA: SegmentedOption<ThemePreference>[] = [
 	{ value: "light", label: "Terang", icon: <Sun size={16} weight="bold" /> },
 	{ value: "dark", label: "Gelap", icon: <Moon size={16} weight="bold" /> },
 	{
@@ -57,13 +63,19 @@ const TEMA = [
 	},
 ];
 
-const RINGAN = [
+const RINGAN: SegmentedOption<LiteModePreference>[] = [
 	{ value: "auto", label: "Otomatis" },
 	{ value: "on", label: "Nyala" },
 	{ value: "off", label: "Mati" },
 ];
 
-function Bagian({ judul, children }) {
+function Bagian({
+	judul,
+	children,
+}: {
+	judul: string;
+	children: React.ReactNode;
+}) {
 	const id = React.useId();
 	return (
 		<section aria-labelledby={id} className="flex flex-col gap-2.5">
@@ -78,7 +90,19 @@ function Bagian({ judul, children }) {
 }
 
 /** Pilihan dengan judul di atas dan segmen selebar kartu. */
-function Pilihan({ Ikon, judul, catatan, testId, children }) {
+function Pilihan({
+	Ikon,
+	judul,
+	catatan,
+	testId,
+	children,
+}: {
+	Ikon: Icon;
+	judul: string;
+	catatan: string;
+	testId?: string;
+	children: React.ReactNode;
+}) {
 	return (
 		<div className="k-pilihan" data-testid={testId}>
 			<div className="flex items-center gap-3">
@@ -98,6 +122,8 @@ function Pilihan({ Ikon, judul, catatan, testId, children }) {
 	);
 }
 
+type Lembar = "password" | "qr" | "baru" | "keluar";
+
 export function HalamanProfil() {
 	const router = useRouter();
 	const aksi = useSearchParams().get("aksi");
@@ -109,7 +135,7 @@ export function HalamanProfil() {
 		(liteMode ? alasanRingan() : "Perangkatmu cukup kuat");
 	const profilQuery = useProfil();
 	const p = profilQuery.data;
-	const [lembar, setLembar] = React.useState(null);
+	const [lembar, setLembar] = React.useState<Lembar | null>(null);
 	React.useEffect(() => {
 		if (!aksi) return;
 		// Parameter dibuang saat lembar dibuka supaya tidak terbuka lagi setelah ditutup.
@@ -118,7 +144,7 @@ export function HalamanProfil() {
 	}, [aksi]);
 	const queryClient = useQueryClient();
 	const gantiFoto = useMutation(trpc.identity.changePhoto.mutationOptions());
-	const simpanFoto = async (foto) => {
+	const simpanFoto = async (foto: string | null) => {
 		try {
 			await gantiFoto.mutateAsync({ foto });
 			await queryClient.invalidateQueries();
@@ -133,11 +159,11 @@ export function HalamanProfil() {
 			return false;
 		}
 	};
-	const ikatan = (nama) => ({
+	const ikatan = (nama: Lembar) => ({
 		open: lembar === nama,
-		onOpenChange: (buka) => setLembar(buka ? nama : null),
+		onOpenChange: (buka: boolean) => setLembar(buka ? nama : null),
 	});
-	const punyaNim = ["SR", "DT"].includes(access.session?.actor);
+	const punyaNim = ["SR", "DT"].includes(access.session?.actor ?? "");
 	return (
 		<RouteGuard title="Profil">
 			<div className="flex flex-col gap-6">
@@ -269,7 +295,10 @@ export function HalamanProfil() {
 								title="Tur RESORA"
 								meta="Ulangi dari awal, termasuk tur tiap halaman"
 								showChevron
-								onPress={() => mintaTur(access.homePath, access.session.userId)}
+								onPress={() => {
+									if (access.session)
+										mintaTur(access.homePath, access.session.userId);
+								}}
 							/>
 							<ListRow
 								data-testid="saya-whats-new"

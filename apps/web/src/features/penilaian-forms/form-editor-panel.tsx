@@ -13,6 +13,7 @@ import {
 	Sparkle,
 	Trash,
 } from "@phosphor-icons/react";
+import type { ActionMenuItem } from "@resora/ui/components/action-menu";
 import { ActionMenu } from "@resora/ui/components/action-menu";
 import { Badge } from "@resora/ui/components/badge";
 import { Button } from "@resora/ui/components/button";
@@ -29,6 +30,7 @@ import { SkeletonRow } from "@resora/ui/components/skeleton";
 import { useKembali } from "@resora/ui/hooks/use-kembali";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import * as React from "react";
+import type { PilihanTab } from "@/components/pola/tab-ikon";
 import { TabIkon, useArah } from "@/components/pola/tab-ikon";
 import { Urutkan } from "@/components/pola/urutkan";
 import { formErrorMessage } from "@/features/penilaian-forms/form-errors";
@@ -68,7 +70,7 @@ export type FormEditorTab = "editor" | "preview" | "results";
 
 const MAX_QUESTIONS = 40;
 
-const TAB = [
+const TAB: PilihanTab<FormEditorTab>[] = [
 	{
 		id: "editor",
 		label: "Susun",
@@ -160,7 +162,13 @@ export function FormEditorPanel({
 		"publish" | "close" | "delete" | null
 	>(null);
 	// Perubahan yang belum disimpan tidak ditimpa saat data dimuat ulang.
-	const asal = React.useRef({});
+	const asal = React.useRef<{
+		atur?: string;
+		soal?: string;
+		/** Baru disimpan: data server berikutnya menggantikan isian. */
+		simpanAtur?: boolean;
+		simpanSoal?: boolean;
+	}>({});
 	const isiAtur = JSON.stringify([
 		title,
 		description,
@@ -178,7 +186,7 @@ export function FormEditorPanel({
 	const kotorSoal =
 		asal.current.soal !== undefined && asal.current.soal !== isiSoal;
 	const kotor = kotorAtur || kotorSoal;
-	const [keluar, setKeluar] = React.useState(null);
+	const [keluar, setKeluar] = React.useState<(() => void) | null>(null);
 	const kotorRef = React.useRef(false);
 	const lepas = React.useRef(false);
 	kotorRef.current = kotor && !lepas.current;
@@ -205,7 +213,21 @@ export function FormEditorPanel({
 			options: q.options ?? [],
 		}));
 		if (!kotorAtur || asal.current.simpanAtur) {
-			const nilai = [
+			const tanggal = {
+				buka: toLocalInputValue(data.opensAt),
+				tutup: toLocalInputValue(data.closesAt),
+			};
+			setTitle(data.title);
+			setDescription(data.description ?? "");
+			setAudience(data.audience);
+			setRespondentRole(data.respondentRole);
+			setTargetScope(data.targetScope);
+			setLinkedComponent(data.linkedComponent);
+			setCycleNumber(String(data.cycleNumber));
+			setOpensAtLocal(tanggal.buka);
+			setClosesAtLocal(tanggal.tutup);
+			// Urutannya sama dengan isiAtur.
+			asal.current.atur = JSON.stringify([
 				data.title,
 				data.description ?? "",
 				data.audience,
@@ -213,21 +235,9 @@ export function FormEditorPanel({
 				data.targetScope,
 				data.linkedComponent,
 				String(data.cycleNumber),
-				toLocalInputValue(data.opensAt),
-				toLocalInputValue(data.closesAt),
-			];
-			[
-				setTitle,
-				setDescription,
-				setAudience,
-				setRespondentRole,
-				setTargetScope,
-				setLinkedComponent,
-				setCycleNumber,
-				setOpensAtLocal,
-				setClosesAtLocal,
-			].forEach((atur, i) => atur(nilai[i]));
-			asal.current.atur = JSON.stringify(nilai);
+				tanggal.buka,
+				tanggal.tutup,
+			]);
 			asal.current.simpanAtur = false;
 		}
 		if (!kotorSoal || asal.current.simpanSoal) {
@@ -445,6 +455,35 @@ export function FormEditorPanel({
 		);
 		notify.success(`Kerangka ${count} pertanyaan skala dimuat.`);
 	}
+	const menuFormulir: (ActionMenuItem | false | null | undefined | "")[] = [
+		publicUrl && {
+			label: "Salin tautan publik",
+			icon: <Copy size={18} />,
+			testId: "form-copy-public-link",
+			onSelect: () => void handleCopyLink(),
+		},
+		publicUrl && {
+			label: "Bagikan",
+			icon: <ShareNetwork size={18} />,
+			onSelect: () => void handleShareLink(),
+		},
+		isPublished &&
+			!periodFinal && {
+				label: "Tutup formulir",
+				icon: <LockSimple size={18} />,
+				testId: "form-close-btn",
+				onSelect: () => setConfirmAction("close"),
+			},
+		isDraft &&
+			!periodFinal &&
+			!form.hasResponses && {
+				label: "Hapus draf",
+				icon: <Trash size={18} />,
+				tone: "danger",
+				testId: "form-delete-draft-btn",
+				onSelect: () => setConfirmAction("delete"),
+			},
+	];
 	return (
 		<div className="flex flex-col gap-5" data-testid="form-editor-panel">
 			<Dialog
@@ -459,7 +498,7 @@ export function FormEditorPanel({
 					lepas.current = true;
 					kotorRef.current = false;
 					setKeluar(null);
-					setTimeout(keluar, 150);
+					if (keluar) setTimeout(keluar, 150);
 				}}
 			/>
 			<div className="flex flex-col gap-2">
@@ -489,44 +528,7 @@ export function FormEditorPanel({
 							</Button>
 						) : undefined
 					}
-					menu={[
-						...(publicUrl
-							? [
-									{
-										label: "Salin tautan publik",
-										icon: <Copy size={18} />,
-										testId: "form-copy-public-link",
-										onSelect: () => void handleCopyLink(),
-									},
-									{
-										label: "Bagikan",
-										icon: <ShareNetwork size={18} />,
-										onSelect: () => void handleShareLink(),
-									},
-								]
-							: []),
-						...(isPublished && !periodFinal
-							? [
-									{
-										label: "Tutup formulir",
-										icon: <LockSimple size={18} />,
-										testId: "form-close-btn",
-										onSelect: () => setConfirmAction("close"),
-									},
-								]
-							: []),
-						...(isDraft && !periodFinal && !form.hasResponses
-							? [
-									{
-										label: "Hapus draf",
-										icon: <Trash size={18} />,
-										tone: "danger",
-										testId: "form-delete-draft-btn",
-										onSelect: () => setConfirmAction("delete"),
-									},
-								]
-							: []),
-					]}
+					menu={menuFormulir.filter((x) => !!x)}
 				/>
 				<div className="flex items-center gap-2">
 					<Badge
@@ -599,7 +601,7 @@ export function FormEditorPanel({
 											value={audience}
 											disabled={!isDraft}
 											onChange={(e) => {
-												const next = e.target.value;
+												const next = e.target.value as Audience;
 												setAudience(next);
 												if (next === "SR") setRespondentRole("SR");
 												else if (respondentRole === "SR")
@@ -618,7 +620,9 @@ export function FormEditorPanel({
 											label="Peran responden"
 											value={respondentRole}
 											disabled={!isDraft}
-											onChange={(e) => setRespondentRole(e.target.value)}
+											onChange={(e) =>
+												setRespondentRole(e.target.value as RespondentRole)
+											}
 											options={
 												audience === "SR"
 													? [{ value: "SR", label: "Sesama SR" }]
@@ -636,7 +640,9 @@ export function FormEditorPanel({
 											label="Cakupan target SR"
 											value={targetScope}
 											disabled={!isDraft}
-											onChange={(e) => setTargetScope(e.target.value)}
+											onChange={(e) =>
+												setTargetScope(e.target.value as TargetScope)
+											}
 											options={[
 												{ value: "BUILDING", label: "SR segedung" },
 												...(audience === "SR"
@@ -650,7 +656,9 @@ export function FormEditorPanel({
 											label="Komponen tertaut ke rekap"
 											value={linkedComponent}
 											disabled={!isDraft}
-											onChange={(e) => setLinkedComponent(e.target.value)}
+											onChange={(e) =>
+												setLinkedComponent(e.target.value as LinkedComponent)
+											}
 											options={[
 												{
 													value: "NONE",
@@ -838,7 +846,8 @@ export function FormEditorPanel({
 														value={q.kind}
 														disabled={!canEditQuestions}
 														onChange={(e) => {
-															const nextKind = e.target.value;
+															const nextKind = e.target
+																.value as EditableQuestion["kind"];
 															setQuestions((prev) =>
 																prev.map((item, i) =>
 																	i === index

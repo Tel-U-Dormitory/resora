@@ -1,9 +1,11 @@
 "use client";
 
+import type { ViolationType } from "@resora/api/modules/violations/violations.contracts";
 import { Card } from "@resora/ui/components/card";
 import { EmptyState } from "@resora/ui/components/empty-state";
 import { Segmented } from "@resora/ui/components/segmented";
 import * as React from "react";
+import type { Laporan } from "@/features/violations/jenis";
 import { PILIHAN_JENIS } from "@/features/violations/jenis";
 import { geserHari, tanggalWib } from "@/lib/tanggal";
 
@@ -13,14 +15,22 @@ const RENTANG = [
 	{ value: "56", label: "8 pekan" },
 ];
 
-const pendek = (hari) =>
+const pendek = (hari: string) =>
 	new Date(`${hari}T00:00:00`).toLocaleDateString("id-ID", {
 		day: "numeric",
 		month: "short",
 	});
 
 /** Satu ukuran, satu warna; angkanya selalu tertulis. Baris membuka daftar yang tersaring. */
-function Batang({ judul, data, onPilih }) {
+function Batang<K extends string>({
+	judul,
+	data,
+	onPilih,
+}: {
+	judul: string;
+	data: readonly { kunci: K; label: string; n: number }[];
+	onPilih: (kunci: K) => void;
+}) {
 	const puncak = Math.max(1, ...data.map((d) => d.n));
 	return (
 		<Card as="section" className="k-rekap-kartu">
@@ -49,7 +59,11 @@ function Batang({ judul, data, onPilih }) {
 	);
 }
 
-function Tren({ data }) {
+function Tren({
+	data,
+}: {
+	data: readonly { label: string; rinci: string; n: number }[];
+}) {
 	const puncak = Math.max(1, ...data.map((d) => d.n));
 	return (
 		<Card as="section" className="k-rekap-kartu k-rekap-lebar">
@@ -75,14 +89,24 @@ function Tren({ data }) {
 	);
 }
 
-export function Rekap({ items, onSaring }) {
+export function Rekap({
+	items,
+	onSaring,
+}: {
+	items: readonly Laporan[];
+	onSaring: (saring: { jenis?: ViolationType; gedung?: string }) => void;
+}) {
 	const [rentang, setRentang] = React.useState("28");
 	const kini = tanggalWib();
 	const hari = Number(rentang);
 	const masuk = items.filter((p) => p.tanggal > geserHari(kini, -hari));
-	const jumlah = (cocok) => masuk.filter(cocok).length;
+	const jumlah = (cocok: (laporan: Laporan) => boolean) =>
+		masuk.filter(cocok).length;
 	const perNim = Object.values(
-		masuk.reduce((p, x) => ({ ...p, [x.nim]: (p[x.nim] ?? 0) + 1 }), {}),
+		masuk.reduce<Record<string, number>>(
+			(p, x) => ({ ...p, [x.nim]: (p[x.nim] ?? 0) + 1 }),
+			{},
+		),
 	);
 	const gedung = [...new Set(items.map((p) => p.gedung))]
 		.map((kode) => ({

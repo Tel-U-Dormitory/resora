@@ -50,7 +50,7 @@ export function HalamanIzin() {
 	const [evidenceError, setEvidenceError] = React.useState<string | null>(null);
 	const [reason, setReason] = React.useState("");
 	const [evidenceUrl, setEvidenceUrl] = React.useState("");
-	const [reasonError, setReasonError] = React.useState(null);
+	const [reasonError, setReasonError] = React.useState<string>();
 	const hapusDraf = useDraf(
 		`resora-izin:${eventId}`,
 		{ excuseKind, category5k, reason, evidenceUrl },
@@ -156,7 +156,7 @@ export function HalamanIzin() {
 									id="excuse-kind"
 									label="Jenis izin"
 									value={excuseKind}
-									onChange={(e) => setExcuseKind(e.target.value)}
+									onChange={(e) => setExcuseKind(e.target.value as ExcuseKind)}
 									options={[
 										{ value: "LATE_EXCUSED", label: "Terlambat berizin" },
 										{ value: "ABSENT_5K", label: "Tidak hadir (5K)" },
@@ -185,7 +185,7 @@ export function HalamanIzin() {
 									maxLength={1000}
 									onChange={(e) => {
 										setReason(e.target.value);
-										setReasonError(null);
+										setReasonError(undefined);
 									}}
 									required
 								/>

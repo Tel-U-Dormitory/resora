@@ -44,7 +44,7 @@ export const broadcasts = pgTable(
 		),
 		check(
 			"broadcasts_link_valid",
-			sql`${t.linkUrl} IS NULL OR (char_length(${t.linkUrl}) <= 2048 AND ${t.linkUrl} ~* '^https?://[^[:space:]]+$')`,
+			sql`${t.linkUrl} IS NULL OR (char_length(${t.linkUrl}) <= 2048 AND ${t.linkUrl} ~* '^(https?://[^[:space:]]+|/([^/[:space:]][^[:space:]]*)?)$')`,
 		),
 		check(
 			"broadcasts_expiry_valid",

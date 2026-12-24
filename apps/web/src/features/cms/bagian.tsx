@@ -4,15 +4,31 @@ import { Play } from "@phosphor-icons/react";
 import { ActionMenu } from "@resora/ui/components/action-menu";
 import { Button } from "@resora/ui/components/button";
 import { Dialog } from "@resora/ui/components/dialog";
+import type { StatusDotProps } from "@resora/ui/components/status-dot";
 import { StatusDot } from "@resora/ui/components/status-dot";
 import { useKembali } from "@resora/ui/hooks/use-kembali";
+import type { QueryKey } from "@tanstack/react-query";
 import * as React from "react";
 import { waktuPenuh } from "@/components/pola/kabar-teks";
 import { useAksi } from "@/components/pola/lapor";
 import { perute } from "@/lib/navigasi";
+import type { Keluaran, Masukan } from "@/lib/tipe-api";
 import { trpc } from "@/utils/trpc";
 
-export const JENIS = {
+type Lembar = Masukan["cms"]["savePage"];
+
+export type Konten = Keluaran["cms"]["contents"][number];
+export type Media = Konten["foto"][number]["media"];
+export type JenisKonten = Konten["jenis"];
+type StatusKonten = Konten["status"];
+
+/** Isian penyunting: konten tanpa hal-hal yang diatur server. */
+export type IsiKonten = Pick<
+	Konten,
+	"jenis" | "judul" | "ringkasan" | "isi" | "foto" | "video" | "mulai"
+>;
+
+export const JENIS: Record<JenisKonten, { label: string; alamat: string }> = {
 	BERITA: { label: "Berita", alamat: "/berita" },
 	PENGUMUMAN: { label: "Pengumuman", alamat: "/pengumuman" },
 	DOKUMENTASI: { label: "Dokumentasi", alamat: "/berita" },
@@ -22,7 +38,7 @@ export const JENIS = {
 	KEGIATAN: { label: "Kegiatan", alamat: "/events" },
 };
 
-export const tanggalSitus = (waktu) =>
+export const tanggalSitus = (waktu: string) =>
 	new Date(waktu).toLocaleDateString("id-ID", {
 		day: "numeric",
 		month: "long",
@@ -31,10 +47,13 @@ export const tanggalSitus = (waktu) =>
 	});
 
 /** Artikel dan prestasi satu daftar; kegiatan punya daftar sendiri. */
-export const alamatKonten = (k) =>
+export const alamatKonten = (k: Pick<Konten, "jenis">) =>
 	k.jenis === "KEGIATAN" ? "/cms/kegiatan" : "/cms";
 
-export const STATUS = {
+export const STATUS: Record<
+	StatusKonten,
+	{ tone: StatusDotProps["tone"]; label: string }
+> = {
 	DRAF: { tone: "warning", label: "Draf" },
 	TERBIT: { tone: "success", label: "Terbit" },
 	DITARIK: { tone: "neutral", label: "Ditarik" },
@@ -43,24 +62,30 @@ export const STATUS = {
 export const HAPUS = "hapus konten";
 
 /** Yang masih harus dilengkapi sebelum bisa disimpan. */
-export function kurang(k) {
+export function kurang(k: IsiKonten) {
 	return [
 		k.judul.trim().length < 3 && "Judul",
 		k.jenis === "KEGIATAN" && !k.mulai && "Tanggal",
 		!k.isi.trim() && "Isi",
 		k.jenis === "KEGIATAN" && k.foto[0] && !k.foto[0].alt && "Deskripsi sampul",
-	].filter(Boolean);
+	].filter((bagian) => bagian !== false && bagian !== undefined);
 }
 
 /** Konten seperti terbaca pengunjung website. tanpaJudul: judulnya sudah tampil di atasnya. */
-export function Pratinjau({ k, tanpaJudul }) {
+export function Pratinjau({
+	k,
+	tanpaJudul,
+}: {
+	k: IsiKonten & Pick<Konten, "terbitPada">;
+	tanpaJudul?: boolean;
+}) {
 	const [sampul, ...lain] = k.foto;
 	const tanggal = k.jenis === "KEGIATAN" ? k.mulai : k.terbitPada;
 	return (
 		<div className="k-situs-pratinjau">
 			{sampul && (
 				<img
-					src={sampul.media.url}
+					src={sampul.media.url ?? undefined}
 					alt={sampul.alt}
 					className="k-situs-sampul"
 				/>
@@ -94,7 +119,7 @@ export function Pratinjau({ k, tanpaJudul }) {
 							</a>
 						) : (
 							<div>
-								{v.media.url && <img src={v.media.url} alt="" />}
+								{v.media?.url && <img src={v.media.url} alt="" />}
 								<Play size={26} weight="fill" aria-hidden="true" />
 							</div>
 						)}
@@ -108,7 +133,7 @@ export function Pratinjau({ k, tanpaJudul }) {
 			{lain.length > 0 && (
 				<div className="k-situs-foto">
 					{lain.map((f) => (
-						<img key={f.media.id} src={f.media.url} alt={f.alt} />
+						<img key={f.media.id} src={f.media.url ?? undefined} alt={f.alt} />
 					))}
 				</div>
 			)}
@@ -116,16 +141,20 @@ export function Pratinjau({ k, tanpaJudul }) {
 	);
 }
 
-export const Diubah = ({ diubah }) =>
+export const Diubah = ({
+	diubah,
+}: {
+	diubah: { oleh: string | null; waktu: string } | null;
+}) =>
 	diubah && (
 		<p className="rs-text-meta text-[var(--rs-ink-muted)]">
-			{`Terakhir diubah ${diubah.oleh}, ${waktuPenuh(diubah.waktu)}`}
+			{`Terakhir diubah ${diubah.oleh ?? "RESORA"}, ${waktuPenuh(diubah.waktu)}`}
 		</p>
 	);
 
 /** Menahan perpindahan halaman selama ada perubahan. Mengembalikan dialog dan fungsi pelepasnya. */
-export function useJagaKeluar(kotor, kembali) {
-	const [lanjut, setLanjut] = React.useState(null);
+export function useJagaKeluar(kotor: boolean, kembali: () => void) {
+	const [lanjut, setLanjut] = React.useState<(() => void) | null>(null);
 	const ref = React.useRef(kotor);
 	ref.current = kotor;
 	React.useEffect(() => {
@@ -155,7 +184,7 @@ export function useJagaKeluar(kotor, kembali) {
 				onConfirm={() => {
 					lepas();
 					setLanjut(null);
-					lanjut();
+					lanjut?.();
 				}}
 			/>
 		),
@@ -163,8 +192,8 @@ export function useJagaKeluar(kotor, kembali) {
 }
 
 /** Suntingan satu bagian website: diubah dulu di layar, lalu ditampilkan sekaligus setelah konfirmasi. */
-export function useSuntingan(asal, kembali) {
-	const [nilai, setNilai] = React.useState(null);
+export function useSuntingan<T>(asal: T, kembali: () => void) {
+	const [nilai, setNilai] = React.useState<T | null>(null);
 	const kotor =
 		nilai !== null && JSON.stringify(nilai) !== JSON.stringify(asal);
 	return {
@@ -177,22 +206,29 @@ export function useSuntingan(asal, kembali) {
 }
 
 /** Status satu lembar (tur foto atau bagian informasi) beserta aksi simpan, terbit, dan tariknya. */
-export function KendaliTerbit({
+export function KendaliTerbit<T>({
 	s,
-	nama,
 	segar,
 	status,
 	diubah,
 	halangan,
 	susun,
+}: {
+	s: ReturnType<typeof useSuntingan<T>>;
+	segar: readonly { queryKey: () => QueryKey }[];
+	status: StatusKonten;
+	diubah: { oleh: string | null; waktu: string } | null;
+	/** Alasan belum bisa terbit. */
+	halangan?: string | false;
+	susun: (nilai: T) => Omit<Lembar, "status">;
 }) {
-	const [tanya, setTanya] = React.useState(null);
+	const [tanya, setTanya] = React.useState<"terbit" | "tarik" | null>(null);
 	const simpan = useAksi(trpc.cms.savePage, segar);
 	const terbit = status === "TERBIT";
-	async function kirim(statusBaru, pesan) {
+	async function kirim(statusBaru: Lembar["status"], pesan: string) {
 		if (
 			await simpan.jalan(
-				{ nama, isi: susun(s.nilai), status: statusBaru },
+				{ ...susun(s.nilai), status: statusBaru } as Lembar,
 				pesan,
 			)
 		)
@@ -258,6 +294,7 @@ export function KendaliTerbit({
 				</p>
 			)}
 			{s.kotor && (
+				// biome-ignore lint/a11y/useSemanticElements: elemen bawaan membawa gaya dan perilaku lain; tampilan harus sama dengan desain
 				<div
 					className="k-lapis k-situs-simpan"
 					role="group"
@@ -286,7 +323,7 @@ export function KendaliTerbit({
 					</Button>
 				</div>
 			)}
-			{["terbit", "tarik"].map((jenis) => (
+			{(["terbit", "tarik"] as const).map((jenis) => (
 				<Dialog
 					key={jenis}
 					open={tanya === jenis}

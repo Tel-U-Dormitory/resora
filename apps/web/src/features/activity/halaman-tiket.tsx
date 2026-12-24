@@ -24,7 +24,7 @@ import { notify } from "@/lib/notify";
 import { trpc } from "@/utils/trpc";
 
 export function HalamanTiket() {
-	const { id } = useParams();
+	const { id } = useParams<{ id: string }>();
 	const router = useRouter();
 	const query = useQuery({
 		...trpc.guestEvent.ticket.queryOptions({ id }),
@@ -82,6 +82,7 @@ export function HalamanTiket() {
 				{!mati && (
 					<div className="k-tiket-qr">
 						<GambarQr isi={url} label={`QR tiket ${t.nama}`} />
+						{/** biome-ignore lint/a11y/useAriaPropsSupportedByRole: kode dieja per huruf untuk pembaca layar */}
 						<p
 							className="k-tiket-kode rs-tabular"
 							aria-label={`Kode tiket ${t.kode.split("").join(" ")}`}

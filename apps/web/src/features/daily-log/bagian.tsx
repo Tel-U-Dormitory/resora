@@ -9,7 +9,10 @@ import {
 	ShareNetwork,
 	Trash,
 } from "@phosphor-icons/react";
-import { ActionMenu } from "@resora/ui/components/action-menu";
+import {
+	ActionMenu,
+	type ActionMenuItem,
+} from "@resora/ui/components/action-menu";
 import { Avatar } from "@resora/ui/components/avatar";
 import { Button } from "@resora/ui/components/button";
 import { SelectField, TextAreaField } from "@resora/ui/components/field";
@@ -25,11 +28,16 @@ import {
 import { useAccess } from "@/components/providers";
 import { adminErrorMessage } from "@/lib/admin-errors";
 import { notify } from "@/lib/notify";
+import type { Keluaran, Masukan } from "@/lib/tipe-api";
 import { trpc } from "@/utils/trpc";
 
 export const DASAR = "/berita-acara";
 
-export const TOPIK = [
+export type Momen = Keluaran["dailyLog"]["list"][number];
+export type Komentar = Momen["komentar"][number];
+type Topik = Momen["topik"];
+
+export const TOPIK: readonly { value: Topik; label: string }[] = [
 	{ value: "SERU", label: "Seru-seruan" },
 	{ value: "TUGAS", label: "Bertugas" },
 	{ value: "KEGIATAN", label: "Kegiatan" },
@@ -38,11 +46,12 @@ export const TOPIK = [
 
 export const NAMA_JENIS = { SR: "SR", DT: "Dorm Team" };
 
-export const namaTopik = (nilai) => TOPIK.find((t) => t.value === nilai)?.label;
+export const namaTopik = (nilai: string) =>
+	TOPIK.find((t) => t.value === nilai)?.label;
 
 /** Waktu ringkas ala linimasa: "12 mnt", "3 jam", "2 hari", lalu tanggal. */
-function waktuRingkas(waktu) {
-	const menit = Math.floor((Date.now() - new Date(waktu)) / 60000);
+function waktuRingkas(waktu: string) {
+	const menit = Math.floor((Date.now() - Date.parse(waktu)) / 60000);
 	if (menit < 1) return "Baru saja";
 	if (menit < 60) return `${menit} mnt`;
 	if (menit < 1440) return `${Math.floor(menit / 60)} jam`;
@@ -57,7 +66,7 @@ function waktuRingkas(waktu) {
 }
 
 // Ikon hati tidak ada di bundel ikon.
-export const Hati = ({ isi, size = 26 }) => (
+export const Hati = ({ isi, size = 26 }: { isi: boolean; size?: number }) => (
 	<svg
 		width={size}
 		height={size}
@@ -78,9 +87,9 @@ export function useSuka() {
 	const queryClient = useQueryClient();
 	const mutasi = useMutation(trpc.dailyLog.like.mutationOptions());
 	const kunci = trpc.dailyLog.list.queryKey();
-	return async (b, suka) => {
+	return async (b: Momen, suka: boolean) => {
 		if (b.sukaku === suka) return;
-		const namaku = access.session.name;
+		const namaku = access.session?.name ?? "";
 		queryClient.setQueryData(kunci, (semua) =>
 			semua?.map((x) =>
 				x.id !== b.id
@@ -101,8 +110,8 @@ export function useSuka() {
 	};
 }
 
-async function bagikan(b) {
-	const url = `${location.origin}${location.pathname}#${DASAR}/${b.id}`;
+async function bagikan(b: Momen) {
+	const url = `${location.origin}${DASAR}/${b.id}`;
 	try {
 		if (navigator.share)
 			return await navigator.share({
@@ -112,20 +121,20 @@ async function bagikan(b) {
 		await navigator.clipboard.writeText(url);
 		notify.success("Tautan disalin.");
 	} catch (err) {
-		if (err?.name !== "AbortError")
+		if ((err as Error)?.name !== "AbortError")
 			notify.error("Tautannya ngambek, belum bisa dibagikan. Coba lagi, ya.");
 	}
 }
 
 /** Foto digeser ke samping. Ketuk dua kali untuk menyukai. */
-function FotoGeser({ b, onSuka }) {
-	const rel = React.useRef(null);
+function FotoGeser({ b, onSuka }: { b: Momen; onSuka: () => void }) {
+	const rel = React.useRef<HTMLDivElement>(null);
 	const ketukan = React.useRef(0);
 	const [ke, setKe] = React.useState(0);
 	const [letup, setLetup] = React.useState(0);
 	const banyak = b.foto.length > 1;
-	const geser = (arah) =>
-		rel.current.scrollBy({
+	const geser = (arah: number) =>
+		rel.current?.scrollBy({
 			left: arah * rel.current.clientWidth,
 			behavior: "smooth",
 		});
@@ -140,8 +149,12 @@ function FotoGeser({ b, onSuka }) {
 	return (
 		<div
 			className="k-geser"
-			style={{ aspectRatio: Math.min(1.91, Math.max(0.8, b.foto[0].rasio)) }}
+			style={{
+				aspectRatio: Math.min(1.91, Math.max(0.8, b.foto[0]?.rasio ?? 1)),
+			}}
 		>
+			{/** biome-ignore lint/a11y/noStaticElementInteractions: hanya menangkap peristiwa dari kontrol di dalamnya */}
+			{/** biome-ignore lint/a11y/useKeyWithClickEvents: papan ketik ditangani kontrol di dalamnya */}
 			<div
 				ref={rel}
 				className="k-geser-rel"
@@ -215,7 +228,7 @@ function FotoGeser({ b, onSuka }) {
 
 const PANJANG = 150;
 
-function Teks({ children, utuh }) {
+function Teks({ children, utuh }: { children: string; utuh?: boolean }) {
 	const [buka, setBuka] = React.useState(false);
 	const potong = !utuh && !buka && children.length > PANJANG;
 	return (
@@ -242,20 +255,30 @@ export function KartuMomen({
 	onUbah,
 	onHapus,
 	utuh,
+}: {
+	b: Momen;
+	onSuka: (momen: Momen, suka: boolean) => void;
+	onKomentar: () => void;
+	onPenyuka: () => void;
+	onUbah: () => void;
+	onHapus: () => void;
+	utuh?: boolean;
 }) {
-	const menu = [
-		b.milikku && {
-			label: "Ubah",
-			icon: <PencilSimple size={18} />,
-			onSelect: onUbah,
-		},
-		b.bolehHapus && {
-			label: "Hapus",
-			icon: <Trash size={18} />,
-			tone: "danger",
-			onSelect: onHapus,
-		},
-	].filter(Boolean);
+	const menu = (
+		[
+			b.milikku && {
+				label: "Ubah",
+				icon: <PencilSimple size={18} />,
+				onSelect: onUbah,
+			},
+			b.bolehHapus && {
+				label: "Hapus",
+				icon: <Trash size={18} />,
+				tone: "danger",
+				onSelect: onHapus,
+			},
+		] satisfies (ActionMenuItem | false)[]
+	).filter((aksi) => aksi !== false);
 	const [pertama] = b.suka;
 	const sisa = b.suka.length - 1;
 	const terakhir = b.komentar.at(-1);
@@ -365,7 +388,13 @@ export function KartuMomen({
 }
 
 // ---------- Komentar ----------
-export const DaftarKomentar = ({ b, onHapus }) =>
+export const DaftarKomentar = ({
+	b,
+	onHapus,
+}: {
+	b: Momen;
+	onHapus: (komentar: Komentar) => void;
+}) =>
 	b.komentar.length === 0 ? (
 		<p className="rs-text-support py-6 text-center text-[var(--rs-ink-muted)]">
 			{b.bolehTanggapi
@@ -400,10 +429,18 @@ export const DaftarKomentar = ({ b, onHapus }) =>
 		</ul>
 	);
 
-export function TulisKomentar({ b, teks, setTeks }) {
+export function TulisKomentar({
+	b,
+	teks,
+	setTeks,
+}: {
+	b: Momen;
+	teks: string;
+	setTeks: (teks: string) => void;
+}) {
 	const { access } = useAccess();
 	const kirim = useAksi(trpc.dailyLog.comment, [trpc.dailyLog.list]);
-	async function simpan(event) {
+	async function simpan(event: React.FormEvent) {
 		event.preventDefault();
 		const isi = teks.trim();
 		if (isi && !kirim.tunggu && (await kirim.jalan({ id: b.id, teks: isi })))
@@ -411,7 +448,7 @@ export function TulisKomentar({ b, teks, setTeks }) {
 	}
 	return (
 		<form className="k-tulis-komentar" onSubmit={simpan}>
-			<Avatar name={access.session.name} size="sm" />
+			<Avatar name={access.session?.name ?? ""} size="sm" />
 			<input
 				type="text"
 				aria-label="Tulis komentar"
@@ -434,7 +471,17 @@ export function TulisKomentar({ b, teks, setTeks }) {
 }
 
 /** Komentar dibuka di atas linimasa supaya posisi gulirnya tetap. */
-export function LembarKomentar({ b, open, onOpenChange, onHapus }) {
+export function LembarKomentar({
+	b,
+	open,
+	onOpenChange,
+	onHapus,
+}: {
+	b: Momen | null;
+	open: boolean;
+	onOpenChange: (buka: boolean) => void;
+	onHapus: (komentar: Komentar) => void;
+}) {
 	const [teks, setTeks] = React.useState("");
 	React.useEffect(() => {
 		if (open) setTeks("");
@@ -446,7 +493,7 @@ export function LembarKomentar({ b, open, onOpenChange, onHapus }) {
 			side="right"
 			tanpaJaga={!teks.trim()}
 			title="Komentar"
-			description={b && `Postingan ${b.penulis}`}
+			description={b ? `Postingan ${b.penulis}` : undefined}
 			footer={
 				b?.bolehTanggapi && (
 					<TulisKomentar b={b} teks={teks} setTeks={setTeks} />
@@ -458,7 +505,15 @@ export function LembarKomentar({ b, open, onOpenChange, onHapus }) {
 	);
 }
 
-export const LembarPenyuka = ({ b, open, onOpenChange }) => (
+export const LembarPenyuka = ({
+	b,
+	open,
+	onOpenChange,
+}: {
+	b: Momen | null;
+	open: boolean;
+	onOpenChange: (buka: boolean) => void;
+}) => (
 	<Sheet
 		open={open}
 		onOpenChange={onOpenChange}
@@ -482,9 +537,26 @@ export const LembarPenyuka = ({ b, open, onOpenChange }) => (
 );
 
 // ---------- Buat dan ubah ----------
-export function FormulirMomen({ open, onOpenChange, lama, onSelesai }) {
+interface Isian {
+	teks: string;
+	topik: Topik;
+	gedung: string;
+	foto: Masukan["dailyLog"]["save"]["foto"];
+}
+
+export function FormulirMomen({
+	open,
+	onOpenChange,
+	lama,
+	onSelesai,
+}: {
+	open: boolean;
+	onOpenChange: (buka: boolean) => void;
+	lama: Momen | null;
+	onSelesai: (ubahan: boolean) => void;
+}) {
 	const { access } = useAccess();
-	const awal = () =>
+	const awal = (): Isian =>
 		lama
 			? {
 					teks: lama.teks,
@@ -502,7 +574,7 @@ export function FormulirMomen({ open, onOpenChange, lama, onSelesai }) {
 					foto: [],
 				};
 	const [nilai, setNilai] = React.useState(awal);
-	const [galat, setGalat] = React.useState(null);
+	const [galat, setGalat] = React.useState<string | null>(null);
 	const kirim = useAksi(trpc.dailyLog.save, [trpc.dailyLog.list], {
 		onGalat: setGalat,
 	});
@@ -511,11 +583,11 @@ export function FormulirMomen({ open, onOpenChange, lama, onSelesai }) {
 		setNilai(awal());
 		setGalat(null);
 	}, [open]);
-	const ubah = (kunci, isi) => {
+	const ubah = <K extends keyof Isian>(kunci: K, isi: Isian[K]) => {
 		setNilai((n) => ({ ...n, [kunci]: isi }));
 		setGalat(null);
 	};
-	async function simpan(event) {
+	async function simpan(event: React.FormEvent) {
 		event.preventDefault();
 		const teks = nilai.teks.trim();
 		if (!teks && nilai.foto.length === 0)
@@ -572,7 +644,7 @@ export function FormulirMomen({ open, onOpenChange, lama, onSelesai }) {
 					maxLength={1000}
 					value={nilai.teks}
 					onChange={(e) => ubah("teks", e.target.value)}
-					error={galat}
+					error={galat ?? undefined}
 					counter={
 						nilai.teks.length > 800 ? `${nilai.teks.length}/1000` : undefined
 					}

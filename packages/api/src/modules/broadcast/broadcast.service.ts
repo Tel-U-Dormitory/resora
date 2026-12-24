@@ -140,6 +140,7 @@ export function listBroadcasts(
 						// Kabar yang diterbitkan RESORA sendiri tidak punya akun pengirim.
 						creatorName: sender?.name ?? "RESORA",
 						creatorRole: senderRole(sender),
+						createdByUserId: row.createdByUserId,
 						publishedAt: row.publishedAt.toISOString(),
 						expiresAt: row.expiresAt.toISOString(),
 						archivedAt: row.archivedAt?.toISOString() ?? null,

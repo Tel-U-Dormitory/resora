@@ -246,7 +246,7 @@ const root = resolve(import.meta.dir, "../../../../../../../..");
 			expect(password.length).toBeGreaterThanOrEqual(24);
 			const status = JSON.parse(
 				await readFile(
-					resolve(credentialPath, "../../../../status.json"),
+					resolve(credentialPath, "../status.json"),
 					"utf8",
 				),
 			);

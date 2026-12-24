@@ -1,5 +1,6 @@
 "use client";
 
+import type { Icon } from "@phosphor-icons/react";
 import { CaretDown, Plus, Trash, X } from "@phosphor-icons/react";
 import { Avatar } from "@resora/ui/components/avatar";
 import { Button } from "@resora/ui/components/button";
@@ -17,26 +18,43 @@ import { Sheet } from "@resora/ui/components/sheet";
 import { Skeleton } from "@resora/ui/components/skeleton";
 import { useQuery } from "@tanstack/react-query";
 import * as React from "react";
+import type { KeadaanQuery } from "@/components/pola/daftar-modul";
 import { useLebar } from "@/components/pola/dua-panel";
 import { Bagian, useAksi } from "@/components/pola/lapor";
 import { Urutkan } from "@/components/pola/urutkan";
 import { KendaliTerbit, useSuntingan } from "@/features/cms/bagian";
 import { PilihMedia } from "@/features/cms/media";
+import { entri } from "@/lib/entri";
 import { namaGedung } from "@/lib/gedung";
 import { perute } from "@/lib/navigasi";
 import { officialDepartments, officialPositions } from "@/lib/organisasi";
+import type { Keluaran } from "@/lib/tipe-api";
 import { trpc } from "@/utils/trpc";
+
+type Cms = Keluaran["cms"];
+type FotoTur = Cms["photoTour"]["udara"][number];
+type BagianTur = "udara" | "dekat";
+type NamaInformasi = keyof Cms["information"];
+type DataInformasi = Cms["information"][NamaInformasi];
+type Gedung = Cms["buildings"][number];
+type Sr = Cms["seniorResidents"]["daftar"][number];
 
 const DASAR = "/cms";
 
-const ikon = (Ikon) => <Ikon size={18} weight="bold" />;
+const ikon = (Ikon: Icon) => <Ikon size={18} weight="bold" />;
 
 const kembali = () => perute.kembaliKe(DASAR);
 
 /** Memuat data satu bagian, lalu menampilkan isinya. */
-function Muat({ query, children }) {
+function Muat<T>({
+	query,
+	children,
+}: {
+	query: KeadaanQuery & { data?: T };
+	children: (data: T) => React.ReactNode;
+}) {
 	if (query.isLoading) return <Skeleton className="h-64" />;
-	if (query.isError)
+	if (query.isError || !query.data)
 		return (
 			<ErrorState onRetry={() => query.refetch()} retrying={query.isFetching} />
 		);
@@ -44,32 +62,41 @@ function Muat({ query, children }) {
 }
 
 // ---------- Tur foto ----------
-const TUR = {
-	udara: {
-		label: "Dari udara",
-		minimal: 3,
-		ket: "Tampil berurutan di beranda dan halaman Asrama. Yang pertama jadi foto pembuka.",
-	},
-	dekat: {
-		label: "Dari dekat",
-		minimal: 2,
-		ket: "Foto suasana di bawah foto udara.",
-	},
-};
+const TUR: Record<BagianTur, { label: string; minimal: number; ket: string }> =
+	{
+		udara: {
+			label: "Dari udara",
+			minimal: 3,
+			ket: "Tampil berurutan di beranda dan halaman Asrama. Yang pertama jadi foto pembuka.",
+		},
+		dekat: {
+			label: "Dari dekat",
+			minimal: 2,
+			ket: "Foto suasana di bawah foto udara.",
+		},
+	};
 
-const posisi = ([x, y]) => `${x}% ${y}%`;
+const posisi = ([x, y]: readonly [number, number]) => `${x}% ${y}%`;
 
 /** Titik yang tetap terlihat saat foto terpotong. Ketuk fotonya, atau pakai tombol panah. */
-function TitikFokus({ url, nilai, ubah }) {
-	const batas = (n) => Math.max(0, Math.min(100, Math.round(n)));
-	const taruh = (e) => {
+function TitikFokus({
+	url,
+	nilai,
+	ubah,
+}: {
+	url?: string;
+	nilai: FotoTur["fokus"];
+	ubah: (nilai: FotoTur["fokus"]) => void;
+}) {
+	const batas = (n: number) => Math.max(0, Math.min(100, Math.round(n)));
+	const taruh = (e: React.MouseEvent) => {
 		const r = e.currentTarget.getBoundingClientRect();
 		ubah([
 			batas((100 * (e.clientX - r.left)) / r.width),
 			batas((100 * (e.clientY - r.top)) / r.height),
 		]);
 	};
-	const geser = {
+	const geser: Record<string, [number, number]> = {
 		ArrowLeft: [-2, 0],
 		ArrowRight: [2, 0],
 		ArrowUp: [0, -2],
@@ -80,6 +107,7 @@ function TitikFokus({ url, nilai, ubah }) {
 			<p className="rs-text-label">Titik fokus</p>
 			<div
 				className="k-situs-fokus"
+				// biome-ignore lint/a11y/noNoninteractiveTabindex: digeser atau digulir dengan tombol panah
 				tabIndex={0}
 				role="application"
 				aria-label={`Titik fokus, ${nilai[0]} persen dari kiri dan ${nilai[1]} persen dari atas. Pakai tombol panah untuk menggeser.`}
@@ -101,10 +129,12 @@ function TitikFokus({ url, nilai, ubah }) {
 				Ketuk bagian foto yang harus selalu terlihat. Hasil potongannya:
 			</p>
 			<div className="k-situs-potong">
-				{[
-					["HP", "hp"],
-					["Desktop", "desktop"],
-				].map(([label, bentuk]) => (
+				{(
+					[
+						["HP", "hp"],
+						["Desktop", "desktop"],
+					] as const
+				).map(([label, bentuk]) => (
 					<figure key={bentuk}>
 						<img
 							src={url}
@@ -120,7 +150,17 @@ function TitikFokus({ url, nilai, ubah }) {
 	);
 }
 
-const IsianTur = ({ nilai, ubah, salah = {} }) => (
+type SalahTur = { judul?: string; alt?: string };
+
+const IsianTur = ({
+	nilai,
+	ubah,
+	salah = {},
+}: {
+	nilai: FotoTur;
+	ubah: (isi: Partial<FotoTur>) => void;
+	salah?: SalahTur;
+}) => (
 	<>
 		<TextField
 			id="tur-judul"
@@ -149,16 +189,27 @@ const IsianTur = ({ nilai, ubah, salah = {} }) => (
 			onChange={(e) => ubah({ narasi: e.target.value })}
 		/>
 		<TitikFokus
-			url={nilai.media.url}
+			url={nilai.media.url ?? undefined}
 			nilai={nilai.fokus}
 			ubah={(fokus) => ubah({ fokus })}
 		/>
 	</>
 );
 
-function LembarTur({ item, onOpenChange, onSimpan }) {
+/** Foto beserta letaknya dalam daftar. */
+type FotoDisunting = FotoTur & { indeks: number };
+
+function LembarTur({
+	item,
+	onOpenChange,
+	onSimpan,
+}: {
+	item: FotoDisunting | null;
+	onOpenChange: (buka: boolean) => void;
+	onSimpan: (foto: FotoDisunting) => void;
+}) {
 	const [nilai, setNilai] = React.useState(item);
-	const [salah, setSalah] = React.useState({});
+	const [salah, setSalah] = React.useState<SalahTur>({});
 	React.useEffect(() => {
 		if (item) setNilai(item);
 		setSalah({});
@@ -187,7 +238,7 @@ function LembarTur({ item, onOpenChange, onSimpan }) {
 					className="flex flex-col gap-4"
 					onSubmit={(e) => {
 						e.preventDefault();
-						const temuan = {
+						const temuan: SalahTur = {
 							...(!nilai.judul.trim() && { judul: "Isi judul fotonya." }),
 							...(!nilai.alt.trim() && { alt: "Isi deskripsi fotonya." }),
 						};
@@ -214,44 +265,47 @@ function LembarTur({ item, onOpenChange, onSimpan }) {
 }
 
 export function TurFoto() {
-	const query = useQuery({ ...trpc.cms.photoTour.queryOptions(), retry: false });
+	const query = useQuery({
+		...trpc.cms.photoTour.queryOptions(),
+		retry: false,
+	});
 	return <Muat query={query}>{(data) => <IsiTur data={data} />}</Muat>;
 }
 
 const MAKS_TUR = 20;
 
-function IsiTur({ data }) {
+function IsiTur({ data }: { data: Cms["photoTour"] }) {
 	const lebar = useLebar();
 	const asal = React.useMemo(
 		() => ({ udara: data.udara, dekat: data.dekat }),
 		[data],
 	);
 	const s = useSuntingan(asal, kembali);
-	const [bagian, setBagian] = React.useState("udara");
-	const [sunting, setSunting] = React.useState(null);
+	const [bagian, setBagian] = React.useState<BagianTur>("udara");
+	const [sunting, setSunting] = React.useState<FotoDisunting | null>(null);
 	const [pilih, setPilih] = React.useState(false);
 	const daftar = s.nilai[bagian];
-	const ganti = (baru) => s.ubah({ ...s.nilai, [bagian]: baru });
-	const kurangFoto = Object.entries(TUR).find(
+	const ganti = (baru: FotoTur[]) => s.ubah({ ...s.nilai, [bagian]: baru });
+	const kurangFoto = entri(TUR).find(
 		([k, t]) => s.nilai[k].length < t.minimal,
 	)?.[1];
 	const belumLengkap = [...s.nilai.udara, ...s.nilai.dekat].some(
 		(t) => !t.judul || !t.alt,
 	);
-	const isi = (x) => x.map((t) => ({ ...t, media: t.media.id }));
+	const isi = (x: readonly FotoTur[]) =>
+		x.map((t) => ({ ...t, media: t.media.id }));
 	const terbuka = Math.max(
 		0,
 		daftar.findIndex((t) => t.media.id === sunting?.media.id),
 	);
 	const aktif = lebar && daftar[terbuka];
-	const sunting1 = (i, isi) =>
+	const sunting1 = (i: number, isi: Partial<FotoTur>) =>
 		ganti(daftar.map((x, n) => (n === i ? { ...x, ...isi } : x)));
 	return (
 		<div className="k-situs-meja">
 			<div className="k-daftar">
 				<KendaliTerbit
 					s={s}
-					nama="tur"
 					segar={[trpc.cms.photoTour, trpc.cms.media]}
 					status={data.status}
 					diubah={data.diubah}
@@ -260,7 +314,10 @@ function IsiTur({ data }) {
 							? `Foto ${kurangFoto.label.toLowerCase()} minimal ${kurangFoto.minimal}.`
 							: belumLengkap && "Lengkapi judul dan deskripsi setiap foto."
 					}
-					susun={(n) => ({ udara: isi(n.udara), dekat: isi(n.dekat) })}
+					susun={(n) => ({
+						nama: "tur",
+						isi: { udara: isi(n.udara), dekat: isi(n.dekat) },
+					})}
 				/>
 				<div className="k-lapis k-lengket min-w-0 p-1.5">
 					<Segmented
@@ -271,7 +328,7 @@ function IsiTur({ data }) {
 							setSunting(null);
 						}}
 						fullWidth
-						options={Object.entries(TUR).map(([value, t]) => ({
+						options={entri(TUR).map(([value, t]) => ({
 							value,
 							label: `${t.label} (${s.nilai[value].length})`,
 						}))}
@@ -311,7 +368,7 @@ function IsiTur({ data }) {
 										onClick={() => setSunting({ ...t, indeks: i })}
 									>
 										<img
-											src={t.media.url}
+											src={t.media.url ?? undefined}
 											alt=""
 											style={{ objectPosition: posisi(t.fokus) }}
 										/>
@@ -364,7 +421,8 @@ function IsiTur({ data }) {
 				tanpa={daftar.map((t) => t.media.id)}
 				maks={1}
 				onPilih={([m]) => {
-					const baru = {
+					if (!m) return;
+					const baru: FotoTur = {
 						media: m,
 						alt: "",
 						fokus: [50, 50],
@@ -387,7 +445,7 @@ function IsiTur({ data }) {
 }
 
 // ---------- Informasi ----------
-const INFORMASI = {
+const INFORMASI: Record<NamaInformasi, { label: string; tempat: string }> = {
 	kehidupan: {
 		label: "Kehidupan",
 		tempat: "Tampil di halaman Asrama, bagian Kehidupan Asrama.",
@@ -406,8 +464,8 @@ export function Informasi() {
 		...trpc.cms.information.queryOptions(),
 		retry: false,
 	});
-	const [nama, setNama] = React.useState("kehidupan");
-	const pindah = (v) => {
+	const [nama, setNama] = React.useState<NamaInformasi>("kehidupan");
+	const pindah = (v: NamaInformasi) => {
 		if (!perute.penjaga?.(() => setNama(v))) setNama(v);
 	};
 	return (
@@ -420,7 +478,7 @@ export function Informasi() {
 							value={nama}
 							onValueChange={pindah}
 							fullWidth
-							options={Object.entries(INFORMASI).map(([value, t]) => ({
+							options={entri(INFORMASI).map(([value, t]) => ({
 								value,
 								label: t.label,
 							}))}
@@ -436,9 +494,19 @@ export function Informasi() {
 let nomorKartu = 0;
 
 /** Kartu tidak punya id di data; diberi nomor sementara supaya bisa digeser. */
-const bernomor = (k) => ({ ...k, no: ++nomorKartu });
+const bernomor = (k: { judul: string; teks: string }) => ({
+	...k,
+	no: ++nomorKartu,
+});
+type Kartu = ReturnType<typeof bernomor>;
 
-const PratinjauInformasi = ({ intro, kartu }) => (
+const PratinjauInformasi = ({
+	intro,
+	kartu,
+}: {
+	intro: string;
+	kartu: readonly Kartu[];
+}) => (
 	<div className="k-situs-pratinjau">
 		<p className="rs-text-body">{intro || "Teks pengantar belum diisi."}</p>
 		<div className="k-situs-kartukartu">
@@ -452,7 +520,13 @@ const PratinjauInformasi = ({ intro, kartu }) => (
 	</div>
 );
 
-function IsiInformasi({ nama, data }) {
+function IsiInformasi({
+	nama,
+	data,
+}: {
+	nama: NamaInformasi;
+	data: DataInformasi;
+}) {
 	const asal = React.useMemo(
 		() => ({ intro: data.intro, kartu: data.kartu.map(bernomor) }),
 		[data],
@@ -460,17 +534,17 @@ function IsiInformasi({ nama, data }) {
 	const s = useSuntingan(asal, kembali);
 	const lebar = useLebar();
 	const [lihat, setLihat] = React.useState(false);
-	const [buka, setBuka] = React.useState(null);
+	const [buka, setBuka] = React.useState<number | null>(null);
 	const { intro, kartu } = s.nilai;
-	const ganti = (isi) => s.ubah({ ...s.nilai, ...isi });
-	const gantiKartu = (no, isi) =>
+	const ganti = (isi: Partial<typeof s.nilai>) =>
+		s.ubah({ ...s.nilai, ...isi });
+	const gantiKartu = (no: number, isi: Partial<Kartu>) =>
 		ganti({ kartu: kartu.map((k) => (k.no === no ? { ...k, ...isi } : k)) });
 	return (
 		<div className="k-situs-meja">
 			<div className="k-daftar">
 				<KendaliTerbit
 					s={s}
-					nama={nama}
 					segar={[trpc.cms.information]}
 					status={data.status}
 					diubah={data.diubah}
@@ -480,8 +554,11 @@ function IsiInformasi({ nama, data }) {
 							: kartu.some((k) => !k.judul.trim()) && "Ada kartu tanpa judul."
 					}
 					susun={(n) => ({
-						intro: n.intro,
-						kartu: n.kartu.map(({ no, ...k }) => k),
+						nama,
+						isi: {
+							intro: n.intro,
+							kartu: n.kartu.map(({ judul, teks }) => ({ judul, teks })),
+						},
 					})}
 				/>
 				<Card className="flex flex-col gap-4">
@@ -522,7 +599,7 @@ function IsiInformasi({ nama, data }) {
 				{kartu.length > 0 && (
 					<Urutkan
 						items={kartu}
-						kunci={(k) => k.no}
+						kunci={(k) => String(k.no)}
 						nama={(k, i) => k.judul || `Kartu ${i + 1}`}
 						onUbah={(baru) => ganti({ kartu: baru })}
 						label="Kartu informasi"
@@ -628,9 +705,21 @@ function IsiInformasi({ nama, data }) {
 }
 
 // ---------- Gedung ----------
-function LembarGedung({ item, daftar, tunggu, onOpenChange, onSimpan }) {
+function LembarGedung({
+	item,
+	daftar,
+	tunggu,
+	onOpenChange,
+	onSimpan,
+}: {
+	item: Gedung | null;
+	daftar: readonly Gedung[];
+	tunggu: boolean;
+	onOpenChange: (buka: boolean) => void;
+	onSimpan: (gedung: Gedung) => void;
+}) {
 	const [nilai, setNilai] = React.useState(item);
-	const [salah, setSalah] = React.useState(null);
+	const [salah, setSalah] = React.useState<string | null>(null);
 	React.useEffect(() => {
 		if (item) setNilai(item);
 		setSalah(null);
@@ -642,8 +731,9 @@ function LembarGedung({ item, daftar, tunggu, onOpenChange, onSimpan }) {
 			side="compact"
 			title={nilai ? `Gedung ${nilai.kode}` : ""}
 			description={
-				nilai &&
-				`Asrama ${nilai.kelompok}. Kode dan kelompok berasal dari data organisasi.`
+				nilai
+					? `Asrama ${nilai.kelompok}. Kode dan kelompok berasal dari data organisasi.`
+					: undefined
 			}
 			footer={
 				<>
@@ -693,7 +783,7 @@ function LembarGedung({ item, daftar, tunggu, onOpenChange, onSimpan }) {
 						maxLength={32}
 						autoCapitalize="characters"
 						value={nilai.kampus}
-						error={salah}
+						error={salah ?? undefined}
 						onChange={(e) => {
 							setNilai({ ...nilai, kampus: e.target.value.toUpperCase() });
 							setSalah(null);
@@ -706,10 +796,16 @@ function LembarGedung({ item, daftar, tunggu, onOpenChange, onSimpan }) {
 }
 
 export function DaftarGedung() {
-	const query = useQuery({ ...trpc.cms.buildings.queryOptions(), retry: false });
-	const sr = useQuery({ ...trpc.cms.seniorResidents.queryOptions(), retry: false });
+	const query = useQuery({
+		...trpc.cms.buildings.queryOptions(),
+		retry: false,
+	});
+	const sr = useQuery({
+		...trpc.cms.seniorResidents.queryOptions(),
+		retry: false,
+	});
 	const simpan = useAksi(trpc.cms.saveBuildings, [trpc.cms.buildings]);
-	const [sunting, setSunting] = React.useState(null);
+	const [sunting, setSunting] = React.useState<Gedung | null>(null);
 	return (
 		<Muat query={query}>
 			{(semua) => (
@@ -718,7 +814,7 @@ export function DaftarGedung() {
 						{["Putra", "Putri"].map((kelompok) => {
 							const milik = semua.filter((g) => g.kelompok === kelompok);
 							// Semua gedung disimpan dalam satu daftar; hanya urutan kelompok ini yang berubah.
-							const susun = async (baru) =>
+							const susun = async (baru: Gedung[]) =>
 								Boolean(
 									await simpan.jalan({
 										gedung: [
@@ -741,7 +837,7 @@ export function DaftarGedung() {
 											label={`Urutan gedung ${kelompok}`}
 											className="k-situs-daftar"
 										>
-											{(g, i, pegangan) => {
+											{(g, _i, pegangan) => {
 												const penghuni = (sr.data?.daftar ?? []).filter(
 													(a) => a.gedung === g.kode,
 												);
@@ -813,7 +909,7 @@ export function DaftarGedung() {
 
 // ---------- Senior Resident ----------
 
-function peranSr({ departemen, jabatan }) {
+function peranSr({ departemen, jabatan }: Pick<Sr, "departemen" | "jabatan">) {
 	const nama =
 		officialPositions.find((p) => p.code === jabatan)?.name ?? "Anggota";
 	return departemen === "INTI"
@@ -822,7 +918,10 @@ function peranSr({ departemen, jabatan }) {
 }
 
 export function DaftarSr() {
-	const query = useQuery({ ...trpc.cms.seniorResidents.queryOptions(), retry: false });
+	const query = useQuery({
+		...trpc.cms.seniorResidents.queryOptions(),
+		retry: false,
+	});
 	const [kata, setKata] = React.useState("");
 	const [gedung, setGedung] = React.useState("");
 	return (
@@ -835,7 +934,7 @@ export function DaftarSr() {
 							.toLowerCase()
 							.includes(kata.trim().toLowerCase()),
 				);
-				const urutKode = (daftar) =>
+				const urutKode = (daftar: readonly Sr[]) =>
 					[...new Set(daftar.map((a) => a.gedung ?? ""))].sort((a, b) =>
 						a.localeCompare(b, "id", { numeric: true }),
 					);
@@ -864,7 +963,10 @@ export function DaftarSr() {
 												{ value: "", label: "Semua gedung" },
 												...urutKode(semua)
 													.filter(Boolean)
-													.map((k) => ({ value: k, label: namaGedung(k) })),
+													.map((k) => ({
+														value: k,
+														label: namaGedung(k) ?? k,
+													})),
 											]}
 										/>
 									),

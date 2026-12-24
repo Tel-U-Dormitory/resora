@@ -12,7 +12,7 @@ import { queryClient } from "@/utils/trpc";
 const KUNCI_TAWARAN_PASANG = "resora-tawaran-pasang";
 
 /** Ikon garis seukuran Phosphor untuk bentuk yang tidak ada di paketnya. */
-const ikonGaris = (jalur) =>
+const ikonGaris = (jalur: string) =>
 	function Ikon({ size = 20 }) {
 		return (
 			<svg
@@ -96,21 +96,23 @@ function usePasang() {
 
 /** Tarik ke bawah di puncak halaman untuk memuat ulang data. */
 function TarikMuat() {
-	const ref = React.useRef(null);
+	const ref = React.useRef<HTMLDivElement>(null);
 	React.useEffect(() => {
 		const elemen = ref.current;
+		if (!elemen) return;
 		const AMBANG = 84;
-		let awal = null;
+		let awal: { x: number; y: number } | null = null;
 		let jarak = 0;
-		const atur = (y, muat) => {
+		const atur = (y: number, muat?: boolean) => {
 			elemen.style.transform = `translateY(${y - 56}px) rotate(${y * 2.4}deg)`;
 			elemen.style.opacity = String(Math.min(1, y / 56));
 			elemen.style.transition =
 				muat === undefined ? "none" : "transform 260ms, opacity 260ms";
 			elemen.dataset.muat = String(Boolean(muat));
 		};
-		const mulaiTarik = (event) => {
-			const sasaran = event.target;
+		const mulaiTarik = (event: TouchEvent) => {
+			const sasaran = event.target as Element;
+			const [jari] = event.touches;
 			const boleh =
 				event.touches.length === 1 &&
 				scrollY <= 0 &&
@@ -119,18 +121,14 @@ function TarikMuat() {
 				!sasaran.closest?.(
 					'nav, [role="tablist"], .k-pita, .leaflet-container, input, textarea, dialog',
 				);
-			awal = boleh
-				? { x: event.touches[0].clientX, y: event.touches[0].clientY }
-				: null;
+			awal = boleh && jari ? { x: jari.clientX, y: jari.clientY } : null;
 			jarak = 0;
 		};
-		const tarik = (event) => {
-			if (!awal) return;
-			const dy = event.touches[0].clientY - awal.y;
-			if (
-				scrollY > 0 ||
-				Math.abs(event.touches[0].clientX - awal.x) > Math.max(24, dy)
-			) {
+		const tarik = (event: TouchEvent) => {
+			const [jari] = event.touches;
+			if (!awal || !jari) return;
+			const dy = jari.clientY - awal.y;
+			if (scrollY > 0 || Math.abs(jari.clientX - awal.x) > Math.max(24, dy)) {
 				awal = null;
 				return atur(0, false);
 			}

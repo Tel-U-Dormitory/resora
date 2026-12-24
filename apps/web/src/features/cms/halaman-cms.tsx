@@ -1,5 +1,6 @@
 "use client";
 
+import type { Icon } from "@phosphor-icons/react";
 import {
 	ArrowCounterClockwise,
 	Buildings,
@@ -18,6 +19,7 @@ import { Badge } from "@resora/ui/components/badge";
 import { Button } from "@resora/ui/components/button";
 import { Dialog } from "@resora/ui/components/dialog";
 import { SelectField, TextField } from "@resora/ui/components/field";
+import type { HeroStat } from "@resora/ui/components/hero-panel";
 import { ModuleHeader } from "@resora/ui/components/module-header";
 import { StatusDot } from "@resora/ui/components/status-dot";
 import { useQuery } from "@tanstack/react-query";
@@ -36,6 +38,7 @@ import {
 } from "@/components/pola/lapor";
 import { TabIkon, useArah } from "@/components/pola/tab-ikon";
 import { TombolMelayang } from "@/components/pola/tombol-melayang";
+import type { Konten } from "@/features/cms/bagian";
 import {
 	HAPUS,
 	JENIS,
@@ -50,50 +53,83 @@ import {
 	TurFoto,
 } from "@/features/cms/halaman";
 import { Galeri } from "@/features/cms/media";
+import { entri } from "@/lib/entri";
 import { perute, useIngatan, useRouter } from "@/lib/navigasi";
+import type { Keluaran } from "@/lib/tipe-api";
 import { trpc } from "@/utils/trpc";
 
 const DASAR = "/cms";
 
 const ART = "/assets/tile-dokumen.svg";
 
-const ikon = (Ikon) => <Ikon size={18} weight="bold" />;
+const ikon = (Ikon: Icon) => <Ikon size={18} weight="bold" />;
 
-const hitung = (daftar, cocok) => daftar?.filter(cocok).length ?? "–";
+type Cms = Keluaran["cms"];
+/** Data semua bagian; kosong selama masih dimuat. */
+type SemuaData = {
+	konten?: Cms["contents"];
+	media?: Cms["media"];
+	tur?: Cms["photoTour"];
+	informasi?: Cms["information"];
+	gedung?: Cms["buildings"];
+	sr?: Cms["seniorResidents"];
+};
+
+interface BagianSitus {
+	alamat: string;
+	label: string;
+	Ikon: Icon;
+	art: string;
+	angka: (data: SemuaData) => HeroStat[];
+	/** Bagian berisi satu halaman penuh. Tanpa ini, bagian berupa daftar konten. */
+	Isi?: React.ComponentType;
+	baru?: string;
+	tulis?: string;
+	kosong?: string;
+}
+
+const hitung = <T,>(
+	daftar: readonly T[] | undefined,
+	cocok: (item: T) => boolean,
+) => daftar?.filter(cocok).length ?? "–";
 
 const angkaStatus =
-	(jenis) =>
-	({ konten }) =>
-		["TERBIT", "DRAF", "DITARIK"].map((s) => ({
+	(kegiatan: boolean) =>
+	({ konten }: SemuaData): HeroStat[] =>
+		(["TERBIT", "DRAF", "DITARIK"] as const).map((s) => ({
 			label: STATUS[s].label,
 			value: hitung(
 				konten,
-				(k) => (k.jenis === "KEGIATAN") === jenis && k.status === s,
+				(k) => (k.jenis === "KEGIATAN") === kegiatan && k.status === s,
 			),
 		}));
 
 /** angka: isi panel judul, dari data semua bagian. */
-const BAGIAN = [
-	{
-		alamat: DASAR,
-		label: "Artikel & prestasi",
-		Ikon: NotePencil,
-		art: ART,
-		angka: angkaStatus(false),
-		baru: `${DASAR}/baru/ubah`,
-		tulis: "Tulis artikel",
-		kosong: "Halaman kosong ini menunggu cerita pertamamu.",
-	},
-	{
-		alamat: `${DASAR}/kegiatan`,
-		label: "Kegiatan",
-		Ikon: CalendarBlank,
-		art: "/assets/tile-kegiatan.svg",
-		angka: angkaStatus(true),
-		baru: `${DASAR}/kegiatan-baru/ubah`,
-		tulis: "Tambah kegiatan",
-		kosong: "Tambahkan agenda atau dokumentasi kegiatan pertama.",
-	},
+const ARTIKEL: BagianSitus = {
+	alamat: DASAR,
+	label: "Artikel & prestasi",
+	Ikon: NotePencil,
+	art: ART,
+	angka: angkaStatus(false),
+	baru: `${DASAR}/baru/ubah`,
+	tulis: "Tulis artikel",
+	kosong: "Halaman kosong ini menunggu cerita pertamamu.",
+};
+
+const KEGIATAN: BagianSitus = {
+	alamat: `${DASAR}/kegiatan`,
+	label: "Kegiatan",
+	Ikon: CalendarBlank,
+	art: "/assets/tile-kegiatan.svg",
+	angka: angkaStatus(true),
+	baru: `${DASAR}/kegiatan-baru/ubah`,
+	tulis: "Tambah kegiatan",
+	kosong: "Tambahkan agenda atau dokumentasi kegiatan pertama.",
+};
+
+const BAGIAN: readonly BagianSitus[] = [
+	ARTIKEL,
+	KEGIATAN,
 	{
 		alamat: `${DASAR}/galeri`,
 		label: "Galeri",
@@ -172,22 +208,32 @@ const BAGIAN = [
 const TAB = BAGIAN.map((b) => ({ id: b.alamat, label: b.label, Ikon: b.Ikon }));
 
 /** Semua bagian dimuat sejak awal, jadi pindah tab tidak menunggu. */
-function useSemuaData() {
-	const baca = (prosedur) =>
-		useQuery({ ...prosedur.queryOptions(), retry: false }).data;
-	return {
-		konten: baca(trpc.cms.contents),
-		media: baca(trpc.cms.media),
-		tur: baca(trpc.cms.photoTour),
-		informasi: baca(trpc.cms.information),
-		gedung: baca(trpc.cms.buildings),
-		sr: baca(trpc.cms.seniorResidents),
-	};
+function useSemuaData(): SemuaData {
+	const opsi = { retry: false };
+	const { data: konten } = useQuery(
+		trpc.cms.contents.queryOptions(undefined, opsi),
+	);
+	const { data: media } = useQuery(
+		trpc.cms.media.queryOptions(undefined, opsi),
+	);
+	const { data: tur } = useQuery(
+		trpc.cms.photoTour.queryOptions(undefined, opsi),
+	);
+	const { data: informasi } = useQuery(
+		trpc.cms.information.queryOptions(undefined, opsi),
+	);
+	const { data: gedung } = useQuery(
+		trpc.cms.buildings.queryOptions(undefined, opsi),
+	);
+	const { data: sr } = useQuery(
+		trpc.cms.seniorResidents.queryOptions(undefined, opsi),
+	);
+	return { konten, media, tur, informasi, gedung, sr };
 }
 
-const bagianDari = (a) =>
+const bagianDari = (a: string) =>
 	BAGIAN.find((b) => b.alamat === a) ??
-	BAGIAN[a.startsWith(`${DASAR}/kegiatan`) ? 1 : 0];
+	(a.startsWith(`${DASAR}/kegiatan`) ? KEGIATAN : ARTIKEL);
 
 const TANYA = {
 	TERBIT: {
@@ -209,24 +255,28 @@ function Cms() {
 	const router = useRouter();
 	const alamatKini = usePathname();
 	const bagian = bagianDari(alamatKini);
-	const kegiatan = bagian === BAGIAN[1];
+	const kegiatan = bagian === KEGIATAN;
 	const pilihan = usePilihan(bagian.alamat);
-	const panel = React.useRef(null);
+	const panel = React.useRef<HTMLDivElement>(null);
 	const query = useQuery({ ...trpc.cms.contents.queryOptions(), retry: false });
 	const [kata, setKata] = useIngatan("cms-kata", "");
-	const [tab, setTab] = useIngatan("cms-tab", "");
+	const [tab, setTab] = useIngatan<Konten["status"] | "">("cms-tab", "");
 	const [jenis, setJenis] = useIngatan("cms-jenis", "");
-	const [tanya, setTanya] = React.useState(null);
+	const [tanya, setTanya] = React.useState<
+		"TERBIT" | "DITARIK" | "HAPUS" | null
+	>(null);
 	const [ketik, setKetik] = React.useState("");
 	const segar = [trpc.cms.contents, trpc.cms.media];
 	const status = useAksi(trpc.cms.setContentStatus, segar);
 	const hapus = useAksi(trpc.cms.deleteContent, segar);
-	const tulis = () => router.push(bagian.baru);
-	useAksiAlamat(DASAR, (aksi) => aksi === "baru" && tulis());
+	const tulis = () => bagian.baru && router.push(bagian.baru);
+	useAksiAlamat(DASAR, (aksi) => {
+		if (aksi === "baru") tulis();
+	});
 	const data = useSemuaData();
 	// Isi masuk dari sisi yang sama dengan letak tabnya.
 	const arah = useArah(TAB, bagian.alamat);
-	const pindah = (tujuan) => {
+	const pindah = (tujuan: string) => {
 		const jalan = () => {
 			setKata("");
 			setTab("");
@@ -271,7 +321,7 @@ function Cms() {
 					primaryAction={
 						bagian.baru
 							? {
-									label: bagian.tulis,
+									label: bagian.tulis ?? "",
 									icon: ikon(Plus),
 									onClick: tulis,
 									testId: "cms-tulis",
@@ -292,7 +342,7 @@ function Cms() {
 				ubah: setTab,
 				pilihan: [
 					{ value: "", label: "Semua" },
-					...Object.entries(STATUS).map(([value, s]) => ({
+					...entri(STATUS).map(([value, s]) => ({
 						value,
 						label: s.label,
 					})),
@@ -316,7 +366,7 @@ function Cms() {
 									onChange={(e) => setJenis(e.target.value)}
 									options={[
 										{ value: "", label: "Semua jenis" },
-										...Object.entries(JENIS)
+										...entri(JENIS)
 											.filter(([v]) => v !== "KEGIATAN")
 											.map(([value, j]) => ({ value, label: j.label })),
 									]}
@@ -331,7 +381,11 @@ function Cms() {
 			onBuka={pilihan.buka}
 			baris={(x) => ({
 				ikon: x.foto[0] ? (
-					<img src={x.foto[0].media.url} alt="" className="k-situs-mini" />
+					<img
+						src={x.foto[0].media.url ?? undefined}
+						alt=""
+						className="k-situs-mini"
+					/>
 				) : (
 					React.createElement(kegiatan ? CalendarBlank : NotePencil, {
 						size: 20,
@@ -339,7 +393,7 @@ function Cms() {
 				),
 				judul: x.judul,
 				meta: kegiatan
-					? tanggalSitus(x.mulai)
+					? x.mulai && tanggalSitus(x.mulai)
 					: [JENIS[x.jenis].label, x.terbitPada && tanggalSitus(x.terbitPada)]
 							.filter(Boolean)
 							.join(" · "),
@@ -353,10 +407,11 @@ function Cms() {
 				tab
 					? {
 							title: `Tidak ada yang berstatus ${STATUS[tab].label.toLowerCase()}`,
+							description: "",
 						}
 					: {
 							title: "Belum ada konten, nih",
-							description: bagian.kosong,
+							description: bagian.kosong ?? "",
 							action: bagian.baru && (
 								<Button
 									variant="primary"
@@ -409,7 +464,7 @@ function Cms() {
 							setTanya("HAPUS");
 						},
 					},
-				].filter(Boolean)}
+				]}
 			>
 				<Pratinjau k={k} tanpaJudul />
 				<Bagian judul="Riwayat">
@@ -427,7 +482,7 @@ function Cms() {
 			/>
 		);
 
-	const tutup = (b) => !b && setTanya(null);
+	const tutup = (b: boolean) => !b && setTanya(null);
 	const wajibKetik = k && k.status !== "DRAF";
 	return (
 		<>
@@ -455,14 +510,14 @@ function Cms() {
 			{!pilihan.lebar && !pilihan.id && bagian.baru && (
 				<TombolMelayang
 					panel={panel}
-					label={bagian.tulis}
+					label={bagian.tulis ?? ""}
 					icon={<Plus size={20} weight="bold" />}
 					onClick={tulis}
 				/>
 			)}
 			{k && (
 				<>
-					{Object.entries(TANYA).map(([tujuan, { pesan, ...d }]) => (
+					{entri(TANYA).map(([tujuan, { pesan, ...d }]) => (
 						<Dialog
 							key={tujuan}
 							open={tanya === tujuan}
@@ -482,7 +537,9 @@ function Cms() {
 						description={`"${k.judul}" beserta riwayatnya dihapus dan tidak bisa dikembalikan. Foto dan videonya tetap ada di galeri.`}
 						confirmLabel="Hapus"
 						confirmTone="danger"
-						confirmDisabled={wajibKetik && ketik.trim().toLowerCase() !== HAPUS}
+						confirmDisabled={
+							Boolean(wajibKetik) && ketik.trim().toLowerCase() !== HAPUS
+						}
 						confirmLoading={hapus.tunggu}
 						onConfirm={async () => {
 							if (

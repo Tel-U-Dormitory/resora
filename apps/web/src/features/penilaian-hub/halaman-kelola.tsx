@@ -12,15 +12,12 @@ import { Card, CardBody } from "@resora/ui/components/card";
 import { EmptyState } from "@resora/ui/components/empty-state";
 import { ErrorState } from "@resora/ui/components/error-state";
 import { LoadingBar } from "@resora/ui/components/loading-bar";
-import {
-	ModuleHeader,
-	type ModuleTab,
-} from "@resora/ui/components/module-header";
+import { ModuleHeader } from "@resora/ui/components/module-header";
 import { SkeletonRow } from "@resora/ui/components/skeleton";
 import { useQuery } from "@tanstack/react-query";
 import { usePathname, useSearchParams } from "next/navigation";
 import * as React from "react";
-import { TabIkon, useArah } from "@/components/pola/tab-ikon";
+import { type PilihanTab, TabIkon, useArah } from "@/components/pola/tab-ikon";
 import { useAccess } from "@/components/providers";
 import { RouteGuard } from "@/components/route-guard";
 import { PeriodPill } from "@/features/penilaian/public";
@@ -104,7 +101,7 @@ function KelolaContent() {
 	const canModerate = Boolean(caps?.canManageRoutine);
 	const canOpenPage = canManageGovernance || canModerate;
 	const canDelegate = Boolean(caps?.canDelegateSetup);
-	const bagianOptions = React.useMemo<ModuleTab<Bagian>[]>(() => {
+	const bagianOptions = React.useMemo<PilihanTab<Bagian>[]>(() => {
 		const list: Bagian[] = canManageGovernance
 			? ["periode", "kategori", "kunci"]
 			: [];
@@ -204,7 +201,6 @@ function KelolaContent() {
 					) : activeBagian === "kunci" ? (
 						<GovernancePanel
 							evaluationPeriodId={activePeriod.id}
-							periodName={activePeriod.name}
 							canOpenRevision={Boolean(caps?.canOpenRevision)}
 							canFillScores={Boolean(caps?.canManageManualEvaluation)}
 							isLocked={activePeriod.isLocked}

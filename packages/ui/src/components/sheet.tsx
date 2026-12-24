@@ -323,6 +323,7 @@ export function Sheet({
 						</div>
 					</div>
 					<div
+						// biome-ignore lint/a11y/noNoninteractiveTabindex: digeser atau digulir dengan tombol panah
 						tabIndex={0}
 						className="flex-1 overflow-y-auto overflow-x-hidden overscroll-contain px-5 pt-1 pb-5 outline-none md:px-6"
 					>
@@ -350,6 +351,7 @@ export function Sheet({
 								</button>
 								<button
 									type="button"
+									// biome-ignore lint/a11y/noAutofocus: fokus awal dialog jatuh ke pilihan yang aman
 									autoFocus
 									className="k-tombol-kaca k-utama"
 									onClick={() => setTanya(false)}

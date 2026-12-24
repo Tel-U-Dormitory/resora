@@ -21,6 +21,7 @@ import {
 } from "@/components/pola/lapor";
 import { TombolMelayang } from "@/components/pola/tombol-melayang";
 import { useAccess } from "@/components/providers";
+import type { Komentar, Momen } from "@/features/daily-log/bagian";
 import {
 	DASAR,
 	DaftarKomentar,
@@ -34,13 +35,20 @@ import {
 	TulisKomentar,
 	useSuka,
 } from "@/features/daily-log/bagian";
+import { entri } from "@/lib/entri";
 import { hasPermission } from "@/lib/rbac";
 import { trpc } from "@/utils/trpc";
 
 const ART = "/assets/tile-dokumen.svg";
 
 /** Petak foto ala galeri; postingan tanpa foto tampil sebagai kutipan. */
-const Petak = ({ items, onBuka }) => (
+const Petak = ({
+	items,
+	onBuka,
+}: {
+	items: readonly Momen[];
+	onBuka: (id: string) => void;
+}) => (
 	<ul className="k-galeri">
 		{items.map((b) => (
 			<li key={b.id}>
@@ -71,20 +79,32 @@ function BeritaAcara() {
 	const bolehTulis = hasPermission(access, "daily_log.write");
 	const pengawas = hasPermission(access, "home.ditmawa");
 	const pilihan = usePilihan(DASAR);
-	const panel = React.useRef(null);
+	const panel = React.useRef<HTMLDivElement>(null);
 	const gulir = React.useRef(0);
 	const query = useQuery({
 		...trpc.dailyLog.list.queryOptions(),
 		retry: false,
 	});
-	const [tab, setTab] = React.useState("LINIMASA");
+	const [tab, setTab] = React.useState<"LINIMASA" | "GALERI" | "SAYA">(
+		"LINIMASA",
+	);
 	const [topik, setTopik] = React.useState("");
 	const [jenis, setJenis] = React.useState("");
 	const [kata, setKata] = React.useState("");
-	const [formulir, setFormulir] = React.useState({ buka: false, lama: null });
+	const [formulir, setFormulir] = React.useState<{
+		buka: boolean;
+		lama: Momen | null;
+	}>({ buka: false, lama: null });
 	// Isi lembar tetap diingat saat menutup supaya animasinya tidak kosong.
-	const [lembar, setLembar] = React.useState({ jenis: null, id: null });
-	const [hapus, setHapus] = React.useState({ buka: false });
+	const [lembar, setLembar] = React.useState<{
+		jenis: "KOMENTAR" | "SUKA" | null;
+		id: string | null;
+	}>({ jenis: null, id: null });
+	const [hapus, setHapus] = React.useState<{
+		buka: boolean;
+		b?: Momen;
+		k?: Komentar;
+	}>({ buka: false });
 	const [teks, setTeks] = React.useState("");
 	const suka = useSuka();
 	const hapusMomen = useAksi(trpc.dailyLog.remove, [trpc.dailyLog.list]);
@@ -92,13 +112,15 @@ function BeritaAcara() {
 		trpc.dailyLog.list,
 	]);
 	const buat = () => setFormulir({ buka: true, lama: null });
-	useAksiAlamat(DASAR, (aksi) => aksi === "baru" && bolehTulis && buat());
+	useAksiAlamat(DASAR, (aksi) => {
+		if (aksi === "baru" && bolehTulis) buat();
+	});
 
 	const semua = query.data ?? [];
 	const terpilih = semua.find((b) => b.id === pilihan.id) ?? null;
 	const diLembar = semua.find((b) => b.id === lembar.id) ?? null;
 	const pekanIni = semua.filter(
-		(b) => Date.now() - new Date(b.dibuatPada) < 7 * 864e5,
+		(b) => Date.now() - Date.parse(b.dibuatPada) < 7 * 864e5,
 	);
 	const teramai = pekanIni
 		.slice()
@@ -123,11 +145,11 @@ function BeritaAcara() {
 		setTeks("");
 		window.scrollTo(0, pilihan.id ? 0 : gulir.current);
 	}, [pilihan.id]);
-	const buka = (id) => {
+	const buka = (id: string) => {
 		gulir.current = window.scrollY;
 		pilihan.buka(id);
 	};
-	const kartu = (b, utuh) => (
+	const kartu = (b: Momen, utuh?: boolean) => (
 		<KartuMomen
 			key={b.id}
 			b={b}
@@ -135,7 +157,9 @@ function BeritaAcara() {
 			onSuka={suka}
 			onKomentar={() =>
 				utuh
-					? document.querySelector(".k-tulis-komentar input")?.focus()
+					? document
+							.querySelector<HTMLElement>(".k-tulis-komentar input")
+							?.focus()
 					: setLembar({ jenis: "KOMENTAR", id: b.id })
 			}
 			onPenyuka={() => setLembar({ jenis: "SUKA", id: b.id })}
@@ -143,9 +167,11 @@ function BeritaAcara() {
 			onHapus={() => setHapus({ buka: true, b })}
 		/>
 	);
-	const tanyaKomentar = (b) => (k) => setHapus({ buka: true, b, k });
+	const tanyaKomentar = (b: Momen) => (k: Komentar) =>
+		setHapus({ buka: true, b, k });
 	async function jalankanHapus() {
 		const { b, k } = hapus;
+		if (!b) return;
 		const hasil = k
 			? await hapusKomentar.jalan(
 					{ id: b.id, komentarId: k.id },
@@ -165,7 +191,7 @@ function BeritaAcara() {
 			Buat postingan
 		</Button>
 	);
-	let isi;
+	let isi: React.ReactNode;
 	if (query.isLoading)
 		isi = (
 			<div className="grid gap-4">
@@ -253,7 +279,7 @@ function BeritaAcara() {
 									{ value: "LINIMASA", label: "Linimasa" },
 									{ value: "GALERI", label: "Galeri" },
 									bolehTulis && { value: "SAYA", label: "Postinganku" },
-								].filter(Boolean),
+								],
 							}}
 						/>
 						{tab === "GALERI" && (
@@ -265,8 +291,9 @@ function BeritaAcara() {
 							/>
 						)}
 						{pengawas && (
+							// biome-ignore lint/a11y/useSemanticElements: elemen bawaan membawa gaya dan perilaku lain; tampilan harus sama dengan desain
 							<div className="k-saring" role="group" aria-label="Penulis">
-								{[["", "Semua penulis"], ...Object.entries(NAMA_JENIS)].map(
+								{[["", "Semua penulis"], ...entri(NAMA_JENIS)].map(
 									([nilai, label]) => (
 										<button
 											key={nilai}
@@ -281,6 +308,7 @@ function BeritaAcara() {
 								)}
 							</div>
 						)}
+						{/** biome-ignore lint/a11y/useSemanticElements: elemen bawaan membawa gaya dan perilaku lain; tampilan harus sama dengan desain */}
 						<div className="k-saring" role="group" aria-label="Topik">
 							{[{ value: "", label: "Semua" }, ...TOPIK].map((t) => (
 								<button
@@ -377,7 +405,7 @@ function BeritaAcara() {
 				b={diLembar}
 				open={lembar.jenis === "KOMENTAR" && Boolean(diLembar)}
 				onOpenChange={(v) => !v && setLembar((x) => ({ ...x, jenis: null }))}
-				onHapus={diLembar && tanyaKomentar(diLembar)}
+				onHapus={(k) => diLembar && tanyaKomentar(diLembar)(k)}
 			/>
 			<LembarPenyuka
 				b={diLembar}

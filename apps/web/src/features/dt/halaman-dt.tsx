@@ -1,5 +1,6 @@
 "use client";
 
+import type { Icon } from "@phosphor-icons/react";
 import {
 	ArrowsClockwise,
 	Buildings,
@@ -29,12 +30,15 @@ import { ProgressBar } from "@resora/ui/components/gauge";
 import { HeroPanel } from "@resora/ui/components/hero-panel";
 import { ModuleHeader } from "@resora/ui/components/module-header";
 import { Skeleton } from "@resora/ui/components/skeleton";
+import type { StatusDotProps } from "@resora/ui/components/status-dot";
 import { StatusDot } from "@resora/ui/components/status-dot";
 import { useQuery } from "@tanstack/react-query";
 import * as React from "react";
+import type { BarisDaftar } from "@/components/pola/daftar-modul";
 import { DaftarModul } from "@/components/pola/daftar-modul";
 import { DaftarData, masa } from "@/components/pola/data-profil";
 import { DuaPanel, usePilihan } from "@/components/pola/dua-panel";
+import type { AksiIsi } from "@/components/pola/isi-modul";
 import { IsiModul } from "@/components/pola/isi-modul";
 import {
 	Bagian,
@@ -51,6 +55,7 @@ import {
 import { TombolMelayang } from "@/components/pola/tombol-melayang";
 import { useAccess } from "@/components/providers";
 import { CredentialDialog } from "@/features/accounts/public";
+import type { Anggota, Kredensial } from "@/features/dt/lembar";
 import {
 	FormulirCalon,
 	LembarPerpanjang,
@@ -65,7 +70,15 @@ const DASAR = "/dt";
 
 const ART = "/assets/tile-jabatan.svg";
 
-const KEADAAN = {
+type Keadaan = Anggota["keadaan"];
+type Tab = "AKTIF" | "CALON" | "SELESAI";
+type Beralasan = "tolak" | "akhiri" | "arsipkan";
+type Lembar = Beralasan | "aktifkan" | "reset" | "tugas" | "perpanjang";
+
+const KEADAAN: Record<
+	Keadaan,
+	{ label: string; tone: StatusDotProps["tone"] }
+> = {
 	CALON: { label: "Calon", tone: "info" },
 	AKTIF: { label: "Aktif", tone: "success" },
 	HABIS: { label: "Habis masa", tone: "warning" },
@@ -73,23 +86,28 @@ const KEADAAN = {
 	DITOLAK: { label: "Ditolak", tone: "neutral" },
 };
 
-const TAB = {
+const TAB: Record<Tab, readonly Keadaan[]> = {
 	AKTIF: ["AKTIF", "HABIS"],
 	CALON: ["CALON"],
 	SELESAI: ["BERAKHIR", "DITOLAK"],
 };
 
-const tabUntuk = (a) =>
-	Object.keys(TAB).find((t) => TAB[t].includes(a.keadaan));
+const tabUntuk = (a: Anggota): Tab =>
+	a.keadaan === "CALON"
+		? "CALON"
+		: TAB.AKTIF.includes(a.keadaan)
+			? "AKTIF"
+			: "SELESAI";
 
 const SEGERA = 30;
 
-const ikon = (Ikon) => <Ikon size={18} weight="bold" />;
+const ikon = (Ikon: Icon) => <Ikon size={18} weight="bold" />;
 
-const rentang = (a) => masa({ startsOn: a.mulai, endsOn: a.akhir });
+const rentang = (a: Pick<Anggota, "mulai" | "akhir">) =>
+	masa({ startsOn: a.mulai, endsOn: a.akhir });
 
 /** Sisa masa dalam kata; hanya disebut bila perlu diperhatikan. */
-const sisaMasa = (a) =>
+const sisaMasa = (a: Pick<Anggota, "keadaan" | "sisaHari">) =>
 	a.keadaan === "HABIS"
 		? `Habis ${-a.sisaHari} hari lalu`
 		: a.keadaan === "AKTIF" && a.sisaHari <= SEGERA
@@ -98,20 +116,22 @@ const sisaMasa = (a) =>
 				: "Hari terakhir"
 			: null;
 
-const Partisipasi = ({ p }) =>
+const Partisipasi = ({ p }: { p: Anggota["partisipasi"] }) =>
 	p.diundang === 0 ? (
 		<p className="rs-text-support text-[var(--rs-ink-muted)]">
 			Belum pernah diundang ke kegiatan. Sebentar lagi, mungkin.
 		</p>
 	) : (
 		<dl className="k-hitung">
-			{[
-				["Diundang", p.diundang],
-				["Hadir", p.hadir],
-				["Belum absen", p.belum],
-				["Tidak hadir", p.absen],
-				["Kepanitiaan", p.kepanitiaan],
-			].map(([label, n]) => (
+			{(
+				[
+					["Diundang", p.diundang],
+					["Hadir", p.hadir],
+					["Belum absen", p.belum],
+					["Tidak hadir", p.absen],
+					["Kepanitiaan", p.kepanitiaan],
+				] as const
+			).map(([label, n]) => (
 				<div key={label}>
 					<dd className="rs-text-section rs-tabular">{n}</dd>
 					<dt className="rs-text-meta text-[var(--rs-ink-muted)]">{label}</dt>
@@ -123,15 +143,18 @@ const Partisipasi = ({ p }) =>
 // ---------- Sisi pengelola ----------
 function KelolaDt() {
 	const pilihan = usePilihan(DASAR);
-	const panel = React.useRef(null);
+	const panel = React.useRef<HTMLDivElement>(null);
 	const query = useQuery({ ...trpc.dt.list.queryOptions(), retry: false });
-	const [tab, setTab] = React.useState("AKTIF");
+	const [tab, setTab] = React.useState<Tab>("AKTIF");
 	const [kata, setKata] = React.useState("");
 	const [gedung, setGedung] = React.useState("");
 	const [arsip, setArsip] = React.useState(false);
-	const [formulir, setFormulir] = React.useState({ buka: false, lama: null });
-	const [lembar, setLembar] = React.useState(null);
-	const [kredensial, setKredensial] = React.useState(null);
+	const [formulir, setFormulir] = React.useState<{
+		buka: boolean;
+		lama: Anggota | null;
+	}>({ buka: false, lama: null });
+	const [lembar, setLembar] = React.useState<Lembar | null>(null);
+	const [kredensial, setKredensial] = React.useState<Kredensial>(null);
 	const segar = [trpc.dt.list];
 	const aktifkan = useAksi(trpc.dt.activate, segar);
 	const reset = useAksi(trpc.dt.resetPassword, segar);
@@ -141,11 +164,14 @@ function KelolaDt() {
 		arsipkan: useAksi(trpc.dt.archive, segar),
 	};
 	const tambah = () => setFormulir({ buka: true, lama: null });
-	useAksiAlamat(DASAR, (aksi) => aksi === "baru" && tambah());
+	useAksiAlamat(DASAR, (aksi) => {
+		if (aksi === "baru") tambah();
+	});
 
 	const semua = query.data ?? [];
 	const hidup = semua.filter((a) => !a.arsip);
-	const jumlah = (t) => hidup.filter((a) => TAB[t].includes(a.keadaan)).length;
+	const jumlah = (t: Tab) =>
+		hidup.filter((a) => TAB[t].includes(a.keadaan)).length;
 	const cocok = semua
 		.filter(
 			(a) =>
@@ -167,9 +193,9 @@ function KelolaDt() {
 		if (a) setTab(tabUntuk(a));
 	}, [a?.id, a?.keadaan]);
 	const perhatian = hidup.filter((x) => sisaMasa(x));
-	const ikat = (nama) => ({
+	const ikat = (nama: Lembar) => ({
 		open: lembar === nama,
-		onOpenChange: (b) => setLembar(b ? nama : null),
+		onOpenChange: (b: boolean) => setLembar(b ? nama : null),
 	});
 
 	const kepala = (
@@ -198,8 +224,8 @@ function KelolaDt() {
 		</div>
 	);
 
-	const aksiBaris = (x) => {
-		const buka = (nama) => () => {
+	const aksiBaris = (x: Anggota): BarisDaftar["aksi"] => {
+		const buka = (nama: Lembar) => () => {
 			pilihan.buka(x.id);
 			setLembar(nama);
 		};
@@ -207,7 +233,7 @@ function KelolaDt() {
 			label: "Perpanjang",
 			pendek: "Masa",
 			icon: ikon(CalendarBlank),
-			tone: "utama",
+			tone: "utama" as const,
 			onSelect: buka("perpanjang"),
 		};
 		const arsipkan = !x.arsip && {
@@ -216,40 +242,39 @@ function KelolaDt() {
 			icon: ikon(ClockCounterClockwise),
 			onSelect: buka("arsipkan"),
 		};
-		return (
-			{
-				CALON: [
-					{
-						label: "Aktifkan",
-						icon: ikon(CheckCircle),
-						tone: "utama",
-						onSelect: buka("aktifkan"),
-					},
-					{
-						label: "Ubah data",
-						pendek: "Ubah",
-						icon: ikon(PencilSimple),
-						onSelect: () => setFormulir({ buka: true, lama: x }),
-					},
-					{
-						label: "Tolak",
-						icon: ikon(X),
-						tone: "danger",
-						onSelect: buka("tolak"),
-					},
-				],
-				AKTIF: [
-					perpanjang,
-					{
-						label: "Penugasan",
-						pendek: "Tugas",
-						icon: ikon(Buildings),
-						onSelect: buka("tugas"),
-					},
-				],
-				HABIS: [perpanjang, arsipkan],
-			}[x.keadaan] ?? [arsipkan]
-		);
+		const aksi: Partial<Record<Keadaan, BarisDaftar["aksi"]>> = {
+			CALON: [
+				{
+					label: "Aktifkan",
+					icon: ikon(CheckCircle),
+					tone: "utama",
+					onSelect: buka("aktifkan"),
+				},
+				{
+					label: "Ubah data",
+					pendek: "Ubah",
+					icon: ikon(PencilSimple),
+					onSelect: () => setFormulir({ buka: true, lama: x }),
+				},
+				{
+					label: "Tolak",
+					icon: ikon(X),
+					tone: "danger",
+					onSelect: buka("tolak"),
+				},
+			],
+			AKTIF: [
+				perpanjang,
+				{
+					label: "Penugasan",
+					pendek: "Tugas",
+					icon: ikon(Buildings),
+					onSelect: buka("tugas"),
+				},
+			],
+			HABIS: [perpanjang, arsipkan],
+		};
+		return aksi[x.keadaan] ?? [arsipkan];
 	};
 	const daftar = (
 		<DaftarModul
@@ -380,7 +405,7 @@ function KelolaDt() {
 			icon: ikon(ClockCounterClockwise),
 			onClick: () => setLembar("arsipkan"),
 		};
-		const aksi = {
+		const aksi: Record<Keadaan, AksiIsi[]> = {
 			CALON: [
 				{
 					label: "Aktifkan",
@@ -413,7 +438,7 @@ function KelolaDt() {
 			HABIS: [perpanjang, arsipkan],
 			BERAKHIR: a.arsip ? [] : [arsipkan],
 			DITOLAK: a.arsip ? [] : [arsipkan],
-		}[a.keadaan];
+		};
 		const akhir = a.riwayat.find(
 			(r) => r.catatan && /Ditolak|diakhiri/.test(r.apa),
 		);
@@ -430,7 +455,7 @@ function KelolaDt() {
 				}
 				judul={a.nama}
 				meta={`${a.periode} · ${a.gedungNama}`}
-				aksi={aksi}
+				aksi={aksi[a.keadaan]}
 			>
 				{a.keadaan === "HABIS" && (
 					<Sorotan Ikon={HourglassMedium} judul={`${sisaMasa(a)}`}>
@@ -486,7 +511,14 @@ function KelolaDt() {
 			/>
 		);
 
-	const alasan = (nama, judul, keterangan, aksi, bahaya, pesan) => (
+	const alasan = (
+		nama: Beralasan,
+		judul: string,
+		keterangan: string,
+		aksi: string,
+		bahaya: boolean,
+		pesan: string,
+	) => (
 		<LembarCatatan
 			{...ikat(nama)}
 			judul={judul}
@@ -497,7 +529,10 @@ function KelolaDt() {
 			baris={3}
 			tunggu={beralasan[nama].tunggu}
 			onKirim={async (teks) => {
-				if (await beralasan[nama].jalan({ id: a.id, alasan: teks }, pesan))
+				if (
+					a &&
+					(await beralasan[nama].jalan({ id: a.id, alasan: teks }, pesan))
+				)
 					setLembar(null);
 			}}
 		/>
@@ -668,7 +703,6 @@ function KeanggotaanSaya() {
 						</Sorotan>
 					)}
 					<DaftarData
-
 						data={[
 							{
 								label: "Gedung penempatan",

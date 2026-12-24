@@ -220,7 +220,7 @@ export function TasksPanel({
 	const allTasks = React.useMemo<TaskVM[]>(() => {
 		const eventVMs = rawEventTasks
 			.filter((task) => !focusedEventId || task.eventId === focusedEventId)
-			.map((task) => {
+			.map<TaskVM>((task) => {
 				const targets = task.targets.map<TargetVM>((target) => {
 					const subtitle = [
 						target.nim,
@@ -459,7 +459,7 @@ export function TasksPanel({
 	const nearestDeadline = React.useMemo(() => {
 		const dates = allTasks
 			.filter((t) => t.canSubmit && pendingOf(t) > 0 && t.deadline)
-			.map((t) => t.deadline)
+			.flatMap((t) => t.deadline ?? [])
 			.sort((a, b) => a.getTime() - b.getTime());
 		return dates[0] ?? null;
 	}, [allTasks]);
@@ -809,11 +809,13 @@ export function TasksPanel({
 										Status pengisian
 									</p>
 									<div className="flex flex-wrap gap-2">
-										{[
-											{ value: "ALL", label: "Semua" },
-											{ value: "PENDING", label: "Belum" },
-											{ value: "DONE", label: "Sudah" },
-										].map((option) => (
+										{(
+											[
+												{ value: "ALL", label: "Semua" },
+												{ value: "PENDING", label: "Belum" },
+												{ value: "DONE", label: "Sudah" },
+											] as const
+										).map((option) => (
 											<Chip
 												key={option.value}
 												selected={statusFilter === option.value}

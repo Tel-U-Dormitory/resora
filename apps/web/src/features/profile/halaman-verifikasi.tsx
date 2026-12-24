@@ -24,7 +24,7 @@ import { perute } from "@/lib/navigasi";
 import { trpc } from "@/utils/trpc";
 
 export function HalamanVerifikasi() {
-	const { kode } = useParams();
+	const { kode } = useParams<{ kode: string }>();
 	const { access } = useAccess();
 	const query = useQuery({
 		...trpc.identity.verifyCard.queryOptions({ kode }),
@@ -92,7 +92,6 @@ export function HalamanVerifikasi() {
 								</div>
 							</div>
 							<DaftarData
-
 								data={[
 									{
 										label: "Departemen",

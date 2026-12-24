@@ -7,7 +7,23 @@ import { useQuery } from "@tanstack/react-query";
 import * as React from "react";
 import { useRouter } from "@/lib/navigasi";
 import { useTandaBaca } from "@/lib/tanda-baca";
+import type { Keluaran } from "@/lib/tipe-api";
 import { trpc } from "@/utils/trpc";
+
+type Kabar = Keluaran["dashboard"]["highlights"][number];
+
+/** Kartu pengisi; tidak bisa ditutup. */
+export interface KartuTetap {
+	id: string;
+	nada: Kabar["nada"];
+	angka?: number;
+	gambar?: string;
+	judul: string;
+	isi?: string;
+	aksi: string;
+	href: string;
+	bobot?: undefined;
+}
 
 const NADA = {
 	dark: "bg-[var(--rs-spot-dark-bg)] text-[var(--rs-spot-dark-ink)]",
@@ -15,16 +31,26 @@ const NADA = {
 	mint: "bg-[var(--rs-glass-card-bg)] text-[var(--rs-ink)]",
 };
 
-const baca = (kunci) => {
+const baca = (kunci: string): string[] => {
 	try {
-		return JSON.parse(localStorage.getItem(kunci)) ?? [];
+		return JSON.parse(localStorage.getItem(kunci) ?? "[]");
 	} catch {
 		return [];
 	}
 };
 
 /** Tiga kabar terpenting dari server. Yang sudah dibuka atau ditutup tidak kembali; sisanya diisi kartu tetap. */
-export function Sorotan({ userId, tetap, className, kepala }) {
+export function Sorotan({
+	userId,
+	tetap,
+	className,
+	kepala,
+}: {
+	userId?: string;
+	tetap: readonly KartuTetap[];
+	className?: string;
+	kepala: React.ReactNode;
+}) {
 	const router = useRouter();
 	const kunci = `resora-sorotan:${userId}`;
 	const query = useQuery({
@@ -33,7 +59,7 @@ export function Sorotan({ userId, tetap, className, kepala }) {
 	});
 	const tanda = useTandaBaca(userId);
 	const [selesai, setSelesai] = React.useState(() => baca(kunci));
-	const tandai = (id) => {
+	const tandai = (id: string) => {
 		// Cukup ingat seratus terakhir.
 		const baru = [...selesai.filter((x) => x !== id), id].slice(-100);
 		localStorage.setItem(kunci, JSON.stringify(baru));
@@ -41,9 +67,9 @@ export function Sorotan({ userId, tetap, className, kepala }) {
 	};
 	if (query.isLoading) return null;
 	const penting = (query.data ?? []).filter(
-		(s) => !selesai.includes(s.id) && !tanda.dibaca.has(s.kabar),
+		(s) => !selesai.includes(s.id) && !(s.kabar && tanda.dibaca.has(s.kabar)),
 	);
-	const kartu = [...penting, ...tetap].slice(0, 3);
+	const kartu: (Kabar | KartuTetap)[] = [...penting, ...tetap].slice(0, 3);
 	if (!kartu.length) return null;
 	return (
 		<section aria-label="Sorotan" data-testid="sorotan" className={className}>
@@ -82,7 +108,7 @@ export function Sorotan({ userId, tetap, className, kepala }) {
 								s.isi ? "items-start" : "items-center",
 							)}
 						>
-							{s.angka !== undefined ? (
+							{"angka" in s ? (
 								<span className="rs-text-card-title rs-tabular grid size-14 shrink-0 place-items-center rounded-rs-full border-4 border-[var(--rs-spot-gold-edge)] bg-[var(--rs-spot-gold-cta-bg)] text-[var(--rs-spot-gold-cta-fg)]">
 									{s.angka}
 								</span>

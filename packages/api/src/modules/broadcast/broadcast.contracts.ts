@@ -14,7 +14,8 @@ const content = {
 		.string()
 		.trim()
 		.max(2048)
-		.regex(/^https?:\/\/\S+$/i)
+		// Alamat berawalan / membuka halaman RESORA sendiri.
+		.regex(/^(https?:\/\/\S+|\/([^/\s]\S*)?)$/i)
 		.nullable(),
 	/** Lama tayang dalam hari, dihitung sejak pertama terbit. */
 	hari: z.number().int().min(1).max(7),

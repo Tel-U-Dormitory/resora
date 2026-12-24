@@ -1,7 +1,8 @@
 "use client";
 
+import type { Icon } from "@phosphor-icons/react";
 import { Check, Play, Trash, UploadSimple, X } from "@phosphor-icons/react";
-import { Button } from "@resora/ui/components/button";
+import { Button, type ButtonProps } from "@resora/ui/components/button";
 import { Dialog } from "@resora/ui/components/dialog";
 import { EmptyState } from "@resora/ui/components/empty-state";
 import { ErrorState } from "@resora/ui/components/error-state";
@@ -9,21 +10,36 @@ import { Segmented } from "@resora/ui/components/segmented";
 import { Sheet } from "@resora/ui/components/sheet";
 import { Skeleton } from "@resora/ui/components/skeleton";
 import { useKembali } from "@resora/ui/hooks/use-kembali";
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import * as React from "react";
-import { kecilkan, LembarCatatan, useAksi } from "@/components/pola/lapor";
+import { type Foto, LembarCatatan, useAksi } from "@/components/pola/lapor";
 import { Urutkan } from "@/components/pola/urutkan";
-import { tanggalSitus } from "@/features/cms/bagian";
+import { type Konten, type Media, tanggalSitus } from "@/features/cms/bagian";
+import { adminErrorMessage } from "@/lib/admin-errors";
+import { entri } from "@/lib/entri";
 import { notify } from "@/lib/notify";
+import type { Masukan } from "@/lib/tipe-api";
+import { putWithProgress } from "@/lib/unggah";
 import { trpc } from "@/utils/trpc";
 
 const SEGAR = [trpc.cms.media, trpc.cms.contents, trpc.cms.photoTour];
 
-const ikon = (Ikon) => <Ikon size={18} weight="bold" />;
+const ikon = (Ikon: Icon) => <Ikon size={18} weight="bold" />;
 
 const MAKS_HAPUS = 50;
 
-const JENIS_MEDIA = {
+type JenisMedia = Media["jenis"];
+
+const JENIS_MEDIA: Record<
+	JenisMedia,
+	{
+		label: string;
+		kata: string;
+		terima: string;
+		aturan: string;
+		batas: number;
+	}
+> = {
 	FOTO: {
 		label: "Foto",
 		kata: "foto",
@@ -40,24 +56,27 @@ const JENIS_MEDIA = {
 	},
 };
 
-/** Prototipe hanya menyimpan satu gambar cuplikan, bukan berkas videonya. */
-function cuplikan(berkas) {
-	return new Promise((selesai, tolak) => {
+/** Berkas yang tidak memenuhi aturan; dilewati tanpa menggagalkan yang lain. */
+class BerkasDitolak extends Error {}
+
+/** Satu gambar dari awal video, dipakai sebagai sampulnya di galeri. */
+function cuplikan(berkas: File) {
+	return new Promise<Foto>((selesai, tolak) => {
 		const video = document.createElement("video");
 		const alamatBerkas = URL.createObjectURL(berkas);
-		const jam = setTimeout(() => tolak(new Error("VIDEO_LAMA")), 8000);
+		const jam = setTimeout(() => tolak(new BerkasDitolak()), 8000);
 		video.muted = true;
 		video.preload = "auto";
-		video.onerror = tolak;
+		video.onerror = () => tolak(new BerkasDitolak());
 		video.onloadeddata = () => {
-			if (video.duration > 300) return tolak(new Error("VIDEO_PANJANG"));
+			if (video.duration > 300) return tolak(new BerkasDitolak());
 			const kanvas = document.createElement("canvas");
 			const skala = Math.min(1, 640 / video.videoWidth);
 			kanvas.width = video.videoWidth * skala;
 			kanvas.height = video.videoHeight * skala;
 			kanvas
 				.getContext("2d")
-				.drawImage(video, 0, 0, kanvas.width, kanvas.height);
+				?.drawImage(video, 0, 0, kanvas.width, kanvas.height);
 			clearTimeout(jam);
 			URL.revokeObjectURL(alamatBerkas);
 			selesai({
@@ -70,41 +89,59 @@ function cuplikan(berkas) {
 }
 
 /** Tombol unggah; `onSelesai` menerima media yang baru masuk galeri. */
-function TombolUnggah({ jenis, onSelesai, ...tombol }) {
-	const masukan = React.useRef(null);
-	const unggah = useAksi(trpc.situs.unggah, SEGAR);
-	const [baca, setBaca] = React.useState(false);
+function TombolUnggah({
+	jenis,
+	onSelesai,
+	...tombol
+}: {
+	jenis: JenisMedia;
+	onSelesai?: (media: Media[]) => void;
+} & Pick<ButtonProps, "block" | "size" | "variant">) {
+	const masukan = React.useRef<HTMLInputElement>(null);
+	const queryClient = useQueryClient();
+	const siapkan = useMutation(trpc.cms.createUpload.mutationOptions());
+	const selesaikan = useMutation(trpc.cms.completeUpload.mutationOptions());
+	const [mengunggah, setMengunggah] = React.useState(false);
 	const { kata, terima, aturan, batas } = JENIS_MEDIA[jenis];
-	async function pilih(e) {
-		const berkas = [...e.target.files];
+	/** Berkas dikirim langsung ke penyimpanan; server lalu memeriksa dan mendaftarkannya. */
+	async function unggah(b: File) {
+		if (b.size > batas * 1024 * 1024 || !terima.split(",").includes(b.type))
+			throw new BerkasDitolak();
+		const sampul = jenis === "VIDEO" ? await cuplikan(b) : null;
+		const { id, upload } = await siapkan.mutateAsync({
+			tipe: b.type as Masukan["cms"]["createUpload"]["tipe"],
+		});
+		await putWithProgress(upload, b);
+		return selesaikan.mutateAsync({
+			id,
+			...(sampul && { nama: b.name, cuplikan: sampul.url }),
+		});
+	}
+	async function pilih(e: React.ChangeEvent<HTMLInputElement>) {
+		const berkas = [...(e.target.files ?? [])];
 		e.target.value = "";
 		if (!berkas.length) return;
-		setBaca(true);
-		const hasil = await Promise.allSettled(
-			berkas.map(async (b) => {
-				if (b.size > batas * 1024 * 1024 || !terima.includes(b.type))
-					throw new Error("BERKAS_DITOLAK");
-				return {
-					jenis,
-					...(jenis === "VIDEO" && { nama: b.name }),
-					...(await (jenis === "VIDEO" ? cuplikan(b) : kecilkan(b))),
-				};
-			}),
+		setMengunggah(true);
+		const hasil = await Promise.allSettled(berkas.map(unggah));
+		await Promise.all(
+			SEGAR.map((q) =>
+				queryClient.invalidateQueries({ queryKey: q.queryKey() }),
+			),
 		);
-		setBaca(false);
-		const media = hasil
-			.filter((x) => x.status === "fulfilled")
-			.map((x) => x.value);
-		if (media.length < berkas.length)
-			notify.error(
-				`${berkas.length - media.length} berkas dilewati. ${aturan}`,
-			);
+		setMengunggah(false);
+		const media = hasil.flatMap((x) =>
+			x.status === "fulfilled" ? [x.value] : [],
+		);
+		const gagal = hasil.flatMap((x) =>
+			x.status === "rejected" ? [x.reason as unknown] : [],
+		);
+		const ditolak = gagal.filter((x) => x instanceof BerkasDitolak).length;
+		const galat = gagal.find((x) => !(x instanceof BerkasDitolak));
+		if (ditolak) notify.error(`${ditolak} berkas dilewati. ${aturan}`);
+		if (galat) notify.error(adminErrorMessage(galat));
 		if (!media.length) return;
-		const jadi = await unggah.jalan(
-			{ media },
-			`${media.length} ${kata} ditambahkan ke galeri.`,
-		);
-		if (jadi) onSelesai?.(jadi.media);
+		notify.success(`${media.length} ${kata} ditambahkan ke galeri.`);
+		onSelesai?.(media);
 	}
 	return (
 		<>
@@ -120,10 +157,10 @@ function TombolUnggah({ jenis, onSelesai, ...tombol }) {
 			<Button
 				variant="secondary"
 				leadingIcon={ikon(UploadSimple)}
-				loading={baca || unggah.tunggu}
+				loading={mengunggah}
 				loadingLabel="Mengunggah…"
 				{...tombol}
-				onClick={() => masukan.current.click()}
+				onClick={() => masukan.current?.click()}
 			>
 				{`Unggah ${kata}`}
 			</Button>
@@ -131,7 +168,14 @@ function TombolUnggah({ jenis, onSelesai, ...tombol }) {
 	);
 }
 
-function Petak({ m, dipilih, ...tombol }) {
+function Petak({
+	m,
+	dipilih,
+	...tombol
+}: {
+	m: Media;
+	dipilih?: boolean;
+} & Omit<React.ComponentProps<"button">, "type" | "children">) {
 	return (
 		<button type="button" aria-pressed={dipilih} {...tombol}>
 			{m.url && <img src={m.url} alt="" loading="lazy" />}
@@ -149,7 +193,7 @@ function Petak({ m, dipilih, ...tombol }) {
 	);
 }
 
-const namaMedia = (m, i) =>
+const namaMedia = (m: Media, i: number) =>
 	m.nama ?? `${JENIS_MEDIA[m.jenis].label} ${i + 1}, ${tanggalSitus(m.waktu)}`;
 
 /** Memilih dari galeri. `terpilih` berisi id; `tanpa` tidak ditawarkan. Dengan maks 1, satu ketukan sudah selesai. */
@@ -162,13 +206,22 @@ export function PilihMedia({
 	tanpa = [],
 	maks,
 	onPilih,
+}: {
+	open: boolean;
+	onOpenChange: (buka: boolean) => void;
+	jenis?: JenisMedia;
+	judul: string;
+	terpilih?: readonly string[];
+	tanpa?: readonly (string | undefined)[];
+	maks: number;
+	onPilih: (media: Media[]) => void;
 }) {
 	const query = useQuery({
 		...trpc.cms.media.queryOptions(),
 		retry: false,
 		enabled: open,
 	});
-	const [ids, setIds] = React.useState(terpilih);
+	const [ids, setIds] = React.useState<readonly string[]>(terpilih);
 	const { kata } = JENIS_MEDIA[jenis];
 	React.useEffect(() => {
 		if (open) setIds(terpilih);
@@ -176,15 +229,18 @@ export function PilihMedia({
 	const semua = (query.data ?? []).filter(
 		(m) => m.jenis === jenis && !tanpa.includes(m.id),
 	);
-	const selesai = (pilih, tambahan = []) => {
+	const selesai = (
+		pilih: readonly string[],
+		tambahan: readonly Media[] = [],
+	) => {
 		onPilih(
-			pilih
-				.map((id) => [...tambahan, ...semua].find((m) => m.id === id))
-				.filter(Boolean),
+			pilih.flatMap(
+				(id) => [...tambahan, ...semua].find((m) => m.id === id) ?? [],
+			),
 		);
 		onOpenChange(false);
 	};
-	const ketuk = (id) =>
+	const ketuk = (id: string) =>
 		maks === 1
 			? selesai([id])
 			: setIds((x) =>
@@ -221,7 +277,10 @@ export function PilihMedia({
 					block
 					onSelesai={(baru) =>
 						maks === 1
-							? selesai([baru[0].id], baru)
+							? selesai(
+									baru.slice(0, 1).map((m) => m.id),
+									baru,
+								)
 							: setIds((x) => [...x, ...baru.map((m) => m.id)].slice(0, maks))
 					}
 				/>
@@ -251,9 +310,15 @@ export function PilihMedia({
 }
 
 /** Foto terpilih pada penyunting, berurutan. Yang pertama jadi sampul. */
-export function SusunFoto({ foto, ubah }) {
-	const [sunting, setSunting] = React.useState(null);
-	const f = foto[sunting];
+export function SusunFoto({
+	foto,
+	ubah,
+}: {
+	foto: Konten["foto"];
+	ubah: (foto: Konten["foto"]) => void;
+}) {
+	const [sunting, setSunting] = React.useState<number | null>(null);
+	const f = sunting === null ? undefined : foto[sunting];
 	return (
 		<>
 			<Urutkan
@@ -272,7 +337,7 @@ export function SusunFoto({ foto, ubah }) {
 							className="k-situs-buka"
 							onClick={() => setSunting(i)}
 						>
-							<img src={x.media.url} alt="" />
+							<img src={x.media.url ?? undefined} alt="" />
 							<span className="min-w-0">
 								<span className="rs-text-item block">
 									{i === 0 ? "Sampul" : `Foto ${i + 1}`}
@@ -309,7 +374,9 @@ export function SusunFoto({ foto, ubah }) {
 					setSunting(null);
 				}}
 			>
-				{f && <img src={f.media.url} alt="" className="k-poster" />}
+				{f && (
+					<img src={f.media.url ?? undefined} alt="" className="k-poster" />
+				)}
 			</LembarCatatan>
 		</>
 	);
@@ -318,10 +385,10 @@ export function SusunFoto({ foto, ubah }) {
 export function Galeri() {
 	const query = useQuery({ ...trpc.cms.media.queryOptions(), retry: false });
 	const hapus = useAksi(trpc.cms.deleteMedia, SEGAR);
-	const [jenis, setJenis] = React.useState("FOTO");
+	const [jenis, setJenis] = React.useState<JenisMedia>("FOTO");
 	const [memilih, setMemilih] = React.useState(false);
-	const [ids, setIds] = React.useState([]);
-	const [buka, setBuka] = React.useState(null);
+	const [ids, setIds] = React.useState<string[]>([]);
+	const [buka, setBuka] = React.useState<string | null>(null);
 	const [tanya, setTanya] = React.useState(false);
 	const selesai = () => {
 		setMemilih(false);
@@ -329,7 +396,7 @@ export function Galeri() {
 	};
 	useKembali(memilih, selesai);
 	if (query.isLoading) return <Skeleton className="h-64" />;
-	if (query.isError)
+	if (query.isError || !query.data)
 		return (
 			<ErrorState onRetry={() => query.refetch()} retrying={query.isFetching} />
 		);
@@ -350,7 +417,7 @@ export function Galeri() {
 							selesai();
 						}}
 						fullWidth
-						options={Object.entries(JENIS_MEDIA).map(([value, j]) => ({
+						options={entri(JENIS_MEDIA).map(([value, j]) => ({
 							value,
 							label: j.label,
 						}))}
@@ -435,7 +502,9 @@ export function Galeri() {
 				onOpenChange={(b) => !b && setBuka(null)}
 				side="right"
 				title={m?.nama ?? `Pratinjau ${kata}`}
-				description={m && `Diunggah ${m.oleh}, ${tanggalSitus(m.waktu)}`}
+				description={
+					m && `Diunggah ${m.oleh ?? "RESORA"}, ${tanggalSitus(m.waktu)}`
+				}
 				footer={
 					m &&
 					!m.dipakai.length && (

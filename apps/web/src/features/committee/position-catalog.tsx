@@ -11,10 +11,15 @@ import { Sheet } from "@resora/ui/components/sheet";
 import { Skeleton } from "@resora/ui/components/skeleton";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import * as React from "react";
+import type { AksiGeser } from "@/components/pola/geser-aksi";
 import { GeserAksi } from "@/components/pola/geser-aksi";
 import { Urutkan } from "@/components/pola/urutkan";
 import { adminErrorMessage } from "@/lib/admin-errors";
+import { entri } from "@/lib/entri";
+import type { Keluaran } from "@/lib/tipe-api";
 import { trpc } from "@/utils/trpc";
+
+type Jabatan = Keluaran["committee"]["listPositionCatalog"][number];
 
 type Scope = "ALL_COMMITTEE" | "OWN_DIVISION" | "PEER_DIVISION" | "NONE";
 
@@ -22,7 +27,9 @@ type Draft = {
 	code: string;
 	label: string;
 	evaluationScope: Scope;
-	sortOrder: string;
+	/** Kosong untuk jabatan baru: urutannya paling akhir. */
+	sortOrder?: number;
+	isActive?: boolean;
 	isNew: boolean;
 };
 
@@ -110,7 +117,7 @@ export function PositionCatalog({
 		}
 	}
 	const rows = query.data ?? [];
-	async function susun(baru) {
+	async function susun(baru: readonly Jabatan[]) {
 		setError(null);
 		try {
 			for (const [
@@ -139,7 +146,7 @@ export function PositionCatalog({
 		isActive: item.isActive,
 		isNew: false,
 	});
-	const aksiJabatan = (item) => [
+	const aksiJabatan = (item: Jabatan): AksiGeser[] => [
 		{
 			label: "Ubah",
 			icon: <PencilSimple size={18} />,
@@ -191,7 +198,7 @@ export function PositionCatalog({
 						label="Jabatan kepanitiaan"
 						className="k-jabatan"
 					>
-						{(item, i, pegangan) => (
+						{(item, _i, pegangan) => (
 							<GeserAksi items={aksiJabatan(item)} nama={item.label}>
 								<div className="k-situs-baris">
 									{canManage ? pegangan : null}
@@ -273,11 +280,14 @@ export function PositionCatalog({
 							label="Lingkup penilaian"
 							value={draft.evaluationScope}
 							onChange={(e) =>
-								setDraft({ ...draft, evaluationScope: e.target.value })
+								setDraft({
+									...draft,
+									evaluationScope: e.target.value as Scope,
+								})
 							}
-							options={Object.keys(SCOPE_LABEL).map((value) => ({
+							options={entri(SCOPE_LABEL).map(([value, label]) => ({
 								value,
-								label: SCOPE_LABEL[value],
+								label,
 							}))}
 						/>
 						{error && (

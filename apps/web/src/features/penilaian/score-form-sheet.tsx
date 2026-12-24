@@ -98,7 +98,9 @@ export function ScoreFormSheet({
 	const [confirmOpen, setConfirmOpen] = React.useState(false);
 	const [submitError, setSubmitError] = React.useState<string | null>(null);
 	// Isian di luar 0–100 ditampilkan apa adanya, tidak diubah diam-diam.
-	const [skorSalah, setSkorSalah] = React.useState({});
+	const [skorSalah, setSkorSalah] = React.useState<
+		Partial<Record<IndicatorField["key"], string>>
+	>({});
 	const [sudahCoba, setSudahCoba] = React.useState(false);
 	const draftKey = React.useMemo(() => {
 		if (!target) return null;
@@ -146,21 +148,26 @@ export function ScoreFormSheet({
 	);
 	const submitting = eventMutation.isPending || deptMutation.isPending;
 	const average =
-		(draft.commitment +
-			draft.teamwork +
-			draft.communication +
-			draft.contribution) /
-		4;
+		INDICATORS.reduce((jumlah, { key }) => jumlah + (draft[key] ?? 0), 0) /
+		INDICATORS.length;
 	const belumSah = INDICATORS.filter(
 		({ key }) => key in skorSalah || draft[key] === null,
 	);
 	function mintaKirim() {
 		if (belumSah.length === 0) return setConfirmOpen(true);
 		setSudahCoba(true);
-		document.getElementById(`score-${belumSah[0].key}`)?.focus();
+		document.getElementById(`score-${belumSah[0]?.key}`)?.focus();
 	}
 	async function handleConfirmSubmit() {
-		if (!target) return;
+		const { commitment, teamwork, communication, contribution } = draft;
+		if (
+			!target ||
+			commitment === null ||
+			teamwork === null ||
+			communication === null ||
+			contribution === null
+		)
+			return;
 		setSubmitError(null);
 		const trimmedComment = draft.comment.trim();
 		try {
@@ -169,10 +176,10 @@ export function ScoreFormSheet({
 					evaluationPeriodId: target.evaluationPeriodId,
 					periodEventId: target.periodEventId,
 					targetUserId: target.targetUserId,
-					commitment: draft.commitment,
-					teamwork: draft.teamwork,
-					communication: draft.communication,
-					contribution: draft.contribution,
+					commitment,
+					teamwork,
+					communication,
+					contribution,
 					comment: trimmedComment || undefined,
 				});
 			} else {
@@ -180,10 +187,10 @@ export function ScoreFormSheet({
 					evaluationPeriodId: target.evaluationPeriodId,
 					quarterNumber: target.quarterNumber,
 					targetUserId: target.targetUserId,
-					commitment: draft.commitment,
-					teamwork: draft.teamwork,
-					communication: draft.communication,
-					contribution: draft.contribution,
+					commitment,
+					teamwork,
+					communication,
+					contribution,
 					comment: trimmedComment || undefined,
 				});
 			}
@@ -316,9 +323,10 @@ export function ScoreFormSheet({
 										String(draft[indicator.key] ?? "")
 									}
 									error={
-										(indicator.key in skorSalah ||
-											(sudahCoba && draft[indicator.key] === null)) &&
-										"Isi angka 0–100."
+										indicator.key in skorSalah ||
+										(sudahCoba && draft[indicator.key] === null)
+											? "Isi angka 0–100."
+											: undefined
 									}
 									onFocus={(e) => e.target.select()}
 									onChange={(e) => {

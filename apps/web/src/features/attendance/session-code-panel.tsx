@@ -22,13 +22,16 @@ import { trpc } from "@/utils/trpc";
 
 type Channel = "SR" | "DT";
 
-const STATE_LABEL = {
+const STATE_LABEL: Record<
+	string,
+	{ label: string; tone: keyof typeof TONE_DOT }
+> = {
 	ACTIVE: { label: "Sesi aktif", tone: "success" },
 	INACTIVE: { label: "Belum dimulai", tone: "neutral" },
 	NONE: { label: "Belum dimulai", tone: "neutral" },
 	REVOKED: { label: "QR dijeda", tone: "danger" },
 	EXPIRED: { label: "Kedaluwarsa", tone: "warning" },
-} as const;
+};
 
 const TONE_DOT = {
 	success: "bg-[var(--rs-success-ink)]",

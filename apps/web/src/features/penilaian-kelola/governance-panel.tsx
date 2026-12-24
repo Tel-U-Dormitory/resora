@@ -28,7 +28,6 @@ import { trpc } from "@/utils/trpc";
 
 export interface GovernancePanelProps {
 	evaluationPeriodId: string;
-	periodName: string;
 	isLocked: boolean;
 	isRevising: boolean;
 	/** Tanggal selesai periode sudah lewat (WIB). */
@@ -54,11 +53,11 @@ interface CorrectableTarget {
 	contribution: number;
 }
 
-const skorTidakSah = (teks) => !/^\d{1,3}$/.test(teks) || Number(teks) > 100;
+const salahSkor = (teks: string) =>
+	!/^\d{1,3}$/.test(teks) || Number(teks) > 100 ? "Isi 0–100." : undefined;
 
 export function GovernancePanel({
 	evaluationPeriodId,
-	periodName,
 	isLocked,
 	isRevising,
 	hasEnded,
@@ -144,9 +143,7 @@ export function GovernancePanel({
 			notify.error("Isi alasan koreksi minimal 3 karakter.");
 			return;
 		}
-		if (
-			[commitment, teamwork, communication, contribution].some(skorTidakSah)
-		) {
+		if ([commitment, teamwork, communication, contribution].some(salahSkor)) {
 			notify.error("Isi setiap skor dengan angka 0–100.");
 			return;
 		}
@@ -170,7 +167,7 @@ export function GovernancePanel({
 		}
 	}
 	const correctable = correctableQuery.data;
-	const aksiSkor = (item) => [
+	const aksiSkor = (item: CorrectableTarget) => [
 		{
 			label: "Koreksi skor",
 			pendek: "Koreksi",
@@ -399,7 +396,7 @@ export function GovernancePanel({
 							min={0}
 							max={100}
 							value={commitment}
-							error={skorTidakSah(commitment) && "Isi 0–100."}
+							error={salahSkor(commitment)}
 							onChange={(e) => setCommitment(e.target.value)}
 						/>
 						<TextField
@@ -410,7 +407,7 @@ export function GovernancePanel({
 							min={0}
 							max={100}
 							value={teamwork}
-							error={skorTidakSah(teamwork) && "Isi 0–100."}
+							error={salahSkor(teamwork)}
 							onChange={(e) => setTeamwork(e.target.value)}
 						/>
 						<TextField
@@ -421,7 +418,7 @@ export function GovernancePanel({
 							min={0}
 							max={100}
 							value={communication}
-							error={skorTidakSah(communication) && "Isi 0–100."}
+							error={salahSkor(communication)}
 							onChange={(e) => setCommunication(e.target.value)}
 						/>
 						<TextField
@@ -432,7 +429,7 @@ export function GovernancePanel({
 							min={0}
 							max={100}
 							value={contribution}
-							error={skorTidakSah(contribution) && "Isi 0–100."}
+							error={salahSkor(contribution)}
 							onChange={(e) => setContribution(e.target.value)}
 						/>
 					</div>

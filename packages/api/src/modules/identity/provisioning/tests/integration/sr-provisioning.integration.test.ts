@@ -335,6 +335,8 @@ async function rejected(operation: Promise<unknown>, code: string) {
 					password: temporary,
 				}),
 			).toBe(true);
+			// CSV hanya membuat akun; periode menjabat diberikan admin sesudahnya.
+			await assignSyntheticSrTenure(db, [identity.id]);
 			const login = await fetch(`${base}/api/auth/sign-in/username`, {
 				method: "POST",
 				headers: {

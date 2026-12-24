@@ -1,5 +1,6 @@
 "use client";
 
+import type { Icon } from "@phosphor-icons/react";
 import {
 	CaretRight,
 	Monitor,
@@ -31,7 +32,12 @@ export function AccountSheet({ open, onOpenChange }: AccountSheetProps) {
 	const { theme, setTheme } = useThemeSettings();
 	const [qrOpen, setQrOpen] = React.useState(false);
 	const [logoutOpen, setLogoutOpen] = React.useState(false);
-	const baris = (Ikon, label, onClick, bahaya) => (
+	const baris = (
+		Ikon: Icon,
+		label: string,
+		onClick: () => void,
+		bahaya?: boolean,
+	) => (
 		<button
 			type="button"
 			onClick={onClick}

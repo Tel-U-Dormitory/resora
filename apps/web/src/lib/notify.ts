@@ -1,4 +1,5 @@
 import { RS_DURATION_MS } from "@resora/ui/motion";
+import type * as React from "react";
 import { type ExternalToast, toast } from "sonner";
 
 export type NotifyOptions = ExternalToast;
@@ -25,26 +26,26 @@ function withDuration(options?: NotifyOptions): NotifyOptions {
  * Auto-dismisses after 10 s by default, or 20 s when an `action` button is provided.
  */
 export const notify = {
-	info(message, options) {
+	info(message: React.ReactNode, options?: NotifyOptions) {
 		return toast.info(message, withDuration(options));
 	},
-	success(message, options) {
+	success(message: React.ReactNode, options?: NotifyOptions) {
 		// Kabar berhasil cukup sebentar: di HP letaknya menutupi tombol kembali.
 		return toast.success(
 			message,
 			withDuration(options?.action ? options : { duration: 4000, ...options }),
 		);
 	},
-	warning(message, options) {
+	warning(message: React.ReactNode, options?: NotifyOptions) {
 		return toast.warning(message, withDuration(options));
 	},
-	error(message, options) {
+	error(message: React.ReactNode, options?: NotifyOptions) {
 		return toast.error(message, withDuration(options));
 	},
-	message(message, options) {
+	message(message: React.ReactNode, options?: NotifyOptions) {
 		return toast(message, withDuration(options));
 	},
-	loading(message, options) {
+	loading(message: React.ReactNode, options?: NotifyOptions) {
 		return toast.loading(message, options);
 	},
 	promise: toast.promise,

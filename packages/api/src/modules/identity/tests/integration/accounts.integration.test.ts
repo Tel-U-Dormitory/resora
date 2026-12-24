@@ -1,4 +1,7 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { createAuth } from "@resora/auth";
+import { handlePasswordChangeRequest } from "@resora/auth/password-change-request";
+import { account } from "@resora/db/schema/auth";
 import {
 	openScenario,
 	photo,
@@ -84,6 +87,64 @@ describe.skipIf(!TEST_DB_URL)("Akun di database uji", () => {
 		expect(
 			(await admin().listAccounts({ actor: "DT" })).accounts[0]?.buildingCode,
 		).toBe("B");
+	});
+
+	test("anggota DT bisa mengganti password sementaranya sendiri", async () => {
+		const userId = s.ids.dt;
+		const username = (await s.as("dt").identity.myProfile()).username;
+		await s.db.insert(account).values({
+			id: `${userId}-credential`,
+			accountId: userId,
+			providerId: "credential",
+			userId,
+		});
+		const { temporaryPassword } = await admin().resetAccountPassword({
+			userId,
+		});
+		const auth = createAuth(s.authConfig, s.db);
+		const kirim = (path: string, body: object, cookie = "") => {
+			const request = new Request(
+				`${s.authConfig.BETTER_AUTH_URL}/api/auth/${path}`,
+				{
+					method: "POST",
+					headers: {
+						origin: s.authConfig.CORS_ORIGIN,
+						"content-type": "application/json",
+						cookie,
+					},
+					body: JSON.stringify(body),
+				},
+			);
+			return path === "change-password"
+				? handlePasswordChangeRequest(s.authConfig, s.db, request)
+				: auth.handler(request);
+		};
+		const masuk = await kirim("sign-in/username", {
+			username,
+			password: temporaryPassword,
+		});
+		expect(masuk.status).toBe(200);
+		const cookie = masuk.headers
+			.getSetCookie()
+			.map((value) => value.split(";")[0])
+			.join("; ");
+		const ganti = (currentPassword: string) =>
+			kirim(
+				"change-password",
+				{ currentPassword, newPassword: "SandiBaruUji2026" },
+				cookie,
+			);
+		const salah = await ganti("SandiKeliru2026");
+		expect(await salah.json()).toMatchObject({ code: "INVALID_PASSWORD" });
+		expect((await ganti(temporaryPassword)).status).toBe(200);
+		expect(
+			(
+				await kirim("sign-in/username", {
+					username,
+					password: "SandiBaruUji2026",
+				})
+			).status,
+		).toBe(200);
 	});
 
 	test("perubahan dari layar lama ditolak", async () => {

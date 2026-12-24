@@ -1,9 +1,33 @@
 "use client";
 
+import type { Icon } from "@phosphor-icons/react";
 import { EnvelopeSimple, Megaphone } from "@phosphor-icons/react";
+import type { BroadcastChannel } from "@resora/api/modules/broadcast/broadcast.contracts";
+import type { PermissionKey } from "@/lib/rbac";
+import type { Keluaran } from "@/lib/tipe-api";
+
+export type KabarTerbit = Keluaran["broadcast"]["list"]["items"][number];
+
+export interface Kanal {
+	jenis: BroadcastChannel;
+	dasar: string;
+	judul: string;
+	sebut: string;
+	Ikon: Icon;
+	gambar: string;
+	baca: PermissionKey;
+	kelola: PermissionKey;
+	penerima: string;
+	asal: string;
+	buat: string;
+	kirim: string;
+	terkirim: string;
+	kosong: string;
+	ajakan: string;
+}
 
 /** Beda kedua kanal. `sebut` dipakai di tengah kalimat. */
-export const KANAL = {
+export const KANAL: Record<BroadcastChannel, Kanal> = {
 	INBOX: {
 		jenis: "INBOX",
 		dasar: "/inbox",

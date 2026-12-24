@@ -134,7 +134,7 @@ export function MissingScoresCard({
 			notify.error(kelolaErrorMessage(error));
 		}
 	}
-	const aksiKosong = (row) => [
+	const aksiKosong = (row: Parameters<typeof open>[0]) => [
 		{
 			label: "Isi nilai",
 			icon: <NotePencil size={18} />,

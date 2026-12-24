@@ -26,7 +26,7 @@ export interface HeroPanelProps
 	/** Angka ringkas (maks. 3). */
 	chips?: readonly HeroChip[];
 	/** Angka utama di dalam panel, paling banyak tiga. */
-	stats?: readonly HeroStat[];
+	stats?: readonly HeroStat[] | null;
 	/** Tombol `Button variant="secondary"` (putih di atas merah). Maks. 2. */
 	actions?: React.ReactNode;
 	/** Aksi tambahan: menu ⋯ di mobile, tombol berlabel di desktop (≥ md). */

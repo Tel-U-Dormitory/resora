@@ -1,5 +1,6 @@
 "use client";
 
+import type { Icon } from "@phosphor-icons/react";
 import {
 	Check,
 	ClipboardText,
@@ -22,6 +23,7 @@ import { ListRow } from "@resora/ui/components/list-row";
 import { Segmented } from "@resora/ui/components/segmented";
 import { Sheet } from "@resora/ui/components/sheet";
 import { SkeletonRow } from "@resora/ui/components/skeleton";
+import type { StatusDotProps } from "@resora/ui/components/status-dot";
 import { StatusDot } from "@resora/ui/components/status-dot";
 import {
 	Table,
@@ -33,10 +35,12 @@ import {
 } from "@resora/ui/components/table";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import * as React from "react";
+import type { AksiGeser } from "@/components/pola/geser-aksi";
 import { GeserAksi } from "@/components/pola/geser-aksi";
 import { IsiModul } from "@/components/pola/isi-modul";
 import { IsiCadangan } from "@/components/pola/lapor";
 import { useAccess } from "@/components/providers";
+import type { ManualCategory } from "@/features/attendance/public";
 import {
 	CATEGORY_5K_OPTIONS,
 	formatExcuseKindLabel,
@@ -52,7 +56,17 @@ import { downloadCsv } from "@/lib/download";
 import { useRouter } from "@/lib/navigasi";
 import { notify } from "@/lib/notify";
 import { hasPermission } from "@/lib/rbac";
+import type { Keluaran } from "@/lib/tipe-api";
 import { trpc } from "@/utils/trpc";
+
+type PesertaKegiatan = Keluaran["attendance"]["recap"]["participants"][number];
+
+interface Koreksi {
+	attendanceId: string;
+	name: string;
+	/** Jam WIB, "HH:mm". */
+	time: string;
+}
 
 const AUDIT_LABEL = {
 	MANUAL_CREATED: "Dicatat manual",
@@ -60,7 +74,15 @@ const AUDIT_LABEL = {
 };
 
 /** Isi satu kegiatan: ringkasan, kode sesi, penilaian, kehadiran, dan izin sesuai hak akunnya. */
-export function IsiKegiatan({ eventId, onNama, tutup }) {
+export function IsiKegiatan({
+	eventId,
+	onNama,
+	tutup,
+}: {
+	eventId: string;
+	onNama?: (nama: string) => void;
+	tutup: () => void;
+}) {
 	const router = useRouter();
 	const { access } = useAccess();
 	const canManageManual = hasPermission(access, "events.manual_attendance");
@@ -70,22 +92,27 @@ export function IsiKegiatan({ eventId, onNama, tutup }) {
 	const [tab, setTab] = React.useState("kehadiran");
 	const [manualOpen, setManualOpen] = React.useState(false);
 	const [manualUserId, setManualUserId] = React.useState("");
-	const [manualName, setManualName] = React.useState(null);
-	const [manualCategory, setManualCategory] = React.useState("PRESENT");
+	const [manualName, setManualName] = React.useState<string | null>(null);
+	const [manualCategory, setManualCategory] =
+		React.useState<ManualCategory>("PRESENT");
 	const [manualTime, setManualTime] = React.useState("");
-	const [manual5k, setManual5k] = React.useState(CATEGORY_5K_OPTIONS[0]);
-	const [manualError, setManualError] = React.useState(null);
+	const [manual5k, setManual5k] = React.useState<string>(
+		CATEGORY_5K_OPTIONS[0],
+	);
+	const [manualError, setManualError] = React.useState<string | null>(null);
 	const [manualReason, setManualReason] = React.useState("");
 	const queryClient = useQueryClient();
 	const [exporting, setExporting] = React.useState(false);
-	const [correct, setCorrect] = React.useState(null);
+	const [correct, setCorrect] = React.useState<Koreksi | null>(null);
 	const [correctReason, setCorrectReason] = React.useState("");
-	const [correctError, setCorrectError] = React.useState(null);
+	const [correctError, setCorrectError] = React.useState<string | null>(null);
 	const correctMutation = useMutation(
 		trpc.attendance.manualCorrect.mutationOptions(),
 	);
-	const [auditUserId, setAuditUserId] = React.useState(null);
-	const [selectedExcuseId, setSelectedExcuseId] = React.useState(null);
+	const [auditUserId, setAuditUserId] = React.useState<string | null>(null);
+	const [selectedExcuseId, setSelectedExcuseId] = React.useState<string | null>(
+		null,
+	);
 	const [reviewNote, setReviewNote] = React.useState("");
 	const detailQuery = useQuery({
 		...trpc.attendance.detail.queryOptions({ eventId }),
@@ -141,7 +168,7 @@ export function IsiKegiatan({ eventId, onNama, tutup }) {
 		setManual5k(CATEGORY_5K_OPTIONS[0]);
 		setManualError(null);
 	}
-	async function handleManualSubmit(e) {
+	async function handleManualSubmit(e: React.FormEvent) {
 		e.preventDefault();
 		setManualError(null);
 		if (!manualUserId.trim() || manualReason.trim().length < 3) {
@@ -196,7 +223,7 @@ export function IsiKegiatan({ eventId, onNama, tutup }) {
 			setExporting(false);
 		}
 	}
-	async function handleCorrectSubmit(e) {
+	async function handleCorrectSubmit(e: React.FormEvent) {
 		e.preventDefault();
 		if (!correct) return;
 		setCorrectError(null);
@@ -226,7 +253,7 @@ export function IsiKegiatan({ eventId, onNama, tutup }) {
 		void recapQuery.refetch();
 		void queryClient.invalidateQueries({ queryKey: [["attendance"]] });
 	}
-	async function handleReviewDecision(decision) {
+	async function handleReviewDecision(decision: "APPROVED" | "REJECTED") {
 		if (!selectedExcuseId) return;
 		try {
 			await reviewExcuseMutation.mutateAsync({
@@ -270,6 +297,7 @@ export function IsiKegiatan({ eventId, onNama, tutup }) {
 		: "";
 	const berlangsung =
 		eventData?.status === "PUBLISHED" &&
+		eventStart !== null &&
 		eventStart <= new Date() &&
 		new Date() <= (eventEnd ?? eventStart);
 	const bisaUbah = Boolean(
@@ -281,7 +309,7 @@ export function IsiKegiatan({ eventId, onNama, tutup }) {
 		eventData?.status === "PUBLISHED" &&
 		hasPermission(access, "attendance.scan");
 	const bukaUbah = () => router.push(`/kegiatan/${eventId}/ubah`);
-	const ikon = (Ikon) => <Ikon size={18} weight="bold" />;
+	const ikon = (Ikon: Icon) => <Ikon size={18} weight="bold" />;
 	const aksi = [
 		bisaScan && {
 			label: "Scan hadir",
@@ -308,8 +336,8 @@ export function IsiKegiatan({ eventId, onNama, tutup }) {
 			diMenu: true,
 			onClick: () => void handleExport(),
 		},
-	].filter(Boolean);
-	const status = !eventData
+	];
+	const status: Pick<StatusDotProps, "tone" | "label"> | null = !eventData
 		? null
 		: eventData.status === "CLOSED"
 			? { tone: "neutral", label: "Selesai" }
@@ -319,8 +347,11 @@ export function IsiKegiatan({ eventId, onNama, tutup }) {
 					? { tone: "success", label: "Sedang berlangsung" }
 					: { tone: "info", label: "Aktif" };
 	// Aksi per peserta untuk menu ⋯ (HP & desktop).
-	const participantActions = (participant) => [
-		...(participant.attendanceId
+	const participantActions = ({
+		attendanceId,
+		...participant
+	}: PesertaKegiatan): AksiGeser[] => [
+		...(attendanceId
 			? [
 					{
 						label: "Koreksi jam hadir",
@@ -331,7 +362,7 @@ export function IsiKegiatan({ eventId, onNama, tutup }) {
 								? new Date(participant.attendanceAt)
 								: null;
 							setCorrect({
-								attendanceId: participant.attendanceId,
+								attendanceId,
 								name: participant.name,
 								time: at
 									? at.toLocaleTimeString("en-GB", {
@@ -362,7 +393,7 @@ export function IsiKegiatan({ eventId, onNama, tutup }) {
 			},
 		},
 	];
-	if (!eventData)
+	if (!eventData || !eventStart || !status)
 		return (
 			<IsiCadangan
 				query={detailQuery}
@@ -835,10 +866,10 @@ export function IsiKegiatan({ eventId, onNama, tutup }) {
 									Bukti
 								</span>
 								<div className="grid grid-cols-2 gap-2">
-									{excuseDetailQuery.data.media.map((m, i) => (
+									{excuseDetailQuery.data?.media.map((m, i) => (
 										<a
 											key={m.id}
-											href={m.url}
+											href={m.url ?? undefined}
 											target="_blank"
 											rel="noreferrer"
 											aria-label={`Buka bukti ${i + 1}`}
@@ -846,14 +877,14 @@ export function IsiKegiatan({ eventId, onNama, tutup }) {
 										>
 											{m.mediaKind === "VIDEO" ? (
 												<video
-													src={m.url}
+													src={m.url ?? undefined}
 													muted
 													playsInline
 													className="aspect-square w-full object-cover"
 												/>
 											) : (
 												<img
-													src={m.url}
+													src={m.url ?? undefined}
 													alt={`Bukti izin ${i + 1}`}
 													loading="lazy"
 													className="aspect-square w-full object-cover"

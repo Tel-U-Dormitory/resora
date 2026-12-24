@@ -294,7 +294,10 @@ export function OwnRecapPanel({
 		? events
 		: events.slice(0, EVENT_PREVIEW_LIMIT);
 	const quarters = recap.detailed.departmentQuarters;
-	const aspects = [
+	const aspects: {
+		label: string;
+		pick: (q: (typeof quarters)[number]) => number | null;
+	}[] = [
 		{ label: "Komitmen", pick: (q) => q.commitment },
 		{ label: "Teamwork", pick: (q) => q.teamwork },
 		{

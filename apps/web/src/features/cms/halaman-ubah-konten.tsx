@@ -1,5 +1,6 @@
 "use client";
 
+import type { Icon } from "@phosphor-icons/react";
 import { Plus, Warning, X } from "@phosphor-icons/react";
 import { Button } from "@resora/ui/components/button";
 import { Card } from "@resora/ui/components/card";
@@ -21,27 +22,32 @@ import {
 } from "@/components/pola/lapor";
 import { Urutkan } from "@/components/pola/urutkan";
 import { RouteGuard } from "@/components/route-guard";
+import type { Media } from "@/features/cms/bagian";
 import {
 	alamatKonten,
+	type IsiKonten,
 	JENIS,
+	type JenisKonten,
+	type Konten,
 	kurang,
 	Pratinjau,
 	STATUS,
 	useJagaKeluar,
 } from "@/features/cms/bagian";
 import { PilihMedia, SusunFoto } from "@/features/cms/media";
+import { entri } from "@/lib/entri";
 import { perute } from "@/lib/navigasi";
 import { trpc } from "@/utils/trpc";
 
 const DASAR = "/cms";
 
-const ikon = (Ikon) => <Ikon size={18} weight="bold" />;
+const ikon = (Ikon: Icon) => <Ikon size={18} weight="bold" />;
 
 const MAKS_FOTO = 10;
 
 const MAKS_VIDEO = 3;
 
-const KOSONG = {
+const KOSONG: IsiKonten = {
 	jenis: "BERITA",
 	judul: "",
 	ringkasan: "",
@@ -51,39 +57,44 @@ const KOSONG = {
 	mulai: null,
 };
 
-const PILIHAN_JENIS = Object.entries(JENIS)
+const PILIHAN_JENIS = entri(JENIS)
 	.filter(([v]) => v !== "KEGIATAN")
 	.map(([value, j]) => ({ value, label: j.label }));
 
-const kodeYoutube = (teks) =>
+const kodeYoutube = (teks: string) =>
 	teks
 		.trim()
 		.match(
 			/(?:youtu\.be\/|[?&]v=|\/shorts\/|\/embed\/|\/live\/)([\w-]{11})(?![\w-])/,
 		)?.[1] ?? null;
 
-const potongWaktu = (waktu) =>
+const potongWaktu = (waktu: string | null) =>
 	waktu ? new Date(new Date(waktu).getTime() + 7 * 3600000).toISOString() : "";
 
-function Penyunting({ lama, jenis }) {
+function Penyunting({ lama, jenis }: { lama?: Konten; jenis: JenisKonten }) {
 	const lebar = useLebar();
 	const awal = React.useMemo(
-		() =>
-			Object.fromEntries(
-				Object.keys(KOSONG).map((x) => [
-					x,
-					lama?.[x] ?? { ...KOSONG, jenis }[x],
-				]),
-			),
+		(): IsiKonten =>
+			lama
+				? {
+						jenis: lama.jenis,
+						judul: lama.judul,
+						ringkasan: lama.ringkasan,
+						isi: lama.isi,
+						foto: lama.foto,
+						video: lama.video,
+						mulai: lama.mulai,
+					}
+				: { ...KOSONG, jenis },
 		[],
 	);
 	const [k, setK] = React.useState(awal);
-	const [lihat, setLihat] = React.useState("ISIAN");
-	const [pilih, setPilih] = React.useState(null);
+	const [lihat, setLihat] = React.useState<"ISIAN" | "HASIL">("ISIAN");
+	const [pilih, setPilih] = React.useState<Media["jenis"] | null>(null);
 	const [tanya, setTanya] = React.useState(false);
 	const [salah, setSalah] = React.useState(false);
 	const [tautan, setTautan] = React.useState("");
-	const [salahTautan, setSalahTautan] = React.useState(null);
+	const [salahTautan, setSalahTautan] = React.useState<string>();
 	const simpan = useAksi(trpc.cms.saveContent, [
 		trpc.cms.contents,
 		trpc.cms.media,
@@ -95,28 +106,31 @@ function Penyunting({ lama, jenis }) {
 	const kembali = () => perute.kembaliKe(tujuan);
 	const jaga = useJagaKeluar(kotor, kembali);
 	const terbit = lama?.status === "TERBIT";
-	const ubah = (isi) => setK((x) => ({ ...x, ...isi }));
-	const teks = (nama) => (e) => ubah({ [nama]: e.target.value });
+	const ubah = (isi: Partial<IsiKonten>) => setK((x) => ({ ...x, ...isi }));
+	const teks =
+		(nama: "judul" | "ringkasan" | "isi") =>
+		(e: { target: { value: string } }) =>
+			ubah({ [nama]: e.target.value });
 	const belum = kurang(k);
-	const wajib = (nama, pesan) =>
+	const wajib = <P,>(nama: (typeof belum)[number], pesan: P) =>
 		salah && belum.includes(nama) ? pesan : undefined;
 	const [hari, jam] = [
 		potongWaktu(k.mulai).slice(0, 10),
 		potongWaktu(k.mulai).slice(11, 16) || "08:00",
 	];
-	const waktu = (tanggal, pukul) =>
+	const waktu = (tanggal: string, pukul: string) =>
 		ubah({
 			mulai: tanggal
 				? new Date(`${tanggal}T${pukul || "08:00"}:00+07:00`).toISOString()
 				: null,
 		});
-	async function kirim(tampil) {
+	async function kirim(tampil: boolean) {
 		const hasil = await simpan.jalan(
 			{
 				id: lama?.id,
 				...k,
 				judul: k.judul.trim(),
-				foto: k.foto.map((f) => ({ ...f, media: f.media.id })),
+				foto: k.foto.map((f) => ({ alt: f.alt, media: f.media.id })),
 				video: k.video.map((v) => ({ ...v, media: v.media?.id ?? null })),
 				terbit: tampil,
 			},
@@ -135,13 +149,13 @@ function Penyunting({ lama, jenis }) {
 		else perute.gantiHalaman(`${dasar}/${hasil.id}`);
 	}
 	/** Menjalankan `lanjut` bila isian lengkap; kalau belum, menunjukkan yang kurang. */
-	function periksa(lanjut) {
+	function periksa(lanjut: () => void) {
 		if (!belum.length) return lanjut();
 		setSalah(true);
 		setLihat("ISIAN");
 		window.scrollTo({ top: 0, behavior: "smooth" });
 	}
-	const ubahVideo = (i, isi) =>
+	const ubahVideo = (i: number, isi: Partial<IsiKonten["video"][number]>) =>
 		ubah({ video: k.video.map((v, n) => (n === i ? { ...v, ...isi } : v)) });
 	function tambahVideo() {
 		const kode = kodeYoutube(tautan);
@@ -153,7 +167,7 @@ function Penyunting({ lama, jenis }) {
 			);
 		ubah({ video: [...k.video, { kode, media: null, judul: "", ket: "" }] });
 		setTautan("");
-		setSalahTautan(null);
+		setSalahTautan(undefined);
 	}
 	const ukuran = lebar ? "sm" : "md";
 	const aksi = (
@@ -289,7 +303,7 @@ function Penyunting({ lama, jenis }) {
 					{k.video.length > 0 && (
 						<Urutkan
 							items={k.video}
-							kunci={(v) => v.kode ?? v.media.id}
+							kunci={(v) => v.kode ?? v.media?.id ?? ""}
 							nama={(_, i) => `Video ${i + 1}`}
 							onUbah={(video) => ubah({ video })}
 							label="Video kegiatan"
@@ -300,7 +314,7 @@ function Penyunting({ lama, jenis }) {
 									<div className="k-situs-baris">
 										{pegangan}
 										<p className="rs-text-support k-tautan-kiri min-w-0 flex-1">
-											{v.kode ? `YouTube: ${v.kode}` : v.media.nama}
+											{v.kode ? `YouTube: ${v.kode}` : v.media?.nama}
 										</p>
 										<button
 											type="button"
@@ -345,7 +359,7 @@ function Penyunting({ lama, jenis }) {
 								error={salahTautan}
 								onChange={(e) => {
 									setTautan(e.target.value);
-									setSalahTautan(null);
+									setSalahTautan(undefined);
 								}}
 								onKeyDown={(e) => {
 									if (e.key === "Enter") {
@@ -415,6 +429,7 @@ function Penyunting({ lama, jenis }) {
 					{lihat === "ISIAN" ? isian : pratinjau}
 					<div className="k-situs-ruang" aria-hidden="true" />
 					{createPortal(
+						// biome-ignore lint/a11y/useSemanticElements: elemen bawaan membawa gaya dan perilaku lain; tampilan harus sama dengan desain
 						<div
 							className="k-bilah-aksi k-lapis"
 							role="group"
@@ -452,6 +467,7 @@ function Penyunting({ lama, jenis }) {
 				maks={1}
 				tanpa={k.video.map((v) => v.media?.id)}
 				onPilih={([m]) =>
+					m &&
 					ubah({
 						video: [...k.video, { kode: null, media: m, judul: "", ket: "" }],
 					})
@@ -475,9 +491,15 @@ function Penyunting({ lama, jenis }) {
 	);
 }
 
+/** Alamat untuk menulis dari nol, beserta jenis awalnya. */
+const KONTEN_BARU: Record<string, JenisKonten | undefined> = {
+	baru: "BERITA",
+	"kegiatan-baru": "KEGIATAN",
+};
+
 function UbahKonten() {
-	const { id } = useParams();
-	const baru = { baru: "BERITA", "kegiatan-baru": "KEGIATAN" }[id];
+	const { id } = useParams<{ id: string }>();
+	const baru = KONTEN_BARU[id];
 	const query = useQuery({
 		...trpc.cms.contents.queryOptions(),
 		retry: false,
@@ -485,7 +507,7 @@ function UbahKonten() {
 	});
 	const lama = query.data?.find((k) => k.id === id);
 	return baru || lama ? (
-		<Penyunting key={id} lama={lama} jenis={baru} />
+		<Penyunting key={id} lama={lama} jenis={baru ?? KOSONG.jenis} />
 	) : (
 		<IsiCadangan
 			query={query}

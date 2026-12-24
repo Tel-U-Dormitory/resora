@@ -1,6 +1,7 @@
 "use client";
 
 import { IdentificationCard, ImageSquare } from "@phosphor-icons/react";
+import type { ViolationType } from "@resora/api/modules/violations/violations.contracts";
 import { Button } from "@resora/ui/components/button";
 import { DateField } from "@resora/ui/components/date-time-field";
 import {
@@ -9,12 +10,31 @@ import {
 	TextField,
 } from "@resora/ui/components/field";
 import { Sheet } from "@resora/ui/components/sheet";
+import { useQuery } from "@tanstack/react-query";
 import * as React from "react";
-import { PILIHAN_GEDUNG, PilihanPil, useAksi } from "@/components/pola/lapor";
+import {
+	kecilkan,
+	PILIHAN_GEDUNG,
+	PilihanPil,
+	useAksi,
+} from "@/components/pola/lapor";
 import { useAccess } from "@/components/providers";
+import type { Laporan } from "@/features/violations/jenis";
 import { PILIHAN_JENIS } from "@/features/violations/jenis";
 import { tanggalWib } from "@/lib/tanggal";
 import { trpc } from "@/utils/trpc";
+
+interface Isian {
+	jenis: ViolationType | "";
+	nim: string;
+	nama: string;
+	gedung: string;
+	tanggal: string;
+	kronologi: string;
+	/** Foto baru. Saat mengubah, `undefined` berarti foto lama dipertahankan. */
+	ktm: string | null | undefined;
+}
+type Salah = Partial<Record<keyof Isian | "alasan", string>>;
 
 /** `semua` dipakai untuk mengenali NIM yang sudah pernah tercatat. */
 export function FormulirPelanggaran({
@@ -23,10 +43,16 @@ export function FormulirPelanggaran({
 	lama,
 	semua,
 	onSelesai,
+}: {
+	open: boolean;
+	onOpenChange: (buka: boolean) => void;
+	lama: Laporan | null;
+	semua: readonly Laporan[];
+	onSelesai: (id: string) => void;
 }) {
 	const { access } = useAccess();
 	const gedungku = access.session?.buildingCode ?? "";
-	const awal = () =>
+	const awal = (): Isian =>
 		lama
 			? {
 					jenis: lama.jenis,
@@ -35,7 +61,7 @@ export function FormulirPelanggaran({
 					gedung: lama.gedung,
 					tanggal: lama.tanggal,
 					kronologi: lama.kronologi,
-					ktm: lama.ktm,
+					ktm: undefined,
 				}
 			: {
 					jenis: "",
@@ -49,11 +75,27 @@ export function FormulirPelanggaran({
 	const [nilai, setNilai] = React.useState(awal);
 	const [gedungLain, setGedungLain] = React.useState(false);
 	const [alasan, setAlasan] = React.useState("");
-	const [salah, setSalah] = React.useState({});
-	const [galat, setGalat] = React.useState(null);
-	const simpan = useAksi(trpc.pelanggaran.simpan, [trpc.violations.list], {
-		onGalat: setGalat,
+	const [salah, setSalah] = React.useState<Salah>({});
+	const [galat, setGalat] = React.useState<string | null>(null);
+	const data = [trpc.violations.list, trpc.violations.detail];
+	const lapor = useAksi(trpc.violations.create, data, { onGalat: setGalat });
+	const perbarui = useAksi(trpc.violations.update, data, { onGalat: setGalat });
+	const masukan = React.useRef<HTMLInputElement>(null);
+	const fotoLama = useQuery({
+		...trpc.violations.detail.queryOptions({ id: lama?.id ?? "" }),
+		enabled: open && Boolean(lama),
 	});
+	const ktm = nilai.ktm === undefined ? fotoLama.data?.ktm : nilai.ktm;
+	async function pilihFoto(berkas: File) {
+		try {
+			ubah("ktm", (await kecilkan(berkas)).url);
+		} catch {
+			setSalah((s) => ({
+				...s,
+				ktm: "Fotonya nggak kebaca. Pakai JPG, PNG, atau WebP, ya.",
+			}));
+		}
+	}
 	React.useEffect(() => {
 		if (!open) return;
 		setNilai(awal());
@@ -62,7 +104,7 @@ export function FormulirPelanggaran({
 		setSalah({});
 		setGalat(null);
 	}, [open]);
-	const ubah = (kunci, isi) => {
+	const ubah = <K extends keyof Isian>(kunci: K, isi: Isian[K]) => {
 		setNilai((n) => ({ ...n, [kunci]: isi }));
 		setSalah((s) => ({ ...s, [kunci]: undefined }));
 	};
@@ -72,9 +114,10 @@ export function FormulirPelanggaran({
 					(p) => !p.dihapus && p.nim === nilai.nim && p.id !== lama?.id,
 				)
 			: [];
-	async function kirim(event) {
+	const [tercatat] = pernah;
+	async function kirim(event: React.FormEvent) {
 		event.preventDefault();
-		const temuan = {};
+		const temuan: Salah = {};
 		if (!nilai.jenis) temuan.jenis = "Pilih jenis pelanggarannya.";
 		if (!/^\d{8,15}$/.test(nilai.nim))
 			temuan.nim = "Isi NIM, 8 sampai 15 angka.";
@@ -85,11 +128,11 @@ export function FormulirPelanggaran({
 			temuan.tanggal = "Pilih hari ini atau sebelumnya.";
 		if (nilai.kronologi.trim().length < 10)
 			temuan.kronologi = "Ceritakan singkat kejadiannya, minimal 10 karakter.";
-		if (!nilai.ktm) temuan.ktm = "Tambahkan foto KTM.";
+		if (nilai.ktm === null) temuan.ktm = "Tambahkan foto KTM.";
 		if (lama && !alasan.trim()) temuan.alasan = "Tulis alasan perubahannya.";
 		setSalah(temuan);
 		setGalat(null);
-		if (Object.keys(temuan).length) {
+		if (Object.keys(temuan).length || !nilai.jenis) {
 			// Galat pada pilihan atau foto tidak punya kolom teks untuk difokuskan.
 			requestAnimationFrame(() =>
 				document
@@ -100,16 +143,27 @@ export function FormulirPelanggaran({
 			);
 			return;
 		}
-		const hasil = await simpan.jalan(
-			{
-				...nilai,
-				id: lama?.id,
-				nama: nilai.nama.trim(),
-				kronologi: nilai.kronologi.trim(),
-				alasan: alasan.trim(),
-			},
-			lama ? "Perubahan disimpan." : "Pelanggaran dilaporkan.",
-		);
+		const { ktm: fotoBaru, ...lainnya } = nilai;
+		const isi = {
+			...lainnya,
+			jenis: nilai.jenis,
+			nama: nilai.nama.trim(),
+			kronologi: nilai.kronologi.trim(),
+		};
+		const hasil = lama
+			? await perbarui.jalan(
+					{
+						...isi,
+						id: lama.id,
+						alasan: alasan.trim(),
+						ktm: fotoBaru ?? undefined,
+					},
+					"Perubahan disimpan.",
+				)
+			: await lapor.jalan(
+					{ ...isi, ktm: fotoBaru ?? "" },
+					"Pelanggaran dilaporkan.",
+				);
 		if (!hasil) return;
 		onOpenChange(false);
 		onSelesai(hasil.id);
@@ -129,7 +183,7 @@ export function FormulirPelanggaran({
 						type="submit"
 						form="formulir-pelanggaran"
 						variant="primary"
-						loading={simpan.tunggu}
+						loading={lapor.tunggu || perbarui.tunggu}
 						loadingLabel="Mengirim…"
 					>
 						{lama ? "Simpan" : "Kirim laporan"}
@@ -161,9 +215,21 @@ export function FormulirPelanggaran({
 				/>
 				<div className="grid gap-2">
 					<span className="rs-text-label">Foto KTM</span>
-					{nilai.ktm ? (
+					<input
+						ref={masukan}
+						type="file"
+						accept="image/*"
+						hidden
+						aria-label="Pilih foto KTM"
+						onChange={(e) => {
+							const berkas = e.target.files?.[0];
+							e.target.value = "";
+							if (berkas) pilihFoto(berkas);
+						}}
+					/>
+					{ktm ? (
 						<div className="k-ktm-isian">
-							<img src={nilai.ktm} alt="Contoh KTM" />
+							<img src={ktm} alt="Foto KTM" />
 							<Button
 								variant="secondary"
 								size="sm"
@@ -176,14 +242,11 @@ export function FormulirPelanggaran({
 						<Button
 							variant="secondary"
 							leadingIcon={<ImageSquare size={18} weight="bold" />}
-							onClick={() => ubah("ktm", "/assets/ktm-contoh.svg")}
+							onClick={() => masukan.current?.click()}
 						>
 							Ambil foto KTM
 						</Button>
 					)}
-					<p className="rs-text-meta text-[var(--rs-ink-muted)]">
-						Prototipe selalu memakai gambar contoh.
-					</p>
 					{salah.ktm && (
 						<p
 							role="alert"
@@ -203,20 +266,20 @@ export function FormulirPelanggaran({
 					onChange={(e) => ubah("nim", e.target.value.replace(/\D/g, ""))}
 					error={salah.nim}
 				/>
-				{pernah.length > 0 && (
+				{tercatat && (
 					<div className="k-sorotan" role="status">
 						<IdentificationCard size={20} weight="bold" aria-hidden="true" />
 						<div className="min-w-0">
 							<p className="rs-text-item">
 								{`NIM ini sudah tercatat ${pernah.length} kali`}
 							</p>
-							{nilai.nama.trim() !== pernah[0].nama && (
+							{nilai.nama.trim() !== tercatat.nama && (
 								<button
 									type="button"
 									className="k-tautan-baris rs-text-action text-[var(--rs-brand-ink)]"
-									onClick={() => ubah("nama", pernah[0].nama)}
+									onClick={() => ubah("nama", tercatat.nama)}
 								>
-									{`Pakai nama ${pernah[0].nama}`}
+									{`Pakai nama ${tercatat.nama}`}
 								</button>
 							)}
 						</div>

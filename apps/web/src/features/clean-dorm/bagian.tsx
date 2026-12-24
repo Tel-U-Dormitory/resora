@@ -1,35 +1,68 @@
 "use client";
 
+import type { Icon } from "@phosphor-icons/react";
 import { Check, NotePencil } from "@phosphor-icons/react";
+import type { StatusDotProps } from "@resora/ui/components/status-dot";
+import type { Keluaran } from "@/lib/tipe-api";
 
-export const STATUS = {
+export type Lihat = Keluaran["cleanDorm"]["view"];
+export type Kamar = Lihat["kamar"][number];
+export type Laporan = NonNullable<Kamar["laporan"]>;
+export type Periode = Keluaran["cleanDorm"]["periods"][number];
+export type StatusKamar = Laporan["status"] | "BELUM";
+type Nada = StatusDotProps["tone"];
+
+export const STATUS: Record<
+	StatusKamar,
+	{ label: string; tone: Nada; Ikon?: Icon }
+> = {
 	BELUM: { label: "Belum", tone: "neutral" },
 	DRAF: { label: "Draf", tone: "warning", Ikon: NotePencil },
 	TERKIRIM: { label: "Terkirim", tone: "success", Ikon: Check },
 };
 
-export const PERIODE = {
-	BUKA: { label: "Sedang dibuka", tone: "success" },
-	NANTI: { label: "Belum dibuka", tone: "info" },
-	SELESAI: { label: "Selesai", tone: "neutral" },
-};
+export const PERIODE: Record<Periode["status"], { label: string; tone: Nada }> =
+	{
+		BUKA: { label: "Sedang dibuka", tone: "success" },
+		NANTI: { label: "Belum dibuka", tone: "info" },
+		SELESAI: { label: "Selesai", tone: "neutral" },
+	};
 
-export const statusKamar = (k) => k.laporan?.status ?? "BELUM";
+export const statusKamar = (k: Kamar): StatusKamar =>
+	k.laporan?.status ?? "BELUM";
 
-export const NILAI = [
+export const NILAI: readonly {
+	kunci: "toilet" | "tidur" | "aroma";
+	label: string;
+	ujung: [string, string];
+}[] = [
 	{ kunci: "toilet", label: "Toilet", ujung: ["Kotor", "Bersih"] },
 	{ kunci: "tidur", label: "Kamar tidur", ujung: ["Berantakan", "Rapi"] },
 	{ kunci: "aroma", label: "Aroma", ujung: ["Bau", "Segar"] },
 ];
 
-export const tanggalPendek = (hari) =>
+export const tanggalPendek = (hari: string) =>
 	new Date(`${hari}T00:00:00`).toLocaleDateString("id-ID", {
 		day: "numeric",
 		month: "short",
 	});
 
 /** Lima pilihan besar supaya bisa diketuk sambil berjalan. */
-export function IsianNilai({ label, ujung, nilai, ubah, nama, error }) {
+export function IsianNilai({
+	label,
+	ujung,
+	nilai,
+	ubah,
+	nama,
+	error,
+}: {
+	label: string;
+	ujung: [string, string];
+	nilai: number;
+	ubah: (nilai: number) => void;
+	nama: string;
+	error?: string;
+}) {
 	return (
 		<fieldset className="k-nilai">
 			<legend className="rs-text-label">{label}</legend>
@@ -67,7 +100,11 @@ export function IsianNilai({ label, ujung, nilai, ubah, nama, error }) {
 	);
 }
 
-export const NilaiTerbaca = ({ l }) => (
+export const NilaiTerbaca = ({
+	l,
+}: {
+	l: Pick<Laporan, "toilet" | "tidur" | "aroma">;
+}) => (
 	<dl className="k-hitung" data-tiga="">
 		{NILAI.map(({ kunci, label }) => (
 			<div key={kunci}>
@@ -84,7 +121,15 @@ export const NilaiTerbaca = ({ l }) => (
 );
 
 /** Peta satu gedung; tiap lantai punya hitungan sendiri. */
-export function PetaKamar({ kamar, terpilih, onBuka }) {
+export function PetaKamar({
+	kamar,
+	terpilih,
+	onBuka,
+}: {
+	kamar: readonly Kamar[];
+	terpilih?: string | null;
+	onBuka: (id: string) => void;
+}) {
 	const lantai = [...new Set(kamar.map((k) => k.lantai))].sort((a, b) => a - b);
 	return lantai.map((l) => {
 		const isi = kamar.filter((k) => k.lantai === l);

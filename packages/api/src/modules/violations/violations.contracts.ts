@@ -12,6 +12,7 @@ export const VIOLATION_TYPES = [
 	"GADUH",
 	"LAINNYA",
 ] as const;
+export type ViolationType = (typeof VIOLATION_TYPES)[number];
 
 /**
  * Identity key of a reported student: the same person typed with stray spaces or

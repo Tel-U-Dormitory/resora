@@ -5,17 +5,42 @@ import { DateField, TimeField } from "@resora/ui/components/date-time-field";
 import { TextAreaField, TextField } from "@resora/ui/components/field";
 import { Sheet } from "@resora/ui/components/sheet";
 import * as React from "react";
+import type { Foto } from "@/components/pola/lapor";
 import {
 	FotoIsian,
 	PilihanPil,
 	Sakelar,
 	useAksi,
 } from "@/components/pola/lapor";
+import type { Acara } from "@/features/activity/bagian";
+import type { SalahPeserta } from "@/features/activity/isian";
 import { IsianPeserta, periksaPeserta } from "@/features/activity/isian";
 import { geserHari, tanggalWib } from "@/lib/tanggal";
 import { trpc } from "@/utils/trpc";
 
-const pecah = (iso) => ({
+interface Waktu {
+	tanggal: string;
+	jam: string;
+}
+
+interface NilaiAcara {
+	judul: string;
+	keterangan: string;
+	lokasi: string;
+	poster: Foto[];
+	mulai: Waktu;
+	selesai: Waktu;
+	saatBuka: "SEKARANG" | "NANTI";
+	buka: Waktu;
+	saatTutup: "SELESAI" | "ATUR";
+	tutup: Waktu;
+	batas: "ADA" | "TIDAK";
+	kuota: string;
+}
+
+type SalahAcara = Partial<Record<keyof NilaiAcara, string>>;
+
+const pecah = (iso: string) => ({
 	tanggal: tanggalWib(new Date(iso)),
 	jam: new Date(iso).toLocaleTimeString("en-GB", {
 		timeZone: "Asia/Jakarta",
@@ -24,11 +49,22 @@ const pecah = (iso) => ({
 	}),
 });
 
-const gabung = (w) => new Date(`${w.tanggal}T${w.jam}:00+07:00`).toISOString();
+const gabung = (w: Waktu) =>
+	new Date(`${w.tanggal}T${w.jam}:00+07:00`).toISOString();
 
 /** Buat atau ubah kegiatan peserta luar. `lama` = kegiatan yang diubah. */
-export function FormulirAcara({ open, lama, onOpenChange, onSelesai }) {
-	const awal = () => {
+export function FormulirAcara({
+	open,
+	lama,
+	onOpenChange,
+	onSelesai,
+}: {
+	open: boolean;
+	lama: Acara | null;
+	onOpenChange: (buka: boolean) => void;
+	onSelesai: (id: string) => void;
+}) {
+	const awal = (): NilaiAcara => {
 		if (lama)
 			return {
 				judul: lama.judul,
@@ -61,17 +97,17 @@ export function FormulirAcara({ open, lama, onOpenChange, onSelesai }) {
 		};
 	};
 	const [nilai, setNilai] = React.useState(awal);
-	const [salah, setSalah] = React.useState({});
-	const [galat, setGalat] = React.useState(null);
+	const [salah, setSalah] = React.useState<SalahAcara>({});
+	const [galat, setGalat] = React.useState<string | null>(null);
 	const simpan = useAksi(trpc.guestEvent.save, [trpc.guestEvent.list], {
 		onGalat: setGalat,
 	});
-	const ubah = (kunci, isi) => {
+	const ubah = <K extends keyof NilaiAcara>(kunci: K, isi: NilaiAcara[K]) => {
 		setNilai((n) => {
 			const baru = { ...n, [kunci]: isi };
 			// Tanggal selesai ikut maju bila kegiatannya dipindah.
-			if (kunci === "mulai" && baru.selesai.tanggal < isi.tanggal)
-				baru.selesai = { ...baru.selesai, tanggal: isi.tanggal };
+			if (kunci === "mulai" && baru.selesai.tanggal < baru.mulai.tanggal)
+				baru.selesai = { ...baru.selesai, tanggal: baru.mulai.tanggal };
 			return baru;
 		});
 		setSalah((s) => ({ ...s, [kunci]: undefined }));
@@ -82,9 +118,9 @@ export function FormulirAcara({ open, lama, onOpenChange, onSelesai }) {
 		setSalah({});
 		setGalat(null);
 	}, [open]);
-	async function kirim(event) {
+	async function kirim(event: React.FormEvent) {
 		event.preventDefault();
-		const temuan = {};
+		const temuan: SalahAcara = {};
 		const judul = nilai.judul.trim();
 		const lokasi = nilai.lokasi.trim();
 		if (judul.length < 5)
@@ -107,7 +143,7 @@ export function FormulirAcara({ open, lama, onOpenChange, onSelesai }) {
 		else if (tutup > selesai)
 			temuan.tutup = "Tidak bisa melewati waktu selesai kegiatan.";
 		const kuota = nilai.batas === "ADA" ? Number(nilai.kuota) : null;
-		if (nilai.batas === "ADA" && !(kuota >= 1))
+		if (kuota !== null && !(kuota >= 1))
 			temuan.kuota = "Isi jumlah peserta, minimal 1.";
 		else if (kuota && lama && kuota < lama.jumlah)
 			temuan.kuota = `Sudah ada ${lama.jumlah} pendaftar. Kuota tidak bisa di bawah itu.`;
@@ -133,7 +169,10 @@ export function FormulirAcara({ open, lama, onOpenChange, onSelesai }) {
 		onOpenChange(false);
 		onSelesai(hasil.id);
 	}
-	const waktu = (kunci, label) => (
+	const waktu = (
+		kunci: "mulai" | "selesai" | "buka" | "tutup",
+		label: string,
+	) => (
 		<div className="k-dua-isian">
 			<DateField
 				label={label}
@@ -148,11 +187,14 @@ export function FormulirAcara({ open, lama, onOpenChange, onSelesai }) {
 			/>
 		</div>
 	);
-	const teks = (kunci, lain) => ({
+	const teks = <L,>(
+		kunci: "judul" | "keterangan" | "lokasi" | "kuota",
+		lain: L,
+	) => ({
 		id: `acara-${kunci}`,
 		value: nilai[kunci],
 		error: salah[kunci],
-		onChange: (e) => ubah(kunci, e.target.value),
+		onChange: (e: { target: { value: string } }) => ubah(kunci, e.target.value),
 		...lain,
 	});
 	return (
@@ -275,12 +317,20 @@ export function FormulirAcara({ open, lama, onOpenChange, onSelesai }) {
 }
 
 /** Peserta yang tidak bisa mendaftar dari perangkatnya sendiri. */
-export function TambahPeserta({ open, onOpenChange, d }) {
+export function TambahPeserta({
+	open,
+	onOpenChange,
+	d,
+}: {
+	open: boolean;
+	onOpenChange: (buka: boolean) => void;
+	d: Acara;
+}) {
 	const kosong = { nama: "", nim: "", email: "", wa: "" };
 	const [nilai, setNilai] = React.useState(kosong);
 	const [hadir, setHadir] = React.useState(false);
-	const [salah, setSalah] = React.useState({});
-	const [galat, setGalat] = React.useState(null);
+	const [salah, setSalah] = React.useState<SalahPeserta>({});
+	const [galat, setGalat] = React.useState<string | null>(null);
 	const tambah = useAksi(trpc.guestEvent.addGuest, [trpc.guestEvent.list], {
 		onGalat: setGalat,
 	});
@@ -291,7 +341,7 @@ export function TambahPeserta({ open, onOpenChange, d }) {
 		setSalah({});
 		setGalat(null);
 	}, [open]);
-	async function kirim(event) {
+	async function kirim(event: React.FormEvent) {
 		event.preventDefault();
 		const { rapi, temuan } = periksaPeserta(nilai);
 		setSalah(temuan);

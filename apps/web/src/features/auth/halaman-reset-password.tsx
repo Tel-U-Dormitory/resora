@@ -12,9 +12,9 @@ const MIN_PASSWORD_LENGTH = 8;
 
 function extractResetToken(): string | null {
 	if (typeof window === "undefined") return null;
-	const hashToken = new URLSearchParams(
-		window.location.hash.slice(1),
-	).get("token");
+	const hashToken = new URLSearchParams(window.location.hash.slice(1)).get(
+		"token",
+	);
 	if (hashToken) return hashToken;
 	return new URLSearchParams(window.location.search).get("token");
 }

@@ -13,8 +13,10 @@ import { Dialog } from "@resora/ui/components/dialog";
 import { TextAreaField } from "@resora/ui/components/field";
 import { StatusDot } from "@resora/ui/components/status-dot";
 import * as React from "react";
+import type { AksiIsi } from "@/components/pola/isi-modul";
 import { IsiModul } from "@/components/pola/isi-modul";
 import { waktuPenuh } from "@/components/pola/kabar-teks";
+import type { Foto } from "@/components/pola/lapor";
 import {
 	Bagian,
 	FotoIsian,
@@ -22,6 +24,7 @@ import {
 	Sorotan,
 	useAksi,
 } from "@/components/pola/lapor";
+import type { Kamar, Laporan, Lihat } from "@/features/clean-dorm/bagian";
 import {
 	IsianNilai,
 	NILAI,
@@ -31,12 +34,17 @@ import {
 } from "@/features/clean-dorm/bagian";
 import { trpc } from "@/utils/trpc";
 
+type Isian = Pick<
+	Laporan,
+	"toilet" | "tidur" | "aroma" | "catatan" | "konflik" | "penjelasan"
+> & { fotoToilet: Foto[]; fotoTidur: Foto[] };
+
 const FOTO = [
 	["fotoToilet", "Foto toilet"],
 	["fotoTidur", "Foto kamar tidur"],
-];
+] as const;
 
-const kosong = {
+const kosong: Isian = {
 	toilet: 0,
 	tidur: 0,
 	aroma: 0,
@@ -47,10 +55,21 @@ const kosong = {
 	fotoTidur: [],
 };
 
-const ambil = (l) =>
-	Object.fromEntries(Object.keys(kosong).map((k) => [k, l?.[k] ?? kosong[k]]));
+const ambil = (l: Laporan | null): Isian =>
+	l
+		? {
+				toilet: l.toilet,
+				tidur: l.tidur,
+				aroma: l.aroma,
+				catatan: l.catatan,
+				konflik: l.konflik,
+				penjelasan: l.penjelasan,
+				fotoToilet: l.fotoToilet,
+				fotoTidur: l.fotoTidur,
+			}
+		: kosong;
 
-const Lalu = ({ l }) =>
+const Lalu = ({ l }: { l: Laporan | null }) =>
 	l && (
 		<details className="k-asli">
 			<summary className="rs-text-action">Hasil inspeksi sebelumnya</summary>
@@ -62,36 +81,65 @@ const Lalu = ({ l }) =>
 	);
 
 /** Laporan yang belum dikirim. Isiannya tersimpan sendiri sebagai draf. */
-function IsiLaporan({ k, periode, aksiKamar, onKirim }) {
+function IsiLaporan({
+	k,
+	periode,
+	aksiKamar,
+	onKirim,
+}: {
+	k: Kamar;
+	periode: NonNullable<Lihat["periode"]>;
+	aksiKamar: AksiIsi[];
+	onKirim: () => void;
+}) {
 	const [nilai, setNilai] = React.useState(() => ambil(k.laporan));
-	const [salah, setSalah] = React.useState({});
+	const [salah, setSalah] = React.useState<
+		Partial<Record<keyof Isian, string>>
+	>({});
 	const [yakin, setYakin] = React.useState(false);
-	const [simpanan, setSimpanan] = React.useState(
-		k.laporan ? "tersimpan" : "kosong",
-	);
+	const [simpanan, setSimpanan] = React.useState<
+		"kosong" | "menyimpan" | "tersimpan" | "gagal"
+	>(k.laporan ? "tersimpan" : "kosong");
 	const draf = useAksi(trpc.cleanDorm.saveDraft, [trpc.cleanDorm.view]);
 	const kirim = useAksi(trpc.cleanDorm.submit, [
 		trpc.cleanDorm.view,
 		trpc.cleanDorm.periods,
 		trpc.cleanDorm.task,
 	]);
-	const tunda = React.useRef({ jam: null, isi: null });
+	const tunda = React.useRef<{
+		jam?: ReturnType<typeof setTimeout>;
+		isi: Isian | null;
+	}>({ isi: null });
+	// Foto yang sudah tersimpan cukup dirujuk lewat ID, tidak diunggah ulang tiap draf.
+	const fotoTersimpan = React.useRef(new Map<string, string>());
+	const dirujuk = (foto: Foto[]) =>
+		foto.map((f) => ({ ...f, id: f.id ?? fotoTersimpan.current.get(f.url) }));
+	const siapKirim = (isi: Isian) => ({
+		...isi,
+		fotoToilet: dirujuk(isi.fotoToilet),
+		fotoTidur: dirujuk(isi.fotoTidur),
+		periodeId: periode.id,
+		kamarId: k.id,
+	});
 	const simpanDraf = () => {
 		const { isi, jam } = tunda.current;
 		clearTimeout(jam);
-		tunda.current = { jam: null, isi: null };
+		tunda.current = { isi: null };
 		if (isi)
-			draf
-				.jalan({ ...isi, periodeId: periode.id, kamarId: k.id })
-				.then((ok) =>
-					setSimpanan((s) =>
-						s === "menyimpan" ? (ok ? "tersimpan" : "gagal") : s,
-					),
+			draf.jalan(siapKirim(isi)).then((hasil) => {
+				for (const [kunci] of FOTO)
+					hasil?.foto[kunci].forEach((id, i) => {
+						const foto = isi[kunci][i];
+						if (foto) fotoTersimpan.current.set(foto.url, id);
+					});
+				setSimpanan((s) =>
+					s === "menyimpan" ? (hasil ? "tersimpan" : "gagal") : s,
 				);
+			});
 	};
 	// Berpindah kamar sebelum jedanya habis tetap menyimpan.
 	React.useEffect(() => simpanDraf, []);
-	const ubah = (kunci, isi) => {
+	const ubah = <K extends keyof Isian>(kunci: K, isi: Isian[K]) => {
 		const baru = { ...nilai, [kunci]: isi };
 		setNilai(baru);
 		setSalah((s) => ({ ...s, [kunci]: undefined }));
@@ -100,7 +148,7 @@ function IsiLaporan({ k, periode, aksiKamar, onKirim }) {
 		tunda.current = { isi: baru, jam: setTimeout(simpanDraf, 600) };
 	};
 	function periksa() {
-		const temuan = {};
+		const temuan: typeof salah = {};
 		for (const { kunci, label } of NILAI)
 			if (!nilai[kunci]) temuan[kunci] = `Beri nilai ${label.toLowerCase()}.`;
 		for (const [kunci, label] of FOTO)
@@ -216,14 +264,12 @@ function IsiLaporan({ k, periode, aksiKamar, onKirim }) {
 				confirmLoading={kirim.tunggu}
 				onConfirm={async () => {
 					clearTimeout(tunda.current.jam);
-					tunda.current = { jam: null, isi: null };
+					tunda.current = { isi: null };
 					const hasil = await kirim.jalan(
 						{
-							...nilai,
+							...siapKirim(nilai),
 							catatan: nilai.catatan.trim(),
 							penjelasan: nilai.konflik ? nilai.penjelasan.trim() : "",
-							periodeId: periode.id,
-							kamarId: k.id,
 						},
 						`Kamar ${k.nomor} beres!`,
 					);
@@ -236,7 +282,19 @@ function IsiLaporan({ k, periode, aksiKamar, onKirim }) {
 }
 
 /** Isi satu kamar: formulir bila boleh diisi, selain itu hasilnya. */
-export function LaporanKamar({ k, data, berikut, bukaBerikut, aksiKamar }) {
+export function LaporanKamar({
+	k,
+	data,
+	berikut,
+	bukaBerikut,
+	aksiKamar,
+}: {
+	k: Kamar;
+	data: Lihat;
+	berikut: Kamar | null;
+	bukaBerikut: () => void;
+	aksiKamar: AksiIsi[];
+}) {
 	const { periode, gedungku } = data;
 	const status = statusKamar(k);
 	const bisaIsi =
@@ -251,26 +309,29 @@ export function LaporanKamar({ k, data, berikut, bukaBerikut, aksiKamar }) {
 			/>
 		);
 	const l = k.laporan;
-	const lanjut = gedungku && periode?.status === "BUKA" && berikut;
+	const lanjut: Kamar | false | null =
+		gedungku && periode?.status === "BUKA" && berikut;
 	return (
 		<IsiModul
 			testId="kmr-hasil"
-			status={<StatusDot {...STATUS[status]} />}
+			status={
+				<StatusDot tone={STATUS[status].tone} label={STATUS[status].label} />
+			}
 			judul={`Kamar ${k.nomor}`}
 			meta={[`Lantai ${k.lantai}`, periode?.nama].filter(Boolean).join(" · ")}
 			aksi={[
 				lanjut && {
-					label: `Lanjut kamar ${berikut.nomor}`,
+					label: `Lanjut kamar ${lanjut.nomor}`,
 					icon: <ArrowRight size={18} weight="bold" />,
 					onClick: bukaBerikut,
 					utama: true,
 				},
 				...aksiKamar,
-			].filter(Boolean)}
+			]}
 		>
 			{!k.aktif && (
 				<Sorotan Ikon={Prohibit} judul="Kamar dinonaktifkan">
-					{k.riwayat?.at(-1)?.catatan && `Alasan: ${k.riwayat.at(-1).catatan}`}
+					{k.alasanNonaktif && `Alasan: ${k.alasanNonaktif}`}
 				</Sorotan>
 			)}
 			{l?.status === "TERKIRIM" ? (

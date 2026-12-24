@@ -62,6 +62,7 @@ export function QuickMenuSheet({
 					const isLocked = Boolean(item.locked);
 					const isDisabled = isLocked || (!isSelected && reachedLimit);
 					return (
+						// biome-ignore lint/a11y/useSemanticElements: elemen bawaan membawa gaya dan perilaku lain; tampilan harus sama dengan desain
 						<button
 							key={item.id}
 							type="button"

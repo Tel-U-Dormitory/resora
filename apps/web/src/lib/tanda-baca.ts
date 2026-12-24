@@ -4,12 +4,12 @@ import * as React from "react";
 
 const PERISTIWA = "resora:tanda-baca";
 
-function pantau(panggil) {
+function pantau(panggil: () => void) {
 	window.addEventListener(PERISTIWA, panggil);
 	return () => window.removeEventListener(PERISTIWA, panggil);
 }
 
-export function useTandaBaca(userId) {
+export function useTandaBaca(userId: string | undefined) {
 	const kunci = `resora-broadcast-dismissed:${userId ?? "anon"}`;
 	const teks = React.useSyncExternalStore(
 		pantau,
@@ -17,14 +17,14 @@ export function useTandaBaca(userId) {
 		() => "[]",
 	);
 	return React.useMemo(() => {
-		const urai = (isi) => {
+		const urai = (isi: string | null): Set<string> => {
 			try {
-				return new Set(JSON.parse(isi));
+				return new Set(JSON.parse(isi ?? "[]"));
 			} catch {
 				return new Set();
 			}
 		};
-		const tulis = (ids) => {
+		const tulis = (ids: readonly string[]) => {
 			try {
 				localStorage.setItem(kunci, JSON.stringify([...ids]));
 			} catch {
@@ -34,9 +34,9 @@ export function useTandaBaca(userId) {
 		};
 		return {
 			dibaca: urai(teks),
-			tandai: (ids) =>
+			tandai: (ids: readonly string[]) =>
 				tulis([...new Set([...urai(localStorage.getItem(kunci)), ...ids])]),
-			ulang: (ids) =>
+			ulang: (ids: readonly string[]) =>
 				tulis(
 					[...urai(localStorage.getItem(kunci))].filter(
 						(id) => !ids.includes(id),

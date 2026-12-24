@@ -223,7 +223,7 @@ export async function getPublishedEvent(
 				eq(cmsContents.status, "PUBLISHED"),
 			),
 		);
-	if (!row || !row.startsAt) return null;
+	if (!row?.startsAt) return null;
 	const images = await readPublishedActivityImages(
 		db,
 		storage,
