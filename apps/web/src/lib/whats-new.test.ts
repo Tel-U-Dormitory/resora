@@ -1,5 +1,6 @@
 import { describe, expect, it } from "bun:test";
 import paketAkar from "../../../../package.json";
+import paketServer from "../../../server/package.json";
 import paketWeb from "../../package.json";
 import { RILIS, VERSI_APP } from "./whats-new";
 
@@ -16,6 +17,7 @@ describe("versi pesan pembaruan dan tur", () => {
 	it("VERSI_APP sama dengan versi di package.json", () => {
 		expect(VERSI_APP).toBe(paketAkar.version);
 		expect(VERSI_APP).toBe(paketWeb.version);
+		expect(VERSI_APP).toBe(paketServer.version);
 		expect(RILIS.versi).toBe(VERSI_APP);
 	});
 

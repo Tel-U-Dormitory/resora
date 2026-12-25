@@ -4,6 +4,37 @@ Produksi: `https://resora.telkomdormitory.com`, dua aplikasi Docker di Coolify (
 
 Alur cabang: `dev`, lalu `staging`, lalu `main`. Merge ke `main` berarti setuju rilis.
 
+## Versi
+
+Memakai [semantic versioning](https://semver.org/lang/id/), `besar.fitur.perbaikan`. Naik sekali per rilis ke `main`, bukan per commit, mengikuti perubahan terbesarnya.
+
+| Naik | Kapan | Dari 3.0.0 |
+| --- | --- | --- |
+| Besar | Aplikasi dirombak, atau cara maupun data lama tidak lagi cocok | 4.0.0 |
+| Fitur | Ada fitur atau alur baru, yang lama tetap jalan | 3.1.0 |
+| Perbaikan | Hanya membetulkan bug atau hal kecil | 3.0.1 |
+
+Angka di kanannya kembali ke 0. Nomor yang sudah dirilis tidak dipakai ulang dan tag-nya tidak dipindah.
+
+1. Sebelum merge ke `main`, samakan versi di `package.json` akar, `apps/web`, `apps/server`, dan `VERSI_APP` di `apps/web/src/lib/whats-new.tsx`. Tes menolak bila berbeda.
+2. Setelah rilis terpasang dan [diperiksa](#setelah-rilis), beri tag commit `main` yang dirilis:
+
+   ```bash
+   git tag -a v3.0.0 <sha> -m "RESORA v3.0.0"
+   git push origin v3.0.0
+   ```
+
+`pnpm run check:version` membandingkan versi sekarang dengan rilis terakhir (tag tertinggi, atau `main` bila tag-nya belum ada) dan commit sejak itu. `feat` berarti fitur, tanda `!` atau `BREAKING CHANGE:` berarti besar, dan selebihnya perbaikan. Dokumen, tes, dan alat repo tidak dihitung. Ini batas paling rendah; perubahan yang lebih besar dari judul commit-nya tetap dinaikkan lebih tinggi.
+
+Claude Code menjalankannya sendiri lewat `.claude/settings.json`, asalkan sesinya dibuka dari folder repo ini:
+
+- Saat agent selesai bekerja: diingatkan sekali untuk tiap cabang dan versi yang dibutuhkan.
+- Saat agent akan membuat atau menggabungkan PR ke `main`, atau push dan merge langsung ke `main`: ditolak sampai versinya naik.
+
+Agent lain dan orang menjalankan perintahnya sendiri. Merge lewat situs GitHub tidak ikut diperiksa.
+
+Riwayat: 1.0.0 rilis awal, 2.0.0 menambah modul-modul besar, 3.0.0 antarmuka baru dan PWA. Selama dikerjakan, 3.0.0 sempat ditulis 3.1.0, jadi nama itu masih ada di cabang, commit, dan migrasi lama.
+
 ## Workflow
 
 | Berkas di `.github/workflows` | Kapan | Hasil |

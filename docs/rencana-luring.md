@@ -23,7 +23,7 @@ Diuji 25 Desember 2026 di Chrome ukuran HP, build produksi.
 - **Terlihat umurnya.** Data lama diberi keterangan kapan terakhir diperbarui, lalu disegarkan begitu tersambung.
 - **Dihapus** saat keluar akun, sesi ditolak server, ganti akun, lewat masa simpan, atau bentuk datanya berubah karena versi baru.
 
-Dasarnya sudah pernah ada: `apps/web/src/utils/query-persistence.ts` sebelum migrasi 3.1.0 (ada di riwayat git) menyimpan daftar kueri tertentu per akun selama 12 jam. Versi itu belum menyimpan sesi, jadi belum bisa dibuka saat luring.
+Dasarnya sudah pernah ada: `apps/web/src/utils/query-persistence.ts` sebelum migrasi 3.0.0 (ada di riwayat git) menyimpan daftar kueri tertentu per akun selama 12 jam. Versi itu belum menyimpan sesi, jadi belum bisa dibuka saat luring.
 
 ## Belum diputuskan
 

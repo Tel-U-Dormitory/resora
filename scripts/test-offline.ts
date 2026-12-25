@@ -14,6 +14,7 @@ const listing = spawnSync(
 		"--",
 		"apps",
 		"packages",
+		"scripts",
 	],
 	{ cwd: root, encoding: "utf8" },
 );
@@ -32,10 +33,10 @@ const files = [...new Set(listing.stdout.split("\0"))]
 	)
 	.sort();
 if (!files.length) {
-	console.error("No offline app/package tests found.");
+	console.error("No offline tests found.");
 	process.exit(1);
 }
-console.info(`Running ${files.length} offline app/package test files.`);
+console.info(`Running ${files.length} offline test files.`);
 const result = spawnSync(
 	process.execPath,
 	["--no-env-file", "test", ...files],

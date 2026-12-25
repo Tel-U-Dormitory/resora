@@ -1,10 +1,10 @@
-# ADR 0007: Antarmuka 3.1.0 dan PWA tanpa menyimpan data
+# ADR 0007: Antarmuka 3.0.0 dan PWA tanpa menyimpan data
 
 24 Desember 2026, berlaku.
 
 **Keputusan.**
 
-- Antarmuka lama diganti seluruhnya mengikuti prototipe 3.1.0. Tampilan dan perilaku prototipe menjadi acuan; backend yang menyesuaikan.
+- Antarmuka lama diganti seluruhnya mengikuti prototipe 3.0.0. Tampilan dan perilaku prototipe menjadi acuan; backend yang menyesuaikan.
 - Aplikasi bisa dipasang sebagai PWA. Service worker hanya menyimpan kerangka halaman dan aset, tidak pernah menyimpan jawaban API.
 - Pembaruan ditawarkan ke pengguna, tidak dipaksakan di tengah pekerjaan.
 

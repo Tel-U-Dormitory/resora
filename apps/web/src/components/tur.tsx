@@ -35,7 +35,7 @@ const lebihBaru = (a: string, b: string | null | undefined) => {
 };
 
 /** Rilis pertama antarmuka ini: langkah tur tanpa `sejak` dianggap ada sejak sini. */
-const VERSI_AWAL = "3.1.0";
+const VERSI_AWAL = "3.0.0";
 
 const kunciRilis = (userId: string) => `resora-rilis:${userId}`;
 
