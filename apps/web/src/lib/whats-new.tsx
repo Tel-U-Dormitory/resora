@@ -147,6 +147,31 @@ export const RILIS: { versi: string; tanggal: string; kartu: KartuRilis[] } = {
 			boleh: (a) => hasPermission(a, "daily_log.access"),
 		},
 		{
+			id: "dt-gedung",
+			warna: "emas",
+			pose: "/assets/galih-setuju.webp",
+			judul: "Dorm Team gedungmu",
+			isi: "Daftarkan, aktifkan, dan urus anggota Dorm Team di gedungmu lewat menu Dorm Team.",
+			boleh: (a) => a.session?.actor === "SR",
+		},
+		{
+			id: "izin-dt",
+			warna: "persik",
+			pose: "/assets/galih-ajak.webp",
+			judul: "Berhalangan? Ajukan izin",
+			isi: "Buka kegiatannya, pilih Ajukan izin, lalu sertakan alasan dan bukti. Keputusannya muncul di Riwayat saya.",
+			boleh: (a) => hasPermission(a, "dt.portal"),
+		},
+		{
+			id: "izin-dt-kelola",
+			warna: "persik",
+			pose: "/assets/galih-ajak.webp",
+			judul: "Izin Dorm Team, kamu yang putuskan",
+			isi: "Pengajuan izin anggota Dorm Team sekarang masuk ke tab Izin di tiap kegiatan.",
+			boleh: (a) =>
+				hasPermission(a, "dt.manage") && !hasPermission(a, "admin.manage"),
+		},
+		{
 			id: "foto",
 			warna: "mint",
 			gambar: GAMBAR.foto,
@@ -291,6 +316,31 @@ export const TUR: readonly TurHalaman[] = [
 		],
 	},
 	{
+		id: "kegiatan-rekap-dt",
+		halaman: /^\/kegiatan\/[^/]+$/,
+		langkah: (a) => [
+			hasPermission(a, "dt.manage") &&
+				!hasPermission(a, "events.manage_internal") && {
+					sasaran: '[data-testid="kegiatan-rekap"]',
+					judul: "Kehadiran Dorm Team",
+					isi: "Catat atau betulkan kehadiran anggota Dorm Team dari menu di tiap nama.",
+				},
+		],
+	},
+	{
+		id: "kegiatan-izin-dt",
+		halaman: /^\/kegiatan\/[^/]+$/,
+		langkah: (a) => [
+			hasPermission(a, "dt.manage") &&
+				!hasPermission(a, "events.manage_internal") && {
+					sasaran:
+						'[role="tablist"][aria-label="Tab detail kegiatan"] [role="tab"]:last-of-type',
+					judul: "Izin Dorm Team",
+					isi: "Angkanya menunjukkan izin yang menunggu. Ketuk namanya untuk melihat bukti dan memutuskan.",
+				},
+		],
+	},
+	{
 		id: "penilaian",
 		halaman: /^\/penilaian$/,
 		langkah: () => [
@@ -422,6 +472,18 @@ export const TUR: readonly TurHalaman[] = [
 				judul: "Keanggotaanmu",
 				isi: "Penugasan, masa, dan partisipasimu terkumpul di sini.",
 			},
+		],
+	},
+	{
+		id: "dt-gedung",
+		halaman: /^\/dt$/,
+		langkah: (a) => [
+			hasPermission(a, "dt.members") &&
+				!hasPermission(a, "dt.manage") && {
+					sasaran: '[role="list"][aria-label="Anggota Dorm Team"]',
+					judul: "Khusus gedungmu",
+					isi: "Yang tampil di sini anggota Dorm Team gedungmu. Untuk perpanjang masa, hubungi Departemen Adaptif.",
+				},
 		],
 	},
 	{

@@ -44,6 +44,9 @@ export type PermissionKey =
 	| "violations.report"
 	| "aspiration.submit"
 	| "aspiration.manage"
+	/** Mengurus anggota DT, minimal di gedung sendiri. */
+	| "dt.members"
+	/** Semua gedung, beserta kegiatan dan absensi DT. */
 	| "dt.manage"
 	| "cms.manage"
 	| "admin.manage";
@@ -170,6 +173,7 @@ export function resolveAccess(
 	if (isSr || isDt) {
 		perms.add("identity_card.view");
 		perms.add("attendance.scan");
+		perms.add("excuse.submit");
 		perms.add("events.view");
 		perms.add("quick_menu.enabled");
 	}
@@ -185,7 +189,6 @@ export function resolveAccess(
 	if (isSr) {
 		perms.add("penilaian.self");
 		perms.add("violations.report");
-		perms.add("excuse.submit");
 	}
 	if (session.canManageInternalEvents) {
 		perms.add("events.manage_internal");
@@ -242,7 +245,8 @@ export function resolveAccess(
 		perms.add("guests.view");
 	}
 	if (session.canManageCleanPeriod) perms.add("rooms.manage");
-	if (session.canManageDt) {
+	if (session.dtMemberScope) perms.add("dt.members");
+	if (session.dtMemberScope === "ALL") {
 		perms.add("dt.manage");
 		perms.add("events.manage");
 	}
@@ -452,7 +456,7 @@ export const SCREEN_MATRIX: readonly ScreenDefinition[] = [
 		id: "DT-01",
 		path: "/dt",
 		title: "Dorm Team",
-		requiredAny: ["dt.manage", "dt.portal"],
+		requiredAny: ["dt.members", "dt.portal"],
 		breadcrumbs: [
 			{ label: "Beranda", href: "/beranda" },
 			{ label: "Dorm Team" },
@@ -804,7 +808,7 @@ const RAIL_MATRIX: readonly NavItemDefinition[] = [
 		href: "/dt",
 		icon: "services",
 		requiredAny: [
-			"dt.manage",
+			"dt.members",
 			"cms.manage",
 			"admin.manage",
 			"committee.manage",
@@ -822,7 +826,7 @@ const RAIL_MATRIX: readonly NavItemDefinition[] = [
 				label: "Dorm Team",
 				href: "/dt",
 				icon: "dt",
-				requiredAny: ["dt.manage"],
+				requiredAny: ["dt.members"],
 			},
 			{
 				id: "/cms",
@@ -941,8 +945,8 @@ const QUICK_MENU_MATRIX: readonly QuickActionDefinition[] = [
 		label: "Ajukan izin",
 		href: "/kegiatan?aksi=izin",
 		icon: "calendar",
-		requiredAll: ["quick_menu.enabled", "violations.report"],
-		excludedIf: ["broadcast.manage"],
+		requiredAll: ["quick_menu.enabled", "excuse.submit"],
+		excludedIf: ["broadcast.manage", "dt.portal"],
 		priority: 6,
 	},
 	{
@@ -1073,7 +1077,7 @@ const EXTRA_QUICK_MENU_POOL: readonly {
 		label: "Dorm Team",
 		href: "/dt",
 		icon: "dt",
-		requiredAll: ["quick_menu.enabled", "dt.manage"],
+		requiredAll: ["quick_menu.enabled", "dt.members"],
 	},
 	{
 		id: "kelola-cms-cepat",
@@ -1347,7 +1351,7 @@ const SERVICE_HUB_GROUPS: readonly ServiceHubGroupDefinition[] = [
 				label: "Dorm Team",
 				href: "/dt",
 				icon: "dt",
-				requiredAny: ["dt.manage"],
+				requiredAny: ["dt.members"],
 			},
 			{
 				id: "/cms",

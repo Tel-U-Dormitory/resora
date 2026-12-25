@@ -1,0 +1,1 @@
+ALTER TABLE "user_permission_grants" DROP CONSTRAINT "user_permission_grants_code_check", ADD CONSTRAINT "user_permission_grants_code_check" CHECK ("permission_code" IN ('ATTENDANCE_MANUAL_MANAGE', 'CLEAN_DORM_PERIOD_MANAGE', 'DT_MANAGE', 'EVALUATION_MANUAL_MANAGE', 'EVALUATION_SETUP_MANAGE'));

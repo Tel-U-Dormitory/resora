@@ -10,7 +10,6 @@ import {
 	sessionCode,
 	signChallenge,
 } from "../../modules/attendance/attendance.public";
-import { canManageInternalEvent } from "../../modules/identity/identity.public";
 import { lockedEvent, operator, requireState } from "./context";
 import { getEvent } from "./queries";
 
@@ -19,7 +18,7 @@ export async function activateSession(
 	identity: ActiveIdentity,
 	eventId: string,
 ) {
-	operator(identity);
+	await operator(db, identity);
 	return db.transaction(async (tx) => {
 		const { event, session } = await lockedEvent(tx, eventId, identity);
 		requireState(event.status, "PUBLISHED");
@@ -46,7 +45,7 @@ export async function changeQr(
 	eventId: string,
 	action: "revoke" | "reissue",
 ) {
-	operator(identity);
+	await operator(db, identity);
 	return db.transaction(async (tx) => {
 		const { event, session } = await lockedEvent(tx, eventId, identity);
 		requireState(event.status, "PUBLISHED");
@@ -83,12 +82,11 @@ export async function getQr(
 	eventId: string,
 	secret: string,
 ) {
-	operator(identity);
+	await operator(db, identity);
 	const row = await getEvent(db, identity, eventId);
-	if (!row.canViewDtQr) {
+	if (!row.qrAccess.sr && !row.qrAccess.dt) {
 		throw new TRPCError({ code: "FORBIDDEN", message: "HCO access required" });
 	}
-	const isFullManager = canManageInternalEvent(identity);
 	const canControlSession = row.canManage;
 	const [challenge] = await attendanceOperations.currentChallenge(
 		db,
@@ -114,12 +112,11 @@ export async function getQr(
 				? "INACTIVE"
 				: "ACTIVE";
 	const srToken =
-		state === "ACTIVE" && isFullManager && row.hasSrAudience
+		state === "ACTIVE" && row.qrAccess.sr
 			? signChallenge(secret, row.session.id, challenge.id, "SR")
 			: null;
 	const dtToken =
-		state === "ACTIVE" &&
-		(row.hasDtAudience || (!row.hasSrAudience && !isFullManager))
+		state === "ACTIVE" && row.qrAccess.dt
 			? signChallenge(secret, row.session.id, challenge.id, "DT")
 			: null;
 	const [srImage, dtImage] = await Promise.all([

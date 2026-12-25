@@ -225,7 +225,7 @@ export function CsvImportSheet({
 					</>
 				)}
 				{results && (
-					<div className="grid gap-2" data-testid="csv-results">
+					<div className="grid grid-cols-1 gap-2" data-testid="csv-results">
 						<p className="rs-text-support text-[var(--rs-ink)]">
 							{okCount}
 							{" berhasil, "}

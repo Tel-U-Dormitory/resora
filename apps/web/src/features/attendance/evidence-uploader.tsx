@@ -167,7 +167,7 @@ export function EvidenceUploader({
 					{uploads.items.map((item) => (
 						<li
 							key={item.id}
-							className="grid gap-1.5 rounded-rs-md border border-[var(--rs-line)] bg-[var(--rs-surface-2)] p-3"
+							className="grid grid-cols-1 gap-1.5 rounded-rs-md border border-[var(--rs-line)] bg-[var(--rs-surface-2)] p-3"
 						>
 							<div className="flex items-center gap-3">
 								<span className="text-[var(--rs-ink-muted)]" aria-hidden="true">

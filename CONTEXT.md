@@ -6,7 +6,7 @@ Serah terima antarsesi. Baca ini dulu, perbarui sebelum selesai.
 
 ## Sekarang
 
-Diperbarui: 24 Desember 2026
+Diperbarui: 25 Desember 2026
 
 - RESORA 3.1.0 selesai dibangun: antarmuka baru, backend yang disesuaikan, dan PWA. Semuanya sudah di `dev`, termasuk ikon khas RESORA, perbaikan mode gelap, dan notifikasi perangkat. **Belum dirilis.**
 - Tampilan sesudah 3.1.0 (ikon, identitas akun, menu bawah, mode gelap) belum dilihat di browser dengan akun masuk.
@@ -16,6 +16,7 @@ Diperbarui: 24 Desember 2026
 - Angka kabar belum dibaca di ikon aplikasi sudah di `dev`. Belum dicoba di iPhone, Windows, atau Mac.
 - Notifikasi perangkat ([modulnya](docs/modules/notifikasi/implementasi.md)): migrasi `20261224115612_push_notifications` baru dijalankan di database uji lokal, dan kunci VAPID belum dibuat untuk dev maupun produksi. Pengirimannya sudah dicoba dengan Chrome di komputer, belum di HP.
 - Diuji 24 Desember 2026 dengan data rekaan: unggah gambar dan video ke R2 dev, tes lupa sandi (tanpa kirim email asli), dan akses API CMS. Semuanya lolos.
+- Hak Dorm Team (cabang `feature/adaptif-department`): API sudah membatasi data DT per gedung dan menyerahkan absensi DT ke Kadep Adaptif, PIC (`DT_MANAGE`), dan superadmin. Layarnya sudah mengikuti dan dilihat di browser dengan API tiruan, belum dengan akun asli. Kartu pembaruan dan dua coach mark-nya sudah ditambahkan. Izin DT sudah jalan di API dan layar (diajukan DT, diputuskan pengelola DT); dua kartu pembaruan dan satu coach mark-nya sudah ditambahkan. Tes alur DT (`dt-access.integration.test.ts`) dan tes tabel izin sudah lolos di Postgres lokal. Migrasi `20261225103405_dt_manage_permission` baru dijalankan di Postgres lokal, belum di dev maupun produksi. Jangan dirilis dulu.
 - Dokumentasi baru ditata ulang: satu folder per modul berisi PRD dan implementasi, ditambah [struktur folder](docs/struktur-folder.md) dan [daftar perintah](docs/perintah.md).
 
 ## Langkah berikut
@@ -49,7 +50,7 @@ Diperbarui: 24 Desember 2026
 Diisi `pnpm run context`. Jangan disunting tangan.
 
 - **Versi:** 3.1.0
-- **Migrasi:** 58, terakhir `20261224115612_push_notifications`
+- **Migrasi:** 59, terakhir `20261225103405_dt_manage_permission`
 - **Modul API:** `activity`, `aspiration`, `attendance`, `broadcast`, `clean-dorm`, `cms`, `committee`, `daily-log`, `dashboard`, `dt`, `events`, `guest-event`, `identity`, `notification`, `penilaian`, `violations`
 - **Fitur web:** `accounts`, `activity`, `aspiration`, `attendance`, `auth`, `broadcast`, `clean-dorm`, `cms`, `committee`, `daily-log`, `dashboard`, `dt`, `events`, `penilaian`, `penilaian-forms`, `penilaian-hub`, `penilaian-kelola`, `profile`, `scan`, `violations`
 - **Prosedur tRPC (201):** `activity` 3, `aspiration` 10, `attendance` 36, `broadcast` 4, `cleanDorm` 8, `cms` 14, `committee` 18, `dailyLog` 6, `dashboard` 2, `dt` 10, `guestEvent` 13, `healthCheck` 1, `identity` 20, `notification` 5, `penilaian` 43, `penilaianPublicForm` 3, `violations` 5

@@ -106,7 +106,9 @@ export function HalamanIzin() {
 			return;
 		}
 		hapusDraf();
-		notify.success("Izin terkirim! Tinggal tunggu keputusan HCO.");
+		notify.success(
+			`Izin terkirim! Tinggal tunggu keputusan ${hasPermission(access, "dt.portal") ? "Adaptif" : "HCO"}.`,
+		);
 		perute.kembaliKe(`/kegiatan/${eventId}`);
 	}
 	return (
@@ -130,7 +132,7 @@ export function HalamanIzin() {
 					<EmptyState
 						illustration={<ClipboardText size={44} weight="duotone" />}
 						title="Pengajuan izin belum tersedia untuk akun ini"
-						description="Pengajuan izin kehadiran saat ini hanya untuk Senior Resident."
+						description="Pengajuan izin kehadiran hanya untuk Senior Resident dan Dorm Team."
 						action={
 							<Button
 								variant="secondary"

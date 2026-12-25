@@ -10,12 +10,13 @@ DT bertugas sementara dan bisa pindah gedung atau diperpanjang. Tanpa catatan ya
 
 | Siapa | Boleh |
 | --- | --- |
-| ADAPTIF dan superadmin | Mendaftarkan, mengaktifkan, menolak, memindahkan, memperpanjang, mengakhiri, mengarsipkan, mereset sandi |
+| Kadep Adaptif, PIC Dorm Team (izin `DT_MANAGE`), dan superadmin | Mengelola DT semua gedung: mendaftarkan, mengaktifkan, menolak, memindahkan, memperpanjang, mengakhiri, mengarsipkan, mereset sandi |
+| SR aktif lain, dari departemen mana pun | Mengelola DT di gedungnya sendiri: melihat, mendaftarkan, mengaktifkan, menolak, mengganti program kerja, mereset sandi, mengakhiri. Tidak bisa memindahkan, memperpanjang, atau mengarsipkan |
 | DT | Melihat keanggotaan, sisa masa tugas, dan partisipasinya sendiri |
 
 ## Alur utama
 
-1. ADAPTIF mendaftarkan calon: nama, NIM, email, gedung, periode, tanggal, dan program kerja.
+1. Pengelola atau SR gedung mendaftarkan calon: nama, NIM, email, gedung, periode, tanggal, dan program kerja.
 2. Calon diaktifkan, dan sandi sementaranya tampil sekali. Atau calon ditolak dengan alasan.
 3. Selama bertugas, DT bisa dipindah gedung, diganti program kerjanya, atau diperpanjang.
 4. Masa tugas habis dengan sendirinya, atau diakhiri lebih awal dengan alasan.
@@ -38,6 +39,7 @@ DT bertugas sementara dan bisa pindah gedung atau diperpanjang. Tanpa catatan ya
 - Perpanjangan harus melewati tanggal akhir yang sekarang.
 - Menolak, memindahkan, memperpanjang, dan mengakhiri wajib beralasan.
 - Anggota diarsipkan, tidak dihapus.
+- SR gedung mengikuti gedung pada profilnya. Mendaftarkan atau mengubah DT gedung lain ditolak server.
 
 ## Keadaan gagal
 

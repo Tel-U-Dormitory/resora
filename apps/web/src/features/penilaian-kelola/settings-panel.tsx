@@ -704,7 +704,11 @@ export function SettingsPanel({ period, section }: SettingsPanelProps) {
 							<div className="mt-2 flex flex-col divide-y divide-[var(--rs-line)]">
 								{accountPermsQuery.data.permissions.map((entry) => {
 									// Hak di luar penilaian diatur dari Administrasi akun.
-									if (entry.code === "CLEAN_DORM_PERIOD_MANAGE") return null;
+									if (
+										entry.code === "CLEAN_DORM_PERIOD_MANAGE" ||
+										entry.code === "DT_MANAGE"
+									)
+										return null;
 									const { code } = entry;
 									const copy = PERMISSION_COPY[code];
 									return (

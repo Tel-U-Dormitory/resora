@@ -61,7 +61,10 @@ export async function invitationForUser(
 	userId: string,
 ) {
 	return await db
-		.select({ userId: eventParticipants.userId })
+		.select({
+			userId: eventParticipants.userId,
+			positionCode: eventParticipants.positionCode,
+		})
 		.from(eventParticipants)
 		.where(
 			and(

@@ -11,10 +11,10 @@ Kehadiran dulu dicatat di formulir dan spreadsheet yang terpisah, sehingga sulit
 | Siapa | Boleh |
 | --- | --- |
 | SR aktif | Melihat undangan, scan hadir, mengajukan izin, melihat riwayat dan poinnya |
-| DT aktif | Melihat undangan dan scan hadir. Tidak bisa mengajukan izin |
-| HCO | Membuat dan mengelola kegiatan, meninjau izin, membaca rekap dan poin |
-| ADAPTIF | Mengelola kegiatan yang khusus untuk DT |
-| Kadep HCO, atau pemegang `ATTENDANCE_MANUAL_MANAGE` | Mencatat hadir manual dan mengoreksi poin |
+| DT aktif | Melihat undangan, scan hadir, mengajukan izin, dan melihat riwayatnya |
+| HCO | Membuat dan mengelola kegiatan yang mengundang SR, menampilkan QR SR, meninjau izin SR, membaca rekap dan poin |
+| Kadep HCO, atau pemegang `ATTENDANCE_MANUAL_MANAGE` | Mencatat hadir manual SR dan mengoreksi poin |
+| Kadep Adaptif, atau PIC Dorm Team (`DT_MANAGE`) | Mengelola kegiatan khusus DT. Di semua kegiatan: menampilkan QR DT, mencatat hadir manual DT, meninjau izin DT, dan membaca rekap DT |
 | Superadmin | Semua di atas |
 
 ## Alur utama
@@ -22,7 +22,7 @@ Kehadiran dulu dicatat di formulir dan spreadsheet yang terpisah, sehingga sulit
 1. **Membuat.** Pengelola mengisi judul, waktu, lokasi di peta, dan peserta. Hasilnya draf.
 2. **Menerbitkan.** Daftar undangan dikunci sebagai salinan. Setelah ini hanya judul dan deskripsi yang bisa diubah.
 3. **Berlangsung.** Sesi absensi terbuka otomatis saat mulai. Pengelola menampilkan QR dan kode 6 digit; peserta memindai atau mengetik kodenya di lokasi.
-4. **Izin.** SR yang terlambat atau berhalangan mengajukan izin dengan bukti. Pengelola menyetujui atau menolak.
+4. **Izin.** SR atau DT yang terlambat atau berhalangan mengajukan izin dengan bukti. Izin SR diputuskan HCO, izin DT diputuskan Kadep Adaptif atau PIC Dorm Team.
 5. **Selesai.** Sesi ditutup otomatis 24 jam setelah jam selesai. Yang belum hadir tercatat alfa.
 6. **Rekap.** Pengelola melihat kehadiran, mengunduh CSV, dan membaca rekap poin per periode menjabat.
 
@@ -32,13 +32,19 @@ Kehadiran dulu dicatat di formulir dan spreadsheet yang terpisah, sehingga sulit
 - **KG-2** Undangan yang sudah terbit tidak berubah walau jabatan orangnya berganti.
 - **KG-3** Peserta bisa hadir lewat QR atau kode 6 digit dengan pemeriksaan yang sama.
 - **KG-4** Peserta mendapat alasan yang jelas saat scan ditolak: terlalu jauh, GPS kurang akurat, kode kedaluwarsa, atau tidak diundang.
-- **KG-5** SR bisa mengajukan izin dengan bukti foto atau video dan melihat keputusannya.
+- **KG-5** SR dan DT bisa mengajukan izin dengan bukti foto atau video dan melihat keputusannya.
 - **KG-6** Pengelola bisa mencabut QR yang bocor dan menerbitkan yang baru tanpa menutup sesi.
 - **KG-7** Pencatatan dan koreksi manual wajib beralasan, dan catatan aslinya tetap terbaca di riwayat.
 - **KG-8** Poin dihitung otomatis dari kehadiran dan bisa diunduh.
 - **KG-9** Draf yang belum pernah dipakai bisa dihapus permanen.
 
 ## Aturan dan batas
+
+Kegiatan campuran SR dan DT:
+
+- Dibuat dan dikelola HCO dengan satu sesi, tetapi QR dan kodenya terpisah: HCO hanya mendapat milik SR, pengelola DT hanya milik DT.
+- Yang boleh mencatat manual ditentukan oleh pesertanya, bukan oleh jenis kegiatannya.
+- Kegiatan khusus DT tidak terlihat dan tidak bisa diubah HCO.
 
 Kehadiran:
 
@@ -52,7 +58,7 @@ Izin:
 - Jenisnya telat dengan izin, tidak hadir 5K, dan tidak hadir non-5K. 5K berarti kesehatan, keluarga, kuliah, kegiatan kampus resmi, dan kondisi darurat.
 - Alasan 3 sampai 1.000 karakter. Bukti 1 sampai 3 berkas, masing-masing paling besar 15 MB setelah dikompres; video paling lama 60 detik.
 - Setelah kegiatan selesai, hanya 5K darurat yang diterima.
-- Peninjau tidak bisa meninjau izinnya sendiri.
+- Peninjau tidak bisa meninjau izinnya sendiri, dan hanya melihat izin peserta yang menjadi urusannya. Syarat izin DT sama dengan SR.
 
 Poin (sesuai [pedoman HCO](../../reference/pedoman-penilaian-hco.md)):
 

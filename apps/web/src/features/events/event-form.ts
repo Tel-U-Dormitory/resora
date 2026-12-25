@@ -468,6 +468,11 @@ export function mapServerError(error: unknown): {
 		);
 	if (codeText.includes("DT_EVENT_SCOPE_REQUIRED"))
 		place("participants", "Kegiatan ADAPTIF hanya boleh mengundang Dorm Team.");
+	if (codeText.includes("DT_EVENT_ADAPTIF_ONLY"))
+		place(
+			"participants",
+			"Kegiatan khusus Dorm Team dibuat oleh Kadep Adaptif atau PIC Dorm Team.",
+		);
 	if (codeText.includes("EVENT_ORGANIZATION_CHANGED"))
 		place(
 			"participants",

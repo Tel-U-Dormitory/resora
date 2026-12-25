@@ -16,8 +16,8 @@ import { countCandidates } from "../modules/dt/dt.public";
 import { listReminderInvitations } from "../modules/events/events.public";
 import {
 	canManageAspiration,
-	canManageDt,
 	canReadBroadcast,
+	readDtMemberScope,
 } from "../modules/identity/identity.public";
 import {
 	findLinks,
@@ -262,7 +262,7 @@ const DAILY: DailyRule[] = [
 	{
 		name: "calon-dt",
 		async build(db, me, now) {
-			if (!canManageDt(me)) return null;
+			if ((await readDtMemberScope(db, me)) !== "ALL") return null;
 			const count = await countCandidates(db, new Date(now.getTime() - DAY));
 			return worthReminding(count, now)
 				? {

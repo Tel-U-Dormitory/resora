@@ -14,13 +14,16 @@ import { daysBetween, jakartaDate } from "../../utils/date";
 import { fail } from "../../utils/errors";
 import {
 	authorizedTransaction,
-	canManageDt,
+	canChangeDtMember,
+	type DtMemberAction,
+	type DtMemberScope,
 	deactivateDtAccount,
 	findActiveBuildingByCode,
 	getDtAccounts,
 	getUserDisplayNames,
 	issueTemporaryPassword,
 	readBuildingDirectory,
+	readDtMemberScope,
 	requireAuthConfig,
 	saveDtAccount,
 } from "../identity/identity.public";
@@ -36,6 +39,48 @@ import {
 type Membership = typeof dtMemberships.$inferSelect;
 type Audit = typeof dtAudits.$inferSelect;
 type Buildings = Awaited<ReturnType<typeof readBuildingDirectory>>;
+
+// ---------- Hak ----------
+
+/** Gedung yang boleh diurus; `null` berarti semua gedung. */
+type Access = { scope: DtMemberScope; buildingId: string | null };
+
+function dtTransaction<T>(
+	db: Database,
+	identity: ActiveIdentity,
+	run: (
+		tx: DatabaseTransaction,
+		live: ActiveIdentity,
+		access: Access,
+	) => Promise<T>,
+	{ write = false } = {},
+) {
+	return authorizedTransaction(
+		db,
+		identity.userId,
+		() => true,
+		async (tx, live) => {
+			const scope = await readDtMemberScope(tx, live, write);
+			if (!scope) fail("FORBIDDEN", "LAPORAN_BUKAN_HAK");
+			if (scope === "ALL") return run(tx, live, { scope, buildingId: null });
+			if (live.actor !== "SR") fail("FORBIDDEN", "LAPORAN_BUKAN_HAK");
+			return run(tx, live, { scope, buildingId: live.buildingId });
+		},
+		{ write },
+	);
+}
+
+function requireAction(
+	access: Access,
+	action: DtMemberAction,
+	buildingId: string | null,
+) {
+	if (
+		!canChangeDtMember(access.scope, action) ||
+		(access.buildingId !== null && access.buildingId !== buildingId)
+	)
+		fail("FORBIDDEN", "LAPORAN_BUKAN_HAK");
+}
 
 // ---------- Membaca ----------
 
@@ -130,10 +175,15 @@ async function presentMembers(
 }
 
 export function listMembers(db: Database, identity: ActiveIdentity) {
-	return authorizedTransaction(db, identity.userId, canManageDt, async (tx) => {
+	return dtTransaction(db, identity, async (tx, _live, { buildingId }) => {
 		const members = await presentMembers(
 			tx,
-			await tx.select().from(dtMemberships),
+			await tx
+				.select()
+				.from(dtMemberships)
+				.where(
+					buildingId ? eq(dtMemberships.buildingId, buildingId) : undefined,
+				),
 		);
 		return members.sort((a, b) => a.nama.localeCompare(b.nama, "id"));
 	});
@@ -265,6 +315,7 @@ function applier(
 type MemberContext = {
 	tx: DatabaseTransaction;
 	actorUserId: string;
+	access: Access;
 	now: Date;
 	row: Membership;
 	state: DtState;
@@ -276,20 +327,21 @@ function changeMember<T>(
 	db: Database,
 	identity: ActiveIdentity,
 	id: string,
+	action: DtMemberAction,
 	states: readonly DtState[],
 	run: (context: MemberContext) => Promise<T>,
 ) {
-	return authorizedTransaction(
+	return dtTransaction(
 		db,
-		identity.userId,
-		canManageDt,
-		async (tx, live) => {
+		identity,
+		async (tx, live, access) => {
 			const [row] = await tx
 				.select()
 				.from(dtMemberships)
 				.where(eq(dtMemberships.id, id))
 				.for("update");
 			if (!row) fail("NOT_FOUND", "LAPORAN_TIDAK_ADA");
+			requireAction(access, action, row.buildingId);
 			const state = dtState(row);
 			if (row.status === "ARCHIVED" || !states.includes(state))
 				fail("CONFLICT", "LAPORAN_BERUBAH");
@@ -297,6 +349,7 @@ function changeMember<T>(
 			return run({
 				tx,
 				actorUserId: live.userId,
+				access,
 				now,
 				row,
 				state,
@@ -326,8 +379,13 @@ export async function saveCandidate(
 	if (input.akhir < input.mulai) fail("BAD_REQUEST", "INVALID_PERIOD_DATES");
 	const account = { name: input.nama, nim: input.nim, email: input.email };
 
-	async function values(tx: DatabaseTransaction, current?: Membership) {
+	async function values(
+		tx: DatabaseTransaction,
+		access: Access,
+		current?: Membership,
+	) {
 		const buildingId = await requireBuilding(tx, input.gedung);
+		requireAction(access, "save", buildingId);
 		const others = current
 			? await tx
 					.select({ id: dtMemberships.id })
@@ -368,22 +426,31 @@ export async function saveCandidate(
 	}
 
 	if (id)
-		return changeMember(db, identity, id, ["CALON"], async (context) => {
-			await context.apply(
-				"CANDIDATE_UPDATED",
-				await values(context.tx, context.row),
-				"Data calon diubah",
-			);
-			return { id };
-		});
-	return authorizedTransaction(
+		return changeMember(
+			db,
+			identity,
+			id,
+			"save",
+			["CALON"],
+			async (context) => {
+				await context.apply(
+					"CANDIDATE_UPDATED",
+					await values(context.tx, context.access, context.row),
+					"Data calon diubah",
+				);
+				return { id };
+			},
+		);
+	return dtTransaction(
 		db,
-		identity.userId,
-		canManageDt,
-		async (tx, live) => {
+		identity,
+		async (tx, live, access) => {
 			const [row] = await tx
 				.insert(dtMemberships)
-				.values({ ...(await values(tx)), registeredByUserId: live.userId })
+				.values({
+					...(await values(tx, access)),
+					registeredByUserId: live.userId,
+				})
 				.returning();
 			if (!row) throw Error("Membership insert failed");
 			await tx.insert(dtAudits).values({
@@ -411,6 +478,7 @@ export function activateMember(
 		db,
 		identity,
 		id,
+		"activate",
 		["CALON"],
 		async ({ tx, row, now, actorUserId, apply }) => {
 			if (!row.startsOn || !row.endsOn || row.endsOn < jakartaDate(now))
@@ -450,6 +518,7 @@ export function rejectCandidate(
 		db,
 		identity,
 		id,
+		"reject",
 		["CALON"],
 		async ({ now, actorUserId, apply }) => {
 			await apply(
@@ -468,7 +537,7 @@ export function rejectCandidate(
 }
 
 async function reassign(
-	{ tx, row, now, actorUserId, apply }: Omit<MemberContext, "state">,
+	{ tx, row, now, actorUserId, apply }: Omit<MemberContext, "state" | "access">,
 	assignment: Pick<Membership, "buildingId" | "workProgram">,
 	reason: string,
 ) {
@@ -483,17 +552,24 @@ export function assignMember(
 	identity: ActiveIdentity,
 	{ id, gedung, program, alasan }: z.infer<typeof assignMemberSchema>,
 ) {
-	return changeMember(db, identity, id, ["AKTIF"], async (context) => {
-		await reassign(
-			context,
-			{
-				buildingId: await requireBuilding(context.tx, gedung),
-				workProgram: program || null,
-			},
-			alasan,
-		);
-		return { id };
-	});
+	return changeMember(
+		db,
+		identity,
+		id,
+		"assign",
+		["AKTIF"],
+		async (context) => {
+			const buildingId = await requireBuilding(context.tx, gedung);
+			if (buildingId !== context.row.buildingId)
+				requireAction(context.access, "move", context.row.buildingId);
+			await reassign(
+				context,
+				{ buildingId, workProgram: program || null },
+				alasan,
+			);
+			return { id };
+		},
+	);
 }
 
 export function extendMember(
@@ -507,6 +583,7 @@ export function extendMember(
 		db,
 		identity,
 		id,
+		"extend",
 		["AKTIF", "HABIS"],
 		async ({ tx, row, now, apply }) => {
 			if (akhir <= (row.endsOn ?? "") || akhir < jakartaDate(now))
@@ -534,6 +611,7 @@ export function resetMemberPassword(
 		db,
 		identity,
 		id,
+		"resetPassword",
 		["AKTIF"],
 		async ({ tx, row, now, apply }) => {
 			await apply(
@@ -556,6 +634,7 @@ export function endMember(
 		db,
 		identity,
 		id,
+		"end",
 		["AKTIF"],
 		async ({ tx, row, now, actorUserId, apply }) => {
 			await apply(
@@ -584,6 +663,7 @@ export function archiveMember(
 		db,
 		identity,
 		id,
+		"archive",
 		["HABIS", "BERAKHIR", "DITOLAK"],
 		async ({ tx, row, state, now, actorUserId, apply }) => {
 			const registeredOn = jakartaDate(row.createdAt);

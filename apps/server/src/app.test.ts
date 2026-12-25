@@ -340,11 +340,10 @@ test("originless SSR GET works; anonymous mutation still requires authentication
 	});
 	expect(result.status).toBe(401);
 });
-test("direct HTTP denies manual/audit for ordinary HCO, other KADEP, Adaptif and unprivileged SR", async () => {
+test("direct HTTP denies manual/audit for ordinary HCO, other KADEP, ordinary Adaptif and unprivileged SR", async () => {
 	for (const [departmentCode, positionCode, isSuperadmin] of [
 		["HCO", "ANGGOTA", false],
 		["HCO", "SEKDEP", false],
-		["ADAPTIF", "KADEP", false],
 		["ADAPTIF", "ANGGOTA", false],
 		["SOSIAL", "ANGGOTA", false],
 		["RND", "KADEP", false],
@@ -382,7 +381,7 @@ test("direct HTTP denies manual/audit for ordinary HCO, other KADEP, Adaptif and
 		expect(audit.status).toBe(403);
 	}
 	expect(writes).toBe(0);
-	expect(grantReads).toBe(6); // Insert, correction and audit for both ordinary HCO positions.
+	expect(grantReads).toBe(9); // Insert, correction and audit for both ordinary HCO positions and the Adaptif member.
 });
 
 test("HTTP manual capability and audit distinguish intrinsic access from explicit active grants", async () => {

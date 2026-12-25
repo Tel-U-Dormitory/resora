@@ -174,7 +174,7 @@ const target = process.env.RESORA_PERMISSION_TEST_DB_URL;
 			reason: "Synthetic manual verification",
 		});
 		test("catalog/admin API is protected; grant/revoke/regrant are audited and idempotent", async () => {
-			expect(await caller().identity.permissionCatalog()).toHaveLength(4);
+			expect(await caller().identity.permissionCatalog()).toHaveLength(5);
 			expect((await permissions("member")).catalog[0]?.category).toBe("HCO");
 			expect((await permissions("nonhco")).catalog).toEqual([]);
 			expect((await permissions("inactive")).catalog[0]?.category).toBe("HCO");

@@ -11,6 +11,7 @@ import type { z } from "zod";
 import { readCommitteePositionCatalog } from "../committee/committee.public";
 import { getAllDtUserIds } from "../dt/dt.public";
 import {
+	invitationForUser,
 	isDtScopedCriteria,
 	ownInvitedEventHistory,
 	readEvent,
@@ -19,10 +20,10 @@ import {
 import {
 	canAccessPersonalDt,
 	canAccessPersonalSr,
-	canManageDt,
 	canManageInternalEvent,
-	canManageManualAttendance,
+	canOperateDtAttendance,
 	getUserDisplayNames,
+	hasSuperadminPrivilege,
 	isValidSrAssignment,
 } from "../identity/identity.public";
 import {
@@ -30,6 +31,7 @@ import {
 	type RecapFilters,
 } from "./attendance.contracts";
 import { auditHistorySchema, ownHistorySchema } from "./attendance.inputs";
+import { readManualAccess } from "./attendance-adjustments";
 import {
 	readEventExcuseSummaries,
 	readOwnExcuseSummaries,
@@ -52,26 +54,22 @@ export async function recap(
 	identity: ActiveIdentity,
 	eventId: string,
 ) {
-	const fullEventManager = canManageInternalEvent(identity);
-	const dtEventManager = canManageDt(identity);
-	if (!fullEventManager && !dtEventManager)
+	const managesSr = canManageInternalEvent(identity);
+	if (!managesSr && !(await canOperateDtAttendance(db, identity)))
 		throw new TRPCError({ code: "FORBIDDEN" });
 	// The context and participant report share one MVCC snapshot even if close/correct races a read.
 	return db.transaction(
 		async (tx) => {
 			const [event] = await readEvent(tx, eventId);
-			if (event && !fullEventManager) {
-				const dtIds = await getAllDtUserIds(tx);
-				if (
-					!isDtScopedCriteria(
-						event.rosterCriteria,
-						event.organizationContext,
-						dtIds,
-					)
-				) {
-					throw new TRPCError({ code: "FORBIDDEN" });
-				}
-			}
+			const isDtOnly =
+				event !== undefined &&
+				!hasSuperadminPrivilege(identity) &&
+				isDtScopedCriteria(
+					event.rosterCriteria,
+					event.organizationContext,
+					await getAllDtUserIds(tx),
+				);
+			if (managesSr && isDtOnly) throw new TRPCError({ code: "FORBIDDEN" });
 			const [session] = await tx
 				.select({
 					id: attendanceSessions.id,
@@ -99,7 +97,18 @@ export async function recap(
 					code: "NOT_FOUND",
 					message: "RECAP_UNAVAILABLE",
 				});
-			const invitations = await reportInvitationSnapshots(tx, eventId);
+			const snapshots = await reportInvitationSnapshots(tx, eventId);
+			// Di kegiatan campuran, pengelola DT hanya melihat peserta DT-nya.
+			const invitations = managesSr
+				? snapshots
+				: snapshots.filter((row) => row.positionCode === "DT");
+			if (
+				!managesSr &&
+				!isDtOnly &&
+				(!invitations.length || event?.visibility !== "VISIBLE")
+			)
+				throw new TRPCError({ code: "FORBIDDEN" });
+			const access = await readManualAccess(tx, identity);
 			const records = await tx
 				.select({ userId: attendanceRecords.userId, ...recordFields })
 				.from(attendanceRecords)
@@ -125,6 +134,7 @@ export async function recap(
 					...attendance,
 					presence: excusedPresence(attendance.presence, excuse),
 					excuse,
+					canManual: access.covers(participant),
 				};
 			});
 			const positionLabels =
@@ -146,7 +156,7 @@ export async function recap(
 							: null,
 					...(positionLabels ? { positionLabels } : {}),
 				},
-				canManual: await canManageManualAttendance(tx, identity),
+				canManual: access.any,
 				counts: {
 					invited: participants.length,
 					present: participants.filter((row) => row.presence === "PRESENT")
@@ -274,9 +284,11 @@ async function readauditHistory(
 	identity: ActiveIdentity,
 	input: z.input<typeof auditHistorySchema>,
 ) {
-	if (!(await canManageManualAttendance(db, identity)))
-		throw new TRPCError({ code: "FORBIDDEN" });
 	const data = auditHistorySchema.parse(input);
+	const [invitation] = await invitationForUser(db, data.eventId, data.userId);
+	const access = await readManualAccess(db, identity);
+	if (!access.covers(invitation ?? { positionCode: null }))
+		throw new TRPCError({ code: "FORBIDDEN" });
 	const rows = await db
 		.select({
 			id: attendanceAuditLogs.id,
@@ -333,8 +345,6 @@ export async function auditHistory(
 	identity: ActiveIdentity,
 	input: z.input<typeof auditHistorySchema>,
 ) {
-	if (!(await canManageManualAttendance(db, identity)))
-		throw new TRPCError({ code: "FORBIDDEN" });
 	return db.transaction((tx) => readauditHistory(tx, identity, input), {
 		isolationLevel: "repeatable read",
 		accessMode: "read only",

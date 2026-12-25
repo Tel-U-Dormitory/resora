@@ -40,12 +40,12 @@ import {
 	canAccessPersonalSr,
 	canManageCleanDormPeriods,
 	canManageCms,
-	canManageDt,
 	canManageEvaluationSetup,
 	canManageManualAttendance,
 	canManageManualEvaluation,
 	isValidSrAssignment,
 	readBuildingDirectory,
+	readDtMemberScope,
 } from "./identity.public";
 import { identityCardTokenSchema } from "./identity-card";
 import {
@@ -200,7 +200,7 @@ export const identityRouter = router({
 				identity,
 			),
 			canOperateGeneralActivity: canOperateGeneralActivity(identity),
-			canManageDt: canManageDt(identity),
+			dtMemberScope: await readDtMemberScope(ctx.db, identity),
 			canManageCms: canManageCms(identity),
 			canSubmitAspiration: canSubmitAspiration(identity),
 			canManageAspiration: canManageAspiration(identity),

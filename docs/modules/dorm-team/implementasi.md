@@ -6,6 +6,7 @@ Status: selesai dan dipakai layar 3.1.0. Kebutuhannya ada di [PRD](prd.md).
 
 - `packages/api/src/modules/dt/dt.service.ts` mengurus keanggotaan. Semua perubahan status lewat satu fungsi yang mengunci baris, memeriksa status awal, dan menulis riwayat.
 - `packages/api/src/application/dt/` menambahkan partisipasi kegiatan, karena datanya milik modul absensi. Router-nya di `packages/api/src/transport/dt.router.ts`.
+- Cakupan hak dibaca dari database di setiap permintaan (`readDtMemberScope` di modul identitas): semua gedung, gedung sendiri, atau tidak ada. Gedung keanggotaan diperiksa setelah barisnya dikunci.
 - Akun dan sandi sementara dibuat lewat pintu publik modul [identitas](../identitas/implementasi.md).
 - Saat DT masuk, `packages/auth/src/sr-access.ts` membaca keanggotaan untuk memastikan masa tugasnya masih berlaku.
 
@@ -20,6 +21,7 @@ Status: selesai dan dipakai layar 3.1.0. Kebutuhannya ada di [PRD](prd.md).
 ## Keterbatasan
 
 - Email sandi sementara tidak dikirim otomatis. Pengelola menyampaikannya sendiri.
+- Di layar, `dtMemberScope` dari sesi menjadi hak `dt.members` (gedung sendiri) dan `dt.manage` (semua gedung). SR gedung tidak melihat tombol Perpanjang dan Arsipkan, filter gedung, atau pilihan pindah gedung.
 - Kegiatan khusus DT dikelola di modul [kegiatan](../kegiatan-absensi/prd.md), bukan di sini.
 
 ## Mengubah dan menguji
@@ -60,6 +62,7 @@ Diisi `pnpm run context`. Jangan disunting tangan.
 | `GEDUNG_TIDAK_ADA` | Gedungnya nggak ketemu. Muat ulang halaman, ya. |
 | `INVALID_PERIOD_DATES` | Tanggal selesai tidak boleh sebelum tanggal mulai. |
 | `LAPORAN_BERUBAH` | Ada yang baru mengubah datanya. Muat ulang, lalu coba lagi, ya. |
+| `LAPORAN_BUKAN_HAK` | Akunmu belum punya akses untuk ini. |
 | `LAPORAN_TIDAK_ADA` | Datanya nggak ketemu atau sudah dihapus. Muat ulang halaman, ya. |
 | `PERIOD_MUST_EXTEND` | Pilih tanggal setelah masa sekarang berakhir. |
 
@@ -97,5 +100,6 @@ Diisi `pnpm run context`. Jangan disunting tangan.
 ### Tes
 
 - `packages/api/src/modules/dt/dt.test.ts`
+- `packages/api/src/modules/dt/tests/integration/dt-access.integration.test.ts`
 - `packages/api/src/modules/dt/tests/integration/dt.integration.test.ts`
 <!-- OTOMATIS:SELESAI -->

@@ -6,6 +6,7 @@ Status: selesai dan dipakai layar 3.1.0, kecuali yang disebut di [Keterbatasan](
 
 - **Dua pemilik.** `events` memiliki kegiatan dan undangan. `attendance` memiliki sesi, QR, catatan hadir, izin, dan poin. Alur yang memakai keduanya ada di `packages/api/src/application/internal-events/`, dan pintunya di `packages/api/src/transport/attendance.router.ts`. Karena itu semua prosedurnya bernama `attendance.*`.
 - **Terbit.** `publishEvent` menghitung peserta dari kriteria, lalu menyimpan salinan undangan beserta jabatan saat itu.
+- **Hak SR dan DT.** `assertEventScopeOperator` memisahkan kegiatan khusus DT dari kegiatan lain. `qrAccess` pada detail menentukan QR yang boleh dilihat, dan `readManualAccess` menentukan peserta yang boleh dicatat manual.
 - **Sesi otomatis.** `packages/api/src/application/internal-events/auto-session.ts` dijalankan server tiap menit: membuka saat mulai, menutup 24 jam setelah selesai.
 - **Scan.** `packages/api/src/modules/attendance/check-in/check-in.ts` memeriksa tanda tangan QR, sesi, undangan, waktu, dan jarak. Kode 6 digit diubah dulu menjadi token QR, jadi aturannya sama.
 - **Bukti izin.** Berkas dikompres di HP, diunggah ke R2 dengan alamat sementara, lalu isinya diperiksa server.
@@ -18,12 +19,15 @@ Status: selesai dan dipakai layar 3.1.0, kecuali yang disebut di [Keterbatasan](
 - Kegiatan dan sesi satu banding satu, dijaga trigger database.
 - Scan memakai kunci bersama pada kegiatan dan sesi, sehingga banyak orang bisa scan bersamaan tetapi penutupan sesi tetap menunggu.
 - Catatan ganda dicegah oleh batasan unik di database, bukan hanya pemeriksaan di kode.
+- Peninjau izin ditentukan `readExcuseReviewAccess` dari jabatan peserta di salinan undangan, sama seperti input manual.
 - Titik GPS hanya disimpan untuk scan yang berhasil dan tidak dikirim ke layar mana pun.
 
 ## Keterbatasan
 
 - Membuka dan menutup sesi sengaja otomatis. API untuk melakukannya manual ada, tetapi tanpa tombol, sehingga kegiatan yang sudah terbit juga belum bisa dibatalkan dari layar.
 - Izin 5K darurat dikenali dari kata kunci pada kategori dan alasannya, jadi kata yang tidak biasa bisa tidak dikenali.
+- Tombol input manual mengikuti `canManual` tiap peserta dari `attendance.recap`, jadi di kegiatan campuran HCO hanya melihatnya pada SR dan pengelola DT hanya pada DT.
+- Tab Izin tampil untuk `excuse.review` atau `qrAccess.dt`, jadi pengelola DT hanya melihatnya di kegiatan yang mengundang DT.
 - Lokasi dari browser bisa dipalsukan.
 - Kegiatan yang dulu disembunyikan atau diarsipkan tidak bisa dipulihkan lewat aplikasi.
 
@@ -72,17 +76,16 @@ Belum dipakai layar: `attendance.activate`, `attendance.close`.
 | `CLOSED_EFFECTIVE_TIME_REQUIRED` | pesan umum layarnya |
 | `COMMITTEE_BONUS_SELF_EDIT_DENIED` | Kamu tidak bisa mengubah bonus jabatanmu sendiri. Minta HCO lain. |
 | `DRAFT_DELETE_NOT_ALLOWED` | pesan umum layarnya |
-| `DT_EVENT_SCOPE_REQUIRED` | pesan umum layarnya |
 | `EVENT_NOT_FOUND` | pesan umum layarnya |
 | `EVENT_ORGANIZATION_CHANGED` | pesan umum layarnya |
 | `EXCUSE_5K_CATEGORY_REQUIRED` | pesan umum layarnya |
+| `EXCUSE_ACCESS_REQUIRED` | pesan umum layarnya |
 | `EXCUSE_ALREADY_APPROVED` | pesan umum layarnya |
 | `EXCUSE_MEDIA_DUPLICATE` | pesan umum layarnya |
 | `EXCUSE_MEDIA_INVALID` | pesan umum layarnya |
 | `EXCUSE_REQUEST_NOT_FOUND` | pesan umum layarnya |
 | `EXCUSE_UPLOAD_EXPIRED` | pesan umum layarnya |
 | `EXCUSE_UPLOAD_NOT_FOUND` | pesan umum layarnya |
-| `HCO_REQUIRED` | Hanya anggota HCO aktif yang dapat melakukan aksi ini. |
 | `HIDDEN_EVENT_ACTIVATION_FORBIDDEN` | pesan umum layarnya |
 | `INVALID_CODE` | pesan umum layarnya |
 | `LATE_TIME_REQUIRED` | pesan umum layarnya |
@@ -103,7 +106,6 @@ Belum dipakai layar: `attendance.activate`, `attendance.close`.
 | `SCORING_MODE_REQUIRES_PUBLISHED_EVENT` | pesan umum layarnya |
 | `SELF_ATTENDANCE_EDIT_NOT_ALLOWED` | Kamu tidak bisa mencatat kehadiranmu sendiri. |
 | `SELF_EXCUSE_REVIEW_NOT_ALLOWED` | pesan umum layarnya |
-| `SR_ACCESS_REQUIRED` | pesan umum layarnya |
 | `USE_MANUAL_EXCUSE` | pesan umum layarnya |
 
 ### Berkas dan isinya
@@ -174,7 +176,7 @@ Belum dipakai layar: `attendance.activate`, `attendance.close`.
 
 | Berkas | Yang diekspor |
 | --- | --- |
-| `attendance-adjustments.ts` | `assertNotSelf`, `excuseState`, `recordExcuseAdjustment`, `readPointCorrections` |
+| `attendance-adjustments.ts` | `assertNotSelf`, `readManualAccess`, `readExcuseReviewAccess`, `excuseState`, `recordExcuseAdjustment`, `readPointCorrections` |
 | `attendance-excuse.service.ts` | `submitExcuseRequest`, `listMyExcuseRequests`, `listEventExcuseRequests`, `reviewExcuseRequest`, `createExcuseUploadIntent`, `completeExcuseUpload`, `excuseDetail`, `readEventExcuseSummaries`, dan 1 lagi |
 | `attendance-oversight.ts` | `readAttendanceAggregate`, `countAttendanceByEvent`, `readLatestExcuseDecision`, `readSettledAttendance` |
 | `attendance.contracts.ts` | `excuseImageTypes`, `excuseVideoTypes`, `excuseMediaTypes`, `excuseMaxMediaBytes`, `excuseMaxMediaCount`, `excuseMaxVideoSeconds`, `nonCommitteeLabel`, `eventAssignment`, dan 1 lagi |
@@ -235,6 +237,7 @@ Belum dipakai layar: `attendance.activate`, `attendance.close`.
 ### Tes
 
 - `apps/web/src/features/attendance/session-code.test.ts`
+- `packages/api/src/application/internal-events/tests/dt-events.test.ts`
 - `packages/api/src/application/internal-events/tests/event-editing.test.ts`
 - `packages/api/src/application/internal-events/tests/integration/attendance.integration.test.ts`
 - `packages/api/src/application/internal-events/tests/integration/event-admin.integration.test.ts`
@@ -247,6 +250,8 @@ Belum dipakai layar: `attendance.activate`, `attendance.close`.
 - `packages/api/src/modules/attendance/check-in/session-code.test.ts`
 - `packages/api/src/modules/attendance/check-in/tests/integration/check-in.integration.test.ts`
 - `packages/api/src/modules/attendance/session-commands.test.ts`
+- `packages/api/src/modules/attendance/tests/dt-attendance.test.ts`
+- `packages/api/src/modules/attendance/tests/dt-excuse.test.ts`
 - `packages/api/src/modules/attendance/tests/integration/points.integration.test.ts`
 - `packages/api/src/modules/attendance/tests/points.test.ts`
 - `packages/api/src/modules/attendance/tests/reporting.test.ts`

@@ -3,6 +3,11 @@ import type { Database, DatabaseTransaction } from "@resora/db";
 import { attendanceAdjustments } from "@resora/db/schema/attendance";
 import { TRPCError } from "@trpc/server";
 import { and, desc, eq, inArray } from "drizzle-orm";
+import {
+	canManageInternalEvent,
+	canManageManualAttendance,
+	canOperateDtAttendance,
+} from "../identity/identity.public";
 
 /**
  * Throws when the date falls in a locked evaluation period. Evaluation owns the
@@ -23,6 +28,39 @@ export function assertNotSelf(
 			code: "FORBIDDEN",
 			message: "SELF_ATTENDANCE_EDIT_NOT_ALLOWED",
 		});
+}
+
+/** Siapa yang diurus: SR oleh HCO, DT oleh Kadep Adaptif dan PIC Dorm Team. */
+function accessByParticipant(sr: boolean, dt: boolean) {
+	return {
+		any: sr || dt,
+		covers: (participant: { positionCode: string | null } | undefined) =>
+			participant?.positionCode === "DT" ? dt : sr,
+	};
+}
+
+export async function readManualAccess(
+	db: Database | DatabaseTransaction,
+	identity: ActiveIdentity,
+	lock = false,
+) {
+	return accessByParticipant(
+		await canManageManualAttendance(db, identity, lock),
+		await canOperateDtAttendance(db, identity, lock),
+	);
+}
+
+/** Peninjau izin SR lebih luas daripada pencatat manual: semua anggota HCO. */
+export async function readExcuseReviewAccess(
+	db: Database | DatabaseTransaction,
+	identity: ActiveIdentity | null,
+	lock = false,
+) {
+	return accessByParticipant(
+		canManageInternalEvent(identity) ||
+			(await canManageManualAttendance(db, identity, lock)),
+		await canOperateDtAttendance(db, identity, lock),
+	);
 }
 
 type ExcuseFacts = {

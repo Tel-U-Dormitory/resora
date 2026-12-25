@@ -139,6 +139,8 @@ const Partisipasi = ({ p }: { p: Anggota["partisipasi"] }) =>
 
 // ---------- Sisi pengelola ----------
 function KelolaDt() {
+	const { access } = useAccess();
+	const semuaGedung = hasPermission(access, "dt.manage");
 	const pilihan = usePilihan(DASAR);
 	const panel = React.useRef<HTMLDivElement>(null);
 	const query = useQuery({ ...trpc.dt.list.queryOptions(), retry: false });
@@ -208,7 +210,10 @@ function KelolaDt() {
 							value: hidup.filter((x) => x.keadaan === "AKTIF").length,
 						},
 						{ label: "Calon", value: jumlah("CALON") },
-						{ label: "Perpanjang", value: perhatian.length },
+						{
+							label: semuaGedung ? "Perpanjang" : "Segera habis",
+							value: perhatian.length,
+						},
 					],
 				}}
 				primaryAction={{
@@ -226,19 +231,20 @@ function KelolaDt() {
 			pilihan.buka(x.id);
 			setLembar(nama);
 		};
-		const perpanjang = {
+		const perpanjang = semuaGedung && {
 			label: "Perpanjang",
 			pendek: "Masa",
 			icon: ikon(CalendarBlank),
 			tone: "utama" as const,
 			onSelect: buka("perpanjang"),
 		};
-		const arsipkan = !x.arsip && {
-			label: "Arsipkan",
-			pendek: "Arsip",
-			icon: ikon(ClockCounterClockwise),
-			onSelect: buka("arsipkan"),
-		};
+		const arsipkan = semuaGedung &&
+			!x.arsip && {
+				label: "Arsipkan",
+				pendek: "Arsip",
+				icon: ikon(ClockCounterClockwise),
+				onSelect: buka("arsipkan"),
+			};
 		const aksi: Partial<Record<Keadaan, BarisDaftar["aksi"]>> = {
 			CALON: [
 				{
@@ -298,37 +304,43 @@ function KelolaDt() {
 				contoh: "Cari nama, NIM, atau program",
 				nilai: kata,
 				ubah: setKata,
-				filter: {
-					activeCount: (gedung ? 1 : 0) + (tab === "SELESAI" && arsip ? 1 : 0),
-					onReset: () => {
-						setGedung("");
-						setArsip(false);
-					},
-					content: (
-						<>
-							<SelectField
-								label="Gedung"
-								value={gedung}
-								onChange={(e) => setGedung(e.target.value)}
-								options={[
-									{ value: "", label: "Semua gedung" },
-									...PILIHAN_GEDUNG,
-								]}
-							/>
-							{tab === "SELESAI" && (
-								<SelectField
-									label="Arsip"
-									value={arsip ? "ya" : ""}
-									onChange={(e) => setArsip(e.target.value === "ya")}
-									options={[
-										{ value: "", label: "Belum diarsipkan" },
-										{ value: "ya", label: "Yang diarsipkan" },
-									]}
-								/>
-							)}
-						</>
-					),
-				},
+				filter:
+					semuaGedung || tab === "SELESAI"
+						? {
+								activeCount:
+									(gedung ? 1 : 0) + (tab === "SELESAI" && arsip ? 1 : 0),
+								onReset: () => {
+									setGedung("");
+									setArsip(false);
+								},
+								content: (
+									<>
+										{semuaGedung && (
+											<SelectField
+												label="Gedung"
+												value={gedung}
+												onChange={(e) => setGedung(e.target.value)}
+												options={[
+													{ value: "", label: "Semua gedung" },
+													...PILIHAN_GEDUNG,
+												]}
+											/>
+										)}
+										{tab === "SELESAI" && (
+											<SelectField
+												label="Arsip"
+												value={arsip ? "ya" : ""}
+												onChange={(e) => setArsip(e.target.value === "ya")}
+												options={[
+													{ value: "", label: "Belum diarsipkan" },
+													{ value: "ya", label: "Yang diarsipkan" },
+												]}
+											/>
+										)}
+									</>
+								),
+							}
+						: undefined,
 			}}
 			query={query}
 			items={cocok}
@@ -390,18 +402,18 @@ function KelolaDt() {
 			icon: ikon(Buildings),
 			onClick: () => setLembar("tugas"),
 		};
-		const perpanjang = {
+		const perpanjang = semuaGedung && {
 			label: "Perpanjang",
 			icon: ikon(CalendarBlank),
 			onClick: () => setLembar("perpanjang"),
 			utama: a.keadaan === "HABIS",
 		};
-		const arsipkan = {
+		const arsipkan = semuaGedung && {
 			label: "Arsipkan",
 			icon: ikon(ClockCounterClockwise),
 			onClick: () => setLembar("arsipkan"),
 		};
-		const aksi: Record<Keadaan, AksiIsi[]> = {
+		const aksi: Record<Keadaan, (AksiIsi | false)[]> = {
 			CALON: [
 				{
 					label: "Aktifkan",
@@ -455,8 +467,9 @@ function KelolaDt() {
 			>
 				{a.keadaan === "HABIS" && (
 					<Sorotan Ikon={HourglassMedium} judul={`${sisaMasa(a)}`}>
-						Akunnya sudah tidak bisa masuk. Perpanjang masanya, atau arsipkan
-						bila sudah selesai.
+						{semuaGedung
+							? "Akunnya sudah tidak bisa masuk. Perpanjang masanya, atau arsipkan bila sudah selesai."
+							: "Akunnya sudah tidak bisa masuk. Hubungi Departemen Adaptif kalau masanya mau diperpanjang."}
 					</Sorotan>
 				)}
 				{a.keadaan === "AKTIF" && sisaMasa(a) && (
@@ -559,6 +572,9 @@ function KelolaDt() {
 			<FormulirCalon
 				open={formulir.buka}
 				lama={formulir.lama}
+				gedungSendiri={
+					semuaGedung ? null : (access.session?.buildingCode ?? "")
+				}
 				onOpenChange={(buka) => setFormulir((f) => ({ ...f, buka }))}
 				onSelesai={(id) => {
 					setKata("");
@@ -600,7 +616,7 @@ function KelolaDt() {
 							if (hasil) setKredensial(hasil.kredensial);
 						}}
 					/>
-					<LembarTugas {...ikat("tugas")} a={a} />
+					<LembarTugas {...ikat("tugas")} a={a} bisaPindah={semuaGedung} />
 					<LembarPerpanjang
 						{...ikat("perpanjang")}
 						a={a}
@@ -737,7 +753,7 @@ export function HalamanDt() {
 	const { access } = useAccess();
 	return (
 		<HalamanLapor title="Dorm Team">
-			{hasPermission(access, "dt.manage") ? <KelolaDt /> : <KeanggotaanSaya />}
+			{hasPermission(access, "dt.members") ? <KelolaDt /> : <KeanggotaanSaya />}
 		</HalamanLapor>
 	);
 }

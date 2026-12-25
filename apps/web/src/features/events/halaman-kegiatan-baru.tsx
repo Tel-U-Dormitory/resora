@@ -12,9 +12,12 @@ function BuatKegiatanContent() {
 	const { access } = useAccess();
 	const params = useSearchParams();
 	const canInternal = hasPermission(access, "events.manage_internal");
-	// ADAPTIF (hanya dt.manage) selalu bercakupan DT; HCO boleh memilih lewat ?cakupan=dt.
+	// Kegiatan khusus DT milik Kadep Adaptif dan PIC Dorm Team; HCO selalu bercakupan internal.
+	const canDt = hasPermission(access, "dt.manage");
 	const scope =
-		canInternal && params.get("cakupan") !== "dt" ? "internal" : "dt";
+		canInternal && !(canDt && params.get("cakupan") === "dt")
+			? "internal"
+			: "dt";
 	return (
 		<RouteGuard title="Buat kegiatan" hideBottomNav>
 			<EventWizard key={scope} scope={scope} />
