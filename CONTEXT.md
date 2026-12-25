@@ -8,7 +8,7 @@ Serah terima antarsesi. Baca ini dulu, perbarui sebelum selesai.
 
 Diperbarui: 25 Desember 2026
 
-- RESORA 3.0.0 selesai dibangun: antarmuka baru, backend yang disesuaikan, dan PWA. Semuanya sudah di `dev`, termasuk ikon khas RESORA, perbaikan mode gelap, dan notifikasi perangkat. **Belum dirilis.**
+- RESORA 3.0.0 selesai dibangun: antarmuka baru, backend yang disesuaikan, dan PWA. Semuanya sudah di `dev`, termasuk ikon khas RESORA, perbaikan mode gelap, dan notifikasi perangkat. **Belum dirilis dan belum siap dirilis:** masih dikembangkan tim lain. `main` ditandai `v2.1.0`.
 - Tampilan sesudah 3.0.0 (ikon, identitas akun, menu bawah, mode gelap) belum dilihat di browser dengan akun masuk.
 - Migrasi `20261224000610_ui_3_1_0` sudah di database dev, belum di produksi. Produksi berisi data pengguna asli dan diurus pemilik proyek.
 - Keenam migrasi 3.0.0 sudah dicoba pada salinan lokal data produksi (24 Desember 2026): berhasil, isi 86 tabel lama tidak berubah. Sebelum HCO mengunci periode, kategori penilaian kegiatan lama harus diisi.

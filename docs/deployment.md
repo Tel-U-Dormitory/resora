@@ -33,7 +33,7 @@ Claude Code menjalankannya sendiri lewat `.claude/settings.json`, asalkan sesiny
 
 Agent lain dan orang menjalankan perintahnya sendiri. Merge lewat situs GitHub tidak ikut diperiksa.
 
-Riwayat: 1.0.0 rilis awal, 2.0.0 menambah modul-modul besar, 3.0.0 antarmuka baru dan PWA. Selama dikerjakan, 3.0.0 sempat ditulis 3.1.0, jadi nama itu masih ada di cabang, commit, dan migrasi lama.
+Riwayat: 1.0.0 rilis awal, 2.0.0 menambah modul-modul besar, 2.1.0 menambah CMS publik, bukti izin, dan QR identitas, 3.0.0 antarmuka baru dan PWA. Selama dikerjakan, 3.0.0 sempat ditulis 3.1.0, jadi nama itu masih ada di cabang, commit, dan migrasi lama.
 
 ## Workflow
 
