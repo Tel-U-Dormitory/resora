@@ -139,7 +139,13 @@ export function useNotifikasiAplikasi() {
 		const kendali = new AbortController();
 		siapkanNada(kendali.signal);
 		const lepas = dengarkanPekerja({
-			tampilkan,
+			tampilkan: (pesan) => {
+				tampilkan(pesan);
+				// Daftar kabar diambil ulang, supaya titik dan angka di ikon ikut bertambah.
+				queryClient.invalidateQueries({
+					queryKey: trpc.broadcast.list.queryKey(),
+				});
+			},
 			buka: (href) => perute.push(href),
 		});
 		return () => {
