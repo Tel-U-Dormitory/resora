@@ -15,7 +15,9 @@ import { tableOwners } from "../packages/config/src/architecture";
 import { type DocModule, docModules, technicalRouters } from "./module-map";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
-const read = (path: string) => readFileSync(join(root, path), "utf8");
+/** Akhir baris disamakan karena Git di Windows bisa menyimpan CRLF. */
+const read = (path: string) =>
+	readFileSync(join(root, path), "utf8").replaceAll("\r\n", "\n");
 const manifest = JSON.parse(read("package.json")) as {
 	version: string;
 	scripts: Record<string, string>;
@@ -450,7 +452,7 @@ function problems() {
 			const target = file
 				? resolve(root, dirname(path), file)
 				: join(root, path);
-			if (!tracked(relative(root, target)))
+			if (!tracked(relative(root, target).replaceAll("\\", "/")))
 				found.push(`${path}: tautan mati ${link}`);
 			else if (
 				anchor &&
