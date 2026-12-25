@@ -151,6 +151,10 @@ async function kabari(pesan) {
 		})),
 		data: { href: pesan.href, tautan: tautan.map(({ url }) => url) },
 	});
+	// Aplikasinya tertutup atau di belakang: angka di ikon sebanyak notifikasi yang masih
+	// menumpuk. Saat RESORA dibuka, diganti jumlah kabar yang belum dibaca.
+	const menumpuk = await self.registration.getNotifications();
+	await self.navigator.setAppBadge?.(menumpuk.length).catch(() => undefined);
 }
 
 self.addEventListener("notificationclick", (event) => {
