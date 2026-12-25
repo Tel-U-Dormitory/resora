@@ -47,6 +47,7 @@ Kode tiap fitur, dari layar sampai tabel, didaftar di [dokumen modulnya](README.
 | `CONTEXT.md` | Kondisi terbaru dan serah terima antarsesi |
 | `AGENTS.md` | Aturan kerja untuk agent dan orang |
 | `CLAUDE.md` | Mengarahkan Claude ke dua berkas di atas |
+| `.claude` | `settings.json` berisi pengingat otomatis supaya Claude membaca aturan saat mulai dan melanjutkan sesi |
 | `package.json` | Versi aplikasi dan semua [perintah akar](perintah.md) |
 | `pnpm-workspace.yaml` | Daftar paket dan versi dependensi bersama (*catalog*) |
 | `pnpm-lock.yaml` | Kunci versi dependensi. Diubah pnpm, bukan tangan |

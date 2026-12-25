@@ -18,6 +18,8 @@ export interface AksiIsi {
 	tone?: ActionMenuItem["tone"];
 	diMenu?: boolean;
 	disabled?: boolean;
+	/** Penanda tombolnya, misalnya sasaran coach mark. */
+	testId?: string;
 }
 
 /** Butir yang tidak berlaku cukup ditulis `syarat && {...}`. */
@@ -63,6 +65,7 @@ export function IsiModul({
 			{tombol.map((a) => (
 				<Button
 					key={a.label}
+					data-testid={a.testId}
 					variant={a.utama ? "primary" : "secondary"}
 					size={lebar ? "sm" : "md"}
 					leadingIcon={a.icon}

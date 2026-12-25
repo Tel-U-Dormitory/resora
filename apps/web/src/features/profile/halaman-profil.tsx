@@ -182,6 +182,7 @@ export function HalamanProfil() {
 					{hasPermission(access, "identity_card.view") && (
 						<Button
 							variant="secondary"
+							data-testid="kartu-identitas"
 							leadingIcon={<IdentificationCard size={20} weight="bold" />}
 							onClick={() => setLembar("qr")}
 						>

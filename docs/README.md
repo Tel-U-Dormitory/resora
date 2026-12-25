@@ -17,6 +17,7 @@ Baca berurutan: [produk](product.md), [struktur folder](struktur-folder.md), [se
 | [Design system](design-system.md) | Bagaimana layar dibuat supaya seragam? |
 | [Setup](setup.md) | Bagaimana menjalankannya di komputerku? |
 | [Perintah](perintah.md) | Perintah apa saja yang ada, termasuk tes? |
+| [Rencana luring](rencana-luring.md) | Bagaimana data tetap terbuka tanpa internet? (rancangan) |
 | [Deployment](deployment.md) | Bagaimana merilis, memigrasi, dan memulihkan? |
 | [Keputusan](decisions/README.md) | Kenapa dipilih begini? |
 
