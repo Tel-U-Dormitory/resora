@@ -31,9 +31,14 @@ Status: kode selesai, belum dirilis. Kebutuhannya ada di [PRD](prd.md), alasanny
 - Pengiriman berkala hanya jalan di server yang terus menyala, tidak di Vercel.
 - Belum dicoba di HP fisik. Pengiriman sungguhan baru diuji dengan Chrome di komputer.
 
-## Rencana
+## Angka di ikon aplikasi
 
-- **Angka di ikon aplikasi** (Badging API), sebesar jumlah kabar yang belum dibaca dan hilang setelah dibaca. Berlaku untuk iPhone (PWA terpasang) serta Chrome dan Edge di Windows dan Mac. Android tidak mendukungnya dari web, jadi tetap mengikuti titik bawaan HP. Belum dikerjakan.
+Badging API (`lib/angka-ikon.ts`). Bekerja di iPhone (PWA terpasang, notifikasi diizinkan) serta Chrome dan Edge di Windows dan Mac. Android dan Linux tidak mendukungnya dari web, jadi tetap mengikuti titik bawaan perangkat.
+
+- Saat RESORA terbuka: jumlah broadcast dan pengumuman sistem yang belum dibaca, sama dengan titik di dalam aplikasi (paling banyak 20 per jenis). Hilang setelah dibaca.
+- Saat tertutup atau di belakang: service worker mengisinya dengan jumlah notifikasi yang masih ada di baki, karena tanda baca tersimpan di `localStorage` yang tidak bisa dibacanya.
+- Halaman masuk menghapusnya.
+
 
 ## Mengubah dan menguji
 

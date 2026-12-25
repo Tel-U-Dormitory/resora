@@ -13,6 +13,7 @@ import { NavIcon } from "@/components/nav-icon";
 import { useAccess } from "@/components/providers";
 import { QuickMenuSheet } from "@/components/quick-menu-sheet";
 import { Tur } from "@/components/tur";
+import { aturAngkaIkon } from "@/lib/angka-ikon";
 import { kunciHalaman, perute, useRouter } from "@/lib/navigasi";
 import {
 	findScreenByPath,
@@ -175,6 +176,14 @@ export function ResoraShell({
 	}) =>
 		(query.data?.items ?? []).filter((item) => !tandaBaca.dibaca.has(item.id))
 			.length;
+	// Menunggu daftarnya termuat: angka lama tidak boleh terhapus hanya karena belum ada jawaban.
+	const angkaIkon =
+		pengumumanQuery.data && (inboxQuery.data || !canReadBroadcast)
+			? belumDibaca(inboxQuery) + belumDibaca(pengumumanQuery)
+			: null;
+	React.useEffect(() => {
+		if (angkaIkon !== null) aturAngkaIkon(angkaIkon);
+	}, [angkaIkon]);
 	const bottomTabs = getBottomNavTabs(access).map((tab) => ({
 		id: tab.id,
 		label: tab.label,

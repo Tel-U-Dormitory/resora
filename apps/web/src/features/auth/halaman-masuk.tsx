@@ -7,6 +7,7 @@ import * as React from "react";
 import { AuthPillInput, AuthStage } from "@/components/auth-stage";
 import { useAccess } from "@/components/providers";
 import Link from "@/components/tautan";
+import { aturAngkaIkon } from "@/lib/angka-ikon";
 import { authClient } from "@/lib/auth-client";
 import { useRouter } from "@/lib/navigasi";
 import { resolveAccess } from "@/lib/rbac";
@@ -61,6 +62,8 @@ export function HalamanMasuk() {
 	const activeMeta = LOGIN_CATEGORY_META[category];
 	const [galat, setGalat] = React.useState<string | null>(null);
 	React.useEffect(() => setGalat(null), [username, password, category]);
+	// Sesudah keluar akun atau sesinya habis, angka di ikon tidak boleh tertinggal.
+	React.useEffect(() => aturAngkaIkon(0), []);
 	function tampilkanGalat(pesan: string, id: string) {
 		setGalat(pesan);
 		setTimeout(() => {
