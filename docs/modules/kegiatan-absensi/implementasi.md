@@ -1,6 +1,6 @@
 # Implementasi: Kegiatan dan absensi
 
-Status: selesai dan dipakai layar 3.1.0, kecuali yang disebut di [Keterbatasan](#keterbatasan). Kebutuhannya ada di [PRD](prd.md).
+Status: selesai dan dipakai layar 3.0.0, kecuali yang disebut di [Keterbatasan](#keterbatasan). Kebutuhannya ada di [PRD](prd.md).
 
 ## Cara kerja
 

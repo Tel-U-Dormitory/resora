@@ -1,6 +1,6 @@
 # Implementasi: Kepanitiaan
 
-Status: selesai dan dipakai layar 3.1.0. Kebutuhannya ada di [PRD](prd.md).
+Status: selesai dan dipakai layar 3.0.0. Kebutuhannya ada di [PRD](prd.md).
 
 ## Cara kerja
 

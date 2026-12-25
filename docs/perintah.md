@@ -34,6 +34,7 @@ Semua perintah proyek. Jalankan dari akar repo kecuali disebut lain. `pnpm run c
 | `pnpm run check` | Biome, sekaligus **memperbaiki berkas** |
 | `pnpm run check:architecture` | Batas modul dan pemilik tabel |
 | `pnpm run check:docs` | Dokumen cocok dengan kode |
+| `pnpm run check:version` | Nomor versi sudah naik sesuai pekerjaan sejak rilis terakhir |
 | `pnpm run context` | Mengisi bagian otomatis dokumen, menunjukkan modul yang dokumennya perlu dibaca ulang, dan keadaan git |
 | `pnpm run check:type` | Mencari ukuran huruf mentah. Masih gagal karena gaya lama; pastikan jumlahnya tidak bertambah |
 | `pnpm run check:tokens` | Mencari warna dan ukuran mentah. Keadaannya sama |

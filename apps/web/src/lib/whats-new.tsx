@@ -36,7 +36,7 @@ interface TurHalaman {
 	) => readonly (LangkahTur | false | null | undefined)[];
 }
 
-export const VERSI_APP = "3.1.0";
+export const VERSI_APP = "3.0.0";
 
 // ---------- Gambar kartu: SVG tulisan tangan, warnanya mengikuti tema ----------
 const adegan = (isi: string) =>

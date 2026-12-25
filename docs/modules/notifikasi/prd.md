@@ -19,7 +19,7 @@ Semua pengguna yang masuk boleh menyalakannya, per perangkat. Isi yang diterima 
 
 ## Alur utama
 
-1. Setelah masuk, pesan pembaruan 3.1.0 mengenalkan notifikasi satu kali. Coach mark-nya muncul saat Profil dibuka.
+1. Setelah masuk, pesan pembaruan 3.0.0 mengenalkan notifikasi satu kali. Coach mark-nya muncul saat Profil dibuka.
 2. Pengguna menyalakan notifikasi dari tawaran di Beranda atau dari Profil, lalu mengizinkannya di peramban.
 3. Notifikasi datang berisi judul dan teks singkat. Saat ditarik ke bawah, teks lengkap, gambar Galih, dan tombol tautannya terlihat.
 4. Mengetuk notifikasi membuka halamannya. Mengetuk tombol tautan langsung membuka alamatnya, misalnya spreadsheet.

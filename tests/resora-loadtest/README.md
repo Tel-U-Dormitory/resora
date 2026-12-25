@@ -1,7 +1,7 @@
 # RESORA - Isolated authentication, QR check-in and VPS public smoke
 
-> Matches RESORA 3.1.0. Only the offline tests have been run; no live run has been made against
-> 3.1.0. The offline tests also check that the routes and procedures used here still exist.
+> Matches RESORA 3.0.0. Only the offline tests have been run; no live run has been made against
+> 3.0.0. The offline tests also check that the routes and procedures used here still exist.
 
 ## Safety gate
 

@@ -206,6 +206,7 @@ Berkas langsung di `docs` didaftar di [indeks dokumentasi](README.md).
 | `scripts/module-map.ts` | Peta modul dokumen ke kodenya |
 | `scripts/check-architecture.ts` | Menjalankan pemeriksaan batas modul |
 | `scripts/check-design-tokens.ts`, `scripts/check-design-tokens.test.ts` | Mencari warna dan ukuran mentah, beserta tesnya |
+| `scripts/check-version.ts`, `scripts/check-version.test.ts` | Memeriksa kenaikan versi, dipakai hook agent, beserta tesnya |
 | `scripts/check-typography.mjs` | Mencari ukuran huruf di luar `rs-text-*` |
 | `scripts/test-offline.ts` | Menjalankan semua tes tanpa database |
 | `scripts/verify-production-images.sh` | Menguji image Docker, dipakai CI |
