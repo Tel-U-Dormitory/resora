@@ -31,6 +31,10 @@ Status: kode selesai, belum dirilis. Kebutuhannya ada di [PRD](prd.md), alasanny
 - Pengiriman berkala hanya jalan di server yang terus menyala, tidak di Vercel.
 - Belum dicoba di HP fisik. Pengiriman sungguhan baru diuji dengan Chrome di komputer.
 
+## Rencana
+
+- **Angka di ikon aplikasi** (Badging API), sebesar jumlah kabar yang belum dibaca dan hilang setelah dibaca. Berlaku untuk iPhone (PWA terpasang) serta Chrome dan Edge di Windows dan Mac. Android tidak mendukungnya dari web, jadi tetap mengikuti titik bawaan HP. Belum dikerjakan.
+
 ## Mengubah dan menguji
 
 - `pnpm run test:notification`. Tes integrasinya butuh `RESORA_API_TEST_DB_URL`.

@@ -2,6 +2,12 @@
 
 Berlaku untuk semua AI agent, dan berguna juga untuk orang.
 
+## WAJIB, tanpa kecuali
+
+1. **Baca dulu, baru kerja.** Setiap mulai sesi, melanjutkan sesi lama, atau setelah percakapan diringkas: buka berkas ini dan [CONTEXT.md](CONTEXT.md) **dari disk**, lalu cek cabang dan `git status`. Jangan mengandalkan ingatan; isinya bisa sudah berubah.
+2. **Tanya soal pengenalan fitur.** Ada perubahan yang berdampak ke pengguna? Tanyakan [What's new, coach mark, dan onboarding](#whats-new-coach-mark-dan-onboarding) **sebelum** bilang selesai. Sebelum menambahkan apa pun, tunjukkan daftar isinya dan tunggu konfirmasi.
+3. **Commit, push, dan deploy hanya bila diminta**, tanpa mencantumkan AI.
+
 ## Mulai
 
 1. Baca [CONTEXT.md](CONTEXT.md) untuk kondisi terbaru.
@@ -42,9 +48,25 @@ Bila dokumen dan kode berbeda, percaya kode, lalu betulkan dokumennya. Aturan bi
 - HP lebih dulu, lalu desktop, gelap, dan Mode ringan. Sediakan keadaan memuat, kosong, galat, dan tanpa hak.
 - Teks santai dan jelas, memakai [istilah resmi](docs/product.md#istilah).
 
-## Fitur baru atau alur yang berubah
+## What's new, coach mark, dan onboarding
 
-Setiap kali merilis fitur atau mengubah alur fitur, **selalu tanya pemilik proyek** sebelum bilang selesai: perlu dibuatkan coach mark dan pengenalan yang muncul otomatis saat pengguna masuk aplikasi? Sebutkan fitur dan peran yang terdampak. Jangan membuatnya atau melewatkannya tanpa jawaban. Bila perlu, isinya di `apps/web/src/lib/whats-new.tsx`, dengan cara di [design system](docs/design-system.md#merilis-perubahan-yang-terlihat).
+**Berlaku** bila pengguna perlu tahu supaya tetap nyaman: fitur ditambah atau dihapus, alur berubah, tata letak atau menu berpindah atau berganti nama, atau hak suatu peran berubah. **Tidak berlaku** untuk perbaikan bug, rapi-rapi tampilan, atau perubahan di balik layar. Ragu? Anggap berlaku.
+
+**Caranya, dua langkah, keduanya sebelum menulis apa pun:**
+
+1. **Tanya** pemilik proyek (pakai alat tanya bila ada): sebutkan apa yang berubah dan peran yang terdampak, lalu minta jawaban untuk ketiga bentuk di bawah.
+2. **Konfirmasi isinya.** Untuk yang dijawab perlu, tunjukkan daftar lengkap yang akan ditambahkan: bentuk, judul, kalimat, halaman atau tombol yang disorot, dan peran yang melihat. Tambahkan hanya yang disetujui; yang berubah setelah itu dikonfirmasi ulang.
+
+
+| Bentuk | Isinya | Tempat |
+| --- | --- | --- |
+| What's new | Kartu pesan pembaruan setelah masuk | `apps/web/src/lib/whats-new.tsx` |
+| Coach mark | Langkah tur di halaman terkait; beri `sejak` bila versinya baru | berkas yang sama |
+| Onboarding | Perkenalan untuk pengguna baru, termasuk sebelum masuk | Belum ada layarnya; bila diminta, rancang dulu dan minta persetujuan |
+
+- Jangan membuat atau melewatkannya tanpa jawaban. Diam bukan persetujuan, dan "iya" di langkah 1 belum menyetujui isinya.
+- Belum dijawab berarti tugasnya belum selesai: tulis di laporan akhir.
+- Cara menulisnya ada di [design system](docs/design-system.md#merilis-perubahan-yang-terlihat).
 
 ## Sebelum bilang selesai
 
@@ -53,7 +75,8 @@ Setiap kali merilis fitur atau mengubah alur fitur, **selalu tanya pemilik proye
 3. Perubahan layar dilihat langsung di browser, lebar HP dan desktop.
 4. Jalankan `pnpm run context`. Bagian otomatis `implementasi.md` ikut terbarui, dan modul yang perlu dibaca ulang disebutkan. Bila perilakunya berubah, betulkan tulisan tangan di `prd.md` dan `implementasi.md`-nya.
 5. Perbarui bagian tulisan tangan di `CONTEXT.md`, lalu pastikan `pnpm run check:docs` lolos.
-6. Laporkan apa yang berubah, apa yang sudah diperiksa, dan apa yang **belum**. Jangan menyebut sesuatu lolos kalau tidak dijalankan.
+6. Untuk perubahan yang berdampak ke pengguna, pastikan [pertanyaan pengenalan](#whats-new-coach-mark-dan-onboarding) sudah diajukan.
+7. Laporkan apa yang berubah, apa yang sudah diperiksa, dan apa yang **belum**. Jangan menyebut sesuatu lolos kalau tidak dijalankan.
 
 <!-- BEGIN:turborepo-agent-rules -->
 

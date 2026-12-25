@@ -319,6 +319,7 @@ export function IsiKegiatan({
 		},
 		canSubmitExcuse && {
 			label: "Ajukan izin",
+			testId: "kegiatan-izin",
 			icon: ikon(ClipboardText),
 			utama: !bisaScan && !bisaUbah && eventData?.status !== "CLOSED",
 			onClick: () => router.push(`/kegiatan/${eventId}/izin`),

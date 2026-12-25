@@ -12,6 +12,7 @@ Diperbarui: 24 Desember 2026
 - Tampilan sesudah 3.1.0 (ikon, identitas akun, menu bawah, mode gelap) belum dilihat di browser dengan akun masuk.
 - Migrasi `20261224000610_ui_3_1_0` sudah di database dev, belum di produksi. Produksi berisi data pengguna asli dan diurus pemilik proyek.
 - Keenam migrasi 3.1.0 sudah dicoba pada salinan lokal data produksi (24 Desember 2026): berhasil, isi 86 tabel lama tidak berubah. Sebelum HCO mengunci periode, kategori penilaian kegiatan lama harus diisi.
+- Cabang `fitur/coach-mark-dan-aturan` (dari `dev`): coach mark ajukan izin, buat kegiatan, dan kartu identitas, serta aturan agent soal pengenalan fitur.
 - Notifikasi perangkat ([modulnya](docs/modules/notifikasi/implementasi.md)): migrasi `20261224115612_push_notifications` baru dijalankan di database uji lokal, dan kunci VAPID belum dibuat untuk dev maupun produksi. Pengirimannya sudah dicoba dengan Chrome di komputer, belum di HP.
 - Diuji 24 Desember 2026 dengan data rekaan: unggah gambar dan video ke R2 dev, tes lupa sandi (tanpa kirim email asli), dan akses API CMS. Semuanya lolos.
 - Dokumentasi baru ditata ulang: satu folder per modul berisi PRD dan implementasi, ditambah [struktur folder](docs/struktur-folder.md) dan [daftar perintah](docs/perintah.md).
@@ -21,8 +22,11 @@ Diperbarui: 24 Desember 2026
 1. Coba masuk dengan akun asli di dev, dan coba unggah berkas dari layar. Masuk dengan akun asli belum pernah diuji; unggah berkas sudah diuji lewat API, belum lewat layar.
 2. Rilis lewat dev, staging, lalu main, dengan [migrasi produksi](docs/deployment.md#migrasi-produksi) lebih dulu.
 
+3. Angka di ikon aplikasi untuk kabar yang belum dibaca. Disetujui masuk rencana, belum dikerjakan ([rinciannya](docs/modules/notifikasi/implementasi.md#rencana)).
+
 ## Hal terbuka
 
+- RESORA belum bisa menampilkan data saat luring. [Rancangannya](docs/rencana-luring.md) sudah ditulis, cakupan datanya belum dipilih.
 - Kode kehadiran 6 digit belum punya batas percobaan. Pengirimnya tetap harus masuk, diundang, dan berada di lokasi.
 - Izin yang dicatat HCO lewat input manual langsung disetujui. Perlu dipastikan ke HCO.
 - Kegiatan yang sudah terbit belum bisa dibatalkan dari layar, dan yang dulu disembunyikan atau diarsipkan tidak bisa dipulihkan.

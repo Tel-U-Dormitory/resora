@@ -1,0 +1,24 @@
+{
+	"hooks": {
+		"SessionStart": [
+			{
+				"hooks": [
+					{
+						"type": "command",
+						"command": "echo \"WAJIB sebelum mengubah apa pun di RESORA: baca AGENTS.md dan CONTEXT.md dari disk (jangan mengandalkan ingatan sesi sebelumnya), lalu cek cabang dan git status.\""
+					}
+				]
+			}
+		],
+		"UserPromptSubmit": [
+			{
+				"hooks": [
+					{
+						"type": "command",
+						"command": "echo \"Aturan RESORA: bila AGENTS.md dan CONTEXT.md belum dibaca di sesi ini atau sesinya sudah lama ditinggal, baca dulu. Perubahan yang berdampak ke pengguna wajib ditanyakan soal What's new, coach mark, dan onboarding sebelum dibilang selesai, dan daftar isinya dikonfirmasi dulu sebelum ditambahkan.\""
+					}
+				]
+			}
+		]
+	}
+}

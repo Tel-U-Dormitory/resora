@@ -267,6 +267,29 @@ export const TUR: readonly TurHalaman[] = [
 			},
 		],
 	},
+	// Dipisah dari tur "kegiatan": yang sudah melihat salah satu halaman tetap mendapatkannya.
+	{
+		id: "kegiatan-buat",
+		halaman: /^\/kegiatan$/,
+		langkah: () => [
+			{
+				sasaran: '[data-testid="kegiatan-buat"]',
+				judul: "Bikin kegiatan",
+				isi: "Atur jadwal, lokasi, dan undangannya di sini.",
+			},
+		],
+	},
+	{
+		id: "kegiatan-izin",
+		halaman: /^\/kegiatan\/[^/]+$/,
+		langkah: () => [
+			{
+				sasaran: '[data-testid="kegiatan-izin"]',
+				judul: "Berhalangan hadir?",
+				isi: "Ajukan izin dari sini, sertakan alasannya.",
+			},
+		],
+	},
 	{
 		id: "penilaian",
 		halaman: /^\/penilaian$/,
@@ -496,11 +519,16 @@ export const TUR: readonly TurHalaman[] = [
 	{
 		id: "profil",
 		halaman: /^\/saya$/,
-		langkah: () => [
+		langkah: (a) => [
 			{
 				sasaran: '[data-testid="foto-ubah"]',
 				judul: "Pasang foto profil",
 				isi: "Pencet fotomu, pilih dari galeri, lalu atur letaknya.",
+			},
+			a.session?.actor === "SR" && {
+				sasaran: '[data-testid="kartu-identitas"]',
+				judul: "Kartu identitasmu",
+				isi: "Tunjukkan QR-nya kalau perlu diverifikasi.",
 			},
 			{
 				sasaran: '[data-testid="mode-ringan"]',

@@ -496,6 +496,7 @@ function KegiatanContent({ onNama }: { onNama?: (nama: string) => void }) {
 							)}
 							{canCreateEvent && (
 								<Button
+									data-testid="kegiatan-buat"
 									variant="secondary"
 									className={scanDiKepala ? "k-gelap" : undefined}
 									leadingIcon={<Plus size={18} weight="bold" />}

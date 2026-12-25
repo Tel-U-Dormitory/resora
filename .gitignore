@@ -94,7 +94,8 @@ apps/web/playwright-report
 *.key
 *.p12
 secrets/
-.claude/
+.claude/*
+!.claude/settings.json
 graphify-out/
 
 # Pengujian e2e (Playwright) — hanya dijalankan lokal
