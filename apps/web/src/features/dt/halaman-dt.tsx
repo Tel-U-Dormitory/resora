@@ -11,6 +11,7 @@ import {
 	HourglassMedium,
 	PencilSimple,
 	Plus,
+	Ranking,
 	Trash,
 	UserCircle,
 	UsersThree,
@@ -834,6 +835,13 @@ function KeanggotaanSaya() {
 					) : (
 						<Skeleton className="h-28" />
 					)}
+					<Button
+						variant="secondary"
+						leadingIcon={ikon(Ranking)}
+						onClick={() => router.push("/leaderboard")}
+					>
+						Lihat leaderboard
+					</Button>
 				</Card>
 				<Card className="k-rekap-kartu">
 					<h2 className="rs-text-card-title">Partisipasi</h2>

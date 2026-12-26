@@ -31,6 +31,12 @@ export function canAccessPersonalDt(
 	);
 }
 
+/** Leaderboard DT terbuka untuk semua SR, DT, dan superadmin. */
+export const canViewDtLeaderboard = (identity: Identity) =>
+	canAccessPersonalSr(identity) ||
+	canAccessPersonalDt(identity) ||
+	hasSuperadminPrivilege(identity);
+
 /** Izin kehadiran diajukan peserta sendiri: SR aktif atau DT aktif. */
 export function canSubmitExcuse(
 	identity: Identity,

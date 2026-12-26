@@ -26,7 +26,8 @@ Status: selesai dan dipakai layar 3.1.0. Kebutuhannya ada di [PRD](prd.md).
 - Email sandi sementara tidak dikirim otomatis. Pengelola menyampaikannya sendiri.
 - Di layar, `dtMemberScope` dari sesi menjadi hak `dt.members` (gedung sendiri) dan `dt.manage` (semua gedung). SR gedung tidak melihat tombol Perpanjang dan Arsipkan, filter gedung, atau pilihan pindah gedung.
 - Kegiatan khusus DT dikelola di modul [kegiatan](../kegiatan-absensi/prd.md), bukan di sini.
-- Peringkat yang dilihat SR gedung hanya dihitung di antara DT gedungnya.
+- Di Kelola DT, peringkat yang dilihat SR gedung hanya dihitung di antara DT gedungnya. Peringkat semua gedung ada di `/leaderboard`.
+- `dt.leaderboard` tidak mengirim id anggota maupun daftar kegiatannya, karena terbuka untuk semua SR dan DT.
 - Peran panitia dibaca dari undangan kepanitiaan. DT yang membantu di luar kepanitiaan tercatat sebagai peserta.
 - Triwulan masa jabatan SR yang sudah lewat belum bisa dibuka.
 
@@ -47,12 +48,13 @@ Diisi `pnpm run context`. Jangan disunting tangan.
 
 - `/dt`
 - `/dt/[id]`
+- `/leaderboard`
 
 ### Prosedur tRPC
 
 | Router | Membaca | Mengubah |
 | --- | --- | --- |
-| `dt` | `list`, `mine`, `scores`, `myScore` | `setEventScore`, `save`, `activate`, `reject`, `assign`, `extend`, `resetPassword`, `end`, `archive` |
+| `dt` | `list`, `mine`, `scores`, `myScore`, `leaderboard` | `setEventScore`, `save`, `activate`, `reject`, `assign`, `extend`, `resetPassword`, `end`, `archive` |
 
 ### Tabel database
 
@@ -80,16 +82,17 @@ Diisi `pnpm run context`. Jangan disunting tangan.
 | Berkas | Yang diekspor |
 | --- | --- |
 | `halaman-dt.tsx` | `HalamanDt` |
+| `halaman-leaderboard.tsx` | `HalamanLeaderboard` |
 | `lembar.tsx` | `FormulirCalon`, `LembarTugas`, `LembarPerpanjang` |
 | `public.ts` | meneruskan ekspor atau tipe saja |
-| `skor.tsx` | `namaTriwulan`, `RincianSkor`, `KartuPoinDt` |
+| `skor.tsx` | `DAFTAR_ASAS`, `namaTriwulan`, `RincianSkor`, `KartuPoinDt` |
 
 **`packages/api/src/application/dt`**
 
 | Berkas | Yang diekspor |
 | --- | --- |
 | `index.ts` | `listMembersWithParticipation`, `ownMembershipWithParticipation` |
-| `scores.ts` | `listMemberScores`, `ownScore`, `setEventScore` |
+| `scores.ts` | `listMemberScores`, `readLeaderboard`, `ownScore`, `setEventScore` |
 
 **`packages/api/src/modules/dt`**
 
@@ -97,9 +100,9 @@ Diisi `pnpm run context`. Jangan disunting tangan.
 | --- | --- |
 | `dt-directory.ts` | `readActiveDtDirectory`, `getAllDtUserIds`, `countCandidates` |
 | `dt-score.ts` | `scoreAttendance`, `rankScores` |
-| `dt.contracts.ts` | `dtState`, `dtAsasSchema`, `setEventScoreSchema`, `scoreQuarterSchema`, `memberIdSchema`, `memberReasonSchema`, `saveCandidateSchema`, `assignMemberSchema`, dan 1 lagi |
+| `dt.contracts.ts` | `dtState`, `dtAsasSchema`, `setEventScoreSchema`, `scoreQuarterSchema`, `leaderboardSchema`, `memberIdSchema`, `memberReasonSchema`, `saveCandidateSchema`, dan 2 lagi |
 | `dt.public.ts` | `getActiveDtDirectory`, `getActiveDtCandidate` |
-| `dt.service.ts` | `listMembers`, `ownMembership`, `readMemberBuildings`, `saveCandidate`, `activateMember`, `rejectCandidate`, `assignMember`, `extendMember`, dan 4 lagi |
+| `dt.service.ts` | `listMembers`, `listLeaderboardMembers`, `ownMembership`, `readMemberBuildings`, `saveCandidate`, `activateMember`, `rejectCandidate`, `assignMember`, dan 5 lagi |
 
 **`packages/api/src/transport`**
 

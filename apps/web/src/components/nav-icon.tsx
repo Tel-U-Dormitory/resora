@@ -2,7 +2,7 @@ import type * as React from "react";
 import type { NavIconKey } from "@/lib/rbac";
 
 /** Ikon menu ditambah yang hanya dipakai daftar data. */
-export type NamaIkon = NavIconKey | "clock" | "medal" | "pin" | "shield";
+export type NamaIkon = NavIconKey | "clock" | "pin" | "shield";
 
 const UTAMA = "var(--k-ikon-utama)";
 const MUDA = "var(--k-ikon-muda)";

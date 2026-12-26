@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { setEventScoreSchema } from "./dt.contracts";
+import { leaderboardSchema, setEventScoreSchema } from "./dt.contracts";
 import { rankScores, type ScoredEvent, scoreAttendance } from "./dt-score";
 
 const kegiatan = (ubah: Partial<ScoredEvent> = {}): ScoredEvent => ({
@@ -84,4 +84,12 @@ test("asas dan poin diisi berdua atau dikosongkan berdua", () => {
 	expect(sah(null, 10)).toBe(false);
 	expect(sah("HCO", 10)).toBe(false);
 	for (const poin of [0, -5, 2.5, 101]) expect(sah("SOSIAL", poin)).toBe(false);
+});
+
+test("leaderboard menerima triwulan 1 sampai 4 atau semuanya", () => {
+	const sah = (triwulan: unknown) =>
+		leaderboardSchema.safeParse({ triwulan }).success;
+	for (const triwulan of [undefined, 1, 4, "SEMUA"])
+		expect(sah(triwulan)).toBe(true);
+	for (const triwulan of [0, 5, 1.5, "1"]) expect(sah(triwulan)).toBe(false);
 });

@@ -52,6 +52,15 @@ export const setEventScoreSchema = z.union([
 export const scoreQuarterSchema = z
 	.object({ triwulan: z.int().min(1).max(4).optional() })
 	.strict();
+/** "SEMUA" menggabungkan keempat triwulan dalam satu masa jabatan SR. */
+export const leaderboardSchema = z
+	.object({
+		triwulan: z
+			.union([scoreQuarterSchema.shape.triwulan, z.literal("SEMUA")])
+			.optional(),
+		gedung: gedung.optional(),
+	})
+	.strict();
 
 export const memberIdSchema = z.object({ id }).strict();
 export const memberReasonSchema = z.object({ id, alasan }).strict();

@@ -132,7 +132,7 @@ Diisi `pnpm run context`. Jangan disunting tangan.
 | `account-permissions.ts` | `accountPermissionsSchema`, `setAccountPermissionSchema`, `getPermissionCatalog`, `accountPermissions`, `setAccountPermission` |
 | `identity-accounts.public.ts` | meneruskan ekspor atau tipe saja |
 | `identity-card.ts` | `identityCardTokenSchema`, `createIdentityCardToken`, `verifyIdentityCardToken`, `jakartaToday` |
-| `identity-policy.ts` | `canAccessPersonalSr`, `canAccessPersonalDt`, `canSubmitExcuse`, `canAccessDitmawaDashboard`, `canManageCms`, `canSubmitAspiration`, `canManageAspiration`, `canWriteDailyLog`, dan 13 lagi |
+| `identity-policy.ts` | `canAccessPersonalSr`, `canAccessPersonalDt`, `canViewDtLeaderboard`, `canSubmitExcuse`, `canAccessDitmawaDashboard`, `canManageCms`, `canSubmitAspiration`, `canManageAspiration`, dan 14 lagi |
 | `identity-profile.ts` | `changePhotoSchema`, `readMyProfile`, `verifyIdentityCard`, `readProfilePhotos`, `changeMyPhoto` |
 | `identity-provisioning.public.ts` | meneruskan ekspor atau tipe saja |
 | `identity.public.ts` | `getActiveSrDirectory`, `getActiveBuildings`, `findActiveBuildingByCode`, `readBuildingDirectory`, `getActiveBuilding`, `canManageCleanDormPeriods`, `readDtMemberScope`, `canOperateDtAttendance`, dan 22 lagi |

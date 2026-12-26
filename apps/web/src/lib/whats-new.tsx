@@ -198,6 +198,17 @@ export const RILIS: { versi: string; tanggal: string; kartu: KartuRilis[] } = {
 			boleh: (a) => hasPermission(a, "dt.portal"),
 		},
 		{
+			id: "leaderboard-dt",
+			warna: "emas",
+			pose: "/assets/galih-tawa.webp",
+			judul: "Leaderboard Dorm Team",
+			isi: "Lihat peringkat semua Dorm Team, lengkap dengan poin tiap asasnya, di menu Leaderboard DT.",
+			// Superadmin sistem juga bisa membukanya, tetapi kabarnya untuk SR dan DT.
+			boleh: (a) =>
+				hasPermission(a, "dt.leaderboard") &&
+				hasPermission(a, "attendance.scan"),
+		},
+		{
 			id: "foto",
 			warna: "mint",
 			gambar: GAMBAR.foto,
@@ -538,6 +549,17 @@ export const TUR: readonly TurHalaman[] = [
 				sasaran: '[data-testid="dt-skor-saya"]',
 				judul: "Skor kamu",
 				isi: "Total dan rincian per asas, dihitung dari kegiatan yang kamu hadiri.",
+			},
+		],
+	},
+	{
+		id: "leaderboard",
+		halaman: /^\/leaderboard$/,
+		langkah: () => [
+			{
+				sasaran: '[data-testid="leaderboard-filter"]',
+				judul: "Pilih triwulan dan gedung",
+				isi: "Pilih Semua di triwulan untuk melihat poin gabungan. Kalau gedungnya dipilih, peringkatnya dihitung di gedung itu saja.",
 			},
 		],
 	},

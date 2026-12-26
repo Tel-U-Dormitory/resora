@@ -15,6 +15,7 @@ import { fail } from "../../utils/errors";
 import {
 	authorizedTransaction,
 	canChangeDtMember,
+	canViewDtLeaderboard,
 	type DtMemberAction,
 	type DtMemberScope,
 	deactivateDtAccount,
@@ -187,6 +188,16 @@ export function listMembers(db: Database, identity: ActiveIdentity) {
 		);
 		return members.sort((a, b) => a.nama.localeCompare(b.nama, "id"));
 	});
+}
+
+/** Semua gedung, untuk siapa pun yang boleh melihat leaderboard. */
+export function listLeaderboardMembers(db: Database, identity: ActiveIdentity) {
+	return authorizedTransaction(
+		db,
+		identity.userId,
+		canViewDtLeaderboard,
+		async (tx) => presentMembers(tx, await tx.select().from(dtMemberships)),
+	);
 }
 
 /** Keanggotaan terakhir milik sendiri. */

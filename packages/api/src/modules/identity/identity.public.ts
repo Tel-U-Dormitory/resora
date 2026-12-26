@@ -67,6 +67,7 @@ export {
 	canReadBroadcast,
 	canSubmitAspiration,
 	canSubmitExcuse,
+	canViewDtLeaderboard,
 	canWriteDailyLog,
 	hasSuperadminPrivilege,
 } from "./identity-policy";

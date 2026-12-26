@@ -5,12 +5,14 @@ import {
 import {
 	listMemberScores,
 	ownScore,
+	readLeaderboard,
 	setEventScore,
 } from "../application/dt/scores";
 import { protectedProcedure, router } from "../index";
 import {
 	assignMemberSchema,
 	extendMemberSchema,
+	leaderboardSchema,
 	memberIdSchema,
 	memberReasonSchema,
 	saveCandidateSchema,
@@ -43,6 +45,9 @@ export const dtRouter = router({
 	myScore: protectedProcedure
 		.input(scoreQuarterSchema)
 		.query(({ ctx, input }) => ownScore(ctx.db, ctx.identity, input.triwulan)),
+	leaderboard: protectedProcedure
+		.input(leaderboardSchema)
+		.query(({ ctx, input }) => readLeaderboard(ctx.db, ctx.identity, input)),
 	setEventScore: protectedProcedure
 		.input(setEventScoreSchema)
 		.mutation(({ ctx, input }) => setEventScore(ctx.db, ctx.identity, input)),

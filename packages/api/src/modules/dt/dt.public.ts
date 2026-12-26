@@ -7,6 +7,7 @@ export {
 	assignMember,
 	endMember,
 	extendMember,
+	listLeaderboardMembers,
 	listMembers,
 	moveMemberBuilding,
 	ownMembership,

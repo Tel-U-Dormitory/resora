@@ -312,6 +312,31 @@ describe("RBAC single-source matrix", () => {
 		expect(hasPermission(resolveAccess(FIXTURES.dt), "dt.members")).toBe(false);
 	});
 
+	it("leaderboard Dorm Team ada di menu semua SR dan DT, tidak untuk Ditmawa", () => {
+		const diMenu = (nama: keyof typeof FIXTURES) =>
+			getRailItems(resolveAccess(FIXTURES[nama]))
+				.flatMap((item) => [item, ...(item.children ?? [])])
+				.some((item) => item.href === "/leaderboard");
+		for (const nama of [
+			"srDasar",
+			"kadep",
+			"hco",
+			"adaptif",
+			"media",
+			"dt",
+			"superadmin",
+		] as const) {
+			expect(diMenu(nama)).toBe(true);
+			expect(
+				canAccessRoute(resolveAccess(FIXTURES[nama]), "/leaderboard"),
+			).toBe(true);
+		}
+		expect(diMenu("ditmawa")).toBe(false);
+		expect(
+			canAccessRoute(resolveAccess(FIXTURES.ditmawa), "/leaderboard"),
+		).toBe(false);
+	});
+
 	it("prevents scattered role/department/position checks in UI components", () => {
 		const webSrc = fileURLToPath(new URL("../", import.meta.url));
 		const dirs = ["app", "components"];

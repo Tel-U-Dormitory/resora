@@ -4,6 +4,7 @@ import type {
 	ActiveIdentity,
 	ActiveSrIdentity,
 } from "@resora/auth/sr-access";
+import { canViewDtLeaderboard } from "./identity-policy";
 import * as access from "./permission-catalog";
 
 // Kelola semua gedung dan absensi DT hanya untuk Kadep Adaptif, PIC Dorm Team, dan superadmin.
@@ -122,4 +123,22 @@ test("QR, input, dan persetujuan absensi DT hanya untuk Kadep Adaptif, PIC, dan 
 		[sr("INTI", "KETUM"), false, false],
 	] as const)
 		expect(access.canManageDtAttendance(identity, isPic)).toBe(allowed);
+});
+
+test("leaderboard DT terbuka untuk semua SR, DT, dan superadmin", () => {
+	for (const identity of [
+		sr("ADAPTIF", "KADEP"),
+		sr("HCO", "ANGGOTA"),
+		sr("RND", "ANGGOTA"),
+		dt,
+		systemAdmin,
+	])
+		expect(canViewDtLeaderboard(identity)).toBe(true);
+	for (const identity of [
+		null,
+		{ ...dt, isActive: false },
+		sr("RND", "ANGGOTA", { isActive: false }),
+		{ ...systemAdmin, isActive: false },
+	])
+		expect(canViewDtLeaderboard(identity)).toBe(false);
 });

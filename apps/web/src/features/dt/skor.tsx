@@ -23,11 +23,11 @@ const ASAS: Record<Asas, string> = {
 	AKADEMIK: "Akademik",
 	SPIRITUAL: "Spiritual",
 };
-const DAFTAR_ASAS = Object.entries(ASAS) as [Asas, string][];
+export const DAFTAR_ASAS = Object.entries(ASAS) as [Asas, string][];
 const POIN_MAKS = 100;
 
 export const namaTriwulan = (t: NonNullable<Skor["triwulan"]>) =>
-	`Triwulan ${t.nomor}, ${masa({ startsOn: t.mulai, endsOn: t.akhir })}`;
+	`${t.nomor ? `Triwulan ${t.nomor}` : "Semua triwulan"}, ${masa({ startsOn: t.mulai, endsOn: t.akhir })}`;
 
 /** Total, rincian per asas, lalu kegiatan yang membentuknya. */
 export function RincianSkor({
@@ -35,7 +35,7 @@ export function RincianSkor({
 	peringkat,
 }: {
 	skor: Skor;
-	/** Hanya untuk pengelola; DT tidak melihat peringkatnya. */
+	/** Hanya untuk pengelola; DT melihat peringkatnya di leaderboard. */
 	peringkat?: number | null;
 }) {
 	if (!skor.triwulan)
@@ -110,6 +110,7 @@ export function KartuPoinDt({
 	const simpan = useAksi(trpc.dt.setEventScore, [
 		trpc.attendance.detail,
 		trpc.dt.scores,
+		trpc.dt.leaderboard,
 	]);
 	const berubah =
 		asas !== (asasLama ?? "") ||

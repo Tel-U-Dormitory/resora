@@ -11,8 +11,8 @@ DT bertugas sementara dan bisa pindah gedung atau diperpanjang. Tanpa catatan ya
 | Siapa | Boleh |
 | --- | --- |
 | Kadep Adaptif, PIC Dorm Team (izin `DT_MANAGE`), dan superadmin | Mengelola DT semua gedung: mendaftarkan, mengaktifkan, menolak, memindahkan, memperpanjang, mengakhiri, mengarsipkan, mereset sandi. Mengisi asas dan poin kegiatan, serta melihat skor semua DT |
-| SR aktif lain, dari departemen mana pun | Mengelola DT di gedungnya sendiri: melihat, mendaftarkan, mengaktifkan, menolak, mengganti program kerja, mereset sandi, mengakhiri. Melihat skor DT gedungnya. Tidak bisa memindahkan, memperpanjang, atau mengarsipkan |
-| DT | Melihat keanggotaan, sisa masa tugas, partisipasi, dan skornya sendiri, tanpa peringkat |
+| SR aktif lain, dari departemen mana pun | Mengelola DT di gedungnya sendiri: melihat, mendaftarkan, mengaktifkan, menolak, mengganti program kerja, mereset sandi, mengakhiri. Melihat rincian skor DT gedungnya, dan leaderboard semua gedung. Tidak bisa memindahkan, memperpanjang, atau mengarsipkan |
+| DT | Melihat keanggotaan, sisa masa tugas, partisipasi, dan rincian skornya sendiri. Melihat leaderboard semua gedung |
 
 ## Alur utama
 
@@ -30,6 +30,7 @@ DT bertugas sementara dan bisa pindah gedung atau diperpanjang. Tanpa catatan ya
 - **DT-4** DT mendapat kabar di Beranda mulai 14 hari sebelum masa tugasnya habis.
 - **DT-5** Orang yang pernah menjadi DT bisa didaftarkan lagi dengan akun yang sama.
 - **DT-6** Skor DT per asas (Adaptif, Sosial, Akademik, Spiritual), totalnya, dan peringkatnya terlihat per triwulan.
+- **DT-7** Leaderboard semua DT terbuka untuk semua SR dan DT, bisa disaring per triwulan, seluruh masa jabatan, dan gedung.
 
 ## Aturan dan batas
 
@@ -44,6 +45,9 @@ DT bertugas sementara dan bisa pindah gedung atau diperpanjang. Tanpa catatan ya
 - Hadir, termasuk telat, mendapat poin penuh. Izin dan tidak hadir mendapat 0. Panitia dan peserta mendapat poin yang sama.
 - Triwulan mengikuti pembagian masa jabatan SR di Penilaian SR, menurut tanggal mulai kegiatan. Skor ini terpisah dari Penilaian SR.
 - Total yang sama berbagi peringkat. DT yang belum punya poin belum diperingkat.
+- Leaderboard hanya membuka nama, gedung, peringkat, total, dan skor per asas. Kegiatan yang dihadiri atau tidak hanya terlihat oleh pengelola dan DT itu sendiri.
+- Bila disaring per gedung, peringkatnya dihitung ulang di dalam gedung itu.
+- Tiga peringkat teratas tampil di panggung. Bila poin yang sama membuat lebih dari tiga orang masuk tiga besar, panggungnya tidak ditampilkan.
 - SR gedung mengikuti gedung pada profilnya. Mendaftarkan atau mengubah DT gedung lain ditolak server.
 
 ## Keadaan gagal

@@ -771,6 +771,91 @@ html.lite .k-tab-teks {
 	color: var(--rs-ink-muted);
 }
 
+/* ---------- Panggung tiga besar ---------- */
+.k-panggung {
+	display: grid;
+	grid-template-columns: repeat(3, minmax(0, 1fr));
+	gap: 0.375rem;
+	align-items: end;
+	width: 100%;
+	max-width: 30rem;
+	padding: 0;
+	margin: 0.5rem auto 0;
+	list-style: none;
+}
+.k-panggung li {
+	--tinggi: 4rem;
+	--warna: color-mix(in srgb, #d23c42 72%, #ffb52e);
+	display: flex;
+	flex-direction: column;
+	grid-row: 1;
+	gap: 0.25rem;
+	align-items: center;
+	min-width: 0;
+	text-align: center;
+}
+.k-panggung li:nth-child(1) {
+	grid-column: 2;
+}
+.k-panggung li:nth-child(2) {
+	grid-column: 1;
+}
+.k-panggung li:nth-child(3) {
+	grid-column: 3;
+}
+.k-panggung [data-juara="2"] {
+	--tinggi: 5.5rem;
+	--warna: color-mix(in srgb, #d23c42 86%, #ffb52e);
+}
+.k-panggung [data-juara="1"] {
+	--tinggi: 7.5rem;
+	--warna: #d23c42;
+}
+.k-panggung-mahkota {
+	margin-bottom: -0.375rem;
+	color: #ffb52e;
+}
+.k-panggung .k-panggung-foto {
+	width: 3rem;
+	height: 3rem;
+	box-shadow: 0 0 0 3px var(--warna);
+}
+.k-panggung [data-juara="1"] .k-panggung-foto {
+	width: 3.75rem;
+	height: 3.75rem;
+	box-shadow: 0 0 0 3px #ffb52e;
+}
+.k-panggung .k-podium-nama {
+	margin-top: 0.25rem;
+}
+.k-panggung-balok {
+	position: relative;
+	display: grid;
+	width: 100%;
+	height: var(--tinggi);
+	margin-top: 1rem;
+	font-size: 2.5rem;
+	font-weight: 800;
+	line-height: 1;
+	color: #fff;
+	place-items: center;
+	background: linear-gradient(
+		180deg,
+		var(--warna),
+		color-mix(in srgb, var(--warna) 78%, #000)
+	);
+	border-radius: 0 0 0.875rem 0.875rem;
+}
+/* Sisi atas balok, dibuat miring supaya tampak seperti panggung. */
+.k-panggung-balok::before {
+	position: absolute;
+	inset: -0.75rem 0 auto;
+	height: 0.8125rem;
+	content: "";
+	background: color-mix(in srgb, var(--warna) 70%, #fff);
+	clip-path: polygon(10% 0, 90% 0, 100% 100%, 0 100%);
+}
+
 /* ---------- Pemberitahuan aplikasi (luring, versi baru, pasang) ---------- */
 .k-kabar {
 	position: fixed;

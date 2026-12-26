@@ -2,8 +2,12 @@ import type { ActiveIdentity } from "@resora/auth/sr-access";
 import type { Database } from "@resora/db";
 import type { z } from "zod";
 import { readAttendanceRecordsForUsers } from "../../modules/attendance/attendance.public";
-import type { setEventScoreSchema } from "../../modules/dt/dt.contracts";
+import type {
+	leaderboardSchema,
+	setEventScoreSchema,
+} from "../../modules/dt/dt.contracts";
 import {
+	listLeaderboardMembers,
 	listMembers,
 	ownMembership,
 	rankScores,
@@ -26,15 +30,19 @@ import { splitSrPeriodIntoQuarters } from "../../modules/penilaian/penilaian.pub
 import { jakartaDate } from "../../utils/date";
 import { fail } from "../../utils/errors";
 
-type Quarter = { nomor: number; mulai: string; akhir: string };
+/** `nomor` kosong berarti seluruh masa jabatan. */
+type Quarter = { nomor: number | null; mulai: string; akhir: string };
+type Member = Awaited<ReturnType<typeof listMembers>>[number];
 
 /** Triwulan yang sama dengan Penilaian SR; `null` bila tidak ada masa jabatan aktif. */
 async function readQuarter(
 	db: Database,
-	nomor?: number,
+	nomor?: number | "SEMUA",
 ): Promise<Quarter | null> {
 	const period = await readActiveSrPeriod(db);
 	if (!period) return null;
+	if (nomor === "SEMUA")
+		return { nomor: null, mulai: period.startsOn, akhir: period.endsOn };
 	const today = jakartaDate();
 	const quarter = splitSrPeriodIntoQuarters(
 		period.startsOn,
@@ -99,15 +107,13 @@ async function readScores(
 		);
 }
 
-/** Peringkat dihitung di antara DT yang boleh dilihat: semua, atau gedung sendiri. */
-export async function listMemberScores(
+/** Peringkat dihitung di antara `members` saja. */
+async function rankMembers(
 	db: Database,
-	identity: ActiveIdentity,
-	triwulan?: number,
+	members: readonly Member[],
+	quarter: Quarter | null,
 ) {
-	const members = await listMembers(db, identity);
-	const quarter = await readQuarter(db, triwulan);
-	if (!quarter) return { triwulan: null, anggota: [] };
+	if (!quarter) return [];
 	// DT yang masanya sudah habis tetap ikut di triwulan saat ia masih bertugas.
 	const serving = new Map(
 		members
@@ -122,16 +128,57 @@ export async function listMemberScores(
 			.map((member) => [member.userId, member] as const),
 	);
 	const score = await readScores(db, [...serving.keys()], quarter);
+	return rankScores(
+		[...serving.values()].map(({ userId, id, nama, gedung, gedungNama }) => ({
+			userId,
+			id,
+			nama,
+			gedung,
+			gedungNama,
+			...score(userId),
+		})),
+	);
+}
+
+/** Skor beserta kegiatannya, untuk pengelola: semua DT, atau DT gedung sendiri. */
+export async function listMemberScores(
+	db: Database,
+	identity: ActiveIdentity,
+	triwulan?: number,
+) {
+	const members = await listMembers(db, identity);
+	const quarter = await readQuarter(db, triwulan);
 	return {
 		triwulan: quarter,
-		anggota: rankScores(
-			[...serving.values()].map(({ userId, id, nama, gedung }) => ({
-				userId,
-				id,
+		anggota: await rankMembers(db, members, quarter),
+	};
+}
+
+/** Terbuka untuk semua SR dan DT, jadi daftar kegiatan tiap DT tidak ikut dikirim. */
+export async function readLeaderboard(
+	db: Database,
+	identity: ActiveIdentity,
+	{ triwulan, gedung }: z.output<typeof leaderboardSchema>,
+) {
+	const members = await listLeaderboardMembers(db, identity);
+	const quarter = await readQuarter(db, triwulan);
+	const ranked = await rankMembers(
+		db,
+		gedung ? members.filter((member) => member.gedung === gedung) : members,
+		quarter,
+	);
+	return {
+		triwulan: quarter,
+		anggota: ranked.map(
+			({ userId, nama, gedung, gedungNama, asas, total, peringkat }) => ({
 				nama,
 				gedung,
-				...score(userId),
-			})),
+				gedungNama,
+				asas,
+				total,
+				peringkat,
+				saya: userId === identity.userId,
+			}),
 		),
 	};
 }

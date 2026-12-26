@@ -48,6 +48,8 @@ export type PermissionKey =
 	| "dt.members"
 	/** Semua gedung, beserta kegiatan dan absensi DT. */
 	| "dt.manage"
+	/** Peringkat semua DT, untuk semua SR dan DT. */
+	| "dt.leaderboard"
 	| "cms.manage"
 	| "admin.manage";
 
@@ -70,7 +72,8 @@ export type NavIconKey =
 	| "cms"
 	| "admin"
 	| "settings"
-	| "dorm";
+	| "dorm"
+	| "medal";
 
 export interface ResolvedAccess {
 	session: SessionIdentity | null;
@@ -177,6 +180,7 @@ export function resolveAccess(
 		perms.add("events.view");
 		perms.add("quick_menu.enabled");
 	}
+	if (isSr || isDt || isSuperadmin) perms.add("dt.leaderboard");
 	if (isDt) {
 		perms.add("dt.portal");
 	}
@@ -463,6 +467,16 @@ export const SCREEN_MATRIX: readonly ScreenDefinition[] = [
 		],
 	},
 	{
+		id: "DT-03",
+		path: "/leaderboard",
+		title: "Leaderboard Dorm Team",
+		requiredAny: ["dt.leaderboard"],
+		breadcrumbs: [
+			{ label: "Beranda", href: "/beranda" },
+			{ label: "Leaderboard Dorm Team" },
+		],
+	},
+	{
 		id: "KMR-01",
 		path: "/kebersihan",
 		title: "Kebersihan kamar",
@@ -733,6 +747,7 @@ const RAIL_MATRIX: readonly NavItemDefinition[] = [
 			"violations.report",
 			"aspiration.submit",
 			"aspiration.manage",
+			"dt.leaderboard",
 		],
 		children: [
 			{
@@ -762,6 +777,13 @@ const RAIL_MATRIX: readonly NavItemDefinition[] = [
 				href: "/kebersihan",
 				icon: "room",
 				requiredAny: ["rooms.view"],
+			},
+			{
+				id: "/leaderboard",
+				label: "Leaderboard DT",
+				href: "/leaderboard",
+				icon: "medal",
+				requiredAny: ["dt.leaderboard"],
 			},
 			{
 				id: "/peserta-luar",
@@ -1073,6 +1095,13 @@ const EXTRA_QUICK_MENU_POOL: readonly {
 		requiredAll: ["quick_menu.enabled", "guests.view"],
 	},
 	{
+		id: "leaderboard-dt",
+		label: "Leaderboard DT",
+		href: "/leaderboard",
+		icon: "medal",
+		requiredAll: ["quick_menu.enabled", "dt.leaderboard"],
+	},
+	{
 		id: "kelola-dt-cepat",
 		label: "Dorm Team",
 		href: "/dt",
@@ -1307,6 +1336,13 @@ const SERVICE_HUB_GROUPS: readonly ServiceHubGroupDefinition[] = [
 				href: "/kebersihan",
 				icon: "room",
 				requiredAny: ["rooms.view"],
+			},
+			{
+				id: "/leaderboard",
+				label: "Leaderboard DT",
+				href: "/leaderboard",
+				icon: "medal",
+				requiredAny: ["dt.leaderboard"],
 			},
 			{
 				id: "/peserta-luar",

@@ -189,4 +189,72 @@ describe.skipIf(!TEST_DB_URL)("Skor Dorm Team per asas", () => {
 		expect(saya.total).toBe((await total(s.ids.dt)) ?? -1);
 		expect(saya).not.toHaveProperty("peringkat");
 	});
+
+	test("leaderboard terbuka untuk semua SR dan DT dengan isi yang sama", async () => {
+		const papan = async (role: Role) =>
+			(await s.as(role).dt.leaderboard({})).anggota.map(
+				({ saya: _saya, ...row }) => row,
+			);
+		const semua = await papan("kadepAdaptif");
+		expect(semua).toHaveLength(2);
+		for (const role of [
+			"kadepHco",
+			"anggotaAdaptif",
+			"anggota",
+			"anggotaB",
+			"dt",
+			"superadmin",
+		] as const)
+			expect(await papan(role)).toEqual(semua);
+		await expect(papan("ditmawa")).rejects.toMatchObject(FORBIDDEN);
+	});
+
+	test("leaderboard hanya membuka nama, gedung, dan skor", async () => {
+		const { anggota } = await s.as("dt").dt.leaderboard({});
+		for (const row of anggota)
+			expect(Object.keys(row).sort()).toEqual([
+				"asas",
+				"gedung",
+				"gedungNama",
+				"nama",
+				"peringkat",
+				"saya",
+				"total",
+			]);
+		expect(anggota.filter((row) => row.saya)).toHaveLength(1);
+		const milikSr = (await s.as("anggota").dt.leaderboard({})).anggota;
+		expect(milikSr.some((row) => row.saya)).toBe(false);
+	});
+
+	test("filter gedung memeringkat ulang di gedung itu", async () => {
+		const eventId = await kegiatan("kadepAdaptif", {
+			individuals: [s.ids.dt],
+		});
+		await s
+			.as("kadepAdaptif")
+			.dt.setEventScore({ eventId, asas: "SOSIAL", poin: 100 });
+		await catat(eventId, s.ids.dt);
+		const papan = async (gedung?: string) =>
+			(await s.as("dt").dt.leaderboard({ gedung })).anggota;
+		expect((await papan()).map((row) => row.peringkat)).toEqual([1, 2]);
+		expect(await papan("B")).toMatchObject([
+			{ nama: "Budi Gedung B", gedung: "B", peringkat: 1 },
+		]);
+	});
+
+	test("semua triwulan digabung dalam satu masa jabatan", async () => {
+		const papan = async (triwulan?: number | "SEMUA") =>
+			s.as("anggota").dt.leaderboard({ triwulan });
+		const jumlah = (hasil: Awaited<ReturnType<typeof papan>>) =>
+			hasil.anggota.reduce((n, row) => n + row.total, 0);
+		const gabungan = await papan("SEMUA");
+		const satuSatu = await Promise.all([1, 2, 3, 4].map((n) => papan(n)));
+		expect(gabungan.triwulan?.nomor).toBeNull();
+		expect(gabungan.triwulan?.mulai).toBe(satuSatu[0]?.triwulan?.mulai);
+		expect(gabungan.triwulan?.akhir).toBe(satuSatu[3]?.triwulan?.akhir);
+		expect(jumlah(gabungan)).toBeGreaterThan(0);
+		expect(jumlah(gabungan)).toBe(
+			satuSatu.reduce((n, hasil) => n + jumlah(hasil), 0),
+		);
+	});
 });
