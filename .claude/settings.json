@@ -19,6 +19,29 @@
 					}
 				]
 			}
+		],
+		"PreToolUse": [
+			{
+				"matcher": "Bash",
+				"hooks": [
+					{
+						"type": "command",
+						"command": "bun --no-env-file \"$CLAUDE_PROJECT_DIR/scripts/check-version.ts\" --hook-perintah",
+						"timeout": 20
+					}
+				]
+			}
+		],
+		"Stop": [
+			{
+				"hooks": [
+					{
+						"type": "command",
+						"command": "bun --no-env-file \"$CLAUDE_PROJECT_DIR/scripts/check-version.ts\" --hook-selesai",
+						"timeout": 20
+					}
+				]
+			}
 		]
 	}
 }

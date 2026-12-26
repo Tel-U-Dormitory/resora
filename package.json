@@ -1,6 +1,6 @@
 {
 	"name": "resora",
-	"version": "3.1.0",
+	"version": "3.0.0",
 	"private": true,
 	"type": "module",
 	"scripts": {
@@ -57,6 +57,7 @@
 		"check:tokens": "bun --no-env-file scripts/check-design-tokens.ts",
 		"test:backup": "bun --no-env-file test apps/server/src/database-backup.test.ts packages/db/scripts/download-backup.integration.test.ts",
 		"check:architecture": "bun --no-env-file scripts/check-architecture.ts",
+		"check:version": "bun --no-env-file scripts/check-version.ts",
 		"context": "bun --no-env-file scripts/context.ts",
 		"check:docs": "bun --no-env-file scripts/context.ts --check",
 		"e2e:db:up": "docker compose -f docker-compose.e2e.yml up -d --wait",

@@ -1,6 +1,6 @@
 # Implementasi: Peserta luar
 
-Status: alur tanpa akun selesai dan dipakai layar 3.1.0. Pendaftaran mandiri untuk SR baru ada di API. Kebutuhannya ada di [PRD](prd.md).
+Status: alur tanpa akun selesai dan dipakai layar 3.0.0. Pendaftaran mandiri untuk SR baru ada di API. Kebutuhannya ada di [PRD](prd.md).
 
 ## Cara kerja
 

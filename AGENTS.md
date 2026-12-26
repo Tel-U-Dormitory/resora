@@ -6,7 +6,8 @@ Berlaku untuk semua AI agent, dan berguna juga untuk orang.
 
 1. **Baca dulu, baru kerja.** Setiap mulai sesi, melanjutkan sesi lama, atau setelah percakapan diringkas: buka berkas ini dan [CONTEXT.md](CONTEXT.md) **dari disk**, lalu cek cabang dan `git status`. Jangan mengandalkan ingatan; isinya bisa sudah berubah.
 2. **Tanya soal pengenalan fitur.** Ada perubahan yang berdampak ke pengguna? Tanyakan [What's new, coach mark, dan onboarding](#whats-new-coach-mark-dan-onboarding) **sebelum** bilang selesai. Sebelum menambahkan apa pun, tunjukkan daftar isinya dan tunggu konfirmasi.
-3. **Commit, push, dan deploy hanya bila diminta**, tanpa mencantumkan AI.
+3. **Naikkan versi sesuai pekerjaan** sebelum rilis atau masuk `main`, dengan [aturan versi](docs/deployment.md#versi). Periksa dengan `pnpm run check:version`.
+4. **Commit, push, dan deploy hanya bila diminta**, tanpa mencantumkan AI.
 
 ## Mulai
 

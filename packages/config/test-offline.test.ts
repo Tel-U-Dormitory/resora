@@ -71,6 +71,7 @@ test("offline discovery sorts unique app/package tests and excludes integration/
 			"--",
 			"apps",
 			"packages",
+			"scripts",
 		],
 	});
 	expect(result.calls[1]).toEqual({

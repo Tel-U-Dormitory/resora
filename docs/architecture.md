@@ -96,7 +96,7 @@ Data yang paling peka: foto KTM dan laporan [pelanggaran](modules/pelanggaran/pr
 
 ### Kandidat tabel untuk dihapus
 
-Belum dihapus. Per 24 Desember 2026, sepuluh tabel ini kosong di salinan data produksi dan tidak dipakai kode aplikasi 3.1.0 di luar skema dan data uji:
+Belum dihapus. Per 24 Desember 2026, sepuluh tabel ini kosong di salinan data produksi dan tidak dipakai kode aplikasi 3.0.0 di luar skema dan data uji:
 
 | Tabel | Dulu untuk |
 | --- | --- |
@@ -109,7 +109,7 @@ Belum dihapus. Per 24 Desember 2026, sepuluh tabel ini kosong di salinan data pr
 
 Sebelum menghapus:
 
-- Tunggu 3.1.0 stabil. Versi lama masih merujuk tabel-tabel ini, jadi rollback bisa rusak.
+- Tunggu 3.0.0 stabil. Versi lama masih merujuk tabel-tabel ini, jadi rollback bisa rusak.
 - Putuskan dulu apakah fiturnya (misalnya unggah berkas) akan diberi layar lagi.
 - Cek ulang pemakaian dan isinya, lalu buat migrasi tersendiri dan perbarui `tableOwners`.
 

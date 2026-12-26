@@ -134,7 +134,7 @@ Komponen baru di `packages/ui` disertai contohnya di `packages/ui/src/stories`. 
 
 ## Merilis perubahan yang terlihat
 
-Isi pesan pembaruan dan tur ada di `apps/web/src/lib/whats-new.tsx`: naikkan `VERSI_APP` bersama versi di `package.json`, ganti kartunya, dan beri `sejak` pada langkah tur yang baru.
+Isi pesan pembaruan dan tur ada di `apps/web/src/lib/whats-new.tsx`: naikkan versinya sesuai [aturan versi](deployment.md#versi), ganti kartunya, dan beri `sejak` pada langkah tur yang baru.
 
 ## Sebelum selesai
 
