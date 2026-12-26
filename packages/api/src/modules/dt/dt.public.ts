@@ -7,6 +7,7 @@ export {
 	assignMember,
 	endMember,
 	extendMember,
+	listLeaderboardMembers,
 	listMembers,
 	moveMemberBuilding,
 	ownMembership,
@@ -20,6 +21,7 @@ export {
 	countCandidates,
 	getAllDtUserIds,
 } from "./dt-directory";
+export { rankScores, scoreAttendance } from "./dt-score";
 
 export async function getActiveDtDirectory(
 	db: Database | DatabaseTransaction,

@@ -39,6 +39,7 @@ export {
 	publishInternalDraft,
 	recordDraftDeletion,
 	replaceDraftDetails,
+	setEventDtScore,
 	setEventEvaluationCategory,
 } from "./event-commands";
 export { readEventOversight } from "./event-oversight";

@@ -29,6 +29,39 @@ const alasan = plainText(1, 500, true);
 const gedung = z.string().min(1).max(20);
 const program = plainText(0, 200);
 
+export const dtAsasSchema = z.enum([
+	"ADAPTIF",
+	"SOSIAL",
+	"AKADEMIK",
+	"SPIRITUAL",
+]);
+export type DtAsas = z.output<typeof dtAsasSchema>;
+
+/** Asas dan poin diisi berdua, atau dikosongkan berdua supaya tidak dihitung. */
+export const setEventScoreSchema = z.union([
+	z
+		.object({
+			eventId: id,
+			asas: dtAsasSchema,
+			poin: z.int().min(1).max(100),
+		})
+		.strict(),
+	z.object({ eventId: id, asas: z.null(), poin: z.null() }).strict(),
+]);
+/** Tanpa triwulan berarti triwulan yang sedang berjalan. */
+export const scoreQuarterSchema = z
+	.object({ triwulan: z.int().min(1).max(4).optional() })
+	.strict();
+/** "SEMUA" menggabungkan keempat triwulan dalam satu masa jabatan SR. */
+export const leaderboardSchema = z
+	.object({
+		triwulan: z
+			.union([scoreQuarterSchema.shape.triwulan, z.literal("SEMUA")])
+			.optional(),
+		gedung: gedung.optional(),
+	})
+	.strict();
+
 export const memberIdSchema = z.object({ id }).strict();
 export const memberReasonSchema = z.object({ id, alasan }).strict();
 export const saveCandidateSchema = z

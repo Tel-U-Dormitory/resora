@@ -1,4 +1,5 @@
 import type {
+	DtAsas,
 	EventActivityClassification,
 	EventEvaluationCategory,
 } from "@resora/db/schema/events";
@@ -27,6 +28,8 @@ export type EventFact = {
 	/** Pedoman §10.3.6; null until someone chooses it. */
 	evaluationCategory?: EventEvaluationCategory | null;
 	isCommitteeMainEvent?: boolean;
+	dtAsas?: DtAsas | null;
+	dtPoints?: number | null;
 	publishedAt: Date | null;
 	closedAt: Date | null;
 	createdAt: Date;
@@ -78,19 +81,22 @@ export type EventAuditEvidence = {
 		| "EVENT_UNHIDDEN"
 		| "EVENT_ARCHIVED"
 		| "EVENT_RESTORED"
-		| "ATTENDANCE_SCORING_MODE_CHANGED";
+		| "ATTENDANCE_SCORING_MODE_CHANGED"
+		| "DT_SCORE_CHANGED";
 	beforeState:
 		| EventEditAuditState
 		| { visibility: EventVisibility }
 		| {
 				attendanceScoringMode: EventFact["attendanceScoringMode"];
 				activityClassification?: EventActivityClassification;
-		  };
+		  }
+		| { dtAsas: DtAsas | null; dtPoints: number | null };
 	afterState:
 		| EventEditAuditState
 		| { visibility: EventVisibility }
 		| {
 				attendanceScoringMode: EventFact["attendanceScoringMode"];
 				activityClassification?: EventActivityClassification;
-		  };
+		  }
+		| { dtAsas: DtAsas | null; dtPoints: number | null };
 };

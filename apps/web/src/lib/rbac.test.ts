@@ -7,8 +7,10 @@ import {
 	canAccessRoute,
 	getBottomNavTabs,
 	getQuickActions,
+	getQuickMenuCandidates,
 	getRailItems,
 	getServiceHubGroups,
+	hasPermission,
 	resolveAccess,
 	type SessionIdentity,
 } from "./rbac";
@@ -41,7 +43,7 @@ function makeSession(
 		canReadAttendancePoints: false,
 		canManageInternalAttendanceManually: false,
 		canOperateGeneralActivity: false,
-		canManageDt: false,
+		dtMemberScope: null,
 		canManageCms: false,
 		canSubmitAspiration: false,
 		canManageAspiration: false,
@@ -72,6 +74,7 @@ const FIXTURES = {
 		actor: "SR",
 		departmentCode: "SOSIAL",
 		positionCode: "ANGGOTA",
+		dtMemberScope: "OWN_BUILDING",
 		canSubmitAspiration: true,
 		canAccessDailyLog: true,
 		canWriteDailyLog: true,
@@ -80,6 +83,7 @@ const FIXTURES = {
 		actor: "SR",
 		departmentCode: "SOSIAL",
 		positionCode: "KADEP",
+		dtMemberScope: "OWN_BUILDING",
 		canAccessPenilaianWorkspace: true,
 		canManageBroadcast: true,
 		canSubmitAspiration: true,
@@ -90,6 +94,7 @@ const FIXTURES = {
 		actor: "SR",
 		departmentCode: "INTI",
 		positionCode: "KETUM",
+		dtMemberScope: "OWN_BUILDING",
 		canAccessPenilaianWorkspace: true,
 		canManageBroadcast: true,
 		canSubmitAspiration: true,
@@ -100,6 +105,7 @@ const FIXTURES = {
 		actor: "SR",
 		departmentCode: "HCO",
 		positionCode: "ANGGOTA",
+		dtMemberScope: "OWN_BUILDING",
 		canAccessPenilaianWorkspace: true,
 		canManageInternalEvents: true,
 		canManageCommittee: true,
@@ -114,7 +120,7 @@ const FIXTURES = {
 		departmentCode: "ADAPTIF",
 		positionCode: "ANGGOTA",
 		canOperateGeneralActivity: true,
-		canManageDt: true,
+		dtMemberScope: "ALL",
 		canSubmitAspiration: true,
 		canAccessDailyLog: true,
 		canWriteDailyLog: true,
@@ -123,6 +129,7 @@ const FIXTURES = {
 		actor: "SR",
 		departmentCode: "MEDIA",
 		positionCode: "ANGGOTA",
+		dtMemberScope: "OWN_BUILDING",
 		canManageCms: true,
 		canSubmitAspiration: true,
 		canAccessDailyLog: true,
@@ -149,7 +156,7 @@ const FIXTURES = {
 		canReadAttendancePoints: true,
 		canManageInternalAttendanceManually: true,
 		canOperateGeneralActivity: true,
-		canManageDt: true,
+		dtMemberScope: "ALL",
 		canManageCms: true,
 		canManageAspiration: true,
 		canAccessDailyLog: true,
@@ -188,7 +195,8 @@ describe("RBAC single-source matrix", () => {
 		expect(canAccessRoute(sr, "/scan")).toBe(true);
 		expect(canAccessRoute(sr, "/penilaian")).toBe(true);
 		expect(canAccessRoute(sr, "/penilaian/kelola")).toBe(false);
-		expect(canAccessRoute(sr, "/dt")).toBe(false);
+		expect(canAccessRoute(sr, "/dt")).toBe(true);
+		expect(canAccessRoute(sr, "/kegiatan/baru")).toBe(false);
 		expect(canAccessRoute(sr, "/cms")).toBe(false);
 		expect(canAccessRoute(sr, "/admin/akun")).toBe(false);
 		expect(canAccessRoute(sr, "/ditmawa")).toBe(false);
@@ -196,17 +204,18 @@ describe("RBAC single-source matrix", () => {
 		const hco = resolveAccess(FIXTURES.hco);
 		expect(canAccessRoute(hco, "/penilaian/kelola")).toBe(true);
 		expect(canAccessRoute(hco, "/penilaian/formulir")).toBe(true);
-		expect(canAccessRoute(hco, "/dt")).toBe(false);
+		expect(canAccessRoute(hco, "/dt")).toBe(true);
 		expect(canAccessRoute(hco, "/cms")).toBe(false);
 
 		const adaptif = resolveAccess(FIXTURES.adaptif);
 		expect(canAccessRoute(adaptif, "/dt")).toBe(true);
+		expect(canAccessRoute(adaptif, "/kegiatan/baru")).toBe(true);
 		expect(canAccessRoute(adaptif, "/cms")).toBe(false);
 		expect(canAccessRoute(adaptif, "/penilaian/kelola")).toBe(false);
 
 		const media = resolveAccess(FIXTURES.media);
 		expect(canAccessRoute(media, "/cms")).toBe(true);
-		expect(canAccessRoute(media, "/dt")).toBe(false);
+		expect(canAccessRoute(media, "/dt")).toBe(true);
 
 		const dt = resolveAccess(FIXTURES.dt);
 		expect(canAccessRoute(dt, "/beranda")).toBe(true);
@@ -229,6 +238,23 @@ describe("RBAC single-source matrix", () => {
 		expect(canAccessRoute(sa, "/cms")).toBe(true);
 		expect(canAccessRoute(sa, "/scan")).toBe(false);
 		expect(canAccessRoute(sa, "/ditmawa")).toBe(false);
+	});
+
+	it("SR dan DT bisa mengajukan izin; Ditmawa dan superadmin tidak", () => {
+		const boleh = (nama: keyof typeof FIXTURES) =>
+			hasPermission(resolveAccess(FIXTURES[nama]), "excuse.submit");
+		expect(boleh("srDasar")).toBe(true);
+		expect(boleh("dt")).toBe(true);
+		expect(boleh("ditmawa")).toBe(false);
+		expect(boleh("superadmin")).toBe(false);
+	});
+
+	it("DT bisa menambah pintasan izin sendiri tanpa menggeser bawaannya", () => {
+		const dt = resolveAccess(FIXTURES.dt);
+		expect(getQuickMenuCandidates(dt).map((c) => c.id)).toContain(
+			"ajukan-izin",
+		);
+		expect(getQuickActions(dt).map((a) => a.id)).not.toContain("ajukan-izin");
 	});
 
 	it("returns 4 bottom nav tabs for every account type and filters rail/hub", () => {
@@ -267,6 +293,48 @@ describe("RBAC single-source matrix", () => {
 			penilaian(FIXTURES.superadmin)?.children?.map((c) => c.label),
 		).toEqual(["Rekap SR", "Kelola"]);
 		expect(penilaian(FIXTURES.dt)).toBeUndefined();
+	});
+
+	it("SR gedung mendapat menu Dorm Team tanpa hak kegiatan dan absensinya", () => {
+		const sr = resolveAccess(FIXTURES.srDasar);
+		expect(getRailItems(sr).map((item) => item.label)).toContain("Dorm Team");
+		expect(
+			getServiceHubGroups(sr).flatMap((group) =>
+				group.items.map((item) => item.id),
+			),
+		).toContain("/dt");
+		expect(hasPermission(sr, "dt.members")).toBe(true);
+		expect(hasPermission(sr, "dt.manage")).toBe(false);
+		expect(hasPermission(sr, "events.manage")).toBe(false);
+		const pic = resolveAccess(FIXTURES.adaptif);
+		expect(hasPermission(pic, "dt.members")).toBe(true);
+		expect(hasPermission(pic, "dt.manage")).toBe(true);
+		expect(hasPermission(resolveAccess(FIXTURES.dt), "dt.members")).toBe(false);
+	});
+
+	it("leaderboard Dorm Team ada di menu semua SR dan DT, tidak untuk Ditmawa", () => {
+		const diMenu = (nama: keyof typeof FIXTURES) =>
+			getRailItems(resolveAccess(FIXTURES[nama]))
+				.flatMap((item) => [item, ...(item.children ?? [])])
+				.some((item) => item.href === "/leaderboard");
+		for (const nama of [
+			"srDasar",
+			"kadep",
+			"hco",
+			"adaptif",
+			"media",
+			"dt",
+			"superadmin",
+		] as const) {
+			expect(diMenu(nama)).toBe(true);
+			expect(
+				canAccessRoute(resolveAccess(FIXTURES[nama]), "/leaderboard"),
+			).toBe(true);
+		}
+		expect(diMenu("ditmawa")).toBe(false);
+		expect(
+			canAccessRoute(resolveAccess(FIXTURES.ditmawa), "/leaderboard"),
+		).toBe(false);
 	});
 
 	it("prevents scattered role/department/position checks in UI components", () => {

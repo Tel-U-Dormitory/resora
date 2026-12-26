@@ -28,11 +28,10 @@ import {
 	invitationForUser,
 	readEvent,
 	readEventSummaries,
+	scoringInvitationSnapshots,
 } from "../events/events.public";
 import {
-	canAccessPersonalSr,
-	canManageInternalEvent,
-	canManageManualAttendance,
+	canSubmitExcuse,
 	getLiveOperationalIdentity,
 	getUserDisplayNames,
 	readOperationalIdentity,
@@ -53,6 +52,7 @@ import {
 import {
 	type AssertDateUnlocked,
 	excuseState,
+	readExcuseReviewAccess,
 	recordExcuseAdjustment,
 } from "./attendance-adjustments";
 
@@ -91,18 +91,6 @@ async function readMediaSummaries(
 		byExcuse.set(excuseRequestId, list);
 	}
 	return byExcuse;
-}
-
-async function canReviewExcuses(
-	tx: DatabaseTransaction,
-	live: Awaited<ReturnType<typeof readOperationalIdentity>>,
-	forWrite: boolean,
-) {
-	return Boolean(
-		live &&
-			(canManageInternalEvent(live) ||
-				(await canManageManualAttendance(tx, live, forWrite))),
-	);
 }
 
 async function validateExcuseMedia(
@@ -149,15 +137,21 @@ export async function submitExcuseRequest(
 	identity: ActiveIdentity,
 	input: z.input<typeof submitExcuseRequestSchema>,
 ) {
-	if (!canAccessPersonalSr(identity)) {
-		throw new TRPCError({ code: "FORBIDDEN", message: "SR_ACCESS_REQUIRED" });
+	if (!canSubmitExcuse(identity)) {
+		throw new TRPCError({
+			code: "FORBIDDEN",
+			message: "EXCUSE_ACCESS_REQUIRED",
+		});
 	}
 	const data = submitExcuseRequestSchema.parse(input);
 
 	const { saved, removedKeys } = await db.transaction(async (tx) => {
 		const live = await getLiveOperationalIdentity(tx, identity.userId);
-		if (!canAccessPersonalSr(live)) {
-			throw new TRPCError({ code: "FORBIDDEN", message: "SR_ACCESS_REQUIRED" });
+		if (!canSubmitExcuse(live)) {
+			throw new TRPCError({
+				code: "FORBIDDEN",
+				message: "EXCUSE_ACCESS_REQUIRED",
+			});
 		}
 
 		const [event] = await readEvent(tx, data.eventId);
@@ -304,14 +298,14 @@ export async function listMyExcuseRequests(
 	db: Database,
 	identity: ActiveIdentity,
 ) {
-	if (!canAccessPersonalSr(identity)) {
+	if (!canSubmitExcuse(identity)) {
 		return [];
 	}
 
 	return db.transaction(
 		async (tx) => {
 			const live = await readOperationalIdentity(tx, identity.userId);
-			if (!canAccessPersonalSr(live)) return [];
+			if (!canSubmitExcuse(live)) return [];
 
 			const rows = await tx
 				.select({
@@ -363,8 +357,12 @@ export async function listEventExcuseRequests(
 	return db.transaction(
 		async (tx) => {
 			const live = await readOperationalIdentity(tx, identity.userId);
-			if (!(await canReviewExcuses(tx, live, false))) {
-				throw new TRPCError({ code: "FORBIDDEN", message: "HCO_REQUIRED" });
+			const access = await readExcuseReviewAccess(tx, live);
+			if (!access.any) {
+				throw new TRPCError({
+					code: "FORBIDDEN",
+					message: "MANUAL_ACCESS_REQUIRED",
+				});
 			}
 
 			const conditions = [];
@@ -375,7 +373,7 @@ export async function listEventExcuseRequests(
 				conditions.push(eq(attendanceExcuseRequests.status, data.status));
 			}
 
-			const rows = await tx
+			const requests = await tx
 				.select({
 					id: attendanceExcuseRequests.id,
 					eventId: attendanceExcuseRequests.eventId,
@@ -393,6 +391,18 @@ export async function listEventExcuseRequests(
 				.from(attendanceExcuseRequests)
 				.where(conditions.length ? and(...conditions) : undefined)
 				.orderBy(desc(attendanceExcuseRequests.submittedAt));
+			const invitations = new Map(
+				(
+					await scoringInvitationSnapshots(
+						tx,
+						[...new Set(requests.map((row) => row.eventId))],
+						[...new Set(requests.map((row) => row.userId))],
+					)
+				).map((row) => [`${row.eventId}:${row.userId}`, row]),
+			);
+			const rows = requests.filter((row) =>
+				access.covers(invitations.get(`${row.eventId}:${row.userId}`)),
+			);
 
 			if (rows.length === 0) return [];
 			const [names, eventSummaries, mediaByExcuse] = await Promise.all([
@@ -440,8 +450,12 @@ export async function reviewExcuseRequest(
 
 	const result = await db.transaction(async (tx) => {
 		const live = await getLiveOperationalIdentity(tx, identity.userId);
-		if (!live || !(await canReviewExcuses(tx, live, true))) {
-			throw new TRPCError({ code: "FORBIDDEN", message: "HCO_REQUIRED" });
+		const access = await readExcuseReviewAccess(tx, live, true);
+		if (!live || !access.any) {
+			throw new TRPCError({
+				code: "FORBIDDEN",
+				message: "MANUAL_ACCESS_REQUIRED",
+			});
 		}
 
 		const [existing] = await tx
@@ -459,6 +473,17 @@ export async function reviewExcuseRequest(
 			throw new TRPCError({
 				code: "FORBIDDEN",
 				message: "SELF_EXCUSE_REVIEW_NOT_ALLOWED",
+			});
+		}
+		const [invitation] = await invitationForUser(
+			tx,
+			existing.eventId,
+			existing.userId,
+		);
+		if (!access.covers(invitation)) {
+			throw new TRPCError({
+				code: "FORBIDDEN",
+				message: "MANUAL_ACCESS_REQUIRED",
 			});
 		}
 		if (assertUnlocked) {
@@ -508,15 +533,21 @@ export function createExcuseUploadIntent(
 	identity: ActiveIdentity,
 	input: z.input<typeof excuseUploadIntentSchema>,
 ) {
-	if (!canAccessPersonalSr(identity)) {
-		throw new TRPCError({ code: "FORBIDDEN", message: "SR_ACCESS_REQUIRED" });
+	if (!canSubmitExcuse(identity)) {
+		throw new TRPCError({
+			code: "FORBIDDEN",
+			message: "EXCUSE_ACCESS_REQUIRED",
+		});
 	}
 	const data = excuseUploadIntentSchema.parse(input);
 	const objectStorage = requireStorage(storage, storageUnavailableMessage);
 	return db.transaction(async (tx) => {
 		const live = await getLiveOperationalIdentity(tx, identity.userId);
-		if (!canAccessPersonalSr(live)) {
-			throw new TRPCError({ code: "FORBIDDEN", message: "SR_ACCESS_REQUIRED" });
+		if (!canSubmitExcuse(live)) {
+			throw new TRPCError({
+				code: "FORBIDDEN",
+				message: "EXCUSE_ACCESS_REQUIRED",
+			});
 		}
 		const now = await databaseNow(tx);
 		const { id, temporaryObjectKey, expiresAt, upload } =
@@ -547,8 +578,11 @@ export async function completeExcuseUpload(
 	identity: ActiveIdentity,
 	input: z.input<typeof excuseCompleteUploadSchema>,
 ) {
-	if (!canAccessPersonalSr(identity)) {
-		throw new TRPCError({ code: "FORBIDDEN", message: "SR_ACCESS_REQUIRED" });
+	if (!canSubmitExcuse(identity)) {
+		throw new TRPCError({
+			code: "FORBIDDEN",
+			message: "EXCUSE_ACCESS_REQUIRED",
+		});
 	}
 	const data = excuseCompleteUploadSchema.parse(input);
 	const objectStorage = requireStorage(storage, storageUnavailableMessage);
@@ -636,10 +670,10 @@ export async function completeExcuseUpload(
 	try {
 		const mediaId = await db.transaction(async (tx) => {
 			const live = await getLiveOperationalIdentity(tx, identity.userId);
-			if (!canAccessPersonalSr(live)) {
+			if (!canSubmitExcuse(live)) {
 				throw new TRPCError({
 					code: "FORBIDDEN",
-					message: "SR_ACCESS_REQUIRED",
+					message: "EXCUSE_ACCESS_REQUIRED",
 				});
 			}
 			const [locked] = await tx
@@ -690,7 +724,7 @@ export async function completeExcuseUpload(
 }
 
 /**
- * Full excuse detail for its owner or an HCO reviewer. Media URLs are signed
+ * Full excuse detail for its owner or its reviewer. Media URLs are signed
  * only here (on demand), so lists never pay for signing or preload media.
  */
 export async function excuseDetail(
@@ -714,9 +748,15 @@ export async function excuseDetail(
 			}
 			const live = await readOperationalIdentity(tx, identity.userId);
 			const isOwner = live?.userId === row.userId;
-			const isReviewer = await canReviewExcuses(tx, live, false);
+			const [invitation] = await invitationForUser(tx, row.eventId, row.userId);
+			const isReviewer = (await readExcuseReviewAccess(tx, live)).covers(
+				invitation,
+			);
 			if (!isOwner && !isReviewer) {
-				throw new TRPCError({ code: "FORBIDDEN", message: "HCO_REQUIRED" });
+				throw new TRPCError({
+					code: "FORBIDDEN",
+					message: "MANUAL_ACCESS_REQUIRED",
+				});
 			}
 			const [names, [event], media] = await Promise.all([
 				getUserDisplayNames(

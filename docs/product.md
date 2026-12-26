@@ -21,16 +21,16 @@ Departemen: INTI, ADAPTIF, SOSIAL, AKADEMIK, SPIRITUAL, HCO, MEDIA, RND. Jabatan
 | Siapa | Boleh |
 | --- | --- |
 | Semua SR aktif | Hadir di kegiatan, isi penilaian yang ditugaskan, inDorm, pelanggaran, aspirasi, kebersihan gedungnya, scan peserta luar |
-| HCO | Kelola kegiatan internal, kepanitiaan, aspirasi, pengajuan izin; baca poin |
+| HCO | Kelola kegiatan internal, kepanitiaan, aspirasi, izin SR; baca poin |
 | Kadep HCO | Ditambah catat hadir manual, koreksi poin, atur klasifikasi nilai kegiatan, periode penilaian, dan buka revisi |
-| ADAPTIF | Kelola Dorm Team dan kegiatan DT. Periode kebersihan untuk Kadep, atau anggota yang diberi izin |
+| ADAPTIF | Dorm Team semua gedung, kegiatan, absensi, dan izin DT, serta periode kebersihan, untuk Kadep atau anggota yang diberi izin |
 | MEDIA | Kelola website asrama |
 | INTI dan Kadep | Kirim pesan ke Inbox; kelola kegiatan peserta luar (Kadep hanya departemennya) |
-| DT | Scan hadir, inDorm, aspirasi, data dirinya |
+| DT | Scan hadir, ajukan izin, inDorm, aspirasi, data dirinya |
 | Ditmawa | Ringkasan `/ditmawa` dan membaca inDorm |
 | Superadmin | Semua pengelolaan di atas, administrasi akun, pengumuman sistem, cadangan database |
 
-Empat izin bisa diberikan per orang: catat hadir manual, nilai manual, dan pengaturan penilaian (anggota HCO), serta periode kebersihan (anggota ADAPTIF).
+Lima izin bisa diberikan per orang: catat hadir manual, nilai manual, dan pengaturan penilaian (anggota HCO), serta periode kebersihan dan PIC Dorm Team (anggota ADAPTIF).
 
 Sumber aturan di kode: server `packages/api/src/modules/identity/identity-policy.ts` dan `packages/api/src/modules/identity/permission-catalog.ts`; layar `apps/web/src/lib/rbac.ts`. Server yang memutuskan, layar hanya menyembunyikan.
 

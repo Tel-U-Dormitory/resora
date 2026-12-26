@@ -132,12 +132,12 @@ Diisi `pnpm run context`. Jangan disunting tangan.
 | `account-permissions.ts` | `accountPermissionsSchema`, `setAccountPermissionSchema`, `getPermissionCatalog`, `accountPermissions`, `setAccountPermission` |
 | `identity-accounts.public.ts` | meneruskan ekspor atau tipe saja |
 | `identity-card.ts` | `identityCardTokenSchema`, `createIdentityCardToken`, `verifyIdentityCardToken`, `jakartaToday` |
-| `identity-policy.ts` | `canAccessPersonalSr`, `canAccessPersonalDt`, `canAccessDitmawaDashboard`, `canManageDt`, `canManageCms`, `canSubmitAspiration`, `canManageAspiration`, `canWriteDailyLog`, dan 13 lagi |
+| `identity-policy.ts` | `canAccessPersonalSr`, `canAccessPersonalDt`, `canViewDtLeaderboard`, `canSubmitExcuse`, `canAccessDitmawaDashboard`, `canManageCms`, `canSubmitAspiration`, `canManageAspiration`, dan 14 lagi |
 | `identity-profile.ts` | `changePhotoSchema`, `readMyProfile`, `verifyIdentityCard`, `readProfilePhotos`, `changeMyPhoto` |
 | `identity-provisioning.public.ts` | meneruskan ekspor atau tipe saja |
-| `identity.public.ts` | `getActiveSrDirectory`, `getActiveBuildings`, `findActiveBuildingByCode`, `readBuildingDirectory`, `getActiveBuilding`, `canManageCleanDormPeriods`, `readOperationalIdentity`, `readSrPeriod`, dan 20 lagi |
+| `identity.public.ts` | `getActiveSrDirectory`, `getActiveBuildings`, `findActiveBuildingByCode`, `readBuildingDirectory`, `getActiveBuilding`, `canManageCleanDormPeriods`, `readDtMemberScope`, `canOperateDtAttendance`, dan 22 lagi |
 | `identity.router.ts` | `identityRouter` |
-| `permission-catalog.ts` | `permissionCodes`, `permissionCatalog`, `applicablePermissions`, `eligibleForManualGrant`, `eligibleForEvaluationSetupGrant`, `canAdministerPermission`, `canAdministerAnyPermission`, `needsManualGrant`, dan 4 lagi |
+| `permission-catalog.ts` | `permissionCodes`, `permissionCatalog`, `applicablePermissions`, `eligibleForManualGrant`, `eligibleForEvaluationSetupGrant`, `canAdministerPermission`, `canAdministerAnyPermission`, `needsManualGrant`, dan 7 lagi |
 | `profile-photo.ts` | `storeProfilePhoto` |
 
 **`packages/api/src/modules/identity/accounts`**
@@ -183,9 +183,11 @@ Diisi `pnpm run context`. Jangan disunting tangan.
 - `packages/api/src/modules/identity/accounts/account-admin.test.ts`
 - `packages/api/src/modules/identity/accounts/tests/integration/account-lifecycle.integration.test.ts`
 - `packages/api/src/modules/identity/display-names.test.ts`
+- `packages/api/src/modules/identity/dt-access.test.ts`
 - `packages/api/src/modules/identity/identity-card.test.ts`
 - `packages/api/src/modules/identity/identity-policy.test.ts`
 - `packages/api/src/modules/identity/identity-profile.test.ts`
+- `packages/api/src/modules/identity/pic-permissions.test.ts`
 - `packages/api/src/modules/identity/provisioning/provisioning-csv.test.ts`
 - `packages/api/src/modules/identity/provisioning/system-admin-bootstrap.test.ts`
 - `packages/api/src/modules/identity/provisioning/tests/integration/sr-provisioning.integration.test.ts`

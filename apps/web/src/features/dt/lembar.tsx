@@ -39,11 +39,14 @@ type Isian = Pick<
 export function FormulirCalon({
 	open,
 	lama,
+	gedungSendiri,
 	onOpenChange,
 	onSelesai,
 }: {
 	open: boolean;
 	lama: Anggota | null;
+	/** Kode gedung SR yang hanya mengurus gedungnya; `null` berarti boleh memilih. */
+	gedungSendiri: string | null;
 	onOpenChange: (buka: boolean) => void;
 	onSelesai: (id: string) => void;
 }) {
@@ -64,7 +67,7 @@ export function FormulirCalon({
 					nama: "",
 					nim: "",
 					email: "",
-					gedung: "",
+					gedung: gedungSendiri ?? "",
 					program: "",
 					periode: `Dorm Team ${tanggalWib().slice(0, 4)}`,
 					mulai: tanggalWib(),
@@ -179,6 +182,10 @@ export function FormulirCalon({
 					value={nilai.gedung}
 					onChange={(e) => ubah("gedung", e.target.value)}
 					options={PILIHAN_GEDUNG}
+					disabled={gedungSendiri !== null}
+					helper={
+						gedungSendiri === null ? undefined : "Mengikuti gedung tugasmu."
+					}
 					error={salah.gedung}
 				/>
 				{teks("program", "Program kerja (opsional)")}
@@ -214,10 +221,12 @@ export function LembarTugas({
 	open,
 	onOpenChange,
 	a,
+	bisaPindah,
 }: {
 	open: boolean;
 	onOpenChange: (buka: boolean) => void;
 	a: Anggota;
+	bisaPindah: boolean;
 }) {
 	const [gedung, setGedung] = React.useState(a.gedung);
 	const [program, setProgram] = React.useState(a.program);
@@ -247,12 +256,14 @@ export function LembarTugas({
 					onOpenChange(false);
 			}}
 		>
-			<SelectField
-				label="Gedung"
-				value={gedung}
-				onChange={(e) => setGedung(e.target.value)}
-				options={PILIHAN_GEDUNG}
-			/>
+			{bisaPindah && (
+				<SelectField
+					label="Gedung"
+					value={gedung}
+					onChange={(e) => setGedung(e.target.value)}
+					options={PILIHAN_GEDUNG}
+				/>
+			)}
 			<TextField
 				id="tugas-program"
 				label="Program kerja (opsional)"

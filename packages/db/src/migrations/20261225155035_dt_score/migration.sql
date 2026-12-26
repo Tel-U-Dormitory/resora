@@ -1,0 +1,4 @@
+ALTER TABLE "events" ADD COLUMN "dt_asas" text;--> statement-breakpoint
+ALTER TABLE "events" ADD COLUMN "dt_points" integer;--> statement-breakpoint
+ALTER TABLE "events" ADD CONSTRAINT "events_dt_score" CHECK (("dt_asas" IS NULL AND "dt_points" IS NULL) OR ("dt_asas" IS NOT NULL AND "dt_points" IS NOT NULL AND "dt_asas" IN ('ADAPTIF', 'SOSIAL', 'AKADEMIK', 'SPIRITUAL') AND "dt_points" BETWEEN 1 AND 100));--> statement-breakpoint
+ALTER TABLE "event_audit_logs" DROP CONSTRAINT "event_audit_logs_action", ADD CONSTRAINT "event_audit_logs_action" CHECK ("action" IN ('PUBLISHED_CONFIGURATION_EDITED', 'PUBLISHED_DETAILS_EDITED', 'CLOSED_METADATA_EDITED', 'EVENT_HIDDEN', 'EVENT_UNHIDDEN', 'EVENT_ARCHIVED', 'EVENT_RESTORED', 'ATTENDANCE_SCORING_MODE_CHANGED', 'DT_SCORE_CHANGED'));

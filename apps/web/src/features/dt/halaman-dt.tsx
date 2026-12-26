@@ -11,6 +11,7 @@ import {
 	HourglassMedium,
 	PencilSimple,
 	Plus,
+	Ranking,
 	Trash,
 	UserCircle,
 	UsersThree,
@@ -58,6 +59,7 @@ import {
 	LembarPerpanjang,
 	LembarTugas,
 } from "@/features/dt/lembar";
+import { namaTriwulan, RincianSkor } from "@/features/dt/skor";
 import { useRouter } from "@/lib/navigasi";
 import { hasPermission } from "@/lib/rbac";
 import { tanggalWib } from "@/lib/tanggal";
@@ -68,7 +70,8 @@ const DASAR = "/dt";
 const ART = "/assets/tile-jabatan.svg";
 
 type Keadaan = Anggota["keadaan"];
-type Tab = "AKTIF" | "CALON" | "SELESAI";
+type TabStatus = "AKTIF" | "CALON" | "SELESAI";
+type Tab = TabStatus | "SKOR";
 type Beralasan = "tolak" | "akhiri" | "arsipkan";
 type Lembar = Beralasan | "aktifkan" | "reset" | "tugas" | "perpanjang";
 
@@ -83,13 +86,13 @@ const KEADAAN: Record<
 	DITOLAK: { label: "Ditolak", tone: "neutral" },
 };
 
-const TAB: Record<Tab, readonly Keadaan[]> = {
+const TAB: Record<TabStatus, readonly Keadaan[]> = {
 	AKTIF: ["AKTIF", "HABIS"],
 	CALON: ["CALON"],
 	SELESAI: ["BERAKHIR", "DITOLAK"],
 };
 
-const tabUntuk = (a: Anggota): Tab =>
+const tabUntuk = (a: Anggota): TabStatus =>
 	a.keadaan === "CALON"
 		? "CALON"
 		: TAB.AKTIF.includes(a.keadaan)
@@ -139,6 +142,8 @@ const Partisipasi = ({ p }: { p: Anggota["partisipasi"] }) =>
 
 // ---------- Sisi pengelola ----------
 function KelolaDt() {
+	const { access } = useAccess();
+	const semuaGedung = hasPermission(access, "dt.manage");
 	const pilihan = usePilihan(DASAR);
 	const panel = React.useRef<HTMLDivElement>(null);
 	const query = useQuery({ ...trpc.dt.list.queryOptions(), retry: false });
@@ -146,10 +151,19 @@ function KelolaDt() {
 	const [kata, setKata] = React.useState("");
 	const [gedung, setGedung] = React.useState("");
 	const [arsip, setArsip] = React.useState(false);
+	/** Kosong berarti triwulan yang sedang berjalan. */
+	const [triwulan, setTriwulan] = React.useState("");
 	const [formulir, setFormulir] = React.useState<{
 		buka: boolean;
 		lama: Anggota | null;
 	}>({ buka: false, lama: null });
+	const skorQuery = useQuery({
+		...trpc.dt.scores.queryOptions(
+			triwulan ? { triwulan: Number(triwulan) } : {},
+		),
+		enabled: tab === "SKOR" || Boolean(pilihan.id),
+		retry: false,
+	});
 	const [lembar, setLembar] = React.useState<Lembar | null>(null);
 	const [kredensial, setKredensial] = React.useState<Kredensial>(null);
 	const segar = [trpc.dt.list];
@@ -167,13 +181,18 @@ function KelolaDt() {
 
 	const semua = query.data ?? [];
 	const hidup = semua.filter((a) => !a.arsip);
-	const jumlah = (t: Tab) =>
+	const jumlah = (t: TabStatus) =>
 		hidup.filter((a) => TAB[t].includes(a.keadaan)).length;
+	const skor = new Map(
+		(skorQuery.data?.anggota ?? []).map((s) => [s.id, s] as const),
+	);
 	const cocok = semua
 		.filter(
 			(a) =>
-				TAB[tab].includes(a.keadaan) &&
-				(tab === "SELESAI" ? a.arsip === arsip : !a.arsip) &&
+				(tab === "SKOR"
+					? skor.has(a.id)
+					: TAB[tab].includes(a.keadaan) &&
+						(tab === "SELESAI" ? a.arsip === arsip : !a.arsip)) &&
 				(!gedung || a.gedung === gedung) &&
 				`${a.nama} ${a.nim} ${a.program}`
 					.toLowerCase()
@@ -183,12 +202,16 @@ function KelolaDt() {
 		.sort((a, b) =>
 			tab === "AKTIF"
 				? a.akhir.localeCompare(b.akhir) || a.nama.localeCompare(b.nama)
-				: 0,
+				: tab === "SKOR"
+					? (skor.get(b.id)?.total ?? 0) - (skor.get(a.id)?.total ?? 0) ||
+						a.nama.localeCompare(b.nama)
+					: 0,
 		);
 	const a = semua.find((x) => x.id === pilihan.id) ?? null;
 	React.useEffect(() => {
-		if (a) setTab(tabUntuk(a));
+		if (a) setTab((t) => (t === "SKOR" ? t : tabUntuk(a)));
 	}, [a?.id, a?.keadaan]);
+	const skorA = a ? skor.get(a.id) : undefined;
 	const perhatian = hidup.filter((x) => sisaMasa(x));
 	const ikat = (nama: Lembar) => ({
 		open: lembar === nama,
@@ -208,7 +231,10 @@ function KelolaDt() {
 							value: hidup.filter((x) => x.keadaan === "AKTIF").length,
 						},
 						{ label: "Calon", value: jumlah("CALON") },
-						{ label: "Perpanjang", value: perhatian.length },
+						{
+							label: semuaGedung ? "Perpanjang" : "Segera habis",
+							value: perhatian.length,
+						},
 					],
 				}}
 				primaryAction={{
@@ -226,19 +252,20 @@ function KelolaDt() {
 			pilihan.buka(x.id);
 			setLembar(nama);
 		};
-		const perpanjang = {
+		const perpanjang = semuaGedung && {
 			label: "Perpanjang",
 			pendek: "Masa",
 			icon: ikon(CalendarBlank),
 			tone: "utama" as const,
 			onSelect: buka("perpanjang"),
 		};
-		const arsipkan = !x.arsip && {
-			label: "Arsipkan",
-			pendek: "Arsip",
-			icon: ikon(ClockCounterClockwise),
-			onSelect: buka("arsipkan"),
-		};
+		const arsipkan = semuaGedung &&
+			!x.arsip && {
+				label: "Arsipkan",
+				pendek: "Arsip",
+				icon: ikon(ClockCounterClockwise),
+				onSelect: buka("arsipkan"),
+			};
 		const aksi: Partial<Record<Keadaan, BarisDaftar["aksi"]>> = {
 			CALON: [
 				{
@@ -291,6 +318,7 @@ function KelolaDt() {
 						badge: jumlah("CALON") || undefined,
 					},
 					{ value: "SELESAI", label: "Selesai" },
+					{ value: "SKOR", label: "Skor", testId: "dt-tab-skor" },
 				],
 			}}
 			cari={{
@@ -298,59 +326,105 @@ function KelolaDt() {
 				contoh: "Cari nama, NIM, atau program",
 				nilai: kata,
 				ubah: setKata,
-				filter: {
-					activeCount: (gedung ? 1 : 0) + (tab === "SELESAI" && arsip ? 1 : 0),
-					onReset: () => {
-						setGedung("");
-						setArsip(false);
-					},
-					content: (
-						<>
-							<SelectField
-								label="Gedung"
-								value={gedung}
-								onChange={(e) => setGedung(e.target.value)}
-								options={[
-									{ value: "", label: "Semua gedung" },
-									...PILIHAN_GEDUNG,
-								]}
-							/>
-							{tab === "SELESAI" && (
-								<SelectField
-									label="Arsip"
-									value={arsip ? "ya" : ""}
-									onChange={(e) => setArsip(e.target.value === "ya")}
-									options={[
-										{ value: "", label: "Belum diarsipkan" },
-										{ value: "ya", label: "Yang diarsipkan" },
-									]}
-								/>
-							)}
-						</>
-					),
-				},
+				filter:
+					semuaGedung || tab === "SELESAI" || tab === "SKOR"
+						? {
+								activeCount:
+									(gedung ? 1 : 0) +
+									(tab === "SELESAI" && arsip ? 1 : 0) +
+									(tab === "SKOR" && triwulan ? 1 : 0),
+								onReset: () => {
+									setGedung("");
+									setArsip(false);
+									setTriwulan("");
+								},
+								content: (
+									<>
+										{semuaGedung && (
+											<SelectField
+												label="Gedung"
+												value={gedung}
+												onChange={(e) => setGedung(e.target.value)}
+												options={[
+													{ value: "", label: "Semua gedung" },
+													...PILIHAN_GEDUNG,
+												]}
+											/>
+										)}
+										{tab === "SKOR" && (
+											<SelectField
+												label="Triwulan"
+												value={triwulan}
+												onChange={(e) => setTriwulan(e.target.value)}
+												options={[
+													{ value: "", label: "Yang sedang berjalan" },
+													...["1", "2", "3", "4"].map((nomor) => ({
+														value: nomor,
+														label: `Triwulan ${nomor}`,
+													})),
+												]}
+											/>
+										)}
+										{tab === "SELESAI" && (
+											<SelectField
+												label="Arsip"
+												value={arsip ? "ya" : ""}
+												onChange={(e) => setArsip(e.target.value === "ya")}
+												options={[
+													{ value: "", label: "Belum diarsipkan" },
+													{ value: "ya", label: "Yang diarsipkan" },
+												]}
+											/>
+										)}
+									</>
+								),
+							}
+						: undefined,
 			}}
-			query={query}
+			catatan={
+				tab === "SKOR" &&
+				skorQuery.data?.triwulan && {
+					teks: semuaGedung
+						? namaTriwulan(skorQuery.data.triwulan)
+						: `${namaTriwulan(skorQuery.data.triwulan)}. Peringkat di antara DT gedungmu.`,
+				}
+			}
+			query={
+				tab === "SKOR" && !query.isLoading && !query.isError ? skorQuery : query
+			}
 			items={cocok}
 			art={ART}
 			terpilih={pilihan.id}
 			onBuka={pilihan.buka}
 			baris={(x) => ({
-				ikon: <UserCircle size={20} />,
+				ikon:
+					tab === "SKOR" && skor.get(x.id)?.peringkat ? (
+						<span className="rs-text-item rs-tabular">
+							{skor.get(x.id)?.peringkat}
+						</span>
+					) : (
+						<UserCircle size={20} />
+					),
 				judul: x.nama,
 				meta: [x.gedungNama, x.program].filter(Boolean).join(" · "),
 				penanda:
-					tab === "AKTIF"
-						? sisaMasa(x) && (
-								<Badge tone="warning" showDot={false}>
-									{sisaMasa(x)}
-								</Badge>
-							)
-						: tab === "SELESAI" && (
-								<Badge tone="neutral" showDot={false}>
-									{KEADAAN[x.keadaan].label}
-								</Badge>
-							),
+					tab === "SKOR" ? (
+						<span className="rs-text-item rs-tabular">
+							{skor.get(x.id)?.total ?? 0} poin
+						</span>
+					) : tab === "AKTIF" ? (
+						sisaMasa(x) && (
+							<Badge tone="warning" showDot={false}>
+								{sisaMasa(x)}
+							</Badge>
+						)
+					) : (
+						tab === "SELESAI" && (
+							<Badge tone="neutral" showDot={false}>
+								{KEADAAN[x.keadaan].label}
+							</Badge>
+						)
+					),
 				aksi: aksiBaris(x),
 			})}
 			kosong={
@@ -374,11 +448,17 @@ function KelolaDt() {
 								title: "Belum ada anggota aktif",
 								description: "Aktifkan calon untuk memulai masa tugasnya.",
 							}
-						: {
-								title: "Belum ada yang selesai",
-								description:
-									"Anggota yang berakhir atau ditolak muncul di sini.",
-							}
+						: tab === "SKOR"
+							? {
+									title: "Belum ada skor",
+									description:
+										"Belum ada Dorm Team yang bertugas di triwulan ini.",
+								}
+							: {
+									title: "Belum ada yang selesai",
+									description:
+										"Anggota yang berakhir atau ditolak muncul di sini.",
+								}
 			}
 		/>
 	);
@@ -390,18 +470,18 @@ function KelolaDt() {
 			icon: ikon(Buildings),
 			onClick: () => setLembar("tugas"),
 		};
-		const perpanjang = {
+		const perpanjang = semuaGedung && {
 			label: "Perpanjang",
 			icon: ikon(CalendarBlank),
 			onClick: () => setLembar("perpanjang"),
 			utama: a.keadaan === "HABIS",
 		};
-		const arsipkan = {
+		const arsipkan = semuaGedung && {
 			label: "Arsipkan",
 			icon: ikon(ClockCounterClockwise),
 			onClick: () => setLembar("arsipkan"),
 		};
-		const aksi: Record<Keadaan, AksiIsi[]> = {
+		const aksi: Record<Keadaan, (AksiIsi | false)[]> = {
 			CALON: [
 				{
 					label: "Aktifkan",
@@ -455,8 +535,9 @@ function KelolaDt() {
 			>
 				{a.keadaan === "HABIS" && (
 					<Sorotan Ikon={HourglassMedium} judul={`${sisaMasa(a)}`}>
-						Akunnya sudah tidak bisa masuk. Perpanjang masanya, atau arsipkan
-						bila sudah selesai.
+						{semuaGedung
+							? "Akunnya sudah tidak bisa masuk. Perpanjang masanya, atau arsipkan bila sudah selesai."
+							: "Akunnya sudah tidak bisa masuk. Hubungi Departemen Adaptif kalau masanya mau diperpanjang."}
 					</Sorotan>
 				)}
 				{a.keadaan === "AKTIF" && sisaMasa(a) && (
@@ -487,6 +568,27 @@ function KelolaDt() {
 						{ label: "Catatan pengelola", nilai: a.catatan, ikon: "form" },
 					]}
 				/>
+				{["AKTIF", "HABIS", "BERAKHIR"].includes(a.keadaan) && (
+					<Bagian judul="Skor">
+						{skorQuery.isLoading ? (
+							<Skeleton className="h-28" />
+						) : skorQuery.isError ? (
+							<ErrorState
+								onRetry={() => skorQuery.refetch()}
+								retrying={skorQuery.isFetching}
+							/>
+						) : skorA ? (
+							<RincianSkor
+								skor={{ ...skorA, triwulan: skorQuery.data?.triwulan ?? null }}
+								peringkat={skorA.peringkat}
+							/>
+						) : (
+							<p className="rs-text-support text-[var(--rs-ink-muted)]">
+								Tidak bertugas di triwulan ini.
+							</p>
+						)}
+					</Bagian>
+				)}
 				{["AKTIF", "HABIS", "BERAKHIR"].includes(a.keadaan) && (
 					<Bagian judul="Partisipasi">
 						<Partisipasi p={a.partisipasi} />
@@ -559,6 +661,9 @@ function KelolaDt() {
 			<FormulirCalon
 				open={formulir.buka}
 				lama={formulir.lama}
+				gedungSendiri={
+					semuaGedung ? null : (access.session?.buildingCode ?? "")
+				}
 				onOpenChange={(buka) => setFormulir((f) => ({ ...f, buka }))}
 				onSelesai={(id) => {
 					setKata("");
@@ -600,7 +705,7 @@ function KelolaDt() {
 							if (hasil) setKredensial(hasil.kredensial);
 						}}
 					/>
-					<LembarTugas {...ikat("tugas")} a={a} />
+					<LembarTugas {...ikat("tugas")} a={a} bisaPindah={semuaGedung} />
 					<LembarPerpanjang
 						{...ikat("perpanjang")}
 						a={a}
@@ -644,6 +749,11 @@ function KelolaDt() {
 function KeanggotaanSaya() {
 	const router = useRouter();
 	const query = useQuery({ ...trpc.dt.mine.queryOptions(), retry: false });
+	const skorQuery = useQuery({
+		...trpc.dt.myScore.queryOptions({}),
+		enabled: Boolean(query.data),
+		retry: false,
+	});
 	const a = query.data;
 	if (query.isLoading) return <Skeleton className="h-28" />;
 	if (query.isError)
@@ -713,6 +823,26 @@ function KeanggotaanSaya() {
 						]}
 					/>
 				</Card>
+				<Card className="k-rekap-kartu" data-testid="dt-skor-saya">
+					<h2 className="rs-text-card-title">Skor kamu</h2>
+					{skorQuery.isError ? (
+						<ErrorState
+							onRetry={() => skorQuery.refetch()}
+							retrying={skorQuery.isFetching}
+						/>
+					) : skorQuery.data ? (
+						<RincianSkor skor={skorQuery.data} />
+					) : (
+						<Skeleton className="h-28" />
+					)}
+					<Button
+						variant="secondary"
+						leadingIcon={ikon(Ranking)}
+						onClick={() => router.push("/leaderboard")}
+					>
+						Lihat leaderboard
+					</Button>
+				</Card>
 				<Card className="k-rekap-kartu">
 					<h2 className="rs-text-card-title">Partisipasi</h2>
 					<Partisipasi p={a.partisipasi} />
@@ -737,7 +867,7 @@ export function HalamanDt() {
 	const { access } = useAccess();
 	return (
 		<HalamanLapor title="Dorm Team">
-			{hasPermission(access, "dt.manage") ? <KelolaDt /> : <KeanggotaanSaya />}
+			{hasPermission(access, "dt.members") ? <KelolaDt /> : <KeanggotaanSaya />}
 		</HalamanLapor>
 	);
 }

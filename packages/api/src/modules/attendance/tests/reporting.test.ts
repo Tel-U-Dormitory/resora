@@ -327,12 +327,11 @@ test("closed event insertion/correction needs effective time no later than closu
 test("unprivileged HCO member can recap/export but never manual/audit; non-HCO stays denied", async () => {
 	const f = fixture();
 	for (const departmentCode of ["HCO", "ADAPTIF", "RND", "SOSIAL"]) {
-		const identity = {
-			...f.identity,
-			departmentCode,
-			positionCode: departmentCode === "HCO" ? "ANGGOTA" : "KADEP",
-			isSuperadmin: false,
-		};
+		const positionCode = departmentCode === "HCO" ? "ANGGOTA" : "KADEP";
+		const { identity } = f;
+		// Identitas yang dibaca ulang dari database harus sama dengan pemanggilnya.
+		Object.assign(identity, { departmentCode, positionCode });
+		f.state.operatorPosition = positionCode;
 		await expect(manualInsert(f.db, identity, f.input)).rejects.toThrow(
 			"MANUAL_ACCESS_REQUIRED",
 		);

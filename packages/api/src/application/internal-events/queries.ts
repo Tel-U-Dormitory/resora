@@ -22,9 +22,9 @@ import { isDtScopedCriteria } from "../../modules/events/events.public";
 import {
 	canAccessPersonalDt,
 	canAccessPersonalSr,
-	canManageDt,
 	canManageEventScoring,
 	canManageInternalEvent,
+	canOperateDtAttendance,
 	getActiveSrDirectory,
 	hasSuperadminPrivilege,
 } from "../../modules/identity/identity.public";
@@ -38,12 +38,11 @@ export async function listEvents(
 	if (
 		!canAccessPersonalSr(identity) &&
 		!canAccessPersonalDt(identity) &&
-		!canManageDt(identity) &&
 		!hasSuperadminPrivilege(identity)
 	)
 		throw new TRPCError({ code: "FORBIDDEN" });
 	const canManage = canManageInternalEvent(identity);
-	const canManageDtEvents = canManageDt(identity);
+	const canManageDtEvents = await canOperateDtAttendance(db, identity);
 	const isSuperadmin = hasSuperadminPrivilege(identity);
 	const filter = eventListSchema.parse(input);
 	if (!isSuperadmin && filter.visibility !== "NON_ARCHIVED")
@@ -55,16 +54,18 @@ export async function listEvents(
 			: new Set<string>();
 	if (canManage) {
 		const managed = await eventOperations.listManagedEvents(db, filter);
-		const events = managed.map((ev) => ({
-			...ev,
-			isDtScoped: isDtScopedCriteria(
-				ev.rosterCriteria,
-				ev.organizationContext,
-				dtIds,
-			),
-			isExternalCommitteeQr: false,
-			canControlSession: true,
-		}));
+		const events = managed
+			.map((ev) => ({
+				...ev,
+				isDtScoped: isDtScopedCriteria(
+					ev.rosterCriteria,
+					ev.organizationContext,
+					dtIds,
+				),
+				isExternalCommitteeQr: false,
+				canControlSession: true,
+			}))
+			.filter((ev) => canManageDtEvents || !ev.isDtScoped);
 		return { canManage, canManageDtEvents, isSuperadmin, events };
 	}
 
@@ -97,7 +98,7 @@ export async function listEvents(
 				dtIds,
 			);
 			const externalDtMirror =
-				ev.status === "PUBLISHED" &&
+				ev.status !== "DRAFT" &&
 				ev.visibility === "VISIBLE" &&
 				(Boolean(ev.rosterCriteria.allDt) || eventIdsWithDt.has(ev.id));
 			return ownDt || externalDtMirror;
@@ -144,26 +145,26 @@ export async function readEventDetail(
 	if (
 		!canAccessPersonalSr(identity) &&
 		!canAccessPersonalDt(identity) &&
-		!canManageDt(identity) &&
 		!hasSuperadminPrivilege(identity)
 	)
 		throw new TRPCError({ code: "FORBIDDEN" });
 	const [row] = await readEventContext(db, eventId);
 	if (!row)
 		throw new TRPCError({ code: "NOT_FOUND", message: "Event unavailable" });
-	const canManageFull = canManageInternalEvent(identity);
+	const managesSr = canManageInternalEvent(identity);
+	const managesDt = await canOperateDtAttendance(db, identity);
 	const dtIds =
-		canManageFull || canManageDt(identity)
-			? await getAllDtUserIds(db)
-			: new Set<string>();
+		managesSr || managesDt ? await getAllDtUserIds(db) : new Set<string>();
 	const isDtOnlyEvent = isDtScopedCriteria(
 		row.event.rosterCriteria,
 		row.event.organizationContext,
 		dtIds,
 	);
-	const canManageDtScope =
-		!canManageFull && canManageDt(identity) && isDtOnlyEvent;
-	const canManage = canManageFull || canManageDtScope;
+	const canManage = isDtOnlyEvent ? managesDt : managesSr;
+	const dtMirrorOpen =
+		managesDt &&
+		row.event.status !== "DRAFT" &&
+		row.event.visibility === "VISIBLE";
 	const participants = canManage
 		? await eventOperations.invitationSnapshots(db, eventId)
 		: [];
@@ -171,20 +172,18 @@ export async function readEventDetail(
 		Boolean(row.event.rosterCriteria.allDt) ||
 		(canManage
 			? participants.some((p) => p.positionCode === "DT")
-			: canManageDt(identity) &&
-				row.event.status === "PUBLISHED" &&
-				row.event.visibility === "VISIBLE" &&
+			: dtMirrorOpen &&
 				(await eventOperations.eventHasDtParticipants(db, eventId)));
-	const canViewDtQr =
-		canManage ||
-		(canManageDt(identity) &&
-			row.event.status === "PUBLISHED" &&
-			row.event.visibility === "VISIBLE" &&
-			hasDtParticipants);
+	const qrAccess = {
+		sr: canManage && !isDtOnlyEvent,
+		dt:
+			managesDt &&
+			(isDtOnlyEvent || (hasDtParticipants && (canManage || dtMirrorOpen))),
+	};
 	const [invited] = !canManage
 		? await eventOperations.invitationForUser(db, eventId, identity.userId)
 		: [];
-	if (!canManage && !canViewDtQr) {
+	if (!canManage && !qrAccess.dt) {
 		if (row.event.visibility !== "VISIBLE")
 			throw new TRPCError({ code: "NOT_FOUND", message: "Event unavailable" });
 		if (row.event.status !== "PUBLISHED")
@@ -209,7 +208,7 @@ export async function readEventDetail(
 		: null;
 	return {
 		canManage,
-		canViewDtQr,
+		qrAccess,
 		isInvited: Boolean(invited),
 		hasSrAudience: !isDtOnlyEvent,
 		hasDtAudience: isDtOnlyEvent || hasDtParticipants,
@@ -219,7 +218,9 @@ export async function readEventDetail(
 				? (await getCommitteeRoster(db, row.event.committeeId)).name
 				: null),
 		canManageScoringMode:
-			canManageEventScoring(identity) && row.event.status !== "DRAFT",
+			canManage &&
+			canManageEventScoring(identity) &&
+			row.event.status !== "DRAFT",
 		administration: hasSuperadminPrivilege(identity)
 			? {
 					canDeleteDraft: deletionBlockedReason === null,
@@ -239,7 +240,7 @@ export async function getRosterDirectory(
 	db: Database,
 	identity: ActiveIdentity,
 ) {
-	operator(identity);
+	await operator(db, identity);
 	if (!canManageInternalEvent(identity)) {
 		const dtCandidates = await getActiveDtDirectory(db);
 		return {

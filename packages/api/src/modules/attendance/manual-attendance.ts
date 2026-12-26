@@ -16,7 +16,6 @@ import {
 	lockEventForManagement,
 } from "../events/events.public";
 import {
-	canManageManualAttendance,
 	getActiveSrCandidate,
 	getLiveOperationalIdentity,
 } from "../identity/identity.public";
@@ -25,6 +24,7 @@ import {
 	type AssertDateUnlocked,
 	assertNotSelf,
 	excuseState,
+	readManualAccess,
 	recordExcuseAdjustment,
 } from "./attendance-adjustments";
 import {
@@ -33,22 +33,27 @@ import {
 	manualEffectiveTime,
 } from "./reporting-policy";
 
+function denied(): never {
+	throw new TRPCError({
+		code: "FORBIDDEN",
+		message: "MANUAL_ACCESS_REQUIRED",
+	});
+}
+
 async function requireOperator(
 	db: Database | DatabaseTransaction,
 	identity: ActiveIdentity,
 	lock = false,
 ) {
-	if (!(await canManageManualAttendance(db, identity, lock)))
-		throw new TRPCError({
-			code: "FORBIDDEN",
-			message: "MANUAL_ACCESS_REQUIRED",
-		});
+	const access = await readManualAccess(db, identity, lock);
+	return access.any ? access : denied();
 }
 
 async function lockContext(
 	tx: DatabaseTransaction,
 	identity: ActiveIdentity,
 	eventId: string,
+	participantUserId: string,
 	assertUnlocked?: AssertDateUnlocked,
 ) {
 	const [event] = await lockEventForManagement(tx, eventId);
@@ -61,17 +66,17 @@ async function lockContext(
 	if (!session) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR" });
 	// Re-read and share-lock current operator identity after lifecycle lock waits.
 	const live = await getLiveOperationalIdentity(tx, identity.userId);
-	if (!live)
-		throw new TRPCError({
-			code: "FORBIDDEN",
-			message: "MANUAL_ACCESS_REQUIRED",
-		});
-	await requireOperator(tx, live, true);
+	if (!live) denied();
+	const access = await requireOperator(tx, live, true);
+	const [invitation] = await invitationForUser(tx, eventId, participantUserId);
+	if (!invitation)
+		throw new TRPCError({ code: "FORBIDDEN", message: "NOT_INVITED" });
+	if (!access.covers(invitation)) denied();
 	await assertUnlocked?.(tx, event.startsAt);
-	return { event, session };
+	return { event, session, isDt: invitation.positionCode === "DT" };
 }
 
-/** Izin yang dicatat HCO langsung berstatus disetujui (upsert per peserta). */
+/** Izin yang dicatat pengelola langsung berstatus disetujui (upsert per peserta). */
 async function upsertApprovedExcuse(
 	tx: DatabaseTransaction,
 	values: {
@@ -81,6 +86,7 @@ async function upsertApprovedExcuse(
 		category5k: string | null;
 		reason: string;
 		reviewerId: string;
+		isDt: boolean;
 		now: Date;
 	},
 ) {
@@ -91,7 +97,9 @@ async function upsertApprovedExcuse(
 		status: "APPROVED" as const,
 		reviewedByUserId: values.reviewerId,
 		reviewedAt: values.now,
-		reviewNote: "Dicatat manual oleh HCO",
+		reviewNote: values.isDt
+			? "Dicatat manual oleh Adaptif"
+			: "Dicatat manual oleh HCO",
 		updatedAt: values.now,
 	};
 	const [before] = await tx
@@ -130,16 +138,6 @@ async function upsertApprovedExcuse(
 	});
 }
 
-async function requireInvitation(
-	tx: DatabaseTransaction,
-	eventId: string,
-	userId: string,
-) {
-	const [invitation] = await invitationForUser(tx, eventId, userId);
-	if (!invitation)
-		throw new TRPCError({ code: "FORBIDDEN", message: "NOT_INVITED" });
-}
-
 export async function manualInsert(
 	db: Database,
 	identity: ActiveIdentity,
@@ -150,13 +148,13 @@ export async function manualInsert(
 	const data = manualInsertSchema.parse(input);
 	assertNotSelf(identity, data.userId);
 	const result = await db.transaction(async (tx) => {
-		const { event, session } = await lockContext(
+		const { event, session, isDt } = await lockContext(
 			tx,
 			identity,
 			data.eventId,
+			data.userId,
 			assertUnlocked,
 		);
-		await requireInvitation(tx, event.id, data.userId);
 		const now = new Date();
 		if (data.category === "ABSENT_5K" || data.category === "ABSENT_NON_5K")
 			throw new TRPCError({
@@ -252,6 +250,7 @@ export async function manualInsert(
 				category5k: null,
 				reason: data.reason,
 				reviewerId: identity.userId,
+				isDt,
 				now,
 			});
 		return {
@@ -275,7 +274,10 @@ export async function manualCorrect(
 	const data = manualCorrectSchema.parse(input);
 	const result = await db.transaction(async (tx) => {
 		const [binding] = await tx
-			.select({ eventId: attendanceSessions.internalEventId })
+			.select({
+				eventId: attendanceSessions.internalEventId,
+				userId: attendanceRecords.userId,
+			})
 			.from(attendanceRecords)
 			.innerJoin(
 				attendanceSessions,
@@ -287,6 +289,7 @@ export async function manualCorrect(
 			tx,
 			identity,
 			binding.eventId,
+			binding.userId,
 			assertUnlocked,
 		);
 		const [record] = await tx
@@ -301,7 +304,6 @@ export async function manualCorrect(
 			.for("update");
 		if (!record) throw new TRPCError({ code: "NOT_FOUND" });
 		assertNotSelf(identity, record.userId);
-		await requireInvitation(tx, event.id, record.userId);
 		// Historical correction uses the invitation, even if its participant is now inactive.
 		const now = new Date();
 		const attendanceAt = manualEffectiveTime(
@@ -337,7 +339,7 @@ export async function manualCorrect(
 }
 
 /**
- * Izin tidak hadir (5K / non-5K) yang dicatat HCO dari input manual:
+ * Izin tidak hadir (5K / non-5K) yang dicatat pengelola dari input manual:
  * tanpa catatan hadir, izin langsung disetujui (Pedoman §7.4).
  */
 export async function manualExcuse(
@@ -353,13 +355,13 @@ export async function manualExcuse(
 		throw new TRPCError({ code: "BAD_REQUEST", message: "CATEGORY_INVALID" });
 	const kind = data.category;
 	const result = await db.transaction(async (tx) => {
-		const { event, session } = await lockContext(
+		const { event, session, isDt } = await lockContext(
 			tx,
 			identity,
 			data.eventId,
+			data.userId,
 			assertUnlocked,
 		);
-		await requireInvitation(tx, event.id, data.userId);
 		const now = new Date();
 		const permitted =
 			(event.status === "PUBLISHED" &&
@@ -391,6 +393,7 @@ export async function manualExcuse(
 			category5k: data.category5k ?? null,
 			reason: data.reason,
 			reviewerId: identity.userId,
+			isDt,
 			now,
 		});
 		return {

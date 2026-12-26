@@ -148,7 +148,7 @@ export const docModules: Record<string, DocModule> = {
 		],
 		tables: ["dt"],
 		routers: ["dt"],
-		routes: ["/dt"],
+		routes: ["/dt", "/leaderboard"],
 	},
 	"website-asrama": {
 		code: [

@@ -36,9 +36,12 @@ import {
 } from "drizzle-orm";
 import { canManageInternalAttendanceManually } from "./identity-policy";
 import {
-	cleanDormPermissionState,
+	adaptifPermissionState,
+	canManageDtAttendance,
+	dtMemberScope,
 	eligibleForEvaluationSetupGrant,
 	eligibleForManualGrant,
+	type PermissionCode,
 } from "./permission-catalog";
 
 export {
@@ -56,7 +59,6 @@ export {
 	canManageBroadcast,
 	canManageCms,
 	canManageCommittee,
-	canManageDt,
 	canManageEventScoring,
 	canManageInternalAttendanceManually,
 	canManageInternalEvent,
@@ -64,9 +66,16 @@ export {
 	canReadAttendancePoints,
 	canReadBroadcast,
 	canSubmitAspiration,
+	canSubmitExcuse,
+	canViewDtLeaderboard,
 	canWriteDailyLog,
 	hasSuperadminPrivilege,
 } from "./identity-policy";
+export {
+	canChangeDtMember,
+	type DtMemberAction,
+	type DtMemberScope,
+} from "./permission-catalog";
 
 // Backend-only directory contract. Attendance must not read Identity's tables itself.
 async function readActiveSrDirectory(
@@ -192,10 +201,11 @@ export async function getActiveBuilding(
 	return building ?? null;
 }
 
-async function hasCleanDormPeriodGrant(
+async function hasPermissionGrant(
 	db: Database | DatabaseTransaction,
 	userId: string,
-	lock = false,
+	permissionCode: PermissionCode,
+	lock: boolean,
 ) {
 	const query = db
 		.select({ userId: userPermissionGrants.userId })
@@ -203,7 +213,7 @@ async function hasCleanDormPeriodGrant(
 		.where(
 			and(
 				eq(userPermissionGrants.userId, userId),
-				eq(userPermissionGrants.permissionCode, "CLEAN_DORM_PERIOD_MANAGE"),
+				eq(userPermissionGrants.permissionCode, permissionCode),
 				isNull(userPermissionGrants.revokedAt),
 			),
 		);
@@ -216,10 +226,44 @@ export async function canManageCleanDormPeriods(
 	identity: ActiveIdentity | null | undefined,
 	lock = false,
 ) {
-	const state = cleanDormPermissionState(identity, false);
+	const state = adaptifPermissionState(identity, false);
 	if (state.intrinsic || !state.eligibleForGrant || !identity)
 		return state.effective;
-	return hasCleanDormPeriodGrant(db, identity.userId, lock);
+	return hasPermissionGrant(
+		db,
+		identity.userId,
+		"CLEAN_DORM_PERIOD_MANAGE",
+		lock,
+	);
+}
+
+async function isDtPic(
+	db: Database | DatabaseTransaction,
+	identity: ActiveIdentity | null | undefined,
+	lock: boolean,
+) {
+	return (
+		identity != null &&
+		adaptifPermissionState(identity, false).eligibleForGrant &&
+		(await hasPermissionGrant(db, identity.userId, "DT_MANAGE", lock))
+	);
+}
+
+export async function readDtMemberScope(
+	db: Database | DatabaseTransaction,
+	identity: ActiveIdentity | null | undefined,
+	lock = false,
+) {
+	return dtMemberScope(identity, await isDtPic(db, identity, lock));
+}
+
+/** Tulisan memanggilnya dengan `lock` supaya izin PIC tidak dicabut di tengah transaksi. */
+export async function canOperateDtAttendance(
+	db: Database | DatabaseTransaction,
+	identity: ActiveIdentity | null | undefined,
+	lock = false,
+) {
+	return canManageDtAttendance(identity, await isDtPic(db, identity, lock));
 }
 
 // Read-only counterpart for consistent reports; write authorization still uses live locks.

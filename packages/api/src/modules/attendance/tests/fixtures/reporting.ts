@@ -65,6 +65,8 @@ export function fixture() {
 		superadmin: false,
 		revokeOnEventLock: false,
 		invited: true,
+		participantPosition: "ANGGOTA",
+		hasGrant: false,
 		auditFailure: false,
 		conflict: false,
 		locks: [] as string[],
@@ -145,7 +147,7 @@ export function fixture() {
 						rows = [{ userId: identity.userId }];
 					if (table === "attendance_records")
 						rows = joined
-							? [{ eventId: event.id }]
+							? [{ eventId: event.id, userId: "synthetic-target" }]
 							: state.record
 								? [state.record]
 								: [];
@@ -168,8 +170,15 @@ export function fixture() {
 							: joined || selection?.participant
 								? state.reports
 								: state.invited
-									? [{ userId: "synthetic-target" }]
+									? [
+											{
+												userId: "synthetic-target",
+												positionCode: state.participantPosition,
+											},
+										]
 									: [];
+					if (table === "user_permission_grants" && state.hasGrant)
+						rows = [{ userId: identity.userId }];
 					if (table === "attendance_audit_logs")
 						rows = state.audits.map((audit) => ({
 							...audit,

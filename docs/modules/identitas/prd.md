@@ -57,6 +57,7 @@ Izin tambahan yang tersedia:
 | `EVALUATION_MANUAL_MANAGE` | HCO | Isi dan koreksi nilai manual, konfigurasi, moderasi komentar |
 | `EVALUATION_SETUP_MANAGE` | HCO | Atur periode, bobot, jadwal, kategori, dan kunci periode penilaian |
 | `CLEAN_DORM_PERIOD_MANAGE` | ADAPTIF | Buka dan ubah periode inspeksi kamar |
+| `DT_MANAGE` | ADAPTIF | PIC Dorm Team. Mengelola DT semua gedung, kegiatan khusus DT, serta QR, input manual, dan rekap absensi DT |
 
 ## Keadaan gagal
 

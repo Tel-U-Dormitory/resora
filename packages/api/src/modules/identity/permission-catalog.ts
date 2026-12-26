@@ -15,6 +15,7 @@ export const permissionCodes = [
 	"EVALUATION_MANUAL_MANAGE",
 	"EVALUATION_SETUP_MANAGE",
 	"CLEAN_DORM_PERIOD_MANAGE",
+	"DT_MANAGE",
 ] as const;
 export type PermissionCode = (typeof permissionCodes)[number];
 export const permissionCatalog = [
@@ -52,6 +53,15 @@ export const permissionCatalog = [
 		label: "Kelola periode inspeksi kamar",
 		description:
 			"Membuka dan mengubah periode inspeksi kamar, serta melihat kemajuan semua gedung. Untuk anggota ADAPTIF.",
+		eligibleDepartment: "ADAPTIF",
+	},
+	{
+		code: permissionCodes[4],
+		category: "DORM_TEAM",
+		categoryLabel: "Dorm Team",
+		label: "PIC Dorm Team",
+		description:
+			"Mengelola Dorm Team semua gedung beserta kegiatan dan absensinya. Untuk anggota ADAPTIF.",
 		eligibleDepartment: "ADAPTIF",
 	},
 ] as const;
@@ -148,8 +158,8 @@ export function evaluationSetupPermissionState(
 	};
 }
 
-/** Kadep Adaptif dan superadmin mengelola periode inspeksi; anggota Adaptif lain perlu diberi izin. */
-export function cleanDormPermissionState(
+/** Hak PIC modul Adaptif: melekat pada Kadep Adaptif dan superadmin; anggota Adaptif lain perlu diberi izin. */
+export function adaptifPermissionState(
 	identity: ActiveIdentity | null | undefined,
 	explicit: boolean,
 ) {
@@ -166,13 +176,60 @@ export function cleanDormPermissionState(
 	};
 }
 
+/** Kadep Adaptif, PIC Dorm Team, dan superadmin memegang DT semua gedung; SR lain hanya gedungnya. */
+export function dtMemberScope(
+	identity: ActiveIdentity | null | undefined,
+	isPic: boolean,
+) {
+	if (hasSuperadminPrivilege(identity)) return "ALL";
+	if (
+		!canAccessPersonalSr(identity) ||
+		!isValidSrAssignment(identity.departmentCode, identity.positionCode)
+	)
+		return null;
+	return adaptifPermissionState(identity, isPic).effective
+		? "ALL"
+		: "OWN_BUILDING";
+}
+export type DtMemberScope = ReturnType<typeof dtMemberScope>;
+
+const dtManagerActions = ["move", "extend", "archive"] as const;
+export type DtMemberAction =
+	| "save"
+	| "activate"
+	| "reject"
+	| "assign"
+	| "resetPassword"
+	| "end"
+	| (typeof dtManagerActions)[number];
+
+export function canChangeDtMember(
+	scope: DtMemberScope,
+	action: DtMemberAction,
+) {
+	if (scope === "OWN_BUILDING")
+		return !dtManagerActions.some((managerAction) => managerAction === action);
+	return scope === "ALL";
+}
+
+/** Kegiatan khusus DT serta QR, input, dan rekap absensi DT. HCO tidak termasuk. */
+export function canManageDtAttendance(
+	identity: ActiveIdentity | null | undefined,
+	isPic: boolean,
+) {
+	return dtMemberScope(identity, isPic) === "ALL";
+}
+
 export function permissionState(
 	identity: ActiveIdentity | null | undefined,
 	permissionCode: PermissionCode,
 	explicit: boolean,
 ) {
-	if (permissionCode === "CLEAN_DORM_PERIOD_MANAGE")
-		return cleanDormPermissionState(identity, explicit);
+	if (
+		permissionCode === "CLEAN_DORM_PERIOD_MANAGE" ||
+		permissionCode === "DT_MANAGE"
+	)
+		return adaptifPermissionState(identity, explicit);
 	if (permissionCode === "EVALUATION_SETUP_MANAGE") {
 		return evaluationSetupPermissionState(identity, explicit);
 	}

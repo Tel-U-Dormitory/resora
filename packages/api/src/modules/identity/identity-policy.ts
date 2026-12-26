@@ -31,6 +31,19 @@ export function canAccessPersonalDt(
 	);
 }
 
+/** Leaderboard DT terbuka untuk semua SR, DT, dan superadmin. */
+export const canViewDtLeaderboard = (identity: Identity) =>
+	canAccessPersonalSr(identity) ||
+	canAccessPersonalDt(identity) ||
+	hasSuperadminPrivilege(identity);
+
+/** Izin kehadiran diajukan peserta sendiri: SR aktif atau DT aktif. */
+export function canSubmitExcuse(
+	identity: Identity,
+): identity is ActiveSrIdentity | ActiveDtIdentity {
+	return canAccessPersonalSr(identity) || canAccessPersonalDt(identity);
+}
+
 // Ditmawa (pengawas institusi eksternal): akun DITMAWA aktif tanpa kewajiban ganti
 // password. Ini hanya gerbang masuk; cakupan data dan field dibatasi modul dashboard.
 export function canAccessDitmawaDashboard(
@@ -40,17 +53,6 @@ export function canAccessDitmawaDashboard(
 		identity?.actor === "DITMAWA" &&
 		identity.isActive === true &&
 		!requiresPasswordChange(identity)
-	);
-}
-
-// Pengelola DT: Departemen Adaptif aktif dan SUPERADMIN sah.
-export function canManageDt(identity: Identity) {
-	return (
-		hasSuperadminPrivilege(identity) ||
-		(canAccessPersonalSr(identity) &&
-			identity != null &&
-			isValidSrAssignment(identity.departmentCode, identity.positionCode) &&
-			identity.departmentCode === "ADAPTIF")
 	);
 }
 

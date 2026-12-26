@@ -35,13 +35,7 @@ describe.skipIf(!TEST_DB_URL)("Dorm Team di database uji", () => {
 		return found;
 	};
 
-	test("hanya pengelola Adaptif yang membuka dan mendaftarkan", async () => {
-		await expect(s.as("anggota").dt.list()).rejects.toMatchObject({
-			code: "FORBIDDEN",
-		});
-		await expect(s.as("kadepRnd").dt.save(calon)).rejects.toMatchObject({
-			code: "FORBIDDEN",
-		});
+	test("calon terdaftar sekali; hak per gedung ada di dt-access", async () => {
 		await s.as("kadepAdaptif").dt.save(calon);
 		expect(await anggota()).toMatchObject({
 			keadaan: "CALON",

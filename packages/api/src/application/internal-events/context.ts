@@ -14,8 +14,8 @@ import type {
 import * as eventOperations from "../../modules/events/events.public";
 
 import {
-	canManageDt,
 	canManageInternalEvent,
+	canOperateDtAttendance,
 	getLiveOperationalIdentity,
 	hasSuperadminPrivilege,
 } from "../../modules/identity/identity.public";
@@ -55,15 +55,19 @@ export async function lockedRosterEvent(
 	};
 }
 
-export function operator(identity: ActiveIdentity | null) {
-	if (!canManageInternalEvent(identity) && !canManageDt(identity))
+export async function operator(db: Database, identity: ActiveIdentity | null) {
+	if (
+		!canManageInternalEvent(identity) &&
+		!(await canOperateDtAttendance(db, identity))
+	)
 		throw new TRPCError({ code: "FORBIDDEN", message: "HCO access required" });
 }
 
+/** HCO mengelola kegiatan yang mengundang SR; kegiatan khusus DT milik Kadep Adaptif dan PIC Dorm Team. */
 export async function assertEventScopeOperator(
-	db: Database | DatabaseTransaction,
+	tx: DatabaseTransaction,
 	identity: ActiveIdentity | null,
-	scope?: {
+	scope: {
 		rosterCriteria: Pick<
 			RosterCriteria,
 			| "allSr"
@@ -77,23 +81,20 @@ export async function assertEventScopeOperator(
 		organizationContext?: string | null;
 	},
 ) {
-	if (canManageInternalEvent(identity)) return;
-	if (!canManageDt(identity))
+	if (hasSuperadminPrivilege(identity)) return;
+	const managesSr = canManageInternalEvent(identity);
+	if (!managesSr && !(await canOperateDtAttendance(tx, identity, true)))
 		throw new TRPCError({ code: "FORBIDDEN", message: "HCO access required" });
-	if (!scope) return;
-	const dtIds = await getAllDtUserIds(db);
-	if (
-		!eventOperations.isDtScopedCriteria(
-			scope.rosterCriteria,
-			scope.organizationContext,
-			dtIds,
-		)
-	) {
+	const isDtOnly = eventOperations.isDtScopedCriteria(
+		scope.rosterCriteria,
+		scope.organizationContext,
+		await getAllDtUserIds(tx),
+	);
+	if (managesSr === isDtOnly)
 		throw new TRPCError({
 			code: "FORBIDDEN",
-			message: "DT_EVENT_SCOPE_REQUIRED",
+			message: managesSr ? "DT_EVENT_ADAPTIF_ONLY" : "DT_EVENT_SCOPE_REQUIRED",
 		});
-	}
 }
 
 export async function lockedEvent(

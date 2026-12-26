@@ -6,7 +6,7 @@ Serah terima antarsesi. Baca ini dulu, perbarui sebelum selesai.
 
 ## Sekarang
 
-Diperbarui: 25 Desember 2026
+Diperbarui: 26 Desember 2026
 
 - RESORA 3.0.0 selesai dibangun: antarmuka baru, backend yang disesuaikan, dan PWA. Semuanya sudah di `dev`, termasuk ikon khas RESORA, perbaikan mode gelap, dan notifikasi perangkat. **Belum dirilis dan belum siap dirilis:** masih dikembangkan tim lain. `main` ditandai `v2.1.0`.
 - Tampilan sesudah 3.0.0 (ikon, identitas akun, menu bawah, mode gelap) belum dilihat di browser dengan akun masuk.
@@ -14,8 +14,11 @@ Diperbarui: 25 Desember 2026
 - Keenam migrasi 3.0.0 sudah dicoba pada salinan lokal data produksi (24 Desember 2026): berhasil, isi 86 tabel lama tidak berubah. Sebelum HCO mengunci periode, kategori penilaian kegiatan lama harus diisi.
 - Coach mark ajukan izin, buat kegiatan, dan kartu identitas, serta aturan agent soal pengenalan fitur, sudah masuk `dev`.
 - Angka kabar belum dibaca di ikon aplikasi sudah di `dev`. Belum dicoba di iPhone, Windows, atau Mac.
-- Notifikasi perangkat ([modulnya](docs/modules/notifikasi/implementasi.md)): migrasi `20261224115612_push_notifications` baru dijalankan di database uji lokal, dan kunci VAPID belum dibuat untuk dev maupun produksi. Pengirimannya sudah dicoba dengan Chrome di komputer, belum di HP.
+- Notifikasi perangkat ([modulnya](docs/modules/notifikasi/implementasi.md)): migrasi `20261224115612_push_notifications` sudah di database dev, belum di produksi. Kunci VAPID belum dibuat untuk dev maupun produksi. Pengirimannya sudah dicoba dengan Chrome di komputer, belum di HP.
 - Diuji 24 Desember 2026 dengan data rekaan: unggah gambar dan video ke R2 dev, tes lupa sandi (tanpa kirim email asli), dan akses API CMS. Semuanya lolos.
+- Hak Dorm Team (cabang `feature/adaptif-department`): API sudah membatasi data DT per gedung dan menyerahkan absensi DT ke Kadep Adaptif, PIC (`DT_MANAGE`), dan superadmin. Layarnya sudah mengikuti dan dilihat di browser dengan API tiruan, belum dengan akun asli. Kartu pembaruan dan dua coach mark-nya sudah ditambahkan. Izin DT sudah jalan di API dan layar (diajukan DT, diputuskan pengelola DT); dua kartu pembaruan dan satu coach mark-nya sudah ditambahkan. Tes alur DT (`dt-access.integration.test.ts`) dan tes tabel izin sudah lolos di Postgres lokal. Migrasi `20261225103405_dt_manage_permission` sudah di database dev, belum di produksi. Jangan dirilis dulu.
+- Skor DT per asas (cabang yang sama): API dan layarnya sudah ada, dilihat di browser dengan API tiruan, belum dengan akun asli. Tiga kartu pembaruan dan tiga coach mark-nya sudah ditambahkan. Tes databasenya (`dt-score.integration.test.ts`) lolos di Postgres lokal. Migrasi `20261225155035_dt_score` sudah di database dev, belum di produksi.
+- Leaderboard DT (cabang yang sama): halaman `/leaderboard` untuk semua SR dan DT, tanpa migrasi baru. Dilihat di browser dengan API tiruan, belum dengan akun asli. Tes databasenya (di `dt-score.integration.test.ts`) lolos di Postgres lokal. Satu kartu pembaruan dan satu coach mark-nya sudah ditambahkan.
 - Dokumentasi baru ditata ulang: satu folder per modul berisi PRD dan implementasi, ditambah [struktur folder](docs/struktur-folder.md) dan [daftar perintah](docs/perintah.md).
 - Nomor rilis ini 3.0.0, sebelumnya ditulis 3.1.0. Nama lama di cabang, tag, dan migrasi dibiarkan. Aturannya di [deployment](docs/deployment.md#versi), dan hook agent mengingatkan bila versinya tertinggal.
 
@@ -50,9 +53,9 @@ Diperbarui: 25 Desember 2026
 Diisi `pnpm run context`. Jangan disunting tangan.
 
 - **Versi:** 3.0.0
-- **Migrasi:** 58, terakhir `20261224115612_push_notifications`
+- **Migrasi:** 60, terakhir `20261225155035_dt_score`
 - **Modul API:** `activity`, `aspiration`, `attendance`, `broadcast`, `clean-dorm`, `cms`, `committee`, `daily-log`, `dashboard`, `dt`, `events`, `guest-event`, `identity`, `notification`, `penilaian`, `violations`
 - **Fitur web:** `accounts`, `activity`, `aspiration`, `attendance`, `auth`, `broadcast`, `clean-dorm`, `cms`, `committee`, `daily-log`, `dashboard`, `dt`, `events`, `penilaian`, `penilaian-forms`, `penilaian-hub`, `penilaian-kelola`, `profile`, `scan`, `violations`
-- **Prosedur tRPC (201):** `activity` 3, `aspiration` 10, `attendance` 36, `broadcast` 4, `cleanDorm` 8, `cms` 14, `committee` 18, `dailyLog` 6, `dashboard` 2, `dt` 10, `guestEvent` 13, `healthCheck` 1, `identity` 20, `notification` 5, `penilaian` 43, `penilaianPublicForm` 3, `violations` 5
-- **Halaman (55):** `/`, `/admin/akun`, `/admin/akun/[id]`, `/aspirasi`, `/aspirasi/[id]`, `/beranda`, `/berita-acara`, `/berita-acara/[id]`, `/cms`, `/cms/[id]`, `/cms/[id]/ubah`, `/cms/galeri`, `/cms/gedung`, `/cms/informasi`, `/cms/kegiatan`, `/cms/kegiatan/[id]`, `/cms/sr`, `/cms/tur`, `/daftar/[token]`, `/ditmawa`, `/dt`, `/dt/[id]`, `/f/[token]`, `/inbox`, `/inbox/[id]`, `/kebersihan`, `/kebersihan/[id]`, `/kegiatan`, `/kegiatan/[id]`, `/kegiatan/[id]/izin`, `/kegiatan/[id]/ubah`, `/kegiatan/baru`, `/kelola/kepanitiaan`, `/kelola/kepanitiaan/[id]`, `/layanan`, `/login`, `/lupa-password`, `/masuk`, `/pelanggaran`, `/pelanggaran/[id]`, `/pemeliharaan`, `/pengumuman`, `/pengumuman/[id]`, `/penilaian`, `/penilaian/formulir`, `/penilaian/kelola`, `/penilaian/poin`, `/peserta-luar`, `/peserta-luar/[id]`, `/reset-password`, `/saya`, `/scan`, `/tidak-berhak`, `/tiket/[id]`, `/verifikasi/[kode]`
+- **Prosedur tRPC (205):** `activity` 3, `aspiration` 10, `attendance` 36, `broadcast` 4, `cleanDorm` 8, `cms` 14, `committee` 18, `dailyLog` 6, `dashboard` 2, `dt` 14, `guestEvent` 13, `healthCheck` 1, `identity` 20, `notification` 5, `penilaian` 43, `penilaianPublicForm` 3, `violations` 5
+- **Halaman (56):** `/`, `/admin/akun`, `/admin/akun/[id]`, `/aspirasi`, `/aspirasi/[id]`, `/beranda`, `/berita-acara`, `/berita-acara/[id]`, `/cms`, `/cms/[id]`, `/cms/[id]/ubah`, `/cms/galeri`, `/cms/gedung`, `/cms/informasi`, `/cms/kegiatan`, `/cms/kegiatan/[id]`, `/cms/sr`, `/cms/tur`, `/daftar/[token]`, `/ditmawa`, `/dt`, `/dt/[id]`, `/f/[token]`, `/inbox`, `/inbox/[id]`, `/kebersihan`, `/kebersihan/[id]`, `/kegiatan`, `/kegiatan/[id]`, `/kegiatan/[id]/izin`, `/kegiatan/[id]/ubah`, `/kegiatan/baru`, `/kelola/kepanitiaan`, `/kelola/kepanitiaan/[id]`, `/layanan`, `/leaderboard`, `/login`, `/lupa-password`, `/masuk`, `/pelanggaran`, `/pelanggaran/[id]`, `/pemeliharaan`, `/pengumuman`, `/pengumuman/[id]`, `/penilaian`, `/penilaian/formulir`, `/penilaian/kelola`, `/penilaian/poin`, `/peserta-luar`, `/peserta-luar/[id]`, `/reset-password`, `/saya`, `/scan`, `/tidak-berhak`, `/tiket/[id]`, `/verifikasi/[kode]`
 <!-- OTOMATIS:SELESAI -->

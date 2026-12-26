@@ -44,7 +44,12 @@ export type PermissionKey =
 	| "violations.report"
 	| "aspiration.submit"
 	| "aspiration.manage"
+	/** Mengurus anggota DT, minimal di gedung sendiri. */
+	| "dt.members"
+	/** Semua gedung, beserta kegiatan dan absensi DT. */
 	| "dt.manage"
+	/** Peringkat semua DT, untuk semua SR dan DT. */
+	| "dt.leaderboard"
 	| "cms.manage"
 	| "admin.manage";
 
@@ -67,7 +72,8 @@ export type NavIconKey =
 	| "cms"
 	| "admin"
 	| "settings"
-	| "dorm";
+	| "dorm"
+	| "medal";
 
 export interface ResolvedAccess {
 	session: SessionIdentity | null;
@@ -170,9 +176,11 @@ export function resolveAccess(
 	if (isSr || isDt) {
 		perms.add("identity_card.view");
 		perms.add("attendance.scan");
+		perms.add("excuse.submit");
 		perms.add("events.view");
 		perms.add("quick_menu.enabled");
 	}
+	if (isSr || isDt || isSuperadmin) perms.add("dt.leaderboard");
 	if (isDt) {
 		perms.add("dt.portal");
 	}
@@ -185,7 +193,6 @@ export function resolveAccess(
 	if (isSr) {
 		perms.add("penilaian.self");
 		perms.add("violations.report");
-		perms.add("excuse.submit");
 	}
 	if (session.canManageInternalEvents) {
 		perms.add("events.manage_internal");
@@ -242,7 +249,8 @@ export function resolveAccess(
 		perms.add("guests.view");
 	}
 	if (session.canManageCleanPeriod) perms.add("rooms.manage");
-	if (session.canManageDt) {
+	if (session.dtMemberScope) perms.add("dt.members");
+	if (session.dtMemberScope === "ALL") {
 		perms.add("dt.manage");
 		perms.add("events.manage");
 	}
@@ -452,10 +460,20 @@ export const SCREEN_MATRIX: readonly ScreenDefinition[] = [
 		id: "DT-01",
 		path: "/dt",
 		title: "Dorm Team",
-		requiredAny: ["dt.manage", "dt.portal"],
+		requiredAny: ["dt.members", "dt.portal"],
 		breadcrumbs: [
 			{ label: "Beranda", href: "/beranda" },
 			{ label: "Dorm Team" },
+		],
+	},
+	{
+		id: "DT-03",
+		path: "/leaderboard",
+		title: "Leaderboard Dorm Team",
+		requiredAny: ["dt.leaderboard"],
+		breadcrumbs: [
+			{ label: "Beranda", href: "/beranda" },
+			{ label: "Leaderboard Dorm Team" },
 		],
 	},
 	{
@@ -729,6 +747,7 @@ const RAIL_MATRIX: readonly NavItemDefinition[] = [
 			"violations.report",
 			"aspiration.submit",
 			"aspiration.manage",
+			"dt.leaderboard",
 		],
 		children: [
 			{
@@ -758,6 +777,13 @@ const RAIL_MATRIX: readonly NavItemDefinition[] = [
 				href: "/kebersihan",
 				icon: "room",
 				requiredAny: ["rooms.view"],
+			},
+			{
+				id: "/leaderboard",
+				label: "Leaderboard DT",
+				href: "/leaderboard",
+				icon: "medal",
+				requiredAny: ["dt.leaderboard"],
 			},
 			{
 				id: "/peserta-luar",
@@ -804,7 +830,7 @@ const RAIL_MATRIX: readonly NavItemDefinition[] = [
 		href: "/dt",
 		icon: "services",
 		requiredAny: [
-			"dt.manage",
+			"dt.members",
 			"cms.manage",
 			"admin.manage",
 			"committee.manage",
@@ -822,7 +848,7 @@ const RAIL_MATRIX: readonly NavItemDefinition[] = [
 				label: "Dorm Team",
 				href: "/dt",
 				icon: "dt",
-				requiredAny: ["dt.manage"],
+				requiredAny: ["dt.members"],
 			},
 			{
 				id: "/cms",
@@ -941,8 +967,8 @@ const QUICK_MENU_MATRIX: readonly QuickActionDefinition[] = [
 		label: "Ajukan izin",
 		href: "/kegiatan?aksi=izin",
 		icon: "calendar",
-		requiredAll: ["quick_menu.enabled", "violations.report"],
-		excludedIf: ["broadcast.manage"],
+		requiredAll: ["quick_menu.enabled", "excuse.submit"],
+		excludedIf: ["broadcast.manage", "dt.portal"],
 		priority: 6,
 	},
 	{
@@ -1069,11 +1095,18 @@ const EXTRA_QUICK_MENU_POOL: readonly {
 		requiredAll: ["quick_menu.enabled", "guests.view"],
 	},
 	{
+		id: "leaderboard-dt",
+		label: "Leaderboard DT",
+		href: "/leaderboard",
+		icon: "medal",
+		requiredAll: ["quick_menu.enabled", "dt.leaderboard"],
+	},
+	{
 		id: "kelola-dt-cepat",
 		label: "Dorm Team",
 		href: "/dt",
 		icon: "dt",
-		requiredAll: ["quick_menu.enabled", "dt.manage"],
+		requiredAll: ["quick_menu.enabled", "dt.members"],
 	},
 	{
 		id: "kelola-cms-cepat",
@@ -1305,6 +1338,13 @@ const SERVICE_HUB_GROUPS: readonly ServiceHubGroupDefinition[] = [
 				requiredAny: ["rooms.view"],
 			},
 			{
+				id: "/leaderboard",
+				label: "Leaderboard DT",
+				href: "/leaderboard",
+				icon: "medal",
+				requiredAny: ["dt.leaderboard"],
+			},
+			{
 				id: "/peserta-luar",
 				label: "Peserta luar",
 				href: "/peserta-luar",
@@ -1347,7 +1387,7 @@ const SERVICE_HUB_GROUPS: readonly ServiceHubGroupDefinition[] = [
 				label: "Dorm Team",
 				href: "/dt",
 				icon: "dt",
-				requiredAny: ["dt.manage"],
+				requiredAny: ["dt.members"],
 			},
 			{
 				id: "/cms",

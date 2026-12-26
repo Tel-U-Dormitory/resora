@@ -36,7 +36,7 @@ export async function createEvent(
 	identity: ActiveIdentity,
 	input: EventDraft,
 ) {
-	operator(identity);
+	await operator(db, identity);
 	const draft = eventDraftSchema.parse(input);
 	return db.transaction(async (tx) => {
 		if (draft.committeeId)
@@ -91,7 +91,7 @@ export async function editDraft(
 	eventId: string,
 	input: EventDraft,
 ) {
-	operator(identity);
+	await operator(db, identity);
 	const draft = eventDraftSchema.parse(input);
 	return db.transaction(async (tx) => {
 		const { event, session } = await lockedRosterEvent(
@@ -129,7 +129,7 @@ export async function editMetadata(
 	eventId: string,
 	metadata: { title: string; description: string },
 ) {
-	operator(identity);
+	await operator(db, identity);
 	return db.transaction(async (tx) => {
 		const { event } = await lockedEvent(tx, eventId, identity);
 		requireState(event.status, "PUBLISHED");
@@ -142,7 +142,7 @@ export async function previewRoster(
 	identity: ActiveIdentity,
 	eventId: string,
 ) {
-	operator(identity);
+	await operator(db, identity);
 	return db.transaction(async (tx) => {
 		const { event, committee } = await lockedRosterEvent(tx, eventId, identity);
 		requireState(event.status, "DRAFT");
@@ -178,7 +178,7 @@ export async function publishEvent(
 	identity: ActiveIdentity,
 	eventId: string,
 ) {
-	operator(identity);
+	await operator(db, identity);
 	return db.transaction(async (tx) => {
 		const { event, session, committee } = await lockedRosterEvent(
 			tx,
@@ -219,7 +219,7 @@ export async function closeEvent(
 	identity: ActiveIdentity,
 	eventId: string,
 ) {
-	operator(identity);
+	await operator(db, identity);
 	await db.transaction(async (tx) => {
 		const { event, session } = await lockedEvent(tx, eventId, identity);
 		requireState(event.status, "PUBLISHED");

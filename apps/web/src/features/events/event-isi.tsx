@@ -51,6 +51,7 @@ import {
 	ScoringCard,
 	SessionCodePanel,
 } from "@/features/attendance/public";
+import { KartuPoinDt } from "@/features/dt/public";
 import { EventEvaluationCard } from "@/features/penilaian/public";
 import { downloadCsv } from "@/lib/download";
 import { useRouter } from "@/lib/navigasi";
@@ -85,9 +86,6 @@ export function IsiKegiatan({
 }) {
 	const router = useRouter();
 	const { access } = useAccess();
-	const canManageManual = hasPermission(access, "events.manual_attendance");
-	const canReviewExcuses = hasPermission(access, "excuse.review");
-	const canManageEvents = hasPermission(access, "events.manage");
 	const canSubmitExcuse = hasPermission(access, "excuse.submit");
 	const [tab, setTab] = React.useState("kehadiran");
 	const [manualOpen, setManualOpen] = React.useState(false);
@@ -119,11 +117,22 @@ export function IsiKegiatan({
 		enabled: Boolean(eventId) && access.authenticated,
 		retry: false,
 	});
+	// Pengelola DT membuka rekap kegiatan campuran juga, tetapi server hanya mengirim peserta DT.
+	const bisaRekap = Boolean(
+		detailQuery.data?.canManage || detailQuery.data?.qrAccess.dt,
+	);
+	// Izin DT ditinjau pengelola DT; server hanya mengirim izin peserta yang menjadi urusannya.
+	const canReviewExcuses =
+		hasPermission(access, "excuse.review") ||
+		Boolean(detailQuery.data?.qrAccess.dt);
 	const recapQuery = useQuery({
 		...trpc.attendance.recap.queryOptions({ eventId }),
-		enabled: Boolean(eventId) && access.authenticated && canManageEvents,
+		enabled: Boolean(eventId) && access.authenticated && bisaRekap,
 		retry: false,
 	});
+	const adaAksiPeserta = Boolean(
+		recapQuery.data?.participants.some((p) => p.canManual),
+	);
 	const excusesQuery = useQuery({
 		...trpc.attendance.listEventExcuseRequests.queryOptions({ eventId }),
 		enabled: Boolean(eventId) && access.authenticated && canReviewExcuses,
@@ -146,7 +155,7 @@ export function IsiKegiatan({
 			limit: 50,
 			offset: 0,
 		}),
-		enabled: Boolean(eventId) && Boolean(auditUserId) && canManageManual,
+		enabled: Boolean(eventId) && Boolean(auditUserId),
 		retry: false,
 	});
 	const manualInsertMutation = useMutation(
@@ -330,7 +339,7 @@ export function IsiKegiatan({
 			utama: !bisaScan,
 			onClick: bukaUbah,
 		},
-		canManageEvents && {
+		bisaRekap && {
 			label: "Ekspor CSV",
 			icon: ikon(DownloadSimple),
 			disabled: exporting,
@@ -415,9 +424,10 @@ export function IsiKegiatan({
 					<p className="rs-text-support k-isi-teks">{eventData.description}</p>
 				)}
 			</IsiModul>
-			{detailQuery.data?.canViewDtQr && eventData.status === "PUBLISHED" && (
-				<SessionCodePanel eventId={eventId} />
-			)}
+			{(detailQuery.data?.qrAccess.sr || detailQuery.data?.qrAccess.dt) &&
+				eventData.status === "PUBLISHED" && (
+					<SessionCodePanel eventId={eventId} />
+				)}
 			{hasPermission(access, "penilaian.view") && (
 				<EventEvaluationCard eventId={eventId} enabled={access.authenticated} />
 			)}
@@ -427,6 +437,14 @@ export function IsiKegiatan({
 					eventId={eventId}
 					scoringMode={eventData.attendanceScoringMode ?? null}
 					classification={eventData.activityClassification ?? null}
+				/>
+			)}
+			{detailQuery.data?.qrAccess.dt && (
+				<KartuPoinDt
+					key={`${eventData.dtAsas}-${eventData.dtPoints}`}
+					eventId={eventId}
+					asas={eventData.dtAsas ?? null}
+					poin={eventData.dtPoints ?? null}
 				/>
 			)}
 			{canReviewExcuses && (
@@ -441,7 +459,7 @@ export function IsiKegiatan({
 				/>
 			)}
 			{tab === "kehadiran" &&
-				(canManageEvents ? (
+				(bisaRekap ? (
 					recapQuery.isLoading ? (
 						<Card padding="none" className="p-2">
 							<SkeletonRow />
@@ -458,6 +476,7 @@ export function IsiKegiatan({
 							<Card
 								as="section"
 								aria-label="Rekap kehadiran peserta"
+								data-testid="kegiatan-rekap"
 								className="md:hidden"
 							>
 								<div className="grid gap-2 pb-3">
@@ -496,7 +515,7 @@ export function IsiKegiatan({
 										return (
 											<li key={p.userId}>
 												<GeserAksi
-													items={canManageManual ? participantActions(p) : []}
+													items={p.canManual ? participantActions(p) : []}
 													nama={p.name}
 													className="k-sapu-rapat"
 												>
@@ -526,7 +545,7 @@ export function IsiKegiatan({
 																{p.source ? ` · ${p.source}` : ""}
 															</span>
 														</div>
-														{canManageManual && (
+														{p.canManual && (
 															<ActionMenu
 																label={`Aksi untuk ${p.name}`}
 																items={participantActions(p)}
@@ -539,7 +558,7 @@ export function IsiKegiatan({
 									})}
 								</ul>
 							</Card>
-							<div className="hidden md:block">
+							<div className="hidden md:block" data-testid="kegiatan-rekap">
 								<Table
 									caption="Rekap kehadiran peserta kegiatan"
 									toolbar={
@@ -556,7 +575,7 @@ export function IsiKegiatan({
 											<TableHead>Nama</TableHead>
 											<TableHead>Status</TableHead>
 											<TableHead>Metode</TableHead>
-											{canManageManual && (
+											{adaAksiPeserta && (
 												<TableHead className="w-14">
 													<span className="sr-only">Aksi</span>
 												</TableHead>
@@ -577,12 +596,14 @@ export function IsiKegiatan({
 													</Badge>
 												</TableCell>
 												<TableCell>{p.source ?? "—"}</TableCell>
-												{canManageManual && (
+												{adaAksiPeserta && (
 													<TableCell className="text-right">
-														<ActionMenu
-															label={`Aksi untuk ${p.name}`}
-															items={participantActions(p)}
-														/>
+														{p.canManual && (
+															<ActionMenu
+																label={`Aksi untuk ${p.name}`}
+																items={participantActions(p)}
+															/>
+														)}
 													</TableCell>
 												)}
 											</TableRow>
