@@ -2,6 +2,11 @@ import {
 	listMembersWithParticipation,
 	ownMembershipWithParticipation,
 } from "../application/dt";
+import {
+	listMemberScores,
+	ownScore,
+	setEventScore,
+} from "../application/dt/scores";
 import { protectedProcedure, router } from "../index";
 import {
 	assignMemberSchema,
@@ -9,6 +14,8 @@ import {
 	memberIdSchema,
 	memberReasonSchema,
 	saveCandidateSchema,
+	scoreQuarterSchema,
+	setEventScoreSchema,
 } from "../modules/dt/dt.contracts";
 import {
 	activateMember,
@@ -28,6 +35,17 @@ export const dtRouter = router({
 	mine: protectedProcedure.query(({ ctx }) =>
 		ownMembershipWithParticipation(ctx.db, ctx.identity),
 	),
+	scores: protectedProcedure
+		.input(scoreQuarterSchema)
+		.query(({ ctx, input }) =>
+			listMemberScores(ctx.db, ctx.identity, input.triwulan),
+		),
+	myScore: protectedProcedure
+		.input(scoreQuarterSchema)
+		.query(({ ctx, input }) => ownScore(ctx.db, ctx.identity, input.triwulan)),
+	setEventScore: protectedProcedure
+		.input(setEventScoreSchema)
+		.mutation(({ ctx, input }) => setEventScore(ctx.db, ctx.identity, input)),
 	save: protectedProcedure
 		.input(saveCandidateSchema)
 		.mutation(({ ctx, input }) =>

@@ -172,6 +172,32 @@ export const RILIS: { versi: string; tanggal: string; kartu: KartuRilis[] } = {
 				hasPermission(a, "dt.manage") && !hasPermission(a, "admin.manage"),
 		},
 		{
+			id: "skor-dt-kelola",
+			warna: "emas",
+			pose: "/assets/galih-keren.webp",
+			judul: "Skor Dorm Team sudah ada",
+			isi: "Isi asas dan poin di tiap kegiatan. Skor dan peringkatnya langsung muncul di tab Skor.",
+			boleh: (a) =>
+				hasPermission(a, "dt.manage") && !hasPermission(a, "admin.manage"),
+		},
+		{
+			id: "skor-dt-gedung",
+			warna: "emas",
+			pose: "/assets/galih-keren.webp",
+			judul: "Skor Dorm Team gedungmu",
+			isi: "Lihat skor anggota Dorm Team gedungmu per triwulan di tab Skor, menu Dorm Team.",
+			boleh: (a) =>
+				hasPermission(a, "dt.members") && !hasPermission(a, "dt.manage"),
+		},
+		{
+			id: "skor-dt",
+			warna: "emas",
+			pose: "/assets/galih-keren.webp",
+			judul: "Hadir, dapat poin",
+			isi: "Skormu dari kegiatan Adaptif, Sosial, Akademik, dan Spiritual tampil di menu Dorm Team.",
+			boleh: (a) => hasPermission(a, "dt.portal"),
+		},
+		{
 			id: "foto",
 			warna: "mint",
 			gambar: GAMBAR.foto,
@@ -341,6 +367,18 @@ export const TUR: readonly TurHalaman[] = [
 		],
 	},
 	{
+		id: "kegiatan-poin-dt",
+		halaman: /^\/kegiatan\/[^/]+$/,
+		langkah: (a) => [
+			hasPermission(a, "dt.manage") &&
+				!hasPermission(a, "events.manage_internal") && {
+					sasaran: '[data-testid="dt-poin"]',
+					judul: "Beri poin kegiatan",
+					isi: "Pilih asasnya dan isi poinnya. Setiap Dorm Team yang hadir mendapat poin penuh.",
+				},
+		],
+	},
+	{
 		id: "penilaian",
 		halaman: /^\/penilaian$/,
 		langkah: () => [
@@ -484,6 +522,23 @@ export const TUR: readonly TurHalaman[] = [
 					judul: "Khusus gedungmu",
 					isi: "Yang tampil di sini anggota Dorm Team gedungmu. Untuk perpanjang masa, hubungi Departemen Adaptif.",
 				},
+		],
+	},
+	{
+		id: "dt-skor",
+		halaman: /^\/dt$/,
+		langkah: (a) => [
+			hasPermission(a, "dt.members") &&
+				!hasPermission(a, "admin.manage") && {
+					sasaran: '[data-testid="dt-tab-skor"]',
+					judul: "Skor per triwulan",
+					isi: "Urut dari yang tertinggi. Ketuk namanya untuk melihat rincian per asas.",
+				},
+			{
+				sasaran: '[data-testid="dt-skor-saya"]',
+				judul: "Skor kamu",
+				isi: "Total dan rincian per asas, dihitung dari kegiatan yang kamu hadiri.",
+			},
 		],
 	},
 	{

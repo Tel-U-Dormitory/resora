@@ -58,6 +58,7 @@ import {
 	LembarPerpanjang,
 	LembarTugas,
 } from "@/features/dt/lembar";
+import { namaTriwulan, RincianSkor } from "@/features/dt/skor";
 import { useRouter } from "@/lib/navigasi";
 import { hasPermission } from "@/lib/rbac";
 import { tanggalWib } from "@/lib/tanggal";
@@ -68,7 +69,8 @@ const DASAR = "/dt";
 const ART = "/assets/tile-jabatan.svg";
 
 type Keadaan = Anggota["keadaan"];
-type Tab = "AKTIF" | "CALON" | "SELESAI";
+type TabStatus = "AKTIF" | "CALON" | "SELESAI";
+type Tab = TabStatus | "SKOR";
 type Beralasan = "tolak" | "akhiri" | "arsipkan";
 type Lembar = Beralasan | "aktifkan" | "reset" | "tugas" | "perpanjang";
 
@@ -83,13 +85,13 @@ const KEADAAN: Record<
 	DITOLAK: { label: "Ditolak", tone: "neutral" },
 };
 
-const TAB: Record<Tab, readonly Keadaan[]> = {
+const TAB: Record<TabStatus, readonly Keadaan[]> = {
 	AKTIF: ["AKTIF", "HABIS"],
 	CALON: ["CALON"],
 	SELESAI: ["BERAKHIR", "DITOLAK"],
 };
 
-const tabUntuk = (a: Anggota): Tab =>
+const tabUntuk = (a: Anggota): TabStatus =>
 	a.keadaan === "CALON"
 		? "CALON"
 		: TAB.AKTIF.includes(a.keadaan)
@@ -148,10 +150,19 @@ function KelolaDt() {
 	const [kata, setKata] = React.useState("");
 	const [gedung, setGedung] = React.useState("");
 	const [arsip, setArsip] = React.useState(false);
+	/** Kosong berarti triwulan yang sedang berjalan. */
+	const [triwulan, setTriwulan] = React.useState("");
 	const [formulir, setFormulir] = React.useState<{
 		buka: boolean;
 		lama: Anggota | null;
 	}>({ buka: false, lama: null });
+	const skorQuery = useQuery({
+		...trpc.dt.scores.queryOptions(
+			triwulan ? { triwulan: Number(triwulan) } : {},
+		),
+		enabled: tab === "SKOR" || Boolean(pilihan.id),
+		retry: false,
+	});
 	const [lembar, setLembar] = React.useState<Lembar | null>(null);
 	const [kredensial, setKredensial] = React.useState<Kredensial>(null);
 	const segar = [trpc.dt.list];
@@ -169,13 +180,18 @@ function KelolaDt() {
 
 	const semua = query.data ?? [];
 	const hidup = semua.filter((a) => !a.arsip);
-	const jumlah = (t: Tab) =>
+	const jumlah = (t: TabStatus) =>
 		hidup.filter((a) => TAB[t].includes(a.keadaan)).length;
+	const skor = new Map(
+		(skorQuery.data?.anggota ?? []).map((s) => [s.id, s] as const),
+	);
 	const cocok = semua
 		.filter(
 			(a) =>
-				TAB[tab].includes(a.keadaan) &&
-				(tab === "SELESAI" ? a.arsip === arsip : !a.arsip) &&
+				(tab === "SKOR"
+					? skor.has(a.id)
+					: TAB[tab].includes(a.keadaan) &&
+						(tab === "SELESAI" ? a.arsip === arsip : !a.arsip)) &&
 				(!gedung || a.gedung === gedung) &&
 				`${a.nama} ${a.nim} ${a.program}`
 					.toLowerCase()
@@ -185,12 +201,16 @@ function KelolaDt() {
 		.sort((a, b) =>
 			tab === "AKTIF"
 				? a.akhir.localeCompare(b.akhir) || a.nama.localeCompare(b.nama)
-				: 0,
+				: tab === "SKOR"
+					? (skor.get(b.id)?.total ?? 0) - (skor.get(a.id)?.total ?? 0) ||
+						a.nama.localeCompare(b.nama)
+					: 0,
 		);
 	const a = semua.find((x) => x.id === pilihan.id) ?? null;
 	React.useEffect(() => {
-		if (a) setTab(tabUntuk(a));
+		if (a) setTab((t) => (t === "SKOR" ? t : tabUntuk(a)));
 	}, [a?.id, a?.keadaan]);
+	const skorA = a ? skor.get(a.id) : undefined;
 	const perhatian = hidup.filter((x) => sisaMasa(x));
 	const ikat = (nama: Lembar) => ({
 		open: lembar === nama,
@@ -297,6 +317,7 @@ function KelolaDt() {
 						badge: jumlah("CALON") || undefined,
 					},
 					{ value: "SELESAI", label: "Selesai" },
+					{ value: "SKOR", label: "Skor", testId: "dt-tab-skor" },
 				],
 			}}
 			cari={{
@@ -305,13 +326,16 @@ function KelolaDt() {
 				nilai: kata,
 				ubah: setKata,
 				filter:
-					semuaGedung || tab === "SELESAI"
+					semuaGedung || tab === "SELESAI" || tab === "SKOR"
 						? {
 								activeCount:
-									(gedung ? 1 : 0) + (tab === "SELESAI" && arsip ? 1 : 0),
+									(gedung ? 1 : 0) +
+									(tab === "SELESAI" && arsip ? 1 : 0) +
+									(tab === "SKOR" && triwulan ? 1 : 0),
 								onReset: () => {
 									setGedung("");
 									setArsip(false);
+									setTriwulan("");
 								},
 								content: (
 									<>
@@ -323,6 +347,20 @@ function KelolaDt() {
 												options={[
 													{ value: "", label: "Semua gedung" },
 													...PILIHAN_GEDUNG,
+												]}
+											/>
+										)}
+										{tab === "SKOR" && (
+											<SelectField
+												label="Triwulan"
+												value={triwulan}
+												onChange={(e) => setTriwulan(e.target.value)}
+												options={[
+													{ value: "", label: "Yang sedang berjalan" },
+													...["1", "2", "3", "4"].map((nomor) => ({
+														value: nomor,
+														label: `Triwulan ${nomor}`,
+													})),
 												]}
 											/>
 										)}
@@ -342,27 +380,50 @@ function KelolaDt() {
 							}
 						: undefined,
 			}}
-			query={query}
+			catatan={
+				tab === "SKOR" &&
+				skorQuery.data?.triwulan && {
+					teks: semuaGedung
+						? namaTriwulan(skorQuery.data.triwulan)
+						: `${namaTriwulan(skorQuery.data.triwulan)}. Peringkat di antara DT gedungmu.`,
+				}
+			}
+			query={
+				tab === "SKOR" && !query.isLoading && !query.isError ? skorQuery : query
+			}
 			items={cocok}
 			art={ART}
 			terpilih={pilihan.id}
 			onBuka={pilihan.buka}
 			baris={(x) => ({
-				ikon: <UserCircle size={20} />,
+				ikon:
+					tab === "SKOR" && skor.get(x.id)?.peringkat ? (
+						<span className="rs-text-item rs-tabular">
+							{skor.get(x.id)?.peringkat}
+						</span>
+					) : (
+						<UserCircle size={20} />
+					),
 				judul: x.nama,
 				meta: [x.gedungNama, x.program].filter(Boolean).join(" · "),
 				penanda:
-					tab === "AKTIF"
-						? sisaMasa(x) && (
-								<Badge tone="warning" showDot={false}>
-									{sisaMasa(x)}
-								</Badge>
-							)
-						: tab === "SELESAI" && (
-								<Badge tone="neutral" showDot={false}>
-									{KEADAAN[x.keadaan].label}
-								</Badge>
-							),
+					tab === "SKOR" ? (
+						<span className="rs-text-item rs-tabular">
+							{skor.get(x.id)?.total ?? 0} poin
+						</span>
+					) : tab === "AKTIF" ? (
+						sisaMasa(x) && (
+							<Badge tone="warning" showDot={false}>
+								{sisaMasa(x)}
+							</Badge>
+						)
+					) : (
+						tab === "SELESAI" && (
+							<Badge tone="neutral" showDot={false}>
+								{KEADAAN[x.keadaan].label}
+							</Badge>
+						)
+					),
 				aksi: aksiBaris(x),
 			})}
 			kosong={
@@ -386,11 +447,17 @@ function KelolaDt() {
 								title: "Belum ada anggota aktif",
 								description: "Aktifkan calon untuk memulai masa tugasnya.",
 							}
-						: {
-								title: "Belum ada yang selesai",
-								description:
-									"Anggota yang berakhir atau ditolak muncul di sini.",
-							}
+						: tab === "SKOR"
+							? {
+									title: "Belum ada skor",
+									description:
+										"Belum ada Dorm Team yang bertugas di triwulan ini.",
+								}
+							: {
+									title: "Belum ada yang selesai",
+									description:
+										"Anggota yang berakhir atau ditolak muncul di sini.",
+								}
 			}
 		/>
 	);
@@ -500,6 +567,27 @@ function KelolaDt() {
 						{ label: "Catatan pengelola", nilai: a.catatan, ikon: "form" },
 					]}
 				/>
+				{["AKTIF", "HABIS", "BERAKHIR"].includes(a.keadaan) && (
+					<Bagian judul="Skor">
+						{skorQuery.isLoading ? (
+							<Skeleton className="h-28" />
+						) : skorQuery.isError ? (
+							<ErrorState
+								onRetry={() => skorQuery.refetch()}
+								retrying={skorQuery.isFetching}
+							/>
+						) : skorA ? (
+							<RincianSkor
+								skor={{ ...skorA, triwulan: skorQuery.data?.triwulan ?? null }}
+								peringkat={skorA.peringkat}
+							/>
+						) : (
+							<p className="rs-text-support text-[var(--rs-ink-muted)]">
+								Tidak bertugas di triwulan ini.
+							</p>
+						)}
+					</Bagian>
+				)}
 				{["AKTIF", "HABIS", "BERAKHIR"].includes(a.keadaan) && (
 					<Bagian judul="Partisipasi">
 						<Partisipasi p={a.partisipasi} />
@@ -660,6 +748,11 @@ function KelolaDt() {
 function KeanggotaanSaya() {
 	const router = useRouter();
 	const query = useQuery({ ...trpc.dt.mine.queryOptions(), retry: false });
+	const skorQuery = useQuery({
+		...trpc.dt.myScore.queryOptions({}),
+		enabled: Boolean(query.data),
+		retry: false,
+	});
 	const a = query.data;
 	if (query.isLoading) return <Skeleton className="h-28" />;
 	if (query.isError)
@@ -728,6 +821,19 @@ function KeanggotaanSaya() {
 							},
 						]}
 					/>
+				</Card>
+				<Card className="k-rekap-kartu" data-testid="dt-skor-saya">
+					<h2 className="rs-text-card-title">Skor kamu</h2>
+					{skorQuery.isError ? (
+						<ErrorState
+							onRetry={() => skorQuery.refetch()}
+							retrying={skorQuery.isFetching}
+						/>
+					) : skorQuery.data ? (
+						<RincianSkor skor={skorQuery.data} />
+					) : (
+						<Skeleton className="h-28" />
+					)}
 				</Card>
 				<Card className="k-rekap-kartu">
 					<h2 className="rs-text-card-title">Partisipasi</h2>

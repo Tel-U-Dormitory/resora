@@ -10,9 +10,9 @@ DT bertugas sementara dan bisa pindah gedung atau diperpanjang. Tanpa catatan ya
 
 | Siapa | Boleh |
 | --- | --- |
-| Kadep Adaptif, PIC Dorm Team (izin `DT_MANAGE`), dan superadmin | Mengelola DT semua gedung: mendaftarkan, mengaktifkan, menolak, memindahkan, memperpanjang, mengakhiri, mengarsipkan, mereset sandi |
-| SR aktif lain, dari departemen mana pun | Mengelola DT di gedungnya sendiri: melihat, mendaftarkan, mengaktifkan, menolak, mengganti program kerja, mereset sandi, mengakhiri. Tidak bisa memindahkan, memperpanjang, atau mengarsipkan |
-| DT | Melihat keanggotaan, sisa masa tugas, dan partisipasinya sendiri |
+| Kadep Adaptif, PIC Dorm Team (izin `DT_MANAGE`), dan superadmin | Mengelola DT semua gedung: mendaftarkan, mengaktifkan, menolak, memindahkan, memperpanjang, mengakhiri, mengarsipkan, mereset sandi. Mengisi asas dan poin kegiatan, serta melihat skor semua DT |
+| SR aktif lain, dari departemen mana pun | Mengelola DT di gedungnya sendiri: melihat, mendaftarkan, mengaktifkan, menolak, mengganti program kerja, mereset sandi, mengakhiri. Melihat skor DT gedungnya. Tidak bisa memindahkan, memperpanjang, atau mengarsipkan |
+| DT | Melihat keanggotaan, sisa masa tugas, partisipasi, dan skornya sendiri, tanpa peringkat |
 
 ## Alur utama
 
@@ -29,6 +29,7 @@ DT bertugas sementara dan bisa pindah gedung atau diperpanjang. Tanpa catatan ya
 - **DT-3** Partisipasi kegiatan tiap DT terlihat oleh pengelola dan oleh DT itu sendiri.
 - **DT-4** DT mendapat kabar di Beranda mulai 14 hari sebelum masa tugasnya habis.
 - **DT-5** Orang yang pernah menjadi DT bisa didaftarkan lagi dengan akun yang sama.
+- **DT-6** Skor DT per asas (Adaptif, Sosial, Akademik, Spiritual), totalnya, dan peringkatnya terlihat per triwulan.
 
 ## Aturan dan batas
 
@@ -39,6 +40,10 @@ DT bertugas sementara dan bisa pindah gedung atau diperpanjang. Tanpa catatan ya
 - Perpanjangan harus melewati tanggal akhir yang sekarang.
 - Menolak, memindahkan, memperpanjang, dan mengakhiri wajib beralasan.
 - Anggota diarsipkan, tidak dihapus.
+- Skor dihitung dari kehadiran di kegiatan yang punya asas dan poin (1 sampai 100). Kegiatan tanpa keduanya tidak dihitung.
+- Hadir, termasuk telat, mendapat poin penuh. Izin dan tidak hadir mendapat 0. Panitia dan peserta mendapat poin yang sama.
+- Triwulan mengikuti pembagian masa jabatan SR di Penilaian SR, menurut tanggal mulai kegiatan. Skor ini terpisah dari Penilaian SR.
+- Total yang sama berbagi peringkat. DT yang belum punya poin belum diperingkat.
 - SR gedung mengikuti gedung pada profilnya. Mendaftarkan atau mengubah DT gedung lain ditolak server.
 
 ## Keadaan gagal
@@ -50,7 +55,7 @@ DT bertugas sementara dan bisa pindah gedung atau diperpanjang. Tanpa catatan ya
 
 ## Di luar cakupan
 
-Penilaian kinerja DT, honor, dan jadwal jaga.
+Honor dan jadwal jaga.
 
 ## Selesai bila
 

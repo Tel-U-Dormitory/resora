@@ -39,6 +39,8 @@ export function fixture() {
 			activityClassification: "REGULAR_EVENT",
 			evaluationCategory: null,
 			isCommitteeMainEvent: false,
+			dtAsas: null,
+			dtPoints: null,
 			id: eventId,
 			...draft,
 			startsAt: new Date(draft.startsAt),

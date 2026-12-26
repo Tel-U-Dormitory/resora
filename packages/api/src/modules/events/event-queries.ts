@@ -89,6 +89,8 @@ export const eventFactFields = {
 	activityClassification: events.activityClassification,
 	evaluationCategory: events.evaluationCategory,
 	isCommitteeMainEvent: events.isCommitteeMainEvent,
+	dtAsas: events.dtAsas,
+	dtPoints: events.dtPoints,
 	publishedAt: events.publishedAt,
 	closedAt: events.closedAt,
 	createdAt: events.createdAt,
@@ -349,6 +351,9 @@ export async function listInvitedEventsForUsers(
 			closedAt: events.closedAt,
 			organizationContext: events.organizationContext,
 			committeeName: events.snapshotCommitteeName,
+			committeePosition: eventParticipants.committeePosition,
+			dtAsas: events.dtAsas,
+			dtPoints: events.dtPoints,
 		})
 		.from(eventParticipants)
 		.innerJoin(events, eq(events.id, eventParticipants.eventId))

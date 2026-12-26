@@ -6,6 +6,8 @@ Status: selesai dan dipakai layar 3.1.0. Kebutuhannya ada di [PRD](prd.md).
 
 - `packages/api/src/modules/dt/dt.service.ts` mengurus keanggotaan. Semua perubahan status lewat satu fungsi yang mengunci baris, memeriksa status awal, dan menulis riwayat.
 - `packages/api/src/application/dt/` menambahkan partisipasi kegiatan, karena datanya milik modul absensi. Router-nya di `packages/api/src/transport/dt.router.ts`.
+- Skor dihitung saat dibaca oleh `application/dt/scores.ts` dari undangan dan catatan kehadiran, dengan aturan di `dt-score.ts`. Asas dan poin disimpan di kolom `dt_asas` dan `dt_points` tabel `events`.
+- Asas dan poin diisi di kartu "Poin Dorm Team" pada halaman kegiatan (`skor.tsx`), setelah kegiatannya disimpan sebagai draf atau diterbitkan. Formulir buat kegiatan tidak menanyakannya.
 - Cakupan hak dibaca dari database di setiap permintaan (`readDtMemberScope` di modul identitas): semua gedung, gedung sendiri, atau tidak ada. Gedung keanggotaan diperiksa setelah barisnya dikunci.
 - Akun dan sandi sementara dibuat lewat pintu publik modul [identitas](../identitas/implementasi.md).
 - Saat DT masuk, `packages/auth/src/sr-access.ts` membaca keanggotaan untuk memastikan masa tugasnya masih berlaku.
@@ -17,12 +19,16 @@ Status: selesai dan dipakai layar 3.1.0. Kebutuhannya ada di [PRD](prd.md).
 - Penugasan gedung disimpan sebagai riwayat tersendiri: yang lama ditutup, yang baru dibuka.
 - Gedung yang diubah dari layar akun hanya ikut pindah pada keanggotaan calon atau aktif. Riwayat yang sudah ditolak, berakhir, atau diarsipkan tidak disentuh.
 - Aktivasi memeriksa ulang gedung calon, karena gedungnya bisa dinonaktifkan setelah pendaftaran.
+- Skor tidak disimpan. Asas atau poin yang diisi belakangan langsung ikut terhitung, dan perubahannya tercatat di `event_audit_logs`, kecuali pada draf supaya draf tetap bisa dihapus.
 
 ## Keterbatasan
 
 - Email sandi sementara tidak dikirim otomatis. Pengelola menyampaikannya sendiri.
 - Di layar, `dtMemberScope` dari sesi menjadi hak `dt.members` (gedung sendiri) dan `dt.manage` (semua gedung). SR gedung tidak melihat tombol Perpanjang dan Arsipkan, filter gedung, atau pilihan pindah gedung.
 - Kegiatan khusus DT dikelola di modul [kegiatan](../kegiatan-absensi/prd.md), bukan di sini.
+- Peringkat yang dilihat SR gedung hanya dihitung di antara DT gedungnya.
+- Peran panitia dibaca dari undangan kepanitiaan. DT yang membantu di luar kepanitiaan tercatat sebagai peserta.
+- Triwulan masa jabatan SR yang sudah lewat belum bisa dibuka.
 
 ## Mengubah dan menguji
 
@@ -46,7 +52,7 @@ Diisi `pnpm run context`. Jangan disunting tangan.
 
 | Router | Membaca | Mengubah |
 | --- | --- | --- |
-| `dt` | `list`, `mine` | `save`, `activate`, `reject`, `assign`, `extend`, `resetPassword`, `end`, `archive` |
+| `dt` | `list`, `mine`, `scores`, `myScore` | `setEventScore`, `save`, `activate`, `reject`, `assign`, `extend`, `resetPassword`, `end`, `archive` |
 
 ### Tabel database
 
@@ -58,6 +64,7 @@ Diisi `pnpm run context`. Jangan disunting tangan.
 | --- | --- |
 | `DT_GEDUNG_NONAKTIF` | Gedung calon ini sudah nonaktif. Ganti gedungnya dulu. |
 | `DT_MASA_LEWAT` | Tanggal akhirnya sudah lewat. Ubah datanya dulu. |
+| `DT_SKOR_TANPA_DT` | Kegiatan ini tidak mengundang Dorm Team. |
 | `DT_SUDAH_ADA` | NIM ini sudah terdaftar di Dorm Team dan belum berakhir. |
 | `GEDUNG_TIDAK_ADA` | Gedungnya nggak ketemu. Muat ulang halaman, ya. |
 | `INVALID_PERIOD_DATES` | Tanggal selesai tidak boleh sebelum tanggal mulai. |
@@ -75,19 +82,22 @@ Diisi `pnpm run context`. Jangan disunting tangan.
 | `halaman-dt.tsx` | `HalamanDt` |
 | `lembar.tsx` | `FormulirCalon`, `LembarTugas`, `LembarPerpanjang` |
 | `public.ts` | meneruskan ekspor atau tipe saja |
+| `skor.tsx` | `namaTriwulan`, `RincianSkor`, `KartuPoinDt` |
 
 **`packages/api/src/application/dt`**
 
 | Berkas | Yang diekspor |
 | --- | --- |
 | `index.ts` | `listMembersWithParticipation`, `ownMembershipWithParticipation` |
+| `scores.ts` | `listMemberScores`, `ownScore`, `setEventScore` |
 
 **`packages/api/src/modules/dt`**
 
 | Berkas | Yang diekspor |
 | --- | --- |
 | `dt-directory.ts` | `readActiveDtDirectory`, `getAllDtUserIds`, `countCandidates` |
-| `dt.contracts.ts` | `dtState`, `memberIdSchema`, `memberReasonSchema`, `saveCandidateSchema`, `assignMemberSchema`, `extendMemberSchema` |
+| `dt-score.ts` | `scoreAttendance`, `rankScores` |
+| `dt.contracts.ts` | `dtState`, `dtAsasSchema`, `setEventScoreSchema`, `scoreQuarterSchema`, `memberIdSchema`, `memberReasonSchema`, `saveCandidateSchema`, `assignMemberSchema`, dan 1 lagi |
 | `dt.public.ts` | `getActiveDtDirectory`, `getActiveDtCandidate` |
 | `dt.service.ts` | `listMembers`, `ownMembership`, `readMemberBuildings`, `saveCandidate`, `activateMember`, `rejectCandidate`, `assignMember`, `extendMember`, dan 4 lagi |
 
@@ -99,7 +109,9 @@ Diisi `pnpm run context`. Jangan disunting tangan.
 
 ### Tes
 
+- `packages/api/src/modules/dt/dt-score.test.ts`
 - `packages/api/src/modules/dt/dt.test.ts`
 - `packages/api/src/modules/dt/tests/integration/dt-access.integration.test.ts`
+- `packages/api/src/modules/dt/tests/integration/dt-score.integration.test.ts`
 - `packages/api/src/modules/dt/tests/integration/dt.integration.test.ts`
 <!-- OTOMATIS:SELESAI -->

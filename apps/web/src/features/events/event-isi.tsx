@@ -51,6 +51,7 @@ import {
 	ScoringCard,
 	SessionCodePanel,
 } from "@/features/attendance/public";
+import { KartuPoinDt } from "@/features/dt/public";
 import { EventEvaluationCard } from "@/features/penilaian/public";
 import { downloadCsv } from "@/lib/download";
 import { useRouter } from "@/lib/navigasi";
@@ -436,6 +437,14 @@ export function IsiKegiatan({
 					eventId={eventId}
 					scoringMode={eventData.attendanceScoringMode ?? null}
 					classification={eventData.activityClassification ?? null}
+				/>
+			)}
+			{detailQuery.data?.qrAccess.dt && (
+				<KartuPoinDt
+					key={`${eventData.dtAsas}-${eventData.dtPoints}`}
+					eventId={eventId}
+					asas={eventData.dtAsas ?? null}
+					poin={eventData.dtPoints ?? null}
 				/>
 			)}
 			{canReviewExcuses && (

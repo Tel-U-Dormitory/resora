@@ -58,6 +58,15 @@ export async function setEventEvaluationCategory(
 		);
 }
 
+/** Pemanggil sudah mengunci kegiatannya dan memeriksa hak. */
+export async function setEventDtScore(
+	db: Db,
+	eventId: string,
+	score: Pick<typeof events.$inferSelect, "dtAsas" | "dtPoints">,
+) {
+	await db.update(events).set(score).where(eq(events.id, eventId));
+}
+
 /** Callers hold the committee row lock, so the partial unique index never races. */
 export async function assignCommitteeMainEvent(
 	db: Db,

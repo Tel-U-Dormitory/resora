@@ -4,6 +4,7 @@ import {
 	boolean,
 	check,
 	index,
+	integer,
 	jsonb,
 	pgTable,
 	primaryKey,
@@ -25,6 +26,9 @@ export type EventActivityClassification =
 
 /** Pedoman §10.3.6. NONE = a meeting or briefing, never scored as an event. */
 export type EventEvaluationCategory = "ANNUAL" | "MONTHLY" | "WEEKLY" | "NONE";
+
+/** Kelompok skor Dorm Team. */
+export type DtAsas = "ADAPTIF" | "SOSIAL" | "AKADEMIK" | "SPIRITUAL";
 
 export type RosterCriteria = {
 	allSr: boolean;
@@ -79,6 +83,9 @@ export const events = pgTable(
 		isCommitteeMainEvent: boolean("is_committee_main_event")
 			.notNull()
 			.default(false),
+		/** Diisi berdua; kosong berarti kegiatan ini tidak dihitung di skor Dorm Team. */
+		dtAsas: text("dt_asas").$type<DtAsas>(),
+		dtPoints: integer("dt_points"),
 		publishedAt: timestamp("published_at", { withTimezone: true }),
 		closedAt: timestamp("closed_at", { withTimezone: true }),
 		createdAt: timestamp("created_at", { withTimezone: true })
@@ -110,6 +117,10 @@ export const events = pgTable(
 		uniqueIndex("events_committee_main_event_idx")
 			.on(t.committeeId)
 			.where(sql`${t.isCommitteeMainEvent}`),
+		check(
+			"events_dt_score",
+			sql`(${t.dtAsas} IS NULL AND ${t.dtPoints} IS NULL) OR (${t.dtAsas} IS NOT NULL AND ${t.dtPoints} IS NOT NULL AND ${t.dtAsas} IN ('ADAPTIF', 'SOSIAL', 'AKADEMIK', 'SPIRITUAL') AND ${t.dtPoints} BETWEEN 1 AND 100)`,
+		),
 		check("events_title_nonblank", sql`length(btrim(${t.title})) > 0`),
 		check(
 			"events_attendance_scoring_mode",
@@ -206,6 +217,7 @@ export const eventAuditLogs = pgTable(
 				| "EVENT_ARCHIVED"
 				| "EVENT_RESTORED"
 				| "ATTENDANCE_SCORING_MODE_CHANGED"
+				| "DT_SCORE_CHANGED"
 			>()
 			.notNull(),
 		reason: text("reason").notNull(),
@@ -214,6 +226,7 @@ export const eventAuditLogs = pgTable(
 				| EventEditAuditState
 				| { visibility: EventVisibility }
 				| { attendanceScoringMode: AttendanceScoringMode | null }
+				| { dtAsas: DtAsas | null; dtPoints: number | null }
 			>()
 			.notNull(),
 		afterState: jsonb("after_state")
@@ -221,6 +234,7 @@ export const eventAuditLogs = pgTable(
 				| EventEditAuditState
 				| { visibility: EventVisibility }
 				| { attendanceScoringMode: AttendanceScoringMode | null }
+				| { dtAsas: DtAsas | null; dtPoints: number | null }
 			>()
 			.notNull(),
 		createdAt: timestamp("created_at", { withTimezone: true })
@@ -232,7 +246,7 @@ export const eventAuditLogs = pgTable(
 		check("event_audit_logs_reason", sql`length(btrim(${t.reason})) > 0`),
 		check(
 			"event_audit_logs_action",
-			sql`${t.action} IN ('PUBLISHED_CONFIGURATION_EDITED', 'PUBLISHED_DETAILS_EDITED', 'CLOSED_METADATA_EDITED', 'EVENT_HIDDEN', 'EVENT_UNHIDDEN', 'EVENT_ARCHIVED', 'EVENT_RESTORED', 'ATTENDANCE_SCORING_MODE_CHANGED')`,
+			sql`${t.action} IN ('PUBLISHED_CONFIGURATION_EDITED', 'PUBLISHED_DETAILS_EDITED', 'CLOSED_METADATA_EDITED', 'EVENT_HIDDEN', 'EVENT_UNHIDDEN', 'EVENT_ARCHIVED', 'EVENT_RESTORED', 'ATTENDANCE_SCORING_MODE_CHANGED', 'DT_SCORE_CHANGED')`,
 		),
 		check(
 			"event_audit_logs_states",

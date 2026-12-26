@@ -218,7 +218,7 @@ Belum dipakai layar: `attendance.activate`, `attendance.close`.
 
 | Berkas | Yang diekspor |
 | --- | --- |
-| `event-commands.ts` | `changeAttendanceScoringMode`, `setEventEvaluationCategory`, `assignCommitteeMainEvent`, `appendEventAudit`, `deleteUnusedDraft`, `recordDraftDeletion`, `createInternalDraft`, `replaceDraftDetails`, dan 3 lagi |
+| `event-commands.ts` | `changeAttendanceScoringMode`, `setEventEvaluationCategory`, `setEventDtScore`, `assignCommitteeMainEvent`, `appendEventAudit`, `deleteUnusedDraft`, `recordDraftDeletion`, `createInternalDraft`, dan 4 lagi |
 | `event-oversight.ts` | `readEventOversight` |
 | `event-queries.ts` | `closedEventsForScoring`, `eventFactFields`, `countEventsByCommittee`, `listCommitteeEvents`, `finishedCommitteeEvents`, `eventOrganizationHint`, `lockEventForManagement`, `eventHasDeletionReferences`, dan 12 lagi |
 | `event.inputs.ts` | `rosterSchema`, `reasonSchema`, `eventIdSchema`, `evaluationCategorySchema`, `eventDetailsShape`, `EVENT_ORGANIZATION_RULE_MESSAGE`, `eventOrganizationRule`, `EVENT_SCHEDULE_RULE_MESSAGE`, dan 8 lagi |
